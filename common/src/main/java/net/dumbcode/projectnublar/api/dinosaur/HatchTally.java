@@ -74,15 +74,24 @@ public final class HatchTally {
 
     /**
      * Returns {@code drive} with the egg counts that wait for it added, and forgets them. A drive
-     * with no id, or with nothing waiting, is returned as it is: the same object.
+     * with no id, or with nothing waiting, is returned as it is: the same object. The machine tick
+     * can call it: when nothing waits, it makes no object.
      *
      * @param drive the drive's data
      * @return the drive with its waiting counts, or {@code drive} itself when none waited
+     * @throws ArithmeticException if a count of the drive would pass {@link Integer#MAX_VALUE}; the
+     *     counts then keep waiting
      */
     public DriveData collect(DriveData drive) {
-        UUID id = Objects.requireNonNull(drive, "drive").id().orElse(null);
-        DriveData counts = id == null ? null : waiting.remove(id);
-        return counts == null ? drive : drive.withEggCountsOf(counts);
+        UUID id = Objects.requireNonNull(drive, "drive").idOrNull();
+        DriveData counts = id == null ? null : waiting.get(id);
+        if (counts == null) {
+            return drive;
+        }
+        DriveData collected = drive.withEggCountsOf(counts);
+        // Only after the sum succeeded, so a failed sum loses no count.
+        waiting.remove(id);
+        return collected;
     }
 
     /** Returns how many drives have hatches or failed eggs waiting. */

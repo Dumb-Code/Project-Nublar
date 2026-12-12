@@ -106,19 +106,13 @@ class EditRulesTest {
     }
 
     /**
-     * D577 on the drive: three clones of a species (hatches and failed eggs) open one more edit
-     * slot for it than two do; clones of another species on the drive open none for it.
+     * D577 on the drive: three hatched clones of a species open one more edit slot for it than two
+     * do; clones of another species on the drive open none for it.
      */
     @Test
     void aDriveWithThreeHatchedClonesOfASpeciesHasOneMoreEditSlotForItThanADriveWithTwo() {
-        DriveData two =
-                DriveData.EMPTY
-                        .withHatch(EntityTypes.COW)
-                        .withHatch(EntityTypes.COW)
-                        .withHatch(EntityTypes.PIG)
-                        .withHatch(EntityTypes.PIG)
-                        .withHatch(EntityTypes.PIG);
-        DriveData three = two.withFailedEgg(EntityTypes.COW);
+        DriveData two = twoCowsAndThreePigs();
+        DriveData three = two.withHatch(EntityTypes.COW);
 
         int slotsAtTwo = EditRules.editSlots(two.cloneCount(EntityTypes.COW), GATES);
         int slotsAtThree = EditRules.editSlots(three.cloneCount(EntityTypes.COW), GATES);
@@ -128,6 +122,35 @@ class EditRulesTest {
                 EditRules.editSlots(0, GATES),
                 EditRules.editSlots(three.cloneCount(EntityTypes.SHEEP), GATES),
                 "the pig and cow clones open no slot for a sheep");
+    }
+
+    /**
+     * D304: a failed egg is a clone, so a third clone that failed opens the slot as a hatch does.
+     */
+    @Test
+    void aFailedEggAsTheThirdCloneOpensTheSameEditSlot() {
+        DriveData two = twoCowsAndThreePigs();
+        DriveData threeHatched = two.withHatch(EntityTypes.COW);
+        DriveData twoAndAFailedEgg = two.withFailedEgg(EntityTypes.COW);
+
+        int slotsAtTwo = EditRules.editSlots(two.cloneCount(EntityTypes.COW), GATES);
+        int slotsAtThreeHatched =
+                EditRules.editSlots(threeHatched.cloneCount(EntityTypes.COW), GATES);
+        int slotsWithAFailedEgg =
+                EditRules.editSlots(twoAndAFailedEgg.cloneCount(EntityTypes.COW), GATES);
+
+        assertEquals(slotsAtTwo + 1, slotsWithAFailedEgg);
+        assertEquals(slotsAtThreeHatched, slotsWithAFailedEgg);
+    }
+
+    /** A drive with two hatched cows and three hatched pigs. */
+    private static DriveData twoCowsAndThreePigs() {
+        return DriveData.EMPTY
+                .withHatch(EntityTypes.COW)
+                .withHatch(EntityTypes.COW)
+                .withHatch(EntityTypes.PIG)
+                .withHatch(EntityTypes.PIG)
+                .withHatch(EntityTypes.PIG);
     }
 
     /**

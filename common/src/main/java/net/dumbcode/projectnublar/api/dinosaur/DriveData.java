@@ -314,11 +314,26 @@ public final class DriveData {
     /**
      * Returns the drive's own id: a Sequencer gives a drive one when a player opens its screen, and
      * a checked edit writes it into the genome ({@link DinoData#sourceDrive()}). Every copy of the
-     * stack has the same id, so a copied drive shares its clone counts and edit slots: that is the
-     * rule. Empty for a drive that no Sequencer's screen has named.
+     * stack has the same id, and a hatch counts for the id ({@link HatchLedger}): the first copy
+     * that is in a Sequencer collects the counts that wait, and the other copies keep the counts
+     * that they had. Empty for a drive that no Sequencer's screen has named.
      */
     public Optional<UUID> id() {
         return Optional.ofNullable(id);
+    }
+
+    /**
+     * Returns whether the drive has its own id ({@link #id}). It makes no object, so the machine
+     * tick can call it.
+     */
+    public boolean hasId() {
+        return id != null;
+    }
+
+    /** Returns the drive's own id, or null: {@link HatchTally}'s lookup, which makes no object. */
+    @Nullable
+    UUID idOrNull() {
+        return id;
     }
 
     /**

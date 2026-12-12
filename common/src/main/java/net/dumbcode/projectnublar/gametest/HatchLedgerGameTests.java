@@ -145,7 +145,6 @@ public final class HatchLedgerGameTests {
      * the run goes on.
      */
     public static void aRunKeepsItsProgressWhenTheDriveTakesItsHatches(GameTestHelper helper) {
-        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
         UUID id = UUID.randomUUID();
         ItemStack ssd = new ItemStack(ItemInit.SSD.get());
         DriveData.EMPTY.withId(id).saveTo(ssd);
@@ -158,20 +157,7 @@ public final class HatchLedgerGameTests {
                 .thenExecuteAfter(
                         SequencingFixtures.MID_RUN_TICKS,
                         () -> {
-                            before[0] = SequencingFixtures.progress(sequencer);
-                            helper.assertTrue(before[0] > 0, "the run did not start");
-                            HatchLedger.recordHatch(
-                                    helper.getLevel(), genome(rex).withSourceDrive(id));
-                            openScreen(helper, sequencer);
-                            helper.assertValueEqual(
-                                    SequencingFixtures.drive(sequencer).hatched(rex),
-                                    1,
-                                    "hatches on the drive after the screen opened");
-                            assertProgress(helper, sequencer, before[0], "after the drive took it");
-                            sequencer.setItem(
-                                    SequencerMachine.SLOT_BONE_MATTER,
-                                    new ItemStack(Items.BONE_MEAL));
-                            assertProgress(helper, sequencer, before[0], "after the bone meal");
+                            before[0] = takeAHatchMidRun(helper, sequencer, id);
                         })
                 .thenExecuteAfter(
                         SequencingFixtures.RULES_TICKS,
@@ -180,6 +166,32 @@ public final class HatchLedgerGameTests {
                                         SequencingFixtures.progress(sequencer) > before[0],
                                         "the run did not go on from " + before[0]))
                 .thenSucceed();
+    }
+
+    /**
+     * In the middle of a run: a Tyrannosaurus hatch waits for the drive named {@code id}, a player
+     * opens the screen and the drive takes the hatch, then bone meal goes into its slot. The run's
+     * progress stays as it was at both steps.
+     *
+     * @return the run's progress before the drive took the hatch
+     */
+    private static int takeAHatchMidRun(
+            GameTestHelper helper, SequencerBlockEntity sequencer, UUID id) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        int before = SequencingFixtures.progress(sequencer);
+        helper.assertTrue(before > 0, "the run did not start");
+
+        HatchLedger.recordHatch(helper.getLevel(), genome(rex).withSourceDrive(id));
+        openScreen(helper, sequencer);
+        helper.assertValueEqual(
+                SequencingFixtures.drive(sequencer).hatched(rex),
+                1,
+                "hatches on the drive after the screen opened");
+        assertProgress(helper, sequencer, before, "after the drive took it");
+
+        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL));
+        assertProgress(helper, sequencer, before, "after the bone meal");
+        return before;
     }
 
     private static void assertProgress(

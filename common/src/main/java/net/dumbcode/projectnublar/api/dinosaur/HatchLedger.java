@@ -10,7 +10,9 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * The world's ledger of the hatches and failed eggs that wait for their drive (D577, decisions 16
  * and 17): a hatch happens far from the drive, so it waits here until the drive is in a Sequencer
  * again, and the Sequencer then writes the counts onto the drive ({@link #collect}). So the clone
- * count rises the next time the drive is in a Sequencer, and a copied drive shares it.
+ * count rises the next time the drive is in a Sequencer. The copies of a drive have one id: the
+ * first copy that is in a Sequencer collects the counts that wait, and the other copies keep the
+ * counts that they had.
  *
  * <p>One ledger for the whole world, in the server's own saved data (the store of 26.2 for data of
  * the whole world, beside the weather and the game rules), not in one dimension. The counts are
@@ -18,7 +20,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * fixer type as it is. Game-thread only: call every method on the server thread.
  */
 public final class HatchLedger extends SavedData {
-    private static final SavedDataType<HatchLedger> TYPE =
+    /** The saved data type; package-private for the save test. */
+    static final SavedDataType<HatchLedger> TYPE =
             new SavedDataType<>(
                     Constants.modLoc("hatch_ledger"),
                     HatchLedger::new,
@@ -31,7 +34,8 @@ public final class HatchLedger extends SavedData {
         this(new HatchTally());
     }
 
-    private HatchLedger(HatchTally tally) {
+    /** Makes a ledger that keeps {@code tally}: the save's read; package-private for the tests. */
+    HatchLedger(HatchTally tally) {
         this.tally = tally;
     }
 
@@ -78,11 +82,14 @@ public final class HatchLedger extends SavedData {
 
     /**
      * Returns {@code drive} with the hatches and failed eggs that wait for it added, and removes
-     * them from the ledger ({@link HatchTally#collect}). A drive with nothing waiting is returned
-     * as it is: the same object.
+     * them from the ledger ({@link HatchTally#collect}); the ledger is then marked for the next
+     * save. A drive with nothing waiting is returned as it is: the same object, and the ledger does
+     * not change.
      *
      * @param drive the data of the drive in a Sequencer
      * @return the drive with its waiting counts, or {@code drive} itself
+     * @throws ArithmeticException if a count of the drive would pass {@link Integer#MAX_VALUE}; the
+     *     ledger then does not change
      */
     public DriveData collect(DriveData drive) {
         DriveData collected = tally.collect(drive);

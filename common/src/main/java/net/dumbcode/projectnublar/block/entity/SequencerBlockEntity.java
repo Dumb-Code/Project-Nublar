@@ -578,14 +578,15 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Adds the hatches and failed eggs that wait for the drive in the slot in the world's hatch
      * ledger ({@link HatchLedger#collect}); a drive with no id has none. It runs at each slot
      * change, at the first tick after a load and when a player opens the screen, never in the
-     * work loop. The caller marks the change.
+     * work loop. The caller marks the change. The first-tick hook repeats while part cells wait,
+     * so when nothing waits this makes no object.
      *
      * @return true when the drive changed
      */
     private boolean takeHatchNews(ServerLevel level) {
         DriveData drive = driveInSlot();
         return drive != null
-                && drive.id().isPresent()
+                && drive.hasId()
                 && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
     }
 

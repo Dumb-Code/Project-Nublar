@@ -3,12 +3,14 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.EntityType;
@@ -34,7 +36,7 @@ class HatchTallyTest {
     }
 
     /** A genome of {@code species} whose last checked edit was against {@code drive}. */
-    private static DinoData genome(EntityType<?> species, UUID drive) {
+    static DinoData genome(EntityType<?> species, UUID drive) {
         DinoData genome = new DinoData();
         genome.setBaseDino(species);
         return genome.withSourceDrive(drive);
@@ -46,6 +48,20 @@ class HatchTallyTest {
         LookChoices choices =
                 new LookChoices(phenotype, Optional.empty(), Optional.empty(), List.of());
         return genome(species, drive).withLookChoices(choices);
+    }
+
+    /**
+     * A drive named {@code id} whose cow hatch count is the largest int: the save of a drive with
+     * one cow hatch, with that count raised to {@link Integer#MAX_VALUE}.
+     */
+    static DriveData atTheHatchLimit(UUID id) {
+        DriveData oneHatch = DriveData.EMPTY.withHatch(EntityTypes.COW).withId(id);
+        CompoundTag tag =
+                (CompoundTag) DriveData.CODEC.encodeStart(NbtOps.INSTANCE, oneHatch).getOrThrow();
+        tag.getListOrEmpty("species").getCompoundOrEmpty(0).putInt("hatched", Integer.MAX_VALUE);
+        DriveData full = DriveData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        assertEquals(Integer.MAX_VALUE, full.hatched(EntityTypes.COW), "the drive's cow hatches");
+        return full;
     }
 
     @Test
@@ -106,6 +122,24 @@ class HatchTallyTest {
         assertSame(named, tally.collect(named));
         assertSame(unnamed, tally.collect(unnamed), "a drive with no id takes nothing");
         assertEquals(1, tally.waitingDrives());
+    }
+
+    /**
+     * A collect whose sum would pass the largest count fails, and the counts keep waiting: a copy
+     * of the drive that can take them collects them later.
+     */
+    @Test
+    void aCollectThatOverflowsKeepsTheWaitingCounts() {
+        HatchTally tally = new HatchTally();
+        tally.recordHatch(genome(EntityTypes.COW, FIRST_DRIVE));
+        DriveData full = atTheHatchLimit(FIRST_DRIVE);
+
+        assertThrows(ArithmeticException.class, () -> tally.collect(full));
+
+        assertEquals(1, tally.waitingDrives(), "the hatch still waits for its drive");
+        DriveData copy = tally.collect(DriveData.EMPTY.withId(FIRST_DRIVE));
+        assertEquals(1, copy.hatched(EntityTypes.COW), "hatches on a copy that can take them");
+        assertEquals(0, tally.waitingDrives());
     }
 
     /** Decision 18: a genome that no checked edit touched names no drive, and counts nowhere. */
