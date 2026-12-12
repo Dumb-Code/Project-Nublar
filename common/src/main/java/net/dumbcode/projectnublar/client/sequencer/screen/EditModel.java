@@ -1,0 +1,402 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Function;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
+import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.MixBar;
+import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.world.entity.EntityType;
+
+/**
+ * Everything the Edit tab shows of one candidate genome: the base and donor rows, the open and the
+ * locked donor row, the parts of the DNA mix bar, the gene values, the risk, the gene bars that can
+ * be edited, the edit slots, and the verdict of the server's own check ({@link EditRules#check}).
+ * The page builds a new model when the candidate, the drive in the slot or the gene table changes,
+ * never per frame, and every part of the page reads the same model, so a click shows all its
+ * results in the same frame.
+ *
+ * <p>The candidate is a copy of the Sequencer's genome that the page's controls change; the static
+ * methods here make the next candidate. Shares are whole percents: the base share is the base
+ * dinosaur's part of the mix, the donor shares are in the genome's donor map, and they add up to
+ * 100 (decision 8). Immutable.
+ */
+final class EditModel {
+    /** The screen's cyan-to-blue set of the base dinosaur, never its skin colours (D300). */
+    static final ColourSwatch BASE_COLOURS = new ColourSwatch(0xFF7FE6F7, 0xFF3FA6E0, 0xFF2E6FD0);
+
+    private static final int FULL_PERCENT = 100;
+    private static final double HUNDREDTHS_PER_PERCENT = 100.0;
+    private static final String JUMP_GENE = "jump";
+
+    /** The donor rows in a fixed order, by entity id, so a row does not move while it changes. */
+    private static final Comparator<MixRow> DONOR_ORDER =
+            Comparator.comparing(row -> EntityType.getKey(row.animal()).toString());
+
+    private final DinoData candidate;
+    private final List<MixRow> mixRows;
+    private final List<MixBar.Part> mixParts;
+    private final int donorSlots;
+    private final OptionalInt lockedRowOpensAt;
+    private final GeneValues geneValues;
+    private final Risk risk;
+    private final Set<Genes.Gene> openGenes;
+    private final int editsUsed;
+    private final int editSlots;
+    private final EditVerdict verdict;
+
+    private EditModel(DinoData candidate, Sources sources) {
+        this.candidate = candidate;
+        EditGates gates = sources.gates();
+        EntityType<?> base = candidate.getBaseDino();
+        double baseDna =
+                base == null ? 0 : sources.drive().speciesHundredths(base) / HUNDREDTHS_PER_PERCENT;
+        this.mixRows = mixRowsOf(candidate, sources.colours());
+        this.mixParts = mixPartsOf(this.mixRows);
+        this.donorSlots = EditRules.donorSlots(baseDna, gates);
+        this.lockedRowOpensAt = lockedRowOpensAt(this.donorSlots, gates);
+        this.geneValues =
+                GeneValues.of(
+                        candidate,
+                        sources.table(),
+                        sources.base().noDonorJump(),
+                        gates,
+                        sources.risk());
+        this.risk = GenomeRisk.evaluate(candidate, sources.risk());
+        this.openGenes = openGenesOf(baseDna, sources);
+        GenderChoice choice = candidate.genderChoice();
+        this.editsUsed =
+                candidate
+                        .withGenderChoice(choice, EditRules.isGenderSure(choice, baseDna, gates))
+                        .editCount();
+        this.editSlots =
+                base == null ? 0 : EditRules.editSlots(sources.drive().cloneCount(base), gates);
+        this.verdict =
+                EditRules.check(
+                        candidate,
+                        new EditContext(sources.drive(), sources.table(), gates, sources.base()));
+    }
+
+    /**
+     * Builds the model of a candidate.
+     *
+     * @param candidate the candidate genome; the model keeps its own copy
+     * @param sources what the page knows besides the candidate
+     * @return the model
+     * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if a donor share is below 0 or not a number
+     */
+    static EditModel of(DinoData candidate, Sources sources) {
+        Objects.requireNonNull(sources, "sources");
+        return new EditModel(candidate.copy(), sources);
+    }
+
+    private static List<MixRow> mixRowsOf(
+            DinoData candidate, Function<EntityType<?>, ColourSwatch> colours) {
+        List<MixRow> donors = new ArrayList<>();
+        for (Map.Entry<DinoData.EntityInfo, Double> entry :
+                candidate.getEntityPercentages().entrySet()) {
+            EntityType<?> animal = entry.getKey().type();
+            if (animal != null) {
+                int share = (int) Math.round(entry.getValue());
+                donors.add(new MixRow(animal, share, colours.apply(animal), false));
+            }
+        }
+        donors.sort(DONOR_ORDER);
+        List<MixRow> rows = new ArrayList<>(donors.size() + 1);
+        EntityType<?> base = candidate.getBaseDino();
+        if (base != null) {
+            int share = (int) Math.round(candidate.getBasePercentage());
+            rows.add(new MixRow(base, share, BASE_COLOURS, true));
+        }
+        rows.addAll(donors);
+        return List.copyOf(rows);
+    }
+
+    private static List<MixBar.Part> mixPartsOf(List<MixRow> rows) {
+        List<MixBar.Part> parts = new ArrayList<>(rows.size());
+        for (MixRow row : rows) {
+            if (row.share() > 0) {
+                parts.add(new MixBar.Part(row.colours(), row.share()));
+            }
+        }
+        return List.copyOf(parts);
+    }
+
+    /** The DNA percent of the next donor slot, or none when all of them are open. */
+    private static OptionalInt lockedRowOpensAt(int donorSlots, EditGates gates) {
+        List<Integer> thresholds = gates.donorSlotThresholds();
+        return donorSlots < thresholds.size()
+                ? OptionalInt.of(thresholds.get(donorSlots))
+                : OptionalInt.empty();
+    }
+
+    /**
+     * The genes whose bar the Advanced view opens, by the gates of {@link EditRules}: a number gene
+     * from the edit threshold when the drive has isolated it, attack and defense from their own
+     * threshold, and no jump for a species that takes none; the colour gene once it is isolated.
+     * The gender bar and the look bars follow their own rules in the gene control (Task 19).
+     */
+    private static Set<Genes.Gene> openGenesOf(double baseDna, Sources sources) {
+        EditGates gates = sources.gates();
+        Set<Genes.Gene> open = new HashSet<>();
+        for (Genes.Gene gene : GeneInit.getList()) {
+            boolean isolated = EditRules.isIsolated(sources.drive(), gene, sources.table());
+            boolean opens =
+                    switch (gene.kind()) {
+                        case NUMBER ->
+                                isolated
+                                        && EditRules.canEdit(baseDna, gates)
+                                        && (!gene.attackOrDefense()
+                                                || EditRules.canEditAttackDefense(baseDna, gates))
+                                        && !(sources.base().noDonorJump()
+                                                && JUMP_GENE.equals(gene.name()));
+                        case COLOUR -> isolated;
+                        case GENDER -> false;
+                    };
+            if (opens) {
+                open.add(gene);
+            }
+        }
+        return Set.copyOf(open);
+    }
+
+    /**
+     * Returns a genome in the form that the Edit page writes (decision 8): the base species' share
+     * as the base share and only the donors in the donor map. The legacy page kept the base species
+     * in the donor map; its entry becomes the base share. Each donor share becomes a whole percent
+     * of 0 to {@link EditGates#donorMaxShare()}, a donor of no share or no animal leaves, and the
+     * base share is what the donors leave of 100. A genome of the new form comes back equal.
+     *
+     * @param genome the genome; not changed
+     * @param gates the editing values
+     * @return a new genome
+     */
+    static DinoData toNewForm(DinoData genome, EditGates gates) {
+        DinoData candidate = genome.copy();
+        EntityType<?> base = candidate.getBaseDino();
+        Map<DinoData.EntityInfo, Double> mix = candidate.getEntityPercentages();
+        List<Map.Entry<DinoData.EntityInfo, Double>> donors = new ArrayList<>();
+        for (Map.Entry<DinoData.EntityInfo, Double> entry : mix.entrySet()) {
+            EntityType<?> animal = entry.getKey().type();
+            if (animal != null && animal != base) {
+                donors.add(entry);
+            }
+        }
+        donors.sort(
+                Comparator.comparing(entry -> EntityType.getKey(entry.getKey().type()).toString()));
+        List<Map.Entry<DinoData.EntityInfo, Integer>> kept = new ArrayList<>();
+        int left = FULL_PERCENT;
+        for (Map.Entry<DinoData.EntityInfo, Double> donor : donors) {
+            int share = wholeShare(donor.getValue(), Math.min(gates.donorMaxShare(), left));
+            if (share > 0) {
+                kept.add(Map.entry(donor.getKey(), share));
+                left -= share;
+            }
+        }
+        mix.clear();
+        for (Map.Entry<DinoData.EntityInfo, Integer> donor : kept) {
+            candidate.addEntity(donor.getKey(), donor.getValue());
+        }
+        candidate.setBasePercentage(left);
+        return candidate;
+    }
+
+    /**
+     * A share rounded to a whole percent from 0 to {@code most}; 0 for one that is not a number.
+     */
+    private static int wholeShare(double share, int most) {
+        if (!Double.isFinite(share)) {
+            return 0;
+        }
+        return Math.clamp(Math.round(share), 0, most);
+    }
+
+    /**
+     * Returns the candidate with a donor at a new share, which it takes from the base or gives back
+     * to it, so the shares still add up to 100. A new donor joins the mix. The share stops at
+     * {@link EditGates#donorMaxShare()} and at what the base can give: its whole share. A donor
+     * moved to 0 stays in the mix at 0; the page takes it out when the player lets go.
+     *
+     * @param candidate the candidate of the new form ({@link #toNewForm}); not changed
+     * @param donor the donor animal
+     * @param wantedShare the share that the player asks for, in whole percent
+     * @param gates the editing values
+     * @return a new candidate
+     * @throws NullPointerException if an argument is null
+     */
+    static DinoData withDonorShare(
+            DinoData candidate, DinoData.EntityInfo donor, int wantedShare, EditGates gates) {
+        Objects.requireNonNull(donor, "donor");
+        DinoData next = candidate.copy();
+        int current = (int) Math.round(next.getEntityPercentage(donor));
+        int base = (int) Math.round(next.getBasePercentage());
+        int most = Math.min(gates.donorMaxShare(), current + base);
+        int share = Math.clamp(wantedShare, 0, most);
+        next.addEntity(donor, share);
+        next.setBasePercentage(base + current - share);
+        return next;
+    }
+
+    /** Returns a copy of the candidate genome, which the page sends to the server. */
+    DinoData candidate() {
+        return this.candidate.copy();
+    }
+
+    /**
+     * Returns true when the page may send the candidate: the server's check passes it, and it
+     * differs from the Sequencer's genome. A candidate that the server would refuse is never sent.
+     *
+     * @param serverGenome the Sequencer's genome as the client has it
+     */
+    boolean isSendable(DinoData serverGenome) {
+        return this.verdict == EditVerdict.OK && !this.candidate.equals(serverGenome);
+    }
+
+    /** Returns the base row first, then a row for each donor in the mix; immutable. */
+    List<MixRow> mixRows() {
+        return this.mixRows;
+    }
+
+    /** Returns one part of the DNA mix bar for each animal with a share above 0; immutable. */
+    List<MixBar.Part> mixParts() {
+        return this.mixParts;
+    }
+
+    /** Returns how many donors the drive's DNA of the base dinosaur allows, 0 to 3. */
+    int donorSlots() {
+        return this.donorSlots;
+    }
+
+    /** Returns true when the mix has room for one more donor: the "+ Add donor" row shows. */
+    boolean hasOpenRow() {
+        return donorRowCount() < this.donorSlots;
+    }
+
+    private int donorRowCount() {
+        int donors = 0;
+        for (MixRow row : this.mixRows) {
+            if (!row.base()) {
+                donors++;
+            }
+        }
+        return donors;
+    }
+
+    /** Returns the DNA percent that opens the next donor row, or none when all are open. */
+    OptionalInt lockedRowOpensAt() {
+        return this.lockedRowOpensAt;
+    }
+
+    /** Returns the percent of each number gene, with each donor's, edit's and trade-off's part. */
+    GeneValues geneValues() {
+        return this.geneValues;
+    }
+
+    /** Returns the hatch risk, the odd behaviour chance and the trade-off strength. */
+    Risk risk() {
+        return this.risk;
+    }
+
+    /**
+     * Returns true when the Advanced view's bar of a gene is open: purple, and it opens its
+     * control.
+     *
+     * @param gene the gene
+     */
+    boolean isGeneOpen(Genes.Gene gene) {
+        return this.openGenes.contains(gene);
+    }
+
+    /** Returns the edit slots that the candidate uses (D576), with the sure flag of the drive. */
+    int editsUsed() {
+        return this.editsUsed;
+    }
+
+    /** Returns the drive's edit slots for the base species (D577); 0 with no base. */
+    int editSlots() {
+        return this.editSlots;
+    }
+
+    /** Returns the verdict of the server's check for the candidate and the drive in the slot. */
+    EditVerdict verdict() {
+        return this.verdict;
+    }
+
+    /**
+     * What the page knows besides the candidate. Immutable when the colours function is.
+     *
+     * @param drive the drive in the slot; {@link DriveData#EMPTY} for none
+     * @param table the gene table that both sides read
+     * @param gates the editing values of the server file
+     * @param risk the risk numbers of the server file
+     * @param base the facts of the candidate's base species
+     * @param colours the three colours of a donor animal: its animal card's set, or the dim set
+     */
+    record Sources(
+            DriveData drive,
+            GeneTable table,
+            EditGates gates,
+            RiskCoefficients risk,
+            BaseSpecies base,
+            Function<EntityType<?>, ColourSwatch> colours) {
+        /**
+         * Checks that no component is null.
+         *
+         * @throws NullPointerException if a component is null
+         */
+        Sources {
+            Objects.requireNonNull(drive, "drive");
+            Objects.requireNonNull(table, "table");
+            Objects.requireNonNull(gates, "gates");
+            Objects.requireNonNull(risk, "risk");
+            Objects.requireNonNull(base, "base");
+            Objects.requireNonNull(colours, "colours");
+        }
+    }
+
+    /**
+     * One animal of the mix: the base dinosaur or a donor.
+     *
+     * @param animal the animal
+     * @param share its share of the mix in whole percent
+     * @param colours its three colours for the swatch, the slider and the mix part
+     * @param base true for the base dinosaur's row
+     */
+    record MixRow(EntityType<?> animal, int share, ColourSwatch colours, boolean base) {
+        /**
+         * Checks the animal and the colours.
+         *
+         * @throws NullPointerException if the animal or the colours are null
+         */
+        MixRow {
+            Objects.requireNonNull(animal, "animal");
+            Objects.requireNonNull(colours, "colours");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "EditModel[rows=" + this.mixRows + ", verdict=" + this.verdict + "]";
+    }
+}

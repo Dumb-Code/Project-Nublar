@@ -2,8 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
@@ -24,25 +22,15 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
-import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
-import net.dumbcode.projectnublar.client.widget.DNASlider;
-import net.dumbcode.projectnublar.client.widget.EntityWidget;
-import net.dumbcode.projectnublar.client.widget.GeneButton;
-import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
-import net.dumbcode.projectnublar.gui.widget.EditBox;
-import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
-import net.dumbcode.projectnublar.gui.widget.SliderSprites;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -62,7 +50,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
@@ -70,15 +57,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * P8. The Sequencer's Nublar widget sprites on each tab that draws them.
  * <p>
- * {@code f110_p08_dna_sliders} shows the basic Edit tab's DNA sliders: the select boxes in the
- * text box frame, the Nublar slider tracks and handles.
- * {@code f110_p08_slider_normal} shows a percentage gene's slider in Advanced Edit.
- * {@code f110_p08_slider_highlight} shows its highlighted handle under the pointer.
- * {@code f110_p08_slider_track} shows the highlighted track after arrow-key navigation.
- * {@code f110_p08_dropdown_closed} and {@code f110_p08_dropdown_open}: the Color editor's
- * closed down arrow and open up arrow, with the open filter focused in the focused text box frame,
- * the list in the text box frame and its scroll bar. {@code f110_p08_dropdown_row}: the row under
- * the pointer in the highlighted button frame and the ribbed thumb.
+ * {@code f15_t15_view_basic} shows the Edit tab as it opens, with the trapezoid under "Basic", and
+ * {@code f15_t15_view_advanced} the trapezoid under "Advanced" after a click on it.
  * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the species list of the
  * SSD beside its info card, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
@@ -108,14 +88,12 @@ import org.lwjgl.glfw.GLFW;
  * and the "Collect leftover" chip right of "Isolated". {@code f14_t17_chip_cut} shows a longer text
  * on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
- * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
- * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
  * {@code f14_t18_locked} shows a drive with "2 of 24 isolated" and the card of a locked gene with
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
- * that a click on the line opens. {@code f14_t18_dark_animals} shows the bars of two dark animals,
+ * that a click on the line opens, in its Advanced view. {@code f14_t18_dark_animals} shows the bars of two dark animals,
  * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
  * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
  * that no animal gives.
@@ -146,6 +124,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
     private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
     private static final Identifier GENE_MARK = Constants.modLoc("sequencer/gene_mark");
+    private static final Identifier VIEW_TRAPEZOID =
+            Constants.modLoc("sequencer/edit/view_trapezoid");
     /** The places of some genes in the list, which is sorted by name. */
     private static final int COLOUR_ROW = 1;
     private static final int GENDER_ROW = 7;
@@ -180,8 +160,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> screen(client).getMenu().storageSlot.getItem()
                     .is(ItemInit.SSD.get()));
             checkScrollBox(fixture);
-            checkSliders(fixture);
-            checkDropdown(fixture);
+            checkViewSwitch(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
             checkSlotPopup(fixture);
@@ -230,23 +209,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         return drive;
     }
 
-    /** A drive with a sample of each of the 15 fish colours that the Color gene needs. */
-    private static DriveData allFishColours() {
-        JsonArray colours = new JsonArray();
-        for (DyeColor colour : DriveData.GENE_COLOURS) {
-            colours.add(colour.getSerializedName());
-        }
-        JsonObject drive = new JsonObject();
-        drive.add("fish_colours", colours);
-        return DriveData.CODEC.parse(JsonOps.INSTANCE, drive).getOrThrow();
-    }
-
-    /** Waits until the client's storage slot shows a drive with {@code count} fish colours. */
-    private static void waitForFishColours(Fixture fixture, int count) {
-        fixture.context.waitFor(client -> DriveData.fromStack(
-                screen(client).getMenu().storageSlot.getItem()).fishColours().size() == count);
-    }
-
     private static void checkScrollBox(Fixture fixture) {
         fixture.context.waitFor(client -> showsText(client, "Chicken"));
         GuiPoint pointer = row(fixture, 1);
@@ -261,104 +223,47 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
     }
 
-    private static void checkSliders(Fixture fixture) {
-        click(fixture, atPanel(fixture, 210, 10));
-        fixture.context.runOnClient(client -> require(screen(client).children().stream()
-                        .anyMatch(child -> child instanceof DNASlider slider && slider.visible),
-                "The basic Edit tab shows no DNA slider"));
-        capture(fixture, "f110_p08_dna_sliders", AWAY, List.of(EditBox.FRAME_SPRITE,
-                SliderSprites.NUBLAR.track(), SliderSprites.NUBLAR.handle()));
-        click(fixture, atPanel(fixture, 49, 13));
-        GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                geneButton(screen(client), false)));
-        click(fixture, gene);
-        GuiPoint slider = fixture.context.computeOnClient(client -> {
-            GeneSlider widget = geneSlider(screen(client));
-            require(widget != null,
-                    "Advanced Edit did not open the selected gene's percentage slider");
-            return center(widget);
-        });
-        var sprites = SliderSprites.NUBLAR;
-        capture(fixture, "f110_p08_slider_normal", AWAY,
-                List.of(sprites.track(), sprites.handle()));
-        capture(fixture, "f110_p08_slider_highlight", slider,
-                List.of(sprites.track(), sprites.handleHighlighted()));
-        // NGLSlider handles arrow keys itself and does not forward Enter to AbstractSliderButton.
-        // Moving focus right from the gene buttons reaches the slider outside value-edit mode. The
-        // machine frame's warning tab right of the screen shares the first gene row's height, so
-        // right from that row ends on the tab; down from the tab reaches the slider below it.
-        int widgets = fixture.context.computeOnClient(client -> screen(client).children().size());
-        for (int step = 0; step < widgets; step++) {
-            if (fixture.context.computeOnClient(client -> focusesGeneSlider(screen(client)))) {
-                break;
-            }
-            boolean onGenes = fixture.context.computeOnClient(
-                    client -> screen(client).getFocused() instanceof GeneButton);
-            fixture.context.getInput().pressKey(onGenes ? GLFW.GLFW_KEY_RIGHT : GLFW.GLFW_KEY_DOWN);
-        }
-        fixture.context.runOnClient(client -> require(focusesGeneSlider(screen(client)),
-                "Arrow-key navigation did not focus the gene slider"));
-        capture(fixture, "f110_p08_slider_track", slider,
-                List.of(sprites.trackHighlighted(), sprites.handleHighlighted()));
-    }
-
     /**
-     * The Color gene's dropdown editor. The gene opens only when the drive has a sample of each of
-     * the 15 fish colours, so the step adds them, and takes them away again for the next steps.
+     * The Edit tab's view switch: it opens with the trapezoid under "Basic"; a click on "Advanced"
+     * chooses that view, and the trapezoid slides under it.
      */
-    private static void checkDropdown(Fixture fixture) {
-        changeSequencer(fixture, machine ->
-                machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(allFishColours())));
-        waitForFishColours(fixture, DriveData.GENE_COLOURS.size());
-        // The Advanced view reads the drive when it opens: to Basic, and to Advanced again.
-        click(fixture, atPanel(fixture, 49, 13));
-        click(fixture, atPanel(fixture, 49, 13));
-        GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                geneButton(screen(client), true)));
-        click(fixture, gene);
-        GuiPoint arrow = fixture.context.computeOnClient(client -> {
-            var dropdown = dropdown(screen(client));
-            require(!dropdown.isExtended(), "The Color dropdown should start closed");
-            return new GuiPoint(dropdown.getX() + dropdown.getWidth() - 10, dropdown.getY() + 4);
-        });
-        capture(fixture, "f110_p08_dropdown_closed", AWAY, List.of(DropdownSprites.NUBLAR.down()));
-        click(fixture, arrow);
-        GuiPoint filter = atPanel(fixture, 255, 44);
-        click(fixture, filter);
-        GuiPoint row = fixture.context.computeOnClient(client -> {
-            var dropdown = dropdown(screen(client));
-            require(dropdown.isExtended() && dropdown.isFocused(),
-                    "The Color dropdown should be open with its text filter focused");
-            require(dropdown.stream().count() > 4,
-                    "The Color dropdown needs more than four rows to show its scroll bar");
-            return new GuiPoint(dropdown.getX() + 10, dropdown.getY() + 27);
-        });
-        capture(fixture, "f110_p08_dropdown_open", filter, List.of(DropdownSprites.NUBLAR.up(),
-                EditBox.FRAME_FOCUSED_SPRITE, EditBox.FRAME_SPRITE,
-                ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
-                ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
-        capture(fixture, "f110_p08_dropdown_row", row, List.of(
-                FilteredSelectionWidget.HOVERED_ROW_SPRITE,
-                ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
-        changeSequencer(fixture, machine ->
-                machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY)));
-        waitForFishColours(fixture, 0);
+    private static void checkViewSwitch(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, atPanel(fixture, 210, 10));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic"),
+                "The Edit tab does not open with the trapezoid under Basic"));
+        capture(fixture, "f15_t15_view_basic", AWAY, List.of(VIEW_TRAPEZOID));
+        GuiPoint advanced = fixture.context.computeOnClient(client -> textCentre(client, "Advanced"));
+        click(fixture, advanced);
+        context.waitTicks(2 * SETTLE_TICKS);
+        context.runOnClient(client -> require(trapezoidIsUnder(client, "Advanced"),
+                "A click on Advanced does not move the trapezoid under it"));
+        capture(fixture, "f15_t15_view_advanced", AWAY, List.of(VIEW_TRAPEZOID));
     }
 
-    private static FilteredSelectionWidget<?, ?> dropdown(SequencerScreen screen) {
-        AdvancedColorWidget editor = null;
-        for (var child : screen.children()) {
-            if (child instanceof AdvancedColorWidget colour && colour.visible && colour.active) {
-                editor = colour;
+    /** Returns true when the drawn trapezoid of the view switch reaches past both ends of a label. */
+    private static boolean trapezoidIsUnder(Minecraft client, String label) {
+        var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+        Optional<ScreenRectangle> trapezoid =
+                boxOf(GuiProbe.blits(client, state, VIEW_TRAPEZOID));
+        for (GuiProbe.DrawnText line : GuiProbe.text(state)) {
+            if (line.value().equals(label) && trapezoid.isPresent()) {
+                ScreenRectangle box = trapezoid.get();
+                return box.left() < line.x() && box.right() > line.x() + client.font.width(label);
             }
         }
-        require(editor != null, "The Color gene did not open its dropdown editor");
-        for (var child : editor.children()) {
-            if (child instanceof FilteredSelectionWidget<?, ?> dropdown) {
-                return dropdown;
+        return false;
+    }
+
+    /** Returns the middle of a drawn text. */
+    private static GuiPoint textCentre(Minecraft client, String value) {
+        for (GuiProbe.DrawnText line : text(client)) {
+            if (line.value().equals(value)) {
+                return new GuiPoint(line.x() + client.font.width(value) / 2, line.y() + 4);
             }
         }
-        throw new IllegalStateException("The Color editor has no dropdown widget");
+        throw new IllegalStateException("No text " + value);
     }
 
     private static void checkSynthesis(Fixture fixture) {
@@ -373,32 +278,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f110_p08_synthesis_normal", AWAY, List.of(BorderedButton.SPRITE));
         capture(fixture, "f110_p08_synthesis_highlight", button,
                 List.of(BorderedButton.HIGHLIGHTED_SPRITE));
-    }
-
-    /** Returns the first active gene button of the Advanced view: Color, or another gene. */
-    private static GeneButton geneButton(SequencerScreen screen, boolean colour) {
-        for (var child : screen.children()) {
-            if (child instanceof GeneButton button && button.active
-                    && (button.type == GeneInit.COLOR.get()) == colour) {
-                return button;
-            }
-        }
-        throw new IllegalStateException("No active gene button, colour " + colour);
-    }
-
-    /** Returns the shown percentage control of the chosen gene, or null when none shows. */
-    private static GeneSlider geneSlider(SequencerScreen screen) {
-        for (var child : screen.children()) {
-            if (child instanceof GeneSlider slider && slider.active && slider.visible) {
-                return slider;
-            }
-        }
-        return null;
-    }
-
-    private static boolean focusesGeneSlider(SequencerScreen screen) {
-        GeneSlider slider = geneSlider(screen);
-        return slider != null && screen.getFocused() == slider;
     }
 
     private static BorderedButton beginButton(SequencerScreen screen) {
@@ -715,7 +594,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkLongList(fixture);
         checkViewChange(fixture);
         checkIsolatedView(fixture);
-        checkEditList(fixture);
     }
 
     /** The cards of a data pack reload reach the open card of the cow. */
@@ -845,72 +723,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             }
         }
         throw new IllegalStateException("The Sequence tab has no Isolated label");
-    }
-
-    /**
-     * The animal list of the Edit tab: the wheel scrolls it, and a rebuild with fewer rows starts
-     * at the top, so the player can pick the base dinosaur.
-     */
-    private static void checkEditList(Fixture fixture) {
-        ClientGameTestContext context = fixture.context;
-        changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_STORAGE,
-                drive(thirtySpecies()
-                        .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 1.0))
-                        .withSample(sample(EntityInit.TRICERATOPS.get(), null, 0.6))
-                        .withSample(sample(EntityInit.VELOCIRAPTOR.get(), null, 0.7)))));
-        click(fixture, atPanel(fixture, 210, 10));
-        if (context.computeOnClient(client -> screen(client).children().stream()
-                .anyMatch(child -> child instanceof GeneButton gene && gene.active))) {
-            click(fixture, atPanel(fixture, 49, 13));
-        }
-        click(fixture, sliderBox(fixture, 1));
-        GuiPoint middle = context.computeOnClient(client -> {
-            require(animalList(client).size() == 30, "The list does not have the 30 animals");
-            return center(animalList(client));
-        });
-        fixture.pointAtGui(middle.x(), middle.y());
-        context.getInput().scroll(-3);
-        context.waitFor(client -> animalList(client).getButtons().getFirst().getY()
-                == animalList(client).getY() - 30);
-        capture(fixture, "f14_t17_edit_scrolled", middle, List.of());
-
-        click(fixture, sliderBox(fixture, 0));
-        GuiPoint first = context.computeOnClient(client -> {
-            var list = animalList(client);
-            require(list.size() == 3, "The list does not have the three dinosaurs");
-            require(list.getButtons().getFirst().getY() == list.getY(),
-                    "The rebuilt list does not start at its first row");
-            return center(list.getButtons().getFirst());
-        });
-        capture(fixture, "f14_t17_edit_rebuilt", first, List.of());
-        boolean before = context.computeOnClient(WidgetSpritesClientGameTest::firstAnimalIsChosen);
-        click(fixture, first);
-        context.runOnClient(client -> require(firstAnimalIsChosen(client) != before,
-                "A click on the first dinosaur does not reach it"));
-    }
-
-    private static boolean firstAnimalIsChosen(Minecraft client) {
-        return ((EntityWidget) animalList(client).getButtons().getFirst()).isSelected();
-    }
-
-    /** Returns a point on the select box of a DNA slider of the Edit tab. */
-    private static GuiPoint sliderBox(Fixture fixture, int index) {
-        return fixture.context.computeOnClient(client -> {
-            List<DNASlider> sliders = screen(client).children().stream()
-                    .filter(DNASlider.class::isInstance).map(DNASlider.class::cast).toList();
-            DNASlider slider = sliders.get(index);
-            require(slider.visible && slider.active, "The Edit tab shows no slider " + index);
-            return new GuiPoint(slider.getX() + 4, slider.getY() + 4);
-        });
-    }
-
-    private static ScrollingButtonListWidget<?> animalList(Minecraft client) {
-        for (var child : screen(client).children()) {
-            if (child instanceof ScrollingButtonListWidget<?> list && list.active && list.visible) {
-                return list;
-            }
-        }
-        throw new IllegalStateException("The Edit tab shows no animal list");
     }
 
     /** A run on a Hard Drive, frozen at 13 % and at 42 %, then its end. */
@@ -1080,22 +892,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         return clipHeight(client, Constants.modLoc("sequencer/message_accent_isolated"));
     }
 
-    /** A click on the purple line opens the Edit tab with its gene buttons in the same frame. */
+    /** A click on the purple line opens the Edit tab in its Advanced view in the same frame. */
     private static void checkEditLink(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         GuiPoint link = atPanel(fixture, 250, 114);
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
         context.runOnClient(client -> require(!showsText(client, "3 of 24 isolated")
-                        && screen(client).children().stream().anyMatch(child ->
-                                child instanceof GeneButton gene && gene.active
-                                        && gene.type == GeneInit.IMMUNITY.get()),
-                "A click on the purple line does not open the Edit tab with the isolated gene"));
+                        && trapezoidIsUnder(client, "Advanced"),
+                "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_edit_tab", AWAY, List.of());
-        // Back to the Basic view, which the next checks expect, then to the Isolated view.
-        click(fixture, atPanel(fixture, 49, 13));
+        // Back to the Isolated view; the Edit tab goes back to its Basic view when it hides.
         click(fixture, atPanel(fixture, 131, 10));
         click(fixture, atPanel(fixture, 195, 25));
     }

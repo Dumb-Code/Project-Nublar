@@ -435,5 +435,7 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");
+        add("gui." + Constants.MODID + ".sequencer.edit.view.basic", "Basic");
+        add("gui." + Constants.MODID + ".sequencer.edit.view.advanced", "Advanced");
     }
 }

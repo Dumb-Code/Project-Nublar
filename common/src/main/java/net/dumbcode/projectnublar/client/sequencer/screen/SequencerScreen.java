@@ -96,7 +96,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final float HOVER_VISIBLE = 0.01F;
 
     private final List<SequencerPage> pages;
-    private final LegacyEditPage editPage;
+    private final EditPage editPage;
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
 
@@ -152,11 +152,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     public SequencerScreen(SequencerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        LegacyEntityPreview previews = new LegacyEntityPreview();
-        this.editPage = new LegacyEditPage(this, previews);
+        this.editPage = new EditPage(this);
         this.pages =
                 List.of(
-                        new SequencePage(this, previews),
+                        new SequencePage(this, new LegacyEntityPreview()),
                         this.editPage,
                         new LegacySynthesisPage(this));
         // The menu starts with every machine and inventory slot off; only the Sequence tab's
@@ -906,28 +905,6 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     <T extends AbstractWidget> T addPageWidget(T widget) {
         this.pageWidgets.add(widget);
         return addWidget(widget);
-    }
-
-    /**
-     * Adds a page's widget that the screen draws with its other widgets.
-     *
-     * @param widget the widget
-     * @param <T> the widget type
-     * @return the widget
-     */
-    <T extends AbstractWidget> T addPageRenderable(T widget) {
-        this.pageWidgets.add(widget);
-        return addRenderableWidget(widget);
-    }
-
-    /**
-     * Removes a page's widget.
-     *
-     * @param widget the widget
-     */
-    void removePageWidget(AbstractWidget widget) {
-        this.pageWidgets.remove(widget);
-        removeWidget(widget);
     }
 
     /**

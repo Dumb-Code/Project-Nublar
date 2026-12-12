@@ -1,0 +1,312 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.UUID;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.MixBar;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The model of the Edit page: one value that holds the rows, the mix, the gene values, the risk and
+ * the verdict of the server's check for a candidate genome (F1.5 Task 15). A unit test has no
+ * dinosaur of the mod, so the horse stands in as the base species, with the facts of a dinosaur.
+ */
+class EditModelTest {
+    private static final EditGates GATES = EditGates.DEFAULTS;
+    private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e015");
+    private static final double TOLERANCE = 1e-9;
+    private static final ColourSwatch TURTLE_COLOURS =
+            new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
+    private static final ColourSwatch OTHER_COLOURS =
+            new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
+
+    /** A one-set dinosaur stand-in with a Base layer only. */
+    private static final BaseSpecies DINOSAUR =
+            new BaseSpecies(
+                    true,
+                    false,
+                    false,
+                    List.of(VariantLayer.OWN_SET),
+                    List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
+
+    private static Genes.Gene immunity;
+    private static Genes.Gene speed;
+    private static EntityType<?> base;
+
+    private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+        base = EntityTypes.HORSE;
+        immunity = Genes.byName("immunity");
+        speed = Genes.byName("speed");
+    }
+
+    @BeforeEach
+    void publishTheTestTable() {
+        this.loadedBefore = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.TURTLE,
+                        new GeneData(Map.of(immunity, 50.0), Map.of()),
+                        EntityTypes.WOLF,
+                        new GeneData(Map.of(speed, 25.0), Map.of()),
+                        EntityTypes.PIG,
+                        new GeneData(Map.of(speed, -10.0), Map.of())));
+    }
+
+    @AfterEach
+    void putTheLoadedAnimalsBack() {
+        GeneTable.publishLoaded(this.loadedBefore);
+    }
+
+    // The rows.
+
+    @Test
+    void atSixtyPercentOneDonorRowIsOpenAndTheNextIsLockedAtSeventyFive() {
+        EditModel model = model(baseOnly(), drive(60));
+
+        assertEquals(1, model.donorSlots());
+        assertTrue(model.hasOpenRow(), "no open donor row at 60 %");
+        assertEquals(OptionalInt.of(75), model.lockedRowOpensAt());
+        assertEquals(1, model.mixRows().size());
+        assertTrue(model.mixRows().getFirst().base());
+
+        EditModel filled = model(withShare(baseOnly(), EntityTypes.TURTLE, 10), drive(60));
+        assertFalse(filled.hasOpenRow(), "a second donor row is open at 60 %");
+        assertEquals(OptionalInt.of(75), filled.lockedRowOpensAt());
+    }
+
+    @Test
+    void atOneHundredPercentThreeDonorRowsAreOpen() {
+        EditModel model = model(baseOnly(), drive(100));
+
+        assertEquals(3, model.donorSlots());
+        assertTrue(model.hasOpenRow());
+        assertEquals(OptionalInt.empty(), model.lockedRowOpensAt());
+
+        DinoData threeDonors =
+                withShare(
+                        withShare(
+                                withShare(baseOnly(), EntityTypes.TURTLE, 10),
+                                EntityTypes.WOLF,
+                                10),
+                        EntityTypes.PIG,
+                        10);
+        EditModel full = model(threeDonors, drive(100));
+        assertEquals(4, full.mixRows().size());
+        assertFalse(full.hasOpenRow(), "an open row beside three donors");
+        assertEquals(EditVerdict.OK, full.verdict());
+    }
+
+    @Test
+    void belowTheCloneThresholdNoDonorRowIsOpenAndTheFirstOpensAtFifty() {
+        EditModel model = model(baseOnly(), drive(49));
+
+        assertEquals(0, model.donorSlots());
+        assertFalse(model.hasOpenRow());
+        assertEquals(OptionalInt.of(50), model.lockedRowOpensAt());
+    }
+
+    // A pick and the shares.
+
+    @Test
+    void aDonorPickFillsTheRowTheMixTheEffectsAndTheRiskInOneModel() {
+        EditModel before = model(baseOnly(), drive(100));
+        assertEquals(0, before.geneValues().percent(immunity), TOLERANCE);
+        assertEquals(0, before.risk().failureChance(), TOLERANCE);
+
+        EditModel after = model(withShare(baseOnly(), EntityTypes.TURTLE, 10), drive(100));
+
+        List<EditModel.MixRow> rows = after.mixRows();
+        assertEquals(2, rows.size());
+        assertEquals(new EditModel.MixRow(base, 90, EditModel.BASE_COLOURS, true), rows.get(0));
+        assertEquals(
+                new EditModel.MixRow(EntityTypes.TURTLE, 10, TURTLE_COLOURS, false), rows.get(1));
+        assertEquals(
+                List.of(
+                        new MixBar.Part(EditModel.BASE_COLOURS, 90),
+                        new MixBar.Part(TURTLE_COLOURS, 10)),
+                after.mixParts());
+        // Turtle immunity 50 % at a tenth of the share, at most 50 %: 50 × 10 ÷ 50.
+        assertEquals(10, after.geneValues().percent(immunity), TOLERANCE);
+        assertTrue(after.risk().failureChance() > 0, "the risk does not follow the pick");
+        assertEquals(EditVerdict.OK, after.verdict());
+    }
+
+    @Test
+    void theSharesAlwaysAddUpToOneHundred() {
+        DinoData candidate = baseOnly();
+        int[][] moves = {{0, 30}, {1, 45}, {2, 80}, {0, 70}, {1, -5}, {2, 200}, {0, 0}, {1, 12}};
+        List<EntityType<?>> donors = List.of(EntityTypes.TURTLE, EntityTypes.WOLF, EntityTypes.PIG);
+        for (int[] move : moves) {
+            candidate = withShare(candidate, donors.get(move[0]), move[1]);
+            int total = 0;
+            for (EditModel.MixRow row : model(candidate, drive(100)).mixRows()) {
+                total += row.share();
+            }
+            assertEquals(100, total, "after a move of " + donors.get(move[0]) + " to " + move[1]);
+        }
+    }
+
+    @Test
+    void aDonorStopsAtFiftyPercentAndAtWhatTheBaseCanGive() {
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 70);
+        assertEquals(50, shareOf(turtle, EntityTypes.TURTLE));
+        assertEquals(50, turtle.getBasePercentage(), TOLERANCE);
+
+        DinoData wolf = withShare(turtle, EntityTypes.WOLF, 40);
+        assertEquals(10, wolf.getBasePercentage(), TOLERANCE);
+
+        DinoData pig = withShare(wolf, EntityTypes.PIG, 30);
+        assertEquals(10, shareOf(pig, EntityTypes.PIG));
+        assertEquals(0, pig.getBasePercentage(), TOLERANCE);
+
+        DinoData lower = withShare(pig, EntityTypes.TURTLE, 20);
+        assertEquals(30, lower.getBasePercentage(), TOLERANCE, "a donor's drop goes to the base");
+    }
+
+    // The forms of a genome.
+
+    @Test
+    void aGenomeOfTheLegacyFormBecomesTheNewForm() {
+        DinoData legacy = new DinoData();
+        legacy.setBaseDino(base);
+        legacy.addEntity(new DinoData.EntityInfo(base, null), 70);
+        legacy.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 30);
+
+        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+
+        assertEquals(70, candidate.getBasePercentage(), TOLERANCE);
+        assertEquals(
+                Map.of(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 30.0),
+                candidate.getEntityPercentages());
+        assertEquals(EditVerdict.OK, model(candidate, drive(100)).verdict());
+        assertEquals(2, legacy.getEntityPercentages().size(), "the server's genome changed");
+
+        DinoData rig = new DinoData();
+        rig.setBaseDino(base);
+        rig.addEntity(new DinoData.EntityInfo(base, null), 100);
+        DinoData rigCandidate = EditModel.toNewForm(rig, GATES);
+        assertEquals(100, rigCandidate.getBasePercentage(), TOLERANCE);
+        assertTrue(rigCandidate.getEntityPercentages().isEmpty());
+    }
+
+    @Test
+    void aNewFormGenomeStaysAsItIs() {
+        DinoData genome = withShare(baseOnly(), EntityTypes.TURTLE, 20);
+
+        assertEquals(genome, EditModel.toNewForm(genome, GATES));
+    }
+
+    // Sending.
+
+    @Test
+    void aCandidateThatTheServerWouldRefuseIsNotSent() {
+        DinoData server = baseOnly();
+        DinoData candidate = withShare(server, EntityTypes.TURTLE, 10);
+
+        EditModel belowClone = model(candidate, drive(40));
+        assertEquals(EditVerdict.BASE_BELOW_CLONE_THRESHOLD, belowClone.verdict());
+        assertFalse(belowClone.isSendable(server), "a refused candidate is sent");
+
+        DinoData notOnDrive = withShare(server, EntityTypes.CAT, 10);
+        assertEquals(EditVerdict.DONOR_NOT_ON_DRIVE, model(notOnDrive, drive(100)).verdict());
+        assertFalse(model(notOnDrive, drive(100)).isSendable(server));
+
+        assertTrue(model(candidate, drive(100)).isSendable(server));
+        assertFalse(
+                model(server, drive(100)).isSendable(server),
+                "a candidate equal to the server's genome is sent");
+    }
+
+    // The Advanced view's gene bars and the edit slots.
+
+    @Test
+    void aGeneBarOpensOnlyWithTheEditThresholdAndTheGeneIsolated() {
+        assertFalse(model(baseOnly(), drive(69)).isGeneOpen(immunity), "open below 70 %");
+        assertTrue(model(baseOnly(), drive(70)).isGeneOpen(immunity));
+        // No drive has all of the wolf and the pig, which give speed.
+        assertFalse(model(baseOnly(), drive(100)).isGeneOpen(speed));
+    }
+
+    @Test
+    void aNewDriveHasTwoEditSlotsAndAnUneditedGenomeUsesNone() {
+        EditModel model = model(baseOnly(), drive(100));
+
+        assertEquals(2, model.editSlots());
+        assertEquals(0, model.editsUsed());
+    }
+
+    // Fixtures.
+
+    private static EditModel model(DinoData candidate, DriveData drive) {
+        return EditModel.of(
+                candidate,
+                new EditModel.Sources(
+                        drive,
+                        GeneTable.current(),
+                        GATES,
+                        RiskCoefficients.DEFAULTS,
+                        DINOSAUR,
+                        type -> type == EntityTypes.TURTLE ? TURTLE_COLOURS : OTHER_COLOURS));
+    }
+
+    private static DinoData withShare(DinoData candidate, EntityType<?> donor, int share) {
+        return EditModel.withDonorShare(
+                candidate, new DinoData.EntityInfo(donor, null), share, GATES);
+    }
+
+    private static int shareOf(DinoData candidate, EntityType<?> donor) {
+        return (int) candidate.getEntityPercentage(new DinoData.EntityInfo(donor, null));
+    }
+
+    /** A genome of the base species at 100 % with no donor: the new form. */
+    private static DinoData baseOnly() {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(base);
+        genome.setBasePercentage(100);
+        return genome;
+    }
+
+    /** A drive with an id, {@code basePercent} of the base, and all of the turtle and wolf. */
+    private static DriveData drive(double basePercent) {
+        return DriveData.EMPTY
+                .withSample(dna(base, basePercent / 100))
+                .withSample(dna(EntityTypes.TURTLE, 1.0))
+                .withSample(dna(EntityTypes.WOLF, 1.0))
+                .withSample(dna(EntityTypes.PIG, 0.5))
+                .withId(DRIVE_ID);
+    }
+
+    private static DNAData dna(EntityType<?> type, double fraction) {
+        DNAData dna = new DNAData();
+        dna.setEntityType(type);
+        dna.setDnaPercentage(fraction);
+        return dna;
+    }
+}

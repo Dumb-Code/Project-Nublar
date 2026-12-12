@@ -171,6 +171,8 @@
   "gui.projectnublar.sequencer.chip.leftover": "Collect leftover",
   "gui.projectnublar.sequencer.chip.sample": "Insert a sample",
   "gui.projectnublar.sequencer.chip.sequencing": "Sequencing %s%%",
+  "gui.projectnublar.sequencer.edit.view.advanced": "Advanced",
+  "gui.projectnublar.sequencer.edit.view.basic": "Basic",
   "gui.projectnublar.sequencer.gene.animals": "Every animal at 100%%",
   "gui.projectnublar.sequencer.gene.colours": "Every color but black",
   "gui.projectnublar.sequencer.gene.edit": "Edit it in the Edit tab →",
