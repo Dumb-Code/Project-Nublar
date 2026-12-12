@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.item;
 
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -43,6 +44,9 @@ public class IncubatedEggItem extends DNADataItem {
             // genome; the egg keeps none. F1.9 keeps this call when it rebuilds the hatch.
             dinosaur.setDinoData(CloneRoll.roll(dinoData, dinosaur.getSpeciesData(),
                     pContext.getLevel().getRandom()));
+            // The hatch ledger (F1.5 Task 9, decision 16): the drive that the genome names counts
+            // this clone the next time it is in a Sequencer. F1.9 keeps this call too.
+            HatchLedger.recordHatch((ServerLevel) pContext.getLevel(), dinosaur.getDinoData());
             // Its first server tick applies the species record and keeps these bars: a full
             // hunger and thirst bar, and full stamina, the species' energy, which that tick makes
             // the energy maximum.

@@ -677,6 +677,15 @@ public final class GameTestInit {
                 () -> GenomeGameTests::aPackSizeEditChangesAVelociraptorPackCapacity);
         TEST_FUNCTIONS.register("abredyoungrollsitsownvalues",
                 () -> GenomeHatchGameTests::aBredYoungRollsItsOwnValues);
+        // The drive id and the hatch ledger (F1.5 Task 9).
+        TEST_FUNCTIONS.register("ahatchreachesitsdrivethenexttimeitisinasequencer",
+                () -> HatchLedgerGameTests::aHatchReachesItsDriveTheNextTimeItIsInASequencer);
+        TEST_FUNCTIONS.register("adriveintheslotgetsanidonce",
+                () -> HatchLedgerGameTests::aDriveInTheSlotGetsAnIdOnce);
+        TEST_FUNCTIONS.register("agenomewithnodrivecountsnowhere",
+                () -> HatchLedgerGameTests::aGenomeWithNoDriveCountsNowhere);
+        TEST_FUNCTIONS.register("arunkeepsitsprogresswhenthedrivetakesitshatches",
+                () -> HatchLedgerGameTests::aRunKeepsItsProgressWhenTheDriveTakesItsHatches);
     }
 
     private GameTestInit() {

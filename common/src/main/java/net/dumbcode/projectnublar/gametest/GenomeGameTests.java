@@ -484,7 +484,9 @@ public final class GenomeGameTests {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         List<Dinosaur> raptors = new ArrayList<>();
         for (int i = 0; i < PACK_RAPTORS; i++) {
-            raptors.add(hatchPackMember(helper, ANIMAL_POS.offset(PACK_STEP_X * (i - 2), 0, 0)));
+            raptors.add(
+                    hatchPackMember(
+                            helper, ANIMAL_POS.offset(PACK_STEP_X * (i - PACK_RAPTORS / 2), 0, 0)));
         }
         assertNear(
                 helper,

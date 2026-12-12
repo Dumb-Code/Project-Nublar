@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneGroup;
@@ -16,6 +18,11 @@ import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -96,6 +103,63 @@ class EditRulesTest {
         assertEquals(3, EditRules.editSlots(3, GATES));
         assertEquals(4, EditRules.editSlots(6, GATES));
         assertThrows(IllegalArgumentException.class, () -> EditRules.editSlots(-1, GATES));
+    }
+
+    /**
+     * D577 on the drive: three clones of a species (hatches and failed eggs) open one more edit
+     * slot for it than two do; clones of another species on the drive open none for it.
+     */
+    @Test
+    void aDriveWithThreeHatchedClonesOfASpeciesHasOneMoreEditSlotForItThanADriveWithTwo() {
+        DriveData two =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.COW)
+                        .withHatch(EntityTypes.COW)
+                        .withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG);
+        DriveData three = two.withFailedEgg(EntityTypes.COW);
+
+        int slotsAtTwo = EditRules.editSlots(two.cloneCount(EntityTypes.COW), GATES);
+        int slotsAtThree = EditRules.editSlots(three.cloneCount(EntityTypes.COW), GATES);
+
+        assertEquals(slotsAtTwo + 1, slotsAtThree);
+        assertEquals(
+                EditRules.editSlots(0, GATES),
+                EditRules.editSlots(three.cloneCount(EntityTypes.SHEEP), GATES),
+                "the pig and cow clones open no slot for a sheep");
+    }
+
+    /**
+     * The edit slots are a function of the drive value only: the copy that a second player's client
+     * reads through the sync, and a copied stack's saved value, give the same slots.
+     */
+    @Test
+    void aSecondPlayerWithTheSameDriveGetsTheSameEditSlots() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.COW)
+                        .withHatch(EntityTypes.COW)
+                        .withFailedEgg(EntityTypes.COW)
+                        .withId(UUID.fromString("00000000-0000-0000-0000-0000000000b1"));
+        RegistryFriendlyByteBuf buffer =
+                RegistryFriendlyByteBuf.decorator(
+                                RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+                        .apply(new FriendlyByteBuf(Unpooled.buffer()));
+        DriveData.STREAM_CODEC.encode(buffer, drive);
+        DriveData synced = DriveData.STREAM_CODEC.decode(buffer);
+        DriveData copied =
+                DriveData.CODEC
+                        .parse(
+                                NbtOps.INSTANCE,
+                                DriveData.CODEC.encodeStart(NbtOps.INSTANCE, drive).getOrThrow())
+                        .getOrThrow();
+
+        int slots = EditRules.editSlots(drive.cloneCount(EntityTypes.COW), GATES);
+
+        assertEquals(3, slots);
+        assertEquals(slots, EditRules.editSlots(synced.cloneCount(EntityTypes.COW), GATES));
+        assertEquals(slots, EditRules.editSlots(copied.cloneCount(EntityTypes.COW), GATES));
     }
 
     @Test

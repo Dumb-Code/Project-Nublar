@@ -51,10 +51,10 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The forty-three species tests (two in the forest template, for a jump's headroom) each have an
+ * The forty-five species tests (two in the forest template, for a jump's headroom) each have an
  * environment of their own too: four replace the static species records that every dinosaur
  * reads, one empties the static gene table, one sets a risk number of the server file, and the
- * other thirty-seven check the loaded ones.
+ * other thirty-nine check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
  * that every network reads.
@@ -646,7 +646,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("aneggitemcarriesnorolledvalue"),
             // Task 8, fix round 1: a carnivore's pack size reader, and a bred young's own roll.
             speciesTest("apacksizeeditchangesavelociraptorpackcapacity"),
-            speciesTest("abredyoungrollsitsownvalues"));
+            speciesTest("abredyoungrollsitsownvalues"),
+            // The drive id and the hatch ledger (F1.5 Task 9), registered by GameTestInit. The two
+            // that hatch a dinosaur run alone.
+            speciesTest("ahatchreachesitsdrivethenexttimeitisinasequencer"),
+            machineTest("adriveintheslotgetsanidonce", 20),
+            speciesTest("agenomewithnodrivecountsnowhere"),
+            machineTest("arunkeepsitsprogresswhenthedrivetakesitshatches", 80));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

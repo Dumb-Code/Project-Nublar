@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -45,6 +47,11 @@ class DriveDataCodecTest {
     private static final int THOUSAND = 1_000;
     private static final int COUNTER_DIGITS = 4;
 
+    /** A look variant of a species (D811), as a species file's {@code look.variants} names it. */
+    private static final String SORNA = "sorna";
+
+    private static final UUID DRIVE = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
+
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
@@ -63,7 +70,10 @@ class DriveDataCodecTest {
         return data;
     }
 
-    /** A drive with every kind of value: variants, biome shares, egg counts and fish colours. */
+    /**
+     * A drive with every kind of value: variants, biome shares, egg counts, hatches of look
+     * variants and fish colours.
+     */
     private static DriveData everyKindOfValue() {
         return DriveData.EMPTY
                 .withSample(sample(EntityTypes.COW, null, 0.25, BiomeGroup.PLAINS))
@@ -73,6 +83,8 @@ class DriveDataCodecTest {
                 .withHatch(EntityTypes.COW)
                 .withHatch(EntityTypes.COW)
                 .withFailedEgg(EntityTypes.COW)
+                .withHatch(EntityTypes.COW, SORNA)
+                .withHatch(EntityTypes.COW, SORNA)
                 .withHatch(EntityTypes.PIG)
                 .withFishColour(DyeColor.RED)
                 .withFishColour(DyeColor.LIME);
@@ -103,6 +115,13 @@ class DriveDataCodecTest {
         assertEquals(drive, DriveData.STREAM_CODEC.decode(buf));
         assertEquals(0, buf.readableBytes(), "the decoder must read every byte the encoder wrote");
         return bytes;
+    }
+
+    /** Returns what a client reads of {@code drive} through {@link DriveData#STREAM_CODEC}. */
+    private static DriveData syncedCopy(DriveData drive) {
+        RegistryFriendlyByteBuf buf = buffer();
+        DriveData.STREAM_CODEC.encode(buf, drive);
+        return DriveData.STREAM_CODEC.decode(buf);
     }
 
     @Test
@@ -219,6 +238,74 @@ class DriveDataCodecTest {
      */
     @Test
     void oneThousandEntriesRoundTripUnderThePacketLimit() {
+        DriveData drive = oneThousandEntries();
+
+        int bytes = syncedBytes(drive);
+        assertTrue(bytes < PACKET_LIMIT_BYTES, "1,000 entries sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+    }
+
+    /**
+     * The drive of {@link #oneThousandEntriesRoundTripUnderThePacketLimit} with its id and a hatch
+     * of a look variant whose id has the longest length a variant id may have.
+     */
+    @Test
+    void oneThousandEntriesWithAnIdStayUnderThePacketLimit() {
+        String longestLook = "v".repeat(VariantLayer.MAX_ID_LENGTH);
+        DriveData drive =
+                oneThousandEntries().withId(DRIVE).withHatch(EntityTypes.CAT, longestLook);
+
+        int bytes = syncedBytes(drive);
+        assertTrue(
+                bytes < PACKET_LIMIT_BYTES, "1,000 entries and an id sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+        assertEquals(Optional.of(DRIVE), load(save(drive)).id());
+    }
+
+    /** The id goes into the save under its own key and through the sync. */
+    @Test
+    void theDriveIdRoundTripsInTheSaveAndTheStream() {
+        DriveData drive = everyKindOfValue().withId(DRIVE);
+        CompoundTag tag = save(drive);
+
+        DriveData loaded = load(tag);
+
+        assertEquals(drive, loaded);
+        assertEquals(Optional.of(DRIVE), loaded.id());
+        assertEquals(Set.of(SaveVersion.KEY, "species", "fish_colours", "drive_id"), tag.keySet());
+        syncedBytes(drive);
+        assertEquals(Optional.of(DRIVE), syncedCopy(drive).id());
+        assertEquals(2, loaded.hatched(EntityTypes.COW, SORNA));
+    }
+
+    /**
+     * A drive saved before F1.5 has no id and no look-variant counts: it loads with its egg counts,
+     * and it equals the same drive made today with no id.
+     */
+    @Test
+    void anOldDriveSaveHasNoIdAndLoads() {
+        CompoundTag cow = new CompoundTag();
+        cow.putString("id", "minecraft:cow");
+        cow.putInt("hatched", 2);
+        cow.putInt("failed", 1);
+        ListTag species = new ListTag();
+        species.add(cow);
+        CompoundTag old = new CompoundTag();
+        old.putInt(SaveVersion.KEY, SaveVersion.CURRENT);
+        old.put("species", species);
+
+        DriveData drive = load(old);
+
+        assertEquals(Optional.empty(), drive.id());
+        assertEquals(2, drive.hatched(EntityTypes.COW));
+        assertEquals(1, drive.failed(EntityTypes.COW));
+        assertEquals(3, drive.cloneCount(EntityTypes.COW));
+        assertEquals(0, drive.hatched(EntityTypes.COW, VariantLayer.OWN_SET));
+        assertEquals(drive, load(save(drive)));
+    }
+
+    /** A drive with every kind of value and 1,000 entries; see the test that names it. */
+    private static DriveData oneThousandEntries() {
         String longestVariant = CatVariants.BRITISH_SHORTHAIR.identifier().toString();
         String longestId = DNAData.createStorageKey(EntityTypes.CAT, longestVariant);
         String variantStem = longestVariant.substring(0, longestVariant.length() - COUNTER_DIGITS);
@@ -240,9 +327,7 @@ class DriveDataCodecTest {
         for (String id : drive.ids()) {
             assertEquals(longestId.length(), id.length(), id);
         }
-        int bytes = syncedBytes(drive);
-        assertTrue(bytes < PACKET_LIMIT_BYTES, "1,000 entries sync in " + bytes + " bytes");
-        assertEquals(drive, load(save(drive)));
+        return drive;
     }
 
     @Test

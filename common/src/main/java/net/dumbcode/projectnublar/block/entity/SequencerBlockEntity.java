@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -22,6 +24,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -202,8 +205,20 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         super(BlockInit.SEQUENCER.masterType().get(), pos, state, SequencerMachine.DEFINITION);
     }
 
+    /**
+     * Makes the server menu of a player who opens the screen; only the server calls it. First the
+     * drive in the slot gets an id when it has none ({@link #nameDrive}) and takes the hatches that
+     * wait for it ({@link #takeHatchNews}).
+     */
     @Override
     protected MachineMenu createMenu(int containerId, Inventory inventory) {
+        if (this.level instanceof ServerLevel server) {
+            boolean changed = nameDrive(server);
+            changed |= takeHatchNews(server);
+            if (changed) {
+                setChanged();
+            }
+        }
         return new SequencerMenu(containerId, inventory, this);
     }
 
@@ -500,13 +515,16 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * does. Every slot change ends here, so the levels take what their slots hold at once, and a
      * swapped drive or sample starts the run again at once. A pipe that only tests a transfer
      * changes nothing: the item wrappers of both loaders call this method when a transaction is
-     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}).
+     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}). After the
+     * run's check, the drive takes the hatches that wait for it ({@link #takeHatchNews}).
      */
     @Override
     public void setChanged() {
-        if (this.level != null && !this.level.isClientSide()) {
+        if (this.level instanceof ServerLevel server) {
             takeIngredients();
             this.sequence.slotsChanged();
+            // After the run's check, so a drive that just went in has started the run again.
+            takeHatchNews(server);
         }
         super.setChanged();
     }
@@ -540,6 +558,59 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         int taken = Math.min(stack.getCount(), limit - level);
         stack.shrink(taken);
         return level + taken;
+    }
+
+    /**
+     * Gives the drive in the slot an id when it has none (F1.5 Task 9): a random UUID, as vanilla
+     * makes an entity's. Only a screen opening calls it, so a drive that a pipe or a hopper puts in
+     * stays the stack it was. The caller marks the change.
+     *
+     * @return true when the drive changed
+     */
+    private boolean nameDrive(ServerLevel level) {
+        DriveData drive = driveInSlot();
+        return drive != null
+                && drive.id().isEmpty()
+                && rewriteDrive(drive, drive.withId(Mth.createInsecureUUID(level.getRandom())));
+    }
+
+    /**
+     * Adds the hatches and failed eggs that wait for the drive in the slot in the world's hatch
+     * ledger ({@link HatchLedger#collect}); a drive with no id has none. It runs at each slot
+     * change, at the first tick after a load and when a player opens the screen, never in the
+     * work loop. The caller marks the change.
+     *
+     * @return true when the drive changed
+     */
+    private boolean takeHatchNews(ServerLevel level) {
+        DriveData drive = driveInSlot();
+        return drive != null
+                && drive.id().isPresent()
+                && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
+    }
+
+    /** Returns the data of the drive in the slot, or null when the slot holds no drive. */
+    private @Nullable DriveData driveInSlot() {
+        ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
+        return stack.getItem() instanceof DiskStorageItem ? DriveData.fromStack(stack) : null;
+    }
+
+    /**
+     * Writes {@code after} onto the drive in the slot when it is not {@code before}, and tells the
+     * sequencing run that the drive is the same one ({@link SequenceTask#driveRewritten}), so a
+     * run in progress keeps its progress.
+     *
+     * @return true when the drive changed
+     */
+    private boolean rewriteDrive(DriveData before, DriveData after) {
+        if (after.equals(before)) {
+            return false;
+        }
+        ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
+        ItemStack old = stack.copy();
+        after.saveTo(stack);
+        this.sequence.driveRewritten(old);
+        return true;
     }
 
     /**
@@ -635,10 +706,17 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * entity and its other cells are part blocks. The first pass updates no neighbour, as
      * {@code MachineBlock} removes part cells; the second sends the neighbour and shape updates.
      * Each removal writes one log line (D482).
+     * <p>
+     * A Sequencer of the framework lets its drive take the hatches that waited for it
+     * ({@link #takeHatchNews}): this is the first tick after a load, with the level set. A repeat
+     * while the part cells wait finds nothing new.
      */
     @Override
     protected void beforePartCellCheck(ServerLevel level) {
         if (!this.oldSequencer) {
+            if (takeHatchNews(level)) {
+                setChanged();
+            }
             return;
         }
         Block sequencer = getBlockState().getBlock();
