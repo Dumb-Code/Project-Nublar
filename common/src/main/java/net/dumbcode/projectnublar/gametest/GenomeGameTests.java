@@ -9,42 +9,49 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * GameTests of the genes (F1.5 Tasks 6 and 7): an animal gets its stats from its genome in {@link
- * GenomeEffects#apply}, once per change, and each gene group reaches the value its reader uses.
- * Each test spawns an animal as an egg hatch does, gives it a genome and checks it after its first
- * ticks. Each runs in an empty environment of its own ({@code ModGameTestProvider}, a species
- * test). {@link GenomeHatchGameTests} holds the hatch roll's tests and uses the helpers here. Run a
- * test with {@code /test run projectnublar:<name>}, where the name is the method name in lower
- * case:
+ * GameTests of {@link GenomeEffects#apply}, the gene readers and the Sequencer rig. Each runs in
+ * its own species test environment. {@link GenomeHatchGameTests} shares the hatch helpers. Run
+ * {@code /test run projectnublar:<name>} with the method name in lower case.
  *
  * <ul>
  *   <li>{@code athirtypercentspeededitchangesthemovementspeedattribute}
@@ -65,6 +72,7 @@ import net.minecraft.world.level.block.Block;
  *   <li>{@code thehighestjumplandswithnofalldamage}
  *   <li>{@code theaggressionintelligencetrustandoxygeneditsreachtheirattributes}
  *   <li>{@code apacksizeeditchangesavelociraptorpackcapacity}
+ *   <li>{@code therigstillmakesatyrannosaurus}
  * </ul>
  *
  * {@code areloadrebuildsonce} replaces the species records, so it runs only on the GameTest server
@@ -806,6 +814,93 @@ public final class GenomeGameTests {
     /** The base value of a mod attribute. */
     private static double modBase(Dinosaur animal, Attribute attribute) {
         return animal.getAttributeBaseValue(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute));
+    }
+
+    /** The tester's rig still synthesizes and hatches a Tyrannosaurus without a player edit. */
+    public static void theRigStillMakesATyrannosaurus(GameTestHelper helper) {
+        SequencerBlockEntity rig = rigForSynthesis(helper);
+        synthesizeAndHatchRex(
+                helper,
+                rig,
+                animal ->
+                        helper.assertTrue(
+                                animal.getDinoData().sourceDrive().isEmpty(),
+                                "the unedited rig genome acquired a source drive"));
+    }
+
+    /** Stocks a powered Sequencer with the real rig and the machine chain's ten-tick dev chip. */
+    public static SequencerBlockEntity rigForSynthesis(GameTestHelper helper) {
+        SequencerBlockEntity sequencer =
+                SequencerGameTests.placeAssembled(helper, SequencingFixtures.MASTER);
+        SequencingFixtures.placeGenerator(helper, SequencingFixtures.MASTER);
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        var source =
+                server.createCommandSourceStack()
+                        .withLevel(level)
+                        .withPosition(Vec3.atCenterOf(sequencer.getBlockPos()))
+                        .withSuppressedOutput();
+        server.getCommands().performPrefixedCommand(source, "projectnublar machine rig sequencer");
+        sequencer.setItem(
+                SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        return sequencer;
+    }
+
+    /**
+     * Runs synthesis, checks the tube against the accepted genome and hatches an incubated egg
+     * carrying that tube's data. Runs the check after the first server ticks, then ends the test.
+     */
+    public static void synthesizeAndHatchRex(
+            GameTestHelper helper, SequencerBlockEntity sequencer, Consumer<Dinosaur> check) {
+        DinoData expected = sequencer.getDinoData().copy();
+        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(sequencer::toggleSynth)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                sequencer.getItem(output).is(ItemInit.TEST_TUBE_ITEM.get()),
+                                "synthesis produced no tube"))
+                .thenExecute(() -> {
+                    DinoData tube = DinoData.fromStack(sequencer.removeItem(output, 1));
+                    helper.assertValueEqual(tube, expected, "the synthesized genome");
+                    hatchRexEgg(helper, tube);
+                    HatchLedger.of(helper.getLevel()).collect(SequencingFixtures.drive(sequencer));
+                })
+                .thenExecuteAfter(SETTLE_TICKS, () -> check.accept(onlyRex(helper)))
+                .thenSucceed();
+    }
+
+    /** Uses one incubated egg on the arena floor and returns the only live Tyrannosaurus there. */
+    public static Dinosaur hatchRexEgg(GameTestHelper helper, DinoData genome) {
+        helper.assertTrue(
+                genome.getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get(),
+                "expected a Tyrannosaurus egg, got " + genome.getBaseDino());
+        ItemStack egg = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        genome.saveTo(egg);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+        helper.useBlock(ANIMAL_POS.below(), player);
+        return onlyRex(helper);
+    }
+
+    private static Dinosaur onlyRex(GameTestHelper helper) {
+        List<? extends Dinosaur> animals = helper.getEntities(EntityInit.TYRANNOSAURUS_REX.get());
+        helper.assertValueEqual(animals.size(), 1, "Tyrannosaurus hatchlings in the arena");
+        return animals.getFirst();
+    }
+
+    /** Saves and reloads the hatchling off-world and returns its genome. */
+    public static DinoData savedGenome(GameTestHelper helper, Dinosaur animal) {
+        Entity loaded =
+                EntityType.loadEntityRecursive(
+                        animal.getType(),
+                        DinosaurSaveGameTests.save(helper, animal),
+                        helper.getLevel(),
+                        EntitySpawnReason.LOAD,
+                        entity -> entity);
+        helper.assertTrue(loaded instanceof Dinosaur, "the hatchling loaded as " + loaded);
+        return ((Dinosaur) loaded).getDinoData();
     }
 
     /** The +30 % speed edit. */

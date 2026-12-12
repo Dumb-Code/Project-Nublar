@@ -686,6 +686,9 @@ public final class GameTestInit {
                 () -> HatchLedgerGameTests::aGenomeWithNoDriveCountsNowhere);
         TEST_FUNCTIONS.register("arunkeepsitsprogresswhenthedrivetakesitshatches",
                 () -> HatchLedgerGameTests::aRunKeepsItsProgressWhenTheDriveTakesItsHatches);
+        // The unedited Sequencer rig (F1.5 Task 22).
+        TEST_FUNCTIONS.register("therigstillmakesatyrannosaurus",
+                () -> GenomeGameTests::theRigStillMakesATyrannosaurus);
     }
 
     private GameTestInit() {

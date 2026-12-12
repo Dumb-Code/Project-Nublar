@@ -67,6 +67,22 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "arefusededitsyncsthegenomeagain",
                 () -> EditCheckGameTests::aRefusedEditSyncsTheGenomeAgain);
+        // From the checked edit to the hatched animal (F1.5 Task 22).
+        TEST_FUNCTIONS.register(
+                "aneditedgenomereachesthehatchedanimal",
+                () -> EditCheckGameTests::anEditedGenomeReachesTheHatchedAnimal);
+        TEST_FUNCTIONS.register(
+                "everycontrolroundtripsthroughtheserver",
+                () -> EditCheckGameTests::everyControlRoundTripsThroughTheServer);
+        TEST_FUNCTIONS.register(
+                "arefusededitkeepsthelastacceptedgenome",
+                () -> EditCheckGameTests::aRefusedEditKeepsTheLastAcceptedGenome);
+        TEST_FUNCTIONS.register(
+                "thehatchcountopensaneditslot",
+                () -> EditCheckGameTests::theHatchCountOpensAnEditSlot);
+        TEST_FUNCTIONS.register(
+                "aphenotypepickreachesthesavedhatchling",
+                () -> EditCheckGameTests::aPhenotypePickReachesTheSavedHatchling);
     }
 
     private GeneTestInit() {

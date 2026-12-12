@@ -669,7 +669,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acopieddrivehasthesamepresets", 20),
             // A refused edit syncs the genome again (F1.5 Task 15, fix round 1), registered by
             // GeneTestInit.
-            machineTest("arefusededitsyncsthegenomeagain", 20));
+            machineTest("arefusededitsyncsthegenomeagain", 20),
+            // Edit acceptance (F1.5 Task 22). Each test that hatches animals runs alone.
+            speciesTest("aneditedgenomereachesthehatchedanimal"),
+            machineTest("everycontrolroundtripsthroughtheserver", 20),
+            machineTest("arefusededitkeepsthelastacceptedgenome", 20),
+            speciesTest("thehatchcountopensaneditslot"),
+            speciesTest("aphenotypepickreachesthesavedhatchling"),
+            speciesTest("therigstillmakesatyrannosaurus"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

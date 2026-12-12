@@ -611,3 +611,13 @@ common/src/generated/resources/data/projectnublar/test_instance/apresetwiththeco
 common/src/generated/resources/data/projectnublar/test_instance/acopieddrivehasthesamepresets.json
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/ColourButtonGameTests.java
 common/src/generated/resources/data/projectnublar/test_instance/arefusededitsyncsthegenomeagain.json
+common/src/generated/resources/data/projectnublar/test_environment/aneditedgenomereachesthehatchedanimal.json
+common/src/generated/resources/data/projectnublar/test_environment/aphenotypepickreachesthesavedhatchling.json
+common/src/generated/resources/data/projectnublar/test_environment/thehatchcountopensaneditslot.json
+common/src/generated/resources/data/projectnublar/test_environment/therigstillmakesatyrannosaurus.json
+common/src/generated/resources/data/projectnublar/test_instance/aneditedgenomereachesthehatchedanimal.json
+common/src/generated/resources/data/projectnublar/test_instance/aphenotypepickreachesthesavedhatchling.json
+common/src/generated/resources/data/projectnublar/test_instance/arefusededitkeepsthelastacceptedgenome.json
+common/src/generated/resources/data/projectnublar/test_instance/everycontrolroundtripsthroughtheserver.json
+common/src/generated/resources/data/projectnublar/test_instance/thehatchcountopensaneditslot.json
+common/src/generated/resources/data/projectnublar/test_instance/therigstillmakesatyrannosaurus.json
