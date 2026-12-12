@@ -235,8 +235,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                 "f14b_p12_door_tick_" + age,
                 new Region(461, 148, 156, 96),
                 List.of());
-        fixture.context.runOnClient(client ->
-                require(client.level.getGameTime() == frameTime, "Door snapshot clock advanced"));
+        // No clock check after the picture: the server's time packet, which it sends every 20
+        // ticks also while frozen, may set the clock back while the picture is read back.
     }
 
     private static void checkPowerLoss(Fixture fixture) {

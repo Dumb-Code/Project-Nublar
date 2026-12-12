@@ -75,7 +75,15 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeDrawClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EmbryoSyringeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeToSequencerClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeRecipeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerScreensClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerPowerMotionClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ProcessorScreensClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest"
         ]
     },
     "depends": {
