@@ -105,10 +105,8 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
 - Review the tests: a fresh Fable, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
 - Run: the orchestrator runs the client GameTests on a hidden Windows desktop, as a background command, one run at a time, so the game window never shows or takes focus: set `NUBLAR_DIR` to the repo or worktree folder, then `python tools/client-gametest/run_on_hidden_desktop.py <any folder> <log file> <absolute path of tools/client-gametest/run_client_gametest.cmd>`. The script runs `gradlew :fabric:runClientGameTest --offline --no-daemon`; `--no-daemon` matters, because a running Gradle daemon lives on the visible desktop. Never run `:fabric:runClientGameTest` directly on the lead's desktop. A model is not needed to run it. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
-- Judge: two judges look at every screenshot against its expectation, in one call per round each.
-  - Fable, effort high: best published vision and screen-understanding scores of the candidates.
-  - `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`: OpenAI's vision and computer-use model, and a second vendor, so the two judges fail differently.
-  - Each judge names the part of the picture that it judged. A picture passes only when both pass it. A split goes to the lead's list as "judges disagree".
+- Judge: two separate Terra runs look at every screenshot against its expectation, one call per round each: `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`. Start each run fresh with the same prompt; neither run sees the other's verdicts. No Fable judge: it costs far more and found fewer faults (F1.4b round 3, 7 known faults: Fable 2, Terra 5 and 7; lead, 2026-12-11).
+  - Each run names the part of the picture that it judged. A picture passes only when both runs pass it. A split goes to the lead's list as "judges disagree".
   - The writer never judges its own tests.
 - Golden pictures: a picture of a GUI screen or of a still block scene that both judges passed becomes a template in the test's resources. From then on the test compares by code with `assertScreenshotEquals` (`TestScreenshotComparisonOptions`, one `withRegion` for each screen part), and a picture that matches its template goes to no judge. A scene with a moving animal or particles keeps the judges. A failed comparison goes to the judges with the template beside it.
 - Fix: failed tests and failed pictures go to the builder, as in "Build each task". Rerun the failed tests after each fix. Five rounds at most, then the line goes to the lead's list.
@@ -136,7 +134,7 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - The webhook URL is a secret in `~/.project-nublar/discord-webhook.txt`. Never print it, commit it or put it in a brief.
 
 ## When a call fails or a model hits its limit
-- Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: Fable judges alone, and every picture line also goes to the lead.
+- Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: two GPT-6.3 Astra runs judge; if Codex is out, Opus judges alone, and every picture line also goes to the lead.
 - If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
 - Name the fallback in the decisions list.
 
