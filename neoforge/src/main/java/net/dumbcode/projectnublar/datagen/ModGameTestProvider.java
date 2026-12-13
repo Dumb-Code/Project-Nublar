@@ -138,7 +138,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("azerogeneratorbufferstoresandoffersnothing"),
                     new CommonConfigTestEnvironment("power.basic_buffer_fe", 0),
                     environment("adrivetimeofonehourreachestheclient"),
-                    new CommonConfigTestEnvironment("sequencer.drive_seconds.hard_drive", 3600));
+                    new CommonConfigTestEnvironment("sequencer.drive_seconds.hard_drive", 3600),
+                    environment("achangedlosskeycomputesthepathsagain"),
+                    new CommonConfigTestEnvironment("power.conduit_loss.copper", 25));
 
     /**
      * The environments of the overload tests that set a switch of the common config: the switch
@@ -711,7 +713,18 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("agoldconduitjoinsacoppernetwork", 20),
             machineTest("agoldconduitswapsaplacedcopperoneandgivesitback", 20),
             machineTest("acopperconduitdoesnotswapagoldone", 20),
-            machineTest("aswappedconduitkeepsthenetworkpowered", 20));
+            machineTest("aswappedconduitkeepsthenetworkpowered", 20),
+            machineTest("eachendpointhasthelossofitsline", 20),
+            machineTest("aswappedconduitchangesthelossatthenexttick", 20),
+            machineTest("anemptygeneratorisnostartandachargedoneis", 20),
+            machineTest("twonetworksthatjoinkeeptheirlosses", 20),
+            machineTest("acutlinegivesthefarpartitsownloss", 20),
+            machineTest("anewcellofamachinebesideanearerconduitlowersitsloss", 20),
+            machineTest("aquietnetworkcomputesnopaths", 140),
+            machineTest("athousandconduitnetworkcomputesitspathsonce", 20),
+            new TestEntry("achangedlosskeycomputesthepathsagain", HerdGameTests.ARENA, 60,
+                    environment("achangedlosskeycomputesthepathsagain"), true),
+            machineTest("withtheneargeneratorawaythefargeneratorslinecounts", 1200));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:common_config",
+  "path": "power.conduit_loss.copper",
+  "value": 25
+}

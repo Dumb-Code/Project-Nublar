@@ -1,7 +1,12 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import java.util.Arrays;
 import java.util.List;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -101,6 +106,15 @@ public final class PowerNetworkGameTests {
 
     /** Conduits in the run of {@code areloadedchunkrejoinsitsnetworkinonepass}. */
     private static final int RELOAD_RUN_LENGTH = 3;
+
+    private static final int LINE_LENGTH = 20;
+    private static final BlockPos LINE_SOURCE = new BlockPos(1, FLOOR_Y, 2);
+    private static final BlockPos LINE_END = LINE_SOURCE.east(LINE_LENGTH + 1);
+    private static final int ROWS_PER_LAYER = 10;
+    private static final int COUNTED_LENGTH = 1000;
+    private static final int TIMED_LENGTH = 5000;
+    private static final int TIMED_PASSES = 5;
+    private static final int STABLE_TICKS = 20;
 
     private PowerNetworkGameTests() {
         throw new AssertionError("No instances");
@@ -692,6 +706,376 @@ public final class PowerNetworkGameTests {
                                     "no new power reached the consumer after the swap");
                         })
                 .thenSucceed();
+    }
+
+    /** A direct contact and the far end of the same line have different losses. */
+    public static void eachEndpointHasTheLossOfItsLine(GameTestHelper helper) {
+        placeLossLine(helper);
+        BlockPos direct = LINE_SOURCE.north();
+        PowerFlowFixtures.placeConsumer(helper, direct);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            PowerNetwork network = assertLossLine(helper);
+                            assertLoss(helper, network, direct, 0);
+                        })
+                .thenSucceed();
+    }
+
+    /** Swapping all twenty blocks to gold lowers the loss at the next feed. */
+    public static void aSwappedConduitChangesTheLossAtTheNextTick(GameTestHelper helper) {
+        placeLossLine(helper);
+        Block gold = BlockInit.GOLD_POWER_CONDUIT.get();
+        Player player = holdingConduits(helper, GameType.CREATIVE, gold);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertLossLine(helper);
+                            for (int step = 1; step <= LINE_LENGTH; step++) {
+                                BlockPos pos = LINE_SOURCE.east(step);
+                                helper.useBlock(pos, player);
+                                helper.assertBlockPresent(gold, pos);
+                            }
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            PowerNetwork network =
+                                    assertNetwork(helper, LINE_SOURCE, LINE_LENGTH + 1);
+                            assertLoss(helper, network, LINE_END, 200);
+                        })
+                .thenSucceed();
+    }
+
+    /** A switched-off generator starts a path only for the tick its last FE is on offer. */
+    public static void anEmptyGeneratorIsNoStartAndAChargedOneIs(GameTestHelper helper) {
+        placeFueledGenerator(helper, LINE_SOURCE);
+        placeRun(helper, LINE_SOURCE.east(), LINE_LENGTH);
+        GeneratorBlockEntity near = PowerFlowFixtures.placeGenerator(helper, LINE_END);
+        near.setSwitchedOn(false);
+        BlockPos consumer = LINE_END.north();
+        PowerFlowFixtures.placeConsumer(helper, consumer);
+        PowerNetwork[] line = new PowerNetwork[1];
+        int[] version = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            line[0] = assertNetwork(helper, LINE_SOURCE, LINE_LENGTH + 2);
+                            version[0] = line[0].membershipVersion();
+                            assertLoss(helper, line[0], consumer, 500);
+                            near.getEnergyStorage().setEnergy(1);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertLoss(helper, line[0], consumer, 0);
+                            helper.assertValueEqual(
+                                    near.getEnergyStorage().getEnergy(), 0, "FE left");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertSameNetwork(
+                                    helper,
+                                    LINE_SOURCE,
+                                    line[0],
+                                    LINE_LENGTH + 2,
+                                    version[0],
+                                    "after the near buffer emptied");
+                            assertLoss(helper, line[0], consumer, 500);
+                        })
+                .thenSucceed();
+    }
+
+    /** The larger network adopts the gold line and its source, contacts and conductor tiers. */
+    public static void twoNetworksThatJoinKeepTheirLosses(GameTestHelper helper) {
+        BlockPos gap = LINE_SOURCE.east(9);
+        BlockPos east = gap.east(3);
+        BlockPos westConsumer = gap.west().north();
+        BlockPos eastConsumer = gap.east().north();
+        placeFueledGenerator(helper, LINE_SOURCE);
+        placeRun(helper, LINE_SOURCE.east(), 8);
+        placeFueledGenerator(helper, east);
+        helper.setBlock(gap.east(), BlockInit.GOLD_POWER_CONDUIT.get());
+        helper.setBlock(gap.east(2), BlockInit.GOLD_POWER_CONDUIT.get());
+        PowerFlowFixtures.placeConsumer(helper, westConsumer);
+        PowerFlowFixtures.placeConsumer(helper, eastConsumer);
+        PowerNetwork[] west = new PowerNetwork[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            west[0] = assertNetwork(helper, LINE_SOURCE, 9);
+                            assertLoss(helper, west[0], westConsumer, 200);
+                            assertLoss(helper, assertNetwork(helper, east, 3), eastConsumer, 20);
+                            helper.setBlock(gap, BlockInit.POWER_CONDUIT.get());
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            PowerNetwork joined = assertNetwork(helper, east, 13);
+                            helper.assertTrue(
+                                    joined == west[0], "the west network did not adopt the east");
+                            assertLoss(helper, joined, westConsumer, 70);
+                            assertLoss(helper, joined, eastConsumer, 20);
+                        })
+                .thenSucceed();
+    }
+
+    /** Cutting off the closer source leaves nineteen copper blocks to the other one. */
+    public static void aCutLineGivesTheFarPartItsOwnLoss(GameTestHelper helper) {
+        placeFueledGenerator(helper, LINE_SOURCE);
+        placeRun(helper, LINE_SOURCE.east(), LINE_LENGTH);
+        placeFueledGenerator(helper, LINE_END);
+        BlockPos consumer = LINE_SOURCE.east(2).north();
+        PowerFlowFixtures.placeConsumer(helper, consumer);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertLoss(
+                                    helper,
+                                    assertNetwork(helper, LINE_END, LINE_LENGTH + 2),
+                                    consumer,
+                                    50);
+                            helper.setBlock(LINE_SOURCE.east(), Blocks.AIR);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                assertLoss(
+                                        helper,
+                                        assertNetwork(helper, LINE_END, LINE_LENGTH),
+                                        consumer,
+                                        475))
+                .thenSucceed();
+    }
+
+    /** A new touching part changes the shortest path without a change of membership. */
+    public static void aNewCellOfAMachineBesideANearerConduitLowersItsLoss(GameTestHelper helper) {
+        BlockPos master = new BlockPos(5, FLOOR_Y, 3);
+        BlockPos upper = master.above().west();
+        BlockPos source = upper.west();
+        placeAssembledTestMachine(helper, master);
+        BlockState part = helper.getBlockState(master.above());
+        PowerNetwork[] line = new PowerNetwork[1];
+        int[] version = new int[1];
+        long[] passes = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            // Let the master check its footprint on its first tick.
+                            // Removing the part silently afterwards keeps the master.
+                            helper.getLevel()
+                                    .setBlock(
+                                            helper.absolutePos(master.above()),
+                                            Blocks.AIR.defaultBlockState(),
+                                            NO_NEIGHBOUR_FLAGS);
+                            helper.assertBlockPresent(Blocks.AIR, master.above());
+                            helper.assertBlockPresent(
+                                    TestMachineInit.MACHINE.block().get(), master);
+                            placeFueledGenerator(helper, source);
+                            helper.setBlock(upper, BlockInit.POWER_CONDUIT.get());
+                            helper.setBlock(upper.below(), BlockInit.POWER_CONDUIT.get());
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            line[0] = assertNetwork(helper, source, 3);
+                            version[0] = line[0].membershipVersion();
+                            passes[0] = line[0].pathsComputed();
+                            assertLoss(helper, line[0], master, 50);
+                            helper.setBlock(master.above(), part);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertSameNetwork(
+                                    helper, source, line[0], 3, version[0], "after adding a cell");
+                            helper.assertValueEqual(
+                                    line[0].pathsComputed(), passes[0] + 1, "path passes");
+                            assertLoss(helper, line[0], master, 25);
+                        })
+                .thenSucceed();
+    }
+
+    /** A burning source and an unchanged consumer need no new paths for 100 ticks. */
+    public static void aQuietNetworkComputesNoPaths(GameTestHelper helper) {
+        placeLossLine(helper);
+        PowerNetwork[] line = new PowerNetwork[1];
+        long[] passes = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            line[0] = assertLossLine(helper);
+                            passes[0] = line[0].pathsComputed();
+                        })
+                .thenExecuteFor(
+                        IDLE_WATCH_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    assertLossLine(helper) == line[0], "quiet line rebuilt");
+                            helper.assertValueEqual(
+                                    line[0].pathsComputed(), passes[0], "path passes");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A thousand copper conduits placed together take one pass and reach the cap. A separate line
+     * above them measures a pass on five thousand conduits without changing the live sums.
+     */
+    public static void aThousandConduitNetworkComputesItsPathsOnce(GameTestHelper helper) {
+        int rise = foldedLine(COUNTED_LENGTH).getY() + 1;
+        placeFoldedLine(helper, COUNTED_LENGTH, 0);
+        placeFoldedLine(helper, TIMED_LENGTH, rise);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertFoldedLine(helper, COUNTED_LENGTH, 0);
+                            PowerNetwork timed = assertFoldedLine(helper, TIMED_LENGTH, rise);
+                            measurePaths(helper, timed, foldedLine(TIMED_LENGTH).above(rise));
+                        })
+                .thenSucceed();
+    }
+
+    private static void placeFoldedLine(GameTestHelper helper, int length, int rise) {
+        placeFueledGenerator(helper, foldedLine(0).west().above(rise));
+        for (int i = 0; i < length; i++) {
+            helper.setBlock(foldedLine(i).above(rise), BlockInit.POWER_CONDUIT.get());
+        }
+        PowerFlowFixtures.placeConsumer(helper, foldedLine(length).above(rise));
+    }
+
+    private static PowerNetwork assertFoldedLine(GameTestHelper helper, int length, int rise) {
+        PowerNetwork network = assertNetwork(helper, foldedLine(0).west().above(rise), length + 1);
+        assertLoss(helper, network, foldedLine(length).above(rise), 5000);
+        helper.assertValueEqual(network.pathsComputed(), 1L, "path passes");
+        return network;
+    }
+
+    private static void measurePaths(
+            GameTestHelper helper, PowerNetwork network, BlockPos consumer) {
+        long endpoint = helper.absolutePos(consumer).asLong();
+        Long2IntOpenHashMap results = new Long2IntOpenHashMap();
+        results.put(endpoint, 0);
+        network.computeLineLosses(results);
+        helper.assertValueEqual(results.get(endpoint), 5000, "warm-up loss");
+        long[] times = new long[TIMED_PASSES];
+        for (int i = 0; i < times.length; i++) {
+            results.put(endpoint, 0);
+            long start = System.nanoTime();
+            network.computeLineLosses(results);
+            times[i] = System.nanoTime() - start;
+            helper.assertValueEqual(results.get(endpoint), 5000, "timed loss");
+        }
+        long[] ordered = times.clone();
+        Arrays.sort(ordered);
+        Constants.LOG.info(
+                "Task 20 measured {} copper conduits in {} ns, median {} ns, loss {}",
+                TIMED_LENGTH,
+                Arrays.toString(times),
+                ordered[ordered.length / 2],
+                results.get(endpoint));
+    }
+
+    /** Changing just the copper rate runs one pass, then dirties the following tick's sums. */
+    public static void aChangedLossKeyComputesThePathsAgain(GameTestHelper helper) {
+        placeLossLine(helper);
+        PowerNetwork[] line = new PowerNetwork[1];
+        long[] sums = new long[1];
+        long[] paths = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS + 1,
+                        () -> {
+                            line[0] = assertLossLine(helper);
+                            sums[0] = line[0].sumsComputed();
+                            paths[0] = line[0].pathsComputed();
+                        })
+                .thenExecuteFor(
+                        STABLE_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    assertLossLine(helper) == line[0], "quiet line rebuilt");
+                            helper.assertValueEqual(line[0].sumsComputed(), sums[0], "quiet sums");
+                            helper.assertValueEqual(
+                                    line[0].pathsComputed(), paths[0], "quiet paths");
+                        })
+                .thenExecute(() ->
+                        new CommonConfigTestEnvironment(ConduitBlock.Tier.COPPER.lossKey(), 0)
+                                .setup(helper.getLevel()))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    networkOf(helper, LINE_SOURCE) == line[0], "line rebuilt");
+                            helper.assertValueEqual(
+                                    line[0].pathsComputed(), paths[0] + 1, "path passes");
+                            helper.assertValueEqual(
+                                    line[0].sumsComputed(), sums[0], "sums in change tick");
+                            assertLoss(helper, line[0], LINE_END, 0);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertValueEqual(
+                                        line[0].sumsComputed(), sums[0] + 1, "sums after the pass"))
+                .thenSucceed();
+    }
+
+    private static void placeFueledGenerator(GameTestHelper helper, BlockPos pos) {
+        PowerFlowFixtures.placeGenerator(helper, pos).setItem(0, new ItemStack(Items.COAL));
+    }
+
+    private static void placeLossLine(GameTestHelper helper) {
+        placeFueledGenerator(helper, LINE_SOURCE);
+        placeRun(helper, LINE_SOURCE.east(), LINE_LENGTH);
+        PowerFlowFixtures.placeConsumer(helper, LINE_END);
+    }
+
+    private static PowerNetwork assertLossLine(GameTestHelper helper) {
+        PowerNetwork line = assertNetwork(helper, LINE_SOURCE, LINE_LENGTH + 1);
+        assertLoss(helper, line, LINE_END, 500);
+        return line;
+    }
+
+    private static void assertLoss(
+            GameTestHelper helper, PowerNetwork network, BlockPos endpoint, int expected) {
+        assertEndpoint(helper, network, endpoint, "consumer");
+        helper.assertTrue(network.isPowered(), "no offer on " + network);
+        helper.assertValueEqual(
+                network.lineLossOf(helper.absolutePos(endpoint)),
+                expected,
+                "line loss at " + endpoint);
+    }
+
+    /**
+     * Folds one line into layers of ten rows, with a gap between rows and between layers. Every
+     * twenty blocks one more block joins the next row or the next layer at the end.
+     */
+    private static BlockPos foldedLine(int index) {
+        int stride = LINE_LENGTH + 1;
+        int row = index / stride;
+        int layer = row / ROWS_PER_LAYER;
+        int across = Math.min(index % stride, LINE_LENGTH - 1);
+        int along = row % ROWS_PER_LAYER;
+        int x = row % 2 == 0 ? across : LINE_LENGTH - 1 - across;
+        int z = layer % 2 == 0 ? along : ROWS_PER_LAYER - 1 - along;
+        BlockPos pos = new BlockPos(2 + x, FLOOR_Y + 2 * layer, 2 + 2 * z);
+        if (index % stride < LINE_LENGTH) {
+            return pos;
+        }
+        if (along == ROWS_PER_LAYER - 1) {
+            return pos.above();
+        }
+        return layer % 2 == 0 ? pos.south() : pos.north();
     }
 
     private static Player holdingConduits(GameTestHelper helper, GameType mode, Block block) {

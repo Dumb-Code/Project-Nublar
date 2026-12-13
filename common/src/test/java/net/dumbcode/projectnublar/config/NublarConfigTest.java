@@ -89,6 +89,16 @@ class NublarConfigTest {
     }
 
     @Test
+    void conduitLossDefaultsAndRangesUseTenThousandths() {
+        assertEquals(25, commonDefault("power.conduit_loss.copper"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.conduit_loss.copper", 0, 10_000);
+        assertEquals(10, commonDefault("power.conduit_loss.gold"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.conduit_loss.gold", 0, 10_000);
+        assertEquals(5000, commonDefault("power.conduit_loss.cap"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.conduit_loss.cap", 0, 9000);
+    }
+
+    @Test
     void theOldFossilKeysAreGone() {
         var spec = NublarConfig.COMMON_SPEC.getSpec();
         assertFalse(spec.contains("fossils.species"));

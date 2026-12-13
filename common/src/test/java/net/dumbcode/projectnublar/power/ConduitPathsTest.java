@@ -1,0 +1,200 @@
+package net.dumbcode.projectnublar.power;
+
+import static net.dumbcode.projectnublar.power.ConduitPaths.COPPER;
+import static net.dumbcode.projectnublar.power.ConduitPaths.GENERATOR;
+import static net.dumbcode.projectnublar.power.ConduitPaths.GOLD;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
+import it.unimi.dsi.fastutil.bytes.ByteArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Test;
+
+/** Lines of packed positions with no level, block entities or loaded config. */
+class ConduitPathsTest {
+    private static final ConduitPaths.Rates DEFAULTS = new ConduitPaths.Rates(25, 10, 5000);
+
+    private final LongArrayList conductors = new LongArrayList();
+    private final ByteArrayList tiers = new ByteArrayList();
+    private final LongArrayList sources = new LongArrayList();
+    private final BooleanArrayList starts = new BooleanArrayList();
+    private final Long2LongOpenHashMap contacts = new Long2LongOpenHashMap();
+    private final Long2IntOpenHashMap losses = new Long2IntOpenHashMap();
+
+    @Test
+    void aMachineBesideTheGeneratorLosesNothing() {
+        start(0);
+        contact(1);
+        compute(DEFAULTS);
+        assertEquals(0, losses.get(pos(1)));
+    }
+
+    @Test
+    void twentyCopperConduitsLoseFivePercent() {
+        copperLine(20);
+        compute(DEFAULTS);
+        assertEquals(500, losses.get(pos(21)));
+    }
+
+    @Test
+    void theShorterOfTwoLinesCounts() {
+        copperLine(10);
+        detour(COPPER);
+        compute(DEFAULTS);
+        assertEquals(250, losses.get(pos(11)));
+    }
+
+    @Test
+    void aLongerGoldLineBeatsAShorterCopperLine() {
+        copperLine(10);
+        detour(GOLD);
+        compute(DEFAULTS);
+        assertEquals(200, losses.get(pos(11)));
+    }
+
+    @Test
+    void theNearestStartCounts() {
+        start(0);
+        copper(1, 10);
+        start(11);
+        long machine = BlockPos.asLong(9, 1, 0);
+        contact(machine, machine);
+        compute(DEFAULTS);
+        assertEquals(50, losses.get(machine));
+    }
+
+    @Test
+    void aGeneratorThatIsNoStartIsPassedLikeAConduitWithNoLoss() {
+        start(0);
+        copper(1, 2);
+        idleGenerator(3);
+        copper(4, 5);
+        contact(6);
+        compute(DEFAULTS);
+        assertEquals(100, losses.get(pos(6)));
+    }
+
+    @Test
+    void anEmptyGeneratorBesideAMachineDoesNotMakeAFarLineFree() {
+        start(0);
+        copper(1, 20);
+        idleGenerator(21);
+        contact(22);
+        compute(DEFAULTS);
+        assertEquals(500, losses.get(pos(22)));
+    }
+
+    @Test
+    void theLossStopsAtTheCap() {
+        copperLine(201);
+        compute(DEFAULTS);
+        assertEquals(5000, losses.get(pos(202)));
+    }
+
+    @Test
+    void aCapAboveNinetyPercentCountsAsNinety() {
+        copperLine(1);
+        compute(new ConduitPaths.Rates(10_000, 10, 10_000));
+        assertEquals(9000, losses.get(pos(2)));
+    }
+
+    @Test
+    void aMachineOfSeveralCellsTakesItsBestContact() {
+        copperLine(4);
+        contact(BlockPos.asLong(4, 1, 0), pos(5));
+        contact(BlockPos.asLong(3, 1, 0), pos(5));
+        compute(DEFAULTS);
+        assertEquals(75, losses.get(pos(5)));
+    }
+
+    @Test
+    void aBranchDoesNotChangeAnotherMachinesLoss() {
+        copperLine(4);
+        conductor(BlockPos.asLong(2, -1, 0), GOLD);
+        long branch = BlockPos.asLong(2, -2, 0);
+        contact(branch, branch);
+        compute(DEFAULTS);
+        assertEquals(100, losses.get(pos(5)));
+        assertEquals(60, losses.get(branch));
+    }
+
+    @Test
+    void zeroKeysGiveNoLoss() {
+        copperLine(10);
+        detour(GOLD);
+        compute(DEFAULTS);
+        assertEquals(200, losses.get(pos(11)));
+        compute(new ConduitPaths.Rates(0, 0, 5000));
+        assertEquals(0, losses.get(pos(11)));
+    }
+
+    @Test
+    void withNoStartNoLossIsGiven() {
+        copperLine(2);
+        compute(DEFAULTS);
+        assertEquals(50, losses.get(pos(3)));
+        starts.set(0, false);
+        compute(DEFAULTS);
+        assertEquals(0, losses.get(pos(3)));
+    }
+
+    private void compute(ConduitPaths.Rates rates) {
+        ConduitPaths.compute(conductors, tiers, sources, starts, contacts, rates, losses);
+    }
+
+    private static long pos(int x) {
+        return BlockPos.asLong(x, 0, 0);
+    }
+
+    private void conductor(long position, byte tier) {
+        conductors.add(position);
+        tiers.add(tier);
+    }
+
+    private void start(int x) {
+        conductor(pos(x), GENERATOR);
+        sources.add(pos(x));
+        starts.add(true);
+    }
+
+    private void idleGenerator(int x) {
+        conductor(pos(x), GENERATOR);
+        sources.add(pos(x));
+        starts.add(false);
+    }
+
+    private void contact(int x) {
+        contact(pos(x), pos(x));
+    }
+
+    private void contact(long cell, long endpoint) {
+        contacts.put(cell, endpoint);
+        losses.put(endpoint, -1);
+    }
+
+    private void copperLine(int length) {
+        start(0);
+        copper(1, length);
+        contact(length + 1);
+    }
+
+    private void copper(int first, int last) {
+        for (int x = first; x <= last; x++) {
+            conductor(pos(x), COPPER);
+        }
+    }
+
+    /** A second path of 20 blocks from the generator at x=0 to the contact at x=11. */
+    private void detour(byte tier) {
+        for (int z = 1; z <= 5; z++) {
+            conductor(BlockPos.asLong(0, 0, z), tier);
+            conductor(BlockPos.asLong(11, 0, z), tier);
+        }
+        for (int x = 1; x <= 10; x++) {
+            conductor(BlockPos.asLong(x, 0, 5), tier);
+        }
+    }
+}

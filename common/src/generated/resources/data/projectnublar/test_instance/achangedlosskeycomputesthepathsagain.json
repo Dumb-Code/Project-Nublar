@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:achangedlosskeycomputesthepathsagain",
+  "function": "projectnublar:achangedlosskeycomputesthepathsagain",
+  "max_ticks": 60,
+  "structure": "projectnublar:herd_arena"
+}

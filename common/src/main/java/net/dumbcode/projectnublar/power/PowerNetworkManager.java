@@ -491,7 +491,7 @@ public final class PowerNetworkManager extends SavedData {
             if (endpoint == null ? network.touches(pos) : !network.hasEndpoint(endpointPos)) {
                 this.invalid.add(network);
             } else if (endpoint != null) {
-                network.addContact(pos);
+                network.addContact(pos, endpointPos);
             }
         }
     }
@@ -677,7 +677,7 @@ public final class PowerNetworkManager extends SavedData {
             BlockPos endpoint = PowerMembers.endpointOf(level, at, state);
             if (endpoint != null) {
                 network.addEndpoint(endpoint.asLong());
-                network.addContact(pos);
+                network.addContact(pos, endpoint.asLong());
             }
         }
         network.removeOpenEndsIf(pos -> chunkAt(level, pos) != null);
@@ -728,7 +728,7 @@ public final class PowerNetworkManager extends SavedData {
                 // Every pushed conductor stands in a loaded chunk: visit checked it.
                 LevelChunk chunk = chunkAt(this.level, pos);
                 BlockState state = chunk.getBlockState(cursor.set(pos));
-                this.piece.addConductor(pos, PowerMembers.isSource(state));
+                this.piece.addConductor(pos, PowerMembers.conductorTier(state));
                 if (this.poweredConductors.contains(pos)) {
                     this.piece.inheritPowered();
                 }
@@ -762,7 +762,7 @@ public final class PowerNetworkManager extends SavedData {
             BlockPos endpoint = PowerMembers.endpointOf(this.level, at, nextState);
             if (endpoint != null) {
                 this.piece.addEndpoint(endpoint.asLong());
-                this.piece.addContact(next);
+                this.piece.addContact(next, endpoint.asLong());
             }
         }
     }

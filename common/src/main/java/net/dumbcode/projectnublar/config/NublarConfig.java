@@ -328,6 +328,21 @@ public final class NublarConfig {
         return common.overloadTrips.getAsBoolean();
     }
 
+    /** Returns the loss of one copper Power Conduit in ten-thousandths. */
+    public static int copperConduitLoss() {
+        return common.copperConduitLoss.getAsInt();
+    }
+
+    /** Returns the loss of one Gold Power Conduit in ten-thousandths. */
+    public static int goldConduitLoss() {
+        return common.goldConduitLoss.getAsInt();
+    }
+
+    /** Returns the maximum total loss of a line in ten-thousandths. */
+    public static int conduitLossCap() {
+        return common.conduitLossCap.getAsInt();
+    }
+
     /**
      * The working ticks a machine runs on its own charge while no energy comes in
      * ({@code power.unpowered_run_ticks}). It then stops with "No power", whatever charge it
@@ -656,6 +671,9 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
+        private final ModConfigSpec.IntValue copperConduitLoss;
+        private final ModConfigSpec.IntValue goldConduitLoss;
+        private final ModConfigSpec.IntValue conduitLossCap;
         private final ModConfigSpec.IntValue unpoweredRunTicks;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
@@ -758,6 +776,15 @@ public final class NublarConfig {
                             "its burning generators trips every generator on it. When false,",
                             "nothing trips and the running machines share the supply.")
                     .define("overload_trips", true);
+            copperConduitLoss = builder
+                    .comment("Loss per copper Power Conduit in ten-thousandths (25 = 0.25%).")
+                    .defineInRange("conduit_loss.copper", 25, 0, 10_000);
+            goldConduitLoss = builder
+                    .comment("Loss per Gold Power Conduit in ten-thousandths (10 = 0.10%).")
+                    .defineInRange("conduit_loss.gold", 10, 0, 10_000);
+            conduitLossCap = builder
+                    .comment("Maximum loss of a whole line in ten-thousandths (5000 = 50%).")
+                    .defineInRange("conduit_loss.cap", 5000, 0, 9000);
             unpoweredRunTicks = builder
                     .comment("The ticks a working machine runs on its own charge when no",
                             "energy comes in (100 = 5 s). It then stops with \"No power\",",

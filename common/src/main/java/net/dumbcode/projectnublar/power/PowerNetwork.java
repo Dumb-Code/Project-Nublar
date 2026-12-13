@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.power;
 
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
+import it.unimi.dsi.fastutil.bytes.ByteArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.LongPredicate;
@@ -43,9 +47,13 @@ import org.jetbrains.annotations.Nullable;
  * its {@link FlickerGuard} does not hold it; a change of the flag raises {@link #version()} and
  * tells each consumer once, after every network of the level fed ({@link #tellConsumersIfDue}): a
  * consumer is powered while any network that feeds it is. The demand and supply sums are computed
- * only after a membership change or a {@code demandChanged} ({@link #needsSums()}), never on a
- * quiet tick. A network with no source and no change reads a few fields per tick. A feed allocates
- * nothing, except the scratch arrays after a membership change.
+ * after a membership change, a {@code demandChanged} or a path pass ({@link #needsSums()}). A quiet
+ * feed allocates nothing.
+ *
+ * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
+ * {@link ConduitPaths} once before the split. Each endpoint keeps the loss of its cheapest line. If
+ * nobody offers energy, the last starts stand. Before the first pass the supply sources stand in
+ * for them. The next tick computes the sums again.
  *
  * <p><b>Overload.</b> Each time the network computes its sums, it applies {@link OverloadRule}
  * ({@code power.overload_trips}): a demand above the supply trips every source that can trip (a
@@ -85,19 +93,25 @@ public final class PowerNetwork {
 
     private final int id;
     private final LongArrayList conductors = new LongArrayList();
+    private final ByteArrayList tiers = new ByteArrayList();
     private final LongArrayList sources = new LongArrayList();
+    private final BooleanArrayList starts = new BooleanArrayList();
 
     /** The endpoints in the order they joined, for a pick by index. */
     private final LongArrayList endpoints = new LongArrayList();
 
-    /** The same endpoints, so a join finds a duplicate at once. */
-    private final LongOpenHashSet endpointSet = new LongOpenHashSet();
+    /** Also serves as the endpoint set, so a join finds a duplicate at once. */
+    private final Long2IntOpenHashMap lineLosses = new Long2IntOpenHashMap();
 
     /**
-     * The endpoint blocks next to a conductor (a machine's touching cell, not its master), so the
-     * manager sees when one of them goes.
+     * Maps each touching cell to its endpoint. Another cell of a known machine can shorten its line
+     * without changing membership.
      */
-    private final LongOpenHashSet contacts = new LongOpenHashSet();
+    private final Long2LongOpenHashMap contacts = new Long2LongOpenHashMap();
+
+    private boolean pathsDirty = true;
+    private long pathsComputed;
+    private @Nullable ConduitPaths.Rates lastRates;
 
     private final LongArrayList openEnds = new LongArrayList();
     private int membershipVersion;
@@ -200,12 +214,12 @@ public final class PowerNetwork {
 
     /** Returns true when the packed position {@code pos} is an endpoint of this network. */
     boolean hasEndpoint(long pos) {
-        return this.endpointSet.contains(pos);
+        return this.lineLosses.containsKey(pos);
     }
 
     /** Returns true when an endpoint block of this network stood at {@code pos}, next to it. */
     boolean touches(long pos) {
-        return this.contacts.contains(pos);
+        return this.contacts.containsKey(pos);
     }
 
     /** Returns true while a conductor reaches toward a position in a chunk that is not loaded. */
@@ -258,6 +272,16 @@ public final class PowerNetwork {
         return this.sumsComputed;
     }
 
+    /** Returns the last line loss in ten-thousandths, or zero before a pass or off this network. */
+    public int lineLossOf(BlockPos endpoint) {
+        return this.lineLosses.get(endpoint.asLong());
+    }
+
+    /** Returns how many times this network computed its line losses. */
+    public long pathsComputed() {
+        return this.pathsComputed;
+    }
+
     /** Returns the packed position of the conductor at {@code index}, from 0. */
     long conductorAt(int index) {
         return this.conductors.getLong(index);
@@ -284,23 +308,30 @@ public final class PowerNetwork {
     }
 
     /** Adds a conductor; a generator is also a source. */
-    void addConductor(long pos, boolean source) {
+    void addConductor(long pos, byte tier) {
         this.conductors.add(pos);
-        if (source) {
+        this.tiers.add(tier);
+        this.pathsDirty = true;
+        if (tier == ConduitPaths.GENERATOR) {
             this.sources.add(pos);
+            this.starts.add(false);
         }
     }
 
     /** Adds an endpoint, unless the network has it already. */
     void addEndpoint(long pos) {
-        if (this.endpointSet.add(pos)) {
+        if (!this.lineLosses.containsKey(pos)) {
+            this.lineLosses.put(pos, 0);
             this.endpoints.add(pos);
         }
     }
 
     /** Notes that the endpoint block at {@code pos} touches a conductor of this network. */
-    void addContact(long pos) {
-        this.contacts.add(pos);
+    void addContact(long pos, long endpoint) {
+        if (!this.contacts.containsKey(pos) || this.contacts.get(pos) != endpoint) {
+            this.contacts.put(pos, endpoint);
+            this.pathsDirty = true;
+        }
     }
 
     /** Adds an open end, unless the network has it already. */
@@ -321,11 +352,14 @@ public final class PowerNetwork {
      */
     void adopt(PowerNetwork other) {
         this.conductors.addAll(other.conductors);
+        this.tiers.addAll(other.tiers);
         this.sources.addAll(other.sources);
+        this.starts.addAll(other.starts);
         for (int i = 0; i < other.endpoints.size(); i++) {
             addEndpoint(other.endpoints.getLong(i));
         }
-        this.contacts.addAll(other.contacts);
+        this.contacts.putAll(other.contacts);
+        this.pathsDirty = true;
         for (int i = 0; i < other.openEnds.size(); i++) {
             addOpenEnd(other.openEnds.getLong(i));
         }
@@ -447,6 +481,9 @@ public final class PowerNetwork {
                 tripped |= source.isTripped();
                 if (source.isSwitchedOn() && source.hasFuel()) {
                     supply += Math.max(0, source.ratedOutputFePerTick());
+                    if (this.pathsComputed == 0) {
+                        this.starts.set(i, true);
+                    }
                 }
             }
         }
@@ -497,6 +534,7 @@ public final class PowerNetwork {
     void feed(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         long gameTime = level.getGameTime();
         long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
+        updatePaths();
         setPowered(offer > 0L, gameTime);
         if (Math.floorMod(gameTime + this.id, LOAD_REFRESH_TICKS) == 0) {
             showLoad();
@@ -563,6 +601,7 @@ public final class PowerNetwork {
             this.sent = new int[count];
         }
         long offer = 0L;
+        boolean startsChanged = false;
         for (int i = 0; i < count; i++) {
             PowerSource source =
                     blockEntityAt(level, this.sources.getLong(i), cursor)
@@ -577,8 +616,58 @@ public final class PowerNetwork {
             this.offers[i] = given;
             this.sent[i] = 0;
             offer += given;
+            startsChanged |= (given > 0) != this.starts.getBoolean(i);
+        }
+        // A silent tick (including a trip) keeps the previous starts for the next sums.
+        if (offer > 0 && startsChanged) {
+            for (int i = 0; i < count; i++) {
+                this.starts.set(i, this.offers[i] > 0);
+            }
+            this.pathsDirty = true;
         }
         return offer;
+    }
+
+    /** Checks the live common config here because a reload sends no change event. */
+    private void updatePaths() {
+        int copper = NublarConfig.copperConduitLoss();
+        int gold = NublarConfig.goldConduitLoss();
+        int cap = NublarConfig.conduitLossCap();
+        ConduitPaths.Rates rates = this.lastRates;
+        if (rates == null
+                || rates.copper() != copper
+                || rates.gold() != gold
+                || rates.cap() != cap) {
+            rates = new ConduitPaths.Rates(copper, gold, cap);
+            this.lastRates = rates;
+        } else if (!this.pathsDirty) {
+            return;
+        }
+        computeLineLosses(this.lineLosses);
+        this.pathsDirty = false;
+        this.pathsComputed++;
+        markSumsDirty();
+    }
+
+    /**
+     * Computes the losses from the last feed's inputs into a map keyed by this network's endpoints.
+     * A separate result map leaves the live network and its pass count untouched.
+     *
+     * @param results the packed endpoint positions with their previous values
+     * @throws IllegalStateException before the first feed
+     */
+    public void computeLineLosses(Long2IntMap results) {
+        if (this.lastRates == null) {
+            throw new IllegalStateException("No feed yet on network " + this.id);
+        }
+        ConduitPaths.compute(
+                this.conductors,
+                this.tiers,
+                this.sources,
+                this.starts,
+                this.contacts,
+                this.lastRates,
+                results);
     }
 
     /**

@@ -1,0 +1,135 @@
+package net.dumbcode.projectnublar.power;
+
+import it.unimi.dsi.fastutil.booleans.BooleanList;
+import it.unimi.dsi.fastutil.bytes.ByteList;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntMaps;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongMap;
+import it.unimi.dsi.fastutil.longs.Long2LongMaps;
+import it.unimi.dsi.fastutil.longs.LongHeapPriorityQueue;
+import it.unimi.dsi.fastutil.longs.LongList;
+import it.unimi.dsi.fastutil.longs.LongPriorityQueue;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+
+/** Least loss from any offering generator to each endpoint, using only packed positions. */
+final class ConduitPaths {
+    static final byte GENERATOR = 0;
+    static final byte COPPER = 1;
+    static final byte GOLD = 2;
+
+    private static final Direction[] directions = Direction.values();
+    private static final int UNREACHED = Integer.MAX_VALUE;
+    private static final int MAX_CAP = 9000;
+
+    private ConduitPaths() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Losses in ten-thousandths. Even an out-of-range cap must leave a positive delivered fraction.
+     *
+     * @param copper loss per copper block
+     * @param gold loss per gold block
+     * @param cap maximum loss per line
+     */
+    record Rates(int copper, int gold, int cap) {
+        Rates {
+            cap = Math.clamp(cap, 0, MAX_CAP);
+        }
+
+        private int step(byte tier) {
+            return switch (tier) {
+                case GENERATOR -> 0;
+                case COPPER -> copper;
+                case GOLD -> gold;
+                default -> throw new IllegalArgumentException("Unknown conductor tier " + tier);
+            };
+        }
+    }
+
+    /**
+     * Replaces the loss of every endpoint in {@code losses}. Tiers follow conductor order, start
+     * flags follow source order, and each contact maps a touching cell to its endpoint.
+     */
+    static void compute(
+            LongList conductors,
+            ByteList tiers,
+            LongList sources,
+            BooleanList starts,
+            Long2LongMap contacts,
+            Rates rates,
+            Long2IntMap losses) {
+        if (losses.isEmpty()) {
+            return;
+        }
+        if (!starts.contains(true)
+                || rates.cap() == 0
+                || (rates.copper() == 0 && rates.gold() == 0)) {
+            for (Long2IntMap.Entry endpoint : Long2IntMaps.fastIterable(losses)) {
+                endpoint.setValue(0);
+            }
+            return;
+        }
+
+        // One map holds both the cost to enter an unseen block (negative, including a free
+        // step encoded as ~0) and its best total cost once reached (nonnegative).
+        Long2IntMap costs = new Long2IntOpenHashMap(conductors.size());
+        costs.defaultReturnValue(UNREACHED);
+        for (int i = 0; i < conductors.size(); i++) {
+            costs.put(conductors.getLong(i), ~rates.step(tiers.getByte(i)));
+        }
+        LongPriorityQueue queue =
+                new LongHeapPriorityQueue(
+                        (left, right) -> Integer.compare(costs.get(left), costs.get(right)));
+        for (int i = 0; i < sources.size(); i++) {
+            if (starts.getBoolean(i)) {
+                long start = sources.getLong(i);
+                costs.put(start, 0);
+                queue.enqueue(start);
+            }
+        }
+        spread(costs, queue, rates.cap());
+        assignLosses(costs, contacts, losses);
+    }
+
+    private static void spread(Long2IntMap costs, LongPriorityQueue queue, int cap) {
+        while (!queue.isEmpty()) {
+            long pos = queue.dequeueLong();
+            int cost = costs.get(pos);
+            for (Direction side : directions) {
+                long next = BlockPos.offset(pos, side);
+                int step = costs.get(next);
+                if (step < 0) {
+                    // Every route into this block pays the same step. Its first neighbour out
+                    // of the heap is the cheapest, so no later visit can lower its priority.
+                    costs.put(next, Math.min(cap, cost + ~step));
+                    queue.enqueue(next);
+                }
+            }
+        }
+    }
+
+    private static void assignLosses(Long2IntMap costs, Long2LongMap contacts, Long2IntMap losses) {
+        for (Long2IntMap.Entry endpoint : Long2IntMaps.fastIterable(losses)) {
+            endpoint.setValue(UNREACHED);
+        }
+        for (Long2LongMap.Entry contact : Long2LongMaps.fastIterable(contacts)) {
+            long endpoint = contact.getLongValue();
+            int best = losses.get(endpoint);
+            for (Direction side : directions) {
+                int cost = costs.get(BlockPos.offset(contact.getLongKey(), side));
+                if (cost >= 0) {
+                    best = Math.min(best, cost);
+                }
+            }
+            losses.put(endpoint, best);
+        }
+        for (Long2IntMap.Entry endpoint : Long2IntMaps.fastIterable(losses)) {
+            if (endpoint.getIntValue() == UNREACHED) {
+                endpoint.setValue(0);
+            }
+        }
+    }
+}

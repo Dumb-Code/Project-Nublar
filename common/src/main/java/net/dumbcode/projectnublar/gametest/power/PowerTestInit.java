@@ -313,6 +313,36 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "aswappedconduitkeepsthenetworkpowered",
                 () -> PowerNetworkGameTests::aSwappedConduitKeepsTheNetworkPowered);
+        TEST_FUNCTIONS.register(
+                "eachendpointhasthelossofitsline",
+                () -> PowerNetworkGameTests::eachEndpointHasTheLossOfItsLine);
+        TEST_FUNCTIONS.register(
+                "aswappedconduitchangesthelossatthenexttick",
+                () -> PowerNetworkGameTests::aSwappedConduitChangesTheLossAtTheNextTick);
+        TEST_FUNCTIONS.register(
+                "anemptygeneratorisnostartandachargedoneis",
+                () -> PowerNetworkGameTests::anEmptyGeneratorIsNoStartAndAChargedOneIs);
+        TEST_FUNCTIONS.register(
+                "twonetworksthatjoinkeeptheirlosses",
+                () -> PowerNetworkGameTests::twoNetworksThatJoinKeepTheirLosses);
+        TEST_FUNCTIONS.register(
+                "acutlinegivesthefarpartitsownloss",
+                () -> PowerNetworkGameTests::aCutLineGivesTheFarPartItsOwnLoss);
+        TEST_FUNCTIONS.register(
+                "anewcellofamachinebesideanearerconduitlowersitsloss",
+                () -> PowerNetworkGameTests::aNewCellOfAMachineBesideANearerConduitLowersItsLoss);
+        TEST_FUNCTIONS.register(
+                "aquietnetworkcomputesnopaths",
+                () -> PowerNetworkGameTests::aQuietNetworkComputesNoPaths);
+        TEST_FUNCTIONS.register(
+                "athousandconduitnetworkcomputesitspathsonce",
+                () -> PowerNetworkGameTests::aThousandConduitNetworkComputesItsPathsOnce);
+        TEST_FUNCTIONS.register(
+                "achangedlosskeycomputesthepathsagain",
+                () -> PowerNetworkGameTests::aChangedLossKeyComputesThePathsAgain);
+        TEST_FUNCTIONS.register(
+                "withtheneargeneratorawaythefargeneratorslinecounts",
+                () -> GridMemoryEdgeGameTests::withTheNearGeneratorAwayTheFarGeneratorsLineCounts);
     }
 
     private PowerTestInit() {

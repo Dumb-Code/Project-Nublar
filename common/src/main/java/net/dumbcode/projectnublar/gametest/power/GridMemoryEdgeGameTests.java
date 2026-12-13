@@ -73,6 +73,9 @@ public final class GridMemoryEdgeGameTests {
     /** The region of the chunk-edge test. */
     private static final int EDGE_REGION = 7;
 
+    /** Region 8 belongs to the network tabs test. */
+    private static final int LOSS_REGION = 9;
+
     /** Conduits in the branch north of the run, from the run to the edge consumer's neighbour. */
     private static final int BRANCH_CONDUITS = 2;
 
@@ -247,6 +250,65 @@ public final class GridMemoryEdgeGameTests {
                     run.clear(1, null);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The near generator and its consumer are in the away chunk. While it is unloaded the network
+     * still knows the consumer's contact, and only the home generator offers power.
+     */
+    public static void withTheNearGeneratorAwayTheFarGeneratorsLineCounts(GameTestHelper helper) {
+        SplitRun run = SplitRun.forceLoad(helper, LOSS_REGION, UNLOADED_CHUNKS_APART);
+        BlockPos consumer = run.generatorPos.north();
+        GeneratorBlockEntity[] far = new GeneratorBlockEntity[1];
+        helper.startSequence()
+                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenExecute(() -> {
+                    run.placeRun();
+                    far[0] = run.placeHomeGenerator();
+                    far[0].setItem(0, new ItemStack(Items.COAL));
+                    run.placeGenerator().setItem(0, new ItemStack(Items.COAL));
+                    run.placeConsumer(run.runLength());
+                })
+                .thenWaitUntil(() -> assertBothOffering(run, consumer))
+                .thenExecute(() -> run.setAwayForced(false))
+                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            run.assertAwayNotLoaded();
+                            helper.assertValueEqual(
+                                    far[0].lastTickGameTime(),
+                                    run.level.getGameTime(),
+                                    "last home generator tick");
+                            assertLineLoss(run, consumer, run.runLength() * 25);
+                            run.setAwayForced(true);
+                        })
+                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(() -> assertBothOffering(run, consumer))
+                .thenExecute(() -> {
+                    run.level.setBlockAndUpdate(consumer, Blocks.AIR.defaultBlockState());
+                    run.clear(0, null);
+                })
+                .thenSucceed();
+    }
+
+    private static void assertBothOffering(SplitRun run, BlockPos consumer) {
+        GeneratorBlockEntity near = run.generator();
+        run.helper.assertTrue(
+                near.lastTickGameTime() == run.level.getGameTime() && near.burnTicksLeft() > 0,
+                "the near generator has not ticked and burned yet");
+        assertLineLoss(run, consumer, 0);
+    }
+
+    private static void assertLineLoss(SplitRun run, BlockPos consumer, int loss) {
+        PowerNetwork network = run.assertNetwork();
+        run.helper.assertTrue(
+                network.isPowered()
+                        && !network.holdsGridMemory()
+                        && network.sourceCount() == 2
+                        && network.hasEndpoint(consumer),
+                "expected both sources and the consumer on a live network, got " + network);
+        run.helper.assertValueEqual(network.lineLossOf(consumer), loss, "loss at " + consumer);
     }
 
     /**
