@@ -114,24 +114,24 @@ Status words:
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
-| Fossil Processor | 8 | 9 | 0 | 0 | 6 | 2 | 0 |
-| Sequencer | 8 | 22 | 0 | 0 | 9 | 1 | 0 |
+| Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
+| Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
-| Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
-| Lab items | 12 | 0 | 2 | 0 | 7 | 0 | 0 |
+| Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
+| Lab items | 12 | 3 | 2 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
-| Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
+| Lab power | 0 | 4 | 0 | 0 | 10 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **253** | **68** | **167** | **71** | **455** | **33** | **1** |
+| **Total (without guns)** | **253** | **75** | **167** | **71** | **454** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1047 (guns not included).
-- **Work left:** 761 rows (455 to make, 71 to export or convert, 167 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1053 (guns not included).
+- **Work left:** 767 rows (454 to make, 71 to export or convert, 167 to import, 75 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 253.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
