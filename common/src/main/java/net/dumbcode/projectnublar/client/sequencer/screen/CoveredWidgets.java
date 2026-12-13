@@ -32,14 +32,13 @@ final class CoveredWidgets {
         }
     }
 
-    /** Gives each covered widget the flag that it had before the pop-up opened. */
+    /**
+     * Gives each covered widget the flag that it had before the pop-up opened. A resize calls it
+     * before the pages lay out again: the pages keep most of their widgets, so a pop-up that stays
+     * open covers them again with their own flags, not with the covered ones.
+     */
     void uncover() {
         this.flags.forEach((widget, active) -> widget.active = active);
-        this.flags.clear();
-    }
-
-    /** Forgets the covered widgets without a change, as the screen replaces them on a resize. */
-    void forget() {
         this.flags.clear();
     }
 }

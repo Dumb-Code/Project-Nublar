@@ -87,6 +87,10 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
     /** The base row's name line: its text starts 2 px under the row's top edge. */
     private static final int NAME_LINE = 4;
 
+    /** A second wide window, 390 GUI pixels wide, for the resize under a pop-up. */
+    private static final ProcessorScene.WindowSize RESIZED =
+            new ProcessorScene.WindowSize(1170, 720, 3);
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -107,6 +111,7 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
                 sequence(test, EntityInit.BRACHIOSAURUS.get(), BRACHIOSAURUS_TUBE);
                 selectRex(test);
                 checkLeadsState(test);
+                checkResizeUnderPopup(test);
                 pickTheOtherBase(test);
                 int[] bar = checkTooltip(test, "with the lead's drive");
                 test.fixture.pointAtGui(bar[0], bar[1]);
@@ -182,6 +187,14 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
         int stack = test.scene.inventorySlot(inventoryIndex);
         clickSlot(test, menu -> menu.getSlot(stack));
         clickSlot(test, machineSlot);
+        closeOutside(test, machineSlot);
+    }
+
+    /**
+     * Closes the open pop-up of a machine slot with a click outside the inventory, and checks that
+     * it closed and that the hidden Synthesis tab's Begin button stayed off.
+     */
+    private static void closeOutside(Playtest test, Function<SequencerMenu, Slot> machineSlot) {
         int[] outside =
                 test.context.computeOnClient(client -> {
                     SequencerScreen screen = Playtest.screen(client);
@@ -282,6 +295,31 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
         test.addDonor(1);
         test.check(frame -> require(frame.hasText("Pick a donor"), "+ Add donor opened no picker"));
         test.escape();
+    }
+
+    /**
+     * A resize while a slot pop-up is open keeps the page widgets' own flags (rereview of
+     * e5cafd2d): the drive slot's pop-up opens on the Sequence tab, the window changes size, and a
+     * click outside closes the pop-up. Then the base row's middle opens the base picker and the
+     * Immunity bar shows its tooltip. Before the fix, the resize saved the covered flags, so the
+     * Edit rows and the gene grid stayed off. Ends on the Edit tab's Basic view.
+     */
+    private static void checkResizeUnderPopup(Playtest test) {
+        test.named("Sequence");
+        clickSlot(test, menu -> menu.storageDisplaySlot);
+        require(
+                test.context.computeOnClient(client -> menu(client).storageSlot.isActive()),
+                "The drive slot's click opened no pop-up");
+        try (Restore window = test.scene.window(RESIZED)) {
+            closeOutside(test, menu -> menu.storageSlot);
+            openEditRows(test);
+            test.addDonor(0);
+            requireBasePicker(test, "the base row after a resize under a pop-up");
+            test.escape();
+            checkTooltip(test, "after a resize under a pop-up");
+        }
+        test.named("Sequence");
+        openEditRows(test);
     }
 
     /**

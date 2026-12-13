@@ -192,7 +192,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     protected void init() {
         super.init();
         this.pageWidgets.clear();
-        this.covered.forget();
+        this.covered.uncover();
         this.narrow = SequencerFrameLayout.isNarrow(this.width);
         this.frameX = frameLeft();
         this.dimNameColour = MotionSettings.contrast().dimText();
