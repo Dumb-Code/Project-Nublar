@@ -35,18 +35,18 @@ import net.minecraft.world.item.ItemStack;
  * donor loses the configured {@code sequencer.syringe_damage} (1 HP) and names the player as its
  * attacker. After the use on the Strider the hand still holds one empty syringe, no new sample is
  * in the inventory and the Strider's health is unchanged. On the client: the tooltip lines of each
- * filled syringe ("DNA Filled Syringe", "Contains NN% Cow DNA", "Contains NN% Red Parrot DNA", with
- * NN the sample's percent), the icon's sprite ({@code item/syringe_blood}, and {@code item/syringe}
- * for the empty one), and that the open inventory draws those lines at the mouse.
+ * filled syringe ("DNA Filled Syringe", "NN% Cow DNA", "NN% Red Parrot DNA", with NN the sample's
+ * percent), the icon's sprite ({@code item/syringe_blood}, and {@code item/syringe} for the empty
+ * one), and that the open inventory draws those lines at the mouse.
  *
  * <p>Each picture shows the survival inventory over the flat daytime world, with the mouse on one
  * slot and its tooltip beside it:
  *
  * <ul>
  *   <li>{@code f12_p1_cow_syringe.png}: a syringe with red blood in its barrel. The tooltip reads
- *       "DNA Filled Syringe", then "Contains NN% Cow DNA" (NN is a whole number from 0 to 100).
+ *       "DNA Filled Syringe", then "NN% Cow DNA" (NN is a whole number from 0 to 100).
  *   <li>{@code f12_p1_red_parrot_syringe.png}: the same blood sprite. The tooltip reads "DNA Filled
- *       Syringe", then "Contains NN% Red Parrot DNA".
+ *       Syringe", then "NN% Red Parrot DNA".
  *   <li>{@code f12_p1_empty_after_strider.png}: the hotbar's first slot holds one empty syringe (a
  *       clear barrel, no number on the icon). The tooltip reads only "Syringe". No other slot holds
  *       a third filled syringe: the inventory shows the cow and the parrot syringes only.
@@ -178,13 +178,12 @@ public final class SyringeDrawClientGameTest implements FabricClientGameTest {
 
     private static void showSample(SyringeScene syringes, int slot, String donor, String picture) {
         ItemStack filled = syringes.stack(slot);
-        String contains =
-                "Contains "
-                        + DNAData.percentText(DNAData.fromStack(filled).getDnaPercentage())
+        String dnaLine =
+                DNAData.percentText(DNAData.fromStack(filled).getDnaPercentage())
                         + "% "
                         + donor
                         + " DNA";
-        List<String> lines = List.of("DNA Filled Syringe", contains);
+        List<String> lines = List.of("DNA Filled Syringe", dnaLine);
         syringes.context.runOnClient(client -> {
             ItemStack shown = client.player.getInventory().getItem(slot);
             require(

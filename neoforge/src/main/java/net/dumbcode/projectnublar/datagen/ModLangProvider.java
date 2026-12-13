@@ -239,7 +239,7 @@ public class ModLangProvider extends LanguageProvider {
 
     private void addSyringe() {
         add("item.projectnublar.syringe.dna", "DNA Filled Syringe");
-        add("tooltip.projectnublar.syringe.contains", "Contains %s%% %s DNA");
+        add("tooltip.projectnublar.syringe.contains", "%s%% %s DNA");
         add("tooltip.projectnublar.tropical", "Fish colours: %s, %s");
 
         String parrot = "tooltip.projectnublar.syringe.parrot.minecraft.";

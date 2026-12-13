@@ -322,7 +322,7 @@
   "tooltip.projectnublar.syringe.cat.minecraft.siamese": "Siamese Cat",
   "tooltip.projectnublar.syringe.cat.minecraft.tabby": "Tabby Cat",
   "tooltip.projectnublar.syringe.cat.minecraft.white": "White Cat",
-  "tooltip.projectnublar.syringe.contains": "Contains %s%% %s DNA",
+  "tooltip.projectnublar.syringe.contains": "%s%% %s DNA",
   "tooltip.projectnublar.syringe.parrot.minecraft.blue": "Blue Parrot",
   "tooltip.projectnublar.syringe.parrot.minecraft.gray": "Gray Parrot",
   "tooltip.projectnublar.syringe.parrot.minecraft.green": "Green Parrot",

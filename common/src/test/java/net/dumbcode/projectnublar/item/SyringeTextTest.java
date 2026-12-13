@@ -103,7 +103,7 @@ class SyringeTextTest {
     @Test
     void aRedParrotNamesItsColourAndPercentOnce() {
         assertEquals(
-                List.of("DNA Filled Syringe", "Contains 64% Red Parrot DNA"),
+                List.of("DNA Filled Syringe", "64% Red Parrot DNA"),
                 text(sample(EntityTypes.PARROT, "red_blue")));
     }
 
@@ -111,7 +111,7 @@ class SyringeTextTest {
     void aCowNamesItsSpeciesEvenAtZeroPercent() {
         DNAData cow = sample(EntityTypes.COW, null);
         cow.setDnaPercentage(0);
-        assertEquals(List.of("DNA Filled Syringe", "Contains 0% Cow DNA"), text(cow));
+        assertEquals(List.of("DNA Filled Syringe", "0% Cow DNA"), text(cow));
     }
 
     @Test
@@ -125,7 +125,7 @@ class SyringeTextTest {
         assertEquals(
                 List.of(
                         "DNA Filled Syringe",
-                        "Contains 64% Tropical Fish DNA",
+                        "64% Tropical Fish DNA",
                         "Fish colours: Orange, White"),
                 text(fish));
         tag.putString("fishPatternColor", "black");
@@ -149,7 +149,7 @@ class SyringeTextTest {
                         "Gray");
         parrots.forEach((id, label) ->
                 assertEquals(
-                        "Contains 64% " + label + " Parrot DNA",
+                        "64% " + label + " Parrot DNA",
                         text(sample(EntityTypes.PARROT, id)).getLast()));
         var cats =
                 List.of(
@@ -166,9 +166,7 @@ class SyringeTextTest {
                         "All Black");
         for (String breed : cats) {
             String id = "minecraft:" + breed.toLowerCase(Locale.ROOT).replace(' ', '_');
-            assertEquals(
-                    "Contains 64% " + breed + " Cat DNA",
-                    text(sample(EntityTypes.CAT, id)).getLast());
+            assertEquals("64% " + breed + " Cat DNA", text(sample(EntityTypes.CAT, id)).getLast());
         }
     }
 }
