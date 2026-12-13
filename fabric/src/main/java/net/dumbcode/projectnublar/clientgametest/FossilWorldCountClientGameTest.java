@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -86,6 +87,11 @@ import org.jetbrains.annotations.Nullable;
  * biome at the surface of its centre column, the biome a player sees there. The log and
  * {@code screenshots/fossil-counts.txt} in the run folder give each world's total and air-exposed
  * blocks per chunk for both ores.
+ *
+ * <p>The report also counts each chunk with a fossil or amber ore touching air once, even if
+ * both ores touch air there. It gives the number of chunks already loaded before
+ * {@code forceload} and the rough time from the command until all 100 are loaded. The test
+ * cannot tell which chunks were generated during world creation. No check depends on the time.
  *
  * <ul>
  * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
@@ -183,10 +189,17 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
 
     private static WorldCount generateAndCount(TestSingleplayerContext world, Scene scene) {
         int lastBlock = CHUNKS_PER_SIDE * SectionPos.SECTION_SIZE - 1;
-        world.getServer().runCommand("forceload add 0 0 " + lastBlock + " " + lastBlock);
+        String command = "forceload add 0 0 " + lastBlock + " " + lastBlock;
+        int loadedBefore = world.getServer().computeOnServer(
+                server -> loadedChunks(server.overworld()));
+        long startNanos = System.nanoTime();
+        world.getServer().runCommand(command);
         world.getServer().waitFor(server -> loadedChunks(server.overworld()) == CHUNK_COUNT,
                 GENERATION_TIMEOUT_TICKS);
-        return world.getServer().computeOnServer(server -> count(server.overworld(), scene));
+        long elapsedNanos = System.nanoTime() - startNanos;
+        ChunkLoad load = new ChunkLoad(loadedBefore,
+                (double) elapsedNanos / TimeUnit.SECONDS.toNanos(1));
+        return world.getServer().computeOnServer(server -> count(server.overworld(), scene, load));
     }
 
     private static int loadedChunks(ServerLevel level) {
@@ -201,7 +214,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         return loaded;
     }
 
-    private static WorldCount count(ServerLevel level, Scene scene) {
+    private static WorldCount count(ServerLevel level, Scene scene, ChunkLoad load) {
         FossilTable table = FossilTable.current();
         Map<Identifier, FossilTable.Entry> entries = new HashMap<>();
         for (FossilTable.Entry entry : table.species()) {
@@ -221,7 +234,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             }
         }
         tally.finish();
-        return tally.result();
+        return tally.result(load);
     }
 
     /**
@@ -455,9 +468,14 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     private static void appendWorld(StringBuilder text, WorldCount count) {
         String world = count.name() + " | ";
         text.append(world).append(count.chunks()).append(" chunks\n");
+        text.append(world).append(String.format(Locale.ROOT,
+                "all %d chunks loaded after %.1f s (%d were loaded before the command)\n",
+                CHUNK_COUNT, count.load().elapsedSeconds(), count.load().loadedBefore()));
         text.append(world).append("all fossils | ")
                 .append(blocksAndAir(count.fossils(), count.fossilAir(), count.chunks()))
                 .append('\n');
+        text.append(world).append("fossil or amber ore | chunks with a block touching air: ")
+                .append(chunksOf(count.chunksWithExposedOre(), count.chunks())).append('\n');
         for (Map.Entry<Identifier, Integer> species : count.bySpecies().entrySet()) {
             AirCount air = count.airBySpecies().getOrDefault(species.getKey(), AirCount.NONE);
             text.append(world).append("species ").append(species.getKey().getPath())
@@ -588,12 +606,17 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         }
     }
 
-    /** The counts of one world and every failed check. */
+    /** The loaded chunk count before the command and the wait until all chunks are loaded. */
+    private record ChunkLoad(int loadedBefore, double elapsedSeconds) {
+    }
+
+    /** The counts, loading time and failed checks of one world. */
     private record WorldCount(String name, int chunks, int fossils, AirCount fossilAir,
                               Map<Identifier, Integer> bySpecies,
                               Map<Identifier, AirCount> airBySpecies,
                               Map<BiomeGroup, GroupCount> byGroup, GroupCount noGroup,
-                              int amber, AirCount amberAir, List<String> violations,
+                              int amber, AirCount amberAir, int chunksWithExposedOre,
+                              ChunkLoad load, List<String> violations,
                               @Nullable BlockPos showcase) {
     }
 
@@ -645,6 +668,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         private AirCount amberAir = AirCount.NONE;
         private int chunkFossilAir;
         private int chunkAmberAir;
+        private int chunksWithExposedOre;
         private int dilophosaurus;
 
         private Tally(Scene scene, FossilTable table, Map<Identifier, FossilTable.Entry> entries) {
@@ -668,6 +692,9 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
 
         /** Adds the chunk's blocks that touch air, and whether it holds any, to every count. */
         void finishChunk() {
+            if (chunkFossilAir > 0 || chunkAmberAir > 0) {
+                chunksWithExposedOre++;
+            }
             AirCount air = AirCount.ofChunk(chunkFossilAir);
             fossilAir = fossilAir.plus(air);
             addToChunkGroup(new GroupCount(1, 0, air));
@@ -787,12 +814,12 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             }
         }
 
-        WorldCount result() {
+        WorldCount result(ChunkLoad load) {
             return new WorldCount(scene.label, chunks, fossils, fossilAir,
                     Collections.unmodifiableMap(new LinkedHashMap<>(bySpecies)),
                     Map.copyOf(airBySpecies),
                     Collections.unmodifiableMap(new EnumMap<>(byGroup)), noGroup, amber,
-                    amberAir, List.copyOf(violations),
+                    amberAir, chunksWithExposedOre, load, List.copyOf(violations),
                     scene == Scene.DESERT ? densestVein() : null);
         }
 
