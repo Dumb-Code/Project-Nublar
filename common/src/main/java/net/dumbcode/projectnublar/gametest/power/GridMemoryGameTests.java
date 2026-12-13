@@ -45,13 +45,11 @@ import net.minecraft.world.level.block.Blocks;
  * them go, each test in a region of its own. They read an away chunk only through {@code
  * getChunkNow} and the block entity objects they kept, so no read loads it again.
  *
- * <p>The members, machine, batch-join and non-ticking tests allow 1200 ticks overall. In a full
- * suite the server can spend hundreds of ticks scheduling the initial chunks and processing later
- * ticket changes. Each test starts its gameplay checks when the relevant transition occurs. The
- * limit is 360 for {@code anoffgeneratorburnsnothingwhileitschunkisaway} (the chunk loads, unloads
- * and loads again, and 200 ticks away); 140 for {@code
- * aswitchonorarestartburnsnofuelforthetimebefore} (3 + 1 + 100 + 2 ticks); 100 for {@code
- * anetworkwithnogeneratorandnoopenendgoesdark}; 80 for {@code
+ * <p>The members, machine, control, batch-join, off-generator and non-ticking tests allow 1200
+ * ticks overall. In a full suite the server can spend hundreds of ticks scheduling the initial
+ * chunks and processing later ticket changes. Each test starts its gameplay checks when the
+ * relevant transition occurs. The limit is 140 for {@code
+ * aswitchonorarestartburnsnofuelforthetimebefore} (3 + 1 + 100 + 2 ticks); 80 for {@code
  * aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 + 40 + 2 ticks).
  */
 public final class GridMemoryGameTests {

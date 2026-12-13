@@ -32,7 +32,7 @@ final class ProcessorScreenPlaces {
             case ADD_WATER -> WATER;
             case INSERT_TEST_TUBE -> TUBE;
             case INSERT_FOSSIL -> FOSSIL;
-            case PROCESSING, DONE -> null;
+            case PROCESSING, DONE, NO_POWER, OUTPUT_FULL -> null;
         };
     }
 

@@ -4,10 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.HashMap;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,6 +39,70 @@ class BlockFaceLightingTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void aSolidNeighbourOnAnySideKeepsTheProcessorFaceLit() {
+        checkFaces(ProcessorMachine.DEFINITION);
+    }
+
+    @Test
+    void aSolidNeighbourOnAnySideKeepsTheSequencerFaceLit() {
+        checkFaces(SequencerMachine.DEFINITION);
+    }
+
+    private static void checkFaces(MachineDefinition machine) {
+        // North-facing footprint. Its cells see less sky than the open space around it.
+        BlockPos master = new BlockPos(4, -60, 0);
+        Map<BlockPos, Integer> cells = new HashMap<>();
+        for (int cell = 0; cell < machine.cellCount(); cell++) {
+            var offset = machine.cellOffset(cell);
+            cells.put(master.offset(-offset.getX(), offset.getY(), offset.getZ()),
+                    LightCoordsUtil.pack(0, 12));
+        }
+        BlockFaceLighting lighting = new BlockFaceLighting();
+        long tick = 0;
+        for (Direction side : Direction.values()) {
+            var level = new LightLevel(cells, master.relative(side), LightCoordsUtil.FULL_SKY);
+            lighting.sample(level, master, level.getBlockState(master), tick++);
+            for (Direction face : Direction.values()) {
+                int expected = face == side ? LightCoordsUtil.FULL_SKY
+                        : cells.getOrDefault(master.relative(face), LightCoordsUtil.FULL_SKY);
+                assertEquals(expected, vertexLight(lighting, face), side + " solid, face " + face);
+            }
+        }
+    }
+
+    @Test
+    void aDarkFaceUsesAvailableBlockLightAndStaysDarkWhenNoneRemains() {
+        BlockPos master = BlockPos.ZERO;
+        var lighting = new BlockFaceLighting();
+        int torch = LightCoordsUtil.pack(9, 0);
+        var level = new LightLevel(Map.of(master.east(), torch), master.west(), 0);
+        lighting.sample(level, master, level.getBlockState(master), 0);
+        assertEquals(torch, vertexLight(lighting, Direction.WEST));
+        assertEquals(torch, vertexLight(lighting, Direction.UP));
+
+        var mixed = new LightLevel(Map.of(master.east(), torch), master.west(),
+                LightCoordsUtil.FULL_SKY);
+        lighting.sample(mixed, master, mixed.getBlockState(master), 1);
+        assertEquals(LightCoordsUtil.pack(9, 15), vertexLight(lighting, Direction.WEST));
+        assertEquals(torch, vertexLight(lighting, Direction.EAST));
+
+        var center = new LightLevel(Map.of(master, torch), master.west(), 0);
+        lighting.sample(center, master, center.getBlockState(master), 2);
+        assertEquals(torch, vertexLight(lighting, Direction.WEST));
+
+        var dark = new LightLevel(Map.of(), master.west(), 0);
+        lighting.sample(dark, master, dark.getBlockState(master), 3);
+        assertEquals(0, vertexLight(lighting, Direction.WEST));
+    }
+
+    private static int vertexLight(BlockFaceLighting lighting, Direction face) {
+        Recorder recorder = new Recorder();
+        lighting.wrap(recorder).addVertex(0, 0, 0, -1, 0, 0, 0, LightCoordsUtil.FULL_BRIGHT,
+                face.getStepX(), face.getStepY(), face.getStepZ());
+        return recorder.light;
     }
 
     @Test
@@ -104,6 +184,61 @@ class BlockFaceLightingTest {
         float lit = Math.min(1.0F, accumulated * 0.6F + 0.4F);
         assertTrue(lit >= 1.0F - EPSILON, "the shader lights the normal " + normal + " to " + lit
                 + " in the " + where);
+    }
+
+    /** One opaque cell, with specified light levels inside the footprint and outside it. */
+    private record LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside)
+            implements BlockAndTintGetter {
+        private LightLevel {
+            cells = Map.copyOf(cells);
+        }
+
+        @Override
+        public int getBrightness(LightLayer layer, BlockPos pos) {
+            int light = this.solid.equals(pos) ? 0 : this.cells.getOrDefault(pos, this.outside);
+            return layer == LightLayer.SKY
+                    ? LightCoordsUtil.sky(light) : LightCoordsUtil.block(light);
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return (this.solid.equals(pos) ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+        }
+
+        @Override
+        public CardinalLighting cardinalLighting() {
+            return CardinalLighting.DEFAULT;
+        }
+
+        @Override
+        public LevelLightEngine getLightEngine() {
+            return LevelLightEngine.EMPTY;
+        }
+
+        @Override
+        public int getBlockTint(BlockPos pos, ColorResolver color) {
+            return EMPTY.getBlockTint(pos, color);
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return EMPTY.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return EMPTY.getMinY();
+        }
     }
 
     /** Keeps the one vertex written in one call. */

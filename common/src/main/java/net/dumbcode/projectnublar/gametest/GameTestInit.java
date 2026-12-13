@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorLookGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
@@ -154,10 +155,14 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
         TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",
                 () -> ProcessorGameTests::theTubeSlotTakesOnlyAPlainTestTube);
-        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives34point5percent",
-                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
-        TEST_FUNCTIONS.register("apristineskullgives51point75percent",
-                () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives35percent",
+                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives35Percent);
+        TEST_FUNCTIONS.register("apristineskullgives52percent",
+                () -> ProcessorGameTests::aPristineSkullGives52Percent);
+        TEST_FUNCTIONS.register("tworunsofonefossilkindgivewholepercentsthatstack",
+                () -> ProcessorGameTests::twoRunsOfOneFossilKindGiveWholePercentsThatStack);
+        TEST_FUNCTIONS.register("twopristineneckbonesonanewironfilterstack",
+                () -> ProcessorGameTests::twoPristineNeckBonesOnANewIronFilterStack);
         TEST_FUNCTIONS.register("thefiltertakesitsdurabilityfromtheconfig",
                 () -> ProcessorGameTests::theFilterTakesItsDurabilityFromTheConfig);
         TEST_FUNCTIONS.register("afilteroveritsconfigdurabilitybreaksafteronerun",
@@ -255,8 +260,8 @@ public final class GameTestInit {
                 () -> SequencingGameTests::aDesertFossilTubeChangesTheBiomeShare);
         TEST_FUNCTIONS.register("anambertubeaddstoitsspeciesandtheentrynamesit",
                 () -> SequencingGameTests::anAmberTubeAddsToItsSpeciesAndTheEntryNamesIt);
-        TEST_FUNCTIONS.register("aharddrivetakestensecondsandanssdfive",
-                () -> SequencingGameTests::aHardDriveTakesTenSecondsAndAnSsdFive);
+        TEST_FUNCTIONS.register("aharddrivetakestwentysecondsandanssdten",
+                () -> SequencingGameTests::aHardDriveTakesTwentySecondsAndAnSsdTen);
         TEST_FUNCTIONS.register("themeterfallsonlywhileasampleruns",
                 () -> SequencingGameTests::theMeterFallsOnlyWhileASampleRuns);
         TEST_FUNCTIONS.register("thedevssddrawslikeanssdandtakestenticks",
@@ -290,6 +295,8 @@ public final class GameTestInit {
                 () -> SequencerMenuGameTests::aSampleWhoseEntryIsFullSaysSo);
         TEST_FUNCTIONS.register("therunthatfillsanentrysayssoforthenexttube",
                 () -> SequencerMenuGameTests::theRunThatFillsAnEntrySaysSoForTheNextTube);
+        TEST_FUNCTIONS.register("anetheritetankholdsmorethanadiamondone",
+                () -> SequencerMenuGameTests::aNetheriteTankHoldsMoreThanADiamondOne);
         TEST_FUNCTIONS.register("withturbothescreenshowsbothrunsuptotheirend",
                 () -> SequencerGameTests::withTurboTheScreenShowsBothRunsUpToTheirEnd);
         TEST_FUNCTIONS.register("machinechainsmoke",
@@ -308,6 +315,8 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
         TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
+        TEST_FUNCTIONS.register("foodsourcetagsholdtheiranimals",
+                () -> DinosaurNeedGameTests::foodSourceTagsHoldTheirAnimals);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
         TEST_FUNCTIONS.register("everybiomegroupholdsabiome",
@@ -346,6 +355,12 @@ public final class GameTestInit {
                 () -> FossilGameTests::noFossilOreInAnUnlistedBiome);
         TEST_FUNCTIONS.register("aveinholdsonespecies",
                 () -> FossilGameTests::aVeinHoldsOneSpecies);
+        TEST_FUNCTIONS.register("aveintakesthegroupofitsownheight",
+                () -> FossilGameTests::aVeinTakesTheGroupOfItsOwnHeight);
+        TEST_FUNCTIONS.register("aveinthatseeksairtouchesairandkeepsitssize",
+                () -> FossilGameTests::aVeinThatSeeksAirTouchesAirAndKeepsItsSize);
+        TEST_FUNCTIONS.register("aveinseeksaironlyinitsownbiomegroup",
+                () -> FossilGameTests::aVeinSeeksAirOnlyInItsOwnBiomeGroup);
         TEST_FUNCTIONS.register("apiecewithoutablockstaysstone",
                 () -> FossilGameTests::aPieceWithoutABlockStaysStone);
         TEST_FUNCTIONS.register("veinblocksstaynearthebasequality",
@@ -354,8 +369,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aSkeletonClusterHoldsOneAnimal);
         TEST_FUNCTIONS.register("aveinwritesonlyhoststone",
                 () -> FossilGameTests::aVeinWritesOnlyHostStone);
-        TEST_FUNCTIONS.register("acellwithnovalidspeciesplacesnothing",
-                () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
+        TEST_FUNCTIONS.register("aveinstaysinsideitsspeciesdepthband",
+                () -> FossilGameTests::aVeinStaysInsideItsSpeciesDepthBand);
         TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
                 () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
         TEST_FUNCTIONS.register("thepouchrefusesotheritems",
@@ -529,6 +544,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
         TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
                 () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
+        TEST_FUNCTIONS.register("onlythepoweredtopofapostgiveslight",
+                () -> FenceGameTests::onlyThePoweredTopOfAPostGivesLight);
+        TEST_FUNCTIONS.register("apoweredpostlightstheairbesideitstop",
+                () -> FenceGameTests::aPoweredPostLightsTheAirBesideItsTop);
         TEST_FUNCTIONS.register("amachinerunsfivesecondsonitsowncharge",
                 () -> MachineFrameworkGameTests::aMachineRunsFiveSecondsOnItsOwnCharge);
         TEST_FUNCTIONS.register("anyrealfillstartsthefivesecondsagain",
@@ -689,6 +708,89 @@ public final class GameTestInit {
         // The unedited Sequencer rig (F1.5 Task 22).
         TEST_FUNCTIONS.register("therigstillmakesatyrannosaurus",
                 () -> GenomeGameTests::theRigStillMakesATyrannosaurus);
+        // Right-click draws with an empty syringe (F1.2).
+        TEST_FUNCTIONS.register("acowdrawgivesonesyringeofcowdna",
+                () -> SyringeGameTests::aCowDrawGivesOneSyringeOfCowDna);
+        TEST_FUNCTIONS.register("tendrawsintentickskillatenhpcow",
+                () -> SyringeGameTests::tenDrawsInTenTicksKillATenHpCow);
+        TEST_FUNCTIONS.register("adamageofzerohurtsnoanimal",
+                () -> SyringeGameTests::aDamageOfZeroHurtsNoAnimal);
+        TEST_FUNCTIONS.register("asyringeonanondonordoesnothing",
+                () -> SyringeGameTests::aSyringeOnANonDonorDoesNothing);
+        TEST_FUNCTIONS.register("atraderllamagivesllamadna",
+                () -> SyringeGameTests::aTraderLlamaGivesLlamaDna);
+        TEST_FUNCTIONS.register("twoparrotcoloursgivesyringesthatdonotstack",
+                () -> SyringeGameTests::twoParrotColoursGiveSyringesThatDoNotStack);
+        TEST_FUNCTIONS.register("acatdrawkeepsitsbreed",
+                () -> SyringeGameTests::aCatDrawKeepsItsBreed);
+        TEST_FUNCTIONS.register("aminecartanarmorstandandaplayergivenothing",
+                () -> SyringeGameTests::aMinecartAnArmorStandAndAPlayerGiveNothing);
+        TEST_FUNCTIONS.register("adinosaurgivesnothing",
+                () -> SyringeGameTests::aDinosaurGivesNothing);
+        TEST_FUNCTIONS.register("afullinventorydropsthefilledsyringe",
+                () -> SyringeGameTests::aFullInventoryDropsTheFilledSyringe);
+        TEST_FUNCTIONS.register("atropicalfishdrawkeepsitstwocolours",
+                () -> SyringeGameTests::aTropicalFishDrawKeepsItsTwoColours);
+        TEST_FUNCTIONS.register("achickeninlovegivesanembryosyringenamedchicken",
+                () -> SyringeGameTests::aChickenInLoveGivesAnEmbryoSyringeNamedChicken);
+        TEST_FUNCTIONS.register("aturtleinlovegivesanembryosyringenamedturtle",
+                () -> SyringeGameTests::aTurtleInLoveGivesAnEmbryoSyringeNamedTurtle);
+        TEST_FUNCTIONS.register("achickennotinlovegivesdna",
+                () -> SyringeGameTests::aChickenNotInLoveGivesDna);
+        TEST_FUNCTIONS.register("aparrotgivesdnaonly",
+                () -> SyringeGameTests::aParrotGivesDnaOnly);
+        TEST_FUNCTIONS.register("anembryodrawleavestheanimalinloveandunhurt",
+                () -> SyringeGameTests::anEmbryoDrawLeavesTheAnimalInLoveAndUnhurt);
+        TEST_FUNCTIONS.register("anembryodrawusesonesyringe",
+                () -> SyringeGameTests::anEmbryoDrawUsesOneSyringe);
+        TEST_FUNCTIONS.register("theeggprinterslottakestheembryosyringe",
+                () -> SyringeGameTests::theEggPrinterSlotTakesTheEmbryoSyringe);
+        TEST_FUNCTIONS.register("thedonorsurvivesasaveandload",
+                () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("asyringedrawnfromacowaddsitsdnaandcomesbackempty",
+                () -> SequencingGameTests::aSyringeDrawnFromACowAddsItsDnaAndComesBackEmpty);
+        TEST_FUNCTIONS.register("adrawntropicalfishsyringerecordsitscolours",
+                () -> SequencingGameTests::aDrawnTropicalFishSyringeRecordsItsColours);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerplaysitspowerdownsound",
+                () -> SequencerSoundGameTests::anIdleSequencerThatLosesPowerPlaysItsPowerDownSound);
+        TEST_FUNCTIONS.register("ajobthatstopsforlackofpowerplaysthepowerdownsoundonce", () ->
+                SequencerSoundGameTests::aJobThatStopsForLackOfPowerPlaysThePowerDownSoundOnce);
+        TEST_FUNCTIONS.register("amachinewithoutscreensplaysnopowerdownwhenidle",
+                () -> SequencerSoundGameTests::aMachineWithoutScreensPlaysNoPowerDownWhenIdle);
+        TEST_FUNCTIONS.register("adarksequencerwithchargedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::aDarkSequencerWithChargeDoesNotReplayPowerDown);
+        TEST_FUNCTIONS.register("apoweredsequencerwithheldprogressstaysanimated",
+                () -> SequencerLookGameTests::aPoweredSequencerWithHeldProgressStaysAnimated);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel",
+                () -> SequencerLookGameTests::anIdleSequencerThatLosesPowerIsAnimatedForTheTurnOffThenShowsTheUnlitModel);
+        TEST_FUNCTIONS.register("powerbackkeepsthesequenceranimatedforthepowerup",
+                () -> SequencerLookGameTests::powerBackKeepsTheSequencerAnimatedForThePowerUp);
+        TEST_FUNCTIONS.register("thepowerfliptimeisintheupdatetagandnotinthesave",
+                () -> SequencerLookGameTests::thePowerFlipTimeIsInTheUpdateTagAndNotInTheSave);
+        TEST_FUNCTIONS.register("asequencerwithheldprogresssendsnoupdatepertick",
+                () -> SequencerLookGameTests::aSequencerWithHeldProgressSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("astoppedjobkeepsitsprogressinitsclock",
+                () -> SequencerLookGameTests::aStoppedJobKeepsItsProgressInItsClock);
+        TEST_FUNCTIONS.register("thewaterlevelisintheupdatetag",
+                () -> ProcessorLookGameTests::theWaterLevelIsInTheUpdateTag);
+        TEST_FUNCTIONS.register("thewaterlevelsyncsonlywhenitchanges",
+                () -> ProcessorLookGameTests::theWaterLevelSyncsOnlyWhenItChanges);
+        TEST_FUNCTIONS.register("aprocessorwithastilltanksendsnoupdatepertick",
+                () -> ProcessorLookGameTests::aProcessorWithAStillTankSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("arunthatuseswaterlowersthesyncedlevel",
+                () -> ProcessorLookGameTests::aRunThatUsesWaterLowersTheSyncedLevel);
+        TEST_FUNCTIONS.register("thesavedwateramountisunchanged",
+                () -> ProcessorLookGameTests::theSavedWaterAmountIsUnchanged);
+        TEST_FUNCTIONS.register("theprocessorisdrawnbyitsrendereratidle",
+                () -> ProcessorLookGameTests::theProcessorIsDrawnByItsRendererAtIdle);
+        TEST_FUNCTIONS.register("afullfishentrytakesonlynewcolours",
+                () -> SequencingGameTests::aFullFishEntryTakesOnlyNewColours);
+        TEST_FUNCTIONS.register("loadingduringstallgracedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::loadingDuringStallGraceDoesNotReplayPowerDown);
+        TEST_FUNCTIONS.register("aworkingsequencersyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
+        TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
     }
 
     private GameTestInit() {

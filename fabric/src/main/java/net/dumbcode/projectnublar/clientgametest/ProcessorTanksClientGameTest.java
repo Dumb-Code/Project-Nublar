@@ -174,8 +174,8 @@ public final class ProcessorTanksClientGameTest implements FabricClientGameTest 
     }
 
     private static boolean hasTier(BlockGetter level, BlockPos master, int tier) {
-        ProcessorBlockEntity machine = ProcessorScene.machine(level, master);
-        return machine.tier(ProcessorMachine.TANK_UPGRADE) == tier
+        return level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                && machine.tier(ProcessorMachine.TANK_UPGRADE) == tier
                 && machine.tier(ProcessorMachine.CHIP_UPGRADE) == tier;
     }
 

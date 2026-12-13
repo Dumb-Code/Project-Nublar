@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The dye colour of a Sequencer's dye faces (F1.4 Task 9), as the first block tint of its master
  * block and as the colour of the renderer's tint layer ({@link #tint}). The dye mask ({@code
- * textures/block/sequencer_dye_mask.png}) holds the black parts of the texture as light greys; the
+ * textures/block/sequencer_dye_mask.png}) holds the blue paint of the texture as light greys; the
  * game multiplies it by this colour, as it dyes a sheep's wool.
  *
  * <ul>
@@ -34,11 +34,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class SequencerDyeTint implements BlockTintSource {
     /**
-     * How much darker the dye shows without power: {@code BODY} of {@code
-     * tools/machine-looks/sequencer_looks.py}, the housing's shade in the dark texture. A guess
-     * until the lead's check in game, as that value is.
+     * How much darker the dye shows without power: the housing's shade in the dark texture (D540),
+     * 30 % of the full step of {@code BODY} 0.78 of {@code tools/machine-looks/sequencer_looks.py},
+     * so 1 - 0.3 * 0.22.
      */
-    static final float UNLIT_SHADE = 0.78F;
+    static final float UNLIT_SHADE = 0.934F;
 
     /** The colour of no dye: no alpha, so a dye face draws nothing. */
     private static final int NO_DYE = 0;

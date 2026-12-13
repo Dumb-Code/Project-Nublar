@@ -17,8 +17,6 @@ import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
 import net.dumbcode.projectnublar.item.UnincubatedEggItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
-import net.dumbcode.projectnublar.machine.TieredUpgradeItem;
-import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -143,12 +141,13 @@ public class ItemInit {
             ITEMS.register("wire_spool", () -> new Item(getItemProperties("wire_spool")));
 
     /**
-     * The netherite tank upgrade: a tier 4 tank for the framework machines (T5). It is not a
-     * {@link TankItem}, so no old machine takes it.
+     * The netherite tank upgrade: a tier 4 tank (T5). The Sequencer holds 5,000 mB of water and 48
+     * of each matter with it; the water is a guess until F1.6 sets the tank table (D554). The
+     * Processor takes tiers 1 to 3 only.
      */
     public static final DeferredSupplier<Item> NETHERITE_TANK_UPGRADE =
-            ITEMS.register("netherite_tank_upgrade", () -> new TieredUpgradeItem(
-                    getItemProperties("netherite_tank_upgrade"), UpgradeKind.TANK, 4));
+            ITEMS.register("netherite_tank_upgrade", () -> new TankItem(
+                    getItemProperties("netherite_tank_upgrade"), 4, 5000, 48, -1));
 
     /** Registers a plain item that stacks to one. */
     public static DeferredSupplier<Item> registerSingleItem(String name) {

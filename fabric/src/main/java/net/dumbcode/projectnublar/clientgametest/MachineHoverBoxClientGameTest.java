@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -65,7 +66,9 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
         ClientGameTestContext context = fixture.context;
         context.getInput().lookAt(Fixture.MASTER.above());
         context.waitFor(client -> isLookingAtTop(client)
-                && Fixture.machine(client.level, Fixture.MASTER).isActive(), 20);
+                && client.level.getBlockEntity(Fixture.MASTER)
+                        instanceof TestMachineBlockEntity machine
+                && machine.isActive(), 20);
         context.runOnClient(MachineHoverBoxClientGameTest::checkDelay);
         context.waitFor(client -> GuiProbe.text(extractHud(client)).stream()
                 .anyMatch(text -> text.value().matches("Working [1-9][0-9]? %")), 20);

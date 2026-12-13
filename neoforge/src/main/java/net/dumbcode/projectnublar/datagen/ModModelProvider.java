@@ -15,6 +15,7 @@ import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
@@ -43,6 +44,7 @@ import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.renderer.item.SelectItemModel;
+import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -50,6 +52,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.PipeBlock;
 import org.jetbrains.annotations.Nullable;
@@ -95,6 +98,23 @@ public class ModModelProvider extends ModelProvider {
     private static final float CONDUIT_LOW = 8.0F - ConduitBlock.THICKNESS_PIXELS / 2.0F;
     /** The high edge of the conduit's cross-section, in pixels. */
     private static final float CONDUIT_HIGH = 8.0F + ConduitBlock.THICKNESS_PIXELS / 2.0F;
+    /**
+     * How far an arm runs on into a Basic Generator's block, in pixels (D555). The generator's
+     * model ends 3.5 px inside its block at its front and back and 1 px at its sides; there the
+     * longer arm stays inside the generator's model. {@code ConduitFilesTest} checks both.
+     */
+    private static final float GENERATOR_REACH = 3.5F;
+    /**
+     * How far an upward arm runs on into the block of a Basic Generator above it, in pixels: to
+     * the bottom of the generator's base, 0.5 px above its block's floor.
+     */
+    private static final float GENERATOR_REACH_UP = 0.5F;
+    /**
+     * How far a downward arm runs on into the block of a Basic Generator below it, in pixels: to
+     * the top of the generator's base, 9.5 px above its block's floor. The generator's handle
+     * crosses the arm on the way.
+     */
+    private static final float GENERATOR_REACH_DOWN = 6.5F;
     /** The size of a block in model pixels. */
     private static final float BLOCK_PIXELS = 16.0F;
 
@@ -467,6 +487,10 @@ public class ModModelProvider extends ModelProvider {
      * block's shape, on the vanilla copper block texture. The block state shows the core always
      * and the arm, turned in quarter turns, for each connected side, as vanilla's chorus plant
      * does. The item is the core with a north and a south arm, so it reads as a cable.
+     *
+     * <p>Toward a Basic Generator an extension, turned like the arm, runs the arm on past the
+     * block face until it meets the generator (D555): {@link #GENERATOR_REACH} on the four sides,
+     * {@link #GENERATOR_REACH_UP} up and {@link #GENERATOR_REACH_DOWN} down.
      */
     private static void powerConduit(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
@@ -476,12 +500,24 @@ public class ModModelProvider extends ModelProvider {
 
         Identifier core = ModelLocationUtils.getModelLocation(block, "_core");
         Identifier arm = ModelLocationUtils.getModelLocation(block, "_arm");
+        Identifier extension = ModelLocationUtils.getModelLocation(block, "_arm_extension");
         blockModels.modelOutput.accept(core, conduitModel(null,
                 List.of(conduitCube(CONDUIT_LOW, CONDUIT_HIGH, EnumSet.noneOf(Direction.class)))));
         blockModels.modelOutput.accept(arm, conduitModel(null, List.of(northArm)));
+        Identifier extensionUp = ModelLocationUtils.getModelLocation(block, "_arm_extension_up");
+        Identifier extensionDown =
+                ModelLocationUtils.getModelLocation(block, "_arm_extension_down");
+        blockModels.modelOutput.accept(extension, conduitModel(null,
+                List.of(conduitCube(-GENERATOR_REACH, 0.0F, EnumSet.of(Direction.SOUTH)))));
+        blockModels.modelOutput.accept(extensionUp, conduitModel(null,
+                List.of(conduitCube(-GENERATOR_REACH_UP, 0.0F, EnumSet.of(Direction.SOUTH)))));
+        blockModels.modelOutput.accept(extensionDown, conduitModel(null,
+                List.of(conduitCube(-GENERATOR_REACH_DOWN, 0.0F, EnumSet.of(Direction.SOUTH)))));
 
         MultiVariant arms = BlockModelGenerators.plainVariant(arm);
         MultiVariant lockedArms = arms.with(BlockModelGenerators.UV_LOCK);
+        MultiVariant extensions = BlockModelGenerators.plainVariant(extension);
+        MultiVariant lockedExtensions = extensions.with(BlockModelGenerators.UV_LOCK);
         blockModels.blockStateOutput.accept(MultiPartGenerator.multiPart(block)
                 .with(BlockModelGenerators.plainVariant(core))
                 .with(new ConditionBuilder().term(PipeBlock.NORTH, true), arms)
@@ -494,7 +530,22 @@ public class ModModelProvider extends ModelProvider {
                 .with(new ConditionBuilder().term(PipeBlock.UP, true),
                         lockedArms.with(BlockModelGenerators.X_ROT_270))
                 .with(new ConditionBuilder().term(PipeBlock.DOWN, true),
-                        lockedArms.with(BlockModelGenerators.X_ROT_90)));
+                        lockedArms.with(BlockModelGenerators.X_ROT_90))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_NORTH, true), extensions)
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_EAST, true),
+                        lockedExtensions.with(BlockModelGenerators.Y_ROT_90))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_SOUTH, true),
+                        lockedExtensions.with(BlockModelGenerators.Y_ROT_180))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_WEST, true),
+                        lockedExtensions.with(BlockModelGenerators.Y_ROT_270))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_UP, true),
+                        BlockModelGenerators.plainVariant(extensionUp)
+                                .with(BlockModelGenerators.UV_LOCK)
+                                .with(BlockModelGenerators.X_ROT_270))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_DOWN, true),
+                        BlockModelGenerators.plainVariant(extensionDown)
+                                .with(BlockModelGenerators.UV_LOCK)
+                                .with(BlockModelGenerators.X_ROT_90)));
 
         Item item = block.asItem();
         Identifier itemModel = ModelLocationUtils.getModelLocation(item);
@@ -528,20 +579,25 @@ public class ModModelProvider extends ModelProvider {
     /**
      * One conduit cube: the 4 px cross-section from {@code minZ} to {@code maxZ}. Each face gets
      * the part of the texture that matches its size, so the texture is not squeezed; a face on the
-     * block's edge is culled by a full neighbour.
+     * block's edge is culled by a full neighbour. A cube north of the block ({@code maxZ} at most
+     * 0) takes the part of the texture that the next block north would show, as the texture
+     * repeats per block, so its UVs stay on the texture.
      *
      * @param hiddenFaces the faces that another cube of the conduit always covers; left out
      */
     private static JsonObject conduitCube(float minZ, float maxZ, Set<Direction> hiddenFaces) {
         float[] from = {CONDUIT_LOW, CONDUIT_LOW, minZ};
         float[] to = {CONDUIT_HIGH, CONDUIT_HIGH, maxZ};
+        float uvShift = maxZ <= 0.0F ? BLOCK_PIXELS : 0.0F;
+        float[] uvFrom = {from[0], from[1], minZ + uvShift};
+        float[] uvTo = {to[0], to[1], maxZ + uvShift};
         JsonObject faces = new JsonObject();
         for (Direction side : Direction.values()) {
             if (hiddenFaces.contains(side)) {
                 continue;
             }
             JsonObject face = new JsonObject();
-            face.add("uv", numbers(faceUv(side, from, to)));
+            face.add("uv", numbers(faceUv(side, uvFrom, uvTo)));
             face.addProperty("texture", "#copper");
             boolean onEdge = (side == Direction.NORTH && minZ == 0.0F)
                     || (side == Direction.SOUTH && maxZ == BLOCK_PIXELS);
@@ -600,9 +656,13 @@ public class ModModelProvider extends ModelProvider {
         blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
                 machine.partBlock().get(),
                 BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
+        Item tanks = machine.partItems().get(ProcessorMachine.TANKS).get();
         for (var part : machine.partItems()) {
-            existingItemModel(items, part.get());
+            if (part.get() != tanks) {
+                existingItemModel(items, part.get());
+            }
         }
+        processorTanksItem(items, tanks);
         existingItemModel(items, machine.assembledItem().get());
         existingItemModel(items, machine.maxUpgradedItem().get());
     }
@@ -610,6 +670,19 @@ public class ModModelProvider extends ModelProvider {
     private static void existingItemModel(ItemModelGenerators items, Item item) {
         items.itemModelOutput.accept(item, ItemModelUtils.plainModel(
                 ModelLocationUtils.getModelLocation(item)));
+    }
+
+    /**
+     * The Processor Tanks item (D550): in a slot (display context {@code gui}) the flat sprite
+     * {@code item/processor_tanks} through the model {@code item/processor_tanks_gui}; everywhere
+     * else (in hand, on the ground, in an item frame) its 3D model {@code item/processor_tanks}.
+     */
+    private static void processorTanksItem(ItemModelGenerators items, Item tanks) {
+        Identifier icon = flatModel(items, ModelLocationUtils.getModelLocation(tanks, "_gui"),
+                "item/processor_tanks");
+        items.itemModelOutput.accept(tanks, ItemModelUtils.select(new DisplayContext(),
+                ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(tanks)),
+                ItemModelUtils.when(ItemDisplayContext.GUI, ItemModelUtils.plainModel(icon))));
     }
 
     /** One block state for every state, pointing at a model with only a particle texture. */

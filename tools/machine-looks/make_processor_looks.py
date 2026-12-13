@@ -1,4 +1,4 @@
-"""Generate the Processor's two looks and optional 6x review sheet from processor.png."""
+"""Generate the Processor's three looks and optional 6x review sheet from processor.png."""
 
 import argparse
 from colorsys import rgb_to_hsv
@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 BLOCK = Path(__file__).resolve().parents[2] / "common/src/main/resources/assets/projectnublar/textures/block"
-BODY_FACTOR = 0.45
+BODY_FACTOR = 0.835  # D540: 30 % of the old step to 0.45 (1 - 0.3 * 0.55)
 LIGHT_OFF_FACTOR = 0.25
 MIN_SATURATION = 0.5
 MIN_VALUE = 0.3
@@ -19,6 +19,17 @@ HUE_BANDS = (BLUE, GREEN, RED_LOW, RED_HIGH)
 
 # Inclusive texture coordinates (left, top, right, bottom) on processor.geo.json.
 LOGO = (22, 10, 38, 21)
+LEFT_SCREEN = (84, 8, 93, 15)
+FOSSIL = (83, 76, 92, 83)
+RIGHT_SCREEN = (88, 56, 93, 63)
+COLUMN_A = (78, 107, 78, 112)
+COLUMN_B = (107, 103, 107, 108)
+CONSOLE = (84, 34, 91, 39)
+SMALL_GLASS = (94, 77, 98, 80)
+PROGRESS = (58, 104, 59, 111)
+WATER = (45, 106, 46, 113)
+BLACK_GLASS = (LEFT_SCREEN, FOSSIL, RIGHT_SCREEN, CONSOLE, SMALL_GLASS)
+TRACK = (0x38, 0x3A, 0x51)
 EXCLUDE = (
     (93, 76, 99, 76),  # Body cube 9, north bezel top
     (93, 81, 99, 81),  # Body cube 9, north bezel bottom
@@ -35,8 +46,8 @@ EXCLUDE = (
 )
 INCLUDE = (
     (83, 76, 92, 82),  # Body cube 5, north fossil picture
-    (84, 34, 91, 39),  # Body cube 8, north screen
-    (94, 77, 98, 80),  # Body cube 9, north glass inside the bezel
+    CONSOLE,
+    SMALL_GLASS,
 )
 
 
@@ -62,6 +73,7 @@ def make_looks(texture):
     light_map = Image.new("L", texture.size)
     glow = Image.new("RGBA", texture.size)
     dark = Image.new("RGBA", texture.size)
+    lights_off = texture.copy()
     for y in range(texture.height):
         for x in range(texture.width):
             point = (x, y)
@@ -69,13 +81,18 @@ def make_looks(texture):
             rgb, alpha = pixel[:3], pixel[3]
             if is_light(x, y, pixel):
                 light_map.putpixel(point, 255)
-                glow.putpixel(point, pixel)
-                grey = int(max(rgb) * LIGHT_OFF_FACTOR + 0.5)
-                dark.putpixel(point, (grey, grey, grey, alpha))
+                # Only the green fills are lights on the drums. The columns stay as painted.
+                drum = contains(PROGRESS, x, y) or contains(WATER, x, y)
+                glass = any(contains(rect, x, y) for rect in BLACK_GLASS)
+                grey = 0 if glass else int(max(rgb) * LIGHT_OFF_FACTOR + 0.5)
+                unlit = (grey, grey, grey, alpha)
+                glow.putpixel(point, (*TRACK, alpha) if drum else pixel)
+                dark.putpixel(point, unlit)
+                lights_off.putpixel(point, (*TRACK, alpha) if drum else unlit)
             else:
                 shaded = tuple(int(channel * BODY_FACTOR + 0.5) for channel in rgb)
                 dark.putpixel(point, (*shaded, alpha))
-    return light_map, glow, dark
+    return light_map, glow, dark, lights_off
 
 
 def main():
@@ -84,9 +101,10 @@ def main():
     args = parser.parse_args()
     with Image.open(BLOCK / "processor.png") as source:
         texture = source.convert("RGBA")
-    light_map, glow, dark = make_looks(texture)
+    light_map, glow, dark, lights_off = make_looks(texture)
     glow.save(BLOCK / "processor_glow.png")
     dark.save(BLOCK / "processor_dark.png")
+    lights_off.save(BLOCK / "processor_lights_off.png")
     if args.sheet:
         panels = (texture, light_map, glow, dark)
         sheet = Image.new("RGBA", (texture.width * len(panels), texture.height))

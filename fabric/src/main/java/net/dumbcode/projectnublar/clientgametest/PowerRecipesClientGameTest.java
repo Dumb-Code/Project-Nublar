@@ -106,7 +106,9 @@ public final class PowerRecipesClientGameTest implements FabricClientGameTest {
         scene.machines.use(TABLE, Direction.NORTH);
         scene.context.waitForScreen(CraftingScreen.class);
         placeIngredients(scene, recipe);
-        scene.context.waitFor(client -> resultMatches(menu(client).getResultSlot(), recipe));
+        scene.context.waitFor(client ->
+                client.gui.screen() instanceof CraftingScreen screen
+                        && resultMatches(screen.getMenu().getResultSlot(), recipe));
         scene.machines.pointAtGui(2, 2);
         scene.context.runOnClient(client -> checkPreview(client, recipe));
         ClientGameTestScreenshots.captureAndCompare(

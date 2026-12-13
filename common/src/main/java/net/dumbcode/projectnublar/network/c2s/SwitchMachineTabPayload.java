@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.network.c2s;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
-import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -84,6 +83,6 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
             return;
         }
         sender.doCloseContainer();
-        Services.PLATFORM.openMenu(sender, target, target.getBlockPos());
+        MachineMenu.open(sender, target);
     }
 }

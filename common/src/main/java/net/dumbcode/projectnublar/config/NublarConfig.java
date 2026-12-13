@@ -158,6 +158,14 @@ public final class NublarConfig {
         return common.fossilOverMaxChance.getAsDouble();
     }
 
+    /**
+     * The chance that a fossil vein moves to a host block that touches air
+     * ({@code fossils.exposed_vein_chance}, D553), 0 to 1.
+     */
+    public static double fossilExposedVeinChance() {
+        return common.fossilExposedVeinChance.getAsDouble();
+    }
+
     /** Weight for keeping the vein's base quality. */
     public static double qualitySpreadSame() {
         return common.qualitySpreadSame.getAsDouble();
@@ -280,6 +288,15 @@ public final class NublarConfig {
                     + COMMON_FILE);
         }
         return seconds.getAsInt();
+    }
+
+    /**
+     * The damage in health points that one syringe draw deals ({@code sequencer.syringe_damage}).
+     *
+     * @return the damage, 0 to 1,024; 0 deals nothing
+     */
+    public static double syringeDamage() {
+        return common.syringeDamage.getAsDouble();
     }
 
     /**
@@ -483,7 +500,7 @@ public final class NublarConfig {
     }
 
     /**
-     * Returns the yield boost of a fresh filter of the given tier.
+     * Returns the yield boost of a filter of the given tier, at any wear.
      *
      * @throws IndexOutOfBoundsException if the filter tier is outside 1 to 3
      */
@@ -626,6 +643,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue columnBottomY;
         private final ModConfigSpec.IntValue columnTopY;
         private final ModConfigSpec.DoubleValue fossilOverMaxChance;
+        private final ModConfigSpec.DoubleValue fossilExposedVeinChance;
         private final ModConfigSpec.DoubleValue qualitySpreadSame;
         private final ModConfigSpec.DoubleValue qualitySpreadUp;
         private final ModConfigSpec.DoubleValue qualitySpreadDown;
@@ -643,6 +661,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue sequencerSequenceDrawFePerTick;
         /** The run time in seconds of each drive, by drive name. */
         private final Map<String, ModConfigSpec.IntValue> sequencerDriveSeconds;
+        private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
@@ -674,6 +693,12 @@ public final class NublarConfig {
             fossilOverMaxChance = builder
                     .comment("Chance to exceed a skeleton piece's maximum count.")
                     .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
+            fossilExposedVeinChance = builder
+                    .comment("Chance that a fossil vein moves to a host block that touches",
+                            "air (a cave wall, a ravine or the surface), up to 8 blocks",
+                            "away in its own chunk, depth band and biome group. A vein that",
+                            "finds no such block stays. 0 turns the move off.")
+                    .defineInRange("exposed_vein_chance", 0.55, 0.0, 1.0);
             qualitySpreadSame = builder
                     .comment("Weight for keeping the vein's base quality.")
                     .defineInRange("quality_spread.same", 0.70, 0.0, 1.0);
@@ -694,10 +719,10 @@ public final class NublarConfig {
                     definePeriodRarity(builder, "jurassic", 2.8),
                     definePeriodRarity(builder, "cretaceous", 2.95));
             ores = Map.ofEntries(
-                    defineOre(builder, "single_ore", 1.35, 1),
-                    defineOre(builder, "small_cluster", 0.67, 4),
-                    defineOre(builder, "skeleton_cluster", 0.335, 15),
-                    defineOre(builder, "amber", 0.25, 3));
+                    defineOre(builder, "single_ore", 1.593, 1),
+                    defineOre(builder, "small_cluster", 0.791, 4),
+                    defineOre(builder, "skeleton_cluster", 0.395, 15),
+                    defineOre(builder, "amber", 0.2625, 3));
             builder.pop();
 
             builder.push("power");
@@ -752,10 +777,13 @@ public final class NublarConfig {
             sequencerDriveSeconds = Map.of(
                     "hard_drive", builder
                             .comment("The seconds that one sequencing run takes on a Hard Drive.")
-                            .defineInRange("drive_seconds.hard_drive", 10, 1, 3600),
+                            .defineInRange("drive_seconds.hard_drive", 20, 1, 3600),
                     "ssd", builder
                             .comment("The seconds that one sequencing run takes on an SSD.")
-                            .defineInRange("drive_seconds.ssd", 5, 1, 3600));
+                            .defineInRange("drive_seconds.ssd", 10, 1, 3600));
+            syringeDamage = builder
+                    .comment("Damage in health points per DNA draw. Set to 0 to disable damage.")
+                    .defineInRange("syringe_damage", 1.0, 0.0, 1024.0);
             builder.pop();
 
             builder.push("size");
@@ -889,7 +917,7 @@ public final class NublarConfig {
             rounding = builder
                     .comment("Round extracted DNA to the nearest half or whole percent.",
                             "NONE keeps the exact yield.")
-                    .defineEnum("rounding", DnaRounding.NONE);
+                    .defineEnum("rounding", DnaRounding.WHOLE);
             chipRunTimes = List.of(
                     defineChipTime(builder, "iron", IRON_RUN_TIME_TICKS_DEFAULT),
                     defineChipTime(builder, "gold", GOLD_RUN_TIME_TICKS_DEFAULT),
@@ -935,8 +963,8 @@ public final class NublarConfig {
 
         private static ModConfigSpec.DoubleValue defineFilterBoost(ModConfigSpec.Builder builder,
                 String tier, double boost) {
-            return builder.comment("Fraction of the base DNA yield added by a fresh "
-                            + tier + " filter.")
+            return builder.comment("Fraction of the base DNA yield added by the "
+                            + tier + " filter. Wear does not lower it.")
                     .defineInRange("filter_boost." + tier, boost, 0.0, 10.0);
         }
 

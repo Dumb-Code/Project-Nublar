@@ -36,6 +36,7 @@ import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -83,7 +84,7 @@ import org.lwjgl.glfw.GLFW;
  * tab's Begin button at rest and under the pointer.
  * {@code f14_t15_tab_hover} shows the white hover light on the Edit tab under the pointer.
  * {@code f14_t15_narrow_330} and {@code f14_t15_narrow_320} show the 320 px narrow frame in a
- * window 330 and 320 GUI pixels wide, with the status bar and the warning tab inside the window.
+ * window 330 and 320 GUI pixels wide, with the status bar inside the window.
  * {@code f14_t15_wide_scale_1} and {@code f14_t15_wide_scale_3} show the wide frame at GUI scales 1
  * and 3.
  * {@code f14_t16_popup_outline} and {@code f14_t16_popup} show the pop-up of the sample slot while
@@ -98,13 +99,13 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_no_drive} shows the Sequence tab with no drive, and {@code f14_t17_species} a drive
  * of 8 entries with the Tyrannosaurus row selected and its card. {@code f14_t17_vanilla_card} and
  * {@code f14_t17_variant_card} show the cards of a cow and of a tabby cat.
- * {@code f14_t17_helix_tip} shows "9s (13%)" at the pointer on the helix, and
+ * {@code f14_t17_helix_tip} shows "18s (13%)" at the pointer on the helix, and
  * {@code f14_t17_run_42} a run at 42 % with the light on the helix and the waving bar.
  * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
  * {@code f14_t17_done} the full helix with the leftover tube.
  * {@code f14_t17_leftover_full} shows a run that waits for room: the glow on the full leftover slot
- * and the "Collect leftover" chip right of "Isolated". {@code f14_t17_chip_cut} shows a longer text
- * on that chip, cut, and its whole text at the pointer.
+ * and the red "Output full" chip right of "Isolated" (D533). {@code f14_t17_chip_cut} shows a
+ * longer text on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
  * {@code f14_t18_locked} shows a drive with "2 of 24 isolated" and the card of a locked gene with
@@ -170,8 +171,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
-    /** The ticks of a Hard Drive run; it is 5 thousandths further at each tick. */
-    private static final int RUN_TICKS = 200;
+    /** The ticks of a Hard Drive run; it is 2.5 thousandths further at each tick. */
+    private static final int RUN_TICKS = 400;
     private static final List<String> VANILLA_WIDGETS = List.of(
             "slider", "slider_highlighted", "slider_handle", "slider_handle_highlighted",
             "button", "button_disabled", "button_highlighted", "scroller", "scroller_background",
@@ -187,11 +188,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             // The player stands clear of the Sequencer's cells first, so the assembled item fits.
             fixture.view(4.5, -60, -3.5, 1.0);
             world.getServer().runOnServer(server -> rigSequencer(server.overworld()));
-            world.getConnection().waitForClientboundPackets();
+            Fixture.waitForMachine(context, Fixture.MASTER, BlockInit.SEQUENCER.block().get());
             fixture.use(Fixture.MASTER, Direction.NORTH);
             context.waitForScreen(SequencerScreen.class);
-            context.waitFor(client -> screen(client).getMenu().storageSlot.getItem()
-                    .is(ItemInit.SSD.get()));
+            context.waitFor(client -> client.gui.screen() instanceof SequencerScreen screen
+                    && screen.getMenu().storageSlot.getItem().is(ItemInit.SSD.get()));
             checkScrollBox(fixture);
             checkViewSwitch(fixture);
             checkDonorRows(fixture);
@@ -247,7 +248,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkScrollBox(Fixture fixture) {
-        fixture.context.waitFor(client -> showsText(client, "Chicken"));
+        fixture.context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Chicken"));
         GuiPoint pointer = row(fixture, 1);
         click(fixture, pointer);
         fixture.context.runOnClient(client -> require(showsText(client, "Modern · Herbivore"),
@@ -933,8 +936,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /**
      * The Sequence tab's frame: the hover light on a tab, then the narrow frame at 330 and 320 px
-     * and the wide frame at GUI scales 1 and 3. In each size the status bar and the warning tab
-     * stay inside the window.
+     * and the wide frame at GUI scales 1 and 3. In each size the status bar stays inside the
+     * window.
      */
     private static void checkFrame(Fixture fixture) {
         click(fixture, atPanel(fixture, 131, 10));
@@ -985,18 +988,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         });
     }
 
-    /** Requires the status bar and a shown warning tab to lie wholly inside the window. */
+    /** Requires the status bar to lie wholly inside the window. */
     private static void requireFramePartsInWindow(SequencerScreen screen, String name) {
         boolean bar = false;
         for (var child : screen.children()) {
             if (!(child instanceof AbstractWidget widget) || !widget.visible) {
                 continue;
             }
-            boolean statusBar = widget instanceof StatusBarWidget;
-            if (!statusBar && !"WarningTab".equals(widget.getClass().getSimpleName())) {
+            if (!(widget instanceof StatusBarWidget)) {
                 continue;
             }
-            bar = bar || statusBar;
+            bar = true;
             require(widget.getX() >= 0 && widget.getX() + widget.getWidth() <= screen.width,
                     name + ": " + widget.getClass().getSimpleName() + " at x " + widget.getX()
                             + ", width " + widget.getWidth() + " is outside the window of width "
@@ -1021,7 +1023,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         });
         fixture.capture("f14_t16_popup_outline");
         fixture.sync();
-        context.waitFor(client -> !shows(client, POPUP_OUTLINE));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !shows(client, screen, POPUP_OUTLINE));
         context.runOnClient(Minecraft::resizeGui);
         context.waitTick();
         context.runOnClient(client -> {
@@ -1048,7 +1052,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, sampleSlot);
         context.runOnClient(client -> requirePopup(client, true, "A new click on the slot"));
         click(fixture, AWAY);
-        context.waitFor(client -> !shows(client, POPUP_OUTLINE));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !shows(client, screen, POPUP_OUTLINE));
         context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
         checkSynthesisPopup(fixture);
     }
@@ -1123,7 +1129,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 .getServerPlayer().containerMenu.setCarried(stack));
         fixture.sync();
         fixture.context.waitFor(client ->
-                ItemStack.matches(screen(client).getMenu().getCarried(), stack));
+                client.gui.screen() instanceof SequencerScreen screen
+                        && ItemStack.matches(screen.getMenu().getCarried(), stack));
     }
 
     /** The next-input glow and its label, the chip of a run and the event message. */
@@ -1131,7 +1138,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY));
-        context.waitFor(client -> showsText(client, "Insert a drive"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Insert a drive"));
         context.runOnClient(client -> require(showsText(client, "Drive")
                         && !showsText(client, "DNA in") && !showsText(client, "Leftover"),
                 "Only the drive slot has a label while it is needed next"));
@@ -1142,8 +1151,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
         changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_DNA_INPUT,
                 tube(sample(EntityInit.TRICERATOPS.get(), null, 0.6))));
-        context.waitFor(client -> text(client).stream()
-                .anyMatch(line -> line.value().startsWith("Sequencing ")));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && text(client, screen).stream()
+                        .anyMatch(line -> line.value().startsWith("Sequencing ")));
         context.runOnClient(client -> require(!shows(client, GLOW_SLOT),
                 "A run needs no input, and a slot glows"));
         capture(fixture, "f14_t16_run", AWAY, List.of(Constants.modLoc("sequencer/chip_frame")));
@@ -1155,8 +1166,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                     .withSample(sample(EntityInit.VELOCIRAPTOR.get(), null, 0.04)).saveTo(drive);
             machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
         });
-        context.waitFor(client -> showsText(client, "+4% Velociraptor DNA")
-                && messageClipHeight(client) == MESSAGE_CLIP_HEIGHT);
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "+4% Velociraptor DNA")
+                        && messageClipHeight(client, screen) == MESSAGE_CLIP_HEIGHT);
         capture(fixture, "f14_t16_message", AWAY, List.of(MESSAGE_ACCENT));
         context.runOnClient(WidgetSpritesClientGameTest::coverHalfOfTheMessage);
         fixture.capture("f14_t16_message_part");
@@ -1171,14 +1184,18 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             machine.toggleSynth();
             require(machine.isSynthesizing(), "The synthesis does not start");
         });
-        context.waitFor(client -> showsText(client, "Already at 100%")
-                && screen(client).getMenu().machine().clock(SequencerMachine.SYNTHESIS_TASK)
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Already at 100%")
+                        && screen.getMenu().machine().clock(SequencerMachine.SYNTHESIS_TASK)
                         .running());
         // Tyrannosaurus is the last of the eight rows.
         GuiPoint list = row(fixture, 0);
         fixture.pointAtGui(list.x(), list.y());
         context.getInput().scroll(-GENE_SCROLL_STEPS);
-        context.waitFor(client -> showsRow(client, "Tyrannosaurus"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsRow(client, screen, "Tyrannosaurus"));
         context.waitTicks(2 * SETTLE_TICKS);
         context.runOnClient(client -> require(!shows(client, ROW_BAR_WAVE)
                         && !shows(client, HELIX_LIGHT) && !shows(client, HELIX_READ_HEAD),
@@ -1197,8 +1214,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, ItemStack.EMPTY);
             machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
         });
-        context.waitFor(client -> showsText(client, "Insert a storage drive")
-                && !shows(client, MESSAGE_ACCENT));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Insert a storage drive")
+                        && !shows(client, screen, MESSAGE_ACCENT));
         context.runOnClient(client -> require(showsText(client, "No dinosaur selected"),
                 "The card names an animal with no drive"));
         capture(fixture, "f14_t17_no_drive", AWAY, List.of(
@@ -1207,7 +1226,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(eightSpecies())));
-        context.waitFor(client -> showsText(client, "Tyrannosaurus"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Tyrannosaurus"));
         context.runOnClient(client -> require(showsText(client, "Jurassic · Herbivore"),
                 "The card does not show the first row of a new drive, Brachiosaurus"));
         GuiPoint tyrannosaurus = row(fixture, 5);
@@ -1245,9 +1266,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         Map<Identifier, AnimalCard> carnivores = new HashMap<>(cards);
         carnivores.replaceAll((id, card) -> new AnimalCard(AnimalCard.Diet.CARNIVORE));
         context.runOnClient(client -> AnimalCard.acceptSynced(carnivores));
-        context.waitFor(client -> showsText(client, "Modern · Carnivore"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Modern · Carnivore"));
         context.runOnClient(client -> AnimalCard.acceptSynced(cards));
-        context.waitFor(client -> showsText(client, "Modern · Herbivore"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Modern · Herbivore"));
     }
 
     /** The species data of a data pack reload reaches the open list, which shows the periods. */
@@ -1261,9 +1286,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             require(showsText(client, "Jurassic"), "The list does not show a period");
             SpeciesRegistry.acceptProjections(triassic);
         });
-        context.waitFor(client -> showsText(client, "Triassic") && !showsText(client, "Jurassic"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Triassic")
+                        && !showsText(client, screen, "Jurassic"));
         context.runOnClient(client -> SpeciesRegistry.acceptProjections(species));
-        context.waitFor(client -> showsText(client, "Jurassic") && !showsText(client, "Triassic"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Jurassic")
+                        && !showsText(client, screen, "Triassic"));
     }
 
     /** A run that waits for room in the leftover slot, and the place of each text of the chip. */
@@ -1276,7 +1307,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             machine.setItem(SequencerMachine.SLOT_DNA_INPUT,
                     tube(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04)));
         });
-        context.waitFor(client -> showsText(client, "Collect leftover"), 2 * RUN_TICKS);
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Output full"), 2 * RUN_TICKS);
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(WidgetSpritesClientGameTest::requireChipRightOfLabels);
         context.runOnClient(WidgetSpritesClientGameTest::requireChipTextsFit);
@@ -1296,7 +1329,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         Language english = context.computeOnClient(client -> Language.getInstance());
         try {
             context.runOnClient(client -> {
-                Language.inject(new OneOtherText(english, CHIP_KEY + "leftover", whole));
+                Language.inject(
+                        new OneOtherText(english, MachineIssue.OUTPUT_FULL.translationKey(), whole));
                 client.resizeGui();
             });
             context.waitTicks(SETTLE_TICKS);
@@ -1378,21 +1412,27 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> require(GuiProbe.text(
                         GuiProbe.screen(client, screen(client), helix.x(), helix.y())).stream()
-                        .anyMatch(line -> line.value().equals("9s (13%)")),
-                "The helix has no tip with 9s (13%) under the pointer"));
+                        .anyMatch(line -> line.value().equals("18s (13%)")),
+                "The helix has no tip with 18s (13%) under the pointer"));
         fixture.capture("f14_t17_helix_tip");
 
         fixture.command("tick unfreeze");
         freezeRunAt(fixture, 420);
-        context.waitFor(client -> showsText(client, "Sequencing 42%"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Sequencing 42%"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t17_run_42", AWAY,
                 List.of(ROW_BAR_WAVE, HELIX_LIGHT, HELIX_READ_HEAD));
 
         fixture.command("tick unfreeze");
-        context.waitFor(client -> showsText(client, "+4% Tyrannosaurus DNA"), RUN_TICKS);
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "+4% Tyrannosaurus DNA"), RUN_TICKS);
         fixture.capture("f14_t17_sweep");
-        context.waitFor(client -> !shows(client, MESSAGE_ACCENT));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !shows(client, screen, MESSAGE_ACCENT));
         context.runOnClient(client -> require(showsText(client, "92%") && showsText(client, "Done")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_READ_HEAD),
                 "The end of the run does not show the new percent with a flat bar"));
@@ -1401,12 +1441,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** Freezes the game when the run has done some thousandths, and waits for the client. */
     private static void freezeRunAt(Fixture fixture, int perMille) {
-        fixture.world.getServer().waitFor(server -> ((SequencerMenu) fixture.world.getConnection()
-                .getServerPlayer().containerMenu).getDataSlot(
-                        SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE) == perMille, RUN_TICKS);
+        fixture.world.getServer().waitFor(server ->
+                fixture.world.getConnection().getServerPlayer().containerMenu
+                                instanceof SequencerMenu menu
+                        && menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE)
+                                == perMille, RUN_TICKS);
         fixture.command("tick freeze");
-        fixture.context.waitFor(client -> screen(client).getMenu().getDataSlot(
-                SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE) == perMille);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof SequencerScreen screen
+                && screen.getMenu().getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE)
+                        == perMille);
     }
 
     /** 30 entries: the wheel scrolls by rows, and a drag of the bar scrolls half way. */
@@ -1414,13 +1457,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_STORAGE,
                 drive(thirtySpecies())));
-        context.waitFor(client -> showsText(client, "Allay"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Allay"));
         GuiPoint list = row(fixture, 2);
         fixture.pointAtGui(list.x(), list.y());
         context.getInput().scroll(-2);
-        context.waitFor(client -> !showsRow(client, "Allay"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !showsRow(client, screen, "Allay"));
         context.getInput().scroll(2);
-        context.waitFor(client -> showsRow(client, "Allay"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsRow(client, screen, "Allay"));
 
         GuiPoint thumb = atPanel(fixture, 182, 50);
         fixture.pointAtGui(thumb.x(), thumb.y());
@@ -1428,7 +1477,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTick();
         GuiPoint middle = atPanel(fixture, 182, 93);
         fixture.pointAtGui(middle.x(), middle.y());
-        context.waitFor(client -> showsRow(client, "Goat") && !showsRow(client, "Allay"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsRow(client, screen, "Goat") && !showsRow(client, screen, "Allay"));
         context.getInput().releaseMouse(0);
         context.waitTicks(SETTLE_TICKS);
         fixture.pointAtGui(thumb.x(), thumb.y());
@@ -1466,7 +1517,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         });
         click(fixture, atPanel(fixture, 195, 25));
         clickGene(fixture, IMMUNITY_ROW);
-        context.waitFor(client -> showsText(client, "Insert a drive"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Insert a drive"));
         capture(fixture, "f14_t18_no_drive", AWAY, List.of(GLOW_SLOT));
         context.runOnClient(client -> require(
                 showsText(client, "0/4") && showsText(client, "Next: Armadillo to 100%"),
@@ -1474,7 +1527,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
-        context.waitFor(client -> showsText(client, "2 of 24 isolated"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "2 of 24 isolated"));
         // The card shows two and a half rows of Immunity's four animals; the turtle is the last.
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
@@ -1506,23 +1561,30 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_DNA_INPUT,
                 tube(sample(EntityTypes.TURTLE, null, 0.3))));
         freezeRunAt(fixture, 420);
-        context.waitFor(client -> showsText(client, "Sequencing 42%")
-                && showsText(client, "82%"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Sequencing 42%")
+                        && showsText(client, screen, "82%"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_run_42", AWAY, List.of(ROW_BAR_WAVE, HELIX_READ_HEAD));
         context.runOnClient(client -> require(showsText(client, "Locked"),
                 "The gene is isolated before the run ends"));
 
         fixture.command("tick unfreeze");
-        context.waitFor(client -> showsText(client, "Immunity isolated")
-                && isolatedMessageClipHeight(client) == MESSAGE_CLIP_HEIGHT, RUN_TICKS);
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Immunity isolated")
+                        && isolatedMessageClipHeight(client, screen) == MESSAGE_CLIP_HEIGHT,
+                RUN_TICKS);
         context.waitTicks(2);
         fixture.capture("f14_t18_message");
         context.runOnClient(client -> require(showsText(client, "3 of 24 isolated")
                         && showsText(client, "Edit it in the Edit tab \u2192")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
                 "The end of the run does not show the isolated gene with a flat bar"));
-        context.waitFor(client -> isolatedMessageClipHeight(client) == 0);
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && isolatedMessageClipHeight(client, screen) == 0);
         capture(fixture, "f14_t18_isolated", AWAY, List.of(GENE_MARK,
                 Constants.modLoc("sequencer/row_selected_isolated"),
                 Constants.modLoc("sequencer/badge_isolated"),
@@ -1530,8 +1592,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(WidgetSpritesClientGameTest::requireChipRightOfLabels);
     }
 
-    private static int isolatedMessageClipHeight(Minecraft client) {
-        return clipHeight(client, Constants.modLoc("sequencer/message_accent_isolated"));
+    private static int isolatedMessageClipHeight(Minecraft client, SequencerScreen screen) {
+        return clipHeight(client, screen, Constants.modLoc("sequencer/message_accent_isolated"));
     }
 
     /** A click on the purple line opens the Edit tab in its Advanced view in the same frame. */
@@ -1573,7 +1635,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
         context.getInput().scroll(-2);
-        context.waitFor(client -> !showsText(client, "Axolotl"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !showsText(client, screen, "Axolotl"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_size", AWAY, List.of(
                 ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
@@ -1581,7 +1645,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(threeFishColours())));
         clickGene(fixture, COLOUR_ROW);
-        context.waitFor(client -> showsText(client, "3/15"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "3/15"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_colour", AWAY, List.of());
         context.runOnClient(client -> require(showsText(client, "Every color but black")
@@ -1631,12 +1697,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /** The list, the card and the way back in both views, then a run; the list shows at the end. */
     private static void checkNarrowTab(Fixture fixture, String suffix) {
         ClientGameTestContext context = fixture.context;
-        context.waitFor(client -> showsText(client, "Insert a sample"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Insert a sample"));
         capturePartsApart(fixture, "f14_t19_species" + suffix, "list_panel");
         GuiPoint list = atNarrowFrame(fixture, 80, 52);
         fixture.pointAtGui(list.x(), list.y());
         context.getInput().scroll(-3);
-        context.waitFor(client -> !showsRow(client, "Cow") && showsRow(client, "Tyrannosaurus"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && !showsRow(client, screen, "Cow")
+                        && showsRow(client, screen, "Tyrannosaurus"));
         // The scrolling eases to its place in less than half a second.
         context.waitTicks(2 * SETTLE_TICKS);
         // Tyrannosaurus is the sixth row, and three rows are scrolled away.
@@ -1674,7 +1745,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_DNA_INPUT,
                 tube(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04))));
         freezeRunAt(fixture, 420);
-        context.waitFor(client -> showsText(client, "Sequencing 42%"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Sequencing 42%"));
         context.waitTicks(SETTLE_TICKS);
         capturePartsApart(fixture, "f14_t19_run" + suffix, "list_panel");
         click(fixture, atNarrowFrame(fixture, 80, 45 + 2 * 16 + 7));
@@ -1753,7 +1826,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> requirePopup(client, true, "A click on the drive slot"));
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY));
-        context.waitFor(client -> showsText(client, "Insert a storage drive"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsText(client, screen, "Insert a storage drive"));
         context.runOnClient(client -> requirePopup(client, true, "A drive that goes"));
         click(fixture, AWAY);
         context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
@@ -1761,7 +1836,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capturePartsApart(fixture, "f14_t19_no_drive_320", "list_panel");
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(nineSpecies())));
-        context.waitFor(client -> showsRow(client, "Cow"));
+        context.waitFor(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        && showsRow(client, screen, "Cow"));
     }
 
     /** From an open narrow card to 351 px: the list with its selected row, and the card beside it. */
@@ -1821,7 +1898,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 // The click boxes of the two labels share 2 px in the mock-up; the texts do not.
                 parts.put(name, new ScreenRectangle(
                         widget.getX() + 4, widget.getY(), widget.getWidth() - 8, widget.getHeight()));
-            } else if (List.of("StatusBarWidget", "WarningTab", "TabButton").contains(type)) {
+            } else if (List.of("StatusBarWidget", "TabButton").contains(type)) {
                 parts.put(name, widget.getRectangle());
             }
         }
@@ -1972,7 +2049,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** Returns true when a row of the species list shows a name: its text is at (4, 4) there. */
     private static boolean showsRow(Minecraft client, String name) {
-        return text(client).stream().anyMatch(
+        return showsRow(client, screen(client), name);
+    }
+
+    static boolean showsRow(Minecraft client, SequencerScreen screen, String name) {
+        return text(client, screen).stream().anyMatch(
                 line -> line.value().equals(name) && line.x() == 4 && line.y() == 4);
     }
 
@@ -1981,11 +2062,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         try {
             Field clock = SequencerScreen.class.getDeclaredField("frameSeconds");
             clock.setAccessible(true);
-            int height = messageClipHeight(client);
+            SequencerScreen screen = screen(client);
+            int height = messageClipHeight(client, screen);
             require(height == MESSAGE_CLIP_HEIGHT, "The event message is not fully shown");
             while (height > HALF_MESSAGE_CLIP_HEIGHT) {
-                clock.setDouble(screen(client), clock.getDouble(screen(client)) + 0.002);
-                height = messageClipHeight(client);
+                clock.setDouble(screen, clock.getDouble(screen) + 0.002);
+                height = messageClipHeight(client, screen);
             }
             require(height > 0, "The event message went with no part-way height");
         } catch (ReflectiveOperationException exception) {
@@ -1993,20 +2075,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** Returns the height of the event message's clip, or 0 when no message shows. */
-    private static int messageClipHeight(Minecraft client) {
-        return clipHeight(client, MESSAGE_ACCENT);
+    /** Returns the clip height, zero for no message, or -1 for an unclipped message. */
+    private static int messageClipHeight(Minecraft client, SequencerScreen screen) {
+        return clipHeight(client, screen, MESSAGE_ACCENT);
     }
 
-    private static int clipHeight(Minecraft client, Identifier accent) {
+    private static int clipHeight(Minecraft client, SequencerScreen screen, Identifier accent) {
         var blits = GuiProbe.blits(client,
-                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), accent);
+                GuiProbe.screen(client, screen, AWAY.x(), AWAY.y()), accent);
         if (blits.isEmpty()) {
             return 0;
         }
         var clip = blits.getFirst().scissorArea();
-        require(clip != null, "The event message has no clip");
-        return clip.height();
+        return clip == null ? -1 : clip.height();
     }
 
     private static void changeSequencer(Fixture fixture, Consumer<SequencerBlockEntity> change) {
@@ -2021,16 +2102,28 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean shows(Minecraft client, Identifier sprite) {
+        return shows(client, screen(client), sprite);
+    }
+
+    private static boolean shows(Minecraft client, SequencerScreen screen, Identifier sprite) {
         return GuiProbe.hasSprite(client,
-                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), sprite);
+                GuiProbe.screen(client, screen, AWAY.x(), AWAY.y()), sprite);
     }
 
     private static boolean showsText(Minecraft client, String value) {
-        return text(client).stream().anyMatch(line -> line.value().equals(value));
+        return showsText(client, screen(client), value);
+    }
+
+    private static boolean showsText(Minecraft client, SequencerScreen screen, String value) {
+        return text(client, screen).stream().anyMatch(line -> line.value().equals(value));
     }
 
     private static List<GuiProbe.DrawnText> text(Minecraft client) {
-        return GuiProbe.text(GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()));
+        return text(client, screen(client));
+    }
+
+    private static List<GuiProbe.DrawnText> text(Minecraft client, SequencerScreen screen) {
+        return GuiProbe.text(GuiProbe.screen(client, screen, AWAY.x(), AWAY.y()));
     }
 
     private static void capture(Fixture fixture, String name, GuiPoint mouse,

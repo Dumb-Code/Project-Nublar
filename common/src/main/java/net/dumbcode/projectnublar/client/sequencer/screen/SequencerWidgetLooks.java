@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -52,6 +53,14 @@ final class SequencerWidgetLooks {
                     TEXT_COLOUR,
                     false);
 
+    /** The chip of a fault that holds the run: red at 20 %, with the red "!" (D533). */
+    static final StatusChip.Look CHIP_FAULT =
+            new StatusChip.Look(
+                    chipFrame(0x33DC2828),
+                    StatusChip.IconSteps.still(SequencerSprites.CHIP_ALERT_FAULT),
+                    TEXT_COLOUR,
+                    false);
+
     /** The chip of a run: cyan ({@code P.hi}) at 20 %, with the three run shapes in turn. */
     static final StatusChip.Look CHIP_RUN =
             new StatusChip.Look(
@@ -80,9 +89,9 @@ final class SequencerWidgetLooks {
     /** The same chip with a plain text, for a count that does not fit in bold. */
     static final StatusChip.Look CHIP_ISOLATED_PLAIN = isolatedChip(false);
 
-    /** The glow of a 21 px slot box: the sprite is the peak frame with 12 px of halo room. */
+    /** The glow of a 21 px slot box: the sprite is the peak frame with 8 px of halo room (D540). */
     static final NextInputGlow.Look SLOT_GLOW =
-            new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 12, NextInputGlow.PEAK_OPACITY);
+            new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 8, NextInputGlow.PEAK_OPACITY);
 
     /**
      * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message is
@@ -199,6 +208,19 @@ final class SequencerWidgetLooks {
                 SequencerSprites.EDIT_PANEL_SHADOW,
                 SequencerSprites.EDIT_ICON_CLOSE,
                 contrast.dimText());
+    }
+
+    /**
+     * Returns the look of the fault chip: red when the top issue of the mask is no power or a full
+     * output, which stop the run (D533); amber for any other issue.
+     *
+     * @param issues the machine's issue mask, one bit per {@link MachineIssue}
+     */
+    static StatusChip.Look faultChip(int issues) {
+        MachineIssue top = MachineIssue.top(issues);
+        return top == MachineIssue.NO_POWER || top == MachineIssue.OUTPUT_FULL
+                ? CHIP_FAULT
+                : CHIP_NEXT;
     }
 
     private static StatusChip.Frame chipFrame(int stateColour) {

@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -56,7 +57,8 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
     }
 
     private static void checkBar(Fixture fixture, Readout expected) {
-        fixture.context.waitFor(client -> expected.matches(Fixture.screen(client).getMenu()), 30);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && expected.matches(screen.getMenu()), 30);
         fixture.context.runOnClient(client -> {
             var screen = Fixture.screen(client);
             var menu = screen.getMenu();

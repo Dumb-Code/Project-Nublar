@@ -26,20 +26,25 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * GameTests of what the Sequencer's menu tells its screen (F1.4 final fixes): every value reaches
  * the client as it is, also with the longest drive time of the config, and one value says that the
- * drive has all the DNA of the sample in the input slot.
+ * drive has all the DNA of the sample in the input slot. One more (F1.4b) checks the water and
+ * matter limits that each tank upgrade gives, and the levels that the Sequencer takes up to them.
  *
  * <p>The class lives in {@code gametest} for the reason that {@link SequencingGameTests} gives.
  * {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
@@ -58,6 +63,24 @@ public final class SequencerMenuGameTests {
 
     /** The DNA that a 40 % sample fills up to 100 %. */
     private static final double NINETY_PERCENT = 0.9;
+
+    /** The water room of the Diamond Tank Upgrade, in mB. */
+    private static final int DIAMOND_WATER_MB = 4_000;
+
+    /** The matter limit of the Diamond Tank Upgrade. */
+    private static final int DIAMOND_MATTER = 40;
+
+    /** The water room of the Netherite Tank Upgrade until F1.6, in mB: a guess (D554). */
+    private static final int NETHERITE_WATER_MB = 5_000;
+
+    /** The matter limit of the Netherite Tank Upgrade, from the F1.6 table. */
+    private static final int NETHERITE_MATTER = 48;
+
+    /** The water buckets put in one at a time: one more than the largest tank takes. */
+    private static final int WATER_BUCKETS = 6;
+
+    /** A matter stack larger than any tank's matter limit. */
+    private static final int FULL_STACK = 64;
 
     private SequencerMenuGameTests() {
         throw new AssertionError("No instances");
@@ -184,6 +207,70 @@ public final class SequencerMenuGameTests {
                             "after a load");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A Sequencer with the Netherite Tank Upgrade takes 5,000 mB of water and 48 bone matter, sugar
+     * and plant matter, and its menu shows these limits. One with the Diamond Tank Upgrade takes
+     * 4,000 mB and 40. The tank slot takes both upgrades.
+     */
+    public static void aNetheriteTankHoldsMoreThanADiamondOne(GameTestHelper helper) {
+        assertTankRoom(
+                helper,
+                MASTER,
+                ItemInit.DIAMOND_TANK_UPGRADE.get(),
+                DIAMOND_WATER_MB,
+                DIAMOND_MATTER);
+        assertTankRoom(
+                helper,
+                SECOND_MASTER,
+                ItemInit.NETHERITE_TANK_UPGRADE.get(),
+                NETHERITE_WATER_MB,
+                NETHERITE_MATTER);
+        helper.succeed();
+    }
+
+    /**
+     * Places a Sequencer with the tank, puts in {@link #WATER_BUCKETS} water buckets one at a time
+     * and a full stack of each matter, and checks the limits and the levels.
+     */
+    private static void assertTankRoom(
+            GameTestHelper helper, BlockPos master, Item tank, int waterMb, int matter) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, master);
+        ItemStack upgrade = new ItemStack(tank);
+        helper.assertTrue(
+                sequencer.canPlaceItem(SequencerMachine.SLOT_TANK, upgrade),
+                "the tank slot refuses " + tank);
+        sequencer.setItem(SequencerMachine.SLOT_TANK, upgrade);
+        for (int bucket = 0; bucket < WATER_BUCKETS; bucket++) {
+            sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        }
+        sequencer.setItem(
+                SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, FULL_STACK));
+        sequencer.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, FULL_STACK));
+        sequencer.setItem(
+                SequencerMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, FULL_STACK));
+
+        ContainerData data = sequencer.sequencerData();
+        String with = " with " + tank;
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_MAX_WATER_LEVEL), waterMb, "water room" + with);
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_WATER_LEVEL), waterMb, "water" + with);
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_MAX_PLANT_MATTER_LEVEL),
+                matter,
+                "matter limit" + with);
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_BONE_MATTER_LEVEL),
+                matter,
+                "bone matter" + with);
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_SUGAR_LEVEL), matter, "sugar" + with);
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_PLANT_MATTER_LEVEL),
+                matter,
+                "plant matter" + with);
     }
 
     private static ItemStack driveWith(EntityType<?> species, double fraction) {

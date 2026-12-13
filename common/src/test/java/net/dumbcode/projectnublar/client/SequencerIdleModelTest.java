@@ -219,7 +219,7 @@ class SequencerIdleModelTest {
      * Each idle model shows the dye: one more element on the box and rotation of a base element for
      * each cube with a face that holds dye mask pixels, every face of it on the dye mask with the
      * dye's tint index, and no light emission. The dye mask is forced translucent, so a tint with
-     * no alpha (a Sequencer with no colour) draws nothing on the black parts. No base or glow face
+     * no alpha (a Sequencer with no colour) draws nothing on the blue paint. No base or glow face
      * takes a tint.
      */
     @Test

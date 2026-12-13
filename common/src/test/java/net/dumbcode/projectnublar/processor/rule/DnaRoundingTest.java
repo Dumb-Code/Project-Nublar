@@ -29,11 +29,7 @@ class DnaRoundingTest {
                         NublarConfig.getQuality(quality).yieldPercent(),
                         false,
                         NublarConfig.specialPieceYieldMultiplier());
-        return base
-                * FilterBoost.multiplier(
-                        NublarConfig.processorFilterBoost(1),
-                        FilterBoost.remainingFraction(
-                                0, NublarConfig.processorFilterDurability(1)));
+        return base * FilterBoost.multiplier(NublarConfig.processorFilterBoost(1));
     }
 
     @Test

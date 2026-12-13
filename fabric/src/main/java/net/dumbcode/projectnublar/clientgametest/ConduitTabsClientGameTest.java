@@ -69,10 +69,9 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
 
             pointAtTab(scene, 1);
             context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-            context.waitFor(client -> {
-                var screen = Fixture.screen(client);
-                return screen.getMenu().machine().getBlockPos().equals(SECOND);
-            });
+            context.waitFor(client ->
+                    client.gui.screen() instanceof TestMachineScreen screen
+                            && screen.getMenu().machine().getBlockPos().equals(SECOND));
             waitForTabs(scene, SECOND);
             world.getServer()
                     .runOnServer(server ->
@@ -120,9 +119,10 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
     private static void captureSelected(
             Scene scene, BlockPos selected, int index, ItemStack expectedInput, String name) {
         scene.context.waitFor(client ->
-                ItemStack.matches(
-                        Fixture.screen(client).getMenu().getSlot(TestMachine.SLOT_INPUT).getItem(),
-                        expectedInput));
+                client.gui.screen() instanceof TestMachineScreen screen
+                        && ItemStack.matches(
+                                screen.getMenu().getSlot(TestMachine.SLOT_INPUT).getItem(),
+                                expectedInput));
         scene.context.runOnClient(client -> {
             var screen = Fixture.screen(client);
             var menu = screen.getMenu();

@@ -40,15 +40,16 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
-import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
 import net.dumbcode.projectnublar.data.FossilSetReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.FeatureInit;
+import net.dumbcode.projectnublar.worldgen.AirSeek;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -93,6 +94,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -103,6 +105,9 @@ import org.jetbrains.annotations.Nullable;
 
 /** Server tests for fossil data and placement. */
 public final class FossilGameTests {
+    /** The exposed-vein chance of a try that must stay where it was picked. */
+    private static final double NO_EXPOSED_VEIN = 0.0;
+
     private FossilGameTests() {
         throw new AssertionError("No instances");
     }
@@ -1092,7 +1097,8 @@ public final class FossilGameTests {
 
         FossilTable.Entry entry(String name, int percent, Band depth) {
             var id = Constants.modLoc(name);
-            return new FossilTable.Entry(id, depth, 1,
+            // The test species, T. rex and Velociraptor, are both Cretaceous.
+            return new FossilTable.Entry(id, "cretaceous", depth, 1,
                     new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, percent)),
                     FossilSetReloadListener.sets().get(id), 0);
         }
@@ -1101,9 +1107,11 @@ public final class FossilGameTests {
             return new FossilTable(List.of(entry("tyrannosaurus_rex", percent)), Map.of(), 1);
         }
 
+        /** Places a vein of the table's one species at {@code pos}, without the try's pick. */
         boolean place(FossilForm form, BlockPos pos, BiomeGroup group, FossilTable table) {
-            return FeatureInit.FOSSIL_FEATURE.get().tryVein(helper.getLevel(), random, pos, group,
-                    table, new FossilConfiguration(form, 0));
+            return FeatureInit.FOSSIL_FEATURE.get().placeVein(helper.getLevel(), random, pos,
+                    group, table.species().getFirst(), table.maxPeriodRarity(),
+                    new FossilConfiguration(form, 0));
         }
     }
 
@@ -1186,32 +1194,223 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
-    /** Checks twenty populated clusters against the species selected for their origin cells. */
+    /** Checks twenty full tries: each fills its vein with one species, inside its depth band. */
     public static void aVeinHoldsOneSpecies(GameTestHelper helper) {
         var slab = new Slab(helper);
+        var level = helper.getLevel();
         int bottom = slab.start.getY();
-        // Both species compete in the middle. Each end guarantees one species for any world seed.
-        var table = new FossilTable(List.of(
-                slab.entry("tyrannosaurus_rex", 100, new Band(bottom, bottom + 5)),
-                slab.entry("velociraptor", 100, new Band(bottom + 3, bottom + 7))), Map.of(), 1);
+        // One period with two species: each try picks one, then a height in that species' band.
+        var rex = slab.entry("tyrannosaurus_rex", 100, new Band(bottom, bottom + 5));
+        var raptor = slab.entry("velociraptor", 100, new Band(bottom + 3, bottom + 7));
+        var table = new FossilTable(List.of(rex, raptor), Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0);
         var observed = new HashSet<Identifier>();
         for (int i = 0; i < 20; i++) {
             slab.fill(Blocks.STONE);
-            var origin = slab.start.offset(2 + i % 4 * 4, 2 + i / 4, 2 + i / 4 * 3);
-            var expected = SpeciesSelector.pick(helper.getLevel().getSeed(), origin,
-                    BiomeGroup.DESERT, table).species();
-            slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, table);
-            var fossils = slab.fossils();
-            helper.assertTrue(!fossils.isEmpty(), "Expected a populated vein at " + origin);
-            for (var state : fossils) {
-                var species = ((FossilBlock) state.getBlock()).species();
-                helper.assertTrue(species.equals(expected), "Fossil does not belong to its cell");
-                observed.add(species);
+            var origin = slab.start.offset(2 + i % 4 * 4, 0, 2 + i / 4 * 3);
+            helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, origin,
+                    BiomeGroup.DESERT, table, config, NO_EXPOSED_VEIN),
+                    "Expected a populated vein at " + origin);
+            var veinSpecies = new HashSet<Identifier>();
+            for (var pos : slab.positions()) {
+                if (level.getBlockState(pos).getBlock() instanceof FossilBlock block) {
+                    var depth = block.species().equals(rex.species()) ? rex.depth()
+                            : raptor.depth();
+                    helper.assertTrue(pos.getY() >= depth.minY() && pos.getY() <= depth.maxY(),
+                            block.species() + " fossil outside its depth band at " + pos);
+                    veinSpecies.add(block.species());
+                }
             }
+            helper.assertTrue(veinSpecies.size() == 1, "Expected one species, got " + veinSpecies);
+            observed.addAll(veinSpecies);
         }
         helper.assertTrue(observed.size() >= 2,
                 "Expected two species across veins, got " + observed);
         helper.succeed();
+    }
+
+    /** Checks that a vein takes the biome group of its own height, not of the column height. */
+    public static void aVeinTakesTheGroupOfItsOwnHeight(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var column = slab.start.offset(8, 2, 8);
+        var vein = column.above(16);
+        // A badlands layer above the desert slab, far enough that the biome lookup's blur
+        // cannot mix the two heights.
+        slab.fillBiome(vein.offset(-8, -6, -8), vein.offset(8, 6, 8), Biomes.BADLANDS);
+        helper.assertTrue(BiomeGroup.of(level.getBiome(column)) == BiomeGroup.DESERT
+                        && BiomeGroup.of(level.getBiome(vein)) == BiomeGroup.BADLANDS,
+                "Expected desert at the column height and badlands at the vein height");
+        var rex = slab.entry("tyrannosaurus_rex", 100, new Band(vein.getY(), vein.getY()));
+        // Desert 100 % and badlands 50 %: the vein chance must use the badlands share.
+        var percents = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 100,
+                BiomeGroup.BADLANDS, 50));
+        var table = new FossilTable(List.of(new FossilTable.Entry(rex.species(), rex.period(),
+                rex.depth(), 1, percents, rex.set(), 0)), Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SINGLE_ORE, 0);
+        int placed = 0;
+        for (int i = 0; i < 200; i++) {
+            level.setBlock(vein, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, column,
+                    BiomeGroup.DESERT, table, config, NO_EXPOSED_VEIN)) {
+                placed++;
+                var group = level.getBlockState(vein).getValue(FossilBlock.BIOME_GROUP);
+                helper.assertTrue(group == BiomeGroup.BADLANDS,
+                        "The vein took the group " + group + ", not that of its own height");
+            }
+        }
+        level.setBlock(vein, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.assertTrue(placed >= 60 && placed <= 140,
+                "Expected about 100 of 200 veins at the badlands 50 %, got " + placed);
+        helper.succeed();
+    }
+
+    /**
+     * Checks D553 on twenty tries, each made twice from one random seed: with the exposed-vein
+     * chance 0 the vein stays at its place and touches no air; with the chance 1 it moves to the
+     * wall of a cave room beside it, touches air, stays inside its band, and holds the same
+     * pieces and qualities as the vein that stayed.
+     */
+    public static void aVeinThatSeeksAirTouchesAirAndKeepsItsSize(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var origin = slab.center();
+        // Two layers in the slab's middle: no vein block reaches the slab's top or bottom face.
+        var band = new Band(origin.getY() - 1, origin.getY());
+        var area = AirSeek.area(origin, band.minY(), band.maxY());
+        var table = new FossilTable(List.of(slab.entry("tyrannosaurus_rex", 100, band)),
+                Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0);
+        for (int seed = 0; seed < 20; seed++) {
+            List<String> stayed = List.of();
+            for (boolean seeksAir : new boolean[] {false, true}) {
+                double chance = seeksAir ? 1.0 : NO_EXPOSED_VEIN;
+                slab.fill(Blocks.STONE);
+                carveCaveRoom(level, origin, area);
+                slab.random.setSeed(seed);
+                helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random,
+                        origin, BiomeGroup.DESERT, table, config, chance),
+                        "Expected a vein for seed " + seed + " at the chance " + chance);
+                var pieces = new ArrayList<String>();
+                int touchingAir = 0;
+                for (var pos : slab.positions()) {
+                    var state = level.getBlockState(pos);
+                    if (state.getBlock() instanceof FossilBlock block) {
+                        helper.assertTrue(pos.getY() >= band.minY() && pos.getY() <= band.maxY(),
+                                "Fossil outside its band at " + pos);
+                        pieces.add(state.getValue(block.piece()) + " "
+                                + state.getValue(FossilBlock.QUALITY));
+                        touchingAir += touchesAir(level, pos) ? 1 : 0;
+                    }
+                }
+                Collections.sort(pieces);
+                if (seeksAir) {
+                    helper.assertTrue(touchingAir > 0 && pieces.equals(stayed), "Expected "
+                            + stayed + " with one touching air, got " + pieces + " and "
+                            + touchingAir + ", seed " + seed);
+                } else {
+                    helper.assertTrue(touchingAir == 0, "A vein that stays touched air, seed "
+                            + seed);
+                    stayed = pieces;
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Checks that a vein seeks air only in its own biome group (D553). The only air in reach lies
+     * past a wall of badlands, so a desert vein with the exposed-vein chance 1 stays at its place
+     * and touches no air, though its species is listed in badlands too.
+     */
+    public static void aVeinSeeksAirOnlyInItsOwnBiomeGroup(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var origin = slab.center();
+        var band = new Band(origin.getY() - 1, origin.getY());
+        var area = AirSeek.area(origin, band.minY(), band.maxY());
+        var reach = area.inflatedBy(1);
+        for (var pos : BlockPos.betweenClosed(reach.minX(), reach.minY(), reach.minZ(),
+                reach.maxX(), reach.maxY(), reach.maxZ())) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        // Badlands from 6 blocks out on the side with the most room. A block's biome lookup
+        // reads its own 4-block cell or the next one, so the origin still reads desert.
+        boolean east = area.maxX() - origin.getX() >= origin.getX() - area.minX();
+        int step = east ? 1 : -1;
+        int edge = east ? reach.maxX() : reach.minX();
+        int pad = QuartPos.SIZE;
+        int near = origin.getX() + 6 * step;
+        int far = edge + pad * step;
+        slab.fillBiome(new BlockPos(Math.min(near, far), band.minY() - pad, area.minZ() - pad),
+                new BlockPos(Math.max(near, far), band.maxY() + pad, area.maxZ() + pad),
+                Biomes.BADLANDS);
+        int wall = origin.getX() + 5 * step;
+        while (!readsOnlyBadlands(level, wall, area)) {
+            wall += step;
+            helper.assertTrue(wall != edge, "No layer of the area reads only badlands");
+        }
+        for (int x = wall + step; x != edge + step; x += step) {
+            for (int z = area.minZ(); z <= area.maxZ(); z++) {
+                for (int y = band.minY(); y <= band.maxY(); y++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        helper.assertTrue(BiomeGroup.of(level.getBiome(origin)) == BiomeGroup.DESERT,
+                "Expected desert at the vein");
+
+        var rex = slab.entry("tyrannosaurus_rex", 100, band);
+        var percents = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 100,
+                BiomeGroup.BADLANDS, 100));
+        var table = new FossilTable(List.of(new FossilTable.Entry(rex.species(), rex.period(),
+                rex.depth(), 1, percents, rex.set(), 0)), Map.of(), 1);
+        helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, origin,
+                BiomeGroup.DESERT, table, new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0),
+                1.0), "Expected a vein");
+        for (var pos : BlockPos.betweenClosed(reach.minX(), reach.minY(), reach.minZ(),
+                reach.maxX(), reach.maxY(), reach.maxZ())) {
+            helper.assertTrue(!(level.getBlockState(pos).getBlock() instanceof FossilBlock)
+                    || !touchesAir(level, pos), "The vein moved to badlands air at " + pos);
+        }
+        helper.succeed();
+    }
+
+    /** Whether every block of the area's layers at this x reads a badlands biome. */
+    private static boolean readsOnlyBadlands(ServerLevel level, int x, BoundingBox area) {
+        for (int z = area.minZ(); z <= area.maxZ(); z++) {
+            for (int y = area.minY(); y <= area.maxY(); y++) {
+                if (BiomeGroup.of(level.getBiome(new BlockPos(x, y, z))) != BiomeGroup.BADLANDS) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Cuts a room of air through the search area's layers, on the side of {@code origin} with
+     * the most room and at least 4 blocks from it, so a vein grown at {@code origin} never meets
+     * it. That side holds at least 8 columns, since the area is cut to one 16-block chunk.
+     */
+    private static void carveCaveRoom(ServerLevel level, BlockPos origin, BoundingBox area) {
+        boolean east = area.maxX() - origin.getX() >= origin.getX() - area.minX();
+        int nearX = east ? origin.getX() + 4 : origin.getX() - 4;
+        int farX = east ? area.maxX() : area.minX();
+        for (var pos : BlockPos.betweenClosed(Math.min(nearX, farX), area.minY(), area.minZ(),
+                Math.max(nearX, farX), area.maxY(), area.maxZ())) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static boolean touchesAir(ServerLevel level, BlockPos pos) {
+        for (Direction face : Direction.values()) {
+            if (level.getBlockState(pos.relative(face)).isAir()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Checks missing-piece weight and a set with no available piece. */
@@ -1272,8 +1471,8 @@ public final class FossilGameTests {
     }
 
     private static FossilTable withSet(FossilTable.Entry entry, FossilSet set) {
-        return new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(), 1,
-                entry.biomePercent(), set, 0)), Map.of(), 1);
+        return new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                entry.depth(), 1, entry.biomePercent(), set, 0)), Map.of(), 1);
     }
 
     /** Checks the range of qualities in twenty multi-block clusters. */
@@ -1328,9 +1527,9 @@ public final class FossilGameTests {
     public static void aVeinWritesOnlyHostStone(GameTestHelper helper) {
         var slab = new Slab(helper, Biomes.RIVER);
         var entry = slab.entry("tyrannosaurus_rex", 100);
-        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(),
-                1, new Object2IntArrayMap<>(Map.of(BiomeGroup.RIVER, 100)), entry.set(), 0)),
-                Map.of(), 1);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                entry.depth(), 1, new Object2IntArrayMap<>(Map.of(BiomeGroup.RIVER, 100)),
+                entry.set(), 0)), Map.of(), 1);
         var level = helper.getLevel();
         for (FossilBase base : FossilBase.values()) {
             slab.fill(base.getBlock());
@@ -1355,13 +1554,13 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
-    /** Checks that a cell outside its species' depth band stays stone. */
-    public static void aCellWithNoValidSpeciesPlacesNothing(GameTestHelper helper) {
+    /** Checks that a vein places nothing outside its species' depth band. */
+    public static void aVeinStaysInsideItsSpeciesDepthBand(GameTestHelper helper) {
         var slab = new Slab(helper);
         var entry = slab.entry("tyrannosaurus_rex", 100);
         var band = new Band(slab.start.getY() - 2, slab.start.getY() - 1);
-        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), band, 1,
-                entry.biomePercent(), entry.set(), 0)), Map.of(), 1);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                band, 1, entry.biomePercent(), entry.set(), 0)), Map.of(), 1);
         for (int i = 0; i < 200; i++) {
             slab.place(FossilForm.SINGLE_ORE, slab.position(i), BiomeGroup.DESERT, table);
         }

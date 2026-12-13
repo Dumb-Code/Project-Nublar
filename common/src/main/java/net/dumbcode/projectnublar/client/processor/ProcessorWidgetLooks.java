@@ -24,10 +24,15 @@ final class ProcessorWidgetLooks {
             chip("chip_run", new StatusChip.IconStrip(sprite("icon_run_ring"), 16, 14));
     static final StatusChip.Look OK =
             chip("chip_ok", StatusChip.IconSteps.still(sprite("icon_ok")));
+
+    /** The red chip of a fault that holds the run: "No power" or "Output full" (D533). */
+    static final StatusChip.Look FAULT =
+            chip("chip_fault", StatusChip.IconSteps.still(sprite("icon_fault")));
+
     static final NextInputGlow.Look NEXT_SLOT =
-            new NextInputGlow.Look(sprite("glow_slot_warn"), 4, 1);
+            new NextInputGlow.Look(sprite("glow_slot_warn"), 3, 1);
     static final NextInputGlow.Look DONE_SLOT =
-            new NextInputGlow.Look(sprite("glow_slot_ok"), 4, 1);
+            new NextInputGlow.Look(sprite("glow_slot_ok"), 3, 1);
     static final NextInputGlow.Look ARROW = new NextInputGlow.Look(sprite("glow_arrow"), 3, 1);
     static final Identifier MESSAGE = sprite("message");
     static final Identifier WATER_BAR = sprite("message_bar_water");

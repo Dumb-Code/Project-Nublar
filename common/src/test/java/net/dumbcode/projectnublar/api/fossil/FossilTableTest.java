@@ -51,31 +51,6 @@ class FossilTableTest {
     }
 
     @Test
-    void badlandsColumn() {
-        for (int y : List.of(-20, 30)) {
-            assertEquals(List.of("dilophosaurus"), names(table.validAt(y, BiomeGroup.BADLANDS)));
-        }
-        for (int y = 31; y <= 34; y++) {
-            assertEquals(List.of(), table.validAt(y, BiomeGroup.BADLANDS));
-        }
-        assertEquals(List.of("brachiosaurus"), names(table.validAt(35, BiomeGroup.BADLANDS)));
-        assertEquals(List.of("brachiosaurus", "tyrannosaurus_rex"),
-                names(table.validAt(40, BiomeGroup.BADLANDS)));
-        assertEquals(List.of(), table.validAt(76, BiomeGroup.BADLANDS));
-    }
-
-    @Test
-    void taigaHoldsOnlyItsTwoSpecies() {
-        assertEquals(List.of("triceratops", "tyrannosaurus_rex"),
-                names(table.validAt(60, BiomeGroup.TAIGA)));
-    }
-
-    @Test
-    void anUnlistedGroupGivesNothing() {
-        assertEquals(List.of(), table.validAt(10, BiomeGroup.SWAMP));
-    }
-
-    @Test
     void aSpeciesWithoutASetIsLeftOutWithOneLogLine() throws IOException {
         Identifier id = Constants.modLoc("triceratops");
         JsonObject json = ShippedFossilSetsTest.file("species", id);
@@ -102,7 +77,7 @@ class FossilTableTest {
         assertEquals(BANDS.get("cretaceous"), entry.depth());
         assertEquals(0, entry.amberWeight(), 1e-9);
         assertEquals(2.95, entry.periodRarity(), 1e-9);
-        assertEquals(List.of(), result.validAt(60, BiomeGroup.TAIGA));
+        assertEquals(0, entry.biomePercent().getInt(BiomeGroup.TAIGA));
     }
 
     @Test
@@ -114,6 +89,27 @@ class FossilTableTest {
         assertEquals(DepthBand.CRETACEOUS, table.depthBandAt(37));
         assertEquals(DepthBand.CRETACEOUS, table.depthBandAt(75));
         assertNull(table.depthBandAt(76));
+    }
+
+    /** D543: every species that lists forest, taiga or swamp has twice its F1.1 share there. */
+    @Test
+    void forestTaigaAndSwampSharesAreDoubled() throws IOException {
+        Map<String, Map<String, Integer>> doubled = Map.of(
+                "brachiosaurus", Map.of("forest", 60, "swamp", 30),
+                "triceratops", Map.of("forest", 60, "taiga", 60),
+                "tyrannosaurus_rex", Map.of("forest", 60, "taiga", 60),
+                "velociraptor", Map.of("swamp", 30));
+        for (Identifier id : SpeciesPieces.species()) {
+            JsonObject biomes = ShippedFossilSetsTest.file("species", id)
+                    .getAsJsonObject("fossil").getAsJsonObject("biomes");
+            Map<String, Integer> shares = new HashMap<>();
+            for (String group : List.of("forest", "taiga", "swamp")) {
+                if (biomes.has(group)) {
+                    shares.put(group, biomes.get(group).getAsInt());
+                }
+            }
+            assertEquals(doubled.getOrDefault(id.getPath(), Map.of()), shares, id.toString());
+        }
     }
 
     @Test

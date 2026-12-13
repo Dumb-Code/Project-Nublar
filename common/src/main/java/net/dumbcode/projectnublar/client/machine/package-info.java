@@ -7,8 +7,8 @@
  * the renderer base
  * ({@code MachineRenderer}), with a machine's looks ({@code MachineLook}) and its render box
  * ({@code MachineRenderBounds}), the ids of the shared status sprites
- * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar, the
- * warning tab, labels that fit and the linked-machine tabs. It also hands the tab lists from the
+ * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar,
+ * labels that fit and the linked-machine tabs. It also hands the tab lists from the
  * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). The renderer base
  * also draws each near machine's status panel ({@code StatusDisplay}, cut with
  * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches.
@@ -16,8 +16,14 @@
  * supply the machine-specific layout and content. Extend {@link MachineRenderer} and give it a
  * {@link MachineLook} with the GeckoLib model, normal texture, optional dark texture and
  * optional glow mask. The renderer draws the mask as a full-bright layer on an assembled,
- * powered machine outside the dark state. Override {@code glowBrightness()} to vary its
- * brightness, as the Processor does during work.
+ * powered machine outside the dark state. A machine with a {@link ScreenState} fades the mask
+ * with the power motion. Override {@code glowBrightness()} to vary its brightness.
+ * <p>For in-world displays, supply a {@link ScreenState} through {@code createScreenState()}.
+ * It uses the synced power edge for the housing fade, display squeeze and meter load. It also
+ * tracks the pulse and steers progress or level meters to their targets. Supply a lights-off
+ * base with {@code lightsOffTexture()} so the glow can fade over unlit pixels. Use
+ * {@code submitScreenLayer()} to draw after the glow. {@link ScreenLayer} locates model faces
+ * and draws colour, textures, meters and squeezed pictures on them.
  * For a machine with a static look, supply the block model for the non-{@code ANIMATED} state, with
  * {@code "ambientocclusion": false} and the default face shade, so the game lights it as the
  * renderer lights the GeckoLib model ({@code BlockFaceLighting}), and use the model's visible

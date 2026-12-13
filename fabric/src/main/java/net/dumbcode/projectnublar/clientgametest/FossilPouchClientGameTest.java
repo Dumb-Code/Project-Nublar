@@ -10,11 +10,13 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.screen.FossilPouchScreen;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -385,8 +387,7 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
         List<ItemStack> before = world.getServer().computeOnServer(server -> FossilPouchItem
                 .contents(world.getConnection().getServerPlayer().getInventory()
                         .getItem(POUCH_SLOT)));
-        world.getConnection().waitForClientboundPackets();
-        context.waitTicks(2);
+        Fixture.waitForMachine(context, PROCESSOR, BlockInit.PROCESSOR_MACHINE.block().get());
         Vec3 front = Vec3.atBottomCenterOf(PROCESSOR).add(0D, 0.5D, -0.5D);
         context.runOnClient(client -> client.gameMode.useItemOn(client.player,
                 InteractionHand.MAIN_HAND,

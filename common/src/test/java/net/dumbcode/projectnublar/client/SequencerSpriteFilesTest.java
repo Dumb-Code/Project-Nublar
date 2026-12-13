@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -10,8 +11,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +48,7 @@ class SequencerSpriteFilesTest {
                     "slot_well",
                     "glow_slot",
                     "chip_alert",
+                    "chip_alert_fault",
                     "chip_tick",
                     "chip_dot",
                     "message_accent",
@@ -101,15 +107,29 @@ class SequencerSpriteFilesTest {
     /** The glows of the next input (L3): one peak frame each, which the screen pulses. */
     private static final List<String> GLOWS = List.of("glow_slot", "glow_button", "glow_panel");
 
+    /** The alpha of the strongest pixel of {@code glow_slot.png} at 24bf637a. */
+    private static final int OLD_SLOT_GLOW_PEAK_ALPHA = 166;
+
+    /** The share of its opacity that the slot glow keeps (D540). */
+    private static final double SLOT_GLOW_SHARE = 0.65;
+
+    /** The SHA-256 of the button and list glows at 24bf637a: D540 changes only the slot glow. */
+    private static final Map<String, String> UNCHANGED_GLOW_SHA256 =
+            Map.of(
+                    "glow_button",
+                    "46d201564f362e48812eaae8a30a0cc80bf277c9e707cd81f4baf1b943c145d1",
+                    "glow_panel",
+                    "6a2577c5405c3e621831d7626da9880e7af26025b19702aacbbbf768ec1e0474");
+
     /** A width of {@link #ANY} marks a sprite that the game stretches across its width. */
     private static final int ANY = 0;
 
     /**
      * The sizes that the approved mock-ups set (m3e mock-up, line numbers in brackets): the item
-     * cell of the empty-slot icons, a 12 px glow room around the slot (21 px), the add-donor button
-     * (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC and MS, the 11 px chip, the
-     * 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene square,
-     * the tab trapezoid and the font glyphs with their shadow.
+     * cell of the empty-slot icons, an 8 px glow room around the slot (21 px, D540), the add-donor
+     * button (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC and MS, the 11 px
+     * chip, the 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene
+     * square, the tab trapezoid and the font glyphs with their shadow.
      */
     private static final List<SpriteSize> SIZES =
             List.of(
@@ -117,10 +137,11 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("slot_sample", 16, 16),
                     new SpriteSize("slot_leftover", 16, 16),
                     new SpriteSize("slot_well", 18, 18),
-                    new SpriteSize("glow_slot", 45, 45),
+                    new SpriteSize("glow_slot", 37, 37),
                     new SpriteSize("glow_button", 112, 40),
                     new SpriteSize("glow_panel", 133, 124),
                     new SpriteSize("chip_alert", 7, 7),
+                    new SpriteSize("chip_alert_fault", 7, 7),
                     new SpriteSize("chip_tick", 7, 7),
                     new SpriteSize("chip_dot", 7, 7),
                     new SpriteSize("gene_mark", 7, 7),
@@ -163,7 +184,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(57, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
@@ -239,6 +260,32 @@ class SequencerSpriteFilesTest {
     }
 
     @Test
+    void theSlotGlowPeakIsSixtyFivePercentOfTheOldPeak() throws IOException {
+        List<String> problems = new ArrayList<>();
+        BufferedImage image = readImage(SPRITE_FOLDER + "glow_slot.png", problems);
+        assertEquals(List.of(), problems);
+        int peak = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                peak = Math.max(peak, image.getRGB(x, y) >>> 24);
+            }
+        }
+        assertEquals(SLOT_GLOW_SHARE * OLD_SLOT_GLOW_PEAK_ALPHA, peak, 1.0);
+    }
+
+    @Test
+    void theButtonAndListGlowsKeepTheirBytes() throws IOException, NoSuchAlgorithmException {
+        for (Map.Entry<String, String> glow : UNCHANGED_GLOW_SHA256.entrySet()) {
+            String path = SPRITE_FOLDER + glow.getKey() + ".png";
+            try (InputStream in = SequencerSpriteFilesTest.class.getResourceAsStream(path)) {
+                assertNotNull(in, path);
+                byte[] hash = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+                assertEquals(glow.getValue(), HexFormat.of().formatHex(hash), glow.getKey());
+            }
+        }
+    }
+
+    @Test
     void spritesHaveTheSizesOfTheMockUps() throws IOException {
         List<String> problems = new ArrayList<>();
         for (SpriteSize size : SIZES) {
@@ -261,6 +308,24 @@ class SequencerSpriteFilesTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    /** The red "!" of a fault is the amber "!" pixel for pixel, in the red of D533. */
+    @Test
+    void theFaultAlertIsTheAmberAlertInRed() throws IOException {
+        List<String> problems = new ArrayList<>();
+        BufferedImage amber = readImage(SPRITE_FOLDER + "chip_alert.png", problems);
+        BufferedImage red = readImage(SPRITE_FOLDER + "chip_alert_fault.png", problems);
+        assertEquals(List.of(), problems);
+        assertEquals(amber.getWidth(), red.getWidth());
+        assertEquals(amber.getHeight(), red.getHeight());
+        for (int y = 0; y < amber.getHeight(); y++) {
+            for (int x = 0; x < amber.getWidth(); x++) {
+                int expected = amber.getRGB(x, y) >>> 24 == 0 ? 0 : 0xFFDC2828;
+                int pixel = red.getRGB(x, y);
+                assertEquals(expected, pixel >>> 24 == 0 ? 0 : pixel, "pixel at " + x + ", " + y);
+            }
+        }
     }
 
     private static boolean hasOpaqueMagenta(BufferedImage image) {

@@ -49,9 +49,12 @@ public class SoundInit {
     /** The Sequencer's loop while it works; the client plays it. */
     public static final DeferredSupplier<SoundEvent> SEQUENCER_WORKING =
             registerSoundEvents(SequencerSounds.WORKING_ID.getPath());
-    /** A Sequencer run ends with a result; the server plays it. */
+    /** A sequencing run ends with a result; the server plays it. */
     public static final DeferredSupplier<SoundEvent> SEQUENCER_FINISHED =
             registerSoundEvents(SequencerSounds.FINISHED_ID.getPath());
+    /** A synthesis job ends with a result; the server plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_SYNTHESIS_FINISHED =
+            registerSoundEvents(SequencerSounds.SYNTHESIS_FINISHED_ID.getPath());
     /** The Sequencer loses its power; the server plays it. */
     public static final DeferredSupplier<SoundEvent> SEQUENCER_POWER_DOWN =
             registerSoundEvents(SequencerSounds.POWER_DOWN_ID.getPath());

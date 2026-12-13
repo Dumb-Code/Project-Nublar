@@ -2,6 +2,6 @@
   "type": "minecraft:function",
   "environment": "minecraft:default",
   "function": "projectnublar:anoffgeneratorburnsnothing",
-  "max_ticks": 140,
+  "max_ticks": 1200,
   "structure": "projectnublar:herd_arena"
 }

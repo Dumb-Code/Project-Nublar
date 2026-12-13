@@ -118,14 +118,14 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.processor.start",
-    "sounds": []
+    "sounds": ["projectnublar:block/processor/start"]
   },
 
   "block.processor.run":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.processor.run",
-    "sounds": ["projectnublar:block/processor/run_1", "projectnublar:block/processor/run_2"]
+    "sounds": ["projectnublar:block/processor/run"]
   },
 
   "block.processor.finished":
@@ -146,7 +146,9 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.sequencer.start",
-    "sounds": []
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/start" }
+    ]
   },
 
   "block.sequencer.working":
@@ -162,7 +164,18 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.sequencer.finished",
-    "sounds": []
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/finished" }
+    ]
+  },
+
+  "block.sequencer.synthesis_finished":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.synthesis_finished",
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/synthesis_finished" }
+    ]
   },
 
   "block.sequencer.power_down":

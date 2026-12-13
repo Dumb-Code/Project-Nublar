@@ -736,7 +736,7 @@ final class SequencePage implements SequencerPage {
                             SequencerWidgetLooks.CHIP_RUN);
             case DONE -> showChip("chip.done", SequencerWidgetLooks.CHIP_DONE);
             case ISOLATED -> showIsolatedCount();
-            case FAULT -> showChip(faultText(issues), SequencerWidgetLooks.CHIP_NEXT);
+            case FAULT -> showChip(faultText(issues), SequencerWidgetLooks.faultChip(issues));
         }
     }
 

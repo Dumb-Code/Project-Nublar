@@ -3,9 +3,9 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.ScreenNarrationCollector;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
@@ -32,14 +34,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * P3 and the warning-tab art view for P10.
+ * P3: a fault on the test machine's screen. The screen has no warning tab (D531): nothing lies
+ * right of its frame, and its narration names the top issue.
  * <p>
- * {@code f110_p03_output_full}: a dimmed world behind the screen and a warning with “!” and
- * “Output full”.
- * {@code f110_p03_no_power}: the same framed warning with “No power”.
+ * {@code f110_p03_output_full}: a dimmed world behind the screen, and nothing right of the frame.
+ * {@code f110_p03_no_power}: the same screen with an empty status bar.
  * {@code f110_p03_resized}: the open menu is recentered. Both issue bits are set on the client
- * menu. The hovered warning reads “No power” and its tooltip lists “No power” above “Output full”
- * in the Nublar hover frame, not the vanilla tooltip frame.
+ * menu, and the narration names “No power”, the top one.
  */
 public final class MachineScreenClientGameTest implements FabricClientGameTest {
     private static final Identifier VANILLA_TOOLTIP_FRAME =
@@ -71,9 +72,9 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
     }
 
     private static void expectIssue(Fixture fixture, MachineIssue issue, String screenshot) {
-        fixture.context.waitFor(client -> Fixture.screen(client).getMenu()
-                .data(MachineMenu.DATA_ISSUES) == 1 << issue.bit(), 80);
-        fixture.context.runOnClient(client -> checkWarning(client, issue));
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().data(MachineMenu.DATA_ISSUES) == 1 << issue.bit(), 80);
+        fixture.context.runOnClient(client -> checkFault(client, issue));
         fixture.capture(screenshot);
     }
 
@@ -85,33 +86,19 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         int beforeWidth = context.computeOnClient(client -> Fixture.screen(client).width);
         try {
             context.getInput().resizeWindow(before.width() == 800 ? 900 : 800, 480);
-            context.waitFor(client -> Fixture.screen(client).width != beforeWidth);
+            context.waitFor(client ->
+                    client.gui.screen() instanceof TestMachineScreen screen
+                            && screen.width != beforeWidth);
             int both = MachineIssue.maskOf(MachineIssue.OUTPUT_FULL, MachineIssue.NO_POWER);
-            var tab = context.computeOnClient(client -> {
+            context.runOnClient(client -> {
                 require(Fixture.screen(client) == opened, "Resize replaced the open screen");
                 // The test recipe clears No Power when its output blocks the task. Supply both
                 // bits at the menu's data entry point to exercise the screen's priority rule.
                 opened.getMenu().setData(MachineMenu.DATA_ISSUES, both);
                 require(opened.getMenu().data(MachineMenu.DATA_ISSUES) == both,
                         "The resized menu did not retain both issues");
-                return checkWarning(client, MachineIssue.NO_POWER);
+                checkFault(client, MachineIssue.NO_POWER);
             });
-            int x = context.computeOnClient(client -> tab.getX() + tab.getWidth() / 2);
-            int y = context.computeOnClient(client -> tab.getY() + tab.getHeight() / 2);
-            var beforeHover = context.computeOnClient(client ->
-                    GuiProbe.text(GuiProbe.screen(client, opened, 0, 0)));
-            fixture.pointAtGui(x, y);
-            context.waitFor(client -> {
-                require(opened.getMenu().data(MachineMenu.DATA_ISSUES) == both,
-                        "The combined issues changed before the tooltip appeared");
-                var tooltip = new ArrayList<>(GuiProbe.text(GuiProbe.screen(client, opened, x, y)));
-                tooltip.removeAll(beforeHover);
-                return tooltip.stream().anyMatch(top -> top.value().equals("No power")
-                        && tooltip.stream().anyMatch(bottom -> bottom.value().equals("Output full")
-                                && bottom.x() == top.x() && bottom.y() > top.y()));
-            }, 40);
-            context.runOnClient(client -> requireHoverFrame(client,
-                    GuiProbe.screen(client, opened, x, y), "The warning tooltip"));
             fixture.capture("f110_p03_resized");
         } finally {
             context.getInput().resizeWindow(before.width(), before.height());
@@ -129,19 +116,19 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
                 what + " drew the vanilla tooltip frame");
     }
 
-    private static AbstractWidget checkWarning(Minecraft client, MachineIssue issue) {
+    /**
+     * Requires the screen of a machine with this top issue: nothing right of the frame, the issue's
+     * words in the narration, and the world shaded behind the screen.
+     */
+    private static void checkFault(Minecraft client, MachineIssue issue) {
         TestMachineScreen screen = Fixture.screen(client);
         GuiRenderState state = GuiProbe.screen(client, screen, 0, 0);
-        Component reason = Component.translatable(issue.translationKey());
-        var tab = screen.children().stream().filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast)
-                .filter(widget -> widget.visible && widget.getMessage().equals(reason)).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Missing warning " + reason));
-        require(GuiProbe.hasSprite(client, state, MachineScreen.WARNING_TAB_SPRITE)
-                        && GuiProbe.text(state).stream().anyMatch(line -> line.value().equals("!"))
-                        && GuiProbe.text(state).stream()
-                                .anyMatch(line -> line.value().equals(reason.getString())),
-                "The warning frame, mark or words were not drawn");
+        int frameWidth = TestMachine.LAYOUT.width();
+        GuiProbe.requireNothingRightOf(screen, state, (screen.width - frameWidth) / 2 + frameWidth);
+        String reason = Component.translatable(issue.translationKey()).getString();
+        String narration = GuiProbe.narration(screen);
+        require(narration.contains(reason),
+                "The narration \"" + narration + "\" does not name \"" + reason + "\"");
         List<ColoredRectangleRenderState> rectangles = new ArrayList<>();
         state.forEachElement(element -> {
             if (element instanceof ColoredRectangleRenderState rectangle) {
@@ -154,7 +141,6 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
                         && rectangle.x1() >= screen.width && rectangle.y1() >= screen.height
                         && (rectangle.col1() >>> 24) > 0),
                 "The machine screen did not shade the world behind it");
-        return tab;
     }
 
     private record WindowSize(int width, int height) {
@@ -167,6 +153,8 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         private static final Field TEXT_X = field(GuiTextRenderState.class, "x");
         private static final Field TEXT_Y = field(GuiTextRenderState.class, "y");
         private static final Field TEXT_COLOUR = field(GuiTextRenderState.class, "color");
+        private static final Method UPDATE_NARRATION =
+                method(Screen.class, "updateNarrationState", NarrationElementOutput.class);
 
         private GuiProbe() {
             throw new AssertionError("No instances");
@@ -204,6 +192,43 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
             return value.toString();
         }
 
+        /**
+         * Returns what the narrator reads for the screen now, as on its first narration: the
+         * title, the screen's hint and the narrated widget.
+         */
+        static String narration(Screen screen) {
+            ScreenNarrationCollector collector = new ScreenNarrationCollector();
+            collector.update(output -> {
+                try {
+                    UPDATE_NARRATION.invoke(screen, output);
+                } catch (ReflectiveOperationException exception) {
+                    throw new IllegalStateException("Cannot read the narration of " + screen,
+                            exception);
+                }
+            });
+            return collector.collectNarrationText(true);
+        }
+
+        /**
+         * Requires that no widget of the screen and no sprite of the frame starts at or right of
+         * the frame's right edge: a fault shows no tab there (D531).
+         */
+        static void requireNothingRightOf(Screen screen, GuiRenderState state, int frameRight) {
+            List<String> found = new ArrayList<>();
+            for (var child : screen.children()) {
+                if (child instanceof AbstractWidget widget && widget.visible
+                        && widget.getX() >= frameRight) {
+                    found.add(widget.getClass().getSimpleName() + " at x " + widget.getX());
+                }
+            }
+            state.forEachElement(element -> {
+                if (element instanceof BlitRenderState blit && blit.x0() >= frameRight) {
+                    found.add("a sprite at x " + blit.x0());
+                }
+            }, GuiRenderState.TraverseRange.ALL);
+            require(found.isEmpty(), "Drawn right of the frame's edge " + frameRight + ": " + found);
+        }
+
         static boolean hasSprite(Minecraft client, GuiRenderState state, Identifier sprite) {
             return !blits(client, state, sprite).isEmpty();
         }
@@ -227,6 +252,17 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
                 }
             }, GuiRenderState.TraverseRange.ALL);
             return List.copyOf(found);
+        }
+
+        private static Method method(Class<?> owner, String name, Class<?>... parameters) {
+            try {
+                Method method = owner.getDeclaredMethod(name, parameters);
+                method.setAccessible(true);
+                return method;
+            } catch (ReflectiveOperationException exception) {
+                throw new IllegalStateException("Cannot call " + owner.getName() + "." + name,
+                        exception);
+            }
         }
 
         private static Field field(Class<?> owner, String name) {

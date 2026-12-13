@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -61,7 +62,8 @@ import org.jetbrains.annotations.Nullable;
  * machine counts the players that have its screen open ({@link MachineBlockEntity#screenOpen}).
  * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
- * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
+ * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends; the
+ * server opens every machine menu through {@link #open}, which sends the master's block first.
  * Game-thread only.
  */
 public abstract class MachineMenu extends AbstractContainerMenu {
@@ -246,13 +248,31 @@ public abstract class MachineMenu extends AbstractContainerMenu {
      * @return the machine
      * @throws IllegalStateException when the client level holds no machine there; the server
      *                               opens a menu only on a standing machine near the player, and
-     *                               the client gets the block before the menu
+     *                               {@link #open} sends the block before the menu
      */
     protected static MachineBlockEntity machineAt(Inventory inventory, BlockPos pos) {
         if (inventory.player.level().getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine;
         }
         throw new IllegalStateException("No machine block entity at " + pos + " for its menu");
+    }
+
+    /**
+     * Opens a machine's menu for a player: first sends the block of the master cell, then the menu
+     * with the master's position ({@code Services.PLATFORM.openMenu}). The server sends block
+     * changes only at the end of the tick but the menu at once, so a machine placed or finished in
+     * the same tick as the use would reach the client after its menu, and the client menu would
+     * find no block entity ({@link #machineAt}). The block sent first makes the client create it,
+     * as vanilla does before the sign editor ({@code ServerPlayer.openTextEdit}). On a client that
+     * already has the block, the packet changes nothing.
+     *
+     * @param player  the player who opens the screen
+     * @param machine the machine's master block entity, in the player's level
+     */
+    public static void open(ServerPlayer player, MachineBlockEntity machine) {
+        BlockPos pos = machine.getBlockPos();
+        player.connection.send(new ClientboundBlockUpdatePacket(player.level(), pos));
+        Services.PLATFORM.openMenu(player, machine, pos);
     }
 
     /** Returns the machine's master block entity. */

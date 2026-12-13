@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ByproductTable;
 import net.dumbcode.projectnublar.processor.rule.FilterBoost;
+import net.dumbcode.projectnublar.processor.rule.WaterGauge;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -49,13 +50,18 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     public static final int SLOT_TANK_UPGRADE = 13;
     /** Chip upgrade slot. */
     public static final int SLOT_CHIP_UPGRADE = 14;
+    /** Four steps per pixel on the eight-pixel water meter. */
+    public static final int WATER_STEPS = 32;
     private static final int BUCKET_MB = 1000;
     private static final String TANK_TAG = "tank";
+    private static final String WATER_LEVEL_TAG = "water_level";
     // Plain single-item probes in ByproductTable order. Only copies enter the inventory.
     private static final List<ItemStack> byproducts = List.of(new ItemStack(Items.SAND),
             new ItemStack(Items.GRAVEL), new ItemStack(Items.IRON_NUGGET),
             new ItemStack(Items.GOLD_NUGGET), new ItemStack(Items.DIAMOND));
     private final WaterTank tank = new WaterTank();
+    // Only an update tag supplies a level. A chunk save always restores the actual tank.
+    private int syncedWaterLevel = -1;
     // In a tight grid, remember which stacks match the fossil in every component except yield.
     // The rules compare the yield with live config even after a server data reload.
     private int compatibleOutputs;
@@ -121,6 +127,25 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     /** Returns the current tank capacity in millibuckets. */
     public int tankMb() {
         return NublarConfig.processorTankMb(tier(ProcessorMachine.TANK_UPGRADE));
+    }
+
+    /** Returns the water meter level from zero to {@link #WATER_STEPS}, synced on the client. */
+    public int waterLevel() {
+        return this.syncedWaterLevel >= 0 ? this.syncedWaterLevel
+                : WaterGauge.fillRows(waterMb(), tankMb(), WATER_STEPS);
+    }
+
+    @Override
+    protected void writeSync(ValueOutput output) {
+        super.writeSync(output);
+        // The framework already marks a tier change dirty after updating the capacity.
+        output.putInt(WATER_LEVEL_TAG, waterLevel());
+    }
+
+    @Override
+    protected void readSync(ValueInput input) {
+        super.readSync(input);
+        this.syncedWaterLevel = Math.clamp(input.getIntOr(WATER_LEVEL_TAG, 0), 0, WATER_STEPS);
     }
 
     /** Returns the ticks still required at the current speed. */
@@ -264,15 +289,10 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     }
 
     private double filteredYield(double inputYield) {
-        ItemStack filter = getItem(SLOT_FILTER);
-        int tier = ((FilterItem) filter.getItem()).tier();
-        int durability = filter.isDamageableItem()
-                ? NublarConfig.processorFilterDurability(tier) : 0;
-        double remaining = FilterBoost.remainingFraction(filter.getDamageValue(), durability);
-        // Lowering the limit can leave an installed filter with one unboosted run.
-        double multiplier = remaining == 0.0 ? 1.0
-                : FilterBoost.multiplier(NublarConfig.processorFilterBoost(tier), remaining);
-        return NublarConfig.processorRounding().apply(Math.min(1.0, inputYield * multiplier));
+        int tier = ((FilterItem) getItem(SLOT_FILTER).getItem()).tier();
+        // Wear never lowers the boost (D556), so tubes of one fossil on one filter type stack.
+        return FilterBoost.tubeYield(inputYield, NublarConfig.processorFilterBoost(tier),
+                NublarConfig.processorRounding());
     }
 
     private ItemStack filteredTube(DNAData sample) {
@@ -298,7 +318,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             int durability = NublarConfig.processorFilterDurability(tier);
             filter.set(DataComponents.MAX_DAMAGE, durability);
             int damage = filter.getDamageValue();
-            if (damage >= durability - 1) {
+            if (FilterBoost.isLastRun(damage, durability)) {
                 setItem(SLOT_FILTER, ItemStack.EMPTY);
             } else {
                 filter.setDamageValue(damage + 1);
@@ -309,7 +329,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected int findIssues() {
-        int issues = usableFilter() ? 0 : 1 << MachineIssue.WRONG_FILTER.bit();
+        int issues = usableFilter() ? 0 : 1 << MachineIssue.NO_FILTER.bit();
         if (!hasInputs(ProcessorInput.matching(getItem(SLOT_INPUT)))) {
             issues |= 1 << MachineIssue.NO_INPUT.bit();
         }
@@ -428,7 +448,11 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             if (water == getAmount(slot) || (water > getAmount(slot) && !isAssembled())) {
                 return;
             }
+            int previousLevel = waterLevel();
             super.setFluid(slot, water == 0 ? Fluids.EMPTY : Fluids.WATER, water);
+            if (waterLevel() != previousLevel) {
+                markSyncDirty();
+            }
         }
 
         @Override

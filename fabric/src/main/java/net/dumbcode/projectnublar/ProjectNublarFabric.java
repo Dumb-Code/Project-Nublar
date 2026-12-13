@@ -134,6 +134,7 @@ public class ProjectNublarFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
         // The power network manager of each server level runs at the end of the level's tick.
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
+        net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }
 
     /**

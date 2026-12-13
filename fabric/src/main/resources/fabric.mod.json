@@ -45,6 +45,7 @@
             "net.dumbcode.projectnublar.clientgametest.MachineIdleLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineTesterToolsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineStatusBarClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EffectMockupGroundTruthClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitFarTabClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitTabsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest",
@@ -58,6 +59,10 @@
             "net.dumbcode.projectnublar.clientgametest.GeneratorSwitchClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerDyeLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerFaultChipClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerTankRoomClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CreativeTabNamesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerDriveTimeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorBuildClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorScreenFlowClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorChipClientGameTest",
@@ -77,7 +82,16 @@
             "net.dumbcode.projectnublar.clientgametest.EditRoundTripClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EditToHatchClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EditPreviewClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EditNarrowClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.EditNarrowClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeDrawClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EmbryoSyringeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeToSequencerClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeRecipeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerScreensClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerPowerMotionClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ProcessorScreensClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest"
         ]
     },
     "depends": {

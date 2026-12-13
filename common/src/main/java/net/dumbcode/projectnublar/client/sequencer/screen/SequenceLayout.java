@@ -9,8 +9,8 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
  * The places of the Sequence tab in the wide and in the narrow frame, from {@code drawSeq} and
  * {@code drawSeqN} of the approved mock-up {@code
  * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. Every place is in GUI pixels from the left
- * top corner of the frame. No two parts cross, also not the status bar and the warning tab, which
- * lie over the frame's edges in a small window.
+ * top corner of the frame. No two parts cross, also not the status bar, which lies over the frame's
+ * left edge in a small window.
  *
  * @param narrow true for the 320 px frame
  */

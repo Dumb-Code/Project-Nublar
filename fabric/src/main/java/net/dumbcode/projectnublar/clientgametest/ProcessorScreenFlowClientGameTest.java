@@ -11,6 +11,12 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineSprites;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Chip;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Label;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
@@ -18,6 +24,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -25,9 +32,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * F1.3 P2. The Processor screen in the six steps of the approved mock-up. The player carries each
@@ -43,14 +53,12 @@ import net.minecraft.world.item.Items;
  * build/playtest/F1.3/mockup/}. Every picture shows the slate panel in the middle, the grey player
  * inventory below it and a green energy bar along the panel's left edge, with no title and no
  * "Inventory" text. These differences from the mock-up are right: no mouse arrow, no tube in the
- * hotbar, the energy bar, the blue warning tab with a "!" at the panel's right edge while an input
- * is missing ("Wrong filter" in step 1, "No input" in steps 2 to 4 and 6), and the real item icons.
- * The glows and the ring stand still (reduced motion).
+ * hotbar, the energy bar and the real item icons. Nothing lies right of the panel (D531). The glows
+ * and the ring stand still (reduced motion).
  *
  * <p>All seven pictures have templates ({@link ScreenTemplate}): the panel, the chip, each slot
- * with its glow and its label, the gauge, the arrow, the grid and the upgrade slots, and where they
- * show, the message and the warning tab. A judge looks only at a picture that differs from its
- * template.
+ * with its glow and its label, the gauge, the arrow, the grid and the upgrade slots, and where it
+ * shows, the message. A judge looks only at a picture that differs from its template.
  *
  * <ul>
  *   <li>{@code f13_p02_step1_empty.png}, mock-up {@code step1_empty}: the filter slot (top left)
@@ -71,8 +79,8 @@ import net.minecraft.world.item.Items;
  *       chip reads "Insert a fossil". No message shows.
  *   <li>{@code f13_p02_step5_running.png}, mock-up {@code step5_running}: the fossil is in its
  *       slot. The chip is dark cyan with a cyan ring and reads "Processing · 3m 32s". The arrow has
- *       a soft cyan glow and its first few rows are light. No slot glows and there is no amber
- *       word, no message and no warning tab.
+ *       a soft cyan glow and its first few rows are light. No slot glows and there is no amber word
+ *       and no message.
  *   <li>{@code f13_p02_running_narrow.png}: the same running screen in a window whose GUI is only
  *       320 x 240 pixels (the smallest one that the game supports). The whole panel, the energy bar
  *       and the chip are inside the window and nothing overlaps.
@@ -80,8 +88,11 @@ import net.minecraft.world.item.Items;
  *       tube and has a soft green glow; the second holds sand. The chip is green with a check mark
  *       and reads "Done". The arrow is dark, with no glow and no light row. The fossil slot is
  *       empty with its faint icon and the test tube slot is empty. The gauge is one quarter full.
- *       The message with a green bar reads "Ready: Tyrannosaurus 11.34%" (the mock-up's longer text
- *       does not fit this species name).
+ *       The message with a green bar reads "Ready: Tyrannosaurus 12%" (11.5 % rounded to a whole
+ *       percent, D545; wear does not lower the boost, D556; the mock-up's longer text does not fit
+ *       this species name).
+ *   <li>{@code f14b_p03_no_filter_hover.png}: the crosshair targets the Processor and the world
+ *       hover box reads "No filter".
  * </ul>
  */
 public final class ProcessorScreenFlowClientGameTest implements FabricClientGameTest {
@@ -135,7 +146,48 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                 showRun(scene);
                 showResult(scene);
             }
+            checkNoFilterHover(scene);
         }
+    }
+
+    private static void checkNoFilterHover(ProcessorScene scene) {
+        scene.close();
+        scene.change(machine -> {
+            machine.setItem(SLOT_FILTER, ItemStack.EMPTY);
+            machine.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+            machine.setItem(
+                    SLOT_INPUT,
+                    ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
+        });
+        scene.world
+                .getServer()
+                .waitFor(
+                        server ->
+                                server.overworld().getBlockEntity(MASTER)
+                                                instanceof ProcessorBlockEntity machine
+                                        && machine.issueMask() == 1 << MachineIssue.NO_FILTER.bit(),
+                        80);
+        scene.open(MASTER, Direction.NORTH);
+        scene.close();
+        ModConfigSpec.BooleanValue setting =
+                scene.context.computeOnClient(client ->
+                        MachineHoverBoxClientGameTest.configValue("hover_box", "enabled"));
+        boolean before = scene.context.computeOnClient(client -> setting.get());
+        try {
+            scene.context.runOnClient(client -> setting.set(true));
+            scene.context.waitFor(ProcessorScreenFlowClientGameTest::showsNoFilterHover, 80);
+            scene.captureAndCompare("f14b_p03_no_filter_hover", new Region(434, 247, 190, 75));
+        } finally {
+            scene.context.runOnClient(client -> setting.set(before));
+        }
+    }
+
+    private static boolean showsNoFilterHover(Minecraft client) {
+        GuiRenderState state = new GuiRenderState();
+        HoverBoxOverlay.extract(
+                new GuiGraphicsExtractor(client, state, 0, 0), client.getDeltaTracker());
+        return GuiProbe.hasSprite(client, state, MachineSprites.HOVER_BOX)
+                && GuiProbe.text(state).stream().anyMatch(line -> line.value().equals("No filter"));
     }
 
     private static void fillInputs(ProcessorScene scene) {
@@ -147,7 +199,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_FILTER,
                         new Label("Filter", 43, 23, false),
                         0));
-        scene.captureScreen("f13_p02_step1_empty", ScreenTemplate.WRONG_FILTER_TAB);
+        scene.captureScreen("f13_p02_step1_empty");
 
         scene.moveToMachine(FILTER_ITEM, SLOT_FILTER);
         checkStep(
@@ -158,16 +210,13 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_WATER,
                         new Label("Water", 43, 44, false),
                         0));
-        scene.captureScreen("f13_p02_step2_filter_in", ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step2_filter_in");
 
         scene.moveToMachine(BUCKET_ITEM, SLOT_WATER);
         scene.context.waitFor(client ->
-                ProcessorFrame.screen(client).getMenu().waterMb() == 1000
-                        && ProcessorFrame.screen(client)
-                                .getMenu()
-                                .getSlot(SLOT_WATER)
-                                .getItem()
-                                .is(Items.BUCKET));
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == 1000
+                        && screen.getMenu().getSlot(SLOT_WATER).getItem().is(Items.BUCKET));
         checkStep(
                 scene,
                 new Step(
@@ -180,12 +229,14 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             require(frame.waterRows() == 15, "1000 of 3000 mB must fill 15 of the 46 rows");
             frame.requireMessage("+1000 mB water", "message_bar_water");
         });
-        scene.captureScreen(
-                "f13_p02_step3_water_in", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step3_water_in", ScreenTemplate.MESSAGE);
 
         scene.moveToMachine(TUBE_ITEM, SLOT_TEST_TUBE);
         scene.context.waitFor(
-                client -> new ProcessorFrame(client).message().isEmpty(), MESSAGE_TIMEOUT_TICKS);
+                client ->
+                        client.gui.screen() instanceof ProcessorScreen screen
+                                && new ProcessorFrame(client, screen).hasNoMessage(),
+                MESSAGE_TIMEOUT_TICKS);
         checkStep(
                 scene,
                 new Step(
@@ -194,7 +245,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_INPUT,
                         new Label("Fossil", 101, 23, false),
                         1000));
-        scene.captureScreen("f13_p02_step4_tube_in", ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step4_tube_in");
     }
 
     private static void checkStep(ProcessorScene scene, Step step) {
@@ -206,6 +257,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                     frame.menu().waterMb() == step.waterMb() && frame.menu().tankMb() == 3000,
                     "Wrong tank reading " + frame.menu().waterMb() + " / " + frame.menu().tankMb());
             requireChip(frame, step.chip(), "chip_warn");
+            frame.requireChipIcon("icon_warn");
             var slot = frame.menu().getSlot(step.slot());
             frame.requireOnlyGlow("glow_slot_warn", slot.x, slot.y);
             frame.requireOnlyLabel(step.label());
@@ -234,13 +286,14 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
         scene.world
                 .getServer()
                 .waitFor(server ->
-                        ProcessorFixtures.progress(
-                                        ProcessorScene.machine(server.overworld(), MASTER))
-                                > 0);
+                        server.overworld().getBlockEntity(MASTER)
+                                        instanceof ProcessorBlockEntity machine
+                                && ProcessorFixtures.progress(machine) > 0);
         try (Restore _ = scene.frozenTicks()) {
             scene.advanceRunTo(PREVIEW_PROGRESS);
             scene.context.waitFor(client ->
-                    ProcessorFrame.screen(client).getMenu().ticksLeft() == PREVIEW_TICKS_LEFT);
+                    client.gui.screen() instanceof ProcessorScreen screen
+                            && screen.getMenu().ticksLeft() == PREVIEW_TICKS_LEFT);
             scene.checkFrame(ProcessorScreenFlowClientGameTest::checkRun);
             scene.captureScreen("f13_p02_step5_running");
             try (Restore _ = scene.window(SMALLEST)) {
@@ -293,9 +346,9 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
     private static void showResult(ProcessorScene scene) {
         scene.finishRun();
         scene.context.waitFor(client ->
-                ProcessorFrame.screen(client).getMenu().waterMb() == 750
-                        && ProcessorFrame.screen(client)
-                                .getMenu()
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == 750
+                        && screen.getMenu()
                                 .getSlot(OUTPUT_SLOT_START + 1)
                                 .getItem()
                                 .is(Items.SAND));
@@ -305,7 +358,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             frame.requireAtRest();
             frame.requireOnlyGlow("glow_slot_ok", 59, 66);
             frame.requireNoLabel();
-            frame.requireMessage("Ready: Tyrannosaurus 11.34%", "message_bar_ok");
+            frame.requireMessage("Ready: Tyrannosaurus 12%", "message_bar_ok");
             require(
                     frame.menu().getSlot(SLOT_FILTER).getItem().getDamageValue()
                             == FILTER_DAMAGE + 1,
@@ -313,8 +366,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             require(frame.showsFossilIcon(), "The empty fossil slot lacks its icon");
             frame.requireNoTitle();
         });
-        scene.captureScreen(
-                "f13_p02_step6_done", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step6_done", ScreenTemplate.MESSAGE);
     }
 
     /**

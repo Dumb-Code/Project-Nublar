@@ -41,7 +41,8 @@ final class PreviewPicture {
                 originX + place.right() - 1,
                 originY + place.bottom() - 1,
                 scale,
-                cut(place, originX, originY, window));
+                cut(place, originX, originY, window),
+                null);
     }
 
     /**

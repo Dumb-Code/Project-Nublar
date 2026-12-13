@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -167,6 +168,8 @@ public final class ProcessorBuildClientGameTest implements FabricClientGameTest 
 
     private static void requireParts(ProcessorScene scene, int mask) {
         scene.world.getServer().runOnServer(server -> checkParts(server.overworld(), MASTER, mask));
+        Fixture.waitForMachine(
+                scene.context, MASTER, BlockInit.PROCESSOR_MACHINE.block().get(), mask);
         scene.context.runOnClient(client -> checkParts(client.level, MASTER, mask));
     }
 

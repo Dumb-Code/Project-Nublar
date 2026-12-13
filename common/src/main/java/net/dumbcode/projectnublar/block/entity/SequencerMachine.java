@@ -46,7 +46,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Sequencer shape of before the framework, split by part, and this class is their one home: the
  * base is the body column (column 1, behind the door); the door, the computer and the monitor are
  * the boxes of their model bones. The body stands in column 1, the computer and the monitor in the
- * master's column.
+ * master's column. The game outlines the whole machine under the crosshair and walks every point of
+ * its shape's grid in each frame, so the shapes leave out the detail behind the closed door (the
+ * rack's tubes and the plugs on the shelves) and no two planes are closer than a tenth of a pixel
+ * (F1.4b Task 16): the grid fell from 29,172 to 3,458 points.
  *
  * <p>This class lives in {@code block.entity}, not in a package of its own: every class that it
  * names is in a package that {@code block.entity} already depends on, so it closes no new package
@@ -171,7 +174,7 @@ public final class SequencerMachine {
     public static final UpgradeSlot TANK_SLOT =
             new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
 
-    // The six sounds (lead decision L7). Each is its own supplier, so the Sequencer counts them
+    // Each sound has its own supplier, so the Sequencer counts them
     // apart by identity (SequencerBlockEntity.soundsPlayed). A supplier reads its event only when
     // it plays, after registration, so this class loads no registry.
 
@@ -182,9 +185,13 @@ public final class SequencerMachine {
     public static final Supplier<SoundEvent> WORKING_SOUND =
             () -> SoundInit.SEQUENCER_WORKING.get();
 
-    /** The sound of a run that ends with a result. */
+    /** The sound of a sequencing run that ends with a result. */
     public static final Supplier<SoundEvent> FINISHED_SOUND =
             () -> SoundInit.SEQUENCER_FINISHED.get();
+
+    /** The sound of a finished synthesis job. */
+    public static final Supplier<SoundEvent> SYNTHESIS_FINISHED_SOUND =
+            () -> SoundInit.SEQUENCER_SYNTHESIS_FINISHED.get();
 
     /** The sound of the loss of power. */
     public static final Supplier<SoundEvent> POWER_DOWN_SOUND =
@@ -270,7 +277,7 @@ public final class SequencerMachine {
                     .bestUpgrades(
                             List.of(
                                     () -> ItemInit.DIAMOND_COMPUTER_CHIP.get(),
-                                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get()))
+                                    () -> ItemInit.NETHERITE_TANK_UPGRADE.get()))
                     .build();
 
     private SequencerMachine() {
@@ -279,7 +286,7 @@ public final class SequencerMachine {
 
     /**
      * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
-     * with DNA data. A synthesized tube or an embryo syringe has no DNA data and is not one.
+     * with DNA data. A synthesized tube or an embryo syringe has no DNA data.
      *
      * @param stack the stack to test
      * @return true for a sample
@@ -372,44 +379,21 @@ public final class SequencerMachine {
     }
 
     /**
-     * Returns the base's shape: the frame, the shelves, the tube rack and the cables of column 1.
-     * In blocks, master-local, for a machine that faces north.
+     * Returns the base's shape: the frame, the shelves and the tube rack of column 1, without the
+     * rack's 16 tubes and the eight small plugs on the shelf fronts (F1.4b Task 16, see the class
+     * note). In blocks, master-local, for a machine that faces north.
      */
     private static VoxelShape baseShape() {
         return Shapes.or(
                 Shapes.box(-0.9375, 0.4375, 1.125, -0.0625, 0.875, 1.6875),
-                Shapes.box(-0.6703125, 1.471875, 0.671875, -0.6390625, 1.528125, 0.703125),
-                Shapes.box(-0.7953125, 1.221875, 0.671875, -0.7640625, 1.278125, 0.703125),
-                Shapes.box(-0.7953125, 1.471875, 0.671875, -0.7640625, 1.528125, 0.703125),
-                Shapes.box(-0.5453125, 0.971875, 0.671875, -0.5140625, 1.028125, 0.703125),
                 Shapes.box(-1.0, 0.4375, 0.375, -0.9375, 1.625, 1.6875),
                 Shapes.box(-0.0625, 0.4375, 0.375, 0.0, 1.625, 1.6875),
                 Shapes.box(-1.0, 1.625, 0.375, 0.0, 1.6875, 1.75),
                 Shapes.box(-1.0, 0.0, 0.375, 0.0, 0.4375, 1.75),
                 Shapes.box(-1.0, 0.4375, 1.6875, 0.0, 1.625, 1.75),
                 Shapes.box(-0.75, 0.4375, 0.5, -0.25, 0.625, 1.0),
-                Shapes.box(-0.34375, 0.53125, 0.53125, -0.28125, 0.78125, 0.59375),
-                Shapes.box(-0.46875, 0.53125, 0.53125, -0.40625, 0.78125, 0.59375),
-                Shapes.box(-0.59375, 0.53125, 0.53125, -0.53125, 0.78125, 0.59375),
-                Shapes.box(-0.71875, 0.53125, 0.53125, -0.65625, 0.78125, 0.59375),
-                Shapes.box(-0.71875, 0.53125, 0.65625, -0.65625, 0.78125, 0.71875),
-                Shapes.box(-0.59375, 0.53125, 0.65625, -0.53125, 0.78125, 0.71875),
-                Shapes.box(-0.46875, 0.53125, 0.65625, -0.40625, 0.78125, 0.71875),
-                Shapes.box(-0.34375, 0.53125, 0.65625, -0.28125, 0.78125, 0.71875),
-                Shapes.box(-0.71875, 0.53125, 0.78125, -0.65625, 0.78125, 0.84375),
-                Shapes.box(-0.59375, 0.53125, 0.78125, -0.53125, 0.78125, 0.84375),
-                Shapes.box(-0.46875, 0.53125, 0.78125, -0.40625, 0.78125, 0.84375),
-                Shapes.box(-0.34375, 0.53125, 0.78125, -0.28125, 0.78125, 0.84375),
-                Shapes.box(-0.71875, 0.53125, 0.90625, -0.65625, 0.78125, 0.96875),
-                Shapes.box(-0.59375, 0.53125, 0.90625, -0.53125, 0.78125, 0.96875),
-                Shapes.box(-0.46875, 0.53125, 0.90625, -0.40625, 0.78125, 0.96875),
-                Shapes.box(-0.34375, 0.53125, 0.90625, -0.28125, 0.78125, 0.96875),
                 Shapes.box(-0.9375, 1.375, 0.6875, -0.0625, 1.5625, 1.6875),
                 Shapes.box(-0.9375, 1.125, 0.6875, -0.0625, 1.3125, 1.6875),
-                Shapes.box(-0.67734375, 1.45625, 0.484375, -0.63359375, 1.54375, 0.671875),
-                Shapes.box(-0.80234375, 1.20625, 0.484375, -0.75859375, 1.29375, 0.671875),
-                Shapes.box(-0.80234375, 1.45625, 0.484375, -0.75859375, 1.54375, 0.671875),
-                Shapes.box(-0.55234375, 0.95625, 0.484375, -0.50859375, 1.04375, 0.671875),
                 Shapes.box(-0.9375, 0.875, 0.6875, -0.0625, 1.0625, 1.6875));
     }
 
@@ -424,17 +408,18 @@ public final class SequencerMachine {
     }
 
     /**
-     * Returns the computer's shape: the desk, the keyboard and the stand. In blocks, master-local,
+     * Returns the computer's shape: the desk, the keyboard and the stand, with the 0.025 px offsets
+     * of three boxes moved onto the planes beside them (F1.4b Task 16). In blocks, master-local,
      * for a machine that faces north.
      */
     private static VoxelShape computerShape() {
         return Shapes.or(
                 Shapes.box(0.0, 0.625, 0.5, 0.8125, 0.75, 1.75),
-                Shapes.box(0.8125, 0.625, 0.4984375, 1.0375, 0.75, 1.7515625),
+                Shapes.box(0.8125, 0.625, 0.5, 1.0375, 0.75, 1.75),
                 Shapes.box(0.0, 0.0, 0.5, 1.0, 0.625, 1.75),
                 Shapes.box(0.875, 0.1875, 0.25, 0.9375, 0.375, 0.5),
-                Shapes.box(0.875, 0.375, 0.2484375, 0.9375, 0.4640625, 0.5015625),
-                Shapes.box(0.875, 0.0984375, 0.2484375, 0.9375, 0.1875, 0.5015625),
+                Shapes.box(0.875, 0.375, 0.25, 0.9375, 0.4640625, 0.5),
+                Shapes.box(0.875, 0.0984375, 0.25, 0.9375, 0.1875, 0.5),
                 Shapes.box(0.0, 0.125, 0.25, 0.875, 0.4375, 0.5),
                 Shapes.box(0.25, 0.375, 0.1875, 0.8125, 0.4375, 0.5),
                 Shapes.box(-0.0625, 0.90625, 0.625, 0.0625, 1.59375, 0.75));

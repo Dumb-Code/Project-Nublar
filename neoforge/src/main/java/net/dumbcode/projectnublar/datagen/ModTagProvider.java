@@ -146,10 +146,11 @@ public class ModTagProvider {
 
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
-            populateTag(TagInit.EMBRYO_ENTITY, EntityTypes.PARROT,EntityTypes.CHICKEN);
+            populateTag(TagInit.EMBRYO_ENTITY, EntityTypes.CHICKEN, EntityTypes.TURTLE);
             populateTag(DonorEffects.NO_DONOR_JUMP, EntityInit.TYRANNOSAURUS_REX.get(),
                     EntityInit.TRICERATOPS.get(), EntityInit.BRACHIOSAURUS.get());
             populateTag(DonorEffects.RANDOM_GENE_DONOR, EntityTypes.VILLAGER);
+
         }
 
         /** Adds the entity types the suppliers give to the tag. */

@@ -1,7 +1,6 @@
 /**
- * The client side of the Sequencer on the machine framework: its block entity renderer ({@code
- * SequencerRenderer}) and the block tint of its dye ({@code SequencerDyeTint}). Only each loader's
- * client set-up names this package, so no common class depends on it ({@code ArchitectureTest}) and
- * a server never loads it.
+ * Client rendering for the Sequencer's model, door, dye tint and two in-world displays. {@link
+ * SequencerScreenState} tracks the readout, meters and run ring. {@link SequencerScreens} draws
+ * them on the monitor and computer. {@link SequencerDyeTint} colours the idle block model.
  */
 package net.dumbcode.projectnublar.client.sequencer;

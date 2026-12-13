@@ -17,21 +17,16 @@ import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.tooltip.BelowOrAboveWidgetTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,11 +40,10 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li>the status bar outside the left edge, touching the screen and as high as it (G1): green
  *       for the stored energy, a red tick while the machine runs;</li>
- *   <li>the warning tab on the right outside edge while the machine has an issue: the
- *       {@code machine/warning_tab} sprite with a "!" and the top issue's words. Its tooltip lists
- *       every set issue in fault order and it narrates the top one, so a shape and a word carry
- *       the meaning, not the colour (D354);</li>
- *   <li>the tooltips of the warning tab, the tab row and the screen's own content
+ *   <li>nothing right of its frame (D531). A fault shows in the screen's own status text, such
+ *       as the Processor's status chip, in the status panel and in the hover box. The screen
+ *       narrates its top issue's words ({@link #updateNarrationState});</li>
+ *   <li>the tooltips of the tab row and the screen's own content
  *       ({@link #contentTooltip}) in the Nublar hover frame ({@link MachineTooltip}), drawn last,
  *       over the screen's content;</li>
  *   <li>labels that fit their box ({@link #label}, D353): the title and the inventory title
@@ -71,8 +65,6 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     public static final String WORKING_KEY = MachineBlockEntity.WORKING_KEY;
     /** The language key of a machine's progress text while no task runs, "Idle". */
     public static final String IDLE_KEY = MachineBlockEntity.IDLE_KEY;
-    /** The sprite of the warning tab, nine-sliced to the tab's width (Task 13's art). */
-    public static final Identifier WARNING_TAB_SPRITE = Constants.modLoc("machine/warning_tab");
     /** The colour of the vanilla container labels. */
     protected static final int LABEL_COLOUR = 0xFF404040;
 
@@ -80,15 +72,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     private static final int INVENTORY_LABEL_GAP = 12;
     /** The room right of a full-width label, as left of it on a vanilla screen. */
     private static final int LABEL_RIGHT_MARGIN = 8;
-    /** The warning tab's top edge below the screen's top edge (start value). */
-    private static final int WARNING_TAB_TOP = 20;
 
     /** The cut texts of the labels that do not fit, measured in this screen's font. */
     private final TextFit.CutCache cutLabels = new TextFit.CutCache(text -> this.font.width(text));
     private int lastMouseX;
     private int lastMouseY;
     private @Nullable StatusBarWidget statusBar;
-    private @Nullable WarningTab warningTab;
     private @Nullable TabBarWidget tabBar;
     /** Draws the texts in the hover frame, one at a time; made in {@link #init()}. */
     private @Nullable MachineTooltip tooltip;
@@ -118,13 +107,11 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Places the screen, then adds the status bar left of its frame, the warning tab right of the
-     * frame and the tab row above it. The game calls this again after a window resize. In a window
-     * with no room beside the frame, the status bar and the warning tab stay inside the window and
-     * lie over the frame's edge.
+     * Places the screen, then adds the status bar left of its frame and the tab row above it. The
+     * game calls this again after a window resize. In a window with no room beside the frame, the
+     * status bar stays inside the window and lies over the frame's edge.
      * <p>
-     * It calls {@link #frameLeft()}, {@link #frameWidth()} and {@link #warningTabTopOverFrame()}
-     * to place the three parts.
+     * It calls {@link #frameLeft()} to place the two parts.
      */
     @Override
     protected void init() {
@@ -137,12 +124,6 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
                 statusBarLeft(frameLeft), this.topPos, this.imageHeight,
                 MachineSprites.STATUS_BAR, MachineSprites.STATUS_BAR_FILL,
                 MachineSprites.STATUS_BAR_TICK, this::energyPerMille, this::machineRuns));
-        int frameRight = frameLeft + frameWidth();
-        int tabLeft = warningTabLeft(frameRight, this.width, WarningTab.smallestWidth(this.font));
-        int tabTop = tabLeft < frameRight ? warningTabTopOverFrame() : WARNING_TAB_TOP;
-        this.warningTab = addRenderableWidget(new WarningTab(tabLeft, this.topPos + tabTop,
-                this.width - tabLeft, this.font));
-        this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
         // A resize clears the widgets, so the old row is gone already.
         this.tabBar = null;
         showTabs(this.menu.tabs());
@@ -156,27 +137,6 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      */
     public static int statusBarLeft(int frameLeft) {
         return Math.max(0, frameLeft - StatusBarWidget.WIDTH);
-    }
-
-    /**
-     * Returns the left edge of the warning tab: beside the frame, or as far left as the smallest
-     * tab needs to stay in the window, where the tab lies over the frame.
-     *
-     * @param frameRight    the right edge of the frame in GUI pixels
-     * @param windowWidth   the scaled window width in GUI pixels
-     * @param smallestWidth the width of the tab with no room for words
-     */
-    public static int warningTabLeft(int frameRight, int windowWidth, int smallestWidth) {
-        return Math.min(frameRight, windowWidth - smallestWidth);
-    }
-
-    /**
-     * Returns the top edge of the warning tab, from the screen's top edge, in a window where the
-     * tab lies over the frame's right edge: the same height as beside the frame. A screen with
-     * something at that place returns a free one.
-     */
-    protected int warningTabTopOverFrame() {
-        return WARNING_TAB_TOP;
     }
 
     /**
@@ -217,19 +177,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Returns the left edge of the machine's frame art, which the status bar, the warning tab and
-     * the tab row sit against: {@code leftPos}. A screen whose frame is narrower than its slot area
-     * in a small window returns the frame's own edge.
+     * Returns the left edge of the machine's frame art, which the status bar and the tab row sit
+     * against: {@code leftPos}. A screen whose frame is narrower than its slot area in a small
+     * window returns the frame's own edge.
      */
     protected int frameLeft() {
         return this.leftPos;
-    }
-
-    /**
-     * Returns the width of the machine's frame art: {@code imageWidth}. See {@link #frameLeft()}.
-     */
-    protected int frameWidth() {
-        return this.imageWidth;
     }
 
     /** Asks the server to open the menu of the machine of tab {@code index}. */
@@ -252,19 +205,16 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Keeps the mouse position for {@link #label}, the warning tab in step with the issues and the
-     * tab row in step with the menu's tabs, then draws the screen and, last, the tooltip in the
-     * Nublar hover frame ({@link #extractWidgetTooltip}). A subclass that draws after
-     * {@code super} draws in the tooltip's stratum.
+     * Keeps the mouse position for {@link #label} and the tab row in step with the menu's tabs,
+     * then draws the screen and, last, the tooltip in the Nublar hover frame
+     * ({@link #extractWidgetTooltip}). A subclass that draws after {@code super} draws in the
+     * tooltip's stratum.
      */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
             float partialTick) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
-        if (this.warningTab != null) {
-            this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
-        }
         // The menu replaces its list when new tabs arrive, so one compare finds a change.
         if (this.menu.tabs() != this.shownTabs) {
             showTabs(this.menu.tabs());
@@ -285,7 +235,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * <p>
      * The order, so that two texts never show at once:
      * <ol>
-     *   <li>the warning tab's and the tab row's texts win over this one;</li>
+     *   <li>the tab row's texts win over this one;</li>
      *   <li>this text wins over the vanilla tooltip of the item in the hovered slot, which then
      *       does not show. Return null for a slot with an item to keep the item's tooltip.</li>
      * </ol>
@@ -313,27 +263,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Draws one text in the Nublar hover frame: the warning tab's, else that of the tab under the
-     * mouse, else {@link #contentTooltip}'s. It stands where the vanilla tooltip would: beside the
-     * mouse, or below the warning tab while that has keyboard focus.
+     * Draws one text in the Nublar hover frame: that of the tab under the mouse, else
+     * {@link #contentTooltip}'s. It stands where the vanilla tooltip would, beside the mouse.
      */
     private void extractWidgetTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (this.tooltip == null) {
             return;
-        }
-        WarningTab warning = this.warningTab;
-        Component warningText = warning == null || !warning.visible ? null : warning.tooltip();
-        if (warningText != null) {
-            boolean keyboard = !warning.isHovered() && warning.isFocused()
-                    && this.minecraft.getLastInputType().isKeyboard();
-            if (warning.isHovered() || keyboard) {
-                // Vanilla makes a new positioner each frame too; it holds the widget's rectangle.
-                this.tooltip.show(warningText);
-                this.tooltip.extract(graphics, keyboard
-                        ? new BelowOrAboveWidgetTooltipPositioner(warning.getRectangle())
-                        : new MenuTooltipPositioner(warning.getRectangle()), mouseX, mouseY);
-                return;
-            }
         }
         TabBarWidget row = this.tabBar;
         Component tabText = row == null ? null : row.hoveredTooltip();
@@ -411,15 +346,13 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Returns false for a click on the status bar, the warning tab or a tab of the tab row, so a
-     * click there does not throw the carried stack, as a click on the screen's own background
-     * does not.
+     * Returns false for a click on the status bar or a tab of the tab row, so a click there does
+     * not throw the carried stack, as a click on the screen's own background does not.
      */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         return super.hasClickedOutside(mouseX, mouseY, left, top)
                 && !isOn(this.statusBar, mouseX, mouseY)
-                && !isOn(this.warningTab, mouseX, mouseY)
                 && !isOn(this.tabBar, mouseX, mouseY);
     }
 
@@ -428,114 +361,49 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * The warning tab on the right outside edge: hidden while the machine has no issue, else the
-     * {@code machine/warning_tab} sprite with a "!" and the top issue's words, cut to the room up
-     * to the window's right edge. It builds its texts only when the issue mask changes. It is not
-     * clickable.
+     * Adds one hint to the screen's narration: the top issue's words and the screen's own state
+     * text ({@link #stateNarration}), so a fault reaches the narration on every page of the screen
+     * (D354, D531). It calls {@link #stateNarration}.
      */
-    private static final class WarningTab extends AbstractWidget {
-        /** The height of the tab, the sprite's own height. */
-        private static final int HEIGHT = 20;
-        /**
-         * The room between the tab's edges and its text: the sprite's nine-slice border (start
-         * value).
-         */
-        private static final int PADDING = 4;
-        /** The room between the "!" and the issue's words (start value). */
-        private static final int MARK_GAP = 3;
-        /** The text's top below the tab's top, so 8 px glyphs sit in the middle (start value). */
-        private static final int TEXT_TOP = 6;
-        /** The mark of a fault (D354). */
-        private static final String MARK = "!";
-        private static final int TEXT_COLOUR = 0xFFFFFFFF;
-
-        private final Font font;
-        /** The room in GUI pixels from the tab's left edge to the window's right edge. */
-        private final int room;
-        private final int markWidth;
-        /** The issue mask that the tab shows; -1 until the first {@link #show}. */
-        private int shownMask = -1;
-        private String reasonText = "";
-        /** Every set issue in fault order, one per line; null while the tab is hidden. */
-        private @Nullable Component tooltipText;
-
-        /**
-         * Returns the width of the tab with no room for words: its frame, the "!" and the "…" of a
-         * cut reason, whose last pixel column is free and lies in the frame. A window with less
-         * room right of the machine moves the tab left by the rest, over the machine's edge.
-         */
-        static int smallestWidth(Font font) {
-            return PADDING + font.width(MARK) + MARK_GAP + font.width(TextFit.ELLIPSIS) - 1
-                    + PADDING;
+    @Override
+    protected final void updateNarrationState(NarrationElementOutput output) {
+        super.updateNarrationState(output);
+        Component hint = withFault(this.menu.data(MachineMenu.DATA_ISSUES), stateNarration());
+        if (hint != null) {
+            output.add(NarratedElementType.HINT, hint);
         }
+    }
 
-        WarningTab(int x, int y, int room, Font font) {
-            super(x, y, 0, HEIGHT, Component.empty());
-            this.font = font;
-            this.room = room;
-            this.markWidth = font.width(MARK);
-            this.visible = false;
-        }
+    /**
+     * Returns the screen's own state text for the narration, such as its status chip's text, or
+     * null for none, which is what this method returns. The base adds the top issue's words when
+     * this text does not name them.
+     */
+    protected @Nullable Component stateNarration() {
+        return null;
+    }
 
-        /**
-         * Shows the top issue of the mask, or hides the tab when no issue bit is set. Does nothing
-         * when the mask has not changed.
-         */
-        void show(int issueMask) {
-            if (issueMask == this.shownMask) {
-                return;
-            }
-            this.shownMask = issueMask;
-            MachineIssue top = MachineIssue.top(issueMask);
-            this.visible = top != null;
-            if (top == null) {
-                this.tooltipText = null;
-                return;
-            }
-            Component reason = Component.translatable(top.translationKey());
-            int frame = PADDING + this.markWidth + MARK_GAP + PADDING;
-            this.reasonText = TextFit.fit(reason.getString(), this.room - frame, this.font::width);
-            setWidth(Math.min(this.room, frame + this.font.width(this.reasonText)));
-            setMessage(reason);
-            List<MachineIssue> issues = MachineIssue.inOrder(issueMask);
-            List<Component> reasons = new ArrayList<>(issues.size());
-            for (MachineIssue issue : issues) {
-                reasons.add(Component.translatable(issue.translationKey()));
-            }
-            // The tab narrates the top issue itself, so the list adds no narration of its own.
-            this.tooltipText = CommonComponents.joinLines(reasons);
+    /**
+     * Returns the narration hint of a screen: the top issue's words, then the state text; only the
+     * state text when it names the issue already, as a fault chip does; only the issue's words
+     * when the state text is empty.
+     *
+     * @param issueMask the machine's issue mask, one bit per {@link MachineIssue}
+     * @param state     the screen's own state text, or null for none
+     * @return the hint, or null when there is neither an issue nor a state text
+     */
+    static @Nullable Component withFault(int issueMask, @Nullable Component state) {
+        MachineIssue top = MachineIssue.top(issueMask);
+        boolean noState = state == null || state.getString().isEmpty();
+        if (top == null) {
+            return noState ? null : state;
         }
-
-        /**
-         * Returns the tooltip text: every set issue in fault order, one per line. The same object
-         * comes back until the issues change.
-         */
-        @Nullable Component tooltip() {
-            return this.tooltipText;
+        Component fault = Component.translatable(top.translationKey());
+        if (noState) {
+            return fault;
         }
-
-        @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX,
-                int mouseY, float partialTick) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, WARNING_TAB_SPRITE, getX(), getY(),
-                    getWidth(), getHeight());
-            int textX = getX() + PADDING;
-            int textY = getY() + TEXT_TOP;
-            graphics.text(this.font, MARK, textX, textY, TEXT_COLOUR, true);
-            graphics.text(this.font, this.reasonText, textX + this.markWidth + MARK_GAP, textY,
-                    TEXT_COLOUR, true);
-        }
-
-        /** Takes no click, so a click on the tab does nothing. */
-        @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return false;
-        }
-
-        /** Narrates the top issue's words. */
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, getMessage());
-        }
+        return state.getString().contains(fault.getString())
+                ? state
+                : CommonComponents.joinForNarration(fault, state);
     }
 }

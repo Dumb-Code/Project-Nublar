@@ -33,9 +33,10 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 100 for {@code
  * aconsumerleftonnonetworkgoesunpowered} (a few ticks to fill, then 2 + 37 ticks); 60 for {@code
- * afullpoweredconsumerfromasavedrainsagain} (a few ticks to fill, then 3 ticks); 240 for {@code
+ * afullpoweredconsumerfromasavedrainsagain} (a few ticks to fill, then 3 ticks); 1200 for {@code
  * anetworkwithanawaygeneratordoesnottrip} (the chunks load and the machines start, the away chunk
- * goes, then about 5 + 20 ticks, and the away chunk loads again); 200 for {@code
+ * goes, then about 5 + 20 ticks, and the away chunk loads again; in a full suite the server can
+ * spend hundreds of ticks on these chunk changes); 200 for {@code
  * aconsumeratanunloadedchunkedgekeepsitsflag} (the chunks load and the consumer fills, the away
  * chunk goes, then 2 ticks, and the away chunk loads again).
  */

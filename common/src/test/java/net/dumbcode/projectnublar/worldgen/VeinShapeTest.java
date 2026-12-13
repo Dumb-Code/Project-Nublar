@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,48 @@ class VeinShapeTest {
                             .anyMatch(previous -> previous.distManhattan(pos) == 1));
                     assertTrue(connected.add(pos), "Repeated vein position");
                 }
+            }
+        }
+    }
+
+    @Test
+    void aVeinThatMayFillOnlyOneSideGrowsToItsSizeOnThatSide() {
+        // A cave wall at x = 1: only x <= 0 holds stone.
+        LongPredicate stone = packed -> BlockPos.getX(packed) <= 0;
+        for (int size : SIZES) {
+            for (int seed = 0; seed < 200; seed++) {
+                var positions = VeinShape.positions(BlockPos.ZERO, size,
+                        RandomSource.create(seed), stone);
+                assertEquals(size, positions.size());
+                assertEquals(BlockPos.ZERO, positions.getFirst());
+                var placed = new HashSet<BlockPos>();
+                for (var pos : positions) {
+                    assertTrue(pos.getX() <= 0, "Vein left the stone at " + pos);
+                    assertTrue(placed.isEmpty() || placed.stream()
+                            .anyMatch(previous -> previous.distManhattan(pos) == 1));
+                    assertTrue(placed.add(pos), "Repeated vein position");
+                }
+            }
+        }
+    }
+
+    @Test
+    void aVeinWithTooFewFillablePositionsStopsShort() {
+        LongPredicate twoBlocks = packed -> BlockPos.getY(packed) == 0
+                && BlockPos.getZ(packed) == 0 && BlockPos.getX(packed) >= 0
+                && BlockPos.getX(packed) <= 1;
+        assertEquals(List.of(BlockPos.ZERO, new BlockPos(1, 0, 0)),
+                VeinShape.positions(BlockPos.ZERO, 15, RandomSource.create(3), twoBlocks));
+    }
+
+    @Test
+    void aTestThatAcceptsEveryPositionDrawsTheSameVein() {
+        var origin = new BlockPos(5, -3, 9);
+        for (int size : SIZES) {
+            for (int seed = 0; seed < 200; seed++) {
+                assertEquals(VeinShape.positions(origin, size, RandomSource.create(seed)),
+                        VeinShape.positions(origin, size, RandomSource.create(seed),
+                                packed -> true));
             }
         }
     }

@@ -35,6 +35,7 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.tube;
 
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
@@ -52,18 +53,24 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTests of the Sequencer's sequencing run (F1.4 Task 4): a sample adds its DNA to the drive
@@ -124,6 +131,9 @@ public final class SequencingGameTests {
 
     /** The inventory index of the player's first hotbar slot. */
     private static final int HOTBAR_FIRST = 0;
+
+    /** Draw outside the Sequencer's footprint so the animal cannot block placement. */
+    private static final BlockPos DRAW_POS = new BlockPos(3, 2, 3);
 
     private SequencingGameTests() {
         throw new AssertionError("No instances");
@@ -296,12 +306,12 @@ public final class SequencingGameTests {
     }
 
     /**
-     * The same sample runs on a Hard Drive and on an SSD: the run times are the config times (10 s
-     * and 5 s by default), which the screen shows as the time left at the start. The SSD's drive
-     * holds no DNA a little before its time and holds it a little after; the Hard Drive's holds
-     * none then and holds it a little after its own time.
+     * The same sample runs on a Hard Drive and on an SSD: the run times are the config times (20 s
+     * and 10 s by default, D544), which the screen shows as the time left at the start. The SSD's
+     * drive holds no DNA a little before its time and holds it a little after; the Hard Drive's
+     * holds none then and holds it a little after its own time.
      */
-    public static void aHardDriveTakesTenSecondsAndAnSsdFive(GameTestHelper helper) {
+    public static void aHardDriveTakesTwentySecondsAndAnSsdTen(GameTestHelper helper) {
         int hardDriveTicks = configRunTicks(HARD_DRIVE_KEY);
         int ssdTicks = configRunTicks(SSD_KEY);
         SequencerBlockEntity hardDrive =
@@ -732,5 +742,111 @@ public final class SequencingGameTests {
                 configRunTicks(HARD_DRIVE_KEY),
                 configRunTicks(SSD_KEY),
                 NublarConfig.runCostFactor(1));
+    }
+
+    /** A syringe drawn from a live cow writes its rolled yield and returns empty. */
+    public static void aSyringeDrawnFromACowAddsItsDnaAndComesBackEmpty(GameTestHelper helper) {
+        ItemStack syringe = drawSyringe(helper, helper.spawn(EntityTypes.COW, DRAW_POS));
+        int hundredths =
+                (int)
+                        Math.round(
+                                DNAData.fromStack(syringe).getDnaPercentage()
+                                        * DriveData.FULL_HUNDREDTHS);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        insertDrawnSyringe(helper, sequencer, syringe);
+        helper.succeedWhen(() -> {
+            assertReturnedSyringe(helper, sequencer);
+            helper.assertValueEqual(drive(sequencer).ids(), Set.of("minecraft:cow"), "cow entry");
+            assertDna(helper, sequencer, "minecraft:cow", hundredths, "after the draw");
+        });
+    }
+
+    /** Sequencing a syringe drawn from a tropical fish records both colours on the drive. */
+    public static void aDrawnTropicalFishSyringeRecordsItsColours(GameTestHelper helper) {
+        var fish = helper.spawn(EntityTypes.TROPICAL_FISH, DRAW_POS);
+        fish.setComponent(DataComponents.TROPICAL_FISH_PATTERN_COLOR, DyeColor.ORANGE);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.WHITE);
+        ItemStack syringe = drawSyringe(helper, fish);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        insertDrawnSyringe(helper, sequencer, syringe);
+        helper.succeedWhen(() -> {
+            assertReturnedSyringe(helper, sequencer);
+            helper.assertValueEqual(
+                    drive(sequencer).fishColours(),
+                    Set.of(DyeColor.ORANGE, DyeColor.WHITE),
+                    "sequenced fish colours");
+        });
+    }
+
+    /** A full fish entry still accepts a missing colour, but never repeats or black (D562). */
+    public static void aFullFishEntryTakesOnlyNewColours(GameTestHelper helper) {
+        var fish = helper.spawn(EntityTypes.TROPICAL_FISH, DRAW_POS);
+        fish.setComponent(DataComponents.TROPICAL_FISH_PATTERN_COLOR, DyeColor.ORANGE);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.BLACK);
+        DNAData full = dna(EntityTypes.TROPICAL_FISH, 1);
+        full.addTFish(fish);
+        ItemStack ssd = new ItemStack(ItemInit.SSD.get());
+        DriveData.EMPTY.withSample(full).saveTo(ssd);
+        var machine = placePowered(helper, MASTER, ssd);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.WHITE);
+        ItemStack syringe = drawSyringe(helper, fish);
+        insertDrawnSyringe(helper, machine, syringe.copy());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        configRunTicks(SSD_KEY) + RULES_TICKS,
+                        () -> {
+                            assertReturnedSyringe(helper, machine);
+                            assertDna(
+                                    helper,
+                                    machine,
+                                    full.getStorageName(),
+                                    DriveData.FULL_HUNDREDTHS,
+                                    "after the new colour");
+                            helper.assertValueEqual(
+                                    drive(machine).fishColours(),
+                                    Set.of(DyeColor.ORANGE, DyeColor.WHITE),
+                                    "fish colours");
+                            insertDrawnSyringe(helper, machine, syringe);
+                        })
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            assertFullFishRefused(helper, machine);
+                            insertDrawnSyringe(
+                                    helper, machine, sample(ItemInit.SYRINGE.get(), full));
+                        })
+                .thenExecuteAfter(RULES_TICKS, () -> assertFullFishRefused(helper, machine))
+                .thenSucceed();
+    }
+
+    private static void assertFullFishRefused(GameTestHelper helper, SequencerBlockEntity machine) {
+        helper.assertValueEqual(samples(machine), 1, "known fish sample");
+        helper.assertTrue(machine.isIdle(), "started a run without a new colour");
+        helper.assertValueEqual(
+                machine.sequencerData().get(SequencerBlockEntity.DATA_SAMPLE_FULL),
+                1,
+                "full sample in the menu");
+    }
+
+    private static ItemStack drawSyringe(GameTestHelper helper, Entity target) {
+        Player player = MachineFrameworkGameTests.makeMenuPlayer(helper, DRAW_POS);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.SYRINGE.get()));
+        player.interactOn(target, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        return player.getItemInHand(InteractionHand.MAIN_HAND).split(1);
+    }
+
+    private static void insertDrawnSyringe(
+            GameTestHelper helper, SequencerBlockEntity sequencer, ItemStack syringe) {
+        int input = SequencerMachine.SLOT_DNA_INPUT;
+        helper.assertTrue(
+                sequencer.canPlaceItem(input, syringe), "input refused the drawn syringe");
+        sequencer.setItem(input, syringe);
+    }
+
+    private static void assertReturnedSyringe(
+            GameTestHelper helper, SequencerBlockEntity sequencer) {
+        helper.assertValueEqual(samples(sequencer), 0, "syringes left in the input");
+        assertPlainStack(
+                helper, leftover(sequencer), ItemInit.SYRINGE.get(), 1, "the leftover slot");
     }
 }

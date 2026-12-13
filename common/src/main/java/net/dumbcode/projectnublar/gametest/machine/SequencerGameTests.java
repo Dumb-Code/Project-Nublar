@@ -109,6 +109,9 @@ public final class SequencerGameTests {
     /** The tier of the diamond upgrades. */
     private static final int DIAMOND_TIER = 3;
 
+    /** The tier of the netherite tank upgrade. */
+    private static final int NETHERITE_TIER = 4;
+
     /** The inventory index of the player's first hotbar slot. */
     private static final int HOTBAR_FIRST = 0;
 
@@ -358,8 +361,8 @@ public final class SequencerGameTests {
 
     /**
      * The creative pair places a full Sequencer: the assembled item with every part, a full buffer
-     * and empty upgrade slots; the max-upgraded item also with the diamond chip and the diamond
-     * tank, tier 3 each.
+     * and empty upgrade slots; the max-upgraded item also with the diamond chip, tier 3, and the
+     * netherite tank, tier 4.
      */
     public static void theCreativeItemPlacesAFullSequencer(GameTestHelper helper) {
         SequencerBlockEntity assembled = placeAssembled(helper, MASTER);
@@ -385,7 +388,7 @@ public final class SequencerGameTests {
         MachineFrameworkGameTests.assertStack(
                 helper,
                 upgraded.getItem(SequencerMachine.SLOT_TANK),
-                ItemInit.DIAMOND_TANK_UPGRADE.get(),
+                ItemInit.NETHERITE_TANK_UPGRADE.get(),
                 1,
                 "the tank slot of the max-upgraded Sequencer");
         helper.assertValueEqual(
@@ -394,7 +397,7 @@ public final class SequencerGameTests {
                 "the chip tier of the max-upgraded Sequencer");
         helper.assertValueEqual(
                 upgraded.tier(SequencerMachine.TANK_UPGRADE),
-                DIAMOND_TIER,
+                NETHERITE_TIER,
                 "the tank tier of the max-upgraded Sequencer");
         helper.succeed();
     }

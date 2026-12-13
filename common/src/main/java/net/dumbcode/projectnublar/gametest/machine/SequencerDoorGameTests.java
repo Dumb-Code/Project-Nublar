@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,8 +31,8 @@ import net.minecraft.world.level.storage.TagValueInput;
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 40 for {@code
  * thedoorisopententicksafteraplayeropensthescreen} (10 ticks), 20 for {@code
  * acloseinthemiddlestartsfromthecurrentangle} (4 ticks) and 80 for {@code
- * anopensequencerisanimatedandanidleclosedoneisnot} (5 + 5 + 20 + 5 + 10 ticks), and 20 for {@code
- * thedoorplaysitsownopenandcloseevents} (no tick).
+ * anopensequencerisanimatedandanidleclosedoneisnot} (power-up + 5 + 5 + 20 + 5 + 10 ticks), and 20
+ * for {@code thedoorplaysitsownopenandcloseevents} (no tick).
  */
 public final class SequencerDoorGameTests {
     /** The master cell of the Sequencer. */
@@ -40,14 +41,13 @@ public final class SequencerDoorGameTests {
     /** The ticks of a full door swing (backlog "Animation": the door opens in 10 ticks). */
     private static final int DOOR_SWING_TICKS = 10;
 
-    /** The door's linear turn per tick, in degrees: 90 degrees in 10 ticks. */
-    private static final float DEGREES_PER_TICK = DoorSwing.OPEN_ANGLE / DOOR_SWING_TICKS;
+    /**
+     * The door angle 5 ticks into the swing open: the door eases out, 90 (1 - (1 - 0.5)^2) degrees.
+     */
+    private static final float HALF_TIME_ANGLE = 67.5F;
 
-    /** The door angle 5 ticks into the swing open. */
-    private static final float HALF_OPEN_ANGLE = DEGREES_PER_TICK * (DOOR_SWING_TICKS / 2);
-
-    /** The door angle 9 ticks into the swing open. */
-    private static final float NINE_TICKS_ANGLE = DEGREES_PER_TICK * (DOOR_SWING_TICKS - 1);
+    /** The door angle 9 ticks into the swing open: 90 (1 - (1 - 0.9)^2) degrees. */
+    private static final float NINE_TICKS_ANGLE = 89.1F;
 
     /** The ticks after the open at which the mid-swing test closes the screen. */
     private static final int CLOSE_AFTER_TICKS = 4;
@@ -69,10 +69,10 @@ public final class SequencerDoorGameTests {
      * The door opens in 10 ticks (backlog "Animation"). A player opens a Sequencer's screen. A copy
      * of the Sequencer that loads its update tag, as a client does, has the open flag and the game
      * time of the flip, and the pure angle of {@link DoorSwing} from its synced values is 0 at the
-     * flip, 45 five ticks later and 90 ten ticks later. Every client computes the angle from these
-     * values and the game time alone, so two clients show the same angle at the same tick. 10 ticks
-     * after the open, a new copy gives 90 at the game time then, and 81 one tick before the end of
-     * the swing.
+     * flip, 67.5 five ticks later (the door eases out) and 90 ten ticks later. Every client
+     * computes the angle from these values and the game time alone, so two clients show the same
+     * angle at the same tick. 10 ticks after the open, a new copy gives 90 at the game time then,
+     * and 89.1 one tick before the end of the swing.
      */
     public static void theDoorIsOpenTenTicksAfterAPlayerOpensTheScreen(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
@@ -88,7 +88,7 @@ public final class SequencerDoorGameTests {
                         + ", not true and "
                         + flip);
         assertDoorAngle(helper, client, flip, DoorSwing.CLOSED_ANGLE, "at the flip");
-        assertDoorAngle(helper, client, flip + DOOR_SWING_TICKS / 2, HALF_OPEN_ANGLE, "after 5");
+        assertDoorAngle(helper, client, flip + DOOR_SWING_TICKS / 2, HALF_TIME_ANGLE, "after 5");
         assertDoorAngle(helper, client, flip + DOOR_SWING_TICKS, DoorSwing.OPEN_ANGLE, "after 10");
 
         helper.runAfterDelay(
@@ -109,10 +109,11 @@ public final class SequencerDoorGameTests {
 
     /**
      * A close in the middle of the swing starts from the current angle, with no jump. A player
-     * opens a Sequencer's screen and closes it 4 ticks later, while the door is part open (36
+     * opens a Sequencer's screen and closes it 4 ticks later, while the door is part open (57.6
      * degrees). The synced copy after the close has the closed flag, the game time of the close and
      * the angle of the copy before the close at that time as its angle at the flip. Its pure angle
-     * at the close is that same angle, it falls 9 degrees per tick, and the door is shut as many
+     * at the close is that same angle, it swings back along the opening curve (one tick after the
+     * close it is where the opening door was one tick before it), and the door is shut as many
      * ticks after the close as it was open.
      */
     public static void aCloseInTheMiddleStartsFromTheCurrentAngle(GameTestHelper helper) {
@@ -150,12 +151,13 @@ public final class SequencerDoorGameTests {
                             helper,
                             closing,
                             close + 1,
-                            before - DEGREES_PER_TICK,
+                            doorAngle(opening, close - 1),
                             "one tick after the close");
+                    long openTicks = close - opening.screenFlipGameTime();
                     assertDoorAngle(
                             helper,
                             closing,
-                            close + Math.round(before / DEGREES_PER_TICK),
+                            close + openTicks,
                             DoorSwing.CLOSED_ANGLE,
                             "as many ticks after the close as the door was open");
                     helper.succeed();
@@ -163,12 +165,11 @@ public final class SequencerDoorGameTests {
     }
 
     /**
-     * An open Sequencer is {@code ANIMATED} and an idle closed one is not (decision 11). An idle
-     * Sequencer with a full buffer and its screen closed is not {@code ANIMATED}, so its block
-     * model draws it. A player opens its screen: within 5 ticks it is {@code ANIMATED}, and 20
-     * ticks later, with the door at rest, it still is. The player closes the screen: 5 ticks later
-     * it still is, while the door swings shut; 10 ticks after that the swing has ended and it is
-     * not.
+     * Waits for the newly placed Sequencer to finish its power-up before checking that the block
+     * model draws it with the screen closed (decision 11). Opening the screen sets {@code ANIMATED}
+     * within 5 ticks. It stays set after 20 more ticks with the door open and for the first 5 ticks
+     * after closing the screen. Ten ticks later the swing has ended and the block model draws it
+     * again.
      */
     public static void anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
@@ -176,7 +177,7 @@ public final class SequencerDoorGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        LOOK_SETTLE_TICKS,
+                        ScreenTimes.POWER_UP + LOOK_SETTLE_TICKS,
                         () -> {
                             MachineFrameworkGameTests.assertAnimated(
                                     helper, MASTER, false, "of an idle closed Sequencer");

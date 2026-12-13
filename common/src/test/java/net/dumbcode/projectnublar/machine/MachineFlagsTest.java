@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,15 @@ class MachineFlagsTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void aStoppedClockRefreshesOnlyWhenItsProgressChanges() {
+        int duration = MachineBlockEntity.ACTIVE_LOOK_TICKS;
+        RunClock stopped = new RunClock(STOPPED_AT, duration / 2, duration, false);
+        long now = STOPPED_AT + duration;
+        assertFalse(MachineBlockEntity.needsProgressSync(stopped, stopped.ticksAtEdge(), now));
+        assertTrue(MachineBlockEntity.needsProgressSync(stopped, 0, now));
     }
 
     @Test
@@ -63,13 +73,13 @@ class MachineFlagsTest {
                 STOPPED_AT + 9L), "a door 9 ticks into its 10-tick swing shut");
         assertFalse(MachineBlockEntity.screenAnimated(false, STOPPED_AT, DoorSwing.OPEN_ANGLE,
                 STOPPED_AT + 10L), "a door at the end of its swing shut");
-        // A close 4 ticks into the opening swing starts from 36 degrees: shut 4 ticks later.
+        // A close 4 ticks into the opening swing starts from 57.6 degrees: shut 4 ticks later.
         float halfOpen = DoorSwing.angle(true, STOPPED_AT - 4L, DoorSwing.CLOSED_ANGLE,
                 STOPPED_AT, 0.0F);
         assertTrue(MachineBlockEntity.screenAnimated(false, STOPPED_AT, halfOpen,
-                STOPPED_AT + 3L), "a door that closes from 36 degrees, 3 ticks later");
+                STOPPED_AT + 3L), "a door that closes from 57.6 degrees, 3 ticks later");
         assertFalse(MachineBlockEntity.screenAnimated(false, STOPPED_AT, halfOpen,
-                STOPPED_AT + 4L), "a door that closes from 36 degrees, 4 ticks later");
+                STOPPED_AT + 4L), "a door that closes from 57.6 degrees, 4 ticks later");
     }
 
     @Test

@@ -1,7 +1,7 @@
 /**
  * {@code SequencerScreen} lays out the wide or narrow frame on open and resize. It draws the rings,
- * logo and the tab indicator. {@code MachineScreen} supplies the status bar, warning tab and
- * linked-machine tabs. Display slots open a shared {@code SlotPopup}.
+ * logo and the tab indicator. {@code MachineScreen} supplies the status bar and the linked-machine
+ * tabs. Display slots open a shared {@code SlotPopup}.
  *
  * <p>The frame hosts {@code SequencePage}, {@code EditPage} and {@code LegacySynthesisPage}. The
  * Sequence tab's Regular view shows drive entries, the animal card and the helix progress track.

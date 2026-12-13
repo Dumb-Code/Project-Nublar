@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineNetworkLookup;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -58,15 +59,17 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
     private static void exerciseTabs(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         fixture.open(Fixture.MASTER);
-        context.waitFor(client -> Fixture.screen(client).getMenu().tabs().size() == 3);
+        context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().tabs().size() == 3);
         checkRow(fixture, 0);
         fixture.capture("f110_p05_first");
         pointAtTab(fixture, 1);
         context.getInput().pressMouse(0);
         fixture.sync();
-        context.waitFor(client ->
-                Fixture.screen(client).getMenu().machine().getBlockPos().equals(NEAR));
-        context.waitFor(client -> Fixture.screen(client).getMenu().tabs().size() == 3);
+        context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().machine().getBlockPos().equals(NEAR));
+        context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().tabs().size() == 3);
         checkRow(fixture, 1);
         fixture.pointAtGui(2, 2);
         fixture.capture("f110_p05_second");

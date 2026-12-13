@@ -15,7 +15,9 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -27,6 +29,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -108,9 +111,7 @@ final class ProcessorScene {
                             machine(server.overworld(), master).isAssembled(),
                             "The placed Processor is not finished at " + master);
                 });
-        this.context.waitFor(client ->
-                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity placed
-                        && placed.isAssembled());
+        Fixture.waitForMachine(this.context, master, BlockInit.PROCESSOR_MACHINE.block().get());
     }
 
     /** Places a Creative Generator against the machine's east side. */
@@ -128,7 +129,9 @@ final class ProcessorScene {
     /** Fills the buffer of a finished machine and waits until the client shows it with power. */
     void powerUp(BlockPos master) {
         this.world.getServer().runOnServer(server -> charge(machine(server.overworld(), master)));
-        this.context.waitFor(client -> machine(client.level, master).isPowered());
+        this.context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                        && machine.isPowered());
     }
 
     /** Fills the machine's energy buffer. Server thread only. */
@@ -178,14 +181,20 @@ final class ProcessorScene {
         });
         try {
             server.waitFor(
-                    s -> !machine(s.overworld(), MASTER).getItem(tubeSlot).isEmpty(),
+                    s ->
+                            s.overworld().getBlockEntity(MASTER)
+                                            instanceof ProcessorBlockEntity machine
+                                    && !machine.getItem(tubeSlot).isEmpty(),
                     RUN_END_TIMEOUT_TICKS);
         } finally {
             server.runOnServer(s -> ProcessorFixtures.turbo(false));
         }
         // The tube arrives in the run's last tick. The machine stops in a later one.
         this.context.waitFor(client -> {
-            ProcessorMenu menu = ProcessorFrame.screen(client).getMenu();
+            if (!(client.gui.screen() instanceof ProcessorScreen screen)) {
+                return false;
+            }
+            ProcessorMenu menu = screen.getMenu();
             return menu.getSlot(tubeSlot).hasItem()
                     && (menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) == 0
                     && menu.data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_INPUT.bit();
@@ -201,6 +210,7 @@ final class ProcessorScene {
         Vec3 stand = Vec3.atBottomCenterOf(master).relative(side, STAND_OFF_BLOCKS);
         Vec3 target = Vec3.atCenterOf(master);
         this.scene.view(stand.x, stand.y, stand.z, target.x, target.y, target.z);
+        Fixture.waitForMachine(this.context, master, BlockInit.PROCESSOR_MACHINE.block().get());
         this.scene.machines.use(master, side);
     }
 
@@ -209,13 +219,10 @@ final class ProcessorScene {
         this.scene.machines.hold(ItemStack.EMPTY);
         useOn(master, side);
         this.context.waitForScreen(ProcessorScreen.class);
-        this.context.waitFor(client -> {
-            ProcessorMenu menu = ProcessorFrame.screen(client).getMenu();
-            require(
-                    menu.machine().getBlockPos().equals(master),
-                    "The screen opened on another machine than the one at " + master);
-            return menu.tankMb() > 0;
-        });
+        this.context.waitFor(client ->
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().machine().getBlockPos().equals(master)
+                        && screen.getMenu().tankMb() > 0);
         parkMouse();
     }
 
@@ -323,8 +330,18 @@ final class ProcessorScene {
 
     /** Saves a picture of this moment with no toast over it, such as the one of a new recipe. */
     Path capture(String name) {
-        this.context.runOnClient(client -> client.gui.toastManager().clear());
+        clearToasts();
         return ClientGameTestScreenshots.capture(this.context, name);
+    }
+
+    /** Saves a toast-free picture and compares the chosen regions in the window. */
+    void captureAndCompare(String name, Region region, Part... parts) {
+        clearToasts();
+        ClientGameTestScreenshots.captureAndCompare(this.context, name, region, List.of(parts));
+    }
+
+    private void clearToasts() {
+        this.context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
     /** Saves a picture of the still Processor screen and compares it with its template. */
@@ -495,6 +512,10 @@ final class ProcessorScene {
         Point corner(Minecraft client) {
             var screen = client.gui.screen();
             require(screen != null, "No screen is open");
+            return corner(screen);
+        }
+
+        Point corner(Screen screen) {
             return new Point((screen.width - this.width) / 2, (screen.height - this.height) / 2);
         }
     }

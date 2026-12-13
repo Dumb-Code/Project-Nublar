@@ -45,8 +45,8 @@ import org.jetbrains.annotations.Nullable;
  * The Sequencer screen frame: the art of {@code gui/sequencer.png}, the "PN" logo with the ring
  * arcs that turn one turn in 20 s by frame time, and three tabs (Sequence, Edit and Synthesis). The
  * chosen tab draws the brighter tab shape and a bold name, and a cyan line under its name slides to
- * a new tab on the marker spring. The framework's {@link MachineScreen} adds the status bar, the
- * warning tab and the linked-machine tabs.
+ * a new tab on the marker spring. The framework's {@link MachineScreen} adds the status bar and the
+ * linked-machine tabs.
  *
  * <p>The frame hosts three {@link SequencerPage}s and shows one at a time. A click on a tab shows
  * the new page in the same frame and tells the server through {@code clickMenuButton} with the ids
@@ -446,23 +446,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     /**
      * Returns the left edge of the frame art: in a narrow window the 320 px frame in the middle of
-     * the 351 px page area, so the status bar, the warning tab and the tab row sit against it.
+     * the 351 px page area, so the status bar and the tab row sit against it.
      */
     @Override
     protected int frameLeft() {
         return SequencerFrameLayout.frameLeft(this.leftPos, this.width);
-    }
-
-    /** Returns the width of the frame art: 351 px, or 320 px in a narrow window. */
-    @Override
-    protected int frameWidth() {
-        return SequencerFrameLayout.frameWidth(this.width);
-    }
-
-    /** Returns a height at which the tab covers no part of the Sequence tab. */
-    @Override
-    protected int warningTabTopOverFrame() {
-        return SequencerFrameLayout.warningTabTop(SequencerFrameLayout.isNarrow(this.width));
     }
 
     private void extractWideFrame(GuiGraphicsExtractor graphics) {
@@ -843,24 +831,21 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Adds the shown page's state, such as the status chip's text, and the open pop-up's title to
-     * the narration of the screen.
+     * Returns the open pop-up's title and the shown page's state, such as the status chip's text,
+     * for the narration of the screen.
      */
     @Override
-    protected void updateNarrationState(NarrationElementOutput output) {
-        super.updateNarrationState(output);
+    protected @Nullable Component stateNarration() {
         Component state = this.pages.get(this.currentTab).narration();
         boolean hasState = !state.getString().isEmpty();
         boolean hasTitle = this.popup.isOpen() && !this.popup.title().getString().isEmpty();
         if (hasTitle && hasState) {
-            output.add(
-                    NarratedElementType.HINT,
-                    CommonComponents.joinForNarration(this.popup.title(), state));
-        } else if (hasTitle) {
-            output.add(NarratedElementType.HINT, this.popup.title());
-        } else if (hasState) {
-            output.add(NarratedElementType.HINT, state);
+            return CommonComponents.joinForNarration(this.popup.title(), state);
         }
+        if (hasTitle) {
+            return this.popup.title();
+        }
+        return hasState ? state : null;
     }
 
     private void toggleSlotExclusive(Slot toggled, Slot... others) {
