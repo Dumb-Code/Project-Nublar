@@ -30,10 +30,10 @@ public final class GeneFactors {
     private static final Genes.Gene SIZE = Objects.requireNonNull(Genes.byName("size"), "size");
 
     /**
-     * The smallest size factor: a quarter of the species' size. A legal donor mix can take the
-     * size gene below -100 % (40 % rabbit and 40 % cat: -108 %), and a factor of 0 drew no animal
-     * and gave it no box. A quarter is the floor that the other {@code (1 + gene %)} factor with
-     * one keeps (the trust threshold, D112), and the smallest growth share of the size.
+     * The smallest size factor: a quarter of the species' size. A legal donor mix can take the size
+     * gene below -100 % (40 % rabbit and 40 % cat: -108 %), and a factor of 0 drew no animal and
+     * gave it no box. A quarter is the floor that the other {@code (1 + gene %)} factor with one
+     * keeps (the trust threshold, D112), and the smallest growth share of the size.
      */
     static final double MIN_SIZE_FACTOR = 0.25;
 

@@ -17,8 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The gene lines of a test tube's and an egg's tooltip ({@link DinoData#createToolTip}): the
- * {@link GeneValues} percents that the Edit tab's effect panel shows, trade-off costs included.
+ * The gene lines of a test tube's and an egg's tooltip ({@link DinoData#createToolTip}): the {@link
+ * GeneValues} percents that the Edit tab's effect panel shows, trade-off costs included.
  */
 class DinoDataTooltipTest {
     private static final Genes.Gene SPEED = Objects.requireNonNull(Genes.byName("speed"), "speed");

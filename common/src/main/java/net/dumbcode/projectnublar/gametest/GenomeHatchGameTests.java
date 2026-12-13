@@ -60,9 +60,8 @@ public final class GenomeHatchGameTests {
     private static final double MOTHERS_SPEED_FACTOR = 1.0625D;
 
     /**
-     * The energy edit of the stamina test: with a rolled factor of 0.92 or more the stamina
-     * maximum is at least 1.104 times the species' energy, so a bar at the species' energy is
-     * below it.
+     * The energy edit of the stamina test: with a rolled factor of 0.92 or more the stamina maximum
+     * is at least 1.104 times the species' energy, so a bar at the species' energy is below it.
      */
     private static final double ENERGY_EDIT = 20D;
 
