@@ -400,6 +400,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             require(Math.abs(later - still) < DEGREE_SLACK, "With reduced motion the animal turns");
             GuiPoint from = atPanel(fixture, 200, 74);
             fixture.pointAtGui(from.x(), from.y());
+            // The game hands a move that no frame has seen yet to the next press as a drag.
+            context.waitTicks(1);
             context.getInput().holdMouse(0);
             context.waitTicks(1);
             fixture.pointAtGui(from.x() + 30, from.y());
@@ -408,8 +410,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             context.waitTicks(SETTLE_TICKS);
             double turned = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
             double change = Math.floorMod(Math.round(turned - still), 360);
-            require(Math.abs(change - 30) < DEGREE_SLACK,
-                    "A drag of 30 px turns the animal by " + change + " degrees");
+            require(Math.abs(change - 30) < DEGREE_SLACK, "A drag of 30 px turns the animal by "
+                    + change + " degrees (from " + still + " to " + turned + ")");
         } finally {
             context.runOnClient(client -> reducedMotion.set(before));
         }
