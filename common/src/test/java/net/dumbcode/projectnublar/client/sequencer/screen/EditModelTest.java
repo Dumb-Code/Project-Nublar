@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -360,8 +363,8 @@ class EditModelTest {
     void theColourBarOpensOnlyFromTheEditThreshold() {
         Genes.Gene colour = Genes.byName("color");
 
-        assertFalse(model(baseOnly(), withFishColours(drive(69))).isGeneOpen(colour));
-        assertTrue(model(baseOnly(), withFishColours(drive(70))).isGeneOpen(colour));
+        assertFalse(model(baseOnly(), colouredDrive(69)).isGeneOpen(colour));
+        assertTrue(model(baseOnly(), colouredDrive(70)).isGeneOpen(colour));
         assertFalse(model(baseOnly(), drive(100)).isGeneOpen(colour), "open with no fish colour");
     }
 
@@ -474,20 +477,27 @@ class EditModelTest {
 
     /** A drive with an id, {@code basePercent} of the base, and all of the turtle and wolf. */
     private static DriveData drive(double basePercent) {
-        return DriveData.EMPTY
-                .withSample(dna(base, basePercent / 100))
+        return withSamples(DriveData.EMPTY, basePercent);
+    }
+
+    /** A drive as {@link #drive} gives, with every fish colour: the colour gene is isolated. */
+    private static DriveData colouredDrive(double basePercent) {
+        JsonArray colours = new JsonArray();
+        for (DyeColor colour : EditRules.colourNeeds()) {
+            colours.add(colour.getSerializedName());
+        }
+        JsonObject saved = new JsonObject();
+        saved.add("fish_colours", colours);
+        DriveData coloured = DriveData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        return withSamples(coloured, basePercent);
+    }
+
+    private static DriveData withSamples(DriveData start, double basePercent) {
+        return start.withSample(dna(base, basePercent / 100))
                 .withSample(dna(EntityTypes.TURTLE, 1.0))
                 .withSample(dna(EntityTypes.WOLF, 1.0))
                 .withSample(dna(EntityTypes.PIG, 0.5))
                 .withId(DRIVE_ID);
-    }
-
-    private static DriveData withFishColours(DriveData drive) {
-        DriveData coloured = drive;
-        for (DyeColor colour : EditRules.colourNeeds()) {
-            coloured = coloured.withFishColour(colour);
-        }
-        return coloured;
     }
 
     private static DNAData dna(EntityType<?> type, double fraction) {
