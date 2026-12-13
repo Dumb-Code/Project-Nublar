@@ -27,11 +27,13 @@ import net.minecraft.world.phys.Vec3;
  * output grid) and the second runs to about half. The player then opens the screen and takes the
  * last fossil out with the mouse.
  *
- * <p>Code checks, after the fossil is out: on the server the run's progress is 0, its clock is
- * stopped, and the issue mask has no {@code NO_INPUT} bit; the open screen's bar (the menu's
- * per-mille value) is 0; the bar on the machine's face (the renderer's progress meter) has no fill;
- * the floating panel's line reads "Extracting DNA 0 %", its bar fill covers no area, and no line
- * says "No input".
+ * <p>Code checks, while the second run is at about half: the bar on the machine's face has a fill
+ * and the floating panel's bar fill covers some area (the same probes as below, so they can see a
+ * fill). After the fossil is out: on the server the run's progress is 0, its clock is stopped, and
+ * the issue mask has no {@code NO_INPUT} bit; the open screen's bar (the menu's per-mille value) is
+ * 0; the bar on the machine's face (the renderer's progress meter) has no fill; the floating
+ * panel's line reads "Extracting DNA 0 %", its bar fill covers no area, and no line says "No
+ * input".
  *
  * <p>Pictures, the lead's three scenes with empty bars:
  *
@@ -55,6 +57,9 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
     private static final int RUN_TIMEOUT_TICKS = 3_000;
     private static final String EXTRACTING_ZERO = "Extracting DNA 0 %";
 
+    /** Ticks for the panel's bar to ease to the run's progress. */
+    private static final int PANEL_SETTLE_TICKS = 10;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -76,6 +81,7 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
 
             int runTicks = runToHalfOfTheSecondRun(input);
             require(runTicks > 0, "The run has no length");
+            checkBarsFilled(input, scene);
             player.takeFossil(MASTER, EMPTY_HOTBAR);
             checkCleared(input, scene);
             ClientGameTestScreenshots.capture(context, "f14c_p09_screen");
@@ -86,10 +92,7 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
                                     ProcessorScreensClientGameTest.frames(scene))) {
                 scene.captureMachine("f14c_p09_face");
             }
-            input.stand(
-                    new Vec3(MASTER.getX() + 0.5, -60, MASTER.getZ() - 6.0),
-                    new Vec3(MASTER.getX(), -56.5, MASTER.getZ() + 1.0));
-            world.getConnection().waitForChunksRender();
+            standAtPanelView(input);
             context.waitFor(client -> PanelProbe.of(client, MASTER).hasLine(EXTRACTING_ZERO));
             context.runOnClient(ProcessorInputClearedClientGameTest::checkPanel);
             scene.capture("f14c_p09_panel");
@@ -138,6 +141,36 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
                                 .tasks()
                                 .getFirst()
                                 .currentRunTimeTicks());
+    }
+
+    /** Stands six blocks in front of the machine, with its floating panel in view. */
+    private static void standAtPanelView(PlayerInput input) {
+        input.stand(
+                new Vec3(MASTER.getX() + 0.5, -60, MASTER.getZ() - 6.0),
+                new Vec3(MASTER.getX(), -56.5, MASTER.getZ() + 1.0));
+        input.world.getConnection().waitForChunksRender();
+    }
+
+    /**
+     * The positive control of the empty bars, while the second run is at about half: the bar on the
+     * machine's face and the panel's bar have a fill, read with the probes of the checks after the
+     * fossil is out.
+     */
+    private static void checkBarsFilled(PlayerInput input, ProcessorScene scene) {
+        double face =
+                ProcessorScreensClientGameTest.frames(scene)
+                        .live((machine, screens) ->
+                                screens.fill(ProcessorScreensClientGameTest.PROGRESS));
+        require(face > 0, "At half of the run the bar on the machine's face has no fill");
+        standAtPanelView(input);
+        input.context.waitFor(client -> !PanelProbe.of(client, MASTER).frame.isEmpty(), 40);
+        input.context.waitTicks(PANEL_SETTLE_TICKS);
+        input.context.runOnClient(client -> {
+            PanelProbe panel = PanelProbe.of(client, MASTER);
+            require(
+                    panel.fillArea() > 0,
+                    "At half of the run the panel's bar has no fill: " + panel.lines);
+        });
     }
 
     /** Checks the server, the open screen and the face's meter after the fossil is out. */

@@ -13,10 +13,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
+import net.dumbcode.projectnublar.clientgametest.Pictures.Pixel;
+import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -93,11 +96,14 @@ import net.minecraft.world.phys.Vec3;
  * input slot with the mouse, closes the screen and comes back to the camera; later the player takes
  * the fossil out the same way. Code checks: with the fossil in the slot the renderer submits an
  * item whose faces are the fossil item's own sprites; with the slot empty it submits no item. The
- * pictures are compared pixel for pixel in their middle part: the picture with the fossil differs
- * from the one before it, and at least {@value #FOSSIL_PIXELS} of the changed pixels are shades of
- * the fossil sprite's colours; the picture after the fossil is out equals the one before it went in
- * (at most {@value #STILL_CHANGE_SHARE} of the pixels changed). With no power (the ribcage of the
- * work pictures still in the slot) no item is submitted, and the screens are dark.
+ * test projects the submitted item's faces through the game camera to find the item's box on the
+ * picture, and from it the left screen's glass (10 x 8 glass pixels, the item 8 x 8 in its middle).
+ * The pictures are compared pixel for pixel: on the glass, the changed pixels that are shades of
+ * the fossil sprite's colours cover at least {@value #FOSSIL_AREA_SHARE} of the item's box; in the
+ * middle part of the picture at most {@value #STILL_NOISE_PIXELS} pixels outside the glass changed;
+ * the picture after the fossil is out equals the one before it went in (at most {@value
+ * #STILL_NOISE_PIXELS} changed pixels in the middle part and on the glass). With no power (the
+ * ribcage of the work pictures still in the slot) no item is submitted, and the screens are dark.
  *
  * <ul>
  *   <li>{@code f14c_p12_left_screen_skull}: the left screen with the painted skull, as in the idle
@@ -146,11 +152,27 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
     /** The middle share of each side of a picture that the pixel checks read. */
     private static final double MIDDLE_SHARE = 0.6;
 
-    /** The least changed pixels in the fossil's colours: the item covers about 8 px of glass. */
-    private static final int FOSSIL_PIXELS = 20;
+    /**
+     * The least share of the item's box on the picture whose pixels change to the fossil sprite's
+     * colours. The skull's sprite covers about half of its 16 x 16 pixels. A first value: the
+     * controller sets it from the first passed run.
+     */
+    private static final double FOSSIL_AREA_SHARE = 0.25;
 
-    /** The largest share of changed pixels between two pictures of the same still view. */
-    private static final double STILL_CHANGE_SHARE = 0.005;
+    /**
+     * The most changed pixels that a still view may show where nothing changed: near 0. A first
+     * value: the controller sets it from the first passed run.
+     */
+    private static final int STILL_NOISE_PIXELS = 4;
+
+    /**
+     * The left screen's glass is 10 x 8 of its pixels, and the item fills its height (8 x 8): the
+     * glass reaches one eighth of the item's width past each side of it.
+     */
+    private static final int GLASS_SIDE_EIGHTHS = 8;
+
+    /** The picture pixels added round the glass for the soft edge of a drawn face. */
+    private static final int EDGE_PIXELS = 2;
 
     /** The field of view of the close pictures, the least that the game allows. */
     private static final int CLOSE_UP_FOV = 30;
@@ -205,7 +227,8 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
                         EntityInit.TYRANNOSAURUS_REX.getId(),
                         FossilPiece.TYRANNOSAURUS_SKULL,
                         Quality.COMMON,
-                        null);
+                        // A mined fossil always has the biome group of its ore.
+                        BiomeGroup.DESERT);
         frames.daylight("noon");
         BufferedImage before = closeLook(scene, "f14c_p12_left_screen_skull");
         scene.context.runOnClient(client ->
@@ -224,6 +247,25 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
                 client -> Pictures.submittedItemSprites(client, MASTER).equals(sprites),
                 SYNC_TIMEOUT_TICKS);
         BufferedImage fossil = closeLook(scene, "f14c_p12_left_screen_fossil");
+        PixelBox glass = requireFossilOnGlass(scene, sprites, before, fossil);
+
+        takeOutAgain(scene, player, before, glass);
+    }
+
+    /**
+     * Requires that the fossil's sprite colours changed a share of the item's box on the left
+     * screen and nothing else changed; returns the left screen's glass on the picture.
+     */
+    private static PixelBox requireFossilOnGlass(
+            ProcessorScene scene,
+            Set<Identifier> sprites,
+            BufferedImage before,
+            BufferedImage fossil) {
+        PixelBox item =
+                scene.context.computeOnClient(client ->
+                        Pictures.submittedItemBox(
+                                client, MASTER, fossil.getWidth(), fossil.getHeight()));
+        PixelBox glass = leftGlass(item);
         Set<Integer> colours =
                 scene.context.computeOnClient(client -> {
                     Set<Integer> all = new HashSet<>();
@@ -232,33 +274,61 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
                     }
                     return Set.copyOf(all);
                 });
-        List<Integer> changed = Pictures.changed(before, fossil, MIDDLE_SHARE);
+        List<Pixel> changed = Pictures.changedPixels(before, fossil);
+        List<Pixel> onGlass = changed.stream().filter(glass::contains).toList();
         long fossilPixels =
-                changed.stream().filter(pixel -> Pictures.isShadeOf(pixel, colours)).count();
+                onGlass.stream().filter(pixel -> Pictures.isShadeOf(pixel.rgb(), colours)).count();
         require(
-                fossilPixels >= FOSSIL_PIXELS,
+                fossilPixels >= FOSSIL_AREA_SHARE * item.area(),
                 "Of "
-                        + changed.size()
-                        + " changed pixels, "
+                        + onGlass.size()
+                        + " changed pixels on the left screen "
+                        + glass
+                        + ", "
                         + fossilPixels
-                        + " have the fossil sprite's colours");
+                        + " have the fossil sprite's colours; the item covers "
+                        + item.area());
+        requireStill(changed, glass, Pictures.middle(fossil, MIDDLE_SHARE), "The fossil");
+        return glass;
+    }
 
-        takeOutAgain(scene, player, before);
+    /** Returns the left screen's glass on the picture from the box of the item drawn on it. */
+    private static PixelBox leftGlass(PixelBox item) {
+        int side = (item.right() - item.left()) / GLASS_SIDE_EIGHTHS;
+        return item.grow(side + EDGE_PIXELS, EDGE_PIXELS);
+    }
+
+    /**
+     * Requires that at most {@value #STILL_NOISE_PIXELS} of the changed pixels lie in the middle
+     * part of the picture outside the glass: the change is on the left screen only.
+     */
+    private static void requireStill(
+            List<Pixel> changed, PixelBox glass, PixelBox middle, String change) {
+        long outside =
+                changed.stream()
+                        .filter(pixel -> middle.contains(pixel) && !glass.contains(pixel))
+                        .count();
+        require(
+                outside <= STILL_NOISE_PIXELS,
+                change + " changed " + outside + " pixels outside the left screen " + glass);
     }
 
     /** Takes the fossil out with the mouse; the painted skull comes back as it was. */
     private static void takeOutAgain(
-            ProcessorScene scene, ProcessorPlayer player, BufferedImage before) {
+            ProcessorScene scene, ProcessorPlayer player, BufferedImage before, PixelBox glass) {
         player.takeFossil(MASTER, EMPTY_HOTBAR);
         player.input.closeScreen();
         scene.context.waitFor(
                 client -> Pictures.submittedItemSprites(client, MASTER).isEmpty(),
                 SYNC_TIMEOUT_TICKS);
         BufferedImage after = closeLook(scene, "f14c_p12_left_screen_skull_again");
-        int still = Pictures.changed(before, after, MIDDLE_SHARE).size();
-        int middle = (int) (before.getWidth() * MIDDLE_SHARE * before.getHeight() * MIDDLE_SHARE);
+        PixelBox middle = Pictures.middle(before, MIDDLE_SHARE);
+        long still =
+                Pictures.changedPixels(before, after).stream()
+                        .filter(pixel -> middle.contains(pixel) || glass.contains(pixel))
+                        .count();
         require(
-                still <= middle * STILL_CHANGE_SHARE,
+                still <= STILL_NOISE_PIXELS,
                 still + " pixels differ between the painted skull before and after the fossil");
     }
 

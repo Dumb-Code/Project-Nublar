@@ -211,12 +211,12 @@ final class SyringeScene {
     }
 
     /**
-     * Opens the survival inventory, puts the mouse on an inventory slot, requires that the frame
-     * draws each of these lines, saves the picture and closes the inventory.
+     * Opens the survival inventory with its key, puts the mouse on an inventory slot, requires that
+     * the frame draws each of these lines, saves the picture and closes the inventory.
      */
     void showTooltip(int inventoryIndex, List<String> lines, String picture) {
-        this.context.runOnClient(
-                client -> client.gui.setScreen(new InventoryScreen(client.player)));
+        // The survival player opens the inventory with its key, as a player does.
+        this.context.getInput().pressKey(options -> options.keyInventory);
         this.context.waitForScreen(InventoryScreen.class);
         this.scene.pointAtSlot(Panel.INVENTORY, this.scene.inventorySlot(inventoryIndex));
         this.context.waitTicks(TOOLTIP_TICKS);

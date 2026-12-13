@@ -11,6 +11,7 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -97,7 +98,8 @@ public final class HotbarNameClientGameTest implements FabricClientGameTest {
                 EntityInit.TYRANNOSAURUS_REX.getId(),
                 FossilPiece.TYRANNOSAURUS_SKULL,
                 Quality.COMMON,
-                null);
+                // A mined fossil always has the biome group of its ore.
+                BiomeGroup.DESERT);
     }
 
     /** Finds the name's text in the HUD draw and returns its box in window pixels. */

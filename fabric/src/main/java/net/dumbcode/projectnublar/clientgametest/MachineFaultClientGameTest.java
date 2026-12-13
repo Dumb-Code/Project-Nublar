@@ -53,7 +53,8 @@ import net.minecraft.world.item.Items;
  *
  * <ul>
  *   <li>A filter, a test tube and water, no fossil: the panel has no issue line, and the server's
- *       issue mask is 0. {@code f14c_p10_processor_idle}: the panel above the idle Processor with
+ *       issue mask is 0. In each case the panel's issue lines and the server's mask stay as they
+ *       are for 20 ticks. {@code f14c_p10_processor_idle}: the panel above the idle Processor with
  *       no red issue line.
  *   <li>The filter taken out again: the panel says "No filter" and not "No input".
  *       {@code f14c_p10_processor_no_filter}: the panel with the red line "No filter".
@@ -147,7 +148,8 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
 
     /**
      * Stands six blocks in front of the Processor, waits until its panel shows exactly these
-     * issue lines and saves the picture.
+     * issue lines, requires that they and the server's issue mask (the bits of these issues and no
+     * other) stay so for about a second, and saves the picture.
      */
     private static void requireIssues(ProcessorScene scene, PlayerInput input,
             List<String> issues, String picture) {
@@ -166,6 +168,13 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
         }
         input.context.runOnClient(client -> require(!PanelProbe.of(client, master).frame
                 .isEmpty(), picture + ": no status panel was drawn"));
+        int mask = 0;
+        for (MachineIssue issue : MachineIssue.values()) {
+            if (issues.contains(text(issue))) {
+                mask |= 1 << issue.bit();
+            }
+        }
+        PanelProbe.requireIssuesHold(input, master, issues, mask, picture);
         scene.capture(picture);
     }
 

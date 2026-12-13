@@ -4,7 +4,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -12,8 +11,8 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -27,6 +26,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -35,17 +35,17 @@ import org.lwjgl.glfw.GLFW;
  * F1.4c P15, the Sequencer (Task 22). A survival player opens a placed Sequencer, clicks its drive
  * slot on the Sequence tab, shift-clicks a Hard Drive from the inventory into the pop-up and closes
  * the pop-up with a click outside the frame. Then the player shift-clicks the drive's slot on the
- * page. On the Synthesis tab the player shift-clicks the slot of the output test tube.
+ * page. The player then clicks the Synthesis tab, moves water, bone meal, sugar, leaves and an
+ * empty test tube into their slots through the pop-ups and clicks Begin; with the tester's turbo
+ * switch on the run ends in {@value MachineTurbo#RUN_TIME_TICKS} ticks and puts its test tube in
+ * the output slot. The player shift-clicks the slot of that output tube.
  *
- * <p>The output tube stands for the result of a synthesis run: the test puts it into the machine's
- * output slot on the server, because only a full run makes one and this line is about the
- * shift-click, not the run.
- *
- * <p>Code checks: after the shift-click on the drive's page slot the drive is in the player's
- * inventory on the server and the machine's drive slot is empty; after the shift-click on the
- * output slot the tube is in the inventory and the machine's output slot is empty. Each time,
- * {@value #POPUP_WAIT_TICKS} ticks later (more than the pop-up's outline time), no pop-up frame, no
- * outline and no dim show, and no inventory slot of the pop-up is switched on.
+ * <p>Code checks: the click on the Synthesis tab shows that tab. After the shift-click on the
+ * drive's page slot the drive is in the player's inventory on the server and the machine's drive
+ * slot is empty; after the shift-click on the output slot the tube is in the inventory and the
+ * machine's output slot is empty. Each time, {@value #POPUP_WAIT_TICKS} ticks later (more than the
+ * pop-up's outline time), no pop-up frame, no outline and no dim show, and no inventory slot of the
+ * pop-up is switched on.
  *
  * <p>{@code f14c_p15_sequencer_drive_out.png}: the Sequence tab right after the shift-click: the
  * drive slot is empty (the "Insert a drive" look), no pop-up, no dim over the page.
@@ -57,8 +57,13 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
     private static final int POPUP_WAIT_TICKS = 12;
     private static final int DRIVE_SLOT = 9;
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
-    private static final int SYNTHESIS_TAB_X = 305;
-    private static final int TAB_Y = 10;
+    private static final int WATER_INDEX = 20;
+    private static final int BONE_INDEX = 21;
+    private static final int SUGAR_INDEX = 22;
+    private static final int LEAVES_INDEX = 23;
+    private static final int TUBE_INDEX = 24;
+    private static final int INGREDIENTS = 16;
+    private static final int RUN_TIMEOUT_TICKS = 200;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -146,21 +151,20 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
         ClientGameTestScreenshots.capture(input.context, "f14c_p15_sequencer_drive_out");
     }
 
+    /**
+     * Chooses the Synthesis tab with a click, makes an output tube with a turbo run that the player
+     * loads and starts, and shift-clicks the output slot.
+     */
     private static void tubeOut(PlayerInput input) {
-        GuiPoint tab =
-                input.context.computeOnClient(client ->
-                        new GuiPoint(
-                                screen(client).leftPos() + SYNTHESIS_TAB_X,
-                                screen(client).topPos() + TAB_Y));
-        input.pointAtGui(tab.x(), tab.y());
-        input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        input.sync();
-        ItemStack tube = tube();
-        input.world
-                .getServer()
-                .runOnServer(server ->
-                        sequencer(server.overworld().getBlockEntity(Fixture.MASTER))
-                                .setItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, tube.copy()));
+        SequencerPlayer player = new SequencerPlayer(input);
+        player.tab(SequencerPlayer.SYNTHESIS_TAB_X);
+        input.context.runOnClient(client -> {
+            var menu = screen(client).getMenu();
+            require(
+                    menu.waterInputDisplaySlot.isActive() && !menu.storageDisplaySlot.isActive(),
+                    "The click on the Synthesis tab did not show it");
+        });
+        ItemStack tube = synthesize(input, player);
         input.context.waitFor(
                 client -> screen(client).getMenu().dnaTestTubeOutputDisplaySlot.hasItem());
         int display =
@@ -183,12 +187,43 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
                 client -> requireNoPopup(client, "The shift-click on the output slot"));
     }
 
-    private static ItemStack tube() {
-        DNAData data = new DNAData();
-        data.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
-        data.setDnaPercentage(1.0);
-        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        data.saveTo(tube);
+    /**
+     * Moves the synthesis inputs into their slots through the pop-ups, clicks Begin with turbo on
+     * (each run takes {@value MachineTurbo#RUN_TIME_TICKS} ticks) and returns the output tube.
+     */
+    private static ItemStack synthesize(PlayerInput input, SequencerPlayer player) {
+        input.put(
+                Map.of(
+                        WATER_INDEX, new ItemStack(Items.WATER_BUCKET),
+                        BONE_INDEX, new ItemStack(Items.BONE_MEAL, INGREDIENTS),
+                        SUGAR_INDEX, new ItemStack(Items.SUGAR, INGREDIENTS),
+                        LEAVES_INDEX, new ItemStack(Items.OAK_LEAVES, INGREDIENTS),
+                        TUBE_INDEX, new ItemStack(ItemInit.TEST_TUBE_ITEM.get())));
+        player.insert(menu -> menu.waterInputDisplaySlot, WATER_INDEX);
+        player.insert(menu -> menu.boneMatterInputDisplaySlot, BONE_INDEX);
+        player.insert(menu -> menu.sugarInputDisplaySlot, SUGAR_INDEX);
+        player.insert(menu -> menu.plantMatterInputDisplaySlot, LEAVES_INDEX);
+        player.insert(menu -> menu.emptyVialInputDisplaySlot, TUBE_INDEX);
+        var server = input.world.getServer();
+        boolean turbo = server.computeOnServer(game -> MachineTurbo.isOn());
+        server.runOnServer(game -> MachineTurbo.set(true));
+        try {
+            player.begin();
+            server.waitFor(
+                    game ->
+                            !sequencer(game.overworld().getBlockEntity(Fixture.MASTER))
+                                    .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                                    .isEmpty(),
+                    RUN_TIMEOUT_TICKS);
+        } finally {
+            server.runOnServer(game -> MachineTurbo.set(turbo));
+        }
+        ItemStack tube =
+                server.computeOnServer(game ->
+                        sequencer(game.overworld().getBlockEntity(Fixture.MASTER))
+                                .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                                .copy());
+        require(tube.is(ItemInit.TEST_TUBE_ITEM.get()), "The synthesis run gave " + tube);
         return tube;
     }
 

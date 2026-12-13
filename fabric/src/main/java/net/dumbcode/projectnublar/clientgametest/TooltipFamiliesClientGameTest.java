@@ -10,6 +10,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -105,7 +106,8 @@ public final class TooltipFamiliesClientGameTest implements FabricClientGameTest
                             EntityInit.TYRANNOSAURUS_REX.getId(),
                             FossilPiece.TYRANNOSAURUS_SKULL,
                             Quality.COMMON,
-                            null);
+                            // A mined fossil always has the biome group of its ore.
+                            BiomeGroup.DESERT);
             int fossilSlot = families.size();
             int stickSlot = fossilSlot + 1;
             stacks.put(fossilSlot, identified);

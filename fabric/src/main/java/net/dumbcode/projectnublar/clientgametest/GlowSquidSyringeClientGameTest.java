@@ -27,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * F1.4c P2 (D590). A survival player draws from a Glow Squid and from a Squid with a syringe (the
@@ -47,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@code f14c_p02_glow_dark.png}: midnight, the room closed. Everything is near black; only
  *       the Glow Squid's fill, a short diagonal line of bright blue in the left frame, is bright.
- *       The rest of both syringes and the whole Squid syringe are dark. The fill shows no flicker
- *       and no dark patch.
+ *       The rest of both syringes and the whole Squid syringe are dark. The fill shows no dark
+ *       patch. The HUD is hidden (F1).
  *   <li>{@code f14c_p02_glow_day.png}: noon, the room's roof gone. Both syringes are lit: the Glow
  *       Squid's fill is a brighter, lighter blue than the plain blue fill of the Squid's syringe
  *       beside it. The barrels, plungers and needles look the same.
@@ -119,12 +120,7 @@ public final class GlowSquidSyringeClientGameTest implements FabricClientGameTes
             input.stand(STAND, new Vec3(0.5, FRAME_Y + 0.5, WALL_Z));
             context.waitTicks(LIGHT_TICKS);
             world.getConnection().waitForChunksRender();
-            context.runOnClient(client -> {
-                BlockPos front = LEFT_WALL.north();
-                int light = client.level.getMaxLocalRawBrightness(front);
-                require(light == 0, "The closed room has light " + light + " at the frames");
-            });
-            syringes.scene.capture("f14c_p02_glow_dark");
+            captureDark(syringes);
 
             input.command("time set noon");
             input.command("fill -2 -57 6 2 -57 11 minecraft:air");
@@ -132,6 +128,22 @@ public final class GlowSquidSyringeClientGameTest implements FabricClientGameTes
             world.getConnection().waitForChunksRender();
             syringes.scene.capture("f14c_p02_glow_day");
         }
+    }
+
+    /** Requires no light at the frames and saves the dark picture with the HUD hidden by F1. */
+    private static void captureDark(SyringeScene syringes) {
+        ClientGameTestContext context = syringes.context;
+        context.runOnClient(client -> {
+            BlockPos front = LEFT_WALL.north();
+            int light = client.level.getMaxLocalRawBrightness(front);
+            require(light == 0, "The closed room has light " + light + " at the frames");
+        });
+        // The player hides the HUD with F1, so the hotbar adds no light to the dark picture.
+        context.getInput().pressKey(GLFW.GLFW_KEY_F1);
+        context.waitFor(client -> client.gui.hud.isHidden());
+        syringes.scene.capture("f14c_p02_glow_dark");
+        context.getInput().pressKey(GLFW.GLFW_KEY_F1);
+        context.waitFor(client -> !client.gui.hud.isHidden());
     }
 
     /** Uses the held syringe on a new mob of the type; returns the filled syringe's slot. */

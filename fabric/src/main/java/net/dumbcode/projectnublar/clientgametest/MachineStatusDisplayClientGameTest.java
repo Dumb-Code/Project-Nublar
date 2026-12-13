@@ -4,8 +4,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -32,6 +34,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -56,11 +59,16 @@ import org.lwjgl.glfw.GLFW;
  * panel. In each frame the code reads the panel's frame as the renderer submits it: its height on
  * the screen (the angle between its top and bottom corner, seen from the eye) and its alpha. At 2
  * blocks the frame is less tall on the screen than at 6; at 10 its alpha is lower than at 6 and
- * higher than at 11.5; at 13 no panel is drawn. The five pictures side by side:
+ * higher than at 11.5; at 13 no panel is drawn; at 6 the alpha is 255. Each picture is also read:
+ * the test saves the same view with the status display off ({@code <picture>_bare}, for the code
+ * only) and counts the pixels that differ from it in a colour of the frame's texture blended over
+ * it at the frame's alpha; the machine's screens hold still (reduced motion) for these pictures.
+ * At 2, 6 and 10 blocks there are at least {@value #FRAME_PIXELS}; at 13 there are none. The five
+ * pictures side by side:
  *
  * <ul>
- *   <li>{@code f14c_p11_status_2}: the panel close above the machine, smaller than a full-size
- *       panel would be at this distance.
+ *   <li>{@code f14c_p11_status_2}: the panel close above the machine, less tall than in {@code
+ *       f14c_p11_status_6}.
  *   <li>{@code f14c_p11_status_6}: the panel at full size and full strength.
  *   <li>{@code f14c_p11_status_10}: the panel a little see-through, its text still readable.
  *   <li>{@code f14c_p11_status_11_5}: the panel faint, almost gone.
@@ -74,6 +82,14 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     /** The height above the master at which the camera looks for the panel. */
     private static final double PANEL_LOOK_HEIGHT = 3.5;
     private static final double DISTANCE_SLACK = 0.05;
+    /** The most that a channel of a frame pixel may differ from the blend the test works out. */
+    private static final int FRAME_SLACK = 16;
+    /**
+     * The least frame-coloured pixels of a drawn panel. A first value: the controller sets it from
+     * the first passed run.
+     */
+    private static final int FRAME_PIXELS = 40;
+    private static final int OPAQUE = 255;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -107,7 +123,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             exercisePanel(fixture);
             // F8 saves to disk, and the file watcher reloads that value asynchronously.
             checkProcessorPanel(context, fixture.world);
-            checkFade(context, fixture.world, range);
+            checkFade(context, fixture.world, range, enabled);
             checkToggleOff(fixture);
         } finally {
             context.runOnClient(client -> {
@@ -163,17 +179,35 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
     /** The panel's size and fade by distance, on the working Processor (F1.4c P11). */
     private static void checkFade(ClientGameTestContext context, TestSingleplayerContext world,
-            ModConfigSpec.IntValue range) {
+            ModConfigSpec.IntValue range, ModConfigSpec.BooleanValue enabled) {
         context.runOnClient(client -> range.set(FADE_RANGE_BLOCKS));
         PlayerInput input = new PlayerInput(context, world);
-        BlockPos master = PROCESSOR_MASTER;
-        Sight near = sight(input, master, 2.0, "f14c_p11_status_2");
-        Sight full = sight(input, master, 6.0, "f14c_p11_status_6");
-        Sight fading = sight(input, master, 10.0, "f14c_p11_status_10");
-        Sight faint = sight(input, master, 11.5, "f14c_p11_status_11_5");
-        Sight gone = sight(input, master, 13.0, "f14c_p11_status_13");
+        View view = new View(input, PROCESSOR_MASTER, enabled, context.computeOnClient(client ->
+                Pictures.textureColours(client, MachineSprites.STATUS_PANEL_TEXTURE)));
+        Sight near;
+        Sight full;
+        Sight fading;
+        Sight faint;
+        Sight gone;
+        // The screens hold still, so the bare pictures differ from the others only by the panel.
+        try (ProcessorScene.Restore _ = new ProcessorScene(context, world).reducedMotion()) {
+            near = sight(view, 2.0, "f14c_p11_status_2");
+            full = sight(view, 6.0, "f14c_p11_status_6");
+            fading = sight(view, 10.0, "f14c_p11_status_10");
+            faint = sight(view, 11.5, "f14c_p11_status_11_5");
+            gone = sight(view, 13.0, "f14c_p11_status_13");
+        }
         require(near.drawn() && full.drawn() && fading.drawn() && faint.drawn(),
                 "A panel inside the range was not drawn: " + List.of(near, full, fading, faint));
+        require(full.alpha() == OPAQUE, "At 6 blocks the frame's alpha is " + full.alpha());
+        for (Sight seen : List.of(near, full, fading)) {
+            require(seen.framePixels() >= FRAME_PIXELS,
+                    "The picture shows " + seen.framePixels() + " pixels of the frame's colours: "
+                            + seen);
+        }
+        require(gone.framePixels() == 0,
+                "13 blocks away the picture shows " + gone.framePixels()
+                        + " pixels of the frame's colours");
         require(near.angle() < full.angle(),
                 "At 2 blocks the panel is " + near.angle() + " rad tall on the screen, not less"
                         + " than the " + full.angle() + " rad at 6 blocks");
@@ -185,10 +219,13 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
     /**
      * Stands the camera {@code distance} blocks north of the master's centre, looking at the
-     * panel, reads the submitted frame and saves the picture.
+     * panel, reads the submitted frame and saves the picture. Then it saves the same view with the
+     * status display off ({@code <picture>_bare}) and counts the pixels of the picture that differ
+     * from the bare one and have a frame colour blended over it at the frame's alpha.
      */
-    private static Sight sight(PlayerInput input, BlockPos master, double distance,
-            String picture) {
+    private static Sight sight(View view, double distance, String picture) {
+        PlayerInput input = view.input();
+        BlockPos master = view.master();
         Vec3 centre = Vec3.atCenterOf(master);
         double eyeHeight = input.context.computeOnClient(client ->
                 (double) client.player.getEyeHeight());
@@ -207,12 +244,62 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                     picture + ": the eye is " + actual + " blocks from the master");
             PanelProbe panel = PanelProbe.of(client, master);
             return panel.frame.isEmpty()
-                    ? new Sight(false, 0, 0)
-                    : new Sight(true, panel.frameAngle(master, eye), panel.frameAlpha());
+                    ? new Sight(false, 0, 0, 0)
+                    : new Sight(true, panel.frameAngle(master, eye), panel.frameAlpha(), 0);
         });
-        ClientGameTestScreenshots.capture(input.context, picture);
-        return sight;
+        BufferedImage shown =
+                Pictures.read(ClientGameTestScreenshots.capture(input.context, picture));
+        input.context.runOnClient(client -> view.enabled().set(false));
+        input.context.waitTicks(2);
+        BufferedImage bare =
+                Pictures.read(ClientGameTestScreenshots.capture(input.context, picture + "_bare"));
+        input.context.runOnClient(client -> view.enabled().set(true));
+        // With no frame, the full-strength frame colours are what must not show.
+        int alpha = sight.drawn() ? sight.alpha() : OPAQUE;
+        return new Sight(sight.drawn(), sight.angle(), sight.alpha(),
+                framePixels(shown, bare, view.frameColours(), alpha));
     }
+
+    /**
+     * Counts the pixels of {@code shown} that differ from {@code bare} and equal a frame colour
+     * blended over the bare pixel at {@code alpha}, 0 to 255.
+     */
+    private static int framePixels(BufferedImage shown, BufferedImage bare, Set<Integer> colours,
+            int alpha) {
+        int count = 0;
+        for (int y = 0; y < shown.getHeight(); y++) {
+            for (int x = 0; x < shown.getWidth(); x++) {
+                int seen = shown.getRGB(x, y) & 0xFF_FF_FF;
+                int behind = bare.getRGB(x, y) & 0xFF_FF_FF;
+                if (Pictures.differs(seen, behind, Pictures.CHANGE)
+                        && hasFrameColour(seen, behind, colours, alpha)) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private static boolean hasFrameColour(int seen, int behind, Set<Integer> colours, int alpha) {
+        for (int colour : colours) {
+            int blend = ARGB.srgbLerp(alpha / (float) OPAQUE, behind, colour);
+            if (!Pictures.differs(seen, blend, FRAME_SLACK)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The fixed parts of the fade's views.
+     *
+     * @param input the player whose camera moves
+     * @param master the working Processor's master
+     * @param enabled the status display setting, switched off for the bare pictures
+     * @param frameColours the opaque colours of the panel's frame texture
+     */
+    private record View(PlayerInput input, BlockPos master, ModConfigSpec.BooleanValue enabled,
+            Set<Integer> frameColours) {}
 
     /**
      * What one frame drew of the panel.
@@ -220,8 +307,9 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
      * @param drawn whether a frame was submitted
      * @param angle its height on the screen in radians
      * @param alpha its alpha, 0 to 255
+     * @param framePixels the picture's pixels in the frame's colours
      */
-    private record Sight(boolean drawn, double angle, int alpha) {}
+    private record Sight(boolean drawn, double angle, int alpha, int framePixels) {}
 
     private static void exercisePanel(Fixture fixture) {
         view(fixture, 6);

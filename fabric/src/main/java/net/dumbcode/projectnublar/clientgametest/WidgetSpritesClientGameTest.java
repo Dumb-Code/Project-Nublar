@@ -3,8 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.google.gson.JsonParser;
-import com.mojang.blaze3d.platform.cursor.CursorType;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -17,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -51,7 +50,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -101,11 +99,14 @@ import org.lwjgl.glfw.GLFW;
  * and 3.
  * {@code f14_t16_popup_outline} shows the outline growing from the sample slot over the dimmed
  * page, with no dialog yet. {@code f14_t16_popup} shows the titled dialog and inventory after
- * the outline arrives. After a pop-up closes by a click outside its frame, and after one closes
- * by a tab change with the keyboard, the page's controls work again (F1.4c P17): over the drive's
- * page slot the pointer is not the no-entry cursor and the drive's tooltip shows; a click on the
- * sample's page slot opens its pop-up again; and each widget of the Edit tab that took the pointer
- * before the first pop-up opened (its cursor was not the no-entry cursor) still takes it.
+ * the outline arrives. The frame of the click is checked in the outline's time: a frame that came
+ * too late opens the pop-up again, at most five times. After a pop-up closes by a click outside
+ * its frame, and after one closes by a tab change with the keyboard, the page's controls work
+ * again (F1.4c P17): a click on another species row selects it (the card shows its diet with the
+ * pointer away); the drive's tooltip shows over its page slot; a click on the sample's page slot
+ * opens its pop-up again; every widget of the two tabs that was active before the first pop-up
+ * opened is active again; and on the Edit tab, which the click on its tab shows, a click on the
+ * other view label moves the trapezoid under that label.
  * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
  * the faint icons and the "Insert a drive" chip.
  * {@code f14_p02_full_entry} shows a sample whose entry is full already, during a synthesis: the
@@ -145,7 +146,6 @@ import org.lwjgl.glfw.GLFW;
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
-    private static final Field PENDING_CURSOR = pendingCursorField();
     private static final Identifier TAB_HOVER = Constants.modLoc("sequencer/tab_hover");
     private static final Identifier GLOW_SLOT = Constants.modLoc("sequencer/glow_slot");
     private static final Identifier POPUP_OUTLINE = Constants.modLoc("sequencer/popup_outline");
@@ -157,6 +157,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             Math.round(Easing.POPUP_OUTLINE_IN_SECONDS * TimeUnit.SECONDS.toNanos(1));
     /** One outline duration plus another for slow frames. The screen uses real time. */
     private static final long POPUP_TIMEOUT_NANOS = 2 * POPUP_OUTLINE_NANOS;
+    /** The openings of a pop-up tried before the test gives up on a frame in the outline's time. */
+    private static final int OPENING_TRIES = 5;
+    /** The diets on the cards of the rig's first two species rows, Chicken and Cow. */
+    private static final List<String> ROW_CARDS =
+            List.of("Modern \u00b7 Omnivore", "Modern \u00b7 Herbivore");
     private static final Identifier MESSAGE_ACCENT = Constants.modLoc("sequencer/message_accent");
     /** The clip of a fully shown event message: its 14 px body and 5 px below it. */
     private static final int MESSAGE_CLIP_HEIGHT = 19;
@@ -1039,19 +1044,14 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      */
     private static void checkSlotPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
-        Set<String> editControls = editControls(fixture);
+        ActiveControls controls = activeControls(fixture);
         GuiPoint sampleSlot = atPanel(fixture, 35, 161);
-        long startNanos = clickSlotWithoutSync(fixture, sampleSlot);
-        context.runOnClient(client -> {
-            var screen = screen(client);
-            var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
-            require(screen.getMenu().dnaInputSlot.isActive(), "The sample slot is still off");
-            if (checkOpeningFrame(client, state, startNanos)) {
-                require(GuiProbe.text(state).stream()
+        openInOutlineTime(fixture, sampleSlot, "The click on the sample slot",
+                (client, state) -> require(screen(client).getMenu().dnaInputSlot.isActive(),
+                        "The sample slot is still off"),
+                (client, state) -> require(GuiProbe.text(state).stream()
                                 .noneMatch(line -> line.value().equals("Insert Genetic Material")),
-                        "The sample title appeared before the outline arrived");
-            }
-        });
+                        "The sample title appeared before the outline arrived"));
         fixture.capture("f14_t16_popup_outline");
         fixture.sync();
         waitForPopup(context, "The click on the sample slot");
@@ -1085,44 +1085,46 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
                         && !shows(client, screen, POPUP_OUTLINE));
-        requireControlsWork(fixture, editControls, "A click outside the frame");
+        requireControlsWork(fixture, controls, "A click outside the frame");
         checkDrivePopup(fixture);
-        checkSynthesisPopup(fixture, editControls);
+        checkSynthesisPopup(fixture, controls);
     }
 
     /**
-     * Returns the widgets of the Edit tab that take the pointer now: the cursor over their middle
-     * is not the no-entry cursor. Visits the Edit tab and comes back to the Sequence tab.
+     * Returns the widgets of the Sequence and Edit tabs that are active now. Visits the Edit tab,
+     * requires that the click on its tab shows it with some active widgets, and comes back to the
+     * Sequence tab.
      */
-    private static Set<String> editControls(Fixture fixture) {
-        click(fixture, atPanel(fixture, 210, 10));
-        fixture.context.waitTicks(SETTLE_TICKS);
-        Set<String> controls = fixture.context.computeOnClient(client -> {
-            var screen = screen(client);
-            Set<String> found = new HashSet<>();
-            for (var child : screen.children()) {
-                if (child instanceof AbstractWidget widget && widget.visible) {
-                    GuiPoint middle = center(widget);
-                    if (cursorAt(client, screen, middle) != CursorTypes.NOT_ALLOWED) {
-                        found.add(describe(widget));
-                    }
-                }
-            }
-            return Set.copyOf(found);
-        });
-        click(fixture, atPanel(fixture, 131, 10));
-        fixture.context.waitTicks(SETTLE_TICKS);
-        return controls;
-    }
-
-    /**
-     * After a pop-up closed: on the Sequence tab the drive's page slot shows its tooltip and no
-     * no-entry cursor, the sample's page slot opens its pop-up on a click, and every Edit tab
-     * control of {@code before} still takes the pointer. Leaves the Sequence tab shown.
-     */
-    private static void requireControlsWork(Fixture fixture, Set<String> before, String after) {
+    private static ActiveControls activeControls(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
-        context.runOnClient(client -> requirePopupClosed(client, after));
+        context.runOnClient(client -> requireSequenceTab(client, "Before the first pop-up"));
+        Set<String> sequence = context.computeOnClient(client -> activeWidgets(screen(client)));
+        click(fixture, atPanel(fixture, 210, 10));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> requireEditTab(client, "Before the first pop-up"));
+        Set<String> edit = context.computeOnClient(client -> activeWidgets(screen(client)));
+        require(!edit.isEmpty(), "The Edit tab has no active widget before the first pop-up");
+        click(fixture, atPanel(fixture, 131, 10));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> requireSequenceTab(client, "Back from the Edit tab"));
+        return new ActiveControls(sequence, edit);
+    }
+
+    /**
+     * After a pop-up closed: on the Sequence tab a click on another species row selects it, the
+     * drive's page slot shows its tooltip, the sample's page slot opens its pop-up on a click, and
+     * every widget that was active before is active again; on the Edit tab the same, and a click on
+     * the other view label moves the trapezoid under it. Leaves the Sequence tab shown.
+     */
+    private static void requireControlsWork(Fixture fixture, ActiveControls before,
+            String after) {
+        ClientGameTestContext context = fixture.context;
+        context.runOnClient(client -> {
+            requirePopupClosed(client, after);
+            requireSequenceTab(client, after);
+            requireActive(screen(client), before.sequence(), after + ", the Sequence tab");
+        });
+        requireRowClickSelects(fixture, after);
         GuiPoint drive = context.computeOnClient(client ->
                 slotCentre(screen(client), screen(client).getMenu().storageDisplaySlot));
         fixture.pointAtGui(drive.x(), drive.y());
@@ -1131,8 +1133,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             var screen = screen(client);
             ItemStack stack = screen.getMenu().storageDisplaySlot.getItem();
             require(!stack.isEmpty(), after + ": the drive's page slot shows no drive");
-            require(cursorAt(client, screen, drive) != CursorTypes.NOT_ALLOWED,
-                    after + ": the pointer over the drive's slot is the no-entry cursor");
             String name = stack.getHoverName().getString();
             require(GuiProbe.text(GuiProbe.screen(client, screen, drive.x(), drive.y())).stream()
                             .anyMatch(line -> line.value().equals(name)),
@@ -1148,37 +1148,131 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, atPanel(fixture, 210, 10));
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> {
-            var screen = screen(client);
-            Set<String> blocked = new HashSet<>(before);
-            for (var child : screen.children()) {
-                if (child instanceof AbstractWidget widget && widget.visible
-                        && cursorAt(client, screen, center(widget)) != CursorTypes.NOT_ALLOWED) {
-                    blocked.remove(describe(widget));
-                }
-            }
-            require(blocked.isEmpty(), after + ": these Edit tab controls show the no-entry"
-                    + " cursor or are gone: " + blocked);
+            requireEditTab(client, after);
+            requireActive(screen(client), before.edit(), after + ", the Edit tab");
         });
+        requireViewLabelWorks(fixture, after);
         click(fixture, atPanel(fixture, 131, 10));
         context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> requireSequenceTab(client, after + ", back"));
     }
 
-    /** Returns the cursor that the screen asks for with the pointer at a place. */
-    private static CursorType cursorAt(Minecraft client, SequencerScreen screen, GuiPoint point) {
-        GuiGraphicsExtractor graphics =
-                new GuiGraphicsExtractor(client, new GuiRenderState(), point.x(), point.y());
-        screen.extractRenderStateWithTooltipAndSubtitles(graphics, point.x(), point.y(), 0F);
-        try {
-            CursorType cursor = (CursorType) PENDING_CURSOR.get(graphics);
-            return cursor == null ? CursorType.DEFAULT : cursor;
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Cannot read the requested cursor", exception);
+    /** Returns a name for each visible and active widget of the screen. */
+    private static Set<String> activeWidgets(SequencerScreen screen) {
+        Set<String> found = new HashSet<>();
+        for (var child : screen.children()) {
+            if (child instanceof AbstractWidget widget && widget.isActive()) {
+                found.add(describe(widget));
+            }
+        }
+        return Set.copyOf(found);
+    }
+
+    /** Requires that each widget of {@code before} shows and is active again. */
+    private static void requireActive(SequencerScreen screen, Set<String> before, String when) {
+        Set<String> off = new HashSet<>(before);
+        off.removeAll(activeWidgets(screen));
+        require(off.isEmpty(), when + ": these widgets are off or gone: " + off);
+    }
+
+    /** Requires the Sequence tab: its drive slot shows on the page. */
+    private static void requireSequenceTab(Minecraft client, String when) {
+        require(screen(client).getMenu().storageDisplaySlot.isActive()
+                        && !screen(client).getMenu().waterInputDisplaySlot.isActive(),
+                when + ": the Sequence tab is not shown");
+    }
+
+    /** Requires the Edit tab: its view switch with both labels and the trapezoid. */
+    private static void requireEditTab(Minecraft client, String when) {
+        require(showsText(client, "Basic") && showsText(client, "Advanced")
+                        && shows(client, VIEW_TRAPEZOID)
+                        && !screen(client).getMenu().storageDisplaySlot.isActive(),
+                when + ": the click on the Edit tab did not show it");
+    }
+
+    /**
+     * Of the first two species rows, Chicken and Cow, clicks the one whose card does not show,
+     * and requires that the card shows that row's diet with the pointer away: the row is selected.
+     */
+    private static void requireRowClickSelects(Fixture fixture, String after) {
+        ClientGameTestContext context = fixture.context;
+        fixture.pointAtGui(AWAY.x(), AWAY.y());
+        context.waitTick();
+        int shown = context.computeOnClient(WidgetSpritesClientGameTest::selectedCard);
+        require(shown >= 0, after + ": the card shows neither " + ROW_CARDS);
+        int other = 1 - shown;
+        click(fixture, row(fixture, other));
+        fixture.pointAtGui(AWAY.x(), AWAY.y());
+        context.waitTick();
+        context.runOnClient(client -> require(selectedCard(client) == other,
+                after + ": a click on the row with the card " + ROW_CARDS.get(other)
+                        + " did not select it"));
+    }
+
+    /** Returns the index in {@link #ROW_CARDS} of the card that shows, or -1. */
+    private static int selectedCard(Minecraft client) {
+        for (int index = 0; index < ROW_CARDS.size(); index++) {
+            if (showsText(client, ROW_CARDS.get(index))) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Clicks the view label that the trapezoid is not under and requires that the trapezoid moves
+     * under it, then clicks the first label again and requires that it comes back.
+     */
+    private static void requireViewLabelWorks(Fixture fixture, String after) {
+        ClientGameTestContext context = fixture.context;
+        String first = context.computeOnClient(client ->
+                trapezoidIsUnder(client, "Basic") ? "Basic" : "Advanced");
+        String second = first.equals("Basic") ? "Advanced" : "Basic";
+        for (String label : List.of(second, first)) {
+            click(fixture, context.computeOnClient(client -> textCentre(client, label)));
+            context.waitTicks(2 * SETTLE_TICKS);
+            context.runOnClient(client -> require(trapezoidIsUnder(client, label),
+                    after + ": a click on " + label + " did not move the trapezoid under it"));
         }
     }
 
     private static String describe(AbstractWidget widget) {
         return widget.getClass().getSimpleName() + " '" + widget.getMessage().getString()
                 + "' at " + widget.getX() + ", " + widget.getY();
+    }
+
+    /**
+     * Clicks a slot of the page and checks the frame of the click: {@code always} in any case,
+     * the dim, and {@code early} when the frame came before the outline arrived. A frame that came
+     * too late closes the pop-up with a click outside the frame and clicks the slot again, at most
+     * {@value #OPENING_TRIES} times; then the test fails.
+     */
+    private static void openInOutlineTime(Fixture fixture, GuiPoint slot, String action,
+            BiConsumer<Minecraft, GuiRenderState> always,
+            BiConsumer<Minecraft, GuiRenderState> early) {
+        ClientGameTestContext context = fixture.context;
+        for (int attempt = 1; attempt <= OPENING_TRIES; attempt++) {
+            long startNanos = clickSlotWithoutSync(fixture, slot);
+            boolean inTime = context.computeOnClient(client -> {
+                var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+                always.accept(client, state);
+                if (!checkOpeningFrame(client, state, startNanos)) {
+                    return false;
+                }
+                early.accept(client, state);
+                return true;
+            });
+            if (inTime) {
+                return;
+            }
+            fixture.sync();
+            waitForPopup(context, action + ", a late try");
+            click(fixture, AWAY);
+            context.runOnClient(client -> requirePopupClosed(client, action + ", a late try"));
+            context.waitFor(client -> !shows(client, screen(client), POPUP_OUTLINE));
+        }
+        throw new IllegalStateException(action + ": no frame of " + OPENING_TRIES
+                + " openings came before the outline arrived");
     }
 
     /** Returns a lower bound on the time of the frame the screen uses to open the pop-up. */
@@ -1224,18 +1318,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         GuiPoint driveSlot = context.computeOnClient(client ->
                 slotCentre(screen(client), screen(client).getMenu().storageDisplaySlot));
-        long startNanos = clickSlotWithoutSync(fixture, driveSlot);
-        context.runOnClient(client -> {
-            var screen = screen(client);
-            var menu = screen.getMenu();
-            var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
-            require(menu.storageSlot.isActive(), "The drive slot is still off");
-            if (checkOpeningFrame(client, state, startNanos)) {
-                require(itemModelsAt(state, screen, menu.storageSlot).isEmpty(),
-                        "An item appeared in the pop-up before the outline arrived");
-            }
-            requireDrive(client, state, screen, menu.storageDisplaySlot);
-        });
+        openInOutlineTime(fixture, driveSlot, "The click on the loaded drive slot",
+                (client, state) -> {
+                    var screen = screen(client);
+                    require(screen.getMenu().storageSlot.isActive(), "The drive slot is still off");
+                    requireDrive(client, state, screen, screen.getMenu().storageDisplaySlot);
+                },
+                (client, state) -> require(
+                        itemModelsAt(state, screen(client), screen(client).getMenu().storageSlot)
+                                .isEmpty(),
+                        "An item appeared in the pop-up before the outline arrived"));
         waitForPopup(context, "The click on the loaded drive slot");
         context.runOnClient(client -> {
             var screen = screen(client);
@@ -1280,7 +1372,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * it, a tab change with the keyboard closes it, and a resize, which switches this tab's open
      * slot off, closes it and leaves no dim.
      */
-    private static void checkSynthesisPopup(Fixture fixture, Set<String> editControls) {
+    private static void checkSynthesisPopup(Fixture fixture, ActiveControls controls) {
         ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 305, 10));
         GuiPoint waterSlot = context.computeOnClient(client ->
@@ -1306,7 +1398,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             require(menu.storageDisplaySlot.isActive() && !menu.waterInputSlot.isActive(),
                     "A tab change with the keyboard left the slots of the pop-up on");
         });
-        requireControlsWork(fixture, editControls, "A tab change with the keyboard");
+        requireControlsWork(fixture, controls, "A tab change with the keyboard");
 
         click(fixture, atPanel(fixture, 305, 10));
         click(fixture, waterSlot);
@@ -2428,18 +2520,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static Field pendingCursorField() {
-        try {
-            Field field = GuiGraphicsExtractor.class.getDeclaredField("pendingCursor");
-            field.setAccessible(true);
-            return field;
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Cannot read GuiGraphicsExtractor.pendingCursor",
-                    exception);
-        }
+    private record GuiPoint(int x, int y) {
     }
 
-    private record GuiPoint(int x, int y) {
+    /**
+     * The widgets that were active on each tab before the first pop-up opened.
+     *
+     * @param sequence the names of the Sequence tab's active widgets
+     * @param edit the names of the Edit tab's active widgets
+     */
+    private record ActiveControls(Set<String> sequence, Set<String> edit) {
     }
 
     private record WindowSize(int width, int height, int scale) {

@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
-import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -22,7 +20,6 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -49,18 +46,18 @@ import net.minecraft.world.phys.Vec3;
  * <p>F1.4c P10 (Task 13), in a second world: a survival player opens a placed Sequencer with a
  * right-click and moves each stack through the slot pop-ups with the mouse. The code reads the
  * floating panel's lines as the renderer submits them, with the screen closed and the player four
- * blocks in front of the machine:
+ * blocks in front of the machine. In each case the panel's issue lines and the server's issue mask
+ * (no bit, or only {@code NO_INPUT}) stay as they are for 20 ticks:
  *
  * <ul>
- *   <li>A Hard Drive in, no sample, idle: no issue line. {@code f14c_p10_sequencer_drive_idle}: the
- *       panel above the Sequencer with no red issue line.
- *   <li>The drive taken out, a sample in: the panel says "No input". {@code
- *       f14c_p10_sequencer_sample_no_drive}: the panel with the red line "No input".
+ *   <li>A blank Hard Drive in, no sample, idle: no issue line. {@code
+ *       f14c_p10_sequencer_drive_idle}: the panel above the Sequencer with no red issue line.
+ *   <li>The drive taken out, a cow's filled syringe in as the sample: the panel says "No input".
+ *       {@code f14c_p10_sequencer_sample_no_drive}: the panel with the red line "No input".
  *   <li>The sample taken out, the drive back in, the synthesis inputs (water, bone meal, sugar,
  *       leaves, an empty tube) put in and Begin clicked: synthesis runs on the server and the panel
  *       has no issue line. {@code f14c_p10_sequencer_synthesis}: the panel of the running synthesis
- *       with no red issue line. The genome that synthesis makes is set on the server, as the Edit
- *       tab leaves it: the Edit tab is not this line's feature.
+ *       with no red issue line. Begin needs no genome, so the test sets none.
  * </ul>
  */
 public final class SequencerFaultChipClientGameTest implements FabricClientGameTest {
@@ -127,8 +124,8 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         input.gameMode(GameType.SURVIVAL);
         input.give(
                 Map.of(
-                        DRIVE_INDEX, rexDrive(),
-                        SAMPLE_INDEX, cowSample(),
+                        DRIVE_INDEX, new ItemStack(ItemInit.HARD_DRIVE.get()),
+                        SAMPLE_INDEX, cowSyringe(),
                         WATER_INDEX, new ItemStack(Items.WATER_BUCKET),
                         BONE_INDEX, new ItemStack(Items.BONE_MEAL, INGREDIENTS),
                         SUGAR_INDEX, new ItemStack(Items.SUGAR, INGREDIENTS),
@@ -165,19 +162,14 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     }
 
     /**
-     * Takes the sample out, puts the drive back, puts the synthesis inputs in through their
-     * pop-ups, sets the genome on the server and clicks Begin. Closes the screen once synthesis
-     * runs.
+     * Takes the sample out, puts the drive back, puts the synthesis inputs in through their pop-ups
+     * and clicks Begin. Closes the screen once synthesis runs.
      */
     private static void runSynthesis(
             TestSingleplayerContext world, PlayerInput input, SequencerPlayer player) {
         player.open(MASTER, STAND);
         player.remove(menu -> menu.dnaInputDisplaySlot, menu -> menu.dnaInputSlot, SAMPLE_INDEX);
         player.insert(menu -> menu.storageDisplaySlot, DRIVE_INDEX);
-        world.getServer()
-                .runOnServer(server ->
-                        ((SequencerBlockEntity) server.overworld().getBlockEntity(MASTER))
-                                .setDinoData(rexGenome()));
         player.tab(SequencerPlayer.SYNTHESIS_TAB_X);
         player.insert(menu -> menu.waterInputDisplaySlot, WATER_INDEX);
         player.insert(menu -> menu.boneMatterInputDisplaySlot, BONE_INDEX);
@@ -194,7 +186,11 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         input.closeScreen();
     }
 
-    /** Waits until the panel shows exactly these issue lines and saves the picture. */
+    /**
+     * Waits until the panel shows exactly these issue lines, requires that they and the server's
+     * issue mask (the bits of these issues and no other) stay so for about a second, and saves the
+     * picture.
+     */
     private static void requirePanelIssues(PlayerInput input, List<String> issues, String picture) {
         input.stand(STAND, new Vec3(MASTER.getX() + 0.5, MASTER.getY() + 3.0, MASTER.getZ() + 1.0));
         input.world.getConnection().waitForChunksRender();
@@ -212,35 +208,25 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
                 require(
                         !PanelProbe.of(client, MASTER).frame.isEmpty(),
                         picture + ": no status panel was drawn"));
+        int mask = 0;
+        for (MachineIssue issue : MachineIssue.values()) {
+            if (issues.contains(Component.translatable(issue.translationKey()).getString())) {
+                mask |= 1 << issue.bit();
+            }
+        }
+        PanelProbe.requireIssuesHold(input, MASTER, issues, mask, picture);
         ClientGameTestScreenshots.capture(input.context, picture);
     }
 
-    /** A Hard Drive with a full Tyrannosaurus sample, enough for a synthesis of one. */
-    private static ItemStack rexDrive() {
-        DNAData rex = new DNAData();
-        rex.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
-        rex.setDnaPercentage(1.0);
-        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
-        DriveData.EMPTY.withSample(rex).saveTo(drive);
-        return drive;
-    }
-
-    private static DinoData rexGenome() {
-        var rex = EntityInit.TYRANNOSAURUS_REX.get();
-        DinoData genome = new DinoData();
-        genome.setBaseDino(rex);
-        genome.addEntity(new DinoData.EntityInfo(rex, null), 100);
-        return genome;
-    }
-
-    private static ItemStack cowSample() {
+    /** A syringe filled from a cow, as a player's draw gives it. */
+    private static ItemStack cowSyringe() {
         DNAData cow = new DNAData();
+        cow.setSource(DnaSource.SYRINGE);
         cow.setEntityType(EntityTypes.COW);
         cow.setDnaPercentage(0.5);
-        cow.setSource(DnaSource.SYRINGE);
-        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        cow.saveTo(tube);
-        return tube;
+        ItemStack syringe = new ItemStack(ItemInit.SYRINGE.get());
+        cow.saveTo(syringe);
+        return syringe;
     }
 
     private static void blockLeftover(Fixture fixture) {

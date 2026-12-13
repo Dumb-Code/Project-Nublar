@@ -21,6 +21,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /**
  * Pixel reads of saved pictures, and the items that a block entity's renderer submits in one frame.
@@ -46,26 +50,32 @@ final class Pictures {
     }
 
     /**
-     * Returns the pixels of the middle part of {@code after} (a {@code share} of each side) that
-     * differ from {@code before}, as {@code 0xRRGGBB} values.
+     * Returns the pixels of {@code after} that differ from {@code before}, with their places, in
+     * the whole picture.
      */
-    static List<Integer> changed(BufferedImage before, BufferedImage after, double share) {
+    static List<Pixel> changedPixels(BufferedImage before, BufferedImage after) {
         require(
                 before.getWidth() == after.getWidth() && before.getHeight() == after.getHeight(),
                 "The pictures have different sizes");
-        int marginX = (int) (before.getWidth() * (1 - share) / 2);
-        int marginY = (int) (before.getHeight() * (1 - share) / 2);
-        List<Integer> changed = new ArrayList<>();
-        for (int y = marginY; y < before.getHeight() - marginY; y++) {
-            for (int x = marginX; x < before.getWidth() - marginX; x++) {
+        List<Pixel> changed = new ArrayList<>();
+        for (int y = 0; y < before.getHeight(); y++) {
+            for (int x = 0; x < before.getWidth(); x++) {
                 int a = before.getRGB(x, y) & 0xFF_FF_FF;
                 int b = after.getRGB(x, y) & 0xFF_FF_FF;
                 if (differs(a, b, CHANGE)) {
-                    changed.add(b);
+                    changed.add(new Pixel(x, y, b));
                 }
             }
         }
         return changed;
+    }
+
+    /** Returns the middle part of a picture, a {@code share} of each side. */
+    static PixelBox middle(BufferedImage image, double share) {
+        int marginX = (int) (image.getWidth() * (1 - share) / 2);
+        int marginY = (int) (image.getHeight() * (1 - share) / 2);
+        return new PixelBox(
+                marginX, marginY, image.getWidth() - marginX, image.getHeight() - marginY);
     }
 
     /** Returns true when a channel of the two colours differs by more than {@code slack}. */
@@ -83,7 +93,15 @@ final class Pictures {
      * only.
      */
     static Set<Integer> spriteColours(Minecraft client, Identifier sprite) {
-        Identifier file = sprite.withPath(path -> "textures/" + path + ".png");
+        return textureColours(client, sprite.withPath(path -> "textures/" + path + ".png"));
+    }
+
+    /**
+     * Returns the opaque colours of a texture file, as {@code 0xRRGGBB}. Client thread only.
+     *
+     * @param file the full path of the texture, such as {@code ns:textures/x.png}
+     */
+    static Set<Integer> textureColours(Minecraft client, Identifier file) {
         Set<Integer> colours = new HashSet<>();
         try (InputStream stream = client.getResourceManager().getResourceOrThrow(file).open()) {
             BufferedImage image = ImageIO.read(stream);
@@ -130,6 +148,52 @@ final class Pictures {
      * Client thread only.
      */
     static Set<Identifier> submittedItemSprites(Minecraft client, BlockPos pos) {
+        return ItemQuads.sprites(submittedItems(client, pos).quads);
+    }
+
+    /**
+     * Returns the box that the faces of the items which the block entity's renderer submits in this
+     * frame cover in a picture of the game camera's view, {@code width} by {@code height} pixels.
+     * Client thread only.
+     *
+     * @throws IllegalStateException if the renderer submits no item or a face lies behind the
+     *     camera
+     */
+    static PixelBox submittedItemBox(Minecraft client, BlockPos pos, int width, int height) {
+        ItemCollector items = submittedItems(client, pos);
+        require(!items.corners.isEmpty(), "The renderer at " + pos + " submits no item");
+        var camera = client.gameRenderer.mainCamera();
+        Matrix4f viewProjection = camera.getViewRotationProjectionMatrix(new Matrix4f());
+        Vec3 eye = camera.position();
+        double left = Double.MAX_VALUE;
+        double top = Double.MAX_VALUE;
+        double right = -Double.MAX_VALUE;
+        double bottom = -Double.MAX_VALUE;
+        for (Vector3f corner : items.corners) {
+            // The renderer's poses start at the block; the camera matrix works from the eye.
+            Vector4f clip =
+                    new Vector4f(
+                                    (float) (pos.getX() + corner.x() - eye.x),
+                                    (float) (pos.getY() + corner.y() - eye.y),
+                                    (float) (pos.getZ() + corner.z() - eye.z),
+                                    1F)
+                            .mul(viewProjection);
+            require(clip.w > 0F, "An item face at " + pos + " lies behind the camera");
+            double x = (clip.x / clip.w + 1) / 2 * width;
+            double y = (1 - clip.y / clip.w) / 2 * height;
+            left = Math.min(left, x);
+            top = Math.min(top, y);
+            right = Math.max(right, x);
+            bottom = Math.max(bottom, y);
+        }
+        return new PixelBox(
+                (int) Math.floor(left),
+                (int) Math.floor(top),
+                (int) Math.ceil(right),
+                (int) Math.ceil(bottom));
+    }
+
+    private static ItemCollector submittedItems(Minecraft client, BlockPos pos) {
         BlockEntity entity = client.level.getBlockEntity(pos);
         require(entity != null, "No block entity at " + pos);
         var dispatcher = client.getBlockEntityRenderDispatcher();
@@ -144,12 +208,52 @@ final class Pictures {
             var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
             dispatcher.submit(state, new PoseStack(), items, camera);
         }
-        return ItemQuads.sprites(items.quads);
+        return items;
     }
 
-    /** Keeps the faces of every submitted item. */
+    /**
+     * A changed pixel of a picture.
+     *
+     * @param x the column
+     * @param y the row
+     * @param rgb the new colour as {@code 0xRRGGBB}
+     */
+    record Pixel(int x, int y, int rgb) {}
+
+    /**
+     * A box of picture pixels: {@code left} and {@code top} inside, {@code right} and {@code
+     * bottom} just outside.
+     *
+     * @param left the first column
+     * @param top the first row
+     * @param right the column after the last
+     * @param bottom the row after the last
+     */
+    record PixelBox(int left, int top, int right, int bottom) {
+        /** Returns true when the pixel lies in the box. */
+        boolean contains(Pixel pixel) {
+            return pixel.x() >= this.left
+                    && pixel.x() < this.right
+                    && pixel.y() >= this.top
+                    && pixel.y() < this.bottom;
+        }
+
+        /** Returns the count of pixels in the box. */
+        int area() {
+            return Math.max(0, this.right - this.left) * Math.max(0, this.bottom - this.top);
+        }
+
+        /** Returns the box grown by {@code side} pixels left and right, {@code end} up and down. */
+        PixelBox grow(int side, int end) {
+            return new PixelBox(
+                    this.left - side, this.top - end, this.right + side, this.bottom + end);
+        }
+    }
+
+    /** Keeps the faces of every submitted item and their corners in the block's space. */
     private static final class ItemCollector extends SubmitNodeStorage {
         private final List<BakedQuad> quads = new ArrayList<>();
+        private final List<Vector3f> corners = new ArrayList<>();
 
         @Override
         public void submitItem(
@@ -162,6 +266,13 @@ final class Pictures {
                 List<BakedQuad> submitted,
                 ItemStackRenderState.FoilType foil) {
             this.quads.addAll(submitted);
+            Matrix4f matrix = pose.last().pose();
+            for (BakedQuad quad : submitted) {
+                for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+                    this.corners.add(
+                            matrix.transformPosition(quad.position(vertex), new Vector3f()));
+                }
+            }
         }
     }
 }

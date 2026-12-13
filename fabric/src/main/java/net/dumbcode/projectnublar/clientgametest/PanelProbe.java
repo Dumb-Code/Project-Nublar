@@ -30,6 +30,9 @@ final class PanelProbe extends SubmitNodeStorage {
     private static final RenderType FRAME = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
     private static final RenderType FILL = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
 
+    /** The ticks for which an issue line must stay as it is: about one second. */
+    private static final int ISSUE_HOLD_TICKS = 20;
+
     /** The panel's text lines, in submit order. */
     final List<String> lines = new ArrayList<>();
 
@@ -75,6 +78,45 @@ final class PanelProbe extends SubmitNodeStorage {
             }
         }
         return List.copyOf(found);
+    }
+
+    /**
+     * Requires, on each of {@value #ISSUE_HOLD_TICKS} ticks, that the floating panel of the machine
+     * at the master shows exactly these issue lines and that the server's issue mask is {@code
+     * mask}: a line that comes and goes fails. GameTest thread only.
+     *
+     * @param input the player whose client and server are read
+     * @param master the machine's master cell
+     * @param issues the issue lines that the panel shows, in {@link MachineIssue} order
+     * @param mask the server's issue mask, one bit per issue
+     * @param picture the name of the case, for the failure message
+     */
+    static void requireIssuesHold(
+            PlayerInput input, BlockPos master, List<String> issues, int mask, String picture) {
+        for (int tick = 0; tick < ISSUE_HOLD_TICKS; tick++) {
+            int server =
+                    input.world
+                            .getServer()
+                            .computeOnServer(game ->
+                                    ((MachineBlockEntity) game.overworld().getBlockEntity(master))
+                                            .issueMask());
+            require(
+                    server == mask,
+                    picture + ": the server's issue mask is " + server + ", not " + mask);
+            List<String> lines = input.context.computeOnClient(client -> of(client, master).lines);
+            List<String> shown =
+                    input.context.computeOnClient(client -> of(client, master).issueLines());
+            require(
+                    shown.equals(issues),
+                    picture
+                            + ": at tick "
+                            + tick
+                            + " the panel reads "
+                            + lines
+                            + ", not "
+                            + issues);
+            input.context.waitTick();
+        }
     }
 
     /** Returns the frame's alpha, 0 to 255; 0 when no frame is drawn. */

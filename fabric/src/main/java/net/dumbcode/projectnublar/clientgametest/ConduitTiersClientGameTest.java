@@ -38,19 +38,25 @@ import org.lwjgl.glfw.GLFW;
  * <ul>
  *   <li>The craft: 8 Power Conduits around 1 gold ingot, placed one by one with the mouse, give 8
  *       Gold Power Conduits, which the player takes from the result slot; the grid is empty after.
- *   <li>Processor 1 alone at work: the generator's hover box says "Line loss 5 %" and "Load: L /
- *       200 FE/t". The test works L out from its own layout: the loss of the line is the count of
- *       conduits times {@code power.conduit_loss.copper}; the price of Processor 1's rated draw
- *       {@code d} is {@code d x 10000 / (10000 - loss)} in hundredths of an FE, rounded up; L is
- *       the price in whole FE, rounded up.
+ *   <li>Processor 1 alone at work: the generator's hover box says "Line loss 5 %" (the test
+ *       requires 5 %, the plan's value) and "Load: L / 200 FE/t". The test works L out from its own
+ *       layout: the loss of the line is the count of conduits times {@code
+ *       power.conduit_loss.copper}; the price of Processor 1's rated draw {@code d} is {@code d x
+ *       10000 / (10000 - loss)} in hundredths of an FE, rounded up; L is the price in whole FE,
+ *       rounded up.
  *   <li>Processor 2 at work too: the load rises by exactly Processor 2's rated draw (it pays no
  *       loss).
  *   <li>The swap: the test gives the player {@value #LINE} Gold Power Conduits; a right-click on
  *       each conduit of the line with one in the hand replaces it in place. After the line, {@value
  *       #LINE} Power Conduits are back in the inventory and no Gold Power Conduit is left; every
- *       block of the line is a Gold Power Conduit; both Processors still have power.
+ *       block of the line is a Gold Power Conduit; both Processors still have power, and the hover
+ *       box shows both loads at the gold line's loss.
+ *   <li>After {@value #MIXED_SWAPS} swaps, the gold half joins the copper half: both Processors
+ *       still work and the hover box shows both loads at the loss of {@value #MIXED_SWAPS} Gold
+ *       Power Conduits plus {@value #MIXED_SWAPS} Power Conduits.
  *   <li>Processor 2's fossil taken out through its screen, Processor 1 alone at work on the gold
- *       line: the hover box says "Line loss 2 %" and the load is the gold line's price.
+ *       line: the hover box says "Line loss 2 %" (the test requires 2 %) and the load is the gold
+ *       line's price.
  * </ul>
  *
  * <p>Pictures:
@@ -85,6 +91,14 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
     private static final long HUNDREDTHS = 100L;
     private static final long WHOLE = 10_000L;
 
+    /** The plan row's losses of a whole line: 20 Power Conduits, then 20 Gold Power Conduits. */
+    private static final int COPPER_LINE_PERCENT = 5;
+
+    private static final int GOLD_LINE_PERCENT = 2;
+
+    /** The swaps after which the line is half gold (next to the generator), half copper. */
+    private static final int MIXED_SWAPS = 10;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -111,6 +125,7 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
             long copperLoss = (long) LINE * NublarConfig.copperConduitLoss();
             long farPrice = price(farDraw, copperLoss);
             int percent = lossPercent(farPrice, farDraw);
+            require(percent == COPPER_LINE_PERCENT, "20 Power Conduits lose " + percent + " %");
             requireHover(input, load(farPrice), percent);
             ClientGameTestScreenshots.capture(context, "f14c_p16_line_loss");
 
@@ -122,21 +137,41 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                     "The test's own sums disagree: " + bothPrice + " and " + farPrice);
             requireHover(input, load(bothPrice), lossPercent(bothPrice, farDraw + nearDraw));
 
-            swapLine(input);
-            requirePowered(input, FAR);
-            requirePowered(input, NEAR);
-
-            processors.takeFossil(NEAR, EMPTY_HOTBAR);
-            input.closeScreen();
-            input.world
-                    .getServer()
-                    .waitFor(
-                            server -> !ProcessorScene.machine(server.overworld(), NEAR).isActive(),
-                            40);
-            long goldLoss = (long) LINE * NublarConfig.goldConduitLoss();
-            long goldPrice = price(farDraw, goldLoss);
-            requireHover(input, load(goldPrice), lossPercent(goldPrice, farDraw));
+            swapLine(input, farDraw, nearDraw);
+            goldLineAlone(input, processors, farDraw);
         }
+    }
+
+    /**
+     * Gives the player the Gold Power Conduits and swaps the line in two halves: after the first
+     * half the mixed line carries both loads, after the second the gold line does.
+     */
+    private static void swapLine(PlayerInput input, int farDraw, int nearDraw) {
+        input.give(Map.of(0, new ItemStack(BlockInit.GOLD_POWER_CONDUIT.get(), LINE)));
+        input.select(0);
+        swapConduits(input, 0, MIXED_SWAPS);
+        requireMixedLine(input, farDraw, nearDraw);
+        swapConduits(input, MIXED_SWAPS, LINE);
+        requireAllSwapped(input);
+        requirePowered(input, FAR);
+        requirePowered(input, NEAR);
+        long goldLoss = (long) LINE * NublarConfig.goldConduitLoss();
+        long goldBothPrice = price(farDraw, goldLoss) + nearDraw * HUNDREDTHS;
+        requireHover(input, load(goldBothPrice), lossPercent(goldBothPrice, farDraw + nearDraw));
+    }
+
+    /** Takes Processor 2's fossil out; Processor 1 alone on the gold line loses 2 %. */
+    private static void goldLineAlone(PlayerInput input, ProcessorPlayer processors, int farDraw) {
+        processors.takeFossil(NEAR, EMPTY_HOTBAR);
+        input.closeScreen();
+        input.world
+                .getServer()
+                .waitFor(
+                        server -> !ProcessorScene.machine(server.overworld(), NEAR).isActive(), 40);
+        long goldPrice = price(farDraw, (long) LINE * NublarConfig.goldConduitLoss());
+        int goldPercent = lossPercent(goldPrice, farDraw);
+        require(goldPercent == GOLD_LINE_PERCENT, "20 Gold Conduits lose " + goldPercent + " %");
+        requireHover(input, load(goldPrice), goldPercent);
     }
 
     /** Crafts 8 Gold Power Conduits at the table with the mouse and keeps them. */
@@ -243,13 +278,12 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
         });
     }
 
-    /** Swaps each Power Conduit of the line for a Gold Power Conduit with a right-click. */
-    private static void swapLine(PlayerInput input) {
-        Item copper = BlockInit.POWER_CONDUIT.get().asItem();
-        Item gold = BlockInit.GOLD_POWER_CONDUIT.get().asItem();
-        input.give(Map.of(0, new ItemStack(gold, LINE)));
-        input.select(0);
-        for (int index = 0; index < LINE; index++) {
+    /**
+     * Swaps the Power Conduits of the line from index {@code from} up to {@code to} (not included)
+     * for the held Gold Power Conduits with right-clicks.
+     */
+    private static void swapConduits(PlayerInput input, int from, int to) {
+        for (int index = from; index < to; index++) {
             BlockPos conduit = FIRST_CONDUIT.east(index);
             Vec3 feet = Vec3.atBottomCenterOf(conduit).add(0, 0, -2);
             input.useAt(feet, Vec3.atCenterOf(conduit), hit -> hit.getBlockPos().equals(conduit));
@@ -269,6 +303,34 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                 ClientGameTestScreenshots.capture(input.context, "f14c_p16_conduits");
             }
         }
+    }
+
+    /**
+     * Requires that the half-swapped line still carries both loads: the far Processor works and the
+     * generator's load and loss are those of 10 Gold Power Conduits and 10 Power Conduits. A gold
+     * block that did not join the copper network would cut the far Processor off the line.
+     */
+    private static void requireMixedLine(PlayerInput input, int farDraw, int nearDraw) {
+        input.world
+                .getServer()
+                .runOnServer(server -> {
+                    for (BlockPos master : List.of(FAR, NEAR)) {
+                        require(
+                                ProcessorScene.machine(server.overworld(), master).isActive(),
+                                "The Processor at " + master + " stopped during the swaps");
+                    }
+                });
+        long mixedLoss =
+                (long) MIXED_SWAPS * NublarConfig.goldConduitLoss()
+                        + (long) (LINE - MIXED_SWAPS) * NublarConfig.copperConduitLoss();
+        long mixedPrice = price(farDraw, mixedLoss) + nearDraw * HUNDREDTHS;
+        requireHover(input, load(mixedPrice), lossPercent(mixedPrice, farDraw + nearDraw));
+    }
+
+    /** Requires the copper back in the inventory, no gold left and every block of the line gold. */
+    private static void requireAllSwapped(PlayerInput input) {
+        Item copper = BlockInit.POWER_CONDUIT.get().asItem();
+        Item gold = BlockInit.GOLD_POWER_CONDUIT.get().asItem();
         int back = input.count(stack -> stack.is(copper));
         int goldLeft = input.count(stack -> stack.is(gold));
         require(
@@ -278,6 +340,18 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                         + " Power Conduits and "
                         + goldLeft
                         + " Gold Power Conduits");
+        input.world
+                .getServer()
+                .runOnServer(server -> {
+                    for (int index = 0; index < LINE; index++) {
+                        BlockPos conduit = FIRST_CONDUIT.east(index);
+                        require(
+                                server.overworld()
+                                        .getBlockState(conduit)
+                                        .is(BlockInit.GOLD_POWER_CONDUIT.get()),
+                                "The line holds no Gold Power Conduit at " + conduit);
+                    }
+                });
     }
 
     private static void requirePowered(PlayerInput input, BlockPos master) {

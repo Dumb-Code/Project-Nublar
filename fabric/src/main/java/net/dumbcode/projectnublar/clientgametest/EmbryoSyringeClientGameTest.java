@@ -218,12 +218,15 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
         require(filled.size() == before.size() + 1, "The draw from the cow gave no filled syringe");
         int filledSlot = filled.getFirst();
         syringes.awaitClientSlot(filledSlot, syringes.stack(filledSlot));
+        // embryoSlots reads the server; computeOnServer refuses the client thread.
+        List<Integer> embryos = embryoSlots(syringes);
+        require(embryos.size() == 2, "The set holds embryo syringes in " + embryos + ", not 2");
         syringes.context.runOnClient(client -> {
             var inventory = client.player.getInventory();
             SyringeScene.requireSprite(
                     client, inventory.getItem(SyringeScene.HAND_SLOT), "item/syringe");
             SyringeScene.requireSprite(client, inventory.getItem(filledSlot), "item/syringe_blood");
-            for (int slot : embryoSlots(syringes)) {
+            for (int slot : embryos) {
                 SyringeScene.requireSprite(client, inventory.getItem(slot), "item/syringe_embryo");
             }
         });
