@@ -880,9 +880,10 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Apply: sends the candidate with the colour try in the checked edit packet when the server's
-     * check passes it ({@link ColourRules#apply}). The try ends when the server's genome holds its
-     * colours; a refusal, here or by the server, shows its reason and keeps the try.
+     * Apply: sends the candidate with the colour try in the checked edit packet when no Apply waits
+     * and the server's check passes it ({@link ColourRules#apply}). The try ends when the server's
+     * genome holds its colours; a refusal, here or by the server, shows its reason and keeps the
+     * try.
      */
     void applyColours() {
         if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
@@ -913,18 +914,24 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Takes the server's refusal of an edit packet: a refusal of colours that Apply sent shows its
-     * reason, and the try stays ({@link ColourTry#refused}).
+     * Takes the server's refusal of a packet of this menu: while an Apply or a save waits, the
+     * refusal of its kind is its own (one of each at a time). It ends the wait and shows the
+     * reason; the try stays ({@link ColourTry#refused}). With nothing of the kind waiting it
+     * changes nothing.
      *
      * @param refusal the server's refusal
      */
     void acceptEditRefusal(EditRefusalPayload refusal) {
-        if (refusal.containerId() == this.menu.containerId
-                && this.colourTry.refused() == ColourTry.Answer.REFUSED) {
-            Component reason = ColourRules.refusal(refusal.verdict());
-            if (reason != null) {
-                showEvent(reason, SequencerSprites.MESSAGE_ACCENT);
-            }
+        if (refusal.containerId() != this.menu.containerId) {
+            return;
+        }
+        boolean waited =
+                refusal.request() == EditRefusalPayload.Request.PRESET
+                        ? this.colour.presetRefused()
+                        : this.colourTry.refused(serverGenome()) == ColourTry.Answer.REFUSED;
+        Component reason = ColourRules.refusal(refusal.verdict());
+        if (waited && reason != null) {
+            showEvent(reason, SequencerSprites.MESSAGE_ACCENT);
         }
     }
 

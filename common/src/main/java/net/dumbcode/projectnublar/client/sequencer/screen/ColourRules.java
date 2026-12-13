@@ -3,13 +3,11 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -22,7 +20,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,6 +37,9 @@ final class ColourRules {
 
     /** The hover text of a locked colour control: "No free edit slot". */
     static final Component NO_SLOT = Component.translatable(GeneGrid.KEY + "full");
+
+    /** Why Apply and Save preset are off: one of each waits for the server at a time. */
+    static final Component WAITING = Component.translatable(ColourControl.KEY + "waiting");
 
     private static final int BYTE = 255;
 
@@ -254,9 +254,10 @@ final class ColourRules {
     }
 
     /**
-     * Returns why Apply cannot send a try, or null when the server's check passes it.
+     * Returns why the check refuses Apply or Save preset, or null when it passes: each verdict but
+     * OK has its own text ({@link #refusalKey}); a full edit list shows the gene grid's text.
      *
-     * @param verdict the check's verdict for the candidate with the try
+     * @param verdict the check's verdict, the screen's or the server's
      */
     static @Nullable Component refusal(EditVerdict verdict) {
         if (verdict == EditVerdict.OK) {
@@ -265,27 +266,36 @@ final class ColourRules {
         if (verdict == EditVerdict.TOO_MANY_EDITS) {
             return NO_SLOT;
         }
-        if (verdict == EditVerdict.COLOUR_LOCKED) {
-            return Component.translatable(ColourControl.KEY + "refused.locked");
-        }
-        if (verdict == EditVerdict.COLOUR_LAYER_UNKNOWN) {
-            return Component.translatable(ColourControl.KEY + "refused.layer");
-        }
-        return Component.translatable(ColourControl.KEY + "refused");
+        return Component.translatable(refusalKey(verdict));
     }
 
     /**
-     * Apply: sends the candidate with the try in the checked edit packet when the screen's check
-     * passes it, and notes the sent colours ({@link ColourTry#sent}). The try stays until the
-     * server's genome holds them; a refusal of the server keeps it too ({@link ColourTry#refused}).
+     * Returns the text key of a refusal: {@code refused.colour_locked} for {@link
+     * EditVerdict#COLOUR_LOCKED}.
+     *
+     * @param verdict the check's verdict; not OK
+     */
+    static String refusalKey(EditVerdict verdict) {
+        return ColourControl.KEY + "refused." + verdict.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Apply, one at a time: sends the candidate with the try in the checked edit packet when no
+     * Apply waits and the screen's check passes it, and notes the sent colours, so Apply is off
+     * until the server answers ({@link ColourTry#sent}). The try stays until the server's genome
+     * holds them; a refusal of the server keeps it too ({@link ColourTry#refused}).
      *
      * @param candidate the page's candidate
      * @param colourTry the page's try; the control that holds the candidate for the send
      * @param tried the model of the candidate with the try
-     * @return why the screen's check refuses the try, or null when it was sent
+     * @return why the try was not sent: an Apply waits ({@link #WAITING}) or the screen's check
+     *     refuses it; null when it was sent
      */
     static @Nullable Component apply(
             EditCandidate candidate, ColourTry colourTry, EditModel tried) {
+        if (colourTry.isAwaited()) {
+            return WAITING;
+        }
         Component refusal = refusal(tried.verdict());
         if (refusal != null) {
             return refusal;
@@ -316,25 +326,6 @@ final class ColourRules {
         }
         List<Map<VariantLayer, LayerColour>> saved = shown.sources().drive().colourPresets(base);
         return index >= 0 && index < saved.size() ? saved.get(index) : null;
-    }
-
-    /**
-     * Returns the "Save preset" that waits for the drive: the drive, the species, the preset count
-     * and the colours that the packet sends; null with no base.
-     *
-     * @param shown the model of the candidate with the try
-     */
-    static @Nullable PendingSave pendingSave(EditModel shown) {
-        EntityType<?> base = shown.candidate().getBaseDino();
-        if (base == null) {
-            return null;
-        }
-        DriveData drive = shown.sources().drive();
-        return new PendingSave(
-                drive.id(),
-                base,
-                drive.colourPresets(base).size(),
-                shown.candidate().layerColours());
     }
 
     /**
@@ -379,40 +370,6 @@ final class ColourRules {
      * @param value the brightness
      */
     record Hsv(double hue, double saturation, double value) {}
-
-    /**
-     * A "Save preset" that waits for the server: it is done once the same drive holds one more
-     * preset of the species, the last one the sent colours.
-     *
-     * @param drive the id of the drive in the slot at the send
-     * @param species the base species
-     * @param countBefore the species' preset count at the send
-     * @param colours the sent colours
-     */
-    record PendingSave(
-            Optional<UUID> drive,
-            EntityType<?> species,
-            int countBefore,
-            Map<VariantLayer, LayerColour> colours) {
-        /** Copies the colours. */
-        PendingSave {
-            colours = Map.copyOf(colours);
-        }
-
-        /**
-         * Returns true when a drive shows the save done.
-         *
-         * @param now the drive in the slot now
-         * @param base the base species now, or null
-         */
-        boolean isDoneOn(DriveData now, @Nullable EntityType<?> base) {
-            if (base != this.species || !now.id().equals(this.drive)) {
-                return false;
-            }
-            List<Map<VariantLayer, LayerColour>> saved = now.colourPresets(base);
-            return saved.size() > this.countBefore && saved.getLast().equals(this.colours);
-        }
-    }
 
     /** The three percents of a layer under the wheel, in the order of the window. */
     enum Setting {

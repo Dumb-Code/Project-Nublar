@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.colour.EditRefusals;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
@@ -92,7 +93,8 @@ public class ProjectNublarFabric implements ModInitializer {
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
-        UpdateEditInfoPacket.setRefusalAnswer(EditRefusals::answer);
+        UpdateEditInfoPacket.setRefusalAnswer(EditRefusals::edit);
+        SaveColourPresetPacket.setRefusalAnswer(EditRefusals::preset);
         SensorTypesInit.init();
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.

@@ -529,8 +529,45 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "swap", "\u21C4");
         add(colour + "swap.narration", "Swap the layers of the donor swatches");
         add(colour + "locked", "The color gene is locked");
-        add(colour + "refused", "The edit check refuses these colors");
-        add(colour + "refused.locked", "Only donor swatch colors while the color gene is locked");
-        add(colour + "refused.layer", "A color is on a layer that this animal does not have");
+        add(colour + "waiting", "Waiting for the server");
+        // A reason for each refusal of the edit check but a full edit list (F1.5 Task 20).
+        add(colour + "refused.not_a_number", "A value is not a number");
+        add(colour + "refused.share_not_whole", "A share is not a whole percent");
+        add(colour + "refused.base_not_dinosaur", "The base animal is not a dinosaur");
+        add(colour + "refused.rolled_value", "The edit holds a value that only the hatch rolls");
+        add(colour + "refused.incubating", "The edit holds incubation progress");
+        add(colour + "refused.no_drive", "There is no drive in the slot");
+        add(colour + "refused.base_below_clone_threshold",
+                "The drive has too little DNA of the base animal");
+        add(colour + "refused.shares_not_one_hundred", "The shares do not add up to 100%");
+        add(colour + "refused.too_many_donors",
+                "There are more donors than the drive's donor slots");
+        add(colour + "refused.donor_above_max_share", "A donor has more than the largest share");
+        add(colour + "refused.donor_not_on_drive", "A donor is not on the drive");
+        add(colour + "refused.donor_without_gene_data", "A donor has no gene data");
+        add(colour + "refused.donor_listed_twice", "A donor is in the mix two times");
+        add(colour + "refused.gene_not_editable", "A value is for a gene that you cannot edit");
+        add(colour + "refused.edit_below_threshold", "The drive has too little DNA for an edit");
+        add(colour + "refused.no_jump_for_species", "This animal cannot jump");
+        add(colour + "refused.gene_not_isolated", "The drive has not isolated an edited gene");
+        add(colour + "refused.edit_out_of_range", "An edit is out of the drive's range");
+        add(colour + "refused.attack_defense_below_threshold",
+                "The drive has too little DNA for an attack or defense edit");
+        add(colour + "refused.too_many_special_genes",
+                "There are more special genes than open special slots");
+        add(colour + "refused.special_gene_twice", "A special gene is in the edit two times");
+        add(colour + "refused.look_closed", "A look choice is not open yet");
+        add(colour + "refused.phenotype_unknown_variant", "A variant is not one of this animal's");
+        add(colour + "refused.phenotype_named_variant", "Named variants are not available yet");
+        add(colour + "refused.phenotype_gender_random", "Layer picks need a gender, not Random");
+        add(colour + "refused.phenotype_not_hatched", "Layer picks need a hatch of each variant");
+        add(colour + "refused.phenotype_layer_invalid",
+                "A layer pick is not valid for this animal");
+        add(colour + "refused.gender_sure_below_threshold",
+                "The drive has too little DNA for a sure gender");
+        add(colour + "refused.colour_locked",
+                "Only donor swatch colors while the color gene is locked");
+        add(colour + "refused.colour_layer_unknown",
+                "A color is on a layer that this animal does not have");
     }
 }

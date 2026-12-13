@@ -38,7 +38,7 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
     public static final Type<UpdateEditInfoPacket> TYPE = new Type<>(Constants.modLoc(ID));
 
     /** What the server does after a refusal: nothing until the loader's set-up sets it. */
-    private static RefusalAnswer refusalAnswer = (player, containerId, verdict) -> {};
+    private static RefusalAnswer refusalAnswer = RefusalAnswer.NONE;
 
     /** The DinoData, then the position. */
     public static final StreamCodec<RegistryFriendlyByteBuf, UpdateEditInfoPacket> STREAM_CODEC = StreamCodec.composite(
@@ -48,9 +48,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
 
     /**
      * Sets what the server does after its check refused a packet: each loader's common set-up
-     * sets it to send the player the reason ({@code EditRefusals.answer}, F1.5 Task 20). A hook,
-     * so this package names neither the payload nor the platform service, which would close a
-     * package cycle. Set once at set-up, read on the server thread.
+     * sets it to send the player the reason ({@code EditRefusals.edit}, F1.5 Task 20). Set once
+     * at set-up, read on the server thread.
      *
      * @param answer tells the player who sent a refused packet why
      */
@@ -87,18 +86,5 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
             refusalAnswer.refused(sender, sender.containerMenu.containerId, verdict);
         }
-    }
-
-    /** What the server does after its check refused an edit packet. */
-    @FunctionalInterface
-    public interface RefusalAnswer {
-        /**
-         * Takes a refusal.
-         *
-         * @param player the player who sent the packet
-         * @param containerId the id of the player's open menu
-         * @param verdict why; never OK
-         */
-        void refused(ServerPlayer player, int containerId, EditVerdict verdict);
     }
 }

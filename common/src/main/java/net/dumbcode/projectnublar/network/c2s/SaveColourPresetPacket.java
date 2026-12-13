@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.network.c2s;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -42,6 +43,9 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
     /** The payload id, {@code projectnublar:save_colour_preset}. */
     public static final Type<SaveColourPresetPacket> TYPE = new Type<>(Constants.modLoc(ID));
 
+    /** What the server does after a refusal: nothing until the loader's set-up sets it. */
+    private static RefusalAnswer refusalAnswer = RefusalAnswer.NONE;
+
     /** The menu id, then the colours. */
     public static final StreamCodec<RegistryFriendlyByteBuf, SaveColourPresetPacket> STREAM_CODEC =
             StreamCodec.composite(
@@ -69,6 +73,17 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
         }
     }
 
+    /**
+     * Sets what the server does after its check refused a save: each loader's common set-up sets it
+     * to send the player the reason ({@code EditRefusals.preset}, F1.5 Task 20). Set once at
+     * set-up, read on the server thread.
+     *
+     * @param answer tells the player who sent a refused save why
+     */
+    public static void setRefusalAnswer(RefusalAnswer answer) {
+        refusalAnswer = Objects.requireNonNull(answer, "answer");
+    }
+
     @Override
     public Type<SaveColourPresetPacket> type() {
         return TYPE;
@@ -79,7 +94,8 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
      * one debug line when the sender has no Sequencer menu with this id open or the block is no
      * Sequencer. Else the Sequencer checks the preset against its base species and its drive
      * ({@link SequencerBlockEntity#saveColourPreset}); a refusal logs the player, the position and
-     * the reason ({@link SequencerPayloadChecks}).
+     * the reason ({@link SequencerPayloadChecks}), and the refusal hook tells the player why
+     * ({@link #setRefusalAnswer}).
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it
@@ -95,6 +111,7 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
         EditVerdict verdict = sequencer.saveColourPreset(colours, base);
         if (verdict != EditVerdict.OK) {
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
+            refusalAnswer.refused(sender, containerId, verdict);
         }
     }
 }

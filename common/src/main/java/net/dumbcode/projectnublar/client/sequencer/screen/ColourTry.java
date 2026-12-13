@@ -10,10 +10,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The colour try of a page: the layer colours that the preview shows and that only Apply sends, the
  * selected layer and the swap of the donor swatches. The page keeps one for its screen, so closing
- * the window keeps it and closing the screen drops it. Apply notes the colours that it sent apart
- * from the try, so the player may go on trying: a synced genome that holds the sent colours is the
- * server's acceptance ({@link #follow}), and only the server's refusal message is a refusal ({@link
- * #refused}). Other syncs in between change nothing. Not thread-safe: the client thread only.
+ * the window keeps it and closing the screen drops it. One Apply at a time: Apply notes the colours
+ * that it sent, and while they wait Apply is off ({@link #isAwaited}). The wait ends at the
+ * server's acceptance, a synced genome that holds the sent colours ({@link #follow}), or at the
+ * server's refusal ({@link #refused}); closing the screen drops it with the page. The player may go
+ * on trying while it waits, and no other sync drops that try. Not thread-safe: the client thread
+ * only.
  */
 final class ColourTry {
     private @Nullable Map<VariantLayer, LayerColour> colours;
@@ -46,7 +48,8 @@ final class ColourTry {
     }
 
     /**
-     * Sets new colours as the try; colours equal to the genome's are no try.
+     * Sets new colours as the try. Colours equal to the ones the genome will hold are no try: the
+     * sent colours while they wait, else the genome's.
      *
      * @param next the colours; copied, unset colours left out
      * @param genome the candidate genome
@@ -58,7 +61,9 @@ final class ColourTry {
                 copy.put(entry.getKey(), entry.getValue());
             }
         }
-        this.colours = copy.equals(genome.layerColours()) ? null : Map.copyOf(copy);
+        Map<VariantLayer, LayerColour> waiting = this.sent;
+        Map<VariantLayer, LayerColour> expected = waiting != null ? waiting : genome.layerColours();
+        this.colours = copy.equals(expected) ? null : Map.copyOf(copy);
         this.version++;
     }
 
@@ -71,7 +76,7 @@ final class ColourTry {
     }
 
     /**
-     * Notes the colours that Apply sent; the server's answer is matched against them.
+     * Notes the colours that Apply sent: Apply is off until the server answers.
      *
      * @param colours the layer colours of the sent genome
      */
@@ -79,15 +84,15 @@ final class ColourTry {
         this.sent = Map.copyOf(colours);
     }
 
-    /** Returns true while colours that Apply sent wait for the server's answer. */
+    /** Returns true while colours that Apply sent wait for the server's answer: Apply is off. */
     boolean isAwaited() {
         return this.sent != null;
     }
 
     /**
      * Follows the Sequencer's genome: a genome that holds the sent colours is the server's
-     * acceptance, and the try ends when it is those colours. A try equal to the genome's colours
-     * ends as well. Any other sync, such as one before the answer, changes nothing.
+     * acceptance. While nothing waits, or at the acceptance, a try equal to the genome's colours
+     * ends. While the sent colours wait, any other sync changes nothing.
      *
      * @param server the Sequencer's genome as the client has it
      * @return {@link Answer#ACCEPTED} for the acceptance of the sent colours, else {@link
@@ -95,31 +100,39 @@ final class ColourTry {
      */
     Answer follow(DinoData server) {
         Map<VariantLayer, LayerColour> held = server.layerColours();
-        Answer answer = Answer.NONE;
         Map<VariantLayer, LayerColour> waiting = this.sent;
-        if (waiting != null && waiting.equals(held)) {
-            this.sent = null;
-            answer = Answer.ACCEPTED;
+        if (waiting != null && !waiting.equals(held)) {
+            return Answer.NONE;
         }
-        Map<VariantLayer, LayerColour> tried = this.colours;
-        if (tried != null && tried.equals(held)) {
-            drop();
-        }
-        return answer;
+        this.sent = null;
+        dropWhenHeld(held);
+        return waiting != null ? Answer.ACCEPTED : Answer.NONE;
     }
 
     /**
-     * Takes the server's refusal of an edit packet: a refusal of the sent colours keeps the try,
-     * which still shows "Unapplied changes".
+     * Takes the server's refusal of an edit packet while the sent colours wait: one Apply at a
+     * time, so it is theirs. The try stays, unless it is the colours that the genome holds. Without
+     * a wait it changes nothing.
      *
+     * @param server the Sequencer's genome as the client has it, or null when the block is gone
      * @return {@link Answer#REFUSED} when colours that Apply sent waited, else {@link Answer#NONE}
      */
-    Answer refused() {
+    Answer refused(@Nullable DinoData server) {
         if (this.sent == null) {
             return Answer.NONE;
         }
         this.sent = null;
+        if (server != null) {
+            dropWhenHeld(server.layerColours());
+        }
         return Answer.REFUSED;
+    }
+
+    private void dropWhenHeld(Map<VariantLayer, LayerColour> held) {
+        Map<VariantLayer, LayerColour> tried = this.colours;
+        if (tried != null && tried.equals(held)) {
+            drop();
+        }
     }
 
     /**

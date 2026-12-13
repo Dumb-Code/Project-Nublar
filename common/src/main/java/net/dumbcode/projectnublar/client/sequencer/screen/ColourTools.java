@@ -37,6 +37,12 @@ final class ColourTools {
     /** The track's middle 11 px under its name's top, as in C5 B; the handle reaches under it. */
     private static final int SLIDER_DOWN = 6;
 
+    /**
+     * The height of a slider's click room: from its top to the next name, so the rows of a name and
+     * of a slider never share a pixel. The handle draws 3 px further down.
+     */
+    static final int SLIDER_HIT = SLIDER_PITCH - SLIDER_DOWN;
+
     private final Consumer<LayerColour> onChange;
     private final ColourWheel wheel;
     private final BrightnessStrip strip;
@@ -86,38 +92,26 @@ final class ColourTools {
     }
 
     /**
-     * Returns true when a height is on a slider's row, where the slider takes the pointer: its
-     * handle reaches 3 px under the next slider's name.
+     * Returns true when a height is in a slider's click room ({@link #SLIDER_HIT}).
      *
      * @param y the height from the top of the first slider's name
      */
     static boolean isOnSliderRow(int y) {
-        for (int i = 0; i < SETTINGS.size(); i++) {
-            int top = i * SLIDER_PITCH + SLIDER_DOWN;
-            if (y >= top && y < top + ShareSlider.HEIGHT) {
-                return true;
-            }
-        }
-        return false;
+        int row = Math.floorMod(y, SLIDER_PITCH);
+        return y >= 0 && y < SETTINGS.size() * SLIDER_PITCH && row >= SLIDER_DOWN;
     }
 
     /**
-     * Returns the slider whose name is at a height, or -1: a name's room is the rows above its
-     * slider that no slider takes ({@link #isOnSliderRow}).
+     * Returns the slider whose name is at a height, or -1: a name's room is its rows above its
+     * slider's click room, so a name never shares a row with a slider.
      *
      * @param y the height from the top of the first slider's name
      */
     static int nameAt(int y) {
-        if (isOnSliderRow(y)) {
+        if (y < 0 || y >= SETTINGS.size() * SLIDER_PITCH || isOnSliderRow(y)) {
             return -1;
         }
-        for (int i = 0; i < SETTINGS.size(); i++) {
-            int top = i * SLIDER_PITCH;
-            if (y >= top && y < top + SLIDER_DOWN) {
-                return i;
-            }
-        }
-        return -1;
+        return y / SLIDER_PITCH;
     }
 
     /** Returns the colour wheel. */
@@ -167,7 +161,7 @@ final class ColourTools {
         this.strip.setRectangle(STRIP_WIDTH, WHEEL_SIZE, stripX, wheelY);
         for (int i = 0; i < this.sliders.size(); i++) {
             int sliderY = labelY + i * SLIDER_PITCH + SLIDER_DOWN;
-            this.sliders.get(i).setRectangle(SLIDER_WIDTH, ShareSlider.HEIGHT, sliderX, sliderY);
+            this.sliders.get(i).setRectangle(SLIDER_WIDTH, SLIDER_HIT, sliderX, sliderY);
         }
     }
 

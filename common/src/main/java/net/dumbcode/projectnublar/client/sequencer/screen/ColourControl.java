@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -154,8 +155,11 @@ final class ColourControl {
 
     private Component usage = Component.empty();
 
-    /** The "Save preset" that waits for the drive to hold it; null while none waits. */
-    private ColourRules.@Nullable PendingSave savePending;
+    /** "Save preset", one at a time. */
+    private final PresetSave presetSave = new PresetSave();
+
+    /** True while the buttons show that an Apply waits ({@link ColourTry#isAwaited}). */
+    private boolean applyWaitShown;
 
     /**
      * Makes the window and its widgets, closed, and adds the widgets to the screen. Apply beside
@@ -322,7 +326,7 @@ final class ColourControl {
         this.outsideRoom = room;
         boolean outside = room != null && this.state.isActive();
         this.outsideApply.visible = outside;
-        this.outsideApply.active = outside;
+        this.outsideApply.active = outside && !this.state.isAwaited();
         this.swap.visible = effects && this.swapUseful;
     }
 
@@ -360,9 +364,10 @@ final class ColourControl {
             button.visible = open;
             button.active = usable;
         }
-        this.save.active = open;
+        this.save.active = open && !this.presetSave.isWaiting();
         this.apply.visible = open;
-        this.apply.active = usable && this.state.isActive();
+        this.applyWaitShown = this.state.isAwaited();
+        this.apply.active = usable && this.state.isActive() && !this.applyWaitShown;
     }
 
     /**
@@ -373,6 +378,9 @@ final class ColourControl {
      * @param candidate the model of the candidate without the try
      */
     void follow(EditModel shown, EditModel candidate) {
+        if (this.state.isAwaited() != this.applyWaitShown) {
+            updateVisibility();
+        }
         if (shown == this.model && candidate == this.candidateModel) {
             return;
         }
@@ -431,10 +439,9 @@ final class ColourControl {
                             preset.equals(this.colours)));
         }
         this.presets.show(presetRows, this.font::width);
-        ColourRules.PendingSave pending = this.savePending;
-        if (pending != null && pending.isDoneOn(shown.sources().drive(), base)) {
-            this.savePending = null;
+        if (this.presetSave.landed(shown.sources().drive(), base)) {
             this.page.showEvent(SAVED, SequencerSprites.MESSAGE_ACCENT);
+            updateVisibility();
         }
     }
 
@@ -488,17 +495,30 @@ final class ColourControl {
     }
 
     /**
-     * Sends "Save preset"; "Preset saved" shows once the same drive holds the sent colours as a new
-     * preset of the species ({@link ColourRules.PendingSave}).
+     * Sends "Save preset" while no save waits; "Preset saved" shows once the same drive holds the
+     * sent colours as a new preset of the species ({@link PresetSave}).
      */
     private void savePreset() {
         EditModel shown = this.model;
-        ColourRules.PendingSave pending = shown == null ? null : ColourRules.pendingSave(shown);
-        if (shown == null || pending == null) {
-            return;
+        SaveColourPresetPacket packet =
+                shown == null ? null : this.presetSave.start(this.containerId, shown);
+        if (packet != null) {
+            Services.NETWORK.sendToServer(packet);
+            updateVisibility();
         }
-        this.savePending = pending;
-        Services.NETWORK.sendToServer(ColourRules.presetPacket(this.containerId, shown));
+    }
+
+    /**
+     * Takes the server's refusal of a save: it ends the wait of a sent save.
+     *
+     * @return true when a save waited, so the page shows the reason
+     */
+    boolean presetRefused() {
+        if (!this.presetSave.refused()) {
+            return false;
+        }
+        updateVisibility();
+        return true;
     }
 
     /**
@@ -550,7 +570,9 @@ final class ColourControl {
                 return cutText(this.outsideText);
             }
             if (this.outsideApply.isMouseOver(x, y)) {
-                return cutText(this.outsideApply.text());
+                return this.state.isAwaited()
+                        ? ColourRules.WAITING
+                        : cutText(this.outsideApply.text());
             }
         }
         if (!this.shown || !this.panel.isOpen()) {
@@ -576,6 +598,10 @@ final class ColourControl {
         }
         if (this.presets.isMouseOver(x, y)) {
             return this.presets.tooltip();
+        }
+        if (this.save.isMouseOver(x, y) && this.presetSave.isWaiting()
+                || this.apply.isMouseOver(x, y) && this.state.isAwaited()) {
+            return ColourRules.WAITING;
         }
         for (int i = 0; i < this.chips.size(); i++) {
             if (this.chips.get(i).isMouseOver(x, y)) {
@@ -755,7 +781,16 @@ final class ColourControl {
         int badgeX = this.window.left() + this.slide + SLIDER_X;
         int width = this.windowBadge.width() + BADGE_PAD;
         extractBadge(graphics, this.windowBadge, badgeX, this.apply.getY(), width);
-        this.apply.extractLit(graphics, this.font);
+        extractApply(graphics, this.apply);
+    }
+
+    /** Draws Apply lit, or dim while an Apply waits for the server. */
+    private void extractApply(GuiGraphicsExtractor graphics, ChipButton button) {
+        if (button.active) {
+            button.extractLit(graphics, this.font);
+        } else {
+            button.extractChip(graphics, this.font, this.chip, this.contrast.dimText());
+        }
     }
 
     /**
@@ -788,7 +823,7 @@ final class ColourControl {
         ScreenRectangle badge = this.outsideBadge;
         extractBadge(graphics, this.outsideText, badge.left(), badge.top(), badge.width());
         this.outsideApply.step(stepSeconds, mouseX, mouseY, keyboard);
-        this.outsideApply.extractLit(graphics, this.font);
+        extractApply(graphics, this.outsideApply);
     }
 
     /** Draws the amber "Unapplied changes" badge (the add row's look, D354: a word, not a hue). */
