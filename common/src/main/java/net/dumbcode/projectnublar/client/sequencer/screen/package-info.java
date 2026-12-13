@@ -9,11 +9,11 @@
  * opens in place of its list. The Edit tab switches between its Basic and Advanced views and reads
  * one {@code EditModel} for the candidate genome, effect rows and risk. Basic sets the DNA mix.
  * Advanced opens the gene controls, Phenotype list and colour window. Colour tries stay in the
- * preview until Apply sends the proposed genome to the server. The Synthesis page reads the
- * stored genome for its risk and gender summary.
+ * preview until Apply sends the proposed genome to the server. The Synthesis page reads the stored
+ * genome for its risk and gender summary.
  *
- * <p>The Edit page classes share this package with the frame and its scrolling lists. The pages
- * use shared widgets and motion settings from {@code nublar-gui}.
+ * <p>The Edit page classes share this package with the frame and its scrolling lists. The pages use
+ * shared widgets and motion settings from {@code nublar-gui}.
  *
  * <p>Outside this package, only each loader's client setup and client GameTests name these classes.
  * No common class outside this package depends on it ({@code ArchitectureTest}). A dedicated server
