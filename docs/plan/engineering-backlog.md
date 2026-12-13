@@ -8337,7 +8337,7 @@ Combat and movement (D527, from Prehistoric Kingdom Update 17):
 
 Prey handling, water and climate (D532, from Prehistoric Kingdom Update 18). Swallowing a small kill whole is in Beta (D535):
 
-- A predator that grabs, shakes or throws its prey, or carries a carcass or a player in its jaws. Each is contact with another body, so each needs a clip that only the artist makes (D516). No species has one.
+- A predator that grabs, shakes or throws its prey, or carries a carcass or a player in its jaws. Each is contact with another body, so each needs a clip that only the artist makes (D331). No species has one.
   - Reference for prey handling: both contact points must reach the prey, and a mass limit decides what can be carried. The body mass of BD-14 (F2.1, D741) serves it.
   - Research pointer: `reports/Book of Dragons and FAUNA Engine systems.md`, section 5 "Later items, by package", lists 18 items for prey handling.
 - An ambush from water: a predator waits under the surface and takes prey that drinks. No Beta or Release 1 species lives half in water. The nearest case is a Mosasaurus that takes an animal at its shore, and that needs a lunge clip.
