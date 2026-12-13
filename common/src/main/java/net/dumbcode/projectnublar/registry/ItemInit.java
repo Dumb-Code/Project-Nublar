@@ -162,8 +162,9 @@ public class ItemInit {
     }
 
     /**
-     * Fresh item properties that carry the key of the mod item {@code name}. Pass the same name
-     * that the item is registered under: on 26.2 the key sets the item's name and model.
+     * Returns fresh properties with the item's registry key and, if {@code name} maps to a
+     * family, that family's default tooltip style. Pass the name the item is registered under
+     * because the key sets the item's name and model on 26.2.
      */
     public static Item.Properties getItemProperties(String name) {
         Item.Properties properties = new Item.Properties().setId(itemKey(name));

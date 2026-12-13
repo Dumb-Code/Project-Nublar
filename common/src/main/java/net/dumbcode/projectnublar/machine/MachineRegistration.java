@@ -126,6 +126,7 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
                 .pushReaction(PushReaction.BLOCK);
     }
 
+    /** Returns properties with the item's registry key and the Machines family's tooltip style. */
     private static Item.Properties itemProperties(String name) {
         return new Item.Properties()
                 .setId(ResourceKey.create(Registries.ITEM, Constants.modLoc(name)))
