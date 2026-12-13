@@ -2209,6 +2209,9 @@ Not in Beta:
 | Tag on a syringe (overlay) | No tag in Beta | Not in Beta | F1.2 | None |
 | Syringe, empty | Draw DNA from animals | Done | F1.2 | MOD/textures/item/syringe.png |
 | Syringe with blood (DNA) | DNA from an animal | Done | F1.2 | MOD/textures/item/syringe_blood.png |
+| Syringe with blue blood | Donor with blue blood: Squid, Spider, Cave Spider, Nautilus (D590). Recolour of the red fill by script | To check in game | F1.4c | MOD/textures/item/syringe_blood_blue.png (tools/item-sprites/make_syringe_fills.py) |
+| Syringe with glowing blue blood | Glow Squid donor (D590). Blue fill, full bright in the dark | To check in game | F1.4c | MOD/textures/item/syringe_blood_glow.png, syringe_fill_glow.png (the fill mask) |
+| Syringe with pale yellow blood | Insect donor: Bee, Silverfish (D590, D813) | To check in game | F1.4c | MOD/textures/item/syringe_blood_yellow.png |
 | Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Ready to import | F1.2 | The 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png. The same file is REPO sprites/_old/syringe_embryo.png. It replaces MOD/textures/item/syringe_embryo.png |
 | Test tube, empty | Processor input | Done | F1.3 | MOD/textures/item/test_tube.png |
 | Test tube with genetic material | Processor output | Done | F1.3 | MOD/textures/item/test_tube_full.png |
