@@ -60,7 +60,7 @@ How to read the table:
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
 | `egg_model` | `look` | id | Optional. The species' egg model | planned: F1.9 |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
-| `palettes` | `look` | list of objects: `layer`, optional `variant`, and `palettes` or `offset` (see below) | Optional, default empty. At most 96 entries. Each layer once. The natural colours that the hatch rolls for each colour layer; a layer with no entry keeps the artist's colour | `CloneRoll` |
+| `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
@@ -89,7 +89,9 @@ The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `f
 
 ## Colour palettes
 
-The `look.palettes` list gives the natural colours of the colour layers. At hatch, each layer that the player did not colour gets a palette by weight, then a hue, a saturation and a lightness inside its ranges. A layer of an albino or melanistic animal gets no palette colour. Each entry names its layer: `layer` (the layer's texture name, `base` for the base pass) and `variant` (left out for the animal's own set). An entry has one of these:
+The `look.palettes` list gives the natural colours of the colour layers. At hatch, the game uses the entries for the rolled sex and the entries for both sexes. For an uncoloured layer with palettes, it picks a palette by weight, then rolls hue, saturation and lightness inside its ranges. It resolves offsets after the palette rolls. A layer with no player colour or applicable roll keeps its texture colour. Albino and melanistic hatches skip the palette roll.
+
+Each entry names a `layer` (the layer's texture name, `base` for the base pass). Omit `variant` for the animal's own set. Set `sex` to `male` or `female`, or omit it for both sexes. Give each entry either a non-empty `palettes` list or an `offset`.
 
 | Key | Type | Rule |
 | --- | --- | --- |
@@ -97,9 +99,12 @@ The `look.palettes` list gives the natural colours of the colour layers. At hatc
 | `hue` | range of whole numbers | Required in each palette. `[20, 40]`, or one number for a range of one value. Degrees, 0 to 359. The start is at most the end; a red that crosses 0 is two palettes |
 | `saturation`, `lightness` | range of whole numbers | Required in each palette. HSL percent, 0 to 100 |
 | `weight` | whole number | Optional, default 10. 0 or more. A palette of weight 0 is never picked |
-| `offset` | object: `from` (a layer name), `hue`, `saturation`, `lightness` (whole numbers) | For an outline layer. Its colour is the colour of the layer `from` of the same variant, moved by the offsets: hue −180 to 180, saturation and lightness −100 to 100. `from` must be a layer of the list with `palettes`, not another offset layer |
+| `offset` | object: `from` (a layer name), `hue`, `saturation`, `lightness` (whole numbers) | Shifts the source colour. Hue offset −180 to 180, saturation and lightness offsets −100 to 100. The source must have palettes in the same variant. A sex-specific entry can use a source for its sex or both sexes. A shared entry needs a shared source |
+| `median` | object: `saturation`, `lightness` (numbers from 0 to 100) | Optional. The texture layer's median saturation and lightness. The renderer uses these values to apply the colour while keeping the texture detail |
 
-The Edit tab's Random colour button stays inside saturation 20 to 35 and lightness 26 to 38, so it never gives neon. Task 8b of F1.5 drafts the palettes of the six species inside the same ranges.
+The shipped natural palettes use the measured colour spread of each texture layer, from the 10th to the 90th percentile. The Natural button uses the species palettes. The Random button uses any hue with saturation 20 to 35 and lightness 26 to 38.
+
+Risk behaviour settings apply to all species. The [server config](config-reference.md) lists them under `editing.risk_behaviour`.
 
 ## Fossil set files
 
@@ -123,4 +128,3 @@ These keys are in the backlog, but no format is settled. The codec does not know
 | `flee_list` | Not in the codec; added by F2.6 |
 | `reach_band` | Not in the codec; added by F2.4 |
 | `idle_weights` | Not in the codec; added by F2.0 |
-| `risk_behaviours` | Not in the codec; added by F1.5, in the TOML config, because it is the same for every species |
