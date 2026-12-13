@@ -621,8 +621,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Gives the drive in the slot an id when it has none (F1.5 Task 9): a random UUID, as vanilla
-     * makes an entity's. Only a screen opening calls it, so a drive that a pipe or a hopper puts in
-     * stays the stack it was. The caller marks the change.
+     * makes an entity's. Only a screen opening and an applied edit call it, so a drive that a pipe
+     * or a hopper puts in stays the stack it was. The caller marks the change.
      *
      * @return true when the drive changed
      */
