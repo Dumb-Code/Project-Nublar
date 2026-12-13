@@ -557,7 +557,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         // The frame art has no room for them; the tabs name the page.
     }
 
-    /** Keeps the pop-up slots clickable while their items wait for the outline to arrive. */
+    /**
+     * Draws no slots while the open pop-up waits for its outline. The slots stay active and accept
+     * clicks.
+     */
     @Override
     protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
         if (!this.popup.isOpen() || this.popup.isContentShown(this.frameSeconds)) {

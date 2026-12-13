@@ -143,9 +143,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier SLOT_WELL = Constants.modLoc("sequencer/slot_well");
     /** The mock-up's dim colour, ignoring the changing alpha. */
     private static final int POPUP_DIM_RGB = 0xFF040A10;
+    private static final long POPUP_OUTLINE_NANOS =
+            Math.round(Easing.POPUP_OUTLINE_IN_SECONDS * TimeUnit.SECONDS.toNanos(1));
     /** One outline duration plus another for slow frames. The screen uses real time. */
-    private static final long POPUP_TIMEOUT_NANOS =
-            Math.round(2 * Easing.POPUP_OUTLINE_IN_SECONDS * TimeUnit.SECONDS.toNanos(1));
+    private static final long POPUP_TIMEOUT_NANOS = 2 * POPUP_OUTLINE_NANOS;
     private static final Identifier MESSAGE_ACCENT = Constants.modLoc("sequencer/message_accent");
     /** The clip of a fully shown event message: its 14 px body and 5 px below it. */
     private static final int MESSAGE_CLIP_HEIGHT = 19;
@@ -1029,14 +1030,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static void checkSlotPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         GuiPoint sampleSlot = atPanel(fixture, 35, 161);
-        clickSlotWithoutSync(fixture, sampleSlot);
+        long startNanos = clickSlotWithoutSync(fixture, sampleSlot);
         context.runOnClient(client -> {
             var screen = screen(client);
-            var state = openingFrame(client, screen);
+            var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
             require(screen.getMenu().dnaInputSlot.isActive(), "The sample slot is still off");
-            require(GuiProbe.text(state).stream()
-                            .noneMatch(line -> line.value().equals("Insert Genetic Material")),
-                    "The sample title appeared before the outline arrived");
+            if (checkOpeningFrame(client, state, startNanos)) {
+                require(GuiProbe.text(state).stream()
+                                .noneMatch(line -> line.value().equals("Insert Genetic Material")),
+                        "The sample title appeared before the outline arrived");
+            }
         });
         fixture.capture("f14_t16_popup_outline");
         fixture.sync();
@@ -1075,16 +1078,21 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkSynthesisPopup(fixture);
     }
 
-    /** Leaves the opening frame available to the probe before the usual packet sync. */
-    private static void clickSlotWithoutSync(Fixture fixture, GuiPoint slot) {
+    /** Returns a lower bound on the time of the frame the screen uses to open the pop-up. */
+    private static long clickSlotWithoutSync(Fixture fixture, GuiPoint slot) {
         fixture.pointAtGui(slot.x(), slot.y());
+        // The click uses the preceding frame's clock. Fabric's pressMouse then waits a tick.
+        long startNanos = System.nanoTime();
         fixture.context.waitTick();
         fixture.context.getInput().pressMouse(0);
+        return startNanos;
     }
 
-    /** Checks the dim, outline and hidden dialog in a single extraction of the click frame. */
-    private static GuiRenderState openingFrame(Minecraft client, SequencerScreen screen) {
-        var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
+    /** Checks the dim and returns false only if a slow frame missed the opening outline. */
+    private static boolean checkOpeningFrame(
+            Minecraft client, GuiRenderState state, long startNanos) {
+        long elapsedNanos = System.nanoTime() - startNanos;
+        var screen = screen(client);
         var area = new ScreenRectangle(0, 0, screen.width, screen.height);
         List<ColoredRectangleRenderState> fills = new ArrayList<>();
         state.forEachElement(element -> {
@@ -1095,10 +1103,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         require(fills.stream().anyMatch(fill -> ARGB.opaque(fill.col1()) == POPUP_DIM_RGB
                         && ARGB.alpha(fill.col1()) > 0),
                 "The pop-up did not dim the page on click");
-        require(GuiProbe.hasSprite(client, state, POPUP_OUTLINE), "No outline on click");
-        require(!GuiProbe.hasSprite(client, state, SLOT_DIALOG), "The dialog appeared on click");
+        boolean outline = GuiProbe.hasSprite(client, state, POPUP_OUTLINE);
+        boolean dialog = GuiProbe.hasSprite(client, state, SLOT_DIALOG);
+        if (!outline && dialog && elapsedNanos >= POPUP_OUTLINE_NANOS) {
+            Constants.LOG.warn("Pop-up probe took {} ms. Skipping checks before outline arrival.",
+                    TimeUnit.NANOSECONDS.toMillis(elapsedNanos));
+            return false;
+        }
+        require(outline, "No outline on click");
+        require(!dialog, "The dialog appeared on click");
         require(!GuiProbe.hasSprite(client, state, SLOT_WELL), "The wells appeared on click");
-        return state;
+        return true;
     }
 
     /** The page keeps its drive under the dim while the second copy waits for the outline. */
@@ -1106,14 +1121,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         GuiPoint driveSlot = context.computeOnClient(client ->
                 slotCentre(screen(client), screen(client).getMenu().storageDisplaySlot));
-        clickSlotWithoutSync(fixture, driveSlot);
+        long startNanos = clickSlotWithoutSync(fixture, driveSlot);
         context.runOnClient(client -> {
             var screen = screen(client);
             var menu = screen.getMenu();
-            var state = openingFrame(client, screen);
+            var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
             require(menu.storageSlot.isActive(), "The drive slot is still off");
-            require(itemModelsAt(state, screen, menu.storageSlot).isEmpty(),
-                    "An item appeared in the pop-up before the outline arrived");
+            if (checkOpeningFrame(client, state, startNanos)) {
+                require(itemModelsAt(state, screen, menu.storageSlot).isEmpty(),
+                        "An item appeared in the pop-up before the outline arrived");
+            }
             requireDrive(client, state, screen, menu.storageDisplaySlot);
         });
         waitForPopup(context, "The click on the loaded drive slot");

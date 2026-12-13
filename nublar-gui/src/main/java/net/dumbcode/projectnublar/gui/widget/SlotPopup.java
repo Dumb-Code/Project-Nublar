@@ -114,13 +114,24 @@ public final class SlotPopup {
         return this.open;
     }
 
-    /** Returns whether the frame, title, wells and items should show at this frame time. */
+    /**
+     * Returns whether the frame, title, wells and items should show at this frame time.
+     *
+     * @param nowSeconds the frame time in seconds
+     */
     public boolean isContentShown(double nowSeconds) {
         return isContentShown(
                 this.open, nowSeconds - this.changedAtSeconds, MotionSettings.reducedMotion());
     }
 
-    /** Returns whether an open pop-up of the given age has finished its opening motion. */
+    /**
+     * Returns false for a closed pop-up. An open pop-up shows its content when the outline arrives,
+     * or immediately with reduced motion.
+     *
+     * @param open whether the pop-up is open
+     * @param ageSeconds the time in seconds since the pop-up opened
+     * @param reducedMotion whether to show the content without waiting for the outline
+     */
     public static boolean isContentShown(boolean open, double ageSeconds, boolean reducedMotion) {
         return open && (reducedMotion || ageSeconds >= Easing.POPUP_OUTLINE_IN_SECONDS);
     }
