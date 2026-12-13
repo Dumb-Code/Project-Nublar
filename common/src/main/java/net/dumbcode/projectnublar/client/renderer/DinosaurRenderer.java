@@ -24,7 +24,6 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.phys.AABB;
@@ -281,30 +280,14 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     /**
      * The base pass colour: the animal's layer 0 colour, as on 1.20.1, with GeckoLib's alpha
-     * ({@link #baseColour}). When the base pass draws recoloured (F1.5 Task 8c),
-     * {@link #addRenderData} replaces it with the packed recolour.
+     * ({@link LayerVertexColours#baseColour}): a screen shows the alpha of the base pass. When the
+     * base pass draws recoloured (F1.5 Task 8c), {@link #addRenderData} replaces it with the packed
+     * recolour.
      */
     @Override
     public int getRenderColor(Dinosaur animatable, Void relatedObject, float partialTick) {
         int geckoLibColour = super.getRenderColor(animatable, relatedObject, partialTick);
-        return baseColour(animatable.layerColor(0, null), geckoLibColour);
-    }
-
-    /**
-     * Returns the vertex colour of the base pass: the red, green and blue of the base layer's
-     * colour, and the alpha of GeckoLib's colour, which is opaque, or faint for an invisible animal
-     * that the player still sees. The layer colour's own alpha is its opacity, which no pass draws
-     * yet ({@link DinoColourLayer} draws each tint opaque), and a layer with no colour has the
-     * alpha 0. The world shows no alpha of an opaque pass, but a screen draws its animal into a
-     * picture whose alpha it blends over the screen, so a base pass with the alpha 0 left the
-     * animal see-through wherever no colour layer covered it (lead, 2026-12-13).
-     *
-     * @param layerColour the base layer's colour, {@link Dinosaur#layerColor}
-     * @param geckoLibColour GeckoLib's colour of the animal ({@code GeoEntityRenderer})
-     * @return the ARGB colour
-     */
-    static int baseColour(int layerColour, int geckoLibColour) {
-        return ARGB.color(ARGB.alpha(geckoLibColour), layerColour);
+        return LayerVertexColours.baseColour(animatable.layerColor(0, null), geckoLibColour);
     }
 
     /**

@@ -37,8 +37,8 @@ import org.lwjgl.glfw.GLFW;
  * 29% DNA label.
  *
  * <p>{@code f15_p10_layers_brachiosaurus}, {@code f15_p10_layers_triceratops} and {@code
- * f15_p10_layers_dilophosaurus} show each animal side-on in the preview, whole: its skin and
- * every pattern, with no hole through which the box shows (lead, 2026-12-13). {@code
+ * f15_p10_layers_dilophosaurus} show each animal side-on in the preview, whole: its skin and every
+ * pattern, with no hole through which the box shows (lead, 2026-12-13). {@code
  * f15_p10_card_brachiosaurus}, {@code f15_p10_card_triceratops} and {@code
  * f15_p10_card_dilophosaurus} show the same animals whole on the Sequence tab's card. The code
  * check of both: each pass of the animal draws opaque vertices ({@link DinosaurPasses}).
@@ -159,8 +159,8 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Shows a species alone on the drive and checks that the Sequence tab's card draws its skin
-     * and every colour layer with opaque vertices.
+     * Shows a species alone on the drive and checks that the Sequence tab's card draws its skin and
+     * every colour layer with opaque vertices.
      */
     private static void checkCardLayers(Playtest test, EntityType<? extends Dinosaur> type) {
         String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
