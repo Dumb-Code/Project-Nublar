@@ -10,8 +10,10 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.entity.EntityType;
 
 /**
  * The item data components of the mod. They replace the 1.20.1 item NBT: each one is saved with
@@ -54,6 +56,12 @@ public class DataComponentInit {
             COMPONENTS.register("amber_origin", () -> DataComponentType.<AmberOrigin>builder()
                     .persistent(AmberOrigin.CODEC).networkSynchronized(AmberOrigin.STREAM_CODEC)
                     .build());
+
+    /** The species that supplied an embryo, absent on syringes from older saves. */
+    public static final DeferredSupplier<DataComponentType<EntityType<?>>> EMBRYO_DONOR =
+            COMPONENTS.register("embryo_donor", () -> DataComponentType.<EntityType<?>>builder()
+                    .persistent(BuiltInRegistries.ENTITY_TYPE.byNameCodec())
+                    .networkSynchronized(ByteBufCodecs.registry(Registries.ENTITY_TYPE)).build());
 
     /** Registers the components; {@code ProjectNublar.init} calls it once, before {@code ItemInit.loadClass()}. */
     public static void loadClass() {

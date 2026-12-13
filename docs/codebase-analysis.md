@@ -335,14 +335,14 @@ No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` 
 
 ## 4. Gameplay loop (`1.20.1-ai`, Forge)
 
-The Fossil Processor row and section 4.2 describe the machine on 26.2. The rest of this section
-records the old Forge branch `1.20.1-ai`.
+The DNA from mobs, Fossil Processor and Sequencer rows describe the 26.2 implementation.
+Sections 4.2 and 4.3 describe the two machines. The other rows record the Forge branch `1.20.1-ai`.
 
 | Step | Status | Detail |
 | --- | --- | --- |
 | Fossil and amber worldgen | Stub | `J/init/FeatureInit.java` is empty. `F/datagen/ModWorldGenProvider.java:34-49` is empty |
 | Fossil blocks and drops | Broken | See 4.1 |
-| DNA from mobs | Working | `J/item/SyringeItem.java:36-38` gives a random 0 to 100% |
+| DNA from mobs | Working | `SyringeItem` draws on the server. See 11.2 for donors and yields |
 | Fossil Processor | Working | Builds from four parts and extracts DNA from fossils and amber. See 4.2 and 11.4 |
 | Sequencer: sequence | Working | See 4.3 for the 26.2 implementation |
 | Sequencer: edit | Partial | See 4.3 |
@@ -404,10 +404,21 @@ embryo. Add a filter and water. A completed run puts one DNA tube and any by-pro
   amber below that level. Its tooltip gives the actual amount and capacity. Messages report water
   added and a tube ready. A worn filter shows its wear bar.
 - GeckoLib draws the placed parts even at rest. The tank tiers show 2, 3, 4 and 8 tanks. Chip
-  tiers change the run time and power draw. They do not change the look yet. The model stays
-  still. A powered machine lights its readouts, lamps and tanks at idle and during work.
-  During work the glow pulses from 60% to 100% once every 2 seconds. When unpowered the machine
-  has a dark texture and no glow. A power fault also makes smoke.
+  tiers change the run time and power draw. The model parts stay still. During work the glow
+  pulses from 60% to 100% once every 2 seconds. A power fault also makes smoke.
+- `ProcessorScreens` uses the shared power motion for the fossil display, right display and
+  console. The displays close to black when power goes out and open when power returns.
+  The drum meters stay at their size during the power-off fade.
+- The green left drum meter shows extraction progress. It holds full briefly after a completed
+  run and is empty at idle. The blue right drum meter shows the tank fill at work and at idle.
+  `ProcessorBlockEntity.waterLevel()` gives a level from 0 to 32. The renderer uses the level
+  from the server's update tag. A change in water amount requests an update only when it changes
+  that level. The block entity saves the actual water amount (D568).
+- The two thin columns ease to random heights during a run after the meters load. The targets
+  depend on block position, column and game time. They change every 10 ticks. At powered idle
+  the columns settle at their painted heights. The columns stay lit without blinking (D568).
+- The console scrolls six rows of the readout strip during a run after the meters load. It
+  settles on the first six rows at powered idle (D569).
 - The start, working loop, finished and power-down events are separate. The start event is
   silent. The other events use lab sounds. The working loop stops when work stops.
 
@@ -431,12 +442,41 @@ and time left. `J/client/processor/` draws the screen and the model.
 - Isolated shows genes and their completion. Select a gene to see its donors and the DNA each still needs. A narrow Sequence frame shows the list or the card. Back returns to the list.
 - `nublar-gui` supplies the shared `NextInputGlow`, `EmptySlotIcon`, `StatusChip`, `EventMessage` and `SlotPopup` widgets. Its motion package supplies springs, easing and the client settings for reduced motion and contrast. The Sequencer supplies its own sprites.
 - The animal card shows a model, period, diet and egg counts from the drive. A species record supplies the period. An animal with no species record shows Modern. `AnimalCardReloadListener` loads diets from `data/<namespace>/animal_card/<entity path>.json`. The server sends `AnimalCardSyncPayload` when a player joins and after a data pack reload. An animal without a card has no diet label.
-- `GeneDataReloadListener` builds an immutable `GeneTable` with each animal's gene data and the donors for each gene. `GeneDataSyncPayload` sends the server's data at join and after reload. A remote client uses the synced table. Single-player uses the loaded table. Isolated and Edit read the same donor data. `DriveData` averages the donors' DNA, or returns zero for a gene with no donors. The colour gene uses the sampled share of 15 tropical fish colours. No sample keeps its fish colours yet, so the colour gene stays at 0 of 15.
+- `GeneDataReloadListener` builds an immutable `GeneTable` with each animal's gene data and the donors for each gene. `GeneDataSyncPayload` sends the server's data at join and after reload. A remote client uses the synced table. Single-player uses the loaded table. Isolated and Edit read the same donor data. `DriveData` averages the donors' DNA, or returns zero for a gene with no donors. The colour gene uses the sampled share of 15 tropical fish colours. A tropical fish syringe stores the pattern and base colours for the drive.
 - Edit sends `DinoData` on mouse release. `UpdateEditInfoPacket` checks the menu and block position and validates the values before it stores the edit. When a player selects a gene with no override, `GeneButton` writes 0 into `advancedGenes`. That 0 replaces the donor mix for the gene.
 
 **World model.** The server counts open menus on the master. It syncs the screen-open flag, the game time of its last flip and the angle at that flip. `DoorSwing` gives clients the same angle at the same game time. A full swing takes 10 ticks. The screen-open state is not saved.
 
-- The block entity renderer draws the door movement. It uses a steady glow mask on the monitor, lamps, rack indicators and tube liquid when the machine is assembled, powered and free of a power fault. With `ANIMATED` off, the Sequencer uses its idle block model. The `POWERED` state selects the lit or unlit model. The glow and dye do not keep the renderer active.
+- `MachineBlockEntity.powerFlipGameTime()` gives the server game time of the last powered flag
+  change. The server syncs the time on that edge. New and loaded machines start at
+  `NO_POWER_FLIP` (`-1`). The machine does not save this time.
+- The Sequencer plays its power-down sound once when its screens turn off, even when idle.
+  An idle power loss causes no smoke or fault (D565).
+- `ANIMATED` selects the block entity renderer while the machine is unfinished, working or
+  dark from a power fault. It also selects the renderer for 60 ticks after work and while the
+  menu is open or the door still moves. The Sequencer returns true from `hasScreens()`. This
+  adds the power motion windows of 14 ticks on shutoff and 15 ticks on startup. It also keeps
+  the renderer active while a powered job holds progress. Held progress alone sends no updates.
+  At rest with `ANIMATED` off, `POWERED` selects the lit or unlit block model. The Processor
+  always uses its renderer because it has no static model.
+- `MachineRenderer` gives each rendered machine with screens a reusable `ScreenState`. It
+  steps the state with frame time, work and power flags, and the age of the synced power flip.
+  The state controls the glow pulse, picture squeeze and 10-tick housing and lamp fade. Its
+  progress meters can hold a completed run and show a travelling light. `level` eases to a new
+  fraction without either effect. The meters load over 24 ticks after the picture opens.
+- `ScreenLayer` finds each model face by bone and texture box. It uses the cube's pivot and
+  rotation to place the drawing. It draws colour, texture, readout and meter layers over the
+  glass. It covers the glass in black and squeezes the picture as power changes. The shared
+  renderer can use a lights-off base texture under the glow and submit the displays after it.
+- `SequencerScreens` draws six readout rows on the monitor. They scroll during work and settle
+  to the first six rows at rest. The horizontal meter shows sequencing first if both jobs run.
+  It shows synthesis if that is the only job running. With neither running, it shows held
+  progress in the same priority order. The monitor glow mask and the live monitor inks use
+  1.3 times each colour channel, capped at 255 (D551).
+- The computer screen has a left meter for sequencing and a right meter for synthesis. A run
+  ring takes the place of the blue marks during work. The marks return at rest. Both screens
+  close to a line and then a dot that fades to black. On startup they open from a dot to a line
+  and then to the full picture.
 - Use vanilla dye on any cell of the finished machine to colour its black panels. The master saves and syncs the dye. The renderer applies a dye mask. The idle model reads the colour from `SequencerDyeCache` through a block tint.
 - Pick block on any machine cell gives the creative item that places the assembled machine. This also works on an unfinished machine. The item places a full buffer and uses the standard configuration, including when the player picks with data.
 
@@ -1509,9 +1549,23 @@ In play on the branch, each chunk has fossils and processing time is the only li
   only on the Sequencer drive.
 - Only an amber tube hides its species. A tube from a fossil and a DNA syringe show their species
   at once.
-- A syringe draw from a vanilla animal gives a random 0 to 100% of its genome.
-- Vanilla animal DNA is easy to get. This is the intended design.
-- A syringe draw gives a small quantity of damage to the animal.
+- Use an empty syringe on a live mob to draw on the server. Players, armor stands and Nublar
+  dinosaurs give no sample. A DNA draw yields a random whole percentage from 0 to 100%.
+- `DonorRule` checks for a species row in `GeneTable.current()`. The server uses the loaded data.
+  A remote client uses the synced table. A trader llama uses the llama row. On a non-donor the
+  syringe passes the click to vanilla without drawing a sample, causing damage, playing a draw
+  sound or showing a message (D560). An Allay can take the empty syringe like any other item.
+  A 0% draw from a donor still counts as a DNA sample.
+- `SyringeItem` stores the sample source as `SYRINGE`. It keeps the parrot colour, cat breed or
+  tropical fish pattern and base colours when applicable.
+- A regular draw deals the damage in `sequencer.syringe_damage`. The default is 1 HP. The draw
+  bypasses the normal hit cooldown and can kill the mob. If the mob rejects the damage, the
+  syringe stays empty. At zero damage, the draw skips the hit.
+- A chicken or turtle in love mode gives an Embryo Syringe. The `embryo_entity` tag selects the
+  eligible species. The item stores the donor type and names it, for example "Embryo Syringe
+  (Turtle)". The draw leaves the animal in love mode and does no damage.
+- A successful draw uses one empty syringe in survival and plays the vanilla bee sting sound.
+  The result replaces the last syringe in hand, goes into inventory or drops if there is no room.
 - The design uses three sources of DNA from the player's dinosaurs:
   - a syringe draw from a live dinosaur
   - remains (fresh bones and tissue) in the fossil processor
@@ -1519,29 +1573,11 @@ In play on the branch, each chunk has fossils and processing time is the only li
 - Fresh material gives much more DNA than a fossil.
 - Trace fossils and generic fossils are not in Beta.
 
-**M1 open items, decided by the project lead on 2026-10-12:**
-
-- A turtle in love mode gives an embryo, as a chicken and a parrot do.
-- A syringe draw does 1 HP of damage, with no cooldown. Draws can kill the animal.
-
 **M2 open items, decided by the project lead on 2026-10-12:**
 
 - A syringe draw from a live dinosaur gives 25% to 50% of its genome (D04).
 - Remains (fresh bones and tissue) give 50% in the fossil processor (D04).
 - A sample from an egg does not hurt the egg (D03).
-
-**M4 and follow-up open items, decided by the project lead on 2026-10-12:**
-
-- An embryo draw has no effect on the animal. The animal stays in love mode and takes no damage (D144).
-
-**Final open items and draft reviews, decided by the project lead on 2026-10-13:**
-
-- One item, the "Embryo Syringe", holds the embryo of each donor: a chicken, a parrot or a turtle. The tooltip names the donor, for example "Embryo Syringe (Turtle)".
-- The syringe draw has no sound of its own. This is the reading of the asker, because the project lead did not select the option.
-
-**Last open items, decided by the project lead on 2026-10-13 (Z-8):**
-
-- The syringe draw plays an existing vanilla sound. The project lead accepts the reading of the asker.
 
 ### 11.3 Digsites, maps and traders
 

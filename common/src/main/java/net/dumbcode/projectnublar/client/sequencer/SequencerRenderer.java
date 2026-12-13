@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.client.sequencer;
 
 import com.geckolib.animation.state.BoneSnapshot;
-import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
 import net.dumbcode.projectnublar.Constants;
@@ -9,7 +8,9 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
+import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.resources.Identifier;
@@ -22,8 +23,9 @@ import net.minecraft.world.level.Level;
  * monitor, through the part list of {@link SequencerMachine#DEFINITION}), lights it as a block and
  * boxes it from the model's visible bounds. Without power it shows the dark texture; with power its
  * glow mask lights the monitor face, the lamps, the rack indicators and the tube liquid, as its
- * idle block model does ({@code models/block/sequencer_idle.json}). The glow is steady (lead
- * decision L4), so it keeps the framework's default brightness.
+ * idle block model does ({@code models/block/sequencer_idle.json}). The glow pulses over unlit
+ * lamps during work and settles to full brightness at idle. A power flip fades the housing, lamps
+ * and dye together. The two glass faces carry the readout, run ring and job meters.
  *
  * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
@@ -52,9 +54,8 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
     public static final Identifier DYE_MASK =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
 
-    /** The door's angle in this frame, in degrees; absent while the door is shut. */
-    private static final DataTicket<Float> DOOR_ANGLE =
-            DataTicket.create("projectnublar_sequencer_door_angle", Float.class);
+    private static final Identifier LIGHTS_OFF =
+            Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_lights_off.png");
 
     /** The bone of the door part, which turns about Y at its pivot [23.5, 13.5, -2]. */
     private static final String DOOR_BONE =
@@ -69,6 +70,22 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         super(context, LOOK, DYE_MASK);
     }
 
+    @Override
+    protected Identifier lightsOffTexture() {
+        return LIGHTS_OFF;
+    }
+
+    @Override
+    protected ScreenState createScreenState() {
+        return new SequencerScreenState();
+    }
+
+    @Override
+    protected float glowBrightness(
+            SequencerBlockEntity machine, float partialTick, ScreenState screens) {
+        return screens.glowBrightness();
+    }
+
     /**
      * Returns the Sequencer's dye colour ({@link SequencerDyeTint#tint}), darker while the model
      * shows the dark texture; none for a Sequencer with no colour.
@@ -78,41 +95,51 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         return SequencerDyeTint.tint(machine.dyeColor(), darkTexture);
     }
 
-    /**
-     * Stores the door's angle of this frame ({@link DoorSwing#angle}) while the door is not shut.
-     */
+    /** Extracts the door angle and the two synced run clocks within the pose view distance. */
     @Override
     protected void addPoseData(
             SequencerBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         Level level = machine.getLevel();
-        if (level == null) {
-            return;
-        }
-        float angle =
-                DoorSwing.angle(
-                        machine.screenOpen(),
-                        machine.screenFlipGameTime(),
-                        machine.doorAngleAtFlip(),
-                        level.getGameTime(),
-                        partialTick);
-        if (angle == DoorSwing.CLOSED_ANGLE) {
-            // A shut door stores nothing, so an idle Sequencer boxes no Float per frame.
-            return;
-        }
-        // The data map holds objects: one Float per frame while the door is open or swings.
-        renderState.addGeckolibData(DOOR_ANGLE, angle);
+        SequencerScreenState screens =
+                (SequencerScreenState) renderState.getGeckolibData(SCREEN_STATE);
+        long gameTime = level == null ? 0 : level.getGameTime();
+        var sequence = machine.clock(SequencerMachine.SEQUENCE_TASK);
+        var synthesis = machine.clock(SequencerMachine.SYNTHESIS_TASK);
+        screens.clocks(sequence, synthesis);
+        screens.sample(
+                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, partialTick),
+                sequence.running(),
+                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, partialTick),
+                synthesis.running());
+        screens.doorAngle =
+                level == null
+                        ? DoorSwing.CLOSED_ANGLE
+                        : DoorSwing.angle(
+                                machine.screenOpen(),
+                                machine.screenFlipGameTime(),
+                                machine.doorAngleAtFlip(),
+                                gameTime,
+                                partialTick);
+    }
+
+    @Override
+    protected void submitScreenLayer(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks,
+            ScreenState screens) {
+        ((SequencerScreenState) screens).pictures.submit(pass, tasks, SCREEN_ORDER);
     }
 
     /** Turns the {@code Door} bone about Y at its pivot by the stored angle. */
     @Override
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
-        Float angle = pass.getGeckolibData(DOOR_ANGLE);
-        if (angle == null) {
+        SequencerScreenState screens = (SequencerScreenState) pass.getGeckolibData(SCREEN_STATE);
+        if (screens.doorAngle == DoorSwing.CLOSED_ANGLE) {
             return;
         }
         BoneSnapshot door = snapshots.get(DOOR_BONE).orElse(null);
         if (door != null) {
-            door.setRotY(door.getRotY() + angle * Mth.DEG_TO_RAD);
+            door.setRotY(door.getRotY() + screens.doorAngle * Mth.DEG_TO_RAD);
         }
     }
 }

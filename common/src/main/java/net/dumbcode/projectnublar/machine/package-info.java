@@ -16,7 +16,11 @@
  *       and register the blocks, block entities and part items through {@link MachineRegistration}.
  *       Keep any machine-specific rendered fields in sync with the client. Override
  *       {@code hasStaticModel()} to return false when the renderer must draw the model even
- *       at rest, as for the Processor. Use {@code prepareInputs()} to handle pending inputs
+ *       at rest, as for the Processor. Override {@code hasScreens()} for a static model that
+ *       gives way to the renderer during power motion or while a powered job holds progress.
+ *       The master syncs the last power edge through {@code powerFlipGameTime()}. The time is
+ *       transient and starts at {@code NO_POWER_FLIP} when the master is created or loaded.
+ *       Use {@code prepareInputs()} to handle pending inputs
  *       on the server before dirty task rules are checked. The Processor uses it to empty a
  *       water bucket when the tank can take the full bucket.</li>
  *   <li>Extend {@link MachineMenu} and return the subclass from the master's {@code createMenu}.

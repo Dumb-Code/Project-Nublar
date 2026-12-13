@@ -7,6 +7,8 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.client.machine.ScreenState;
+import net.dumbcode.projectnublar.client.sequencer.SequencerScreenState;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -54,8 +56,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
     private static final int SLOT_GLOW_PIXELS = 37;
     private static final float ANGLE_TOLERANCE = 0.01F;
     private static final float FROZEN_PARTIAL_TICK = 1.0F;
-    private static final DataTicket<Float> DOOR_ANGLE =
-            DataTicket.create("projectnublar_sequencer_door_angle", Float.class);
+    private static final DataTicket<ScreenState> SCREEN_STATE =
+            DataTicket.create("projectnublar_machine_screen_state", ScreenState.class);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -215,13 +217,16 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
             var state =
                     client.getBlockEntityRenderDispatcher()
                             .tryExtractRenderState(machine, FROZEN_PARTIAL_TICK, null, true);
-            Float actual = state == null ? null : state.getGeckolibData(DOOR_ANGLE);
+            ScreenState screens = state == null ? null : state.getGeckolibData(SCREEN_STATE);
+            if (!(screens instanceof SequencerScreenState sequencerScreens)) {
+                throw new IllegalStateException("Missing Sequencer screen state at tick " + age);
+            }
+            float actual = sequencerScreens.doorAngle();
             float rule =
                     DoorSwing.angle(
                             true, flip, machine.doorAngleAtFlip(), frameTime, FROZEN_PARTIAL_TICK);
             require(
-                    actual != null
-                            && Math.abs(actual - rule) <= ANGLE_TOLERANCE
+                    Math.abs(actual - rule) <= ANGLE_TOLERANCE
                             && Math.abs(actual - quadraticAngle) <= ANGLE_TOLERANCE,
                     "Expected " + quadraticAngle + " degrees at tick " + age + ", found " + actual);
         });
@@ -230,8 +235,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                 "f14b_p12_door_tick_" + age,
                 new Region(461, 148, 156, 96),
                 List.of());
-        fixture.context.runOnClient(client ->
-                require(client.level.getGameTime() == frameTime, "Door snapshot clock advanced"));
+        // No clock check after the picture: the server's time packet, which it sends every 20
+        // ticks also while frozen, may set the clock back while the picture is read back.
     }
 
     private static void checkPowerLoss(Fixture fixture) {

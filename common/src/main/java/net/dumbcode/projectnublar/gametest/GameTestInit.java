@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorLookGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
@@ -644,6 +645,89 @@ public final class GameTestInit {
                 () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
         TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
                 () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
+        // Right-click draws with an empty syringe (F1.2).
+        TEST_FUNCTIONS.register("acowdrawgivesonesyringeofcowdna",
+                () -> SyringeGameTests::aCowDrawGivesOneSyringeOfCowDna);
+        TEST_FUNCTIONS.register("tendrawsintentickskillatenhpcow",
+                () -> SyringeGameTests::tenDrawsInTenTicksKillATenHpCow);
+        TEST_FUNCTIONS.register("adamageofzerohurtsnoanimal",
+                () -> SyringeGameTests::aDamageOfZeroHurtsNoAnimal);
+        TEST_FUNCTIONS.register("asyringeonanondonordoesnothing",
+                () -> SyringeGameTests::aSyringeOnANonDonorDoesNothing);
+        TEST_FUNCTIONS.register("atraderllamagivesllamadna",
+                () -> SyringeGameTests::aTraderLlamaGivesLlamaDna);
+        TEST_FUNCTIONS.register("twoparrotcoloursgivesyringesthatdonotstack",
+                () -> SyringeGameTests::twoParrotColoursGiveSyringesThatDoNotStack);
+        TEST_FUNCTIONS.register("acatdrawkeepsitsbreed",
+                () -> SyringeGameTests::aCatDrawKeepsItsBreed);
+        TEST_FUNCTIONS.register("aminecartanarmorstandandaplayergivenothing",
+                () -> SyringeGameTests::aMinecartAnArmorStandAndAPlayerGiveNothing);
+        TEST_FUNCTIONS.register("adinosaurgivesnothing",
+                () -> SyringeGameTests::aDinosaurGivesNothing);
+        TEST_FUNCTIONS.register("afullinventorydropsthefilledsyringe",
+                () -> SyringeGameTests::aFullInventoryDropsTheFilledSyringe);
+        TEST_FUNCTIONS.register("atropicalfishdrawkeepsitstwocolours",
+                () -> SyringeGameTests::aTropicalFishDrawKeepsItsTwoColours);
+        TEST_FUNCTIONS.register("achickeninlovegivesanembryosyringenamedchicken",
+                () -> SyringeGameTests::aChickenInLoveGivesAnEmbryoSyringeNamedChicken);
+        TEST_FUNCTIONS.register("aturtleinlovegivesanembryosyringenamedturtle",
+                () -> SyringeGameTests::aTurtleInLoveGivesAnEmbryoSyringeNamedTurtle);
+        TEST_FUNCTIONS.register("achickennotinlovegivesdna",
+                () -> SyringeGameTests::aChickenNotInLoveGivesDna);
+        TEST_FUNCTIONS.register("aparrotgivesdnaonly",
+                () -> SyringeGameTests::aParrotGivesDnaOnly);
+        TEST_FUNCTIONS.register("anembryodrawleavestheanimalinloveandunhurt",
+                () -> SyringeGameTests::anEmbryoDrawLeavesTheAnimalInLoveAndUnhurt);
+        TEST_FUNCTIONS.register("anembryodrawusesonesyringe",
+                () -> SyringeGameTests::anEmbryoDrawUsesOneSyringe);
+        TEST_FUNCTIONS.register("theeggprinterslottakestheembryosyringe",
+                () -> SyringeGameTests::theEggPrinterSlotTakesTheEmbryoSyringe);
+        TEST_FUNCTIONS.register("thedonorsurvivesasaveandload",
+                () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("asyringedrawnfromacowaddsitsdnaandcomesbackempty",
+                () -> SequencingGameTests::aSyringeDrawnFromACowAddsItsDnaAndComesBackEmpty);
+        TEST_FUNCTIONS.register("adrawntropicalfishsyringerecordsitscolours",
+                () -> SequencingGameTests::aDrawnTropicalFishSyringeRecordsItsColours);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerplaysitspowerdownsound",
+                () -> SequencerSoundGameTests::anIdleSequencerThatLosesPowerPlaysItsPowerDownSound);
+        TEST_FUNCTIONS.register("ajobthatstopsforlackofpowerplaysthepowerdownsoundonce", () ->
+                SequencerSoundGameTests::aJobThatStopsForLackOfPowerPlaysThePowerDownSoundOnce);
+        TEST_FUNCTIONS.register("amachinewithoutscreensplaysnopowerdownwhenidle",
+                () -> SequencerSoundGameTests::aMachineWithoutScreensPlaysNoPowerDownWhenIdle);
+        TEST_FUNCTIONS.register("adarksequencerwithchargedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::aDarkSequencerWithChargeDoesNotReplayPowerDown);
+        TEST_FUNCTIONS.register("apoweredsequencerwithheldprogressstaysanimated",
+                () -> SequencerLookGameTests::aPoweredSequencerWithHeldProgressStaysAnimated);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel",
+                () -> SequencerLookGameTests::anIdleSequencerThatLosesPowerIsAnimatedForTheTurnOffThenShowsTheUnlitModel);
+        TEST_FUNCTIONS.register("powerbackkeepsthesequenceranimatedforthepowerup",
+                () -> SequencerLookGameTests::powerBackKeepsTheSequencerAnimatedForThePowerUp);
+        TEST_FUNCTIONS.register("thepowerfliptimeisintheupdatetagandnotinthesave",
+                () -> SequencerLookGameTests::thePowerFlipTimeIsInTheUpdateTagAndNotInTheSave);
+        TEST_FUNCTIONS.register("asequencerwithheldprogresssendsnoupdatepertick",
+                () -> SequencerLookGameTests::aSequencerWithHeldProgressSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("astoppedjobkeepsitsprogressinitsclock",
+                () -> SequencerLookGameTests::aStoppedJobKeepsItsProgressInItsClock);
+        TEST_FUNCTIONS.register("thewaterlevelisintheupdatetag",
+                () -> ProcessorLookGameTests::theWaterLevelIsInTheUpdateTag);
+        TEST_FUNCTIONS.register("thewaterlevelsyncsonlywhenitchanges",
+                () -> ProcessorLookGameTests::theWaterLevelSyncsOnlyWhenItChanges);
+        TEST_FUNCTIONS.register("aprocessorwithastilltanksendsnoupdatepertick",
+                () -> ProcessorLookGameTests::aProcessorWithAStillTankSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("arunthatuseswaterlowersthesyncedlevel",
+                () -> ProcessorLookGameTests::aRunThatUsesWaterLowersTheSyncedLevel);
+        TEST_FUNCTIONS.register("thesavedwateramountisunchanged",
+                () -> ProcessorLookGameTests::theSavedWaterAmountIsUnchanged);
+        TEST_FUNCTIONS.register("theprocessorisdrawnbyitsrendereratidle",
+                () -> ProcessorLookGameTests::theProcessorIsDrawnByItsRendererAtIdle);
+        TEST_FUNCTIONS.register("afullfishentrytakesonlynewcolours",
+                () -> SequencingGameTests::aFullFishEntryTakesOnlyNewColours);
+        TEST_FUNCTIONS.register("loadingduringstallgracedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::loadingDuringStallGraceDoesNotReplayPowerDown);
+        TEST_FUNCTIONS.register("aworkingsequencersyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
+        TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
     }
 
     private GameTestInit() {

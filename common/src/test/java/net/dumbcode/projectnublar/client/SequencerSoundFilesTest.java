@@ -39,21 +39,26 @@ final class SequencerSoundFilesTest {
             RepositoryFiles.resolve(
                     Path.of("common/src/main/resources/assets/projectnublar/sounds"));
 
-    /** The six events of lead decision L7. */
+    /** The Sequencer events of L7 and D567. */
     private static final List<Identifier> EVENTS =
             List.of(
                     SequencerSounds.START_ID,
                     SequencerSounds.WORKING_ID,
                     SequencerSounds.FINISHED_ID,
+                    SequencerSounds.SYNTHESIS_FINISHED_ID,
                     SequencerSounds.POWER_DOWN_ID,
                     SequencerSounds.DOOR_OPEN_ID,
                     SequencerSounds.DOOR_CLOSE_ID);
 
-    /** The events that have a file (L7), with the file's sound name. */
+    /** The work sounds with their file names. */
     private static final Map<Identifier, String> FILES =
             Map.of(
                     SequencerSounds.WORKING_ID, "projectnublar:block/sequencer/working",
-                    SequencerSounds.POWER_DOWN_ID, "projectnublar:block/sequencer/power_down");
+                    SequencerSounds.POWER_DOWN_ID, "projectnublar:block/sequencer/power_down",
+                    SequencerSounds.START_ID, "projectnublar:block/sequencer/start",
+                    SequencerSounds.FINISHED_ID, "projectnublar:block/sequencer/finished",
+                    SequencerSounds.SYNTHESIS_FINISHED_ID,
+                            "projectnublar:block/sequencer/synthesis_finished");
 
     /** The bytes at the start of an Ogg page. */
     private static final byte[] OGG_CAPTURE = "OggS".getBytes(StandardCharsets.US_ASCII);
@@ -84,6 +89,18 @@ final class SequencerSoundFilesTest {
     private static final String WORKING_SOURCE_SHA256 =
             "6942338a2d4263ce8b764ddd2ead045454816220bca72a64c38d902c4d4155d7";
 
+    /** SHA-256 of the lead's start sound, lib-09.ogg (D566). */
+    private static final String START_SHA256 =
+            "d9f808a49aa9ff793df3a440979fb7c40a287d8223b9c61fa1b55aeb0bafe81b";
+
+    /** SHA-256 of the lead's sequencing-complete sound, lib-12.ogg (D567). */
+    private static final String FINISHED_SHA256 =
+            "f9e505a4c004efe0b55d4c6862c2195335c267f6f7b46c6521d26a8fc16fb08b";
+
+    /** SHA-256 of the lead's synthesis-complete sound, lib-14.ogg (D567). */
+    private static final String SYNTHESIS_FINISHED_SHA256 =
+            "e7b34fe808b683e16f330cc84870620883a191039e822480fb0338515ee8993b";
+
     @Test
     void theEventIdsAreThePlannedOnes() {
         assertEquals(
@@ -91,6 +108,7 @@ final class SequencerSoundFilesTest {
                         "projectnublar:block.sequencer.start",
                         "projectnublar:block.sequencer.working",
                         "projectnublar:block.sequencer.finished",
+                        "projectnublar:block.sequencer.synthesis_finished",
                         "projectnublar:block.sequencer.power_down",
                         "projectnublar:block.sequencer.door_open",
                         "projectnublar:block.sequencer.door_close"),
@@ -121,28 +139,38 @@ final class SequencerSoundFilesTest {
     }
 
     @Test
-    void onlyTheLoopAndThePowerDownHaveAFileAndNeitherStreams() throws IOException {
+    void theStartAndTheFinishedSoundHaveAFile() throws IOException {
         JsonObject sounds = read(SOUNDS);
-        for (Identifier event : EVENTS) {
-            JsonArray files = sounds.getAsJsonObject(event.getPath()).getAsJsonArray("sounds");
-            String expected = FILES.get(event);
-            if (expected == null) {
-                assertTrue(files.isEmpty(), event + " has a file before the lead picked one");
-                continue;
-            }
-            assertEquals(1, files.size(), event.toString());
-            JsonElement file = files.get(0);
-            String name =
-                    file.isJsonObject()
-                            ? file.getAsJsonObject().get("name").getAsString()
-                            : file.getAsString();
-            assertEquals(expected, name, event.toString());
-            assertFalse(
-                    file.isJsonObject()
-                            && file.getAsJsonObject().has("stream")
-                            && file.getAsJsonObject().get("stream").getAsBoolean(),
-                    event + " streams, but its file is shorter than 10 s");
+        assertSoundFile(sounds, SequencerSounds.START_ID);
+        assertSoundFile(sounds, SequencerSounds.FINISHED_ID);
+        assertSoundFile(sounds, SequencerSounds.SYNTHESIS_FINISHED_ID);
+    }
+
+    @Test
+    void theLoopAndPowerDownHaveFilesAndBothDoorEventsStaySilent() throws IOException {
+        JsonObject sounds = read(SOUNDS);
+        assertSoundFile(sounds, SequencerSounds.WORKING_ID);
+        assertSoundFile(sounds, SequencerSounds.POWER_DOWN_ID);
+        for (Identifier door :
+                List.of(SequencerSounds.DOOR_OPEN_ID, SequencerSounds.DOOR_CLOSE_ID)) {
+            assertTrue(
+                    sounds.getAsJsonObject(door.getPath()).getAsJsonArray("sounds").isEmpty(),
+                    door + " has a file before the lead picked one");
         }
+    }
+
+    private static void assertSoundFile(JsonObject sounds, Identifier event) {
+        JsonArray files = sounds.getAsJsonObject(event.getPath()).getAsJsonArray("sounds");
+        assertEquals(1, files.size(), event.toString());
+        JsonElement file = files.get(0);
+        String name =
+                file.isJsonObject()
+                        ? file.getAsJsonObject().get("name").getAsString()
+                        : file.getAsString();
+        assertEquals(FILES.get(event), name, event.toString());
+        assertFalse(
+                file.isJsonObject() && file.getAsJsonObject().has("stream"),
+                event + " should omit the stream flag");
     }
 
     @Test
@@ -155,13 +183,29 @@ final class SequencerSoundFilesTest {
     }
 
     @Test
-    void theTwoFilesExistAndAreMono() throws IOException {
+    void theFourFilesExistAndAreMono() throws IOException {
         for (String name : FILES.values()) {
             String path = name.substring(name.indexOf(':') + 1) + ".ogg";
             Path file = SOUND_FOLDER.resolve(path);
             assertTrue(Files.isRegularFile(file), "no file " + file);
             assertEquals(1, vorbisChannels(Files.readAllBytes(file)), file + " is not mono");
         }
+    }
+
+    @Test
+    void theStartSourceCopyInTheModIsTheNamedOne() throws IOException {
+        assertPickedFile("start.ogg", START_SHA256);
+    }
+
+    @Test
+    void theJobCompletionFilesAreTheLeadsPicks() throws IOException {
+        assertPickedFile("finished.ogg", FINISHED_SHA256);
+        assertPickedFile("synthesis_finished.ogg", SYNTHESIS_FINISHED_SHA256);
+    }
+
+    private static void assertPickedFile(String name, String expectedHash) throws IOException {
+        Path file = SOUND_FOLDER.resolve("block/sequencer").resolve(name);
+        assertEquals(expectedHash, sha256(Files.readAllBytes(file)), name);
     }
 
     @Test

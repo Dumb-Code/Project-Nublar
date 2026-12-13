@@ -77,6 +77,7 @@ public class ProjectNublarNeoForge {
         container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
                 NublarConfig.CLIENT_FILE);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
+        net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }
 
     /**

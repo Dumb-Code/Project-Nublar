@@ -168,7 +168,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final int IRON_CHIP_EXTRA_DRAW_FE = 16;
     /** The most drives that the drive slot holds, so a run writes exactly one drive. */
     private static final int DRIVE_SLOT_LIMIT = 1;
-    /** The six sounds that {@link #soundsPlayed} counts, in the order of its counters. */
+    /** The sounds that {@link #soundsPlayed} counts, in the order of its counters. */
     private static final List<Supplier<SoundEvent>> COUNTED_SOUNDS =
             List.of(
                     SequencerMachine.START_SOUND,
@@ -176,7 +176,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                     SequencerMachine.FINISHED_SOUND,
                     SequencerMachine.POWER_DOWN_SOUND,
                     SequencerMachine.DOOR_OPEN_SOUND,
-                    SequencerMachine.DOOR_CLOSE_SOUND);
+                    SequencerMachine.DOOR_CLOSE_SOUND,
+                    SequencerMachine.SYNTHESIS_FINISHED_SOUND);
 
     private final ContainerData sequencerData = new SequencerData();
     /** How often each of {@link #COUNTED_SOUNDS} played on the server; never saved. */
@@ -205,6 +206,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     @Override
     protected MachineMenu createMenu(int containerId, Inventory inventory) {
         return new SequencerMenu(containerId, inventory, this);
+    }
+
+    @Override
+    protected boolean hasScreens() {
+        return true;
     }
 
     /** Returns the sequencing task, then the synthesis task. */
@@ -385,6 +391,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     public int soundsPlayed(Supplier<SoundEvent> sound) {
         int index = COUNTED_SOUNDS.indexOf(sound);
         return index < 0 ? 0 : this.soundCounts[index];
+    }
+
+    /** Selects the synthesis completion sound for the synthesis task (D567). */
+    @Override
+    protected @Nullable Supplier<SoundEvent> finishedSound(int taskIndex) {
+        return taskIndex == SequencerMachine.SYNTHESIS_TASK
+                ? SequencerMachine.SYNTHESIS_FINISHED_SOUND
+                : super.finishedSound(taskIndex);
     }
 
     /** Plays the sound, then counts it on the server ({@link #soundsPlayed}). */

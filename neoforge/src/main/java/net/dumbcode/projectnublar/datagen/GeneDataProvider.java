@@ -43,9 +43,6 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
     /** The gene data of every vanilla entity that has any, keyed by entity type id. */
     public static Map<Identifier, GeneData> getGeneData() {
         Map<Identifier, GeneData> geneData = new HashMap<>();
-        geneData.put(loc(EntityTypes.ALLAY), new GeneData(Map.of(
-
-        ), Map.of("base", List.of())));
         geneData.put(loc(EntityTypes.AXOLOTL), new GeneData(Map.of(), Map.of("base", List.of())));
         geneData.put(loc(EntityTypes.BAT), new GeneData(Map.of(
                 GeneInit.SIZE.get(), 0.75d,

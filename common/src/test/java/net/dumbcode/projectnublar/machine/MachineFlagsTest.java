@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,15 @@ class MachineFlagsTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void aStoppedClockRefreshesOnlyWhenItsProgressChanges() {
+        int duration = MachineBlockEntity.ACTIVE_LOOK_TICKS;
+        RunClock stopped = new RunClock(STOPPED_AT, duration / 2, duration, false);
+        long now = STOPPED_AT + duration;
+        assertFalse(MachineBlockEntity.needsProgressSync(stopped, stopped.ticksAtEdge(), now));
+        assertTrue(MachineBlockEntity.needsProgressSync(stopped, 0, now));
     }
 
     @Test

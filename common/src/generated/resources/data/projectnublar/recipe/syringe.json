@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "L": "#c:glass_blocks/colorless",
+    "N": "#c:nuggets/iron"
+  },
+  "pattern": [
+    "I",
+    "L",
+    "N"
+  ],
+  "result": {
+    "id": "projectnublar:syringe"
+  }
+}

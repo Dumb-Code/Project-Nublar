@@ -1,15 +1,25 @@
 package net.dumbcode.projectnublar.client.processor;
 
+import com.geckolib.renderer.base.RenderPassInfo;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
+import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.processor.rule.ProcessorGlow;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-/** Renders the placed Processor parts and its installed tank tiers, including while idle. */
+/**
+ * Renders the placed Processor parts and installed tank tiers, including while idle. The glow mask
+ * pulses over a lights-off base while the Processor works. The two drum meters show run progress
+ * and water level. The columns move and the console readout scrolls during extraction. All three
+ * screens close and reopen with power changes.
+ */
 public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntity> {
     /** The Processor model and its normal, unpowered and emissive textures. */
     public static final MachineLook LOOK =
@@ -19,9 +29,23 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
                     Constants.modLoc("textures/block/processor_dark.png"),
                     Constants.modLoc("textures/block/processor_glow.png"));
 
+    private static final Identifier LIGHTS_OFF =
+            Constants.modLoc("textures/block/processor_lights_off.png");
+    private static final int EXTRACTION = 0;
+
     /** Creates the renderer for the Processor master. */
     public ProcessorRenderer(BlockEntityRendererProvider.Context context) {
         super(context, LOOK);
+    }
+
+    @Override
+    protected Identifier lightsOffTexture() {
+        return LIGHTS_OFF;
+    }
+
+    @Override
+    protected ScreenState createScreenState() {
+        return new ProcessorScreens();
     }
 
     @Override
@@ -29,6 +53,29 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
         var level = machine.getLevel();
         return ProcessorGlow.brightness(
                 machine.isActive(), level == null ? 0L : level.getGameTime(), partialTick);
+    }
+
+    @Override
+    protected void addPoseData(
+            ProcessorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
+        var screens = (ProcessorScreens) renderState.getGeckolibData(SCREEN_STATE);
+        var level = machine.getLevel();
+        long gameTime = level == null ? 0 : level.getGameTime();
+        screens.sample(
+                machine.clock(EXTRACTION),
+                machine.progressFraction(EXTRACTION, gameTime, partialTick),
+                machine.waterLevel(),
+                machine.getBlockPos(),
+                gameTime,
+                glowBrightness(machine, partialTick));
+    }
+
+    @Override
+    protected void submitScreenLayer(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks,
+            ScreenState screens) {
+        ((ProcessorScreens) screens).submit(pass, tasks, SCREEN_ORDER);
     }
 
     @Override

@@ -557,6 +557,11 @@ class NublarConfigTest {
         assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.ssd", 1, 3600);
         assertEquals(20, commonDefault("power.machine_draw.sequencer.sequence"));
         assertRange(NublarConfig.COMMON_SPEC, "power.machine_draw.sequencer.sequence", 0, 10_000);
+        var damage = valueSpec(NublarConfig.COMMON_SPEC, "sequencer.syringe_damage");
+        assertEquals(1.0, (double) damage.getDefault(), TOLERANCE);
+        ModConfigSpec.Range<Double> range = damage.getRange();
+        assertEquals(0.0, range.getMin(), TOLERANCE);
+        assertEquals(1024.0, range.getMax(), TOLERANCE);
     }
 
     @Test
@@ -565,11 +570,13 @@ class NublarConfigTest {
         common.set("sequencer.drive_seconds.hard_drive", 12);
         common.set("sequencer.drive_seconds.ssd", 3);
         common.set("power.machine_draw.sequencer.sequence", 35);
+        common.set("sequencer.syringe_damage", 2.5);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
         try {
             assertEquals(12, NublarConfig.sequencerDriveSeconds("hard_drive"));
             assertEquals(3, NublarConfig.sequencerDriveSeconds("ssd"));
             assertEquals(35, NublarConfig.sequencerSequenceDrawFePerTick());
+            assertEquals(2.5, NublarConfig.syringeDamage(), TOLERANCE);
             assertThrows(IllegalArgumentException.class,
                     () -> NublarConfig.sequencerDriveSeconds("floppy"));
         } finally {

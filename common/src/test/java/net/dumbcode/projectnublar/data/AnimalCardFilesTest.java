@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 class AnimalCardFilesTest {
     private static final Map<String, String> VANILLA_DIETS =
             Map.ofEntries(
-                    entry("allay", "omnivore"),
                     entry("axolotl", "carnivore"),
                     entry("bat", "carnivore"),
                     entry("bee", "herbivore"),

@@ -22,9 +22,8 @@ import org.jetbrains.annotations.Nullable;
  *     Overworld 1.0 up, 0.8 north and south, 0.6 east and west, 0.5 down), which the block lighter
  *     bakes into a block model's vertex colour. A normal between faces gets a blend weighted by
  *     the squares of its parts, so a turning bone changes its shade smoothly ({@link #shade}).</li>
- * <li>The light is the light of the cell next to the master cell on the face's side
- *     ({@link #sample}): the light that the flat block lighter gives each face of a block model
- *     that lies on or past the master cell's side.</li>
+ * <li>The light comes from the cell next to the master on that side, with a fallback for
+ *     neighbours that give no light (see {@link #sample}).</li>
  * <li>The normal is the direction of the level's first diffuse light ({@code Lighting}'s
  *     {@code DIFFUSE_LIGHT_0}, the same in the Nether), so the entity shader's own directional
  *     light gives 1.0 and adds nothing. In the Nether it gives about 0.995 after the normal is
@@ -60,9 +59,14 @@ final class BlockFaceLighting implements VertexConsumer {
     private @Nullable VertexConsumer buffer;
 
     /**
-     * Takes this tick's lights, once per game tick: for each direction, the light of the cell
-     * next to the master on that side, read as the block lighter reads it for the master's block
-     * model (with the master's block state), and the level's face shades.
+     * Samples the six neighbours once per tick with the master's state, like the flat block
+     * lighter. Vanilla can cull a face against a solid block. A machine face can extend beyond
+     * that block, so a zero sample would black out the exposed part too.
+     *
+     * <p>Only zero samples inherit the highest sky and block light across the six neighbours.
+     * This keeps an exposed side as bright as open sky without flattening shaded faces. If all
+     * six are dark, use the master's light as vanilla does for a block entity. A machine in
+     * complete darkness stays dark.
      *
      * @param level       the client level
      * @param master      the master cell
@@ -75,10 +79,22 @@ final class BlockFaceLighting implements VertexConsumer {
             return;
         }
         this.sampledTick = gameTime;
+        int brightest = 0;
         for (Direction direction : DIRECTIONS) {
             this.probe.setWithOffset(master, direction);
-            this.faceLight[direction.get3DDataValue()] = LightCoordsUtil.getLightCoords(
+            int light = LightCoordsUtil.getLightCoords(
                     LightCoordsUtil.BrightnessGetter.DEFAULT, level, masterState, this.probe);
+            this.faceLight[direction.get3DDataValue()] = light;
+            brightest = LightCoordsUtil.max(brightest, light);
+        }
+        if (brightest == 0) {
+            brightest = LightCoordsUtil.getLightCoords(
+                    LightCoordsUtil.BrightnessGetter.DEFAULT, level, masterState, master);
+        }
+        for (int i = 0; i < this.faceLight.length; i++) {
+            if (this.faceLight[i] == 0) {
+                this.faceLight[i] = brightest;
+            }
         }
         this.lighting = level.cardinalLighting();
     }

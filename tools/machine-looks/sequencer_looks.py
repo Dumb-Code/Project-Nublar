@@ -1,4 +1,4 @@
-"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, D539, D540, D551).
+"""Make the Sequencer's glow, dark, lights-off and dye textures (D474, D483, D518, D539-D540, D551).
 
 Usage, from the repository root:
     python tools/machine-looks/sequencer_looks.py
@@ -13,26 +13,27 @@ Outputs, next to the texture:
     sequencer_glow.png      the powered look: the map's pixels in their real colour, the tube
                             liquid deeper and the monitor brighter (D551), all else transparent
     sequencer_dark.png      the no-power look: the housing a little darker, the map's pixels off
+    sequencer_lights_off.png  the powered housing with every light of the map off (D518)
     sequencer_dye_mask.png  the parts that take a dye: each pixel of the blue paint as a light grey
                             that keeps its shading, all else transparent
 
 The map is 128 x 128. An opaque pixel is a light: the monitor face, the control marks on the
 computer, the rack indicators, the four indicator cubes, the cyan strip lamp and the tube liquid
 (the selection of the 2026-11-30 trial, jobs B and G). White marks a lamp or fluid pixel. Cyan
-(0, 255, 255) marks the monitor glass. Painted trim, the PN lettering, the blue casing stripe and
+(0, 255, 255) marks the glass of both screens. Painted trim, the PN lettering, the blue casing stripe and
 the yellow labels are not in the map (style guide 12).
 
 The lead's pick D551 (candidate B and the monitor 30 % brighter, on the F1.4b look page of
 tools/concept-render/f14b_look_candidates.py) changes two parts of the glow only. Each lit pixel on a
 face of a test tube (the model's TUBE_SIZE cubes) glows in the brightest colour of the tube faces
 that is darker than its own, less the red cap, so the liquid is one step deeper in the tube's own
-colours. Each monitor face pixel glows as the texture times MONITOR_GAIN, cut at 255 per channel,
-halves to even as on the look page. The dark texture and the dye mask do not change: the map stays.
+colours. The monitor face glows at MONITOR_GAIN, cut at 255 per channel, halves to even as on the
+look page. The three meters show their empty tracks before this gain (D518).
 
 The full no-power step of a housing pixel goes to a darker colour of the texture itself (BODY).
 The dark texture takes only NO_POWER_STEP of that step (D540: the darkening falls by 70 %), so the
-housing keeps about 93 % of its brightness. Lamps and screens take their full unlit colour, as
-before. Nothing is redrawn.
+housing keeps about 93 % of its brightness. Lamps take their full unlit colour; both screens go
+black (D518).
 
 The dye mask takes the artist's blue paint (D539): every opaque pixel whose hue is in PAINT_HUE and
 whose saturation is at least PAINT_MIN_SATURATION, less the lights of the map (a lamp or a screen
@@ -62,6 +63,13 @@ BODY = 0.78     # the full no-power step: the housing times its source colour, b
 NO_POWER_STEP = 0.3  # D540: the housing takes 30 % of the full step to its dark colour
 LAMP_OFF = 0.28  # guess: an unlit lamp, times the brightest channel of its lit colour
 SCREEN = (0, 255, 255)
+MONITOR_FACE = (78, 79, 13, 8)  # D551, D518: only this screen gets gain (left, top, width, height)
+SMALL_SCREEN = (33, 55, 7, 3)  # D518 mock-up: PX, PY, PW, PH
+SEQUENCING_METER_X = SMALL_SCREEN[0] + 4  # mock-up's sequencing meter at PX + 4
+SYNTHESIS_METER_X = SMALL_SCREEN[0] + 6  # mock-up's synthesis meter at PX + 6
+GREEN_BAR_LENGTH = 4  # mock-up's MONITOR_TRACK[:4]: the artist's bar is green there
+TRACK = (0x66, 0x76, 0x85)     # TRACK and HIGH of the D518 mock-up's empty meters
+STOP_MARK = (0x47, 0xC2, 0x34)
 TUBE_SIZE = [1, 4, 1]   # the 16 test tubes are the model's 1 x 4 x 1 cubes
 MONITOR_GAIN = 1.3      # D551: the monitor face 30 % brighter in the glow
 
@@ -128,7 +136,7 @@ def make(texture, lit_map, geo):
         raise SystemExit("the map marks a transparent pixel of the texture")
 
     palette = np.unique(rgb[alpha == 255], axis=0).astype(float)
-    # Low-saturation colours of the texture: the off state of glass and lamp caps.
+    # Low-saturation colours of the texture: the off state of lamp caps.
     neutral = palette[(np.ptp(palette, axis=1) <= 25)
                       & (palette[:, 0] <= palette[:, 1])
                       & (palette[:, 1] <= palette[:, 2])
@@ -155,11 +163,7 @@ def make(texture, lit_map, geo):
     dest[housing_area] = np.floor(rgb[housing_area] + NO_POWER_STEP * (full - rgb[housing_area])
                                   + 0.5).astype(np.uint8)
 
-    # An off screen is one even dark glass: its graphic goes away, so the change is more than
-    # a colour (D354). The glass is darker than the darkest pixel of the lit screen.
-    if screen.any():
-        darkest = rgb[screen][np.argmin(luma(rgb[screen]))]
-        dest[screen] = below(neutral, darkest)
+    dest[screen] = 0  # D518: both screens are black glass without power.
 
     return glow_mask(texture, lit_map, tube_faces(geo)), dark
 
@@ -191,7 +195,18 @@ def glow_mask(texture, lit_map, tubes):
     for y, x in zip(*np.nonzero(lights & tubes)):
         glow[y, x, :3] = below(palette, rgb[y, x])
 
-    glow[screen, :3] = np.minimum(255, np.round(rgb[screen] * MONITOR_GAIN))
+    # The mock-up keeps the painted monitor track between the four fill pixels and the stop.
+    x, y, width, height = MONITOR_FACE
+    bar_y = y + height - 1
+    glow[bar_y, x:x + GREEN_BAR_LENGTH, :3] = TRACK
+    glow[bar_y, x + width - 1, :3] = STOP_MARK
+    _, panel_y, _, panel_height = SMALL_SCREEN
+    glow[panel_y:panel_y + panel_height, (SEQUENCING_METER_X, SYNTHESIS_METER_X), :3] = TRACK
+
+    inside_monitor = np.zeros_like(screen)
+    inside_monitor[y:y + height, x:x + width] = True
+    monitor = screen & inside_monitor
+    glow[monitor, :3] = np.minimum(255, np.round(glow[monitor, :3] * MONITOR_GAIN))
     return glow
 
 
@@ -238,9 +253,13 @@ def main():
 
     geo = json.loads(GEO.read_text(encoding="utf-8"))
     glow, dark = make(texture, lit_map, geo)
+    lights_off = texture.copy()
+    lights = lit_map[:, :, 3] > 0
+    lights_off[lights] = dark[lights]
     dye = dye_mask(texture, lit_map)
     Image.fromarray(glow).save(BLOCK / "sequencer_glow.png")
     Image.fromarray(dark).save(BLOCK / "sequencer_dark.png")
+    Image.fromarray(lights_off).save(BLOCK / "sequencer_lights_off.png")
     Image.fromarray(dye).save(BLOCK / "sequencer_dye_mask.png")
     print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels, "
           f"{int((dye[:, :, 3] > 0).sum())} dye pixels; "

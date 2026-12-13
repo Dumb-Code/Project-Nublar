@@ -111,7 +111,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("thedevfilterneverwears"),
                     environment("waternevergoesbelowzero"),
                     environment("abucketthatdoesnotfitwaits"),
-                    environment("turbofinisheseachjobintwentyticks"));
+                    environment("turbofinisheseachjobintwentyticks"),
+                    environment("arunthatuseswaterlowersthesyncedlevel"));
 
     /**
      * The environments of the tests that set the static machine network lookup: the lookup set
@@ -623,7 +624,50 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // own environment (CONFIG_ENVIRONMENTS): it sets power.basic_buffer_fe to 0.
             machineTest("acreativegeneratornevertrips", 40),
             new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
-                    environment("azerogeneratorbufferstoresandoffersnothing"), true));
+                    environment("azerogeneratorbufferstoresandoffersnothing"), true),
+            // Right-click draws with an empty syringe (F1.2).
+            machineTest("acowdrawgivesonesyringeofcowdna", 40),
+            machineTest("tendrawsintentickskillatenhpcow", 40),
+            machineTest("adamageofzerohurtsnoanimal", 40),
+            machineTest("asyringeonanondonordoesnothing", 40),
+            machineTest("atraderllamagivesllamadna", 40),
+            machineTest("twoparrotcoloursgivesyringesthatdonotstack", 40),
+            machineTest("acatdrawkeepsitsbreed", 40),
+            machineTest("aminecartanarmorstandandaplayergivenothing", 40),
+            machineTest("adinosaurgivesnothing", 40),
+            machineTest("afullinventorydropsthefilledsyringe", 40),
+            machineTest("atropicalfishdrawkeepsitstwocolours", 40),
+            machineTest("achickeninlovegivesanembryosyringenamedchicken", 40),
+            machineTest("aturtleinlovegivesanembryosyringenamedturtle", 40),
+            machineTest("achickennotinlovegivesdna", 40),
+            machineTest("aparrotgivesdnaonly", 40),
+            machineTest("anembryodrawleavestheanimalinloveandunhurt", 40),
+            machineTest("anembryodrawusesonesyringe", 40),
+            machineTest("theeggprinterslottakestheembryosyringe", 40),
+            machineTest("thedonorsurvivesasaveandload", 40),
+            machineTest("asyringedrawnfromacowaddsitsdnaandcomesbackempty", 320),
+            machineTest("adrawntropicalfishsyringerecordsitscolours", 320),
+            machineTest("anidlesequencerthatlosespowerplaysitspowerdownsound", 80),
+            machineTest("ajobthatstopsforlackofpowerplaysthepowerdownsoundonce", 80),
+            machineTest("amachinewithoutscreensplaysnopowerdownwhenidle", 80),
+            machineTest("adarksequencerwithchargedoesnotreplaypowerdown", 80),
+            machineTest("apoweredsequencerwithheldprogressstaysanimated", 160),
+            machineTest("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel", 80),
+            machineTest("powerbackkeepsthesequenceranimatedforthepowerup", 80),
+            machineTest("thepowerfliptimeisintheupdatetagandnotinthesave", 80),
+            machineTest("asequencerwithheldprogresssendsnoupdatepertick", 160),
+            machineTest("astoppedjobkeepsitsprogressinitsclock", 80),
+            machineTest("thewaterlevelisintheupdatetag", 20),
+            machineTest("thewaterlevelsyncsonlywhenitchanges", 40),
+            machineTest("aprocessorwithastilltanksendsnoupdatepertick", 140),
+            new TestEntry("arunthatuseswaterlowersthesyncedlevel", HerdGameTests.ARENA, 40,
+                    environment("arunthatuseswaterlowersthesyncedlevel"), true),
+            machineTest("thesavedwateramountisunchanged", 20),
+            machineTest("theprocessorisdrawnbyitsrendereratidle", 140),
+            machineTest("afullfishentrytakesonlynewcolours", 320),
+            machineTest("loadingduringstallgracedoesnotreplaypowerdown", 80),
+            machineTest("aworkingsequencersyncsitspowerflipimmediately", 80),
+            machineTest("aprocessorsyncsitspowerflipimmediately", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

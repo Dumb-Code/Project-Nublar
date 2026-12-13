@@ -234,6 +234,35 @@ public class ModLangProvider extends LanguageProvider {
         addMachineFramework();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
+        addSyringe();
+    }
+
+    private void addSyringe() {
+        add("item.projectnublar.syringe.dna", "DNA Filled Syringe");
+        add("tooltip.projectnublar.syringe.contains", "Contains %s%% %s DNA");
+        add("tooltip.projectnublar.tropical", "Fish colours: %s, %s");
+
+        String parrot = "tooltip.projectnublar.syringe.parrot.minecraft.";
+        add(parrot + "red_blue", "Red Parrot");
+        add(parrot + "blue", "Blue Parrot");
+        add(parrot + "green", "Green Parrot");
+        add(parrot + "yellow_blue", "Yellow Parrot");
+        add(parrot + "gray", "Gray Parrot");
+
+        String cat = "tooltip.projectnublar.syringe.cat.minecraft.";
+        add(cat + "tabby", "Tabby Cat");
+        add(cat + "black", "Black Cat");
+        add(cat + "red", "Red Cat");
+        add(cat + "siamese", "Siamese Cat");
+        add(cat + "british_shorthair", "British Shorthair Cat");
+        add(cat + "calico", "Calico Cat");
+        add(cat + "persian", "Persian Cat");
+        add(cat + "ragdoll", "Ragdoll Cat");
+        add(cat + "white", "White Cat");
+        add(cat + "jellie", "Jellie Cat");
+        add(cat + "all_black", "All Black Cat");
+        add("item.projectnublar.syringe.embryo_of", "Embryo Syringe (%s)");
+        add("item.projectnublar.syringe.embryo", "Embryo Syringe");
     }
 
     /**
@@ -422,6 +451,8 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");
+        add(SequencerSounds.subtitleKey(SequencerSounds.SYNTHESIS_FINISHED_ID),
+                "Sequencer finishes synthesis");
         add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");

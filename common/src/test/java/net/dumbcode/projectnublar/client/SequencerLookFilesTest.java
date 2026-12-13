@@ -41,8 +41,29 @@ class SequencerLookFilesTest {
                                     + "sequencer.geo.json"));
     private static final int SIZE = 128;
 
-    /** The colour that marks the monitor glass in the map. */
+    /** The colour that marks either screen's glass in the map. */
     private static final int SCREEN_MARK = 0x00FFFF;
+
+    /** Monitor glass at the maker's SX, SY, with size SW by SH + 1 (including the meter row). */
+    private static final Rect MONITOR = new Rect(78, 79, 90, 86);
+
+    /** Small-screen glass at the maker's PX, PY, with size PW by PH. */
+    private static final Rect SMALL_SCREEN = new Rect(33, 55, 39, 57);
+
+    /** Empty meter track in the maker's TRACK colour. */
+    private static final int TRACK = 0xFF667685;
+
+    /** Monitor stop mark in the maker's HIGH colour. */
+    private static final int STOP_MARK = 0xFF47C234;
+
+    /** Small-screen sequencing meter at the maker's PX + 4. */
+    private static final int SEQUENCING_METER_X = SMALL_SCREEN.left() + 4;
+
+    /** Small-screen synthesis meter at the maker's PX + 6. */
+    private static final int SYNTHESIS_METER_X = SMALL_SCREEN.left() + 6;
+
+    /** Length of the artist's green fill that the maker clears in {@code MONITOR_TRACK[:4]}. */
+    private static final int GREEN_BAR_LENGTH = 4;
 
     /** The size of the 16 test tube cubes of the model: {@code TUBE_SIZE} of the script. */
     private static final List<Integer> TUBE_SIZE = List.of(1, 4, 1);
@@ -117,12 +138,10 @@ class SequencerLookFilesTest {
     private static final double IMPLIED_TOLERANCE = 0.5 / NO_POWER_STEP + 1.0E-9;
 
     /**
-     * CRC-32 of the light pixels of {@code sequencer_dark.png} before D540 (F1.4, at {@code
-     * 24bf637a}): the pixels of the map, row by row, each as its ARGB value in four bytes, high
-     * byte first. D540 changes only the housing, so lamps and screens keep this. A new lit map
-     * renews it.
+     * CRC-32 of F1.4b's dark lamp pixels and D518's opaque black screen glass, in map order (row by
+     * row, ARGB high byte first).
      */
-    private static final long LIGHTS_CRC = 0x6ace144fL;
+    private static final long LIGHTS_CRC = 0x66378451L;
 
     /** The grey of the brightest paint pixel in the dye mask: white, the full dye colour. */
     private static final int FULL_GREY = 255;
@@ -143,7 +162,7 @@ class SequencerLookFilesTest {
 
     /**
      * The glow mask is the texture on the lights of the map, except the tube liquid and the monitor
-     * face (D551), and transparent elsewhere.
+     * face (D551) and the small screen's empty meters (D518), and transparent elsewhere.
      */
     @Test
     void theGlowMaskIsTheTextureOnTheOtherLightsAndTransparentElsewhere() throws IOException {
@@ -157,7 +176,10 @@ class SequencerLookFilesTest {
                 String at = x + "," + y;
                 if (isOpaque(map, x, y)) {
                     assertTrue(isOpaque(texture, x, y), "map pixel on a hole at " + at);
-                    if (!tubes[y][x] && !isScreen(map, x, y)) {
+                    boolean smallMeter =
+                            SMALL_SCREEN.contains(x, y)
+                                    && (x == SEQUENCING_METER_X || x == SYNTHESIS_METER_X);
+                    if (!tubes[y][x] && !MONITOR.contains(x, y) && !smallMeter) {
                         assertEquals(texture.getRGB(x, y), glow.getRGB(x, y), at);
                     }
                     lights++;
@@ -205,22 +227,78 @@ class SequencerLookFilesTest {
         BufferedImage glow = read("sequencer_glow");
         BufferedImage map = ImageIO.read(MAP.toFile());
         int face = 0;
-        for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
+        for (int y = MONITOR.top(); y <= MONITOR.bottom(); y++) {
+            for (int x = MONITOR.left(); x <= MONITOR.right(); x++) {
                 if (!isScreen(map, x, y)) {
                     continue;
                 }
-                int source = texture.getRGB(x, y);
-                int expected =
-                        (source & 0xFF00_0000)
-                                | (brighter(red(source)) << 16)
-                                | (brighter(green(source)) << 8)
-                                | brighter(blue(source));
-                assertEquals(expected, glow.getRGB(x, y), "monitor at " + x + "," + y);
+                int source =
+                        y == MONITOR.bottom() ? emptyMonitorBar(texture, x) : texture.getRGB(x, y);
+                assertEquals(gained(source), glow.getRGB(x, y), "monitor at " + x + "," + y);
                 face++;
             }
         }
         assertEquals(MONITOR_PIXELS, face, "monitor face pixels");
+        assertEquals(
+                texture.getRGB(SMALL_SCREEN.left(), SMALL_SCREEN.top()),
+                glow.getRGB(SMALL_SCREEN.left(), SMALL_SCREEN.top()),
+                "small-screen blue mark");
+    }
+
+    @Test
+    void theGlassOfBothScreensIsBlackInTheDarkTexture() throws IOException {
+        BufferedImage dark = read("sequencer_dark");
+        for (Rect glass : List.of(MONITOR, SMALL_SCREEN)) {
+            for (int y = glass.top(); y <= glass.bottom(); y++) {
+                for (int x = glass.left(); x <= glass.right(); x++) {
+                    assertEquals(0xFF000000, dark.getRGB(x, y), x + "," + y);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theWholeSmallScreenGlassIsInTheMapAndTheMask() throws IOException {
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        BufferedImage glow = read("sequencer_glow");
+        for (int y = SMALL_SCREEN.top(); y <= SMALL_SCREEN.bottom(); y++) {
+            for (int x = SMALL_SCREEN.left(); x <= SMALL_SCREEN.right(); x++) {
+                assertEquals(0xFF00FFFF, map.getRGB(x, y), "screen map at " + x + "," + y);
+                assertEquals(255, alpha(glow, x, y), "glow at " + x + "," + y);
+            }
+        }
+    }
+
+    @Test
+    void theIdleMetersAreEmptyInTheGlowMask() throws IOException {
+        BufferedImage glow = read("sequencer_glow");
+        BufferedImage texture = read("sequencer");
+        for (int x = MONITOR.left(); x <= MONITOR.right(); x++) {
+            assertEquals(
+                    gained(emptyMonitorBar(texture, x)),
+                    glow.getRGB(x, MONITOR.bottom()),
+                    "monitor bar at " + x);
+        }
+        for (int y = SMALL_SCREEN.top(); y <= SMALL_SCREEN.bottom(); y++) {
+            assertEquals(TRACK, glow.getRGB(SEQUENCING_METER_X, y), "sequencing meter at " + y);
+            assertEquals(TRACK, glow.getRGB(SYNTHESIS_METER_X, y), "synthesis meter at " + y);
+        }
+    }
+
+    @Test
+    void theLightsOffTextureIsTheTextureWithItsLightsOff() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage dark = read("sequencer_dark");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        BufferedImage off = read("sequencer_lights_off");
+        assertEquals(SIZE, off.getWidth());
+        assertEquals(SIZE, off.getHeight());
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                BufferedImage source = isOpaque(map, x, y) ? dark : texture;
+                assertEquals(source.getRGB(x, y), off.getRGB(x, y), x + "," + y);
+            }
+        }
     }
 
     @Test
@@ -265,10 +343,7 @@ class SequencerLookFilesTest {
         }
     }
 
-    /**
-     * Lamps and screens of the dark texture stay as dark as before D540, pixel for pixel: the
-     * lighter housing changes no light.
-     */
+    /** The dark texture keeps F1.4b's unlit lamp colours and D518's black glass. */
     @Test
     void theLightsOfTheDarkTextureStayAsTheyWereBeforeTheLighterHousing() throws IOException {
         BufferedImage dark = read("sequencer_dark");
@@ -442,6 +517,20 @@ class SequencerLookFilesTest {
                 }
             }
         }
+    }
+
+    private static int emptyMonitorBar(BufferedImage texture, int x) {
+        if (x < MONITOR.left() + GREEN_BAR_LENGTH) {
+            return TRACK;
+        }
+        return x == MONITOR.right() ? STOP_MARK : texture.getRGB(x, MONITOR.bottom());
+    }
+
+    private static int gained(int source) {
+        return (source & 0xFF00_0000)
+                | (brighter(red(source)) << 16)
+                | (brighter(green(source)) << 8)
+                | brighter(blue(source));
     }
 
     private static int brighter(int channel) {

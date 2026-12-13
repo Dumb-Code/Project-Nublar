@@ -291,6 +291,15 @@ public final class NublarConfig {
     }
 
     /**
+     * The damage in health points that one syringe draw deals ({@code sequencer.syringe_damage}).
+     *
+     * @return the damage, 0 to 1,024; 0 deals nothing
+     */
+    public static double syringeDamage() {
+        return common.syringeDamage.getAsDouble();
+    }
+
+    /**
      * The energy that a Basic Generator makes per tick while it burns
      * ({@code power.basic_output_fe_per_tick}). It is also the energy of one fuel tick
      * ({@code FuelBurn.energyFor}).
@@ -643,6 +652,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue sequencerSequenceDrawFePerTick;
         /** The run time in seconds of each drive, by drive name. */
         private final Map<String, ModConfigSpec.IntValue> sequencerDriveSeconds;
+        private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
@@ -762,6 +772,9 @@ public final class NublarConfig {
                     "ssd", builder
                             .comment("The seconds that one sequencing run takes on an SSD.")
                             .defineInRange("drive_seconds.ssd", 10, 1, 3600));
+            syringeDamage = builder
+                    .comment("Damage in health points per DNA draw. Set to 0 to disable damage.")
+                    .defineInRange("syringe_damage", 1.0, 0.0, 1024.0);
             builder.pop();
 
             builder.push("size");
