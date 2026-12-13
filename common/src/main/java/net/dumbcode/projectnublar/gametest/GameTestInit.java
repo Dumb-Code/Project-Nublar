@@ -732,6 +732,18 @@ public final class GameTestInit {
                 () -> TooltipGameTests::everyModItemHasATooltipFamily);
         TEST_FUNCTIONS.register("afamilyitemcarriesitstooltipstyle",
                 () -> TooltipGameTests::aFamilyItemCarriesItsTooltipStyle);
+        TEST_FUNCTIONS.register("aveinmovestoacaveatthefarsideofitschunk",
+                () -> FossilGameTests::aVeinMovesToACaveAtTheFarSideOfItsChunk);
+        TEST_FUNCTIONS.register("aveinwithnocaveinitschunkstaysburied",
+                () -> FossilGameTests::aVeinWithNoCaveInItsChunkStaysBuried);
+        TEST_FUNCTIONS.register("aveinignoresopenskystoneandtakesthecave",
+                () -> FossilGameTests::aVeinIgnoresOpenSkyStoneAndTakesTheCave);
+        TEST_FUNCTIONS.register("amovedveinkeepsitsblockcount",
+                () -> FossilGameTests::aMovedVeinKeepsItsBlockCount);
+        TEST_FUNCTIONS.register("amovedveinnevertakesitsownrolledplaces",
+                () -> FossilGameTests::aMovedVeinNeverTakesItsOwnRolledPlaces);
+        TEST_FUNCTIONS.register("aplacethespeciescannotuseisnevertaken",
+                () -> FossilGameTests::aPlaceTheSpeciesCannotUseIsNeverTaken);
     }
 
     private GameTestInit() {

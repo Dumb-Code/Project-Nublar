@@ -669,7 +669,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aworkingsequencersyncsitspowerflipimmediately", 80),
             machineTest("aprocessorsyncsitspowerflipimmediately", 40),
             fossilTest("everymoditemhasatooltipfamily", 20),
-            fossilTest("afamilyitemcarriesitstooltipstyle", 20));
+            fossilTest("afamilyitemcarriesitstooltipstyle", 20),
+            fossilTest("aveinmovestoacaveatthefarsideofitschunk", 20),
+            fossilTest("aveinwithnocaveinitschunkstaysburied", 20),
+            fossilTest("aveinignoresopenskystoneandtakesthecave", 20),
+            fossilTest("amovedveinkeepsitsblockcount", 20),
+            fossilTest("amovedveinnevertakesitsownrolledplaces", 20),
+            fossilTest("aplacethespeciescannotuseisnevertaken", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

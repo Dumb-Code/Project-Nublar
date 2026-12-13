@@ -159,8 +159,8 @@ public final class NublarConfig {
     }
 
     /**
-     * The chance that a fossil vein moves to a host block that touches air
-     * ({@code fossils.exposed_vein_chance}, D553), 0 to 1.
+     * The chance that a buried fossil vein moves to a cave wall
+     * ({@code fossils.exposed_vein_chance}, D591), 0 to 1.
      */
     public static double fossilExposedVeinChance() {
         return common.fossilExposedVeinChance.getAsDouble();
@@ -685,11 +685,10 @@ public final class NublarConfig {
                     .comment("Chance to exceed a skeleton piece's maximum count.")
                     .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
             fossilExposedVeinChance = builder
-                    .comment("Chance that a fossil vein moves to a host block that touches",
-                            "air (a cave wall, a ravine or the surface), up to 8 blocks",
-                            "away in its own chunk, depth band and biome group. A vein that",
-                            "finds no such block stays. 0 turns the move off.")
-                    .defineInRange("exposed_vein_chance", 0.55, 0.0, 1.0);
+                    .comment("Chance that a buried fossil vein moves to a cave wall in its",
+                            "own chunk, depth band and biome group. Open sky does not count.",
+                            "A vein with no suitable wall stays buried. 0 turns the move off.")
+                    .defineInRange("exposed_vein_chance", 1.0, 0.0, 1.0);
             qualitySpreadSame = builder
                     .comment("Weight for keeping the vein's base quality.")
                     .defineInRange("quality_spread.same", 0.70, 0.0, 1.0);

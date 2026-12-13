@@ -94,6 +94,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -1411,6 +1412,195 @@ public final class FossilGameTests {
             }
         }
         return false;
+    }
+
+    /** A one-layer band at the top of the slab, above the arena's barrier ceiling. */
+    private static final class CaveTrial {
+        private final Slab slab;
+        private final ServerLevel level;
+        private final BoundingBox area;
+        private final BlockPos origin;
+        private final FossilTable table;
+
+        CaveTrial(GameTestHelper helper) {
+            slab = new Slab(helper);
+            level = helper.getLevel();
+            var center = slab.center().above(3);
+            int y = center.getY();
+            area = AirSeek.area(center, y, y);
+            origin = new BlockPos(area.minX() + 2, y, area.minZ() + 8);
+            var rex = slab.entry("tyrannosaurus_rex", 100, new Band(y, y));
+            table = new FossilTable(List.of(rex), Map.of(), 1);
+
+            int pad = QuartPos.SIZE;
+            slab.fillBiome(new BlockPos(area.minX() - pad, y - pad, area.minZ() - pad),
+                    new BlockPos(area.maxX() + pad, y + pad, area.maxZ() + pad), Biomes.DESERT);
+            // Seal the floor, roof and border. Only the stone we add can hold a fossil.
+            var shell = area.inflatedBy(1);
+            fill(new BlockPos(shell.minX(), shell.minY(), shell.minZ()),
+                    new BlockPos(shell.maxX(), shell.maxY(), shell.maxZ()), Blocks.DIRT);
+            fill(origin.offset(-2, 0, -2), origin.offset(2, 0, 2), Blocks.STONE);
+        }
+
+        void fill(BlockPos from, BlockPos to, Block block) {
+            for (var pos : BlockPos.betweenClosed(from, to)) {
+                level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+
+        void room(BlockPos center) {
+            fill(center.offset(-1, -1, -2), center.offset(1, 1, 2), Blocks.STONE);
+            fill(center.north(), center.south(), Blocks.AIR);
+        }
+
+        /** Captures the whole vein and restores its stone before replaying the same seed. */
+        Map<BlockPos, BlockState> place(FossilForm form, int seed, double chance) {
+            slab.random.setSeed(seed);
+            slab.helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random,
+                    origin, BiomeGroup.DESERT, table, new FossilConfiguration(form, 0), chance),
+                    "Expected a vein for seed " + seed + " at chance " + chance);
+            var fossils = new HashMap<BlockPos, BlockState>();
+            for (var pos : BlockPos.betweenClosed(area.minX(), area.minY(), area.minZ(),
+                    area.maxX(), area.maxY(), area.maxZ())) {
+                var state = level.getBlockState(pos);
+                if (state.getBlock() instanceof FossilBlock) {
+                    fossils.put(pos.immutable(), state);
+                    level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            slab.helper.assertTrue(!fossils.isEmpty(), "No fossils in the band for seed " + seed);
+            return Map.copyOf(fossils);
+        }
+    }
+
+    /** Checks that even a cave twelve blocks from the vein gets a fossil on its wall. */
+    public static void aVeinMovesToACaveAtTheFarSideOfItsChunk(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var room = trial.origin.east(12);
+        trial.room(room);
+        var moved = trial.place(FossilForm.SINGLE_ORE, 0, 1.0);
+        helper.assertTrue(moved.containsKey(room.west()), "Missed the far wall " + moved);
+        helper.succeed();
+    }
+
+    /** Checks that a room three blocks into the next chunk leaves the vein unchanged. */
+    public static void aVeinWithNoCaveInItsChunkStaysBuried(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        trial.room(trial.origin.west(5));
+        var stayed = trial.place(FossilForm.SMALL_CLUSTER, 0, NO_EXPOSED_VEIN);
+        var moved = trial.place(FossilForm.SMALL_CLUSTER, 0, 1.0);
+        helper.assertTrue(moved.equals(stayed), "The vein changed from " + stayed + " to " + moved);
+        helper.succeed();
+    }
+
+    /** Checks a nearby bare stone column both with and without a farther roofed room. */
+    public static void aVeinIgnoresOpenSkyStoneAndTakesTheCave(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var bare = trial.origin.east(2);
+        trial.fill(bare.above(), bare.above(), Blocks.AIR);
+        helper.assertTrue(trial.level.getHeight(Heightmap.Types.WORLD_SURFACE, bare)
+                == bare.getY() + 1, "Expected open sky above " + bare);
+        var room = trial.origin.east(12);
+        trial.room(room);
+        var moved = trial.place(FossilForm.SINGLE_ORE, 0, 1.0);
+        helper.assertTrue(moved.containsKey(room.west()), "Missed the roofed room " + moved);
+
+        trial.fill(room.north(), room.south(), Blocks.STONE);
+        var stayed = trial.place(FossilForm.SINGLE_ORE, 0, NO_EXPOSED_VEIN);
+        helper.assertTrue(trial.place(FossilForm.SINGLE_ORE, 0, 1.0).equals(stayed),
+                "The vein moved to bare stone under the sky");
+        helper.succeed();
+    }
+
+    /** Checks that a skeleton too big for a pocket keeps the rest of its blocks at home. */
+    public static void aMovedVeinKeepsItsBlockCount(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var pocket = trial.origin.east(12);
+        trial.fill(pocket.west(), pocket.east(), Blocks.STONE);
+        trial.fill(pocket, pocket, Blocks.AIR);
+        boolean overflow = false;
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.place(FossilForm.SKELETON_CLUSTER, seed, NO_EXPOSED_VEIN);
+            var moved = trial.place(FossilForm.SKELETON_CLUSTER, seed, 1.0);
+            overflow |= stayed.size() > 2;
+            helper.assertTrue(moved.size() == stayed.size()
+                            && moved.get(pocket.west()) == stayed.get(trial.origin),
+                    "Lost a block or missed the pocket for seed " + seed + " " + moved);
+            for (var pos : stayed.keySet()) {
+                if (!pos.equals(trial.origin)) {
+                    helper.assertTrue(moved.get(pos) == stayed.get(pos),
+                            "Changed fallback block at " + pos + " for seed " + seed);
+                }
+            }
+        }
+        helper.assertTrue(overflow, "No skeleton exceeded the pocket's capacity");
+        helper.succeed();
+    }
+
+    /** Checks growth back towards the rolled blocks and leaves already visible veins alone. */
+    public static void aMovedVeinNeverTakesItsOwnRolledPlaces(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var wall = trial.origin.east();
+        // The only route back from the wall is through the rolled origin.
+        trial.fill(wall.north(2), wall.east().south(2), Blocks.DIRT);
+        trial.fill(wall, wall, Blocks.STONE);
+        trial.fill(wall.east().north(), wall.east().south(), Blocks.AIR);
+        // If the roll already includes the near wall, it must ignore the free wall opposite.
+        trial.fill(wall.east(2), wall.east(2), Blocks.STONE);
+        boolean reachedOrigin = false;
+        boolean alreadyVisible = false;
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.place(FossilForm.SKELETON_CLUSTER, seed, NO_EXPOSED_VEIN);
+            var moved = trial.place(FossilForm.SKELETON_CLUSTER, seed, 1.0);
+            helper.assertTrue(moved.size() == stayed.size(), "Changed count for seed " + seed);
+            if (stayed.containsKey(wall)) {
+                alreadyVisible = true;
+                helper.assertTrue(moved.equals(stayed), "Moved a visible vein for seed " + seed);
+            } else {
+                reachedOrigin |= stayed.size() > 1;
+                helper.assertTrue(moved.containsKey(wall) && !moved.containsKey(trial.origin),
+                        "Missed the wall or grew through the rolled origin for seed " + seed);
+            }
+        }
+        helper.assertTrue(reachedOrigin && alreadyVisible,
+                "Expected both buried and visible veins");
+        helper.succeed();
+    }
+
+    /** Checks that growth stops before an unlisted part of the same cave wall. */
+    public static void aPlaceTheSpeciesCannotUseIsNeverTaken(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        int pad = QuartPos.SIZE;
+        var area = trial.area;
+        trial.slab.fillBiome(new BlockPos(area.minX() + 8, area.minY() - pad, area.minZ() - pad),
+                new BlockPos(area.maxX() + pad, area.maxY() + pad, area.maxZ() + pad),
+                Biomes.BADLANDS);
+
+        // Biome lookup blurs the border. Find the actual pair of adjacent wall blocks.
+        var desert = trial.origin.north(5);
+        while (desert.getX() < area.maxX()
+                && BiomeGroup.of(trial.level.getBiome(desert.east())) == BiomeGroup.DESERT) {
+            desert = desert.east();
+        }
+        var badlands = desert.east();
+        helper.assertTrue(area.isInside(badlands)
+                        && BiomeGroup.of(trial.level.getBiome(desert)) == BiomeGroup.DESERT
+                        && BiomeGroup.of(trial.level.getBiome(badlands)) == BiomeGroup.BADLANDS,
+                "Expected a desert and badlands wall at " + desert);
+        trial.fill(desert, badlands, Blocks.STONE);
+        trial.fill(desert.north(), badlands.north(), Blocks.AIR);
+
+        boolean hasSecondBlock = false;
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.place(FossilForm.SKELETON_CLUSTER, seed, NO_EXPOSED_VEIN);
+            var moved = trial.place(FossilForm.SKELETON_CLUSTER, seed, 1.0);
+            hasSecondBlock |= stayed.size() > 1;
+            helper.assertTrue(moved.containsKey(desert) && !moved.containsKey(badlands)
+                            && moved.size() == stayed.size(),
+                    "Lost a block or crossed the biome border for seed " + seed + " " + moved);
+        }
+        helper.assertTrue(hasSecondBlock, "No vein tried to grow along the wall");
+        helper.succeed();
     }
 
     /** Checks missing-piece weight and a set with no available piece. */

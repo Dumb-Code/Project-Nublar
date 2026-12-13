@@ -2,9 +2,10 @@ package net.dumbcode.projectnublar.worldgen;
 
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.HashCommon;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
-import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilRarity;
@@ -18,14 +19,16 @@ import net.dumbcode.projectnublar.api.fossil.VeinPick;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import org.jetbrains.annotations.Nullable;
 
-/** Stateless fossil generation from one snapshot and one species per vein. */
+/** Stateless, thread-safe fossil generation from one snapshot and one species per vein. */
 public final class FossilFeature extends Feature<FossilConfiguration> {
     /** The exposed-vein chance of a vein that never moves. */
     private static final double NO_EXPOSED_VEIN = 0.0;
@@ -50,14 +53,13 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
      * the column of {@code origin} and takes the biome group of that height for its vein chance
      * and its blocks. A height in no fossil group places nothing.
      *
-     * <p>With the chance {@code exposedVeinChance}, the vein then moves to a block that touches
-     * air (D553): a host block of its biome group, inside its species' depth band, that
-     * {@link AirSeek} finds near the vein. The vein places there the blocks it rolled at its own
-     * place, with the same pieces and qualities, grown through host blocks of its band and checked
-     * as at its own place. A block that finds no room there, or lands in a biome group its species
-     * does not list, is lost. The move draws from its own random source, made from the world seed
-     * and the vein's place, so every later roll of {@code random} is the same as with no move. At
-     * 0 no vein moves.
+     * <p>With probability {@code exposedVeinChance}, a buried vein seeks the nearest cave wall
+     * in its chunk, depth band and biome group (D591). A vein already touching cave air, or
+     * without a suitable wall, stays in place. At zero no vein moves.
+     *
+     * <p>The move uses its own random source and preserves the rolled species, pieces and
+     * qualities. Each block without room at the cave keeps its original position. The configured
+     * discard chance still applies to blocks exposed to air.
      */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
                            BiomeGroup group, FossilTable table, FossilConfiguration config,
@@ -126,7 +128,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
 
     /**
      * The place picked for a vein, the biome group it takes there, and the chance that it moves
-     * to a block that touches air.
+     * to a cave wall.
      */
     private record Site(BlockPos origin, BiomeGroup group, double exposedVeinChance) {}
 
@@ -135,41 +137,37 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
     /** One block that a vein rolled at its own place: that place, its piece and its quality. */
     private record BlockRoll(BlockPos pos, String piece, Quality quality) {}
 
-    /** A start that touches air for a vein that moves, and the move's own random source. */
-    private record Exposure(BlockPos start, RandomSource random) {}
-
-    /** The world blocks that the air search reads, for a vein of one biome group. */
-    private record LevelGround(WorldGenLevel level, BiomeGroup group) implements AirSeek.Ground {
+    /** The search area already limits sites to the build height and the species' depth band. */
+    private record LevelGround(WorldGenLevel level, BiomeGroup group, LongSet rolled)
+            implements AirSeek.Ground {
         @Override
-        public boolean isAir(BlockPos pos) {
-            return level.getBlockState(pos).isAir();
+        public boolean isCaveAir(BlockPos pos) {
+            // Feature generation primes WORLD_SURFACE and loaded chunks keep it current too.
+            return !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).isAir()
+                    && pos.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, pos);
         }
 
         @Override
         public boolean isSite(BlockPos pos) {
-            return FossilBase.hostOf(level.getBlockState(pos)) != null
+            return !rolled.contains(pos.asLong()) && level.ensureCanWrite(pos)
+                    && FossilBase.hostOf(level.getBlockState(pos)) != null
                     && BiomeGroup.of(level.getBiome(pos)) == group;
         }
     }
 
-    /**
-     * Rolls the vein's blocks at its own place, as with no move, then places them there or, if
-     * the vein moves, in order on host blocks of its band grown from its start that touches air.
-     */
+    /** Places each roll at the matching cave position or, when those run out, at home. */
     private static boolean placeBlocks(WorldGenLevel level, RandomSource random,
             FossilConfiguration config, Vein vein) {
         var rolls = rollBlocks(level, random, config.form(), vein);
         if (rolls.isEmpty()) {
             return false;
         }
-        var species = vein.species();
-        var exposure = findExposure(level, vein.site(), species.depth(), config.form());
-        List<BlockPos> targets = exposure == null ? rolls.stream().map(BlockRoll::pos).toList()
-                : VeinShape.positions(exposure.start(), rolls.size(), exposure.random(),
-                        packed -> isFillable(level, species.depth(), packed));
+        var targets = cavePositions(level, vein, config.form(), rolls);
         boolean placed = false;
-        for (int i = 0; i < targets.size(); i++) {
-            placed |= placeBlock(level, random, config, vein, targets.get(i), rolls.get(i));
+        for (int i = 0; i < rolls.size(); i++) {
+            var roll = rolls.get(i);
+            var pos = i < targets.size() ? targets.get(i) : roll.pos();
+            placed |= placeBlock(level, random, config, vein, pos, roll);
         }
         return placed;
     }
@@ -250,35 +248,43 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         return group == null || species.biomePercent().getInt(group) <= 0 ? null : host;
     }
 
-    /**
-     * Returns where the vein moves to touch air, or null when it stays: the chance fails, or the
-     * search finds no host block of the vein's group in its band that touches air.
-     */
-    private static @Nullable Exposure findExposure(WorldGenLevel level, Site site, Band depth,
-                                                   FossilForm form) {
+    /** Returns the positions grown from a cave wall, or an empty list when the vein stays. */
+    private static List<BlockPos> cavePositions(WorldGenLevel level, Vein vein, FossilForm form,
+                                                 List<BlockRoll> rolls) {
+        var site = vein.site();
         if (site.exposedVeinChance() <= 0) {
-            return null;
+            return List.of();
         }
         // Mixed with the form, so veins of two forms at one place decide apart.
         var random = RandomSource.create(level.getSeed()
                 ^ HashCommon.mix(site.origin().asLong() + form.configKey().hashCode()));
+        if (random.nextDouble() >= site.exposedVeinChance()) {
+            return List.of();
+        }
+
+        var rolled = new LongOpenHashSet(rolls.size());
+        var ground = new LevelGround(level, site.group(), rolled);
+        var faces = Direction.values();
+        var neighbor = new BlockPos.MutableBlockPos();
+        for (var roll : rolls) {
+            rolled.add(roll.pos().asLong());
+            for (var face : faces) {
+                if (ground.isCaveAir(neighbor.setWithOffset(roll.pos(), face))) {
+                    return List.of();
+                }
+            }
+        }
+
+        var depth = vein.species().depth();
         int minY = Math.max(depth.minY(), level.getMinY());
         int maxY = Math.min(depth.maxY(), level.getMaxY());
-        if (random.nextDouble() >= site.exposedVeinChance() || minY > maxY) {
-            return null;
+        var start = AirSeek.find(ground, AirSeek.area(site.origin(), minY, maxY), site.origin());
+        if (start == null) {
+            return List.of();
         }
-        var start = AirSeek.find(new LevelGround(level, site.group()),
-                AirSeek.area(site.origin(), minY, maxY), random);
-        return start == null ? null : new Exposure(start, random);
-    }
-
-    /**
-     * Whether the packed position is a host block inside the band: where a vein that moved to
-     * touch air may grow.
-     */
-    private static boolean isFillable(WorldGenLevel level, Band depth, long packed) {
-        int y = BlockPos.getY(packed);
-        return y >= depth.minY() && y <= depth.maxY()
-                && FossilBase.hostOf(level.getBlockState(BlockPos.of(packed))) != null;
+        // Keep every original position free until we know how many blocks fit at the cave.
+        return VeinShape.positions(start, rolls.size(), random,
+                packed -> !rolled.contains(packed)
+                        && hostAt(level, vein.species(), BlockPos.of(packed)) != null);
     }
 }
