@@ -35,7 +35,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /** The horn and special lists and the left-column Phenotype editor (D811). Client thread. */
-final class ChoiceList extends SelectableRows<ChoiceList.Line> {
+final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     private static final String KEY = GeneGrid.KEY;
     private static final String BASE = BaseSpecies.BASE_LAYER;
     private static final String BELLY = "belly";
@@ -75,7 +75,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         this.model = model;
         this.choice = choice;
         LookChoices look = model.candidate().lookChoices();
-        List<Line> lines = new ArrayList<>();
+        List<Choice> lines = new ArrayList<>();
         for (String id : entries) {
             boolean picked =
                     switch (choice) {
@@ -85,10 +85,12 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
                         case PHENOTYPE ->
                                 throw new IllegalArgumentException("Use the Phenotype editor");
                     };
-            Line line =
-                    new Line(Kind.CHOICE, VariantLayer.ownSet(id), label(id), Component.empty());
-            line.checked = picked;
-            line.enabled = !pick(model, choice, id).equals(model.candidate());
+            var line =
+                    new Choice(
+                            new Caption(label(id), Component.empty()),
+                            id,
+                            picked,
+                            !pick(model, choice, id).equals(model.candidate()));
             line.fit(font::width);
             lines.add(line);
         }
@@ -96,10 +98,10 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
     }
 
     @Override
-    protected void clickRow(Line line) {
+    protected void clickRow(Choice line) {
         select(line);
-        if (line.enabled) {
-            this.change.accept(pick(this.model, this.choice, line.key.layer()));
+        if (line.enabled()) {
+            this.change.accept(pick(this.model, this.choice, line.id()));
         }
     }
 
@@ -113,18 +115,18 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
     }
 
     @Override
-    protected void extractRow(GuiGraphicsExtractor graphics, Font font, Line line) {
+    protected void extractRow(GuiGraphicsExtractor graphics, Font font, Choice line) {
         if (isLit(line)) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED, SequencerSprites.ROW_HOVER, 0, 0, 93, 15);
         }
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, line.checked ? ON : OFF, 2, 5, 6, 6);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, line.checked() ? ON : OFF, 2, 5, 6, 6);
         graphics.text(
                 font,
-                line.shown,
+                line.caption().shown,
                 11,
                 4,
-                line.enabled ? -1 : SequencerWidgetLooks.NEXT_COLOUR,
+                line.enabled() ? -1 : SequencerWidgetLooks.NEXT_COLOUR,
                 true);
     }
 
@@ -299,67 +301,129 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
                 Character.toUpperCase(id.charAt(0)) + id.substring(1).replace('_', ' '));
     }
 
-    private enum Kind {
-        CHOICE,
-        VARIANT,
-        HEADER,
-        FIXED,
-        BELLY,
-        PATTERN,
-        ALERT
+    sealed interface Line extends ScrollingRows.Row {
+        Caption caption();
+
+        @Override
+        default Component name() {
+            return caption().name;
+        }
+
+        @Override
+        default @Nullable Component cutText() {
+            return caption().cut;
+        }
+
+        @Override
+        default void fit(ToIntFunction<String> width) {
+            caption().fit(width, 84, false);
+        }
     }
 
-    static final class Line implements ScrollingRows.Row {
-        private final Kind kind;
-        private final VariantLayer key;
+    /** Only the fitted text changes when the font changes. */
+    private static final class Caption {
         private final Component name;
         private final Component tag;
-        private final ExactSpring slide = new ExactSpring(ExactSpring.MARKER, 0);
         private Component shown;
         private Component shownTag;
         private @Nullable Component cut;
-        private boolean checked;
-        private boolean enabled;
-        private int place = -1;
 
-        private Line(Kind kind, VariantLayer key, Component name, Component tag) {
-            this.kind = kind;
-            this.key = key;
+        private Caption(Component name, Component tag) {
             this.name = name;
             this.tag = tag;
         }
 
-        @Override
-        public Component name() {
-            return this.name;
-        }
-
-        @Override
-        public @Nullable Component cutText() {
-            return this.enabled || this.kind != Kind.CHOICE ? this.cut : NO_SLOT;
-        }
-
-        @Override
-        public void fit(ToIntFunction<String> width) {
+        private void fit(ToIntFunction<String> width, int room, boolean besideTag) {
             String nameText = this.name.getString();
             String tagText = this.tag.getString();
             String shortTag = TextFit.fit(tagText, 38, width);
-            int tagWidth = width.applyAsInt(shortTag);
-            int room =
-                    switch (this.kind) {
-                        case PATTERN -> 34;
-                        case BELLY -> 74 - tagWidth;
-                        case VARIANT, FIXED -> 78 - tagWidth;
-                        case CHOICE -> 80;
-                        case ALERT, HEADER -> 84;
-                    };
-            String shortened = TextFit.fit(nameText, room, width);
+            int available = besideTag ? room - width.applyAsInt(shortTag) : room;
+            String shortened = TextFit.fit(nameText, available, width);
             this.shown = Component.literal(shortened);
             this.shownTag = Component.literal(shortTag);
             this.cut =
                     !shortened.equals(nameText) || !shortTag.equals(tagText)
                             ? Component.translatable(KEY + "row", this.name, this.tag)
                             : null;
+        }
+    }
+
+    record Choice(Caption caption, String id, boolean checked, boolean enabled) implements Line {
+        @Override
+        public @Nullable Component cutText() {
+            return enabled ? Line.super.cutText() : NO_SLOT;
+        }
+
+        @Override
+        public void fit(ToIntFunction<String> width) {
+            caption.fit(width, 80, false);
+        }
+    }
+
+    private record Heading(Caption caption) implements Line {}
+
+    private record Alert(Caption caption) implements Line {}
+
+    private sealed interface Action extends Line {
+        VariantLayer key();
+
+        boolean enabled();
+
+        DinoData change(EditModel model);
+
+        @Override
+        default void fit(ToIntFunction<String> width) {
+            caption().fit(width, 78, true);
+        }
+    }
+
+    private record Variant(Caption caption, VariantLayer key, boolean enabled) implements Action {
+        @Override
+        public DinoData change(EditModel model) {
+            List<String> variants = model.sources().base().variants();
+            int next = (variants.indexOf(key.variant()) + 1) % variants.size();
+            return pick(model, LookChoice.PHENOTYPE, variants.get(next));
+        }
+    }
+
+    private record Fixed(Caption caption, VariantLayer key, boolean enabled) implements Action {
+        @Override
+        public DinoData change(EditModel model) {
+            return cycleLayer(model, key);
+        }
+    }
+
+    private sealed interface Moving extends Action {
+        int place();
+
+        ExactSpring slide();
+    }
+
+    private record Belly(
+            Caption caption, VariantLayer key, boolean enabled, int place, ExactSpring slide)
+            implements Moving {
+        @Override
+        public DinoData change(EditModel model) {
+            return cycleLayer(model, key);
+        }
+
+        @Override
+        public void fit(ToIntFunction<String> width) {
+            caption.fit(width, 74, true);
+        }
+    }
+
+    private record Pattern(
+            Caption caption, VariantLayer key, boolean enabled, int place, ExactSpring slide)
+            implements Moving {
+        @Override
+        public DinoData change(EditModel model) {
+            return toggle(model, key);
+        }
+
+        @Override
+        public void fit(ToIntFunction<String> width) {
+            caption.fit(width, 34, false);
         }
     }
 
@@ -426,14 +490,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
                                                     .biomeShare(genome.getBaseDino()))
                                     .orElse(VariantLayer.OWN_SET);
             List<Line> lines = new ArrayList<>();
-            var header =
-                    new Line(
-                            Kind.VARIANT,
-                            new VariantLayer(variant, "variant"),
+            var caption =
+                    new Caption(
                             Component.translatable(KEY + "variant"),
                             tag(look.namedVariant().orElse(variant)));
-            header.enabled = editable && model.sources().base().variants().size() > 1;
-            lines.add(header);
+            lines.add(
+                    new Variant(
+                            caption,
+                            new VariantLayer(variant, "variant"),
+                            editable && model.sources().base().variants().size() > 1));
             if (editable) {
                 addAlert(lines, genome);
             }
@@ -463,7 +528,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
                                             ? genome.getBaseDino().getDescription()
                                             : label(missing.orElseThrow()))
                             : Component.translatable(KEY + "choose_gender");
-            lines.add(new Line(Kind.ALERT, VariantLayer.ownSet("alert"), text, Component.empty()));
+            lines.add(new Alert(new Caption(text, Component.empty())));
         }
 
         private Component tag(String variant) {
@@ -474,18 +539,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         }
 
         private static Line heading(String id) {
-            return new Line(
-                    Kind.HEADER,
-                    VariantLayer.ownSet(id),
-                    Component.translatable(KEY + id),
-                    Component.empty());
+            return new Heading(new Caption(Component.translatable(KEY + id), Component.empty()));
         }
 
         private Line fixed(String layer, Map<String, String> fixed, String variant) {
             String id = fixed.getOrDefault(layer, variant);
-            Line line = new Line(Kind.FIXED, new VariantLayer(id, layer), label(layer), tag(id));
-            line.enabled = this.layerPicks && this.model.sources().base().variants().size() > 1;
-            return line;
+            return new Fixed(
+                    new Caption(label(layer), tag(id)),
+                    new VariantLayer(id, layer),
+                    this.layerPicks && this.model.sources().base().variants().size() > 1);
         }
 
         private void addPatterns(List<Line> lines) {
@@ -499,16 +561,16 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
             }
             for (VariantLayer key : keys) {
                 boolean belly = BELLY.equals(key.layer());
-                Line line =
-                        new Line(
-                                belly ? Kind.BELLY : Kind.PATTERN,
-                                key,
+                var caption =
+                        new Caption(
                                 label(key.layer()),
                                 belly ? tag(key.variant()) : label(key.variant()));
-                line.place = order.indexOf(key);
-                line.checked = line.place >= 0;
-                line.enabled = this.layerPicks;
-                lines.add(line);
+                int place = order.indexOf(key);
+                var slide = new ExactSpring(ExactSpring.MARKER, 0);
+                lines.add(
+                        belly
+                                ? new Belly(caption, key, this.layerPicks, place, slide)
+                                : new Pattern(caption, key, this.layerPicks, place, slide));
             }
         }
 
@@ -534,16 +596,22 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
             List<Line> before = rows();
             Line focused = this.cursor < before.size() ? before.get(this.cursor) : null;
             for (int i = 0; i < lines.size(); i++) {
-                Line next = lines.get(i);
+                if (!(lines.get(i) instanceof Action next)) {
+                    continue;
+                }
                 for (int j = 0; j < before.size(); j++) {
-                    Line prior = before.get(j);
-                    if (next.kind == prior.kind && next.key.equals(prior.key)) {
+                    if (before.get(j) instanceof Action prior
+                            && next.getClass() == prior.getClass()
+                            && next.key().equals(prior.key())) {
                         if (prior == focused) {
                             this.cursor = i;
                         }
-                        if (prior.place >= 0 && next.place >= 0) {
-                            next.slide.snap(prior.slide.value() + (j - i) * PITCH);
-                            next.slide.set(0);
+                        if (prior instanceof Moving from
+                                && next instanceof Moving to
+                                && from.place() >= 0
+                                && to.place() >= 0) {
+                            to.slide().snap(from.slide().value() + (j - i) * PITCH);
+                            to.slide().set(0);
                         }
                         break;
                     }
@@ -564,8 +632,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         protected void clickRow(Line line) {
             this.cursor = rows().indexOf(line);
             describe();
-            if (this.onGrip && line.place >= 0 && line.enabled) {
-                this.held = line.key;
+            if (this.onGrip
+                    && line instanceof Moving moving
+                    && moving.place() >= 0
+                    && moving.enabled()) {
+                this.held = moving.key();
                 this.gripY = this.heldY - getY() - scroll().rowTop(this.cursor);
                 return;
             }
@@ -573,20 +644,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         }
 
         private void activate(Line line) {
-            if (!line.enabled) {
-                return;
-            }
-            switch (line.kind) {
-                case VARIANT -> {
-                    List<String> variants = this.model.sources().base().variants();
-                    int next = (variants.indexOf(line.key.variant()) + 1) % variants.size();
-                    this.change.accept(pick(this.model, LookChoice.PHENOTYPE, variants.get(next)));
-                }
-                case FIXED, BELLY -> this.change.accept(cycleLayer(this.model, line.key));
-                case PATTERN -> this.change.accept(toggle(this.model, line.key));
-                case HEADER, ALERT, CHOICE -> {
-                    // No action on a heading.
-                }
+            if (line instanceof Action action && action.enabled()) {
+                this.change.accept(action.change(this.model));
             }
         }
 
@@ -635,9 +694,12 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
             if (!event.hasShiftDown()) {
                 return focusNext(delta);
             }
-            int destination = line.place + delta;
-            if (line.enabled && line.place >= 0 && destination >= 0 && destination < this.count) {
-                this.change.accept(move(this.model, line.key, destination));
+            if (!(line instanceof Moving moving) || !moving.enabled() || moving.place() < 0) {
+                return true;
+            }
+            int destination = moving.place() + delta;
+            if (destination >= 0 && destination < this.count) {
+                this.change.accept(move(this.model, moving.key(), destination));
                 this.release.run();
                 scroll().reveal(this.cursor);
                 describe();
@@ -648,7 +710,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         private boolean focusNext(int direction) {
             for (int i = this.cursor + direction; i >= 0 && i < rows().size(); i += direction) {
                 Line line = rows().get(i);
-                if (line.kind != Kind.HEADER && line.kind != Kind.ALERT) {
+                if (line instanceof Action) {
                     this.cursor = i;
                     scroll().reveal(i);
                     describe();
@@ -660,11 +722,13 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
 
         private void describe() {
             Line line = rows().get(this.cursor);
-            setMessage(
-                    line.place < 0
-                            ? Component.translatable(KEY + "row", line.name, line.tag)
-                            : Component.translatable(
-                                    KEY + "place", line.name, line.place + 1, this.count));
+            if (line instanceof Moving moving && moving.place() >= 0) {
+                setMessage(
+                        Component.translatable(
+                                KEY + "place", line.name(), moving.place() + 1, this.count));
+            } else {
+                setMessage(Component.translatable(KEY + "row", line.name(), line.caption().tag));
+            }
         }
 
         @Override
@@ -674,19 +738,21 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
 
         @Override
         protected void extractRow(GuiGraphicsExtractor graphics, Font font, Line line) {
-            line.slide.step(stepSeconds());
-            if (line.key.equals(this.held) && line.place >= 0) {
-                graphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
-                        SequencerSprites.EDIT_CENTRE_FILL,
-                        0,
-                        PITCH - 1,
-                        87,
-                        1,
-                        SequencerWidgetLooks.HIGHLIGHT);
-                return;
+            if (line instanceof Moving moving && moving.place() >= 0) {
+                moving.slide().step(stepSeconds());
+                if (moving.key().equals(this.held)) {
+                    graphics.blitSprite(
+                            RenderPipelines.GUI_TEXTURED,
+                            SequencerSprites.EDIT_CENTRE_FILL,
+                            0,
+                            PITCH - 1,
+                            87,
+                            1,
+                            SequencerWidgetLooks.HIGHLIGHT);
+                    return;
+                }
+                graphics.pose().translate(0, (float) moving.slide().value());
             }
-            graphics.pose().translate(0, (float) line.slide.value());
             if (line == hovered() || (showsKeyboardFocus() && line == rows().get(this.cursor))) {
                 graphics.blitSprite(
                         RenderPipelines.GUI_TEXTURED, SequencerSprites.ROW_HOVER, 0, 0, 87, PITCH);
@@ -719,11 +785,9 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
         }
 
         private void drawLine(GuiGraphicsExtractor graphics, Font font, Line line) {
-            int textX = 7;
-            int colour = line.enabled ? -1 : this.dim;
-            if (line.kind == Kind.HEADER) {
-                textX = 2;
-            } else if (line.kind == Kind.ALERT) {
+            int textX = 2;
+            int colour = this.dim;
+            if (line instanceof Alert) {
                 graphics.blitSprite(
                         RenderPipelines.GUI_TEXTURED,
                         SequencerSprites.CHIP_FRAME,
@@ -733,53 +797,38 @@ final class ChoiceList extends SelectableRows<ChoiceList.Line> {
                         PITCH,
                         SequencerWidgetLooks.CHIP_PLATE);
                 colour = SequencerWidgetLooks.NEXT_COLOUR;
-                textX = 2;
-            } else {
-                if (line.place >= 0) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRIP, 0, 2, 3, 5, this.dim);
-                    textX = 11;
-                }
-                int dot =
-                        line.key.variant().equals(this.model.sources().base().variants().getFirst())
-                                ? FIRST_VARIANT
-                                : SECOND_VARIANT;
-                if (line.kind == Kind.PATTERN) {
-                    graphics.blitSprite(
-                            RenderPipelines.GUI_TEXTURED,
-                            line.checked ? ON : OFF,
-                            4,
-                            1,
-                            6,
-                            6,
-                            colour);
-                    textX = 11;
-                    graphics.blitSprite(
-                            RenderPipelines.GUI_TEXTURED,
-                            DOT,
-                            46,
-                            3,
-                            4,
-                            4,
-                            line.enabled ? dot : this.dim);
-                } else {
-                    graphics.blitSprite(
-                            RenderPipelines.GUI_TEXTURED,
-                            DOT,
-                            textX - 5,
-                            2,
-                            4,
-                            4,
-                            line.enabled ? dot : this.dim);
-                }
+            } else if (line instanceof Action action) {
+                colour = action.enabled() ? -1 : this.dim;
+                textX = drawMarks(graphics, action, colour);
+                Component tag = action.caption().shownTag;
                 graphics.text(
                         font,
-                        line.shownTag,
-                        87 - font.width(line.shownTag),
+                        tag,
+                        87 - font.width(tag),
                         1,
-                        line.enabled ? SequencerWidgetLooks.HIGHLIGHT : this.dim,
+                        action.enabled() ? SequencerWidgetLooks.HIGHLIGHT : this.dim,
                         true);
             }
-            graphics.text(font, line.shown, textX, 1, colour, true);
+            graphics.text(font, line.caption().shown, textX, 1, colour, true);
+        }
+
+        private int drawMarks(GuiGraphicsExtractor graphics, Action line, int colour) {
+            boolean placed = line instanceof Moving moving && moving.place() >= 0;
+            if (placed) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRIP, 0, 2, 3, 5, this.dim);
+            }
+            String first = this.model.sources().base().variants().getFirst();
+            int dot = line.key().variant().equals(first) ? FIRST_VARIANT : SECOND_VARIANT;
+            int tint = line.enabled() ? dot : this.dim;
+            if (line instanceof Pattern) {
+                graphics.blitSprite(
+                        RenderPipelines.GUI_TEXTURED, placed ? ON : OFF, 4, 1, 6, 6, colour);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, DOT, 46, 3, 4, 4, tint);
+                return 11;
+            }
+            int textX = placed ? 11 : 7;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, DOT, textX - 5, 2, 4, 4, tint);
+            return textX;
         }
     }
 }

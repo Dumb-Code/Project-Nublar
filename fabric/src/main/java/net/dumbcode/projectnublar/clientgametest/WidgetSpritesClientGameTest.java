@@ -574,7 +574,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             genome.setBasePercentage(100);
             machine.setDinoData(genome);
         });
-        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · " + percent + "% DNA"));
+        fixture.context.waitFor(client ->
+                showsText(client, "Brachiosaurus · " + percent + "% DNA"));
     }
 
     private static Identifier editSprite(String name) {
@@ -1390,7 +1391,18 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
         context.waitTicks(SETTLE_TICKS);
-        capture(fixture, "f14_t18_edit_tab", AWAY, List.of());
+        GuiPoint immunity = atPanel(fixture, 42, 113);
+        context.runOnClient(client -> {
+            var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+            var selected = boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
+            boolean picked = selected.filter(box ->
+                    box.containsPoint(immunity.x(), immunity.y())).isPresent();
+            require(picked && trapezoidIsUnder(client, "Advanced"),
+                    "The Edit link did not pick the isolated Immunity gene");
+        });
+        capture(fixture, "f14_t18_edit_tab", AWAY, List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         // Back to the Isolated view; the Edit tab goes back to its Basic view when it hides.
         click(fixture, atPanel(fixture, 131, 10));
         click(fixture, atPanel(fixture, 195, 25));
@@ -1725,6 +1737,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      */
     private static DriveData donors() {
         return DriveData.EMPTY
+                // The Edit link needs an editable base on the same drive as Immunity.
+                .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 1.0))
                 .withSample(sample(EntityTypes.ARMADILLO, null, 1.0))
                 .withSample(sample(EntityTypes.MOOSHROOM, null, 1.0))
                 .withSample(sample(EntityTypes.PIG, null, 1.0))

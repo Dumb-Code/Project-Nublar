@@ -813,8 +813,14 @@ class EditRulesCheckTest {
 
     @Test
     void aGenderPickNeedsTheEditThresholdButRandomDoesNot() {
+        EditContext below = context(drive(69), ONE_SET, GATES);
         for (GenderChoice choice : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
             DinoData wish = mix(100).withGenderChoice(choice, false);
+            GenderChoice other =
+                    choice == GenderChoice.MALE ? GenderChoice.FEMALE : GenderChoice.MALE;
+            assertEquals(EditVerdict.OK, EditRules.check(wish, below, choice));
+            assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(wish, below, other));
+            assertEquals(EditVerdict.OK, EditRules.check(mix(100), below, choice));
             assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, check(wish, 69));
             assertEquals(EditVerdict.OK, check(wish, 70));
         }

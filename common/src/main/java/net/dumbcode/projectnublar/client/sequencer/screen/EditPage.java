@@ -213,6 +213,7 @@ final class EditPage implements SequencerPage {
     }
 
     private void openGene(GeneGridLayout.Bar bar) {
+        this.grid.closePrevious(bar, this::closeGene);
         this.geneControl.open(bar, this.candidate.model(), this.nowSeconds);
         this.effects.setPicked(bar.gene());
         if (this.colour != null && ColourRules.opensWindow(bar)) {

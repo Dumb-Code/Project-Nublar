@@ -505,7 +505,21 @@ final class EditModel {
      * @param serverGenome the Sequencer's genome as the client has it
      */
     boolean isSendable(DinoData serverGenome) {
-        return this.verdict == EditVerdict.OK && !this.candidate.equals(serverGenome);
+        if (this.candidate.equals(serverGenome)) {
+            return false;
+        }
+        // Only the edit threshold can depend on the choice already stored by the server.
+        if (this.verdict != EditVerdict.EDIT_BELOW_THRESHOLD) {
+            return this.verdict == EditVerdict.OK;
+        }
+        EditContext context =
+                new EditContext(
+                        this.sources.drive(),
+                        this.sources.table(),
+                        this.sources.gates(),
+                        this.sources.base());
+        return EditRules.check(this.candidate, context, serverGenome.genderChoice())
+                == EditVerdict.OK;
     }
 
     /** Returns the base row first, then a row for each donor in the mix; immutable. */

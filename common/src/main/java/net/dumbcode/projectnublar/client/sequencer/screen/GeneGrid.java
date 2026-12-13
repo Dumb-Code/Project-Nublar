@@ -126,9 +126,16 @@ final class GeneGrid extends AbstractWidget {
             return;
         }
         this.cursor = bar.index();
-        this.picked = bar;
         this.open.accept(bar);
+        // Closing the previous control clears its pick, so publish the new one afterwards.
+        this.picked = bar;
         announce();
+    }
+
+    void closePrevious(Bar next, Runnable closeGene) {
+        if (this.picked != null && this.picked != next) {
+            closeGene.run();
+        }
     }
 
     boolean canOpen(Bar bar) {

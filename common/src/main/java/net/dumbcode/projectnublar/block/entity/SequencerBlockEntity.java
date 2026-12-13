@@ -328,7 +328,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         }
         DriveData drive = driveInSlot();
         EditContext context = EditContext.of(drive == null ? DriveData.EMPTY : drive, base);
-        EditVerdict verdict = EditRules.check(wish, context);
+        EditVerdict verdict = EditRules.check(wish, context, this.dinoData.genderChoice());
         if (verdict == EditVerdict.OK) {
             setDinoData(EditRules.storedGenome(wish, context));
         } else {

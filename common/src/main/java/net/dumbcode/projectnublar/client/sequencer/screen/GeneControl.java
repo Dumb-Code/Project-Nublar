@@ -82,7 +82,7 @@ final class GeneControl {
     private FittedText hint = FittedText.EMPTY;
     private Component value = Component.empty();
     private Component usage = Component.empty();
-    private @Nullable Component lock;
+    private @Nullable FittedText lock;
 
     GeneControl(
             EditPage page, SequencerScreen screen, ScreenRectangle box, ContrastLevel contrast) {
@@ -212,8 +212,11 @@ final class GeneControl {
 
     static Component genderHint(EditModel model) {
         var gates = model.sources().gates();
-        if (EditRules.isGenderSure(GenderChoice.MALE, model.baseDnaPercent(), gates)) {
+        if (model.isGenderSure()) {
             return Component.translatable(KEY + "sure", gates.genderSureThreshold());
+        }
+        if (model.baseDnaPercent() >= gates.genderSureThreshold()) {
+            return Component.empty();
         }
         return Component.translatable(
                 KEY + "chance", (int) Math.round(100 * gates.genderRandomChance()));
@@ -329,7 +332,9 @@ final class GeneControl {
             showNumber(bar.gene());
         } else {
             this.gender.setIndex(CYCLE.indexOf(model.candidate().genderChoice()));
-            this.lock = genders(model).size() == 1 ? NO_SLOT : null;
+            if (genders(model).size() == 1) {
+                this.lock = fitLock(NO_SLOT);
+            }
             this.hint = FittedText.of(genderHint(model), 89, this.font, false);
         }
     }
@@ -343,12 +348,18 @@ final class GeneControl {
         this.value = Component.literal((percent > 0 ? "+" : "") + percent + "%");
         this.slider.setMessage(Component.translatable(KEY + "row", this.title.full(), this.value));
         if (range == 0) {
-            this.lock =
+            Component reason =
                     this.model.isGeneOpen(gene)
                             ? NO_SLOT
                             : GeneGrid.reason(this.picked, this.model);
+            this.lock = fitLock(reason);
         }
         this.donors.show(gene);
+    }
+
+    private FittedText fitLock(Component reason) {
+        // The alert icon and its gap take 14 px. Keep the panel's 5 px right inset.
+        return FittedText.of(reason, this.box.width() - 14 - 5, this.font, false);
     }
 
     void setShown(boolean shown) {
@@ -414,10 +425,13 @@ final class GeneControl {
             return this.donors.all;
         }
         if (this.gender.visible && localY >= 14 && localY <= 48 && x >= this.box.left()) {
-            return this.lock != null ? this.lock : this.hint.full();
+            if (this.lock != null) {
+                return this.lock.full();
+            }
+            return this.hint.width() == 0 ? null : this.hint.full();
         }
-        if (this.slider.isMouseOver(x, y)) {
-            return this.lock;
+        if (this.lock != null && this.slider.isMouseOver(x, y)) {
+            return this.lock.full();
         }
         return this.choices.visible ? this.choices.tooltip() : null;
     }
@@ -467,9 +481,9 @@ final class GeneControl {
                         7,
                         7,
                         SequencerWidgetLooks.GAIN);
+                int dim = this.contrast.dimText();
+                graphics.text(this.font, this.hint.shown(), x + 15, y + 36, dim, true);
             }
-            graphics.text(
-                    this.font, this.hint.shown(), x + 15, y + 36, this.contrast.dimText(), true);
         } else {
             this.choices.prepareFrame(now, step, mouseX, mouseY, 1);
             this.choices.extractRenderState(graphics, mouseX, mouseY, 0);
@@ -518,7 +532,7 @@ final class GeneControl {
                 true);
         this.reset.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
         this.slider.extract(graphics, this.font);
-        if (this.slider.isLocked()) {
+        if (this.slider.isLocked() && this.lock != null) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     SequencerSprites.CHIP_ALERT,
@@ -527,7 +541,8 @@ final class GeneControl {
                     7,
                     7,
                     SequencerWidgetLooks.NEXT_COLOUR);
-            graphics.text(this.font, this.lock, x + 14, y + 58, this.contrast.dimText(), true);
+            graphics.text(
+                    this.font, this.lock.shown(), x + 14, y + 58, this.contrast.dimText(), true);
         }
     }
 

@@ -2,8 +2,11 @@ package net.dumbcode.projectnublar.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,7 +22,9 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityType;
@@ -170,12 +175,66 @@ class SpeciesRegistryTest {
                     SpeciesSyncPayload.medianCount(payload.species()));
             for (SpeciesProjection projection : payload.species()) {
                 assertEquals(SpeciesProjection.MAX_MEDIANS, projection.layers().size());
-                assertEquals(VariantLayer.ownSet("layer_95"), projection.layers().getLast().layer());
+                assertEquals(
+                        VariantLayer.ownSet("layer_95"), projection.layers().getLast().layer());
                 assertEquals(Gender.MALE, projection.layers().getLast().sex());
             }
         } finally {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();
+        }
+    }
+
+    /** Eleven legal UTF-8 strings of 96,000 bytes exceed the byte budget alone. */
+    @Test
+    void theByteBudgetStopsBeforeTheFirstSpeciesThatDoesNotFit() {
+        String period = "\u754C".repeat(32_000);
+        SpeciesData large = withMedians(record(1.4, period), 1);
+        Map<EntityType<?>, SpeciesData> records = new HashMap<>();
+        for (var type : List.of(EntityTypes.COW, EntityTypes.SHEEP, EntityTypes.PIG,
+                EntityTypes.CHICKEN, EntityTypes.GOAT, EntityTypes.FOX, EntityTypes.WOLF,
+                EntityTypes.CAT, EntityTypes.RABBIT, EntityTypes.LLAMA, EntityTypes.HORSE)) {
+            records.put(type, large);
+        }
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        NublarFeatures.acceptServerValue(true);
+        try {
+            SpeciesRegistry.replace(records);
+            List<SpeciesProjection> sent = SpeciesRegistry.syncPayload().species();
+            assertEquals(10, sent.size());
+            var types = SpeciesRegistry.records().keySet().iterator();
+            for (SpeciesProjection projection : sent) {
+                assertEquals(EntityType.getKey(types.next()), projection.entityType());
+                assertEquals(period, projection.period());
+                assertEquals(1, projection.layers().size());
+                assertEquals(
+                        VariantLayer.ownSet("layer_0"), projection.layers().getFirst().layer());
+            }
+            List<SpeciesProjection> over = new ArrayList<>(sent);
+            over.add(new SpeciesProjection(EntityType.getKey(types.next()), 1.4F, period,
+                    sent.getFirst().layers()));
+            assertThrows(IllegalArgumentException.class, () -> new SpeciesSyncPayload(true, over));
+            assertOverBudgetDecodeFails(over);
+        } finally {
+            SpeciesRegistry.replace(before);
+            NublarFeatures.clearServerValue();
+        }
+    }
+
+    /** Bypass the sending constructor to exercise the receiving limit on complete wire data. */
+    private static void assertOverBudgetDecodeFails(List<SpeciesProjection> over) {
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            buf.writeBoolean(true);
+            buf.writeVarInt(over.size());
+            for (SpeciesProjection projection : over) {
+                SpeciesProjection.STREAM_CODEC.encode(buf, projection);
+            }
+            DecoderException error = assertThrows(DecoderException.class,
+                    () -> SpeciesSyncPayload.STREAM_CODEC.decode(buf));
+            assertTrue(error.getMessage().contains("bytes"), error.getMessage());
+        } finally {
+            buf.release();
         }
     }
 

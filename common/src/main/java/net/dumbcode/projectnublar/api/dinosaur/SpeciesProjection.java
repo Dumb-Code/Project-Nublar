@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Nullable;
  *                         height, in blocks
  * @param period           {@code fossil.period} of the species record: the geological period
  *                         word, such as {@code cretaceous}, that the Sequencer's info card shows
- * @param layers           every palette entry in file order, including those without a median, at most
- *                         {@link #MAX_MEDIANS}
+ * @param layers           every palette entry in file order, including entries without a median,
+ *                         at most {@link #MAX_MEDIANS}
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                                 List<LayerMedian> layers) {
@@ -125,7 +125,8 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      * @param sex    the sex of the entry, or null for an entry of both sexes
      * @param median the entry's median saturation and lightness, or null if absent or over budget
      */
-    public record LayerMedian(VariantLayer layer, @Nullable Gender sex, Palette.@Nullable Median median) {
+    public record LayerMedian(
+            VariantLayer layer, @Nullable Gender sex, Palette.@Nullable Median median) {
         /** The wire ids of the sex: an entry for both sexes, a male entry, a female entry. */
         private static final int BOTH_SEXES_ID = 0;
 
@@ -151,7 +152,8 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                         ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH),
                         entry -> entry.layer().layer(),
                         SEX_STREAM_CODEC, LayerMedian::sex,
-                        ByteBufCodecs.optional(MEDIAN), entry -> Optional.ofNullable(entry.median()),
+                        ByteBufCodecs.optional(MEDIAN),
+                        entry -> Optional.ofNullable(entry.median()),
                         LayerMedian::decodeEntry);
 
         /**
@@ -164,7 +166,10 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         }
 
         private static LayerMedian decodeEntry(
-                String variant, String layer, @Nullable Gender sex, Optional<Palette.Median> value) {
+                String variant,
+                String layer,
+                @Nullable Gender sex,
+                Optional<Palette.Median> value) {
             try {
                 return new LayerMedian(new VariantLayer(variant, layer), sex, value.orElse(null));
             } catch (IllegalArgumentException e) {

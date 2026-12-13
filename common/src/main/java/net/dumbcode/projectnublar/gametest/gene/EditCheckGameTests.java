@@ -122,13 +122,23 @@ public final class EditCheckGameTests {
 
     private static void assertGenderGate(
             GameTestHelper helper, SequencerBlockEntity sequencer, ServerPlayer player) {
+        DinoData male = rexWish().withGenderChoice(GenderChoice.MALE, false);
+        send(player, sequencer, male);
+        helper.assertValueEqual(
+                sequencer.getDinoData().genderChoice(), GenderChoice.MALE, "Male at full DNA");
         DNAData sample = fullSample(EntityInit.TYRANNOSAURUS_REX.get());
         sample.setDnaPercentage(0.60);
         DriveData partial = DriveData.EMPTY.withSample(sample).withId(UUID.randomUUID());
         insertDrive(sequencer, partial);
+        // A refusal would leave the full drive's id on the stored genome.
+        send(player, sequencer, male);
+        helper.assertValueEqual(
+                sequencer.getDinoData(),
+                male.withSourceDrive(partial.id().orElseThrow()),
+                "retaining Male at 60% DNA");
         send(player, sequencer, rexWish());
         DinoData accepted = sequencer.getDinoData().copy();
-        helper.assertValueEqual(accepted.sourceDrive(), partial.id(), "Random at 60% DNA");
+        helper.assertValueEqual(accepted.genderChoice(), GenderChoice.RANDOM, "Random at 60% DNA");
         send(player, sequencer, rexWish().withGenderChoice(GenderChoice.FEMALE, false));
         assertUnchanged(helper, sequencer, accepted, "a Female pick at 60% DNA");
     }

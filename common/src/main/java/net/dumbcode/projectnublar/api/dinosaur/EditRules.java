@@ -307,6 +307,17 @@ public final class EditRules {
     }
 
     /**
+     * Checks a wish without a prior genome. Every explicit gender choice is a new pick.
+     *
+     * @param wish the genome that the player's screen sent
+     * @param context the drive, gene table, editing values and base species
+     * @return the first refusal or {@link EditVerdict#OK}
+     */
+    public static EditVerdict check(DinoData wish, EditContext context) {
+        return check(wish, context, GenderChoice.RANDOM);
+    }
+
+    /**
      * Checks an edit wish against what the drive allows: the server's check of the edit packet. The
      * screen calls it too, so a wish that the screen shows as allowed passes. It refuses, in this
      * order, each reason over all the wish's entries before the next reason:
@@ -318,9 +329,9 @@ public final class EditRules {
      *   <li>a base below the clone threshold on the drive;
      *   <li>shares that do not add up to 100, more donors than the donor slots, a donor above the
      *       most share, not on the drive, with no gene data, or listed twice;
-     *   <li>a gene value that is not for a number gene; a number edit or a non-random gender below
-     *       the edit threshold, a jump edit of a species that takes no jump, an edit of a gene that
-     *       the drive has not isolated, outside the slider range, or of attack or defense below its
+     *   <li>a value for a non-number gene, a number edit or new explicit gender below the edit
+     *       threshold, a jump edit for a species that takes no jump, an edit of a gene the drive
+     *       has not isolated, an edit outside the slider range, or attack or defense below its
      *       threshold (an edit of 0 is no edit);
      *   <li>more edits than the drive's edit slots for the base species ({@link
      *       DinoData#editCount}, with the sure flag that the server sets: {@link #isGenderSure});
@@ -337,11 +348,13 @@ public final class EditRules {
      *
      * @param wish the genome that the player's screen sent; not changed
      * @param context the drive, the gene table, the editing values and the base species' facts
+     * @param storedChoice the choice on the Sequencer before this wish
      * @return {@link EditVerdict#OK}, or the first reason of the refusal
      */
-    public static EditVerdict check(DinoData wish, EditContext context) {
+    public static EditVerdict check(DinoData wish, EditContext context, GenderChoice storedChoice) {
         Objects.requireNonNull(wish, "wish");
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(storedChoice, "storedChoice");
         EditVerdict verdict = checkValues(wish, context.base());
         if (verdict != EditVerdict.OK) {
             return verdict;
@@ -357,7 +370,7 @@ public final class EditRules {
         }
         verdict = checkMix(wish, context, baseDna);
         if (verdict == EditVerdict.OK) {
-            verdict = checkGeneEdits(wish, context, baseDna);
+            verdict = checkGeneEdits(wish, context, baseDna, storedChoice);
         }
         if (verdict == EditVerdict.OK) {
             verdict = checkSlots(wish, context, baseDna);
@@ -603,7 +616,8 @@ public final class EditRules {
      * edit (D576), as the legacy page's gene button writes it. Each reason is checked over every
      * edit before the next one, so the order of the map never picks the reason.
      */
-    private static EditVerdict checkGeneEdits(DinoData wish, EditContext context, double baseDna) {
+    private static EditVerdict checkGeneEdits(
+            DinoData wish, EditContext context, double baseDna, GenderChoice storedChoice) {
         List<Map.Entry<Genes.Gene, Double>> edits = new ArrayList<>();
         for (Map.Entry<Genes.Gene, Double> value : wish.getAdvancedGenes().entrySet()) {
             Genes.Gene gene = value.getKey();
@@ -614,7 +628,8 @@ public final class EditRules {
                 edits.add(value);
             }
         }
-        if (edits.isEmpty() && wish.genderChoice() == GenderChoice.RANDOM) {
+        GenderChoice choice = wish.genderChoice();
+        if (edits.isEmpty() && (choice == GenderChoice.RANDOM || choice == storedChoice)) {
             return EditVerdict.OK;
         }
         EditGates gates = context.gates();

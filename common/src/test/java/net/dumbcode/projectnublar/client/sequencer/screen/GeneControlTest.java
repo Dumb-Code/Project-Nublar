@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;
+import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -44,6 +45,46 @@ class GeneControlTest {
     @AfterEach
     void restore() {
         fixture.restoreGenes();
+    }
+
+    @Test
+    void keyboardPickReplacesTheNumberPanelWithOnlyThePhenotypeList() {
+        var panel = new RaisedPanel(SequencerWidgetLooks.raisedPanel(ContrastLevel.STANDARD));
+        var layers = new ChoiceList.Layers(ignored -> {}, () -> {});
+        class Host {
+            final GeneGrid grid = new GeneGrid(this::open);
+
+            void open(GeneGridLayout.Bar next) {
+                grid.closePrevious(next, this::close);
+                if (next.look() == LookChoice.PHENOTYPE) {
+                    layers.visible = true;
+                } else {
+                    panel.open(GeneGrid.name(next), -1, 0);
+                }
+            }
+
+            void close() {
+                panel.close();
+                layers.close();
+                grid.clearPick();
+            }
+        }
+        GeneGrid grid = new Host().grid;
+        grid.visible = true;
+        grid.show(model(100, genome()));
+        grid.pick(GeneGridTest.bar("immunity"));
+        assertTrue(panel.isOpen());
+        assertFalse(layers.visible);
+        var right = new KeyEvent(GLFW.GLFW_KEY_RIGHT, 0, 0);
+        var enter = new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0);
+        // Phenotype is the last populated bar until there are horn or special entries.
+        while (grid.keyPressed(right)) {
+            assertTrue(panel.isOpen());
+        }
+        assertTrue(grid.keyPressed(enter));
+        assertEquals(LookChoice.PHENOTYPE, grid.picked().look());
+        assertTrue(layers.visible);
+        assertFalse(panel.isOpen());
     }
 
     @Test
@@ -90,6 +131,7 @@ class GeneControlTest {
 
     @Test
     void genderCyclesInOrderWithSureAndChanceTextAndResetsToRandom() {
+        assertEquals(Component.empty(), GeneControl.genderHint(model(80, genome())));
         assertEquals(
                 List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM),
                 GeneControl.genders(model(80, genome())));

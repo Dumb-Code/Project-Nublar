@@ -61,7 +61,8 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
      *
      * @throws NullPointerException     if {@code species} or one of its projections is null
      * @throws IllegalArgumentException if {@code species} holds more than {@link #MAX_SPECIES}
-     *                                  projections, too many bytes or more than {@link #MAX_MEDIANS} medians
+     *                                  projections, too many bytes or more than
+     *                                  {@link #MAX_MEDIANS} medians
      */
     public SpeciesSyncPayload {
         species = List.copyOf(species);
@@ -109,7 +110,8 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
     private static List<SpeciesProjection> decodeSpecies(ByteBuf buf) {
         int count = ByteBufCodecs.readCount(buf, MAX_SPECIES);
         if (buf.readableBytes() > MAX_PROJECTION_BYTES) {
-            throw new DecoderException("Species projections exceed " + MAX_PROJECTION_BYTES + " bytes");
+            throw new DecoderException(
+                    "Species projections exceed " + MAX_PROJECTION_BYTES + " bytes");
         }
         List<SpeciesProjection> species = new ArrayList<>(count);
         int medians = 0;
