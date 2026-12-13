@@ -217,6 +217,24 @@ class ProcessorScreensTest {
         assertEquals(.5, screens.fill(ProcessorScreens.WATER), EPSILON);
     }
 
+    @Test
+    void anItemInTheSlotHidesThePaintedSkull() {
+        assertEquals(ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(1, true));
+        assertEquals(ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(.5, true));
+    }
+
+    @Test
+    void anEmptySlotShowsThePaintedSkull() {
+        assertEquals(ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(1, false));
+        assertEquals(ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(.5, false));
+    }
+
+    @Test
+    void aDarkScreenShowsNeither() {
+        assertEquals(ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(0, true));
+        assertEquals(ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(0, false));
+    }
+
     private static void sample(ProcessorScreens screens, int tick, RunClock clock, int water) {
         screens.step((double) tick / ScreenTimes.TICKS_PER_SECOND, clock.running(), true, -1);
         screens.sample(clock, clock.fractionAt(tick, 0), water, BlockPos.ZERO, tick, 1);

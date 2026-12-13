@@ -786,6 +786,12 @@ public final class GameTestInit {
                 () -> MachineGameTests::shiftClickMovesPlantMatterIntoTheIncubator);
         TEST_FUNCTIONS.register("shiftclicktakesastackoutoftheincubator",
                 () -> MachineGameTests::shiftClickTakesAStackOutOfTheIncubator);
+        TEST_FUNCTIONS.register("thefossilslotissyncedforthescreen",
+                () -> ProcessorLookGameTests::theFossilSlotIsSyncedForTheScreen);
+        TEST_FUNCTIONS.register("acountchangemarksnosync",
+                () -> ProcessorLookGameTests::aCountChangeMarksNoSync);
+        TEST_FUNCTIONS.register("aloadedprocessorshowsitsfossil",
+                () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
     }
 
     private GameTestInit() {

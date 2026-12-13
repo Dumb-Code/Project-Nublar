@@ -14,11 +14,16 @@ import net.dumbcode.projectnublar.client.sequencer.screens.ReadoutScroll;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector.CustomGeometryRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
 
 /** Four meters and three screen pictures of one Processor in view. Render thread only. */
 final class ProcessorScreens extends ScreenState {
@@ -76,6 +81,10 @@ final class ProcessorScreens extends ScreenState {
             new ScreenLayer("body", new Box(45, 106, DRUM.width(), DRUM.height()));
 
     private final ReadoutScroll readout = new ReadoutScroll();
+    private final ItemStackRenderState input = new ItemStackRenderState();
+    private int inputVersion;
+    private boolean hasInput;
+    private LeftPicture picture = LeftPicture.NONE;
     private final Display fossil = new Display(left, LEFT);
     private final Display bars = new Display(right, RIGHT);
     private final Display paper = new Display(console, CONSOLE);
@@ -151,6 +160,32 @@ final class ProcessorScreens extends ScreenState {
         return this.readout.row();
     }
 
+    enum LeftPicture {
+        NONE,
+        SKULL,
+        ITEM
+    }
+
+    static LeftPicture leftPicture(double height, boolean hasInput) {
+        // During power-down the picture closes to a line before the glass goes dark.
+        if (height == 0) {
+            return LeftPicture.NONE;
+        }
+        return hasInput ? LeftPicture.ITEM : LeftPicture.SKULL;
+    }
+
+    void sampleInput(ProcessorBlockEntity machine, ItemModelResolver resolver) {
+        int version = machine.shownInputVersion();
+        if (this.inputVersion != version) {
+            var stack = machine.shownInput();
+            resolver.updateForTopItem(
+                    this.input, stack, ItemDisplayContext.FIXED, machine.getLevel(), null, 0);
+            this.hasInput = !stack.isEmpty();
+            this.inputVersion = version;
+        }
+        this.picture = leftPicture(height(), this.hasInput);
+    }
+
     void submit(RenderPassInfo<?> pass, SubmitNodeCollector tasks, int order) {
         if (!powered() && pictureLight() == 0) {
             return;
@@ -160,8 +195,12 @@ final class ProcessorScreens extends ScreenState {
         if (height() == 0) {
             light = pictureLight();
         }
-        if (!powered() || height() < 1 || width() < 1) {
+        boolean changing = !powered() || height() < 1 || width() < 1;
+        // The fully open model already shows the skull. Cover it with plain glass for an item.
+        if (changing || this.picture == LeftPicture.ITEM) {
             this.fossil.submit(pass, tasks, order, light, LINE);
+        }
+        if (changing) {
             submitRight(pass, tasks, order, light);
         } else if (this.showLevels) {
             this.columnA.submit(pass, tasks, order, this.pulse, LINE);
@@ -268,14 +307,33 @@ final class ProcessorScreens extends ScreenState {
         @Override
         protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
             tasks.order(order).submitCustomGeometry(poses, Textures.PAINT, this.paper);
+            advanceLayer(poses);
+            if (this.glass == LEFT && picture == LeftPicture.ITEM) {
+                submitInput(poses, tasks);
+                return;
+            }
             RenderType type = Textures.PAINT;
             if (this.glass == CONSOLE) {
                 type = Textures.STRIP;
             } else if (this.glass == RIGHT && showLevels) {
                 type = RenderTypes.textBackground();
             }
-            advanceLayer(poses);
             tasks.order(order + 1).submitCustomGeometry(poses, type, this.detail);
+        }
+
+        private void submitInput(PoseStack poses, SubmitNodeCollector tasks) {
+            poses.pushPose();
+            try {
+                poses.translate(LEFT.width() / 2f, LEFT.height() / 2f, 0);
+                // G8: fill the glass height. Undo generated items' FIXED Y rotation and the
+                // downward pixel axis. Flatten only positions so the closing line stays in front.
+                int size = LEFT.height();
+                poses.last().pose().scale(-size, -size, 0);
+                input.submit(
+                        poses, tasks, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            } finally {
+                poses.popPose();
+            }
         }
 
         private void paper(PoseStack.Pose pose, VertexConsumer buffer) {

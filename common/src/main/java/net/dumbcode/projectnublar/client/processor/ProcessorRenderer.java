@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.processor.rule.ProcessorGlow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -32,10 +33,12 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
     private static final Identifier LIGHTS_OFF =
             Constants.modLoc("textures/block/processor_lights_off.png");
     private static final int EXTRACTION = 0;
+    private final ItemModelResolver itemModelResolver;
 
     /** Creates the renderer for the Processor master. */
     public ProcessorRenderer(BlockEntityRendererProvider.Context context) {
         super(context, LOOK);
+        this.itemModelResolver = context.itemModelResolver();
     }
 
     @Override
@@ -59,6 +62,7 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
     protected void addPoseData(
             ProcessorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         var screens = (ProcessorScreens) renderState.getGeckolibData(SCREEN_STATE);
+        screens.sampleInput(machine, this.itemModelResolver);
         var level = machine.getLevel();
         long gameTime = level == null ? 0 : level.getGameTime();
         screens.sample(

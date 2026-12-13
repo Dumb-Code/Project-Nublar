@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.fluid.DefaultFluidTank;
@@ -55,6 +56,10 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     private static final int BUCKET_MB = 1000;
     private static final String TANK_TAG = "tank";
     private static final String WATER_LEVEL_TAG = "water_level";
+    private static final String SHOWN_INPUT_TAG = "shown_input";
+    // ValueInput can return a partial result on a codec error. Ignore partial pictures too.
+    private static final Codec<ItemStack> SHOWN_INPUT_CODEC =
+            ItemStack.OPTIONAL_CODEC.orElse(ItemStack.EMPTY);
     // Plain single-item probes in ByproductTable order. Only copies enter the inventory.
     private static final List<ItemStack> byproducts = List.of(new ItemStack(Items.SAND),
             new ItemStack(Items.GRAVEL), new ItemStack(Items.IRON_NUGGET),
@@ -62,6 +67,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     private final WaterTank tank = new WaterTank();
     // The progress belongs to this fossil or amber, regardless of its stack size.
     private ItemStack runInput = ItemStack.EMPTY;
+    private ItemStack shownInput = ItemStack.EMPTY;
+    private int shownInputVersion;
     // Only an update tag supplies a level. A chunk save always restores the actual tank.
     private int syncedWaterLevel = -1;
     // In a tight grid, remember which stacks match the fossil in every component except yield.
@@ -137,17 +144,38 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
                 : WaterGauge.fillRows(waterMb(), tankMb(), WATER_STEPS);
     }
 
+    /** Returns a copy of the single fossil or amber shown on the left screen, or an empty stack. */
+    public ItemStack shownInput() {
+        return this.shownInput.copy();
+    }
+
+    /** Returns a local version so the renderer need only copy and resolve a changed input. */
+    public int shownInputVersion() {
+        return this.shownInputVersion;
+    }
+
+    private boolean updateShownInput(ItemStack stack) {
+        if (ItemStack.isSameItemSameComponents(stack, this.shownInput)) {
+            return false;
+        }
+        this.shownInput = stack.copyWithCount(1);
+        this.shownInputVersion++;
+        return true;
+    }
+
     @Override
     protected void writeSync(ValueOutput output) {
         super.writeSync(output);
         // The framework already marks a tier change dirty after updating the capacity.
         output.putInt(WATER_LEVEL_TAG, waterLevel());
+        output.store(SHOWN_INPUT_TAG, SHOWN_INPUT_CODEC, this.shownInput);
     }
 
     @Override
     protected void readSync(ValueInput input) {
         super.readSync(input);
         this.syncedWaterLevel = Math.clamp(input.getIntOr(WATER_LEVEL_TAG, 0), 0, WATER_STEPS);
+        updateShownInput(input.read(SHOWN_INPUT_TAG, SHOWN_INPUT_CODEC).orElse(ItemStack.EMPTY));
     }
 
     /** Returns the ticks still required at the current speed. */
@@ -165,6 +193,9 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
         super.setChanged();
         if (this.level != null && !this.level.isClientSide()) {
             ItemStack stack = getItem(SLOT_INPUT);
+            if (updateShownInput(stack)) {
+                markSyncDirty();
+            }
             if ((stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, this.runInput))
                     && tasks().getFirst() instanceof Extraction extraction) {
                 this.runInput = stack.copy();
@@ -429,6 +460,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     @Override
     protected void loadMachine(ValueInput input) {
         this.runInput = getItem(SLOT_INPUT).copy();
+        updateShownInput(this.runInput);
         this.tank.deserialize(input.childOrEmpty(TANK_TAG));
         refreshCompatibleOutputs();
     }

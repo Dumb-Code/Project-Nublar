@@ -6,11 +6,13 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.TagValueInput;
 
-/** Both loaders' checks for the Processor's idle renderer and water meter updates. */
+/** Both loaders' checks for the Processor's idle renderer, input picture and water meter. */
 public final class ProcessorLookGameTests {
     private static final BlockPos MASTER = new BlockPos(4, 1, 4);
     private static final int SETTLE_TICKS = 5;
@@ -121,6 +123,104 @@ public final class ProcessorLookGameTests {
                     helper.assertTrue(ProcessorFixtures.animated(machine), "idle renderer");
                 })
                 .thenSucceed();
+    }
+
+    /** Checks that the same client sees one fossil, then amber, then an empty screen slot. */
+    public static void theFossilSlotIsSyncedForTheScreen(GameTestHelper helper) {
+        var machine = withThreeFossils(helper);
+        var copy = new ProcessorBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        ItemStack fossil = machine.getItem(ProcessorBlockEntity.SLOT_INPUT).copyWithCount(1);
+        roundTrip(helper, machine, copy);
+        helper.assertTrue(ItemStack.matches(copy.shownInput(), fossil), "one pristine skull");
+        int version = copy.shownInputVersion();
+        roundTrip(helper, machine, copy);
+        helper.assertValueEqual(copy.shownInputVersion(), version, "unchanged screen version");
+
+        var registries = helper.getLevel().registryAccess();
+        var tag = machine.getUpdateTag(registries);
+        var shown = tag.getCompoundOrEmpty("sync").getCompoundOrEmpty("shown_input");
+        helper.assertValueEqual(shown.getIntOr("count", 1), 1, "fossil count on the wire");
+        shown.putString("id", "invalid item");
+        copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+        helper.assertTrue(copy.shownInput().isEmpty(), "bad input kept the old picture");
+
+        ItemStack amber = new ItemStack(ItemInit.AMBER_ITEM.get());
+        machine.setItem(ProcessorBlockEntity.SLOT_INPUT, amber);
+        roundTrip(helper, machine, copy);
+        helper.assertTrue(ItemStack.matches(copy.shownInput(), amber), "amber replaced the skull");
+        machine.setItem(ProcessorBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+        roundTrip(helper, machine, copy);
+        helper.assertTrue(copy.shownInput().isEmpty(), "the previous item is still shown");
+        helper.succeed();
+    }
+
+    /** Waits past the sync delay after taking one fossil and compares both updates and tags. */
+    public static void aCountChangeMarksNoSync(GameTestHelper helper) {
+        var machine = withThreeFossils(helper);
+        helper.runAfterDelay(SETTLE_TICKS, () -> takeOneFossil(helper, machine));
+    }
+
+    private static void takeOneFossil(GameTestHelper helper, ProcessorBlockEntity machine) {
+        var registries = helper.getLevel().registryAccess();
+        var before = machine.getUpdateTag(registries);
+        int sent = machine.syncsSent();
+        machine.removeItem(ProcessorBlockEntity.SLOT_INPUT, 1);
+        helper.assertValueEqual(
+                machine.getItem(ProcessorBlockEntity.SLOT_INPUT).getCount(),
+                2,
+                "remaining fossils");
+        // Same item and count as the remaining skulls, without their DNA component.
+        ItemStack plain = new ItemStack(ItemInit.FOSSIL_ITEM.get());
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(machine.syncsSent(), sent, "count-only update");
+                    helper.assertValueEqual(
+                            machine.getUpdateTag(registries), before, "count-only tag");
+                    machine.setItem(ProcessorBlockEntity.SLOT_INPUT, plain.copyWithCount(2));
+                })
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(machine.syncsSent(), sent + 1, "changed components");
+                    var copy =
+                            new ProcessorBlockEntity(
+                                    machine.getBlockPos(), machine.getBlockState());
+                    roundTrip(helper, machine, copy);
+                    helper.assertTrue(
+                            ItemStack.matches(copy.shownInput(), plain),
+                            "plain fossil replaced skull");
+                })
+                .thenSucceed();
+    }
+
+    /** Checks the first client update after loading a save, before any slot changes. */
+    public static void aLoadedProcessorShowsItsFossil(GameTestHelper helper) {
+        var machine = withThreeFossils(helper);
+        ItemStack fossil = machine.getItem(ProcessorBlockEntity.SLOT_INPUT).copyWithCount(1);
+        var registries = helper.getLevel().registryAccess();
+        var saved = machine.saveWithFullMetadata(registries);
+        var loaded =
+                (ProcessorBlockEntity)
+                        BlockEntity.loadStatic(
+                                machine.getBlockPos(), machine.getBlockState(), saved, registries);
+        helper.assertTrue(loaded != null, "Processor did not load");
+        helper.assertValueEqual(
+                loaded.getItem(ProcessorBlockEntity.SLOT_INPUT).getCount(), 3, "saved stack size");
+        var copy = new ProcessorBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        roundTrip(helper, loaded, copy);
+        helper.assertTrue(ItemStack.matches(copy.shownInput(), fossil), "loaded screen fossil");
+        helper.succeed();
+    }
+
+    private static ProcessorBlockEntity withThreeFossils(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        machine.definition().rig().accept(machine);
+        // Keep the rig's pristine skulls but prevent a run from changing the clock or tank.
+        machine.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE, ItemStack.EMPTY);
+        ItemStack skulls = machine.getItem(ProcessorBlockEntity.SLOT_INPUT);
+        helper.assertTrue(skulls.is(ItemInit.FOSSIL_ITEM.get()), "missing rig fossils");
+        machine.setItem(ProcessorBlockEntity.SLOT_INPUT, skulls.copyWithCount(3));
+        return machine;
     }
 
     private static void fill(ProcessorBlockEntity machine, int amount) {
