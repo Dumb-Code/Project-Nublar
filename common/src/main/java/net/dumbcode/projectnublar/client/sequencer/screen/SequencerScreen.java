@@ -557,6 +557,14 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         // The frame art has no room for them; the tabs name the page.
     }
 
+    /** Keeps the pop-up slots clickable while their items wait for the outline to arrive. */
+    @Override
+    protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
+        if (!this.popup.isOpen() || this.popup.isContentShown(this.frameSeconds)) {
+            super.extractSlot(graphics, slot, mouseX, mouseY);
+        }
+    }
+
     /**
      * Closes an open pop-up on a click outside it. Inside the frame the click does nothing else:
      * what it hit is under the dim. A click outside the frame goes on, so it drops a carried stack

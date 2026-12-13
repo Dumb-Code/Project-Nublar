@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -31,6 +32,7 @@ import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
@@ -49,17 +51,22 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -87,8 +94,9 @@ import org.lwjgl.glfw.GLFW;
  * window 330 and 320 GUI pixels wide, with the status bar inside the window.
  * {@code f14_t15_wide_scale_1} and {@code f14_t15_wide_scale_3} show the wide frame at GUI scales 1
  * and 3.
- * {@code f14_t16_popup_outline} and {@code f14_t16_popup} show the pop-up of the sample slot while
- * its outline grows and after it, over the dimmed page.
+ * {@code f14_t16_popup_outline} shows the outline growing from the sample slot over the dimmed
+ * page, with no dialog yet. {@code f14_t16_popup} shows the titled dialog and inventory after
+ * the outline arrives.
  * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
  * the faint icons and the "Insert a drive" chip.
  * {@code f14_p02_full_entry} shows a sample whose entry is full already, during a synthesis: the
@@ -131,6 +139,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier GLOW_SLOT = Constants.modLoc("sequencer/glow_slot");
     private static final Identifier POPUP_OUTLINE = Constants.modLoc("sequencer/popup_outline");
     private static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
+    private static final Identifier SLOT_WELL = Constants.modLoc("sequencer/slot_well");
+    /** The mock-up's dim colour, ignoring the changing alpha. */
+    private static final int POPUP_DIM_RGB = 0xFF040A10;
+    /** One outline duration plus another for slow frames. The screen uses real time. */
+    private static final long POPUP_TIMEOUT_NANOS =
+            Math.round(2 * Easing.POPUP_OUTLINE_IN_SECONDS * TimeUnit.SECONDS.toNanos(1));
     private static final Identifier MESSAGE_ACCENT = Constants.modLoc("sequencer/message_accent");
     /** The clip of a fully shown event message: its 14 px body and 5 px below it. */
     private static final int MESSAGE_CLIP_HEIGHT = 19;
@@ -1008,41 +1022,41 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The pop-up of the sample slot: it shows with its outline from the first frame, stays open
-     * through a resize and closes on a click outside it.
+     * The empty sample slot's dialog waits for the outline, stays open through a resize and
+     * closes on a click outside it.
      */
     private static void checkSlotPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         GuiPoint sampleSlot = atPanel(fixture, 35, 161);
-        fixture.pointAtGui(sampleSlot.x(), sampleSlot.y());
-        context.waitTick();
-        context.getInput().pressMouse(0);
+        clickSlotWithoutSync(fixture, sampleSlot);
         context.runOnClient(client -> {
-            requirePopup(client, true, "The click on the sample slot");
-            require(showsText(client, "Insert Genetic Material"), "The pop-up has no title");
+            var screen = screen(client);
+            var state = openingFrame(client, screen);
+            require(screen.getMenu().dnaInputSlot.isActive(), "The sample slot is still off");
+            require(GuiProbe.text(state).stream()
+                            .noneMatch(line -> line.value().equals("Insert Genetic Material")),
+                    "The sample title appeared before the outline arrived");
         });
         fixture.capture("f14_t16_popup_outline");
         fixture.sync();
-        context.waitFor(client ->
-                client.gui.screen() instanceof SequencerScreen screen
-                        && !shows(client, screen, POPUP_OUTLINE));
+        waitForPopup(context, "The click on the sample slot");
+        context.runOnClient(client -> require(showsText(client, "Insert Genetic Material"),
+                "The pop-up has no title"));
         context.runOnClient(Minecraft::resizeGui);
         context.waitTick();
-        context.runOnClient(client -> {
-            requirePopup(client, true, "A resize with the pop-up open");
-            require(!screen(client).getMenu().storageDisplaySlot.isActive(),
-                    "A resize showed a display slot over the dim");
-        });
-        capture(fixture, "f14_t16_popup", AWAY, List.of(SLOT_DIALOG, GLOW_SLOT,
-                Constants.modLoc("sequencer/slot_well")));
+        waitForPopup(context, "A resize with the pop-up open");
+        context.runOnClient(client -> require(
+                !screen(client).getMenu().storageDisplaySlot.isActive(),
+                "A resize showed a display slot over the dim"));
+        capture(fixture, "f14_t16_popup", AWAY, List.of(SLOT_DIALOG, GLOW_SLOT, SLOT_WELL));
         click(fixture, sampleSlot);
-        context.runOnClient(client -> requirePopup(client, false, "A second click on the slot"));
+        context.runOnClient(client -> requirePopupClosed(client, "A second click on the slot"));
 
         click(fixture, sampleSlot);
         setCarried(fixture, new ItemStack(Items.STONE));
         click(fixture, sampleSlot);
         context.runOnClient(client -> {
-            requirePopup(client, false, "A click on the slot with a carried stack");
+            requirePopupClosed(client, "A click on the slot with a carried stack");
             var menu = screen(client).getMenu();
             require(menu.getCarried().is(Items.STONE) && menu.dnaInputSlot.getItem().isEmpty(),
                     "The click that closed the pop-up moved the carried stack");
@@ -1050,13 +1064,94 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         setCarried(fixture, ItemStack.EMPTY);
 
         click(fixture, sampleSlot);
-        context.runOnClient(client -> requirePopup(client, true, "A new click on the slot"));
+        waitForPopup(context, "A new click on the slot");
         click(fixture, AWAY);
+        context.runOnClient(client -> requirePopupClosed(client, "A click outside the frame"));
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
                         && !shows(client, screen, POPUP_OUTLINE));
-        context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
+        checkDrivePopup(fixture);
         checkSynthesisPopup(fixture);
+    }
+
+    /** Leaves the opening frame available to the probe before the usual packet sync. */
+    private static void clickSlotWithoutSync(Fixture fixture, GuiPoint slot) {
+        fixture.pointAtGui(slot.x(), slot.y());
+        fixture.context.waitTick();
+        fixture.context.getInput().pressMouse(0);
+    }
+
+    /** Checks the dim, outline and hidden dialog in a single extraction of the click frame. */
+    private static GuiRenderState openingFrame(Minecraft client, SequencerScreen screen) {
+        var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
+        var area = new ScreenRectangle(0, 0, screen.width, screen.height);
+        List<ColoredRectangleRenderState> fills = new ArrayList<>();
+        state.forEachElement(element -> {
+            if (element instanceof ColoredRectangleRenderState fill && area.equals(fill.bounds())) {
+                fills.add(fill);
+            }
+        }, GuiRenderState.TraverseRange.ALL);
+        require(fills.stream().anyMatch(fill -> ARGB.opaque(fill.col1()) == POPUP_DIM_RGB
+                        && ARGB.alpha(fill.col1()) > 0),
+                "The pop-up did not dim the page on click");
+        require(GuiProbe.hasSprite(client, state, POPUP_OUTLINE), "No outline on click");
+        require(!GuiProbe.hasSprite(client, state, SLOT_DIALOG), "The dialog appeared on click");
+        require(!GuiProbe.hasSprite(client, state, SLOT_WELL), "The wells appeared on click");
+        return state;
+    }
+
+    /** The page keeps its drive under the dim while the second copy waits for the outline. */
+    private static void checkDrivePopup(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint driveSlot = context.computeOnClient(client ->
+                slotCentre(screen(client), screen(client).getMenu().storageDisplaySlot));
+        clickSlotWithoutSync(fixture, driveSlot);
+        context.runOnClient(client -> {
+            var screen = screen(client);
+            var menu = screen.getMenu();
+            var state = openingFrame(client, screen);
+            require(menu.storageSlot.isActive(), "The drive slot is still off");
+            require(itemModelsAt(state, screen, menu.storageSlot).isEmpty(),
+                    "An item appeared in the pop-up before the outline arrived");
+            requireDrive(client, state, screen, menu.storageDisplaySlot);
+        });
+        waitForPopup(context, "The click on the loaded drive slot");
+        context.runOnClient(client -> {
+            var screen = screen(client);
+            var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
+            requireDrive(client, state, screen, screen.getMenu().storageSlot);
+        });
+        click(fixture, AWAY);
+        context.runOnClient(client -> requirePopupClosed(client, "Closing the drive pop-up"));
+    }
+
+    private static void requireDrive(Minecraft client, GuiRenderState state,
+            SequencerScreen screen, Slot slot) {
+        ItemStack drive = slot.getItem();
+        require(drive.is(ItemInit.SSD.get()), "The test drive is missing");
+        var model = new TrackingItemStackRenderState();
+        client.getItemModelResolver().updateForTopItem(
+                model, drive, ItemDisplayContext.GUI, client.level, client.player, 0);
+        require(itemModelsAt(state, screen, slot).contains(model.getModelIdentity()),
+                "No drive drawn at " + slotCentre(screen, slot));
+    }
+
+    /** Item bounds include the translation from the slot's local coordinates to the screen. */
+    private static List<Object> itemModelsAt(
+            GuiRenderState state, SequencerScreen screen, Slot slot) {
+        GuiPoint centre = slotCentre(screen, slot);
+        List<Object> models = new ArrayList<>();
+        state.forEachItem(item -> {
+            var bounds = item.bounds();
+            if (bounds != null && bounds.containsPoint(centre.x(), centre.y())) {
+                models.add(item.itemStackRenderState().getModelIdentity());
+            }
+        });
+        return models;
+    }
+
+    private static GuiPoint slotCentre(SequencerScreen screen, Slot slot) {
+        return new GuiPoint(screen.leftPos() + slot.x + 8, screen.topPos() + slot.y + 8);
     }
 
     /**
@@ -1067,40 +1162,36 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static void checkSynthesisPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 305, 10));
-        GuiPoint waterSlot = context.computeOnClient(client -> {
-            var slot = screen(client).getMenu().waterInputDisplaySlot;
-            return new GuiPoint(screen(client).leftPos() + slot.x + 8,
-                    screen(client).topPos() + slot.y + 8);
-        });
+        GuiPoint waterSlot = context.computeOnClient(client ->
+                slotCentre(screen(client), screen(client).getMenu().waterInputDisplaySlot));
         click(fixture, waterSlot);
-        context.runOnClient(client -> requirePopup(client, true, "The click on the water slot"));
+        waitForPopup(context, "The click on the water slot");
         changeSequencer(fixture, machine -> require(machine.canSynth() && !machine.isSynthesizing(),
                 "The Sequencer is not ready for a synthesis"));
         click(fixture, context.computeOnClient(client -> {
             BorderedButton begin = beginButton(screen(client));
             return new GuiPoint(begin.getX() + begin.getWidth() / 2, begin.getY() + 4);
         }));
-        context.runOnClient(client -> requirePopup(client, false, "A click on the Begin button"));
+        context.runOnClient(client -> requirePopupClosed(client, "A click on the Begin button"));
         changeSequencer(fixture, machine -> require(!machine.isSynthesizing(),
                 "The click that closed the pop-up started a synthesis"));
 
         click(fixture, waterSlot);
-        context.runOnClient(client -> requirePopup(client, true, "A new click on the water slot"));
+        waitForPopup(context, "A new click on the water slot");
         chooseTabWithKeyboard(fixture, "Sequence");
         context.runOnClient(client -> {
-            requirePopup(client, false, "A tab change with the keyboard");
+            requirePopupClosed(client, "A tab change with the keyboard");
             var menu = screen(client).getMenu();
-            require(menu.storageDisplaySlot.isActive() && !menu.waterInputSlot.isActive()
-                            && menu.inventorySlots.stream().noneMatch(Slot::isActive),
+            require(menu.storageDisplaySlot.isActive() && !menu.waterInputSlot.isActive(),
                     "A tab change with the keyboard left the slots of the pop-up on");
         });
 
         click(fixture, atPanel(fixture, 305, 10));
         click(fixture, waterSlot);
+        waitForPopup(context, "A click on the water slot after the tab change");
         context.runOnClient(client -> {
-            requirePopup(client, true, "A click on the water slot after the tab change");
             client.resizeGui();
-            requirePopup(client, false, "A resize on the Synthesis tab");
+            requirePopupClosed(client, "A resize on the Synthesis tab");
         });
         click(fixture, atPanel(fixture, 131, 10));
     }
@@ -1823,15 +1914,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(showsText(client, "Hatched"),
                 "A click on the first row does not open its card"));
         click(fixture, atNarrowFrame(fixture, 18, 52));
-        context.runOnClient(client -> requirePopup(client, true, "A click on the drive slot"));
+        waitForPopup(context, "A click on the drive slot");
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY));
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
                         && showsText(client, screen, "Insert a storage drive"));
-        context.runOnClient(client -> requirePopup(client, true, "A drive that goes"));
+        waitForPopup(context, "A drive that goes");
         click(fixture, AWAY);
-        context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
+        context.runOnClient(client -> requirePopupClosed(client, "A click outside the frame"));
         context.waitTicks(2 * SETTLE_TICKS);
         capturePartsApart(fixture, "f14_t19_no_drive_320", "list_panel");
         changeSequencer(fixture, machine ->
@@ -2096,9 +2187,25 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         fixture.sync();
     }
 
-    private static void requirePopup(Minecraft client, boolean open, String action) {
-        require(shows(client, SLOT_DIALOG) == open,
-                action + (open ? " shows no pop-up" : " leaves the pop-up open"));
+    private static void waitForPopup(ClientGameTestContext context, String action) {
+        long start = System.nanoTime();
+        context.waitFor(client -> {
+            var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+            if (GuiProbe.hasSprite(client, state, SLOT_DIALOG)) {
+                require(!GuiProbe.hasSprite(client, state, POPUP_OUTLINE),
+                        action + " showed the frame before the outline arrived");
+                return true;
+            }
+            require(System.nanoTime() - start < POPUP_TIMEOUT_NANOS, action + " shows no pop-up");
+            return false;
+        });
+    }
+
+    private static void requirePopupClosed(Minecraft client, String action) {
+        var menu = screen(client).getMenu();
+        require(!shows(client, SLOT_DIALOG)
+                        && menu.inventorySlots.stream().noneMatch(Slot::isActive),
+                action + " leaves the pop-up open");
     }
 
     private static boolean shows(Minecraft client, Identifier sprite) {

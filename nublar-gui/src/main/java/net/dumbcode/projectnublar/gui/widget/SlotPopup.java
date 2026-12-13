@@ -18,11 +18,11 @@ import net.minecraft.world.inventory.Slot;
  * The pop-up of a machine slot: a click on a slot of a page opens a small dialog with a title, the
  * one machine slot and the player inventory, and the main screen dims behind it (the {@code
  * drawPop} container transform of the approved mock-up {@code
- * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The pop-up shows from the first frame. An
- * outline grows out of the clicked slot to the pop-up in {@link Easing#POPUP_OUTLINE_IN_SECONDS}
- * and, on close, goes back into the slot in {@link Easing#POPUP_OUTLINE_OUT_SECONDS} while the dim
- * fades; the pop-up itself goes at once. With reduced motion the pop-up and the dim show and go at
- * once, with no outline.
+ * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The dim starts at once. The frame and
+ * inventory appear when the outline reaches the pop-up after {@link
+ * Easing#POPUP_OUTLINE_IN_SECONDS}. On close the pop-up goes at once and the outline goes back into
+ * the slot in {@link Easing#POPUP_OUTLINE_OUT_SECONDS} while the dim fades. With reduced motion the
+ * pop-up and the dim show and go at once, with no outline.
  *
  * <p>This object draws only: the screen switches the menu's slots on and off, closes the pop-up on
  * a click outside it and draws the slots' items after it. It draws a slot well under each active
@@ -114,6 +114,17 @@ public final class SlotPopup {
         return this.open;
     }
 
+    /** Returns whether the frame, title, wells and items should show at this frame time. */
+    public boolean isContentShown(double nowSeconds) {
+        return isContentShown(
+                this.open, nowSeconds - this.changedAtSeconds, MotionSettings.reducedMotion());
+    }
+
+    /** Returns whether an open pop-up of the given age has finished its opening motion. */
+    public static boolean isContentShown(boolean open, double ageSeconds, boolean reducedMotion) {
+        return open && (reducedMotion || ageSeconds >= Easing.POPUP_OUTLINE_IN_SECONDS);
+    }
+
     /** Returns the title of the pop-up that is open or was open last. */
     public Component title() {
         return this.title;
@@ -148,6 +159,12 @@ public final class SlotPopup {
                         ? 1
                         : Easing.EMPHASIZED_DECELERATE.apply(age / DIM_IN_SECONDS);
         extractDim(graphics, dimIn);
+        if (!isContentShown(nowSeconds)) {
+            double progress = age / Easing.POPUP_OUTLINE_IN_SECONDS;
+            double grown = Easing.STANDARD.apply(progress);
+            extractOutline(graphics, this.from, this.box, grown, 1 - progress * progress);
+            return;
+        }
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 this.look.frame(),
@@ -163,14 +180,6 @@ public final class SlotPopup {
                 this.look.titleColour(),
                 true);
         extractWells(graphics, slots, slotOrigin);
-        if (MotionSettings.reducedMotion()) {
-            return;
-        }
-        double progress = age / Easing.POPUP_OUTLINE_IN_SECONDS;
-        if (progress < 1) {
-            double grown = Easing.STANDARD.apply(progress);
-            extractOutline(graphics, this.from, this.box, grown, 1 - progress * progress);
-        }
     }
 
     /** The outline shrinks back into the slot while the dim fades; then the pop-up is gone. */
