@@ -487,9 +487,18 @@ final class EditPage implements SequencerPage {
         return true;
     }
 
-    /** Closes the open picker on Esc, so Esc does not close the screen then. */
+    /**
+     * Takes no key while a pick waits for the mouse to be let go, except Esc, which closes the
+     * screen and drops the pick. Closes the open picker on Esc, so Esc does not close the screen
+     * then, and gives the open picker its keys.
+     */
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (this.pickPending && !event.isEscape()) {
+            // The pick holds the candidate until the mouse is let go: no key may reach a control
+            // that would take it. Esc still closes the screen, which drops the pick.
+            return true;
+        }
         if (this.preview.keyPressed(event)) {
             return true;
         }
@@ -515,12 +524,17 @@ final class EditPage implements SequencerPage {
     /**
      * Installs a changed candidate from a control of the page, such as a donor slider's change, and
      * builds its model at once, so every part of the page shows it in this frame. The control holds
-     * the candidate until its own release ({@link #releaseControl}).
+     * the candidate until its own release ({@link #releaseControl}). While a pick waits for the
+     * mouse to be let go, no other control may change the candidate, so the pick is sent only on
+     * that release.
      *
      * @param control the control that changed the candidate
      * @param next the new candidate
      */
     void changeCandidate(Object control, DinoData next) {
+        if (this.pickPending && control != this.picker) {
+            return;
+        }
         if (this.lookHeld && control != this.picker) {
             // The change was made from the looked-at dinosaur: drop both, so neither is sent.
             discardLook();
@@ -713,6 +727,7 @@ final class EditPage implements SequencerPage {
         @Override
         public void release(Object control) {
             EditPage.this.releaseControl(control);
+            AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
         }
 
         @Override

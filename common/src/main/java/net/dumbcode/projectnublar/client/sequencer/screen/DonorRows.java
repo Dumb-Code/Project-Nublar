@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -383,7 +382,7 @@ final class DonorRows {
 
     /**
      * Ends a slider's drag or key step: a donor at 0 % leaves the mix, then the page sends the
-     * candidate or takes it back, and plays the click.
+     * candidate or takes it back, and plays the click ({@link Host#release}).
      */
     private void released(int slot) {
         this.baseDragStart = null;
@@ -394,7 +393,6 @@ final class DonorRows {
             this.host.change(slider, kept);
         }
         this.host.release(slider);
-        AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
     }
 
     /** What the column needs of the page. */
@@ -411,9 +409,9 @@ final class DonorRows {
         void change(Object control, DinoData next);
 
         /**
-         * Ends the hold of a control: sends the candidate or takes it back.
+         * Ends the hold of a slider: sends the candidate or takes it back, and plays the click.
          *
-         * @param control the control that the player let go of
+         * @param control the slider that the player let go of
          */
         void release(Object control);
 

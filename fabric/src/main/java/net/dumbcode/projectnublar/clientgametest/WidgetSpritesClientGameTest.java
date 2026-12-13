@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -279,7 +280,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * the base row with its share slider and the glowing "+ Add donor" row; a click on it opens the
      * picker; a click on an animal fills the row and closes the picker in the same frame, and the
      * server stores the new donor only when the left button is let go, not on a click of another
-     * button while it is held; the donor's slider let go at 0 %
+     * button or a key step of a share slider while it is held; the donor's slider let go at 0 %
      * takes it out of the mix again; a picker that the mouse opened takes Down and Enter; Esc
      * closes an open picker and leaves the screen open.
      */
@@ -312,6 +313,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
                 "The release of another mouse button sent the pick"));
+        // Nor does a key step of a share slider that the keyboard reaches while the pick is held.
+        context.runOnClient(client -> focusShareSlider(screen(client)));
+        context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "A key step of a share slider sent the pick before the mouse was let go"));
         context.getInput().releaseMouse(0);
         fixture.sync();
         context.waitFor(client -> donorShare(client, EntityTypes.COW) == 10
@@ -652,6 +660,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f110_p08_synthesis_normal", AWAY, List.of(BorderedButton.SPRITE));
         capture(fixture, "f110_p08_synthesis_highlight", button,
                 List.of(BorderedButton.HIGHLIGHTED_SPRITE));
+    }
+
+    /** Gives the keyboard focus to the first share slider that shows, as Tab would. */
+    private static void focusShareSlider(SequencerScreen screen) {
+        for (var child : screen.children()) {
+            if (child instanceof ShareSlider slider && slider.visible) {
+                screen.setFocused(slider);
+                return;
+            }
+        }
+        throw new IllegalStateException("The Edit tab shows no share slider");
     }
 
     private static BorderedButton beginButton(SequencerScreen screen) {

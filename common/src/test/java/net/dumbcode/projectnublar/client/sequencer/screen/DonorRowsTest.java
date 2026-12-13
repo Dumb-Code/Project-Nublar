@@ -248,9 +248,10 @@ class DonorRowsTest {
 
     /**
      * A base that the picker holds only to look at reaches the clone threshold, and the player
-     * drags the base's slider: the drag starts from the server's genome, so no change of the drag,
-     * which its release sends, holds the looked-at base. The host acts as the page does: a change
-     * while a look is held drops the look and the change.
+     * drags the base's slider and lets go: the drag starts from the server's genome, so neither a
+     * change of the drag nor the genome that its release sends holds the looked-at base. The host
+     * acts as the page does: a change while a look is held drops the look and the change, and a
+     * release sends the candidate.
      */
     @Test
     void aBaseDragAfterALookStartsFromTheServersGenome() {
@@ -271,12 +272,17 @@ class DonorRowsTest {
 
         slider.onClick(atPercent(60), false);
         slider.mouseDragged(atPercent(50), 0, 0);
+        slider.onRelease(atPercent(50));
 
         assertFalse(host.changes.isEmpty(), "the drag made no change");
         for (DinoData change : host.changes) {
             assertSame(base, change.getBaseDino(), "a change of the drag holds the looked-at base");
         }
-        assertEquals(50.0, host.candidate.getBasePercentage(), TOLERANCE);
+        assertEquals(1, host.sent.size(), "the release sent no genome");
+        DinoData sent = host.sent.get(0);
+        assertSame(base, sent.getBaseDino(), "the release sent the looked-at base");
+        assertEquals(50.0, sent.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, sent.getEntityPercentage(turtle()), TOLERANCE);
     }
 
     @Test
@@ -395,6 +401,7 @@ class DonorRowsTest {
     private static final class LookingHost implements DonorRows.Host {
         private final DinoData server;
         private final List<DinoData> changes = new ArrayList<>();
+        private final List<DinoData> sent = new ArrayList<>();
         private final DriveData drive = drive(100).withSample(dna(EntityTypes.DONKEY, 0.6));
         private DinoData candidate;
         private boolean lookHeld = true;
@@ -421,7 +428,7 @@ class DonorRowsTest {
 
         @Override
         public void release(Object control) {
-            // The page sends the last change; the test reads the changes.
+            this.sent.add(this.candidate);
         }
 
         @Override

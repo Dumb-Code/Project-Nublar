@@ -189,15 +189,14 @@ final class DonorRowWidget extends AbstractButton {
     }
 
     /**
-     * Returns the whole texts of the row when it shows a cut one, else null: the whole "Pick one →"
-     * while the add row shows it cut.
+     * Returns the whole texts of the row when it shows a cut one, else null. While the add row
+     * shows "Pick one →", that is its only text: the whole "Pick one →" when it is cut, else null.
      */
     @Nullable
     Component cutText() {
         if (this.line instanceof DonorRows.AddLine
-                && this.picking instanceof AnimalPicker.ForNewDonor
-                && this.shownPickOne != this.pickOne) {
-            return this.pickOne;
+                && this.picking instanceof AnimalPicker.ForNewDonor) {
+            return this.shownPickOne != this.pickOne ? this.pickOne : null;
         }
         return this.cutText;
     }
