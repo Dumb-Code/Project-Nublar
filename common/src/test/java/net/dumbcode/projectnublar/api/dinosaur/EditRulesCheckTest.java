@@ -874,15 +874,21 @@ class EditRulesCheckTest {
                 check(mix(100).withLayerColours(Map.of(BASE, turtle)), 100));
     }
 
-    /** With layer picks, the second swatch layer is the first layer of the Phenotype order. */
+    /**
+     * With layer picks, the first swatch layer is the base that the picks fix and the second is the
+     * first layer of the Phenotype order.
+     */
     @Test
     void theSecondSwatchLayerIsTheFirstLayerOfThePhenotypeOrder() {
         VariantLayer stripes = new VariantLayer(SORNA, "stripes");
         DinoData genome =
-                male(layerPicks(Map.of(), List.of(stripes, new VariantLayer(SORNA, "belly"))));
+                male(
+                        layerPicks(
+                                Map.of("base", SORNA),
+                                List.of(stripes, new VariantLayer(SORNA, "belly"))));
 
         assertEquals(
-                List.of(new VariantLayer(VariantLayer.OWN_SET, "base"), stripes),
+                List.of(new VariantLayer(SORNA, "base"), stripes),
                 EditRules.donorSwatchLayers(genome, TWO_SETS));
         assertEquals(
                 List.of(BASE, BELLY),

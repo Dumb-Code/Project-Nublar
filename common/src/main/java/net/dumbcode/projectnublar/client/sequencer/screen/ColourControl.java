@@ -154,8 +154,8 @@ final class ColourControl {
 
     private Component usage = Component.empty();
 
-    /** The drive's preset count when "Save preset" was sent; -1 while none waits. */
-    private int savePending = -1;
+    /** The "Save preset" that waits for the drive to hold it; null while none waits. */
+    private ColourRules.@Nullable PendingSave savePending;
 
     /**
      * Makes the window and its widgets, closed, and adds the widgets to the screen. Apply beside
@@ -421,9 +421,9 @@ final class ColourControl {
                             preset.equals(this.colours)));
         }
         this.presets.show(presetRows, this.font::width);
-        if (this.savePending >= 0 && saved.size() > this.savePending) {
-            // The drive holds the new preset: the server took the save.
-            this.savePending = -1;
+        ColourRules.PendingSave pending = this.savePending;
+        if (pending != null && pending.isDoneOn(shown.sources().drive(), base)) {
+            this.savePending = null;
             this.page.showEvent(SAVED, SequencerSprites.MESSAGE_ACCENT);
         }
     }
@@ -477,15 +477,32 @@ final class ColourControl {
         }
     }
 
-    /** Sends "Save preset"; "Preset saved" shows once the drive holds the preset. */
+    /**
+     * Sends "Save preset"; "Preset saved" shows once the same drive holds the sent colours as a new
+     * preset of the species ({@link ColourRules.PendingSave}).
+     */
     private void savePreset() {
         EditModel shown = this.model;
-        var base = shown == null ? null : shown.candidate().getBaseDino();
-        if (shown == null || base == null) {
+        ColourRules.PendingSave pending = shown == null ? null : ColourRules.pendingSave(shown);
+        if (shown == null || pending == null) {
             return;
         }
-        this.savePending = shown.sources().drive().colourPresets(base).size();
+        this.savePending = pending;
         Services.NETWORK.sendToServer(ColourRules.presetPacket(this.containerId, shown));
+    }
+
+    /**
+     * Takes a click on Apply beside the preview before an open picker or gene control can take it
+     * as a click outside itself and close.
+     *
+     * @param event the click
+     * @return true when Apply took the click
+     */
+    boolean clickOutsideApply(MouseButtonEvent event) {
+        if (!this.outsideApply.visible || !this.outsideApply.isMouseOver(event.x(), event.y())) {
+            return false;
+        }
+        return this.outsideApply.mouseClicked(event, false);
     }
 
     /**
@@ -577,16 +594,15 @@ final class ColourControl {
             return cutText(this.presetsTitle);
         }
         boolean leftColumn = x >= SLIDER_X && x < VALUE_RIGHT;
-        if (leftColumn && y >= HIDDEN_Y && y < HIDDEN_Y + TEXT_HEIGHT) {
+        if (!leftColumn || ColourTools.isOnSliderRow(y - LABEL_Y)) {
+            // A slider's own room: its handle reaches under the next name.
+            return null;
+        }
+        if (y >= HIDDEN_Y && y < HIDDEN_Y + TEXT_HEIGHT) {
             return cutText(this.hiddenText);
         }
-        for (int i = 0; i < this.labels.size(); i++) {
-            int labelY = LABEL_Y + i * ColourTools.SLIDER_PITCH;
-            if (leftColumn && y >= labelY && y < labelY + TEXT_HEIGHT) {
-                return cutText(this.labels.get(i));
-            }
-        }
-        return null;
+        int name = ColourTools.nameAt(y - LABEL_Y);
+        return name < 0 ? null : cutText(this.labels.get(name));
     }
 
     private static @Nullable Component cutText(FittedText text) {

@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -927,6 +928,13 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     public static void acceptColourTrial(ColourTrialPayload trial) {
         if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
             screen.editPage.acceptColourTrial(trial);
+        }
+    }
+
+    /** Hands the server's refusal of an edit packet to the Edit page (Task 20). */
+    public static void acceptEditRefusal(EditRefusalPayload refusal) {
+        if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
+            screen.editPage.acceptEditRefusal(refusal);
         }
     }
 

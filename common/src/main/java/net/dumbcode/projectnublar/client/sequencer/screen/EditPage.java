@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -320,8 +321,8 @@ final class EditPage implements SequencerPage {
         this.shownTable = table;
         DinoData server = serverGenome();
         boolean followed = server != null && this.candidate.follow(server, gates());
-        if (server != null && this.colourTry.follow(server) == ColourTry.Answer.REFUSED) {
-            showEvent(ColourRules.SERVER_REFUSED, SequencerSprites.MESSAGE_ACCENT);
+        if (server != null) {
+            this.colourTry.follow(server);
         }
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild();
@@ -527,7 +528,9 @@ final class EditPage implements SequencerPage {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
-        if (this.colour.mouseClicked(event, this.nowSeconds)
+        // Apply beside the preview takes its click before an open panel's click outside closes it.
+        if (this.colour.clickOutsideApply(event)
+                || this.colour.mouseClicked(event, this.nowSeconds)
                 || this.geneControl.mouseClicked(event, this.nowSeconds)) {
             return true;
         }
@@ -872,8 +875,7 @@ final class EditPage implements SequencerPage {
         if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
             return;
         }
-        Component refusal =
-                ColourRules.apply(this.candidate, this.colourTry, shownModel(), serverGenome());
+        Component refusal = ColourRules.apply(this.candidate, this.colourTry, shownModel());
         if (refusal != null) {
             showEvent(refusal, SequencerSprites.MESSAGE_ACCENT);
         }
@@ -895,6 +897,22 @@ final class EditPage implements SequencerPage {
         boolean toFirst = (swatch == 0) != this.colourTry.isSwapped();
         changeColourTry(
                 ColourRules.swatchTry(this.colourTry.colours(genome), targets, rgb, toFirst));
+    }
+
+    /**
+     * Takes the server's refusal of an edit packet: a refusal of colours that Apply sent shows its
+     * reason, and the try stays ({@link ColourTry#refused}).
+     *
+     * @param refusal the server's refusal
+     */
+    void acceptEditRefusal(EditRefusalPayload refusal) {
+        if (refusal.containerId() == this.menu.containerId
+                && this.colourTry.refused() == ColourTry.Answer.REFUSED) {
+            Component reason = ColourRules.refusal(refusal.verdict());
+            if (reason != null) {
+                showEvent(reason, SequencerSprites.MESSAGE_ACCENT);
+            }
+        }
     }
 
     /**

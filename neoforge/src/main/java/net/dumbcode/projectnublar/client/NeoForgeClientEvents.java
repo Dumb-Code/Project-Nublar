@@ -138,7 +138,7 @@ public final class NeoForgeClientEvents {
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
      * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try
-     * listener for the client thread.
+     * and edit refusal listeners for the client thread.
      *
      * @param event the client setup event
      */
@@ -149,6 +149,8 @@ public final class NeoForgeClientEvents {
         event.enqueueWork(MachineClientHooks::register);
         event.enqueueWork(
                 () -> NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial));
+        event.enqueueWork(
+                () -> NublarPayloads.setEditRefusalListener(SequencerScreen::acceptEditRefusal));
     }
 
     /**

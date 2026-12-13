@@ -9,6 +9,8 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -52,7 +54,7 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
      * one debug line when the sender has no menu of this Sequencer open or the block is no
      * Sequencer. Else the Sequencer checks the wish against its drive ({@link
      * SequencerBlockEntity#applyEdit}); a refusal logs the player, the position and the reason
-     * ({@link SequencerPayloadChecks}).
+     * ({@link SequencerPayloadChecks}), and tells the player why ({@link EditRefusalPayload}).
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it
@@ -68,6 +70,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
         EditVerdict verdict = sequencer.applyEdit(info, base);
         if (verdict != EditVerdict.OK) {
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
+            Services.NETWORK.sendToPlayer(
+                    sender, new EditRefusalPayload(sender.containerMenu.containerId, verdict));
         }
     }
 }

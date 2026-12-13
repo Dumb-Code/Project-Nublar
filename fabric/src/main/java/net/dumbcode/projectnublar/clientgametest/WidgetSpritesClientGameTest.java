@@ -638,7 +638,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /**
      * The colour window (F1.5 Task 20; the successor of the colour editor case that Task 15
      * removed): the colour bar opens it over the grid, a click on the wheel is a try that only
-     * Apply sends, "Save preset" puts the colours on the drive, and a click on a preset loads it.
+     * Apply sends, "Save preset" puts the colours on the drive, a click on a preset loads it, Apply
+     * beside an open panel applies, and closing the screen drops a try.
      */
     private static void checkColour(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
@@ -680,13 +681,65 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 "Loading Preset 1 changed the Sequencer's genome before Apply"));
         capture(fixture, "f15_t20_preset_loaded", AWAY,
                 List.of(Constants.modLoc("sequencer/row_selected"), editSprite("row_add_edge")));
-        // Preset 2 holds the genome's colours: loading it ends the try.
-        click(fixture, presetRow(fixture, 1));
-        context.waitFor(client -> !showsText(client, "Unapplied changes"));
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        checkApplyBesidePanels(fixture, first, second);
+        // Closing the screen drops a try: Preset 1 again, then close and reopen the screen.
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, presetRow(fixture, 0));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitForScreen(null);
+        fixture.use(Fixture.MASTER, Direction.NORTH);
+        context.waitForScreen(SequencerScreen.class);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Edit")));
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        context.runOnClient(client -> require(
+                storedGenome(client).layerColours().equals(second)
+                        && !showsText(client, "Unapplied changes"),
+                "Closing the screen did not drop the colour try"));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
         context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /**
+     * Apply beside an open gene control and beside the open animal picker applies the try and
+     * leaves the panel open. Starts with Preset 1 as a try in the open colour window, while the
+     * genome holds {@code second}; ends in the Basic view with the genome at {@code second}.
+     */
+    private static void checkApplyBesidePanels(Fixture fixture,
+            Map<VariantLayer, LayerColour> first, Map<VariantLayer, LayerColour> second) {
+        ClientGameTestContext context = fixture.context;
+        // The gender bar's control narrows the preview; Apply sits in the room left of it.
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        click(fixture, atPanel(fixture, 42, 137));
+        context.waitFor(client -> shows(client, PANEL_RAISED));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> storedGenome(client).layerColours().equals(first)
+                && !showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(shows(client, PANEL_RAISED),
+                "Apply beside the gene control closed the control"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        // Preset 2 as a try again, then the animal picker of the Basic view.
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, presetRow(fixture, 1));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 54, 66));
+        context.waitFor(client -> showsText(client, "Pick a donor"));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> storedGenome(client).layerColours().equals(second)
+                && !showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(showsText(client, "Pick a donor"),
+                "Apply beside the animal picker closed the picker"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
     }
 
     /** Carries an open Edit control across both sides of the frame boundary (F1.5 Task 21). */
@@ -773,6 +826,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                     .getOrThrow()
                     .withId(UUID.randomUUID())
                     .withSample(sample(base, null, 1.0))
+                    // A donor on the drive, so the Basic view's picker opens.
+                    .withSample(sample(EntityTypes.COW, null, 1.0))
                     .withHatch(base);
             machine.setItem(SequencerMachine.SLOT_STORAGE, drive(storage));
             DinoData genome = new DinoData();

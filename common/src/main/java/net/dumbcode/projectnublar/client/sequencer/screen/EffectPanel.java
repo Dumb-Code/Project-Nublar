@@ -258,24 +258,52 @@ final class EffectPanel extends AbstractWidget {
     /**
      * Returns the left edge of a donor's swatches on its bar: at the end of its part, or from the
      * part's start when the part is narrower than they are, but never over the swatches of the
-     * donor before; {@link #NO_ROOM} when they then pass the bar's end. So each donor's swatches
-     * have their own place to draw and to click, also on a part of 1 px.
+     * donor before, and never so far right that the swatches of the donors after lose their room.
+     * So each donor's swatches have their own place to draw and to click, also on a part of 1 px.
+     * {@link #NO_ROOM} when the bar is too short for all of them; the bar then shows none.
      *
      * @param partLeft the left edge of the part
      * @param partWidth the width of the part
      * @param count how many swatches the donor has, 1 or more
      * @param previousEnd the right edge of the swatches before on the bar, or the bar's left edge
+     *     less the gap between donors
      * @param barRight the right edge of the bar
+     * @param roomAfter the room that the swatches of the donors after need ({@link #swatchRoom})
      */
-    static int swatchesLeft(int partLeft, int partWidth, int count, int previousEnd, int barRight) {
+    static int swatchesLeft(
+            int partLeft, int partWidth, int count, int previousEnd, int barRight, int roomAfter) {
         int room = swatchesWidth(count);
-        int left = Math.max(partLeft + Math.max(0, partWidth - room), previousEnd + DONOR_GAP);
-        return left + room <= barRight ? left : NO_ROOM;
+        int earliest = previousEnd + DONOR_GAP;
+        int left = Math.max(partLeft + Math.max(0, partWidth - room), earliest);
+        left = Math.min(left, barRight - roomAfter - room);
+        return left >= earliest ? left : NO_ROOM;
     }
 
     /** Returns the width of a donor's swatches side by side. */
     static int swatchesWidth(int count) {
         return count * SWATCH_SIZE + (count - 1) * SWATCH_GAP;
+    }
+
+    /**
+     * Returns the room that a donor's swatches take on a bar with the gap before them: the sum of
+     * it over the donors after one is that donor's {@code roomAfter} ({@link #swatchesLeft}).
+     *
+     * @param count how many swatches the donor has, 1 or more
+     */
+    static int swatchRoom(int count) {
+        return DONOR_GAP + swatchesWidth(count);
+    }
+
+    /** Returns the room that all swatches of a row's bar take ({@link #swatchRoom}). */
+    private int swatchRoomOf(RowView view) {
+        int room = 0;
+        for (int j = 0; j < view.parts.length; j++) {
+            int count = swatchColoursOf(view.row.parts().get(j)).size();
+            if (view.widths[j] > 0 && count > 0) {
+                room += swatchRoom(count);
+            }
+        }
+        return room;
     }
 
     /**
@@ -532,12 +560,21 @@ final class EffectPanel extends AbstractWidget {
         view.layOut(this.columnWidth);
         int left = 0;
         int previousEnd = x - DONOR_GAP;
+        int roomAfter = swatchRoomOf(view);
         for (int j = 0; j < view.parts.length; j++) {
             int width = view.widths[j];
             List<Integer> colours = swatchColoursOf(view.row.parts().get(j));
             if (width > 0 && !colours.isEmpty()) {
                 int count = colours.size();
-                int start = swatchesLeft(x + left, width, count, previousEnd, x + this.columnWidth);
+                roomAfter -= swatchRoom(count);
+                int start =
+                        swatchesLeft(
+                                x + left,
+                                width,
+                                count,
+                                previousEnd,
+                                x + this.columnWidth,
+                                roomAfter);
                 if (start == NO_ROOM) {
                     return false;
                 }
@@ -650,12 +687,21 @@ final class EffectPanel extends AbstractWidget {
     private void extractSwatches(GuiGraphicsExtractor graphics, RowView view, int x, int barY) {
         int left = 0;
         int previousEnd = x - DONOR_GAP;
+        int roomAfter = swatchRoomOf(view);
         for (int j = 0; j < view.parts.length; j++) {
             int width = view.widths[j];
             List<Integer> colours = swatchColoursOf(view.row.parts().get(j));
             if (width > 0 && !colours.isEmpty()) {
                 int count = colours.size();
-                int start = swatchesLeft(x + left, width, count, previousEnd, x + this.columnWidth);
+                roomAfter -= swatchRoom(count);
+                int start =
+                        swatchesLeft(
+                                x + left,
+                                width,
+                                count,
+                                previousEnd,
+                                x + this.columnWidth,
+                                roomAfter);
                 if (start == NO_ROOM) {
                     return;
                 }

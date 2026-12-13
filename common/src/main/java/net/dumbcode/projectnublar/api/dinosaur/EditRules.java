@@ -414,11 +414,11 @@ public final class EditRules {
      * Returns the layers that a donor swatch may colour while the colour gene is locked (the donor
      * swatches of the colour control): the first two layers of the colour window's list ({@link
      * #colourLayers}), so the first swatch goes on the first listed layer and the second on the
-     * second. Only the base when the list has no other layer, as with an empty Phenotype order.
+     * second. One layer when the list has no other, as the base with an empty Phenotype order.
      *
      * @param genome the genome
      * @param species the facts of its base species
-     * @return the layers, the base first; immutable
+     * @return the layers, the base first when the species has it; immutable
      */
     public static List<VariantLayer> donorSwatchLayers(DinoData genome, BaseSpecies species) {
         List<VariantLayer> layers = colourLayers(genome, species);
@@ -430,15 +430,15 @@ public final class EditRules {
     /**
      * Returns the colour layers of a genome in the order of the colour window's list (D811), the
      * one order of the window and of the donor swatches: the base of the base variant (the layer
-     * picks' fixed base, else the variant that the animal draws, {@link Phenotype#modelVariant()}),
-     * then the Phenotype order of the layer picks; with no layer picks, Belly and then the other
-     * layers of the drawn variant for the genome's gender choice ({@link
-     * BaseSpecies#isColourLayer}), in the order of the species file. No detail layer ({@link
-     * #FIXED_COLOUR_LAYERS}) and no layer twice.
+     * picks' fixed base, else the variant that the animal draws, {@link Phenotype#modelVariant()})
+     * when the species has that colour layer, then the Phenotype order of the layer picks; with no
+     * layer picks, Belly and then the other layers of the drawn variant for the genome's gender
+     * choice ({@link BaseSpecies#isColourLayer}), in the order of the species file. No detail layer
+     * ({@link #FIXED_COLOUR_LAYERS}) and no layer twice.
      *
      * @param genome the genome
      * @param species the facts of its base species
-     * @return the layers, the base first; immutable
+     * @return the layers, the base first when the species has it; immutable
      */
     public static List<VariantLayer> colourLayers(DinoData genome, BaseSpecies species) {
         Phenotype phenotype = genome.lookChoices().phenotype();
@@ -448,15 +448,18 @@ public final class EditRules {
                 picks == null
                         ? variant
                         : picks.fixedLayers().getOrDefault(BaseSpecies.BASE_LAYER, variant);
+        GenderChoice choice = genome.genderChoice();
         List<VariantLayer> layers = new ArrayList<>();
-        layers.add(new VariantLayer(baseVariant, BaseSpecies.BASE_LAYER));
+        VariantLayer base = new VariantLayer(baseVariant, BaseSpecies.BASE_LAYER);
+        if (species.isColourLayer(base, choice)) {
+            layers.add(base);
+        }
         if (picks != null) {
             for (VariantLayer key : picks.order()) {
                 addListed(layers, key);
             }
             return List.copyOf(layers);
         }
-        GenderChoice choice = genome.genderChoice();
         for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
             VariantLayer key = layer.key();
             if (key.variant().equals(variant)

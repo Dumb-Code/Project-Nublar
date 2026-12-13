@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -307,41 +308,49 @@ class ColourControlTest {
         ColourTry colourTry = new ColourTry();
         assertFalse(colourTry.isActive());
 
-        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        Map<VariantLayer, LayerColour> green = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
+        colourTry.set(green, candidate.model().candidate());
         assertTrue(colourTry.isActive());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
-        assertNull(ColourRules.apply(candidate, colourTry, tried, server));
+        assertNull(ColourRules.apply(candidate, colourTry, tried));
 
         assertEquals(1, sent.size());
         assertEquals(LayerColour.of(TURTLE_GREEN), sent.getFirst().layerColour(BASE));
-        // The try waits for the server's answer, then ends when the genome holds its colours.
+        assertTrue(colourTry.isAwaited());
+        // A sync before the answer, as of another change, is neither an answer nor a refusal.
+        assertEquals(ColourTry.Answer.NONE, colourTry.follow(server.copy()));
         assertTrue(colourTry.isActive());
+        assertTrue(colourTry.isAwaited());
+        // The player goes on to try olive on the belly before the server accepts green.
+        Map<VariantLayer, LayerColour> olive =
+                Map.of(BASE, LayerColour.of(TURTLE_GREEN), BELLY, LayerColour.of(TURTLE_OLIVE));
+        colourTry.set(olive, candidate.model().candidate());
         DinoData accepted = sent.getFirst().copy();
         candidate.follow(accepted, EditGates.DEFAULTS);
+
         assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(accepted));
-        assertFalse(colourTry.isActive());
-        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), accepted);
+        assertFalse(colourTry.isAwaited());
+        assertTrue(colourTry.isActive());
+        assertEquals(olive, colourTry.colours(candidate.model().candidate()));
+        // A try of the colours that the genome holds ends at once.
+        colourTry.set(green, accepted);
         assertFalse(colourTry.isActive());
     }
 
     @Test
     void closingDropsATry() {
-        RaisedPanel panel =
-                new RaisedPanel(SequencerWidgetLooks.raisedPanel(ContrastLevel.STANDARD));
-        panel.place(EditLayout.colourWindow());
-        panel.open(Component.empty(), -1, 0);
         ColourTry colourTry = new ColourTry();
         DinoData server = genome();
         colourTry.set(Map.of(BASE, LayerColour.of(RED)), server);
 
-        // Closing the window and a sync of the server keep the try: the page holds it.
-        panel.close();
+        // The page holds the try: syncs of the server keep it, and nothing sends it.
         assertEquals(ColourTry.Answer.NONE, colourTry.follow(server.copy()));
+        assertEquals(ColourTry.Answer.NONE, colourTry.refused());
         assertTrue(colourTry.isActive());
+        assertFalse(colourTry.isAwaited());
         assertTrue(server.layerColours().isEmpty());
-
-        // Closing the screen drops the page, and a new screen's page starts with no try.
-        assertFalse(new ColourTry().isActive());
+        // Closing the screen drops the page and its try; WidgetSpritesClientGameTest#checkColour
+        // closes and reopens the real screen with a try and finds the genome and no badge.
     }
 
     @Test
@@ -358,25 +367,28 @@ class ColourControlTest {
         assertEquals(EditVerdict.COLOUR_LOCKED, red.verdict());
         assertEquals(
                 Component.translatable(ColourControl.KEY + "refused.locked"),
-                ColourRules.apply(candidate, colourTry, red, server));
+                ColourRules.apply(candidate, colourTry, red));
         assertTrue(sent.isEmpty());
         assertTrue(colourTry.isActive());
 
-        // The server refuses a sent try: it syncs its old genome again, and the try stays.
+        // The server refuses a sent try: it sends why and syncs its old genome again.
         Map<VariantLayer, LayerColour> green = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         colourTry.set(green, candidate.model().candidate());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
-        assertNull(ColourRules.apply(candidate, colourTry, tried, server));
+        assertNull(ColourRules.apply(candidate, colourTry, tried));
         assertEquals(1, sent.size());
+        EditRefusalPayload refusal = new EditRefusalPayload(3, EditVerdict.TOO_MANY_EDITS);
         DinoData again = server.copy();
         candidate.follow(again, EditGates.DEFAULTS);
 
-        assertEquals(ColourTry.Answer.REFUSED, colourTry.follow(again));
+        assertEquals(ColourTry.Answer.NONE, colourTry.follow(again));
+        assertEquals(ColourTry.Answer.REFUSED, colourTry.refused());
+        assertEquals(ColourRules.NO_SLOT, ColourRules.refusal(refusal.verdict()));
         assertTrue(colourTry.isActive());
         assertEquals(green, colourTry.colours(candidate.model().candidate()));
         assertTrue(candidate.model().candidate().layerColours().isEmpty());
-        assertEquals(ColourTry.Answer.NONE, colourTry.follow(again));
-        assertEquals(ColourRules.NO_SLOT, ColourRules.refusal(EditVerdict.TOO_MANY_EDITS));
+        // A refusal of another edit packet, with no colours sent, is not the try's.
+        assertEquals(ColourTry.Answer.NONE, colourTry.refused());
     }
 
     @Test
@@ -446,16 +458,75 @@ class ColourControlTest {
     @Test
     void eachDonorsSwatchesHaveTheirOwnPlace() {
         int pair = EffectPanel.swatchesWidth(2);
+        int room = EffectPanel.swatchRoom(2);
         assertEquals(9, pair);
         // Two donor parts of 1 px each, 3 px apart, on a 60 px bar.
-        int first = EffectPanel.swatchesLeft(0, 1, 2, -2, 60);
-        int second = EffectPanel.swatchesLeft(3, 1, 2, first + pair, 60);
-
+        int first = EffectPanel.swatchesLeft(0, 1, 2, -2, 60, room);
+        int second = EffectPanel.swatchesLeft(3, 1, 2, first + pair, 60, 0);
         assertEquals(0, first);
         assertTrue(second >= first + pair + 1, "the second donor's swatches overlap the first");
-        assertEquals(EffectPanel.NO_ROOM, EffectPanel.swatchesLeft(50, 1, 2, 55, 60));
-        // A wide part keeps its swatches at its end.
-        assertEquals(30 - pair, EffectPanel.swatchesLeft(10, 20, 2, -2, 60));
+        // A big turtle part and then a small mooshroom part at the bar's end: both pairs show.
+        int turtle = EffectPanel.swatchesLeft(0, 55, 2, -2, 60, room);
+        int mooshroom = EffectPanel.swatchesLeft(57, 3, 2, turtle + pair, 60, 0);
+        assertTrue(turtle != EffectPanel.NO_ROOM && mooshroom != EffectPanel.NO_ROOM);
+        assertTrue(mooshroom >= turtle + pair + 1, "the mooshroom's swatches overlap");
+        assertTrue(mooshroom + pair <= 60, "the mooshroom's swatches pass the bar");
+        // A wide part keeps its swatches at its end; a bar too short for all of them shows none.
+        assertEquals(30 - pair, EffectPanel.swatchesLeft(10, 20, 2, -2, 60, 0));
+        assertEquals(EffectPanel.NO_ROOM, EffectPanel.swatchesLeft(0, 5, 2, -2, 15, room));
+    }
+
+    @Test
+    void theLayerListSkipsABaseThatTheSpeciesLacks() {
+        BaseSpecies noBase =
+                new BaseSpecies(
+                        true,
+                        false,
+                        false,
+                        List.of(VariantLayer.OWN_SET),
+                        List.of(
+                                new BaseSpecies.ColourLayer(BELLY, null),
+                                new BaseSpecies.ColourLayer(STRIPES, null)));
+        DinoData genome = genome();
+
+        assertEquals(List.of(BELLY, STRIPES), ColourRules.layers(model(genome, noBase)));
+        List<VariantLayer> targets = EditRules.donorSwatchLayers(genome, noBase);
+        assertEquals(List.of(BELLY, STRIPES), targets);
+        Map<VariantLayer, LayerColour> tried =
+                ColourRules.swatchTry(Map.of(), targets, TURTLE_GREEN, true);
+        assertEquals(EditVerdict.OK, model(genome.withLayerColours(tried), noBase).verdict());
+    }
+
+    @Test
+    void aSliderNameTakesNoRowOfASlider() {
+        int names = 0;
+        for (int y = -2; y < 3 * ColourTools.SLIDER_PITCH + 10; y++) {
+            int name = ColourTools.nameAt(y);
+            assertFalse(name >= 0 && ColourTools.isOnSliderRow(y), "row " + y);
+            names += name >= 0 ? 1 : 0;
+        }
+        assertEquals(0, ColourTools.nameAt(0));
+        assertEquals(1, ColourTools.nameAt(ColourTools.SLIDER_PITCH + 4));
+        assertEquals(2, ColourTools.nameAt(2 * ColourTools.SLIDER_PITCH + 4));
+        assertTrue(names >= 3 * 3, "each name keeps rows of its own");
+    }
+
+    @Test
+    void aPresetSaveIsDoneOnlyOnItsDriveSpeciesAndColours() {
+        Map<VariantLayer, LayerColour> colours = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
+        EditModel shown = model(genome().withLayerColours(colours), SPECIES);
+        ColourRules.PendingSave pending = ColourRules.pendingSave(shown);
+        DriveData drive = shown.sources().drive();
+
+        assertFalse(pending.isDoneOn(drive, EntityTypes.HORSE));
+        DriveData saved = drive.withColourPreset(EntityTypes.HORSE, colours);
+        assertTrue(pending.isDoneOn(saved, EntityTypes.HORSE));
+        assertFalse(pending.isDoneOn(saved, EntityTypes.TURTLE));
+        DriveData other =
+                drive.withColourPreset(EntityTypes.HORSE, Map.of(BELLY, colours.get(BASE)));
+        assertFalse(pending.isDoneOn(other, EntityTypes.HORSE));
+        DriveData copy = saved.withId(UUID.randomUUID());
+        assertFalse(pending.isDoneOn(copy, EntityTypes.HORSE));
     }
 
     @Test

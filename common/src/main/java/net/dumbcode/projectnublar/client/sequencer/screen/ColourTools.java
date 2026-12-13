@@ -85,6 +85,41 @@ final class ColourTools {
         this.sliders = List.copyOf(made);
     }
 
+    /**
+     * Returns true when a height is on a slider's row, where the slider takes the pointer: its
+     * handle reaches 3 px under the next slider's name.
+     *
+     * @param y the height from the top of the first slider's name
+     */
+    static boolean isOnSliderRow(int y) {
+        for (int i = 0; i < SETTINGS.size(); i++) {
+            int top = i * SLIDER_PITCH + SLIDER_DOWN;
+            if (y >= top && y < top + ShareSlider.HEIGHT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the slider whose name is at a height, or -1: a name's room is the rows above its
+     * slider that no slider takes ({@link #isOnSliderRow}).
+     *
+     * @param y the height from the top of the first slider's name
+     */
+    static int nameAt(int y) {
+        if (isOnSliderRow(y)) {
+            return -1;
+        }
+        for (int i = 0; i < SETTINGS.size(); i++) {
+            int top = i * SLIDER_PITCH;
+            if (y >= top && y < top + SLIDER_DOWN) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Returns the colour wheel. */
     ColourWheel wheel() {
         return this.wheel;

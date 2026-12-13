@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -83,13 +84,22 @@ public final class NublarPayloads {
             new ClientboundEntry<>(GeneDataSyncPayload.TYPE, GeneDataSyncPayload.STREAM_CODEC,
                     GeneDataReloadListener::acceptSyncPayload),
             new ClientboundEntry<>(ColourTrialPayload.TYPE, ColourTrialPayload.STREAM_CODEC,
-                    NublarPayloads::acceptColourTrial));
+                    NublarPayloads::acceptColourTrial),
+            new ClientboundEntry<>(EditRefusalPayload.TYPE, EditRefusalPayload.STREAM_CODEC,
+                    NublarPayloads::acceptEditRefusal));
 
     /**
      * What the client does with each colour try from the server ({@link #acceptColourTrial});
      * nothing until the client set-up sets it. Set and read on the client thread only.
      */
     private static Consumer<ColourTrialPayload> colourTrialListener = payload -> {
+    };
+
+    /**
+     * What the client does with each refusal of an edit packet ({@link #acceptEditRefusal});
+     * nothing until the client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<EditRefusalPayload> editRefusalListener = payload -> {
     };
 
     private NublarPayloads() {
@@ -107,6 +117,17 @@ public final class NublarPayloads {
     }
 
     /**
+     * Sets what the client does with each refusal of an edit packet: each loader's client set-up
+     * hands it to the Sequencer screen, as {@link #setColourTrialListener} does. Call it on the
+     * client thread.
+     *
+     * @param listener takes the refusal for the open Sequencer screen
+     */
+    public static void setEditRefusalListener(Consumer<EditRefusalPayload> listener) {
+        editRefusalListener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
      * Keeps the server's breeding switch and species projection until the client leaves the
      * server. It lives here, not on the payload, so that {@code network.s2c} does not depend on
      * {@code data}, which builds the payload.
@@ -119,5 +140,10 @@ public final class NublarPayloads {
     /** Hands a colour try from the server to the client listener, on the client thread. */
     private static void acceptColourTrial(ColourTrialPayload payload) {
         colourTrialListener.accept(payload);
+    }
+
+    /** Hands a refusal of an edit packet to the client listener, on the client thread. */
+    private static void acceptEditRefusal(EditRefusalPayload payload) {
+        editRefusalListener.accept(payload);
     }
 }
