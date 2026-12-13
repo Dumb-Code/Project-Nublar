@@ -26,8 +26,8 @@ import java.util.List;
  * @param scale       GUI pixels per block, the same for every entity
  * @param scissorArea the part of the picture that shows, in GUI pixels, or null for all of it
  */
-public record GuiEntityGroupRenderState(List<Entry> entities, int x0, int y0, int x1, int y1, float scale,
-                                        @Nullable ScreenRectangle scissorArea)
+public record GuiEntityGroupRenderState(List<Entry> entities, int x0, int y0, int x1, int y1,
+                                        float scale, @Nullable ScreenRectangle scissorArea)
         implements PictureInPictureRenderState {
 
     @Override

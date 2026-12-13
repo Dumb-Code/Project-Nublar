@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +13,7 @@ import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,9 @@ class EditPreviewTest {
 
     private static final Object MODEL = new Object();
     private static final Object DRIVE = new Object();
+
+    /** A stand-in animal's turning circle and height at scale 1, in blocks. */
+    private static final EntityDimensions STAND_IN = EntityDimensions.scalable(2.0F, 1.5F);
 
     /** The vanilla player: 0.6 by 1.8 blocks. */
     private static final EntityDimensions PLAYER = EntityDimensions.scalable(0.6F, 1.8F);
@@ -410,30 +415,40 @@ class EditPreviewTest {
 
     @Test
     void aHiddenPageMakesTheAnimalAgainOnItsNextShow() {
-        PreviewSubject subject = new PreviewSubject();
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = new PreviewSubject<>(animals);
         assertTrue(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
         assertTrue(subject.makesNewAnimal(EntityTypes.COW));
-        assertTrue(subject.fitsAgain(1.61F));
+        assertTrue(subject.followsGeneTable());
+        Object first = subject.animal();
+        assertEquals(1, animals.made);
         // The next frame changes nothing.
         assertFalse(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
         assertFalse(subject.makesNewAnimal(EntityTypes.COW));
-        assertFalse(subject.fitsAgain(1.61F));
-        // The page hides and frees the animal: the preview starts a new subject, and the same
-        // model, drive and base make the animal again and fit it.
-        subject = new PreviewSubject();
+        assertFalse(subject.followsGeneTable());
+
+        // The page hides: the animal is freed, and the same model, drive and base make a new
+        // animal on the next show and fit it.
+        subject.hide();
+        assertNull(subject.animal());
+        assertNull(subject.base());
+        assertFalse(subject.followsGeneTable());
         assertTrue(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
         assertTrue(subject.makesNewAnimal(EntityTypes.COW));
-        assertTrue(subject.fitsAgain(1.61F));
-        // A new base makes a new animal, which needs a fit at the same scale as well.
+        assertTrue(subject.followsGeneTable());
+        assertEquals(2, animals.made);
+        assertNotSame(first, subject.animal());
+        // A new base makes a new animal, fitted at the same scale as well; no base, no animal.
         assertTrue(subject.makesNewAnimal(EntityTypes.PIG));
-        assertTrue(subject.fitsAgain(1.61F));
+        assertTrue(subject.followsGeneTable());
         assertTrue(subject.makesNewAnimal(null));
-        assertNull(subject.base());
+        assertNull(subject.animal());
     }
 
     @Test
     void aNewCensorValueShowsTheSameAnimalAgain() {
-        PreviewSubject subject = new PreviewSubject();
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = new PreviewSubject<>(animals);
         subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW);
         subject.makesNewAnimal(EntityTypes.COW);
         double dna = 25;
@@ -443,21 +458,30 @@ class EditPreviewTest {
         // show again, with the same animal, now not censored.
         assertTrue(subject.showsAgain(MODEL, DRIVE, 20));
         assertFalse(subject.makesNewAnimal(EntityTypes.COW));
+        assertEquals(1, animals.made);
         assertFalse(EditPreview.isCensored(dna, 20));
         assertFalse(subject.showsAgain(MODEL, DRIVE, 20));
     }
 
     @Test
     void aNewGeneTableRefitsAnAnimalWithTheSameGenome() {
-        PreviewSubject subject = new PreviewSubject();
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = new PreviewSubject<>(animals);
         subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW);
         subject.makesNewAnimal(EntityTypes.COW);
-        assertTrue(subject.fitsAgain(1.0F));
+        assertTrue(subject.followsGeneTable());
+        assertEquals(STAND_IN.width(), subject.size().width(), TOLERANCE);
+        assertFalse(subject.followsGeneTable());
 
-        // A /reload with a new size gene: no new model, drive or genome, but a new scale.
+        // A /reload gives the size gene a new effect: no new model, drive or genome, and the
+        // subject reads the new scale from the gene table in the next frame.
+        animals.tableScale = 1.3F;
         assertFalse(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
-        assertTrue(subject.fitsAgain(1.3F));
-        assertFalse(subject.fitsAgain(1.3F));
+        assertTrue(subject.followsGeneTable());
+        assertEquals(1.3F * STAND_IN.width(), subject.size().width(), TOLERANCE);
+        assertEquals(1.3F * STAND_IN.height(), subject.size().height(), TOLERANCE);
+        assertFalse(subject.followsGeneTable());
+        assertEquals(4, animals.followed);
     }
 
     private static boolean zoomAt(
@@ -510,6 +534,33 @@ class EditPreviewTest {
         int chipRow = stage == PreviewFit.Stage.PREVIEW ? CHIP_ROW : 16;
         assertTrue(
                 top >= box.top() + chipRow - TOLERANCE, "The animal reaches the chip row: " + top);
+    }
+
+    /**
+     * Stand-in animals for {@link PreviewSubject}: each made animal counts, and the gene table
+     * gives them its scale, as {@code GenomeEffects.followGeneTable} does for a dinosaur.
+     */
+    private static final class StandInAnimals implements PreviewSubject.Animals<Object> {
+        private int made;
+        private int followed;
+        private float tableScale = 1;
+
+        @Override
+        public Object make(EntityType<?> base) {
+            this.made++;
+            return new Object();
+        }
+
+        @Override
+        public float followGeneTable(Object animal) {
+            this.followed++;
+            return this.tableScale;
+        }
+
+        @Override
+        public EntityDimensions size(Object animal, float scale) {
+            return STAND_IN.scale(scale);
+        }
     }
 
     /** The width or the height of the box stops a larger scale. */

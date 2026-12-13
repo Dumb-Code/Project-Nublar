@@ -151,9 +151,8 @@ final class EditPreview {
     private boolean inspecting;
     private boolean narrowRoom;
 
-    private PreviewSubject subject = new PreviewSubject();
-    private @Nullable Dinosaur animal;
-    private EntityDimensions animalSize = EntityDimensions.fixed(1, 1);
+    private final PreviewSubject<Dinosaur> subject =
+            new PreviewSubject<>(new DinosaurAnimals(this.previews));
     private boolean censored;
     private Component species = Component.empty();
     private int dnaPercent;
@@ -266,8 +265,7 @@ final class EditPreview {
 
     private void forget() {
         this.area.held = false;
-        this.animal = null;
-        this.subject = new PreviewSubject();
+        this.subject.hide();
         this.censored = false;
         this.species = Component.empty();
         refitTexts();
@@ -301,14 +299,8 @@ final class EditPreview {
         if (this.subject.showsAgain(model, drive, censorBelow)) {
             show(model, drive, censorBelow);
         }
-        Dinosaur shownAnimal = this.animal;
-        if (shownAnimal != null) {
-            GenomeEffects.followGeneTable(shownAnimal);
-            float scale = shownAnimal.scaleFactor();
-            if (this.subject.fitsAgain(scale)) {
-                this.animalSize = shownAnimal.modelBounds().scale(scale);
-                layOut();
-            }
+        if (this.subject.followsGeneTable()) {
+            layOut();
         }
     }
 
@@ -320,14 +312,10 @@ final class EditPreview {
         this.censored = isCensored(dna, censorBelow);
         this.dnaPercent = (int) Math.floor(dna);
         if (this.subject.makesNewAnimal(base)) {
-            this.animal =
-                    base != null && this.previews.createPreview(base) instanceof Dinosaur made
-                            ? made
-                            : null;
             this.species = base == null ? Component.empty() : base.getDescription();
             this.view.reset();
         }
-        Dinosaur shownAnimal = this.animal;
+        Dinosaur shownAnimal = this.subject.animal();
         if (shownAnimal != null) {
             shownAnimal.setDinoData(genome);
         }
@@ -365,7 +353,7 @@ final class EditPreview {
                         this.windowRight - this.windowLeft,
                         this.windowBottom - this.windowTop,
                         stage,
-                        this.animalSize,
+                        this.subject.size(),
                         EntityTypes.PLAYER.getDimensions());
         this.floorY = PreviewFit.floorY(this.windowBottom, stage);
         this.playerX = PreviewFit.playerX(this.windowLeft, this.perBlock);
@@ -455,7 +443,7 @@ final class EditPreview {
                 extractRing(graphics, artAlpha);
             }
         }
-        Dinosaur shownAnimal = this.animal;
+        Dinosaur shownAnimal = this.subject.animal();
         if (shownAnimal != null) {
             extractModels(graphics, shownAnimal, mouseX, mouseY);
             if (this.censored) {
@@ -573,7 +561,7 @@ final class EditPreview {
                 playerEntry(
                         originX + Math.round(this.view.screenX(this.playerX, middleX)),
                         this.top + Math.round(playerFeetY),
-                        Math.round(this.animalSize.width() / 2 * scale),
+                        Math.round(this.subject.size().width() / 2 * scale),
                         EntityTypes.PLAYER.getDimensions().height() * scale,
                         mouseX,
                         mouseY);
@@ -955,6 +943,34 @@ final class EditPreview {
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             defaultButtonNarrationText(output);
+        }
+    }
+
+    /**
+     * The preview's dinosaurs: made on the client as on the info card, with the gene table that
+     * {@link GenomeEffects#followGeneTable} keeps current, and sized by their turning circle.
+     */
+    private static final class DinosaurAnimals implements PreviewSubject.Animals<Dinosaur> {
+        private final LegacyEntityPreview previews;
+
+        DinosaurAnimals(LegacyEntityPreview previews) {
+            this.previews = previews;
+        }
+
+        @Override
+        public @Nullable Dinosaur make(EntityType<?> base) {
+            return this.previews.createPreview(base) instanceof Dinosaur made ? made : null;
+        }
+
+        @Override
+        public float followGeneTable(Dinosaur animal) {
+            GenomeEffects.followGeneTable(animal);
+            return animal.scaleFactor();
+        }
+
+        @Override
+        public EntityDimensions size(Dinosaur animal, float scale) {
+            return animal.modelBounds().scale(scale);
         }
     }
 }
