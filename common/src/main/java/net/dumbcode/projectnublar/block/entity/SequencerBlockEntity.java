@@ -17,9 +17,9 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -466,7 +466,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * #applyEdit}), so the printed tube has the base that the Edit tab shows. The Sequence tab's
      * selection lives on the client, so the server takes the drive's first dinosaur by id with DNA
      * at the clone threshold. The check refuses a dinosaur below the threshold, and then, as with no
-     * drive or no dinosaur DNA, the Edit data stays.
+     * drive or no dinosaur DNA, the Edit data stays. A clean genome has no look, variant or colour
+     * pick, the only picks that read the species record, so the facts come from the ids and tags
+     * alone ({@code BaseSpecies.of} with no projection): this package names no class of the data
+     * package (no package cycle).
      */
     private void takeDefaultBase() {
         DriveData drive = driveInSlot();
@@ -476,7 +479,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         EntityType<?> base =
                 DefaultBase.of(drive, DefaultBase::isDinosaur, NublarConfig.editing().gates(), null);
         if (base != null) {
-            applyEdit(DefaultBase.cleanGenome(base), BaseSpecies.of(base, SpeciesRegistry::get));
+            applyEdit(
+                    DefaultBase.cleanGenome(base), BaseSpecies.of(base, (SpeciesProjection) null));
         }
     }
 
