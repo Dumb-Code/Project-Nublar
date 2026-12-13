@@ -256,6 +256,7 @@ common/src/generated/resources/data/projectnublar/test_instance/asecondgenerator
 common/src/generated/resources/data/projectnublar/test_instance/asecondpaddocktripseverygenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondtubeaddsandneverresets.json
 common/src/generated/resources/data/projectnublar/test_instance/asequencerwithheldprogresssendsnoupdatepertick.json
+common/src/generated/resources/data/projectnublar/test_instance/asilverfishdrawgivessilverfishdna.json
 common/src/generated/resources/data/projectnublar/test_instance/asimulatedfilldoesnotcount.json
 common/src/generated/resources/data/projectnublar/test_instance/askeletonclusterholdsoneanimal.json
 common/src/generated/resources/data/projectnublar/test_instance/aspecialpieceyieldsoneandahalftimes.json

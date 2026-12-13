@@ -756,6 +756,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::anAmberPlaceWithNoBiomeGroupIsNeverTaken);
         TEST_FUNCTIONS.register("anamberveinatthechancezeronevermoves",
                 () -> FossilGameTests::anAmberVeinAtTheChanceZeroNeverMoves);
+        TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",
+                () -> SyringeGameTests::aSilverfishDrawGivesSilverfishDna);
     }
 
     private GameTestInit() {

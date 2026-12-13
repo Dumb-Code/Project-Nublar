@@ -474,6 +474,23 @@ public final class SyringeGameTests {
         helper.succeed();
     }
 
+    /** Checks that one Silverfish draw fills one syringe and deals the configured damage. */
+    public static void aSilverfishDrawGivesSilverfishDna(GameTestHelper helper) {
+        var silverfish = helper.spawnWithNoFreeWill(EntityTypes.SILVERFISH, DRAW_POS);
+        Player player = player(helper, 2);
+        float before = silverfish.getHealth();
+
+        draw(player, silverfish);
+
+        onlySample(helper, player, EntityTypes.SILVERFISH);
+        assertEmptySyringes(helper, player, 1);
+        helper.assertValueEqual(
+                silverfish.getHealth(),
+                before - (float) NublarConfig.syringeDamage(),
+                "Silverfish HP after one draw");
+        helper.succeed();
+    }
+
     private static void drawInLove(
             GameTestHelper helper, Player player, EntityType<? extends Animal> type) {
         var animal = helper.spawn(type, DRAW_POS);

@@ -686,7 +686,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             OPEN_SKY_AMBER_TEST,
             caveTest("amovedamberveinnevertakesitsownplaces"),
             caveTest("anamberplacewithnobiomegroupisnevertaken"),
-            caveTest("anamberveinatthechancezeronevermoves"));
+            caveTest("anamberveinatthechancezeronevermoves"),
+            machineTest("asilverfishdrawgivessilverfishdna", 40));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

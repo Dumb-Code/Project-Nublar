@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.data;
 import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
@@ -65,6 +66,7 @@ class AnimalCardFilesTest {
                     "triceratops", "herbivore",
                     "brachiosaurus", "herbivore",
                     "gallimimus", "omnivore");
+    private static final Set<String> DONORS_WITHOUT_CARDS = Set.of("silverfish");
 
     @Test
     void everyVanillaGeneDonorHasACardWithAKnownDiet() throws IOException, URISyntaxException {
@@ -75,6 +77,10 @@ class AnimalCardFilesTest {
             for (Path donor : files) {
                 String file = donor.getFileName().toString();
                 String animal = file.substring(0, file.length() - ".json".length());
+                if (DONORS_WITHOUT_CARDS.contains(animal)) {
+                    assertNull(getClass().getResource("/data/minecraft/animal_card/" + file), file);
+                    continue;
+                }
                 actual.put(animal, diet("minecraft", file));
             }
         }
@@ -95,6 +101,12 @@ class AnimalCardFilesTest {
     void allayAndGlowSquidUseTheirAssignedDiets() throws IOException {
         assertEquals("omnivore", diet("minecraft", "allay.json"));
         assertEquals("carnivore", diet("minecraft", "glow_squid.json"));
+    }
+
+    @Test
+    void theSilverfishHasNoCard() {
+        assertNotNull(getClass().getResource("/data/minecraft/gene_data/silverfish.json"));
+        assertNull(getClass().getResource("/data/minecraft/animal_card/silverfish.json"));
     }
 
     private static String diet(String namespace, String file) throws IOException {

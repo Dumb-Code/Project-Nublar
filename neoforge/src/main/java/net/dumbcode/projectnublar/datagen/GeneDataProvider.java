@@ -225,6 +225,13 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.SPEED.get(), 1.25d,
                 GeneInit.PACK_SIZE.get(),1.75d
         ), Map.of("base", List.of(0xB2B2B2))));
+        // These factors become size -50 and speed 30 on F1.5's percent-change scale.
+        // Stone grey is the most common opaque colour in the 26.2 client texture
+        // assets/minecraft/textures/entity/silverfish/silverfish.png.
+        geneData.put(loc(EntityTypes.SILVERFISH), new GeneData(Map.of(
+                GeneInit.SIZE.get(), 0.5d,
+                GeneInit.SPEED.get(), 1.3d // Guess G3, matching the Bee's speed.
+        ), Map.of("base", List.of(0x7F7F7F))));
         return geneData;
     }
 
