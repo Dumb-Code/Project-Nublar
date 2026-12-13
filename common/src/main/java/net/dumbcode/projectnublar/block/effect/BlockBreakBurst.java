@@ -21,7 +21,9 @@ public final class BlockBreakBurst {
     private static final double SPEED = 0.05;
     private static final float BREAK_PITCH_SCALE = 0.8F;
 
-    private BlockBreakBurst() {}
+    private BlockBreakBurst() {
+        throw new AssertionError("No instances");
+    }
 
     /**
      * Plays the break sound and sends one burst from the cell the player broke. Called on each

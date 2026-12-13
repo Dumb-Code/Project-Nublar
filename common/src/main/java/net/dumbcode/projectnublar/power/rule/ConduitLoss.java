@@ -4,7 +4,7 @@ package net.dumbcode.projectnublar.power.rule;
 public final class ConduitLoss {
     private static final int FULL_LINE = 10_000;
     private static final int MAX_LOSS = 9000;
-    private static final int HUNDREDTHS = 100;
+    static final int HUNDREDTHS = 100;
     private static final int PERCENT = 100;
 
     private ConduitLoss() {

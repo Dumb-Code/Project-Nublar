@@ -219,20 +219,28 @@ class ProcessorScreensTest {
 
     @Test
     void anItemInTheSlotHidesThePaintedSkull() {
-        assertEquals(ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(1, true));
-        assertEquals(ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(.5, true));
+        assertEquals(
+                ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(true, 1, true));
+        assertEquals(
+                ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(true, 0, true));
+        assertEquals(
+                ProcessorScreens.LeftPicture.ITEM, ProcessorScreens.leftPicture(false, .5, true));
     }
 
     @Test
     void anEmptySlotShowsThePaintedSkull() {
-        assertEquals(ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(1, false));
-        assertEquals(ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(.5, false));
+        assertEquals(
+                ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(true, 1, false));
+        assertEquals(
+                ProcessorScreens.LeftPicture.SKULL, ProcessorScreens.leftPicture(false, .5, false));
     }
 
     @Test
     void aDarkScreenShowsNeither() {
-        assertEquals(ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(0, true));
-        assertEquals(ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(0, false));
+        assertEquals(
+                ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(false, 0, true));
+        assertEquals(
+                ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(false, 0, false));
     }
 
     private static void sample(ProcessorScreens screens, int tick, RunClock clock, int water) {

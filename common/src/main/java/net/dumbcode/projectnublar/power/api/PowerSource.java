@@ -60,7 +60,11 @@ public interface PowerSource {
      */
     void showLoad(int demandFePerTick, int supplyFePerTick);
 
-    /** Takes the whole percent of the displayed load lost in transit, zero to hide the line. */
+    /**
+     * Takes the line loss for the generator's hover box.
+     *
+     * @param percent the whole percent of the load lost in transit, zero to hide the line
+     */
     void showLineLoss(int percent);
 
     /** Returns true while the player has the source switched on. */

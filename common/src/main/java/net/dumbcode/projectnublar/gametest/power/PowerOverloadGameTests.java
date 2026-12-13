@@ -526,8 +526,8 @@ public final class PowerOverloadGameTests {
      * With {@code power.overload_trips} false (its own environment), nothing trips and the running
      * consumers share the supply: the starter lab and the second paddock (280 FE per tick) on a
      * burning generator with an empty buffer. For 20 ticks the generator is not tripped and the
-     * network is powered; the generator keeps nothing, so it gives out all it makes; and each of
-     * the twenty consumers takes energy.
+     * network is powered. The generator keeps at most 1 FE per tick and each of the twenty
+     * consumers takes energy.
      */
     public static void overloadTripsOffSharesTheSupply(GameTestHelper helper) {
         Lab lab = Lab.place(helper);
@@ -535,10 +535,12 @@ public final class PowerOverloadGameTests {
         lab.fillMachines(LAB_COBBLESTONE);
         TestConsumerBlockEntity[] paddock = placeSecondPaddock(helper);
         long[] received = new long[2 * PADDOCK];
+        EnergyStorage buffer = lab.generator.getEnergyStorage();
+        int[] stored = new int[1];
 
         helper.startSequence()
-                .thenExecuteAfter(
-                        SETTLE_TICKS, () -> readReceived(lab.consumers, paddock, received))
+                .thenExecuteAfter(SETTLE_TICKS, () -> stored[0] = buffer.getEnergy())
+                .thenExecuteAfter(1, () -> readReceived(lab.consumers, paddock, received))
                 .thenExecuteFor(
                         WATCH_TICKS,
                         () -> {
@@ -546,10 +548,14 @@ public final class PowerOverloadGameTests {
                             helper.assertTrue(
                                     lab.network(helper).isPowered(),
                                     "the network with trips off is not powered");
-                            helper.assertValueEqual(
-                                    lab.generator.getEnergyStorage().getEnergy(),
-                                    0,
-                                    "FE that the generator kept under a load above its output");
+                            // A whole-FE split can cost 199 of 200 FE after loss. Earlier
+                            // remainders stay in the buffer, so check only this tick's share.
+                            int now = buffer.getEnergy();
+                            int kept = now - stored[0];
+                            helper.assertTrue(
+                                    kept >= 0 && kept <= 1,
+                                    "generator kept " + kept + " FE from this tick's offer");
+                            stored[0] = now;
                         })
                 .thenExecute(() -> {
                     long[] now = new long[received.length];

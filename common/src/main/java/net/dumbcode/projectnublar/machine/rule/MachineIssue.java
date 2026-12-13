@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 public enum MachineIssue {
     /** The machine has too little stored energy to work. */
     NO_POWER(0, IssueClass.POWER, 0),
-    /** An input that the run needs is missing, for example the Processor's fossil or tube. */
+    /** A job waits for a missing input, such as a test tube for a fossil in the Processor. */
     NO_INPUT(1, IssueClass.INPUT, 3),
     /** The output has no room for the result. */
     OUTPUT_FULL(2, IssueClass.OUTPUT, 6),

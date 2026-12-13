@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
@@ -677,14 +678,14 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     /**
      * Clicking a display slot toggles its real slot and deactivates the rest of its tab group; the
      * player inventory mirrors the toggled slot's state and every page widget is disabled while it
-     * is open.
+     * is open. A shift-click moves the machine slot's stack to the inventory and opens no pop-up;
+     * vanilla stops at a display slot, which cannot be picked up.
      */
     @Override
     protected void slotClicked(
             @Nullable Slot clickedSlot, int slotId, int mouseButton, ContainerInput clickType) {
         SequencerMenu menu = this.menu;
-        if (clickType == ContainerInput.QUICK_MOVE
-                && clickedSlot instanceof net.dumbcode.projectnublar.container.CloneDisplaySlot) {
+        if (clickType == ContainerInput.QUICK_MOVE && clickedSlot instanceof CloneDisplaySlot) {
             Slot machineSlot = menu.getSlot(clickedSlot.getContainerSlot());
             super.slotClicked(machineSlot, machineSlot.index, mouseButton, clickType);
             return;

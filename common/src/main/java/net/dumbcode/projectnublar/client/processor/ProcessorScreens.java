@@ -166,9 +166,9 @@ final class ProcessorScreens extends ScreenState {
         ITEM
     }
 
-    static LeftPicture leftPicture(double height, boolean hasInput) {
-        // During power-down the picture closes to a line before the glass goes dark.
-        if (height == 0) {
+    static LeftPicture leftPicture(boolean powered, double pictureLight, boolean hasInput) {
+        // The closing line and dot still need a draw until the last light fades.
+        if (!powered && pictureLight == 0) {
             return LeftPicture.NONE;
         }
         return hasInput ? LeftPicture.ITEM : LeftPicture.SKULL;
@@ -183,11 +183,11 @@ final class ProcessorScreens extends ScreenState {
             this.hasInput = !stack.isEmpty();
             this.inputVersion = version;
         }
-        this.picture = leftPicture(height(), this.hasInput);
+        this.picture = leftPicture(powered(), pictureLight(), this.hasInput);
     }
 
     void submit(RenderPassInfo<?> pass, SubmitNodeCollector tasks, int order) {
-        if (!powered() && pictureLight() == 0) {
+        if (this.picture == LeftPicture.NONE) {
             return;
         }
         // Only a dot fades. Keep the Processor's own pulse until the closing line is bright.

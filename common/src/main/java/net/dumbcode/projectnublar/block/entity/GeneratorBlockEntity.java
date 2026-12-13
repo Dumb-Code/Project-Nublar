@@ -145,6 +145,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_DEMAND_TAG = "synced_load_demand";
     /** The update tag key of the network's supply in FE per tick; a save never has it. */
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
+    /** The update tag key for line loss as a whole percent. A save never has it. */
     private static final String SYNCED_LINE_LOSS_TAG = "synced_line_loss";
     private static final int CONTAINER_SIZE = 1;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
@@ -199,6 +200,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int loadDemandFePerTick;
     /** The network's supply in FE per tick, as for {@link #loadDemandFePerTick}. */
     private int loadSupplyFePerTick;
+    /** The percent of the network's load lost in transit, as for {@link #loadDemandFePerTick}. */
     private int lineLossPercent;
     private final GeneratorFuelDisplay fuelDisplay = new GeneratorFuelDisplay();
     /** The saves and update tags read; on the client it changes with each sync. */

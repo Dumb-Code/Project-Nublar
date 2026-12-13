@@ -110,9 +110,9 @@ public final class LineLossSplit {
     // The most expensive first FE costs ten FE, so here at most nine FE can be delivered.
     private boolean giveSingles(long offerFe) {
         Arrays.fill(this.singles, 0);
-        long left = offerFe * 100;
+        long left = offerFe * ConduitLoss.HUNDREDTHS;
         boolean delivered = false;
-        while (left >= 100) {
+        while (left >= ConduitLoss.HUNDREDTHS) {
             int best = -1;
             for (int i = 0; i < this.targets.length; i++) {
                 if (this.singles[i] < this.targets[i]
