@@ -98,8 +98,18 @@ class ColourPresetsTest {
     void aPresetForABaseThatIsNotADinosaurIsRefused() {
         assertEquals(
                 EditVerdict.BASE_NOT_DINOSAUR,
-                check(Map.of(), BaseSpecies.NOT_A_DINOSAUR, isolatedDrive()));
-        assertEquals(EditVerdict.OK, check(Map.of(), SPECIES, isolatedDrive()));
+                check(Map.of(BASE, GREEN), BaseSpecies.NOT_A_DINOSAUR, isolatedDrive()));
+        assertEquals(EditVerdict.OK, check(Map.of(BASE, GREEN), SPECIES, isolatedDrive()));
+    }
+
+    /** A preset with no colour, or only unset ones, is refused; D584 sets no other limit (F14). */
+    @Test
+    void anEmptyPresetIsRefused() {
+        assertEquals(EditVerdict.PRESET_EMPTY, check(Map.of(), SPECIES, isolatedDrive()));
+        assertEquals(
+                EditVerdict.PRESET_EMPTY,
+                check(Map.of(BASE, LayerColour.UNSET), SPECIES, isolatedDrive()));
+        assertEquals(EditVerdict.OK, check(Map.of(BASE, GREEN), SPECIES, isolatedDrive()));
     }
 
     @Test

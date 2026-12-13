@@ -366,7 +366,7 @@ final class ColourControl {
             button.active = usable;
         }
         this.busyShown = isBusy();
-        this.save.active = open && !this.busyShown;
+        this.save.active = open && !this.busyShown && !this.colours.isEmpty();
         this.apply.visible = open;
         this.apply.active = usable && this.state.isActive() && !this.busyShown;
     }
@@ -445,7 +445,7 @@ final class ColourControl {
                             preset.equals(this.colours)));
         }
         this.presets.show(presetRows, this.font::width);
-        if (this.presetSave.landed(shown.sources().drive(), base)) {
+        if (this.presetSave.landed(shown.sources().drive())) {
             this.page.showEvent(SAVED, SequencerSprites.MESSAGE_ACCENT);
             updateVisibility();
         }
@@ -501,9 +501,9 @@ final class ColourControl {
     }
 
     /**
-     * Sends "Save preset" while nothing waits ({@link ColourRules#isBusy}); "Preset saved" shows
-     * once the same drive holds the sent colours as a new preset of the species ({@link
-     * PresetSave}).
+     * Sends "Save preset" while nothing waits ({@link ColourRules#isBusy}) and the try has a colour
+     * ({@link PresetSave#isEmpty}); "Preset saved" shows once the same drive holds the sent colours
+     * as a new preset of the species ({@link PresetSave}).
      */
     private void savePreset() {
         EditModel shown = this.model;
@@ -606,6 +606,9 @@ final class ColourControl {
         }
         if (isBusy() && (isOver(this.save, x, y) || isOver(this.apply, x, y))) {
             return ColourRules.WAITING;
+        }
+        if (this.colours.isEmpty() && isOver(this.save, x, y)) {
+            return ColourRules.EMPTY_PRESET;
         }
         for (int i = 0; i < this.chips.size(); i++) {
             if (this.chips.get(i).isMouseOver(x, y)) {

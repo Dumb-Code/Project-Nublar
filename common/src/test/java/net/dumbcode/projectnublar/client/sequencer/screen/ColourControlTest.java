@@ -310,7 +310,8 @@ class ColourControlTest {
     @Test
     void aTryMarksUnappliedAndApplyClearsIt() {
         List<DinoData> sent = new ArrayList<>();
-        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES), sent::add, refused -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -369,7 +370,8 @@ class ColourControlTest {
     @Test
     void aRefusedApplyKeepsTheTryAndGivesItsReason() {
         List<DinoData> sent = new ArrayList<>();
-        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES), sent::add, refused -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -414,7 +416,8 @@ class ColourControlTest {
     @Test
     void aTryBackToTheStoredColoursSurvivesWhileApplyWaits() {
         List<DinoData> sent = new ArrayList<>();
-        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES), sent::add, refused -> {});
         Map<VariantLayer, LayerColour> stored = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         DinoData server = genome().withLayerColours(stored);
         candidate.follow(server, EditGates.DEFAULTS);
@@ -603,23 +606,93 @@ class ColourControlTest {
         DriveData other =
                 drive.withColourPreset(EntityTypes.HORSE, Map.of(BELLY, colours.get(BASE)));
         DriveData copy = saved.withId(UUID.randomUUID());
+        DriveData otherSpecies = drive.withColourPreset(EntityTypes.TURTLE, colours);
         PresetSave save = new PresetSave();
         assertNotNull(save.start(7, shown));
 
-        assertFalse(save.landed(drive, EntityTypes.HORSE));
-        assertFalse(save.landed(saved, EntityTypes.TURTLE));
-        assertFalse(save.landed(other, EntityTypes.HORSE));
-        assertFalse(save.landed(copy, EntityTypes.HORSE));
+        assertFalse(save.landed(drive));
+        assertFalse(save.landed(otherSpecies));
+        assertFalse(save.landed(other));
+        assertFalse(save.landed(copy));
         assertTrue(save.isWaiting());
-        assertTrue(save.landed(saved, EntityTypes.HORSE));
+        assertTrue(save.landed(saved));
         assertFalse(save.isWaiting());
-        assertFalse(save.landed(saved, EntityTypes.HORSE));
+        assertFalse(save.landed(saved));
         // Another preset after the sent one: the save still lands.
         assertNotNull(save.start(7, shown));
         DriveData twoLater =
                 saved.withColourPreset(EntityTypes.HORSE, colours)
                         .withColourPreset(EntityTypes.HORSE, Map.of(BELLY, colours.get(BASE)));
-        assertTrue(save.landed(twoLater, EntityTypes.HORSE));
+        assertTrue(save.landed(twoLater));
+    }
+
+    /**
+     * A save lands by the presets of the species that it was saved for, not by the base that the
+     * page shows when the drive's sync comes: a switch to another species during the save ends the
+     * wait, so Apply is on again (F13).
+     */
+    @Test
+    void aSpeciesSwitchDuringASaveStillEndsTheWait() {
+        Map<VariantLayer, LayerColour> colours = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
+        EditModel horse = model(genome().withLayerColours(colours), SPECIES);
+        PresetSave save = new PresetSave();
+        ColourTry colourTry = new ColourTry();
+        assertNotNull(save.start(7, horse));
+        assertTrue(ColourRules.isBusy(colourTry, save));
+        DinoData donkey = EditModel.withBase(horse.candidate(), EntityTypes.DONKEY);
+        assertEquals(EntityTypes.DONKEY, donkey.getBaseDino());
+
+        DriveData synced = horse.sources().drive().withColourPreset(EntityTypes.HORSE, colours);
+
+        // The page shows the Donkey now; the drive's sync holds the Horse preset.
+        assertTrue(save.landed(synced));
+
+        assertFalse(ColourRules.isBusy(colourTry, save), "Apply stays off after the switch");
+    }
+
+    /**
+     * A drive put in while the screen is open has no id; an edit may name it before the save lands,
+     * and the save still ends its wait (F1, F13).
+     */
+    @Test
+    void aSaveFromADriveWithNoIdLandsOnceAnEditHasNamedTheDrive() {
+        Map<VariantLayer, LayerColour> colours = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
+        EditModel shown =
+                EditModel.of(
+                        genome().withLayerColours(colours),
+                        new EditModel.Sources(
+                                DriveData.EMPTY,
+                                GeneTable.current(),
+                                EditGates.DEFAULTS,
+                                RiskCoefficients.DEFAULTS,
+                                SPECIES,
+                                type -> ColourSwatch.WHITE));
+        PresetSave save = new PresetSave();
+        assertNotNull(save.start(7, shown));
+
+        DriveData named =
+                DriveData.EMPTY
+                        .withColourPreset(EntityTypes.HORSE, colours)
+                        .withId(UUID.randomUUID());
+
+        assertTrue(save.landed(named));
+    }
+
+    /** A try with no colour is no preset: Save preset sends nothing and starts no wait (F14). */
+    @Test
+    void anEmptyTryIsNotSavedAsAPreset() {
+        EditModel empty = model(genome(), SPECIES);
+        EditModel coloured =
+                model(
+                        genome().withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_GREEN))),
+                        SPECIES);
+        PresetSave save = new PresetSave();
+
+        assertTrue(PresetSave.isEmpty(empty));
+        assertFalse(PresetSave.isEmpty(coloured));
+        assertNull(save.start(7, empty));
+        assertFalse(save.isWaiting());
+        assertNotNull(save.start(7, coloured));
     }
 
     @Test
@@ -643,7 +716,8 @@ class ColourControlTest {
     @Test
     void aWaitingSaveHoldsApplyAndAWaitingApplyHoldsSave() {
         List<DinoData> sent = new ArrayList<>();
-        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES), sent::add, refused -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -669,7 +743,8 @@ class ColourControlTest {
     @Test
     void aRetryBeforeTheResyncStartsNoWait() {
         List<DinoData> sent = new ArrayList<>();
-        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES), sent::add, refused -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();

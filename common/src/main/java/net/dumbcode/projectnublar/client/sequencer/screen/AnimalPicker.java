@@ -66,6 +66,9 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     /** The key of the screen reader's name of the list. */
     static final String LIST_KEY = key("picker.list");
 
+    /** The key of the event message of a new donor: "Wolf added as a donor". */
+    static final String ADDED_KEY = key("event.added");
+
     /** The distance from one row of the list to the next. */
     static final int PITCH = 13;
 
@@ -234,15 +237,16 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     }
 
     /**
-     * Returns the candidate that a pick gives: the base dinosaur for the base row, the animal in
-     * the place of the row's donor with its share, or a new donor at its first share from the base
-     * ({@link EditModel#withDonor}), which the candidate of the moment must still have room for.
+     * Returns the candidate that a pick gives: a clean genome of another base dinosaur for the base
+     * row ({@link EditModel#withBase}, D840), the animal in the place of the row's donor with its
+     * share, or a new donor at its first share from the base ({@link EditModel#withDonor}), which
+     * the candidate of the moment must still have room for.
      *
      * @param target what the pick fills
      * @param candidate the page's candidate genome; not changed
      * @param choice the picked animal
      * @param gates the editing values
-     * @return a new candidate
+     * @return a new candidate, or {@code candidate} itself when the pick changes nothing
      */
     static DinoData pick(Target target, DinoData candidate, Choice choice, EditGates gates) {
         return switch (target) {
@@ -251,6 +255,22 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
             case ForSwap swap ->
                     EditModel.withDonor(candidate, swap.replaced(), choice.animal(), gates);
         };
+    }
+
+    /**
+     * Returns the event message of a donor pick that the page sends, "Wolf added as a donor", or
+     * null for a base pick or a pick that the server's check refuses.
+     *
+     * @param model the model of the picked candidate
+     * @param server the Sequencer's genome as the client has it, or null when the block is gone
+     * @param donor the picked donor's name, or null for a base pick
+     */
+    static @Nullable Component donorAddedMessage(
+            EditModel model, @Nullable DinoData server, @Nullable Component donor) {
+        if (donor == null || server == null || !model.isSendable(server)) {
+            return null;
+        }
+        return Component.translatable(ADDED_KEY, donor);
     }
 
     /**

@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -68,9 +69,6 @@ import org.jetbrains.annotations.Nullable;
  * view, pick and colour try. Client thread only.
  */
 final class EditPage implements SequencerPage {
-    /** The key of the event message of a new donor: "Wolf added as a donor". */
-    static final String ADDED_KEY = "gui." + Constants.MODID + ".sequencer.edit.event.added";
-
     /** The Edit page art with its trapezoid painted out; the switch draws the trapezoid. */
     private static final Identifier PAGE = Constants.modLoc("textures/gui/edit_page_plain.png");
 
@@ -153,7 +151,7 @@ final class EditPage implements SequencerPage {
     EditPage(SequencerScreen screen) {
         this.screen = screen;
         this.menu = screen.getMenu();
-        this.candidate = new EditCandidate(this::modelOf, screen::sendUpdate);
+        this.candidate = new EditCandidate(this::modelOf, screen::sendUpdate, this::showRefusal);
     }
 
     @Override
@@ -329,7 +327,7 @@ final class EditPage implements SequencerPage {
             this.colourTry.follow(server);
         }
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
-            this.candidate.rebuild();
+            this.candidate.rebuild(gates());
         }
     }
 
@@ -459,7 +457,7 @@ final class EditPage implements SequencerPage {
      * and the picker holds the candidate until the let-go ({@link #letGo}), which sends it
      * (decision 7). A dinosaur below the clone threshold is only looked at (decision 23): the
      * picker holds it and it is never sent; the next pick, a control of the page or the page's
-     * hiding drops it.
+     * hiding drops it. Another base drops the colour try with the old genome (D840).
      */
     private void pick(AnimalPicker.Choice choice) {
         AnimalPicker.Target target = this.picker.target();
@@ -474,6 +472,10 @@ final class EditPage implements SequencerPage {
             return;
         }
         changeCandidate(this.picker, next);
+        if (target instanceof AnimalPicker.ForBase) {
+            // Another base starts a clean genome (D840): the try's colours go with the old base.
+            this.colourTry.drop();
+        }
         if (choice.needsDna()) {
             this.lookHeld = true;
             return;
@@ -492,7 +494,8 @@ final class EditPage implements SequencerPage {
         }
         this.pickPending = false;
         Component added =
-                donorAddedMessage(this.candidate.model(), serverGenome(), this.pendingDonor);
+                AnimalPicker.donorAddedMessage(
+                        this.candidate.model(), serverGenome(), this.pendingDonor);
         releaseControl(this.picker);
         this.pendingDonor = null;
         if (added != null) {
@@ -500,13 +503,9 @@ final class EditPage implements SequencerPage {
         }
     }
 
-    /** Returns the message for a sendable donor pick, or null for a base or refused pick. */
-    static @Nullable Component donorAddedMessage(
-            EditModel model, @Nullable DinoData server, @Nullable Component donor) {
-        if (donor == null || server == null || !model.isSendable(server)) {
-            return null;
-        }
-        return Component.translatable(ADDED_KEY, donor);
+    /** Shows why the server's check refused a released candidate, which went back (F3). */
+    private void showRefusal(EditVerdict verdict) {
+        showEvent(ColourRules.refusal(verdict), SequencerSprites.MESSAGE_ACCENT);
     }
 
     /** Drops a pick whose mouse button is still down, and sends nothing. */

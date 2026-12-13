@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -53,6 +54,7 @@ class EditCandidateTest {
 
     private final Object wolfSlider = new Object();
     private final List<DinoData> sent = new ArrayList<>();
+    private final List<EditVerdict> refusals = new ArrayList<>();
     private DriveData drive = drive(100);
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -212,13 +214,102 @@ class EditCandidateTest {
 
         assertTrue(this.sent.isEmpty(), "a refused candidate was sent");
         assertEquals(server, candidate.model().candidate());
+        // The page shows why, not a silent step back (F3).
+        assertEquals(List.of(EditVerdict.BASE_BELOW_CLONE_THRESHOLD), this.refusals);
+    }
+
+    @Test
+    void aReleaseThatChangedNothingGivesNoReason() {
+        EditCandidate candidate = following(baseOnly());
+        candidate.change(this.turtleSlider, baseOnly());
+
+        assertFalse(candidate.release(this.turtleSlider));
+
+        assertTrue(this.sent.isEmpty());
+        assertTrue(this.refusals.isEmpty(), "an unchanged release gave a reason");
+    }
+
+    /** A drive put in while the screen is open has no id; the server names it as it stores (F1). */
+    @Test
+    void aDriveWithNoIdDoesNotStopTheSend() {
+        this.drive =
+                DriveData.EMPTY.withSample(dna(base, 1.0)).withSample(dna(EntityTypes.TURTLE, 1.0));
+        EditCandidate candidate = following(baseOnly());
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(turtle), this.sent);
+    }
+
+    /**
+     * A Sequencer saved by the legacy page holds 0 for each gene bar that the player clicked, the
+     * colour and gender bars too, and the server's check refuses a value of those genes. The page
+     * starts from a clean genome of the base, so the next edit is sent (F2).
+     */
+    @Test
+    void aGenomeOfTheLegacyGeneButtonCanBeEdited() {
+        DinoData server = baseOnly();
+        server.setGeneValue(Genes.byName("color"), 0);
+        server.setGeneValue(Genes.byName("gender"), 0);
+        server.setGeneValue(Genes.byName("immunity"), 5);
+        EditCandidate candidate = following(server);
+        assertEquals(baseOnly(), candidate.model().candidate());
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(turtle), this.sent);
+    }
+
+    /**
+     * A drive swapped for one that allows less leaves a genome that no single step makes valid: two
+     * donors with one donor slot. The page starts from a clean genome of the base, whose edits are
+     * sent; a drive swapped back gives the stored genome back (F2).
+     */
+    @Test
+    void aGenomeThatTheDriveInTheSlotRefusesStartsFromACleanGenome() {
+        DinoData server =
+                withShare(withShare(baseOnly(), EntityTypes.TURTLE, 10), EntityTypes.WOLF, 10);
+        EditCandidate candidate = following(server);
+        assertEquals(server, candidate.model().candidate());
+
+        this.drive = drive(60);
+        candidate.rebuild(GATES);
+
+        assertEquals(baseOnly(), candidate.model().candidate());
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+        assertEquals(List.of(turtle), this.sent);
+
+        this.drive = drive(100);
+        candidate.follow(server.copy(), GATES);
+        assertEquals(server, candidate.model().candidate());
+    }
+
+    /**
+     * With too little DNA for the base itself a clean genome is refused too: the page keeps the
+     * stored genome in view (F2).
+     */
+    @Test
+    void aGenomeWithTooLittleDnaForItsBaseStaysInView() {
+        DinoData server = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        this.drive = drive(40);
+
+        EditCandidate candidate = following(server);
+
+        assertEquals(server, candidate.model().candidate());
     }
 
     // Fixtures.
 
     /** A candidate that follows {@code server}, with models of the test's drive. */
     private EditCandidate following(DinoData server) {
-        EditCandidate candidate = new EditCandidate(this::model, this.sent::add);
+        EditCandidate candidate =
+                new EditCandidate(this::model, this.sent::add, this.refusals::add);
         candidate.follow(server, GATES);
         return candidate;
     }

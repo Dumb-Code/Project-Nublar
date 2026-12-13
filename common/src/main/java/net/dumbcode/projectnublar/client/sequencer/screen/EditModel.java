@@ -114,10 +114,7 @@ final class EditModel {
         this.openLooks = openLooksOf(baseDna, sources);
         this.editSlots =
                 base == null ? 0 : EditRules.editSlots(sources.drive().cloneCount(base), gates);
-        this.verdict =
-                EditRules.check(
-                        candidate,
-                        new EditContext(sources.drive(), sources.table(), gates, sources.base()));
+        this.verdict = EditRules.check(candidate, context());
     }
 
     /**
@@ -177,9 +174,10 @@ final class EditModel {
     /**
      * The genes whose bar the Advanced view opens, by the gates of {@link EditRules}: a number gene
      * from the edit threshold when the drive has isolated it, attack and defense from their own
-     * threshold, and no jump for a species that takes none; the colour gene once it is isolated;
-     * the gender bar from the edit threshold, as every bar is locked below it. Which gender picks
-     * its control offers is the gene control's rule (Task 19).
+     * threshold, and no jump for a species that takes none; the colour gene where the server allows
+     * colours of the player's own ({@link EditRules#canColourFreely}): isolated, from the edit
+     * threshold; the gender bar from the edit threshold, as every bar is locked below it. Which
+     * gender picks its control offers is the gene control's rule (Task 19).
      */
     private static Set<Genes.Gene> openGenesOf(double baseDna, Sources sources) {
         EditGates gates = sources.gates();
@@ -194,7 +192,7 @@ final class EditModel {
                                         && (!gene.attackOrDefense()
                                                 || EditRules.canEditAttackDefense(baseDna, gates))
                                         && !gainsNothing(gene, sources.base().noDonorJump());
-                        case COLOUR -> isolated;
+                        case COLOUR -> EditRules.canColourFreely(sources.drive(), baseDna, gates);
                         case GENDER -> EditRules.canEdit(baseDna, gates);
                     };
             if (opens) {
@@ -269,6 +267,22 @@ final class EditModel {
         }
         candidate.setBasePercentage(left);
         return candidate;
+    }
+
+    /**
+     * Returns a clean genome of a base dinosaur (D840): the base at 100 %, with no donor, edit,
+     * colour, gender pick or look pick.
+     *
+     * @param base the base dinosaur
+     * @return a new genome
+     * @throws NullPointerException if {@code base} is null
+     */
+    static DinoData cleanGenome(EntityType<?> base) {
+        Objects.requireNonNull(base, "base");
+        DinoData genome = new DinoData();
+        genome.setBaseDino(base);
+        genome.setBasePercentage(FULL_PERCENT);
+        return genome;
     }
 
     /**
@@ -389,15 +403,16 @@ final class EditModel {
 
     /**
      * Returns the candidate without its donors at 0 %: a donor that the player lets go at 0 %
-     * leaves the mix. The base share stays.
+     * leaves the mix. The base share stays. While the drive allows no colour of the player's own,
+     * the donor swatch colours that only a leaving donor gave leave with it ({@link
+     * EditRules#withoutLockedColours}), so an applied swatch never keeps its donor in the mix.
      *
-     * @param candidate the candidate; not changed
      * @return a new candidate
      */
-    static DinoData withoutEmptyDonors(DinoData candidate) {
-        DinoData next = candidate.copy();
+    DinoData withoutEmptyDonors() {
+        DinoData next = this.candidate.copy();
         next.getEntityPercentages().values().removeIf(share -> Math.round(share) <= 0);
-        return next;
+        return EditRules.withoutLockedColours(next, context());
     }
 
     /**
@@ -453,18 +468,17 @@ final class EditModel {
     }
 
     /**
-     * Returns the candidate with another base dinosaur; the shares stay.
+     * Returns the candidate with another base dinosaur: a clean genome of it ({@link #cleanGenome},
+     * D840), because no donor, edit, colour or look pick of one species carries to another.
      *
      * @param candidate the candidate; not changed
      * @param base the picked dinosaur
-     * @return a new candidate
+     * @return a new candidate, or {@code candidate} itself when {@code base} is its base already
      * @throws NullPointerException if {@code base} is null
      */
     static DinoData withBase(DinoData candidate, EntityType<?> base) {
         Objects.requireNonNull(base, "base");
-        DinoData next = candidate.copy();
-        next.setBaseDino(base);
-        return next;
+        return base == candidate.getBaseDino() ? candidate : cleanGenome(base);
     }
 
     /**
@@ -499,27 +513,39 @@ final class EditModel {
     }
 
     /**
-     * Returns true when the page may send the candidate: the server's check passes it, and it
-     * differs from the Sequencer's genome. A candidate that the server would refuse is never sent.
+     * Returns true when the page may send the candidate: the server's check passes it ({@link
+     * #verdictAgainst}), and it differs from the Sequencer's genome. A candidate that the server
+     * would refuse is never sent.
      *
      * @param serverGenome the Sequencer's genome as the client has it
      */
     boolean isSendable(DinoData serverGenome) {
-        if (this.candidate.equals(serverGenome)) {
-            return false;
-        }
+        return !this.candidate.equals(serverGenome)
+                && verdictAgainst(serverGenome) == EditVerdict.OK;
+    }
+
+    /**
+     * Returns the verdict of the server's check for the candidate as the server runs it: with the
+     * gender choice that the Sequencer's genome holds, which the server keeps below the edit
+     * threshold ({@link EditRules#check(DinoData, EditContext, GenderChoice)}).
+     *
+     * @param serverGenome the Sequencer's genome as the client has it
+     */
+    EditVerdict verdictAgainst(DinoData serverGenome) {
         // Only the edit threshold can depend on the choice already stored by the server.
         if (this.verdict != EditVerdict.EDIT_BELOW_THRESHOLD) {
-            return this.verdict == EditVerdict.OK;
+            return this.verdict;
         }
-        EditContext context =
-                new EditContext(
-                        this.sources.drive(),
-                        this.sources.table(),
-                        this.sources.gates(),
-                        this.sources.base());
-        return EditRules.check(this.candidate, context, serverGenome.genderChoice())
-                == EditVerdict.OK;
+        return EditRules.check(this.candidate, context(), serverGenome.genderChoice());
+    }
+
+    /** The context of the server's check: the same snapshot that the open bars read. */
+    private EditContext context() {
+        return new EditContext(
+                this.sources.drive(),
+                this.sources.table(),
+                this.sources.gates(),
+                this.sources.base());
     }
 
     /** Returns the base row first, then a row for each donor in the mix; immutable. */

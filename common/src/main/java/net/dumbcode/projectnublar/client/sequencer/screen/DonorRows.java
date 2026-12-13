@@ -381,14 +381,16 @@ final class DonorRows {
     }
 
     /**
-     * Ends a slider's drag or key step: a donor at 0 % leaves the mix, then the page sends the
-     * candidate or takes it back, and plays the click ({@link Host#release}).
+     * Ends a slider's drag or key step: a donor at 0 % leaves the mix with the swatch colours that
+     * only it gave ({@link EditModel#withoutEmptyDonors}), then the page sends the candidate or
+     * takes it back, and plays the click ({@link Host#release}).
      */
     private void released(int slot) {
         this.baseDragStart = null;
         ShareSlider slider = this.sliders[slot];
-        DinoData candidate = this.host.model().candidate();
-        DinoData kept = EditModel.withoutEmptyDonors(candidate);
+        EditModel model = this.host.model();
+        DinoData candidate = model.candidate();
+        DinoData kept = model.withoutEmptyDonors();
         if (!kept.equals(candidate)) {
             this.host.change(slider, kept);
         }

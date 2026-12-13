@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -91,6 +92,26 @@ class EditRulesCheckTest {
                             new BaseSpecies.ColourLayer(
                                     new VariantLayer(NUBLAR, "spots"), Gender.FEMALE)));
 
+    /**
+     * {@link #ONE_SET} with a horn set, a horn colour and three special genes to pick: test data,
+     * as every species lists none until F2.2 and F2.7 (decision 12).
+     */
+    private static final BaseSpecies LISTED =
+            new BaseSpecies(
+                    true,
+                    false,
+                    false,
+                    ONE_SET.variants(),
+                    ONE_SET.colourLayers(),
+                    new BaseSpecies.LookLists(
+                            List.of("set_2"), List.of("grey"), List.of("glow", "venom", "spikes")));
+
+    /** The cat of the test table: three colours of its base coat and one of its stripes. */
+    private static final int CAT_FIRST = 0x111111;
+    private static final int CAT_SECOND = 0x222222;
+    private static final int CAT_THIRD = 0x333333;
+    private static final int CAT_STRIPE = 0x444444;
+
     /** The base species of every wish: a stand-in for a dinosaur. */
     private static EntityType<?> base;
 
@@ -122,7 +143,15 @@ class EditRulesCheckTest {
                         EntityTypes.ZOMBIE,
                         new GeneData(Map.of(), Map.of()),
                         EntityTypes.ZOMBIE_HORSE,
-                        new GeneData(Map.of(), Map.of())));
+                        new GeneData(Map.of(), Map.of()),
+                        EntityTypes.CAT,
+                        new GeneData(
+                                Map.of(),
+                                Map.of(
+                                        "base",
+                                        List.of(CAT_FIRST, CAT_SECOND, CAT_THIRD),
+                                        "stripes",
+                                        List.of(CAT_STRIPE)))));
     }
 
     @AfterEach
@@ -147,18 +176,23 @@ class EditRulesCheckTest {
     }
 
     /**
-     * A clone threshold of 0 passes with no DNA, so the check refuses a missing drive itself: an
-     * empty slot, or a drive that no screen has named. The stored copy names the drive.
+     * A drive put in while the screen is open has no id until the server names it, as it stores the
+     * wish, so the screen's check and the server's pass it alike (F1). The server refuses an empty
+     * slot itself.
      */
     @Test
-    void aWishWithNoDriveIsRefusedAtACloneThresholdOfZero() {
-        EditGates noThreshold =
-                gates(0, GATES.donorSlotThresholds(), GATES.specialSlotThresholds());
-        DriveData unnamed = DriveData.EMPTY.withSample(dna(base, null, 1.0));
+    void aDriveWithNoIdPassesTheCheck() {
+        DriveData unnamed =
+                DriveData.EMPTY
+                        .withSample(dna(base, null, 1.0))
+                        .withSample(dna(EntityTypes.TURTLE, null, 1.0));
+        DinoData turtleMix = mix(70, donor(EntityTypes.TURTLE, 30));
 
-        assertEquals(EditVerdict.NO_DRIVE, check(mix(100), DriveData.EMPTY, ONE_SET, noThreshold));
-        assertEquals(EditVerdict.NO_DRIVE, check(mix(100), unnamed, ONE_SET, noThreshold));
-        assertEquals(EditVerdict.OK, check(mix(100), drive(0), ONE_SET, noThreshold));
+        assertTrue(unnamed.id().isEmpty());
+        assertEquals(EditVerdict.OK, check(mix(100), unnamed, ONE_SET));
+        assertEquals(EditVerdict.OK, check(turtleMix, unnamed, ONE_SET));
+        assertEquals(
+                EditVerdict.BASE_BELOW_CLONE_THRESHOLD, check(mix(100), DriveData.EMPTY, ONE_SET));
     }
 
     @Test
@@ -590,7 +624,13 @@ class EditRulesCheckTest {
     @Test
     void aHornChoiceIsRefusedAtSeventyFourAndAcceptedAtSeventyFive() {
         BaseSpecies horned =
-                new BaseSpecies(true, false, true, ONE_SET.variants(), ONE_SET.colourLayers());
+                new BaseSpecies(
+                        true,
+                        false,
+                        true,
+                        ONE_SET.variants(),
+                        ONE_SET.colourLayers(),
+                        LISTED.lookLists());
         DinoData hornSet = mix(100).withLookChoices(hornSet("set_2"));
         DinoData hornColour = mix(100).withLookChoices(hornColour("grey"));
 
@@ -605,8 +645,8 @@ class EditRulesCheckTest {
     void aSecondSpecialGeneIsRefusedAtSeventyFourAndAcceptedAtSeventyFive() {
         DinoData two = mix(100).withLookChoices(specials("glow", "venom"));
 
-        assertEquals(EditVerdict.TOO_MANY_SPECIAL_GENES, check(two, 74));
-        assertEquals(EditVerdict.OK, check(two, 75));
+        assertEquals(EditVerdict.TOO_MANY_SPECIAL_GENES, check(two, drive(74), LISTED));
+        assertEquals(EditVerdict.OK, check(two, drive(75), LISTED));
     }
 
     /** A special gene also uses an edit slot (D576): the drive has three. */
@@ -615,17 +655,57 @@ class EditRulesCheckTest {
         DinoData three = mix(100).withLookChoices(specials("glow", "venom", "spikes"));
 
         assertEquals(
-                EditVerdict.TOO_MANY_SPECIAL_GENES, check(three, threeClones(drive(99)), ONE_SET));
-        assertEquals(EditVerdict.OK, check(three, threeClones(drive(100)), ONE_SET));
+                EditVerdict.TOO_MANY_SPECIAL_GENES, check(three, threeClones(drive(99)), LISTED));
+        assertEquals(EditVerdict.OK, check(three, threeClones(drive(100)), LISTED));
     }
 
     @Test
     void aSpecialGeneTwiceIsRefused() {
         assertEquals(
                 EditVerdict.SPECIAL_GENE_TWICE,
-                check(mix(100).withLookChoices(specials("glow", "glow")), 100));
+                check(mix(100).withLookChoices(specials("glow", "glow")), drive(100), LISTED));
         assertEquals(
-                EditVerdict.OK, check(mix(100).withLookChoices(specials("glow", "venom")), 100));
+                EditVerdict.OK,
+                check(mix(100).withLookChoices(specials("glow", "venom")), drive(100), LISTED));
+    }
+
+    /**
+     * A horn or special gene id that its list does not hold is refused, also while the lists are
+     * empty, as every species' list is until F2.2 and F2.7: a forged id would take an edit slot
+     * that no control gives back (F7).
+     */
+    @Test
+    void aLookPickThatItsListDoesNotHoldIsRefused() {
+        BaseSpecies hornedNoList =
+                new BaseSpecies(true, false, true, ONE_SET.variants(), ONE_SET.colourLayers());
+        BaseSpecies hornedListed =
+                new BaseSpecies(
+                        true,
+                        false,
+                        true,
+                        ONE_SET.variants(),
+                        ONE_SET.colourLayers(),
+                        LISTED.lookLists());
+        DinoData hornSet = mix(100).withLookChoices(hornSet("set_2"));
+        DinoData special = mix(100).withLookChoices(specials("glow"));
+
+        assertEquals(EditVerdict.LOOK_CLOSED, check(hornSet, drive(100), hornedNoList));
+        assertEquals(
+                EditVerdict.LOOK_CLOSED,
+                check(mix(100).withLookChoices(hornColour("grey")), drive(100), hornedNoList));
+        assertEquals(EditVerdict.LOOK_CLOSED, check(special, drive(100), ONE_SET));
+        assertEquals(
+                EditVerdict.LOOK_CLOSED,
+                check(mix(100).withLookChoices(hornSet("set_9")), drive(100), hornedListed));
+        assertEquals(
+                EditVerdict.LOOK_CLOSED,
+                check(mix(100).withLookChoices(specials("forged")), drive(100), LISTED));
+        assertEquals(EditVerdict.OK, check(hornSet, drive(100), hornedListed));
+        assertEquals(EditVerdict.OK, check(special, drive(100), LISTED));
+        assertEquals(List.of(), EditRules.lookEntries(LookChoice.SPECIAL_GENE, ONE_SET));
+        assertEquals(
+                List.of("glow", "venom", "spikes"),
+                EditRules.lookEntries(LookChoice.SPECIAL_GENE, LISTED));
     }
 
     @Test
@@ -839,6 +919,27 @@ class EditRulesCheckTest {
         assertEquals(EditVerdict.OK, check(sure, 80));
     }
 
+    /**
+     * A Male stored at 75 % turns sure when the drive in the slot reaches 80 %, and not sure again
+     * below it; the choice stays, and a genome whose flag is the drive's comes back as it is (F8).
+     */
+    @Test
+    void theStoredSureFlagFollowsTheDrivesDna() {
+        DinoData stored = mix(100).withGenderChoice(GenderChoice.MALE, false);
+
+        DinoData atEighty = EditRules.withSureFromDrive(stored, drive(80), GATES);
+        assertTrue(atEighty.genderSure());
+        assertEquals(GenderChoice.MALE, atEighty.genderChoice());
+        assertEquals(1, atEighty.editCount());
+        assertSame(atEighty, EditRules.withSureFromDrive(atEighty, drive(100), GATES));
+        DinoData atSixty = EditRules.withSureFromDrive(atEighty, drive(60), GATES);
+        assertFalse(atSixty.genderSure());
+        assertEquals(GenderChoice.MALE, atSixty.genderChoice());
+        assertSame(stored, EditRules.withSureFromDrive(stored, drive(75), GATES));
+        DinoData random = mix(100);
+        assertSame(random, EditRules.withSureFromDrive(random, drive(100), GATES));
+    }
+
     // Colours.
 
     @Test
@@ -847,6 +948,68 @@ class EditRulesCheckTest {
 
         assertEquals(EditVerdict.COLOUR_LOCKED, check(free, drive(100), ONE_SET));
         assertEquals(EditVerdict.OK, check(free, withFishColours(drive(100)), ONE_SET));
+    }
+
+    /**
+     * Below the edit threshold the colour window is locked, so the server takes no colour of the
+     * player's own there either, though the drive has every fish colour; a donor swatch still goes
+     * on (F5).
+     */
+    @Test
+    void aFreeColourBelowTheEditThresholdIsRefusedThoughTheColourGeneIsIsolated() {
+        DinoData free = mix(100).withLayerColours(Map.of(BASE, LayerColour.of(0x123456)));
+        DinoData swatch =
+                mix(70, donor(EntityTypes.TURTLE, 30))
+                        .withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_RGB)));
+
+        assertEquals(EditVerdict.COLOUR_LOCKED, check(free, withFishColours(drive(69)), ONE_SET));
+        assertEquals(EditVerdict.OK, check(free, withFishColours(drive(70)), ONE_SET));
+        assertEquals(EditVerdict.OK, check(swatch, withFishColours(drive(60)), ONE_SET));
+        assertFalse(EditRules.canColourFreely(withFishColours(drive(69)), 69, GATES));
+        assertTrue(EditRules.canColourFreely(withFishColours(drive(70)), 70, GATES));
+    }
+
+    /**
+     * A donor at 0 % gives no swatch, and a donor's swatches are the two that the screen offers:
+     * the first two colours of its base coat, not a third one or another coat's (F6).
+     */
+    @Test
+    void onlyTheTwoSwatchesOfADonorWithAShareGoOnWithTheColourGeneLocked() {
+        DriveData withCat = drive(100).withSample(dna(EntityTypes.CAT, null, 1.0));
+        DinoData cat = mix(70, donor(EntityTypes.CAT, 30));
+        DinoData turtleAtZero = mix(100, donor(EntityTypes.TURTLE, 0));
+
+        assertEquals(EditVerdict.COLOUR_LOCKED, check(baseColour(turtleAtZero, TURTLE_RGB), 100));
+        assertEquals(EditVerdict.OK, check(baseColour(cat, CAT_FIRST), withCat, ONE_SET));
+        assertEquals(EditVerdict.OK, check(baseColour(cat, CAT_SECOND), withCat, ONE_SET));
+        assertEquals(
+                EditVerdict.COLOUR_LOCKED, check(baseColour(cat, CAT_THIRD), withCat, ONE_SET));
+        assertEquals(
+                EditVerdict.COLOUR_LOCKED, check(baseColour(cat, CAT_STRIPE), withCat, ONE_SET));
+        assertEquals(
+                List.of(CAT_FIRST, CAT_SECOND),
+                EditRules.donorSwatchColours(GeneTable.current().of(EntityTypes.CAT)));
+    }
+
+    /**
+     * With the colour gene locked, the swatch colours that only a leaving donor gave leave with it,
+     * so an applied swatch never holds its donor in the mix (F4). Colours of the player's own stay
+     * where the drive allows them.
+     */
+    @Test
+    void aDonorThatLeavesTakesTheSwatchColourThatOnlyItGave() {
+        Map<VariantLayer, LayerColour> turtleBase = Map.of(BASE, LayerColour.of(TURTLE_RGB));
+        DinoData applied = mix(70, donor(EntityTypes.TURTLE, 30)).withLayerColours(turtleBase);
+        DinoData left = mix(100).withLayerColours(turtleBase);
+        EditContext locked = context(drive(100), ONE_SET, GATES);
+
+        assertSame(applied, EditRules.withoutLockedColours(applied, locked));
+        assertEquals(EditVerdict.COLOUR_LOCKED, EditRules.check(left, locked));
+        DinoData cleared = EditRules.withoutLockedColours(left, locked);
+        assertTrue(cleared.layerColours().isEmpty());
+        assertEquals(EditVerdict.OK, EditRules.check(cleared, locked));
+        EditContext free = context(withFishColours(drive(100)), ONE_SET, GATES);
+        assertSame(left, EditRules.withoutLockedColours(left, free));
     }
 
     /**
@@ -1007,9 +1170,9 @@ class EditRulesCheckTest {
         assertEquals(EditVerdict.OK, check(twoDonors, drive(80), ONE_SET, gates));
         assertEquals(1, EditRules.specialSlots(89, gates));
         assertEquals(
-                EditVerdict.TOO_MANY_SPECIAL_GENES, check(twoSpecials, drive(89), ONE_SET, gates));
+                EditVerdict.TOO_MANY_SPECIAL_GENES, check(twoSpecials, drive(89), LISTED, gates));
         assertEquals(2, EditRules.specialSlots(90, gates));
-        assertEquals(EditVerdict.OK, check(twoSpecials, drive(90), ONE_SET, gates));
+        assertEquals(EditVerdict.OK, check(twoSpecials, drive(90), LISTED, gates));
     }
 
     /** Replaces {@code PacketValidationTest.editInfoInRangeIsAccepted}. */
@@ -1085,6 +1248,11 @@ class EditRulesCheckTest {
             wish.addEntity(share.donor(), share.percent());
         }
         return wish;
+    }
+
+    /** A copy of the wish with a plain colour on its base layer. */
+    private static DinoData baseColour(DinoData wish, int rgb) {
+        return wish.withLayerColours(Map.of(BASE, LayerColour.of(rgb)));
     }
 
     /** The wish with one gene edit. */

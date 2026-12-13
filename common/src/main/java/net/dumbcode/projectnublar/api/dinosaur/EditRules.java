@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.DyeColor;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What a drive allows in the Sequencer's Edit tab: the donor, special and edit slots, the gene
@@ -34,7 +36,10 @@ public final class EditRules {
     public static final Set<String> FIXED_COLOUR_LAYERS =
             Set.of("claws", "teeth", "nostrils", "eyes", "eyelids", "mouth");
 
-    /** How many layers the donor swatches colour: the first two of the window's list. */
+    /**
+     * How many swatches a donor has, and how many layers they colour: the first two of the window's
+     * list.
+     */
     private static final int DONOR_SWATCH_LAYERS = 2;
 
     /** The belly layer, first after the base in the window's list when there are no layer picks. */
@@ -307,6 +312,26 @@ public final class EditRules {
     }
 
     /**
+     * Returns the ids that a look list offers, the one list of the screen and of the check: the
+     * species' variants for the Phenotype gene, else the species' horn sets, horn colours or
+     * special genes ({@link BaseSpecies.LookLists}). The last three are empty until F2.2 and F2.7
+     * fill them (decision 12), and the check refuses a pick that its list does not hold.
+     *
+     * @param choice the look list
+     * @param species the facts of the base species
+     * @return the ids in the order of the list; immutable
+     */
+    public static List<String> lookEntries(LookChoice choice, BaseSpecies species) {
+        BaseSpecies.LookLists lists = species.lookLists();
+        return switch (choice) {
+            case PHENOTYPE -> species.variants();
+            case HORN_SET -> lists.hornSets();
+            case HORN_COLOUR -> lists.hornColours();
+            case SPECIAL_GENE -> lists.specialGenes();
+        };
+    }
+
+    /**
      * Checks a wish without a prior genome. Every explicit gender choice is a new pick.
      *
      * @param wish the genome that the player's screen sent
@@ -325,7 +350,6 @@ public final class EditRules {
      * <ul>
      *   <li>a value that is not a number, a share that is not a whole percent from 0 to 100, no
      *       base or one that is not a dinosaur of the mod, a rolled value, an incubation value;
-     *   <li>no drive in the slot, or one with no id ({@link EditVerdict#NO_DRIVE});
      *   <li>a base below the clone threshold on the drive;
      *   <li>shares that do not add up to 100, more donors than the donor slots, a donor above the
      *       most share, not on the drive, with no gene data, or listed twice;
@@ -336,15 +360,21 @@ public final class EditRules {
      *   <li>more edits than the drive's edit slots for the base species ({@link
      *       DinoData#editCount}, with the sure flag that the server sets: {@link #isGenderSure});
      *   <li>more special genes than the special slots, or one special gene twice;
-     *   <li>a look choice whose list is closed ({@link #isOpen}), and a Phenotype pick that the
-     *       species or the drive does not allow (D811);
+     *   <li>a look choice whose list is closed ({@link #isOpen}) or does not hold it ({@link
+     *       #lookEntries}), and a Phenotype pick that the species or the drive does not allow
+     *       (D811);
      *   <li>a sure gender claimed below the gender threshold;
-     *   <li>while the colour gene is locked, a colour that is not a donor swatch ({@link
-     *       #donorSwatchLayers}); then a colour on a layer that the species does not have for the
-     *       chosen sex, which also refuses more colours than the species has layers.
+     *   <li>while the drive allows no colour of the player's own ({@link #canColourFreely}), a
+     *       colour that is not a donor swatch ({@link #donorSwatchLayers}, {@link
+     *       #donorSwatchColours}) of a donor with a share above 0; then a colour on a layer that
+     *       the species does not have for the chosen sex, which also refuses more colours than the
+     *       species has layers.
      * </ul>
      *
-     * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it.
+     * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it. Nor does
+     * the check name the drive: the server refuses an empty slot itself and gives an unnamed drive
+     * its id before the stored copy ({@link #storedGenome}), so a drive put in while the screen is
+     * open passes on both sides.
      *
      * @param wish the genome that the player's screen sent; not changed
      * @param context the drive, the gene table, the editing values and the base species' facts
@@ -358,11 +388,6 @@ public final class EditRules {
         EditVerdict verdict = checkValues(wish, context.base());
         if (verdict != EditVerdict.OK) {
             return verdict;
-        }
-        // A clone threshold of 0 passes with no DNA, so the clone gate alone does not refuse an
-        // empty slot; the stored copy needs the drive's id.
-        if (!context.drive().hasId()) {
-            return EditVerdict.NO_DRIVE;
         }
         double baseDna = baseDnaPercent(wish, context.drive());
         if (!canClone(baseDna, context.gates())) {
@@ -383,7 +408,7 @@ public final class EditRules {
                 && baseDna < context.gates().genderSureThreshold()) {
             verdict = EditVerdict.GENDER_SURE_BELOW_THRESHOLD;
         }
-        return verdict == EditVerdict.OK ? checkColours(wish, context) : verdict;
+        return verdict == EditVerdict.OK ? checkColours(wish, context, baseDna) : verdict;
     }
 
     /**
@@ -395,7 +420,8 @@ public final class EditRules {
      * @param wish the genome that passed the check; not changed
      * @param context the context that the check read
      * @return the new genome
-     * @throws IllegalArgumentException if the drive has no id, which the check refuses
+     * @throws IllegalArgumentException if the drive has no id: the server names the drive in the
+     *     slot before it stores a wish
      */
     public static DinoData storedGenome(DinoData wish, EditContext context) {
         DriveData drive = context.drive();
@@ -411,10 +437,95 @@ public final class EditRules {
     }
 
     /**
-     * Returns the layers that a donor swatch may colour while the colour gene is locked (the donor
-     * swatches of the colour control): the first two layers of the colour window's list ({@link
-     * #colourLayers}), so the first swatch goes on the first listed layer and the second on the
-     * second. One layer when the list has no other, as the base with an empty Phenotype order.
+     * Returns a stored genome with the sure flag that a drive gives it now ({@link #isGenderSure},
+     * decision 10): the server calls it when the DNA of the drive in the slot changes, so a Male
+     * stored at 75 % turns sure at 80 %, as the Edit tab reads it, and synthesis and the hatch read
+     * the same flag. The gender choice never changes, so a stored Male or Female stays below the
+     * edit threshold too.
+     *
+     * @param genome the stored genome; not changed
+     * @param drive the drive in the slot
+     * @param gates the editing values
+     * @return {@code genome} itself when its flag is the drive's, else a copy with that flag
+     */
+    public static DinoData withSureFromDrive(DinoData genome, DriveData drive, EditGates gates) {
+        GenderChoice choice = genome.genderChoice();
+        boolean sure = isGenderSure(choice, baseDnaPercent(genome, drive), gates);
+        return sure == genome.genderSure() ? genome : genome.withGenderChoice(choice, sure);
+    }
+
+    /**
+     * Returns true when the drive allows layer colours of the player's own: the colour gene
+     * isolated ({@link #isIsolated}) and the edit threshold ({@link #canEdit}), the gates of the
+     * colour window. Without them only a donor swatch goes on a layer.
+     *
+     * @param drive the drive in the slot
+     * @param baseDnaPercent the base dinosaur's DNA percent
+     * @param gates the editing values
+     */
+    public static boolean canColourFreely(DriveData drive, double baseDnaPercent, EditGates gates) {
+        return canEdit(baseDnaPercent, gates) && isColourIsolated(drive);
+    }
+
+    /**
+     * Returns the genome without the layer colours that the check refuses as locked: while the
+     * drive allows no colour of the player's own ({@link #canColourFreely}), each colour that no
+     * donor in the mix gives as a swatch on a swatch layer. So a donor that leaves the mix takes
+     * the swatch colours that it alone gave with it.
+     *
+     * @param genome the genome; not changed
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@code genome} itself when the check refuses none of its colours, else a copy
+     */
+    public static DinoData withoutLockedColours(DinoData genome, EditContext context) {
+        Map<VariantLayer, LayerColour> colours = genome.layerColours();
+        Swatches rule = swatchRule(genome, context, baseDnaPercent(genome, context.drive()));
+        if (colours.isEmpty() || rule == null) {
+            return genome;
+        }
+        Map<VariantLayer, LayerColour> kept = new LinkedHashMap<>();
+        for (Map.Entry<VariantLayer, LayerColour> colour : colours.entrySet()) {
+            if (rule.allows(colour.getKey(), colour.getValue())) {
+                kept.put(colour.getKey(), colour.getValue());
+            }
+        }
+        return kept.size() == colours.size() ? genome : genome.withLayerColours(kept);
+    }
+
+    /**
+     * Returns the colours of a donor's two swatches, the screen's and the check's one rule: the
+     * first two colours of its {@code base} coat, else of its first coat with a colour; none for an
+     * animal with no gene data or no colour.
+     *
+     * @param data the donor's gene data, or null
+     * @return the colours as {@code 0xRRGGBB}; immutable
+     */
+    public static List<Integer> donorSwatchColours(@Nullable GeneData data) {
+        if (data == null) {
+            return List.of();
+        }
+        List<Integer> coat = data.colors().getOrDefault(BaseSpecies.BASE_LAYER, List.of());
+        if (coat.isEmpty()) {
+            for (List<Integer> other : data.colors().values()) {
+                if (!other.isEmpty()) {
+                    coat = other;
+                    break;
+                }
+            }
+        }
+        List<Integer> swatches = new ArrayList<>(DONOR_SWATCH_LAYERS);
+        for (int i = 0; i < Math.min(DONOR_SWATCH_LAYERS, coat.size()); i++) {
+            swatches.add(coat.get(i) & LayerColour.MAX_RGB);
+        }
+        return List.copyOf(swatches);
+    }
+
+    /**
+     * Returns the layers that a donor swatch may colour while the drive allows no colour of the
+     * player's own ({@link #canColourFreely}; the donor swatches of the colour control): the first
+     * two layers of the colour window's list ({@link #colourLayers}), so the first swatch goes on
+     * the first listed layer and the second on the second. One layer when the list has no other, as
+     * the base with an empty Phenotype order.
      *
      * @param genome the genome
      * @param species the facts of its base species
@@ -693,7 +804,11 @@ public final class EditRules {
                 : EditVerdict.SPECIAL_GENE_TWICE;
     }
 
-    /** The horn lists and the Phenotype gene. */
+    /**
+     * The horn lists, the special genes and the Phenotype gene. A horn or special pick that its
+     * list does not hold is refused as closed: the lists are empty until F2.2 and F2.7 fill them
+     * (decision 12), and a forged id would take an edit slot that no control can give back.
+     */
     private static EditVerdict checkLooks(DinoData wish, EditContext context, double baseDna) {
         LookChoices look = wish.lookChoices();
         BaseSpecies species = context.base();
@@ -703,7 +818,14 @@ public final class EditRules {
                                 && !isOpen(LookChoice.HORN_SET, baseDna, species, gates))
                         || (look.hornColour().isPresent()
                                 && !isOpen(LookChoice.HORN_COLOUR, baseDna, species, gates));
-        if (hornsClosed) {
+        String hornSet = look.hornSet().orElse(null);
+        String hornColour = look.hornColour().orElse(null);
+        boolean unlisted =
+                !isListed(hornSet, LookChoice.HORN_SET, species)
+                        || !isListed(hornColour, LookChoice.HORN_COLOUR, species)
+                        || !lookEntries(LookChoice.SPECIAL_GENE, species)
+                                .containsAll(look.specialGenes());
+        if (hornsClosed || unlisted) {
             return EditVerdict.LOOK_CLOSED;
         }
         Phenotype phenotype = look.phenotype();
@@ -723,6 +845,11 @@ public final class EditRules {
                 .layers()
                 .map(picks -> checkLayerPicks(picks, wish, context))
                 .orElse(EditVerdict.OK);
+    }
+
+    /** True for no pick, or a pick that the look list holds ({@link #lookEntries}). */
+    private static boolean isListed(@Nullable String pick, LookChoice choice, BaseSpecies species) {
+        return pick == null || lookEntries(choice, species).contains(pick);
     }
 
     /**
@@ -801,26 +928,24 @@ public final class EditRules {
     }
 
     /**
-     * The layer colours, in the plan's order: while the colour gene is locked, each a donor swatch
-     * (a gene-data colour of a donor in the mix on one of the {@link #donorSwatchLayers}); then
-     * each on a colour layer of the species for the chosen sex, which also bounds their count.
+     * The layer colours, in the plan's order: while the drive allows no colour of the player's own
+     * ({@link #canColourFreely}), each a donor swatch ({@link #swatchRule}); then each on a colour
+     * layer of the species for the chosen sex, which also bounds their count.
      */
-    private static EditVerdict checkColours(DinoData wish, EditContext context) {
+    private static EditVerdict checkColours(DinoData wish, EditContext context, double baseDna) {
         Map<VariantLayer, LayerColour> colours = wish.layerColours();
         if (colours.isEmpty()) {
             return EditVerdict.OK;
         }
-        BaseSpecies species = context.base();
-        if (!isColourIsolated(context.drive())) {
-            List<VariantLayer> swatchLayers = donorSwatchLayers(wish, species);
-            Set<LayerColour> swatches = donorSwatches(wish, context.table());
+        Swatches rule = swatchRule(wish, context, baseDna);
+        if (rule != null) {
             for (Map.Entry<VariantLayer, LayerColour> colour : colours.entrySet()) {
-                if (!swatchLayers.contains(colour.getKey())
-                        || !swatches.contains(colour.getValue())) {
+                if (!rule.allows(colour.getKey(), colour.getValue())) {
                     return EditVerdict.COLOUR_LOCKED;
                 }
             }
         }
+        BaseSpecies species = context.base();
         for (VariantLayer layer : colours.keySet()) {
             if (!species.isColourLayer(layer, wish.genderChoice())) {
                 return EditVerdict.COLOUR_LAYER_UNKNOWN;
@@ -830,22 +955,47 @@ public final class EditRules {
     }
 
     /**
-     * The colours that a donor swatch sets: each gene-data colour of each donor in the mix, at full
-     * saturation, opacity and tint strength ({@link LayerColour#of}).
+     * The donor swatch rule of a genome, or null while the drive allows colours of the player's own
+     * ({@link #canColourFreely}): a colour must be a swatch of a donor in the mix on one of the
+     * {@link #donorSwatchLayers}.
      */
-    private static Set<LayerColour> donorSwatches(DinoData wish, GeneTable table) {
+    private static @Nullable Swatches swatchRule(
+            DinoData genome, EditContext context, double baseDna) {
+        if (canColourFreely(context.drive(), baseDna, context.gates())) {
+            return null;
+        }
+        return new Swatches(
+                donorSwatchLayers(genome, context.base()), donorSwatches(genome, context.table()));
+    }
+
+    /**
+     * The colours that a donor swatch sets: the swatch colours ({@link #donorSwatchColours}) of
+     * each donor with a share above 0, at full saturation, opacity and tint strength ({@link
+     * LayerColour#of}). A donor at 0 % is on its way out of the mix and gives none.
+     */
+    private static Set<LayerColour> donorSwatches(DinoData genome, GeneTable table) {
         Set<LayerColour> swatches = new HashSet<>();
-        for (DinoData.EntityInfo donor : wish.getEntityPercentages().keySet()) {
-            GeneData data = table.of(donor.type());
-            if (data == null) {
-                continue;
-            }
-            for (List<Integer> coat : data.colors().values()) {
-                for (int rgb : coat) {
+        for (Map.Entry<DinoData.EntityInfo, Double> donor :
+                genome.getEntityPercentages().entrySet()) {
+            if (donor.getValue() > 0) {
+                for (int rgb : donorSwatchColours(table.of(donor.getKey().type()))) {
                     swatches.add(LayerColour.of(rgb));
                 }
             }
         }
         return swatches;
+    }
+
+    /**
+     * What a donor swatch may set while colours of the player's own are locked.
+     *
+     * @param layers the swatch layers, the first one first
+     * @param colours the colours of the donors' swatches
+     */
+    private record Swatches(List<VariantLayer> layers, Set<LayerColour> colours) {
+        /** True when the colour is a donor swatch and the layer a swatch layer. */
+        boolean allows(VariantLayer layer, LayerColour colour) {
+            return this.layers.contains(layer) && this.colours.contains(colour);
+        }
     }
 }

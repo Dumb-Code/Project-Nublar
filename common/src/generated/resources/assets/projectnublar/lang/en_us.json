@@ -239,6 +239,7 @@
   "gui.projectnublar.sequencer.edit.colour.refused.phenotype_named_variant": "Named variants are not available yet",
   "gui.projectnublar.sequencer.edit.colour.refused.phenotype_not_hatched": "Layer picks need a hatch of each variant",
   "gui.projectnublar.sequencer.edit.colour.refused.phenotype_unknown_variant": "A variant is not one of this animal's",
+  "gui.projectnublar.sequencer.edit.colour.refused.preset_empty": "A preset needs at least one colored layer",
   "gui.projectnublar.sequencer.edit.colour.refused.rolled_value": "The edit holds a value that only the hatch rolls",
   "gui.projectnublar.sequencer.edit.colour.refused.share_not_whole": "A share is not a whole percent",
   "gui.projectnublar.sequencer.edit.colour.refused.shares_not_one_hundred": "The shares do not add up to 100%",

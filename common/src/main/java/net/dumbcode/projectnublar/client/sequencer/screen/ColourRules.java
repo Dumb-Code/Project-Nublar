@@ -1,12 +1,10 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
@@ -40,6 +38,10 @@ final class ColourRules {
 
     /** Why Apply and Save preset are off: one of each waits for the server at a time. */
     static final Component WAITING = Component.translatable(ColourControl.KEY + "waiting");
+
+    /** Why Save preset is off with no colour to save: the server refuses an empty preset. */
+    static final Component EMPTY_PRESET =
+            Component.translatable(refusalKey(EditVerdict.PRESET_EMPTY));
 
     private static final int BYTE = 255;
 
@@ -199,29 +201,14 @@ final class ColourRules {
 
     /**
      * Returns the colours of a donor's swatches: the first two colours of its {@code base} coat,
-     * else of its first coat with a colour; none for an animal with no gene data or no colour.
+     * else of its first coat with a colour; none for an animal with no gene data or no colour. The
+     * server's check takes the same two colours ({@link EditRules#donorSwatchColours}).
      *
      * @param data the donor's gene data, or null
      * @return the colours as {@code 0xRRGGBB}; immutable
      */
     static List<Integer> swatchColours(@Nullable GeneData data) {
-        if (data == null) {
-            return List.of();
-        }
-        List<Integer> coat = data.colors().getOrDefault(BaseSpecies.BASE_LAYER, List.of());
-        if (coat.isEmpty()) {
-            for (List<Integer> other : data.colors().values()) {
-                if (!other.isEmpty()) {
-                    coat = other;
-                    break;
-                }
-            }
-        }
-        List<Integer> swatches = new ArrayList<>(SWATCHES);
-        for (int i = 0; i < Math.min(SWATCHES, coat.size()); i++) {
-            swatches.add(coat.get(i) & LayerColour.MAX_RGB);
-        }
-        return List.copyOf(swatches);
+        return EditRules.donorSwatchColours(data);
     }
 
     /**

@@ -19,8 +19,9 @@ public enum EditVerdict {
     /** The wish holds an incubation progress or an incubation time. */
     INCUBATING,
     /**
-     * The slot holds no drive, or a drive with no id: a screen opening names each drive, and the
-     * stored copy names it ({@link EditRules#storedGenome}).
+     * The slot holds no drive. The Sequencer refuses it before the check; a drive with no id
+     * passes, because the Sequencer names it before the stored copy ({@link
+     * EditRules#storedGenome}).
      */
     NO_DRIVE,
     /** The drive has less of the base dinosaur than the clone threshold. */
@@ -55,7 +56,11 @@ public enum EditVerdict {
     TOO_MANY_SPECIAL_GENES,
     /** One special gene twice. */
     SPECIAL_GENE_TWICE,
-    /** A look choice whose list is not open ({@link EditRules#isOpen}). */
+    /**
+     * A look choice whose list is not open ({@link EditRules#isOpen}), or a pick that its list does
+     * not hold ({@link EditRules#lookEntries}): the horn and special lists are empty until F2.2 and
+     * F2.7 (decision 12).
+     */
     LOOK_CLOSED,
     /** A Variant pick or a fixed layer of a variant that the species does not list. */
     PHENOTYPE_UNKNOWN_VARIANT,
@@ -78,5 +83,7 @@ public enum EditVerdict {
      * A colour on a layer that the species does not have for the chosen sex; also more colours than
      * the species has layers.
      */
-    COLOUR_LAYER_UNKNOWN
+    COLOUR_LAYER_UNKNOWN,
+    /** A colour preset with no colour: the check of "Save preset" ({@link ColourPresets#check}). */
+    PRESET_EMPTY
 }

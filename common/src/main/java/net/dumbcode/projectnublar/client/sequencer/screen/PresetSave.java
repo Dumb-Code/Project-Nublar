@@ -12,10 +12,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * "Save preset" of the colour control: one save at a time. A save waits from its send until the
- * drive in the slot holds the sent colours as a new preset of the species ({@link #landed}) or the
- * server refuses it ({@link #refused}). The Edit page holds it beside its colour try, so a resize
- * keeps the wait and closing the screen drops it. While it waits, Save preset is off. Not
- * thread-safe: the client thread only.
+ * drive in the slot holds the sent colours as a new preset of the species it was saved for ({@link
+ * #landed}), whatever base the page shows by then, or the server refuses it ({@link #refused}). The
+ * Edit page holds it beside its colour try, so a resize keeps the wait and closing the screen drops
+ * it. While it waits, Save preset is off. Not thread-safe: the client thread only.
  */
 final class PresetSave {
     private @Nullable Waiting waiting;
@@ -26,16 +26,27 @@ final class PresetSave {
     }
 
     /**
+     * Returns true when there is nothing to save: the shown genome has no layer colour, and the
+     * server refuses an empty preset ({@code ColourPresets.check}). Save preset is off then.
+     *
+     * @param shown the model of the candidate with the try
+     */
+    static boolean isEmpty(EditModel shown) {
+        return shown.candidate().layerColours().isEmpty();
+    }
+
+    /**
      * Starts a save of the shown colours as a preset of the species.
      *
      * @param containerId the id of the menu
      * @param shown the model of the candidate with the try
-     * @return the packet to send, or null while a save waits or with no base species
+     * @return the packet to send, or null while a save waits, with no base species or with no
+     *     colour to save ({@link #isEmpty})
      */
     @Nullable
     SaveColourPresetPacket start(int containerId, EditModel shown) {
         EntityType<?> base = shown.candidate().getBaseDino();
-        if (this.waiting != null || base == null) {
+        if (this.waiting != null || base == null || isEmpty(shown)) {
             return null;
         }
         DriveData drive = shown.sources().drive();
@@ -50,16 +61,16 @@ final class PresetSave {
     }
 
     /**
-     * Ends the wait when the drive in the slot holds the save: the same drive and species, and the
-     * sent colours among the presets added since the send.
+     * Ends the wait when the drive in the slot holds the save: the same drive, and the sent colours
+     * among the presets of the saved species added since the send. The base that the page shows now
+     * does not count, so a switch to another species during the save ends the wait too.
      *
      * @param now the drive in the slot now
-     * @param base the base species now, or null
      * @return true when the wait ended here: "Preset saved" shows
      */
-    boolean landed(DriveData now, @Nullable EntityType<?> base) {
+    boolean landed(DriveData now) {
         Waiting sent = this.waiting;
-        if (sent == null || !sent.isDoneOn(now, base)) {
+        if (sent == null || !sent.isDoneOn(now)) {
             return false;
         }
         this.waiting = null;
@@ -82,7 +93,8 @@ final class PresetSave {
     /**
      * A sent save.
      *
-     * @param drive the id of the drive in the slot at the send; null for a drive with no id
+     * @param drive the id of the drive in the slot at the send; null for a drive with no id, which
+     *     the server may name before the save lands
      * @param species the base species
      * @param countBefore the species' preset count at the send
      * @param colours the sent colours
@@ -97,12 +109,12 @@ final class PresetSave {
             colours = Map.copyOf(colours);
         }
 
-        boolean isDoneOn(DriveData now, @Nullable EntityType<?> base) {
-            UUID id = now.id().orElse(null);
-            if (base != this.species || id == null || !id.equals(this.drive)) {
+        boolean isDoneOn(DriveData now) {
+            // A drive that had no id at the send is the one in the slot: an edit names it.
+            if (this.drive != null && !this.drive.equals(now.id().orElse(null))) {
                 return false;
             }
-            List<Map<VariantLayer, LayerColour>> saved = now.colourPresets(base);
+            List<Map<VariantLayer, LayerColour>> saved = now.colourPresets(this.species);
             // Any preset added since the send, not only the last: another save may follow it.
             return saved.size() > this.countBefore
                     && saved.subList(this.countBefore, saved.size()).contains(this.colours);

@@ -3,10 +3,12 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -14,9 +16,13 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -28,6 +34,7 @@ import net.dumbcode.projectnublar.gui.widget.MixBar;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +49,8 @@ class EditModelTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e015");
     private static final double TOLERANCE = 1e-9;
+    private static final int TURTLE_RGB = 0x4E9E40;
+    private static final VariantLayer BASE_LAYER = VariantLayer.ownSet("base");
     private static final ColourSwatch TURTLE_COLOURS =
             new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
     private static final ColourSwatch OTHER_COLOURS =
@@ -85,7 +94,7 @@ class EditModelTest {
         GeneTable.publishLoaded(
                 Map.of(
                         EntityTypes.TURTLE,
-                        new GeneData(Map.of(immunity, 50.0), Map.of()),
+                        new GeneData(Map.of(immunity, 50.0), Map.of("base", List.of(TURTLE_RGB))),
                         EntityTypes.WOLF,
                         new GeneData(Map.of(speed, 25.0), Map.of()),
                         EntityTypes.PIG,
@@ -236,7 +245,65 @@ class EditModelTest {
         assertEquals(genome, EditModel.toNewForm(genome, GATES));
     }
 
+    /**
+     * Another base dinosaur starts a clean genome: base 100 %, no donor, edit, colour, gender pick
+     * or look pick (D840). The same base changes nothing (F3).
+     */
+    @Test
+    void anotherBaseStartsACleanGenome() {
+        DinoData edited =
+                withShare(baseOnly(), EntityTypes.TURTLE, 10)
+                        .withGenderChoice(GenderChoice.MALE, false)
+                        .withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)))
+                        .withLookChoices(
+                                new LookChoices(
+                                        Phenotype.NONE,
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        List.of("glow")));
+        edited.setGeneValue(immunity, 5);
+        DinoData clean = new DinoData();
+        clean.setBaseDino(EntityTypes.DONKEY);
+        clean.setBasePercentage(100);
+
+        assertEquals(clean, EditModel.withBase(edited, EntityTypes.DONKEY));
+        assertSame(edited, EditModel.withBase(edited, base));
+    }
+
     // Sending.
+
+    /** A drive put in while the screen is open has no id until the server names it (F1). */
+    @Test
+    void aCandidateOnADriveWithNoIdIsSendable() {
+        DriveData unnamed =
+                DriveData.EMPTY.withSample(dna(base, 1.0)).withSample(dna(EntityTypes.TURTLE, 1.0));
+        DinoData server = baseOnly();
+
+        EditModel model = model(withShare(server, EntityTypes.TURTLE, 10), unnamed);
+
+        assertEquals(EditVerdict.OK, model.verdict());
+        assertTrue(model.isSendable(server));
+    }
+
+    /**
+     * With the colour gene locked, a donor let go at 0 % takes its applied swatch colour along, so
+     * the release passes the check (F4).
+     */
+    @Test
+    void aDonorLetGoAtZeroTakesItsSwatchColourAlong() {
+        DinoData applied =
+                withShare(baseOnly(), EntityTypes.TURTLE, 10)
+                        .withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)));
+        assertEquals(EditVerdict.OK, model(applied, drive(100)).verdict());
+        DinoData atZero = withShare(applied, EntityTypes.TURTLE, 0);
+
+        DinoData released = model(atZero, drive(100)).withoutEmptyDonors();
+
+        assertTrue(released.getEntityPercentages().isEmpty());
+        assertTrue(released.layerColours().isEmpty());
+        assertEquals(100, released.getBasePercentage(), TOLERANCE);
+        assertTrue(model(released, drive(100)).isSendable(applied));
+    }
 
     @Test
     void aCandidateThatTheServerWouldRefuseIsNotSent() {
@@ -270,9 +337,9 @@ class EditModelTest {
         assertTrue(kept.isSendable(server));
         assertFalse(changed.isSendable(server));
         assertEquals(
-                Component.translatable(EditPage.ADDED_KEY, turtle),
-                EditPage.donorAddedMessage(kept, server, turtle));
-        assertNull(EditPage.donorAddedMessage(changed, server, turtle));
+                Component.translatable(AnimalPicker.ADDED_KEY, turtle),
+                AnimalPicker.donorAddedMessage(kept, server, turtle));
+        assertNull(AnimalPicker.donorAddedMessage(changed, server, turtle));
     }
 
     // The Advanced view's gene bars and the edit slots.
@@ -283,6 +350,19 @@ class EditModelTest {
         assertTrue(model(baseOnly(), drive(70)).isGeneOpen(immunity));
         // No drive has all of the wolf and the pig, which give speed.
         assertFalse(model(baseOnly(), drive(100)).isGeneOpen(speed));
+    }
+
+    /**
+     * The colour bar opens where the server takes colours of the player's own ({@link
+     * EditRules#canColourFreely}): every fish colour on the drive, from the edit threshold (F5).
+     */
+    @Test
+    void theColourBarOpensOnlyFromTheEditThreshold() {
+        Genes.Gene colour = Genes.byName("color");
+
+        assertFalse(model(baseOnly(), withFishColours(drive(69))).isGeneOpen(colour));
+        assertTrue(model(baseOnly(), withFishColours(drive(70))).isGeneOpen(colour));
+        assertFalse(model(baseOnly(), drive(100)).isGeneOpen(colour), "open with no fish colour");
     }
 
     @Test
@@ -400,6 +480,14 @@ class EditModelTest {
                 .withSample(dna(EntityTypes.WOLF, 1.0))
                 .withSample(dna(EntityTypes.PIG, 0.5))
                 .withId(DRIVE_ID);
+    }
+
+    private static DriveData withFishColours(DriveData drive) {
+        DriveData coloured = drive;
+        for (DyeColor colour : EditRules.colourNeeds()) {
+            coloured = coloured.withFishColour(colour);
+        }
+        return coloured;
     }
 
     private static DNAData dna(EntityType<?> type, double fraction) {

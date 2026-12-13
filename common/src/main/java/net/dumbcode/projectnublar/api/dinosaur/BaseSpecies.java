@@ -29,13 +29,16 @@ import org.jetbrains.annotations.Nullable;
  * @param variants the species' variant ids ({@code look.variants}); {@link VariantLayer#OWN_SET}
  *     alone for a species that lists none
  * @param colourLayers the species' colour layers with their sex, in the order of its file
+ * @param lookLists the ids that the horn and special gene lists offer ({@link
+ *     EditRules#lookEntries}); none until F2.2 and F2.7 fill them (decision 12)
  */
 public record BaseSpecies(
         boolean dinosaur,
         boolean noDonorJump,
         boolean hornLists,
         List<String> variants,
-        List<ColourLayer> colourLayers) {
+        List<ColourLayer> colourLayers,
+        LookLists lookLists) {
     /** No species, or one that is not a dinosaur of the mod: the check refuses its wish. */
     public static final BaseSpecies NOT_A_DINOSAUR =
             new BaseSpecies(false, false, false, List.of(VariantLayer.OWN_SET), List.of());
@@ -46,15 +49,37 @@ public record BaseSpecies(
     /**
      * Copies the lists and checks them.
      *
-     * @throws NullPointerException if a list or an entry is null
+     * @throws NullPointerException if a list, an entry or the look lists are null
      * @throws IllegalArgumentException if there is no variant
      */
     public BaseSpecies {
         variants = List.copyOf(variants);
         colourLayers = List.copyOf(colourLayers);
+        Objects.requireNonNull(lookLists, "lookLists");
         if (variants.isEmpty()) {
             throw new IllegalArgumentException("a species has at least its own set as a variant");
         }
+    }
+
+    /**
+     * Makes the facts of a species whose horn and special gene lists offer nothing ({@link
+     * LookLists#NONE}), as every species has until F2.2 and F2.7 (decision 12).
+     *
+     * @param dinosaur whether the species is a dinosaur of the mod
+     * @param noDonorJump whether the species takes no jump
+     * @param hornLists whether the species has the horn set and horn colour lists
+     * @param variants the species' variant ids
+     * @param colourLayers the species' colour layers with their sex
+     * @throws NullPointerException if a list or an entry is null
+     * @throws IllegalArgumentException if there is no variant
+     */
+    public BaseSpecies(
+            boolean dinosaur,
+            boolean noDonorJump,
+            boolean hornLists,
+            List<String> variants,
+            List<ColourLayer> colourLayers) {
+        this(dinosaur, noDonorJump, hornLists, variants, colourLayers, LookLists.NONE);
     }
 
     /**
@@ -201,6 +226,32 @@ public record BaseSpecies(
                 case MALE -> sex == null || sex == Gender.MALE;
                 case FEMALE -> sex == null || sex == Gender.FEMALE;
             };
+        }
+    }
+
+    /**
+     * The ids that the Edit tab's horn set, horn colour and special gene lists offer for the
+     * species; the screen lists them and the check refuses any other pick ({@link
+     * EditRules#lookEntries}).
+     *
+     * @param hornSets the Triceratops horn sets (D571)
+     * @param hornColours the Triceratops horn colours (D571)
+     * @param specialGenes the special genes
+     */
+    public record LookLists(
+            List<String> hornSets, List<String> hornColours, List<String> specialGenes) {
+        /** No list offers anything: the lists of every species until F2.2 and F2.7. */
+        public static final LookLists NONE = new LookLists(List.of(), List.of(), List.of());
+
+        /**
+         * Copies the lists.
+         *
+         * @throws NullPointerException if a list or an entry is null
+         */
+        public LookLists {
+            hornSets = List.copyOf(hornSets);
+            hornColours = List.copyOf(hornColours);
+            specialGenes = List.copyOf(specialGenes);
         }
     }
 }

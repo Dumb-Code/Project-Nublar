@@ -134,13 +134,14 @@ public final class ColourPresets {
     }
 
     /**
-     * Checks a preset that a player asks to save: the server's check of the "Save preset" packet.
-     * It refuses, in this order, a base that is not a dinosaur of the mod ({@link
-     * EditVerdict#BASE_NOT_DINOSAUR}), a drive that has not isolated the colour gene ({@link
-     * EditVerdict#COLOUR_LOCKED}) and a colour on a layer that the species has for neither sex
-     * ({@link EditVerdict#COLOUR_LAYER_UNKNOWN}, which also bounds the count), the lock before the
-     * layer as in {@link EditRules#check}. A layer percent outside 0 to 100 never gets here: {@link
-     * LayerColour} refuses it.
+     * Checks a preset that a player asks to save: the server's check of the "Save preset" packet,
+     * which the screen calls too. It refuses, in this order, a base that is not a dinosaur of the
+     * mod ({@link EditVerdict#BASE_NOT_DINOSAUR}), a preset with no colour ({@link
+     * EditVerdict#PRESET_EMPTY}; D584 sets no cap on the count, only this floor), a drive that has
+     * not isolated the colour gene ({@link EditVerdict#COLOUR_LOCKED}) and a colour on a layer that
+     * the species has for neither sex ({@link EditVerdict#COLOUR_LAYER_UNKNOWN}, which also bounds
+     * the count), the lock before the layer as in {@link EditRules#check}. A layer percent outside
+     * 0 to 100 never gets here: {@link LayerColour} refuses it.
      *
      * @param colours the layer colours of the preset
      * @param context the drive in the slot, the gene table and the facts of the Sequencer's base
@@ -152,6 +153,9 @@ public final class ColourPresets {
         if (!species.dinosaur()) {
             return EditVerdict.BASE_NOT_DINOSAUR;
         }
+        if (!hasColour(colours)) {
+            return EditVerdict.PRESET_EMPTY;
+        }
         if (!EditRules.isIsolated(context.drive(), COLOUR, context.table())) {
             return EditVerdict.COLOUR_LOCKED;
         }
@@ -161,6 +165,16 @@ public final class ColourPresets {
             }
         }
         return EditVerdict.OK;
+    }
+
+    /** True when a colour of the preset is set: an unset colour is the same as no entry. */
+    private static boolean hasColour(Map<VariantLayer, LayerColour> colours) {
+        for (LayerColour colour : colours.values()) {
+            if (!colour.isUnset()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Equal when both hold equal presets in the same order. */

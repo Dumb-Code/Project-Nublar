@@ -154,19 +154,26 @@ class AnimalPickerTest {
         assertEquals(1, next.getEntityPercentages().size());
     }
 
+    /**
+     * Another base dinosaur starts a clean genome: base 100 %, no donor (D840), so no donor or edit
+     * of the old species is silently undone (F3). The chosen base itself changes nothing.
+     */
     @Test
-    void aPickForTheBaseRowChangesTheBaseAndKeepsTheShares() {
+    void aPickForTheBaseRowStartsACleanGenomeOfTheNewBase() {
         DinoData candidate =
                 EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 20, GATES);
         AnimalPicker.Target target = new AnimalPicker.ForBase(EntityTypes.HORSE);
-        AnimalPicker.Choice donkey =
-                find(AnimalPicker.choices(target, candidate, pool()), EntityTypes.DONKEY);
+        List<AnimalPicker.Choice> choices = AnimalPicker.choices(target, candidate, pool());
 
-        DinoData next = AnimalPicker.pick(target, candidate, donkey, GATES);
+        DinoData next =
+                AnimalPicker.pick(target, candidate, find(choices, EntityTypes.DONKEY), GATES);
 
         assertEquals(EntityTypes.DONKEY, next.getBaseDino());
-        assertEquals(80.0, next.getBasePercentage(), TOLERANCE);
-        assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.TURTLE)), TOLERANCE);
+        assertEquals(100.0, next.getBasePercentage(), TOLERANCE);
+        assertTrue(next.getEntityPercentages().isEmpty());
+        assertEquals(
+                candidate,
+                AnimalPicker.pick(target, candidate, find(choices, EntityTypes.HORSE), GATES));
     }
 
     @Test

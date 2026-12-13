@@ -317,7 +317,7 @@ class DonorRowsTest {
         DinoData atZero = EditModel.withDonorShare(withTurtle, turtle(), 0, GATES);
         assertEquals(1, atZero.getEntityPercentages().size(), "the donor leaves while held");
 
-        DinoData released = EditModel.withoutEmptyDonors(atZero);
+        DinoData released = model(atZero, drive(60)).withoutEmptyDonors();
 
         assertTrue(released.getEntityPercentages().isEmpty());
         assertEquals(100.0, released.getBasePercentage(), TOLERANCE);
