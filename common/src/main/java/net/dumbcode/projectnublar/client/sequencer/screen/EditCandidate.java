@@ -1,0 +1,286 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The candidate genome of the Edit page through one edit, and its {@link EditModel}. A control of
+ * the page installs a changed candidate ({@link #change}), which shows in the model at once, and
+ * holds the candidate until its own release ({@link #release}). The release sends a candidate that
+ * the server's check passes and that differs from the Sequencer's genome; any other goes back to
+ * that genome, and a refusal of the check gives its reason to the page. While a sent candidate
+ * waits for the server's answer, the sent candidate stands in for the Sequencer's genome, so a
+ * quick change back to the old value is sent too.
+ *
+ * <p>While no control is held, the candidate follows the Sequencer's genome when the server syncs a
+ * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
+ * syncs it after a refusal ({@code SequencerBlockEntity#applyEdit}), so a refused candidate goes
+ * back to the server's value. A genome that the server's check refuses for the drive in the slot,
+ * such as a save of the legacy page or a genome of a larger drive, is no start for an edit: no
+ * single step would lead out of it. The candidate then starts from a clean genome of its base, when
+ * the check passes that one. A genome that only its sure gender pick takes over the edit slots
+ * stays in view with the slot reason: the player frees a slot or picks Random. Not thread-safe: the
+ * client thread only.
+ */
+final class EditCandidate {
+    private final Function<DinoData, EditModel> modelOf;
+    private final Consumer<DinoData> send;
+    private final Consumer<EditVerdict> refused;
+
+    /** The Sequencer's genome that the candidate last followed, by identity; null before any. */
+    private @Nullable DinoData followed;
+
+    /** The candidate that {@link #followed} gives with no change ({@link #startFrom}). */
+    private DinoData unchanged = new DinoData();
+
+    private DinoData candidate = new DinoData();
+    private @Nullable EditModel model;
+
+    /** The control that changed the candidate and has not let go yet; null for none. */
+    private @Nullable Object heldControl;
+
+    /** The candidate last sent, from the send until the server syncs its genome; null for none. */
+    private @Nullable DinoData awaited;
+
+    /**
+     * The editing values of a change of the sources while a control held the candidate: the start
+     * is checked again when the hold ends ({@link #goBack}); null for none.
+     */
+    private @Nullable EditGates restartGates;
+
+    /** True while the start is over the edit slots only by its sure gender pick. */
+    private boolean overSlots;
+
+    /**
+     * Makes the candidate of a page, an empty genome until the first {@link #follow}.
+     *
+     * @param modelOf builds the model of a candidate from what the page knows now
+     * @param send sends a candidate to the server in the checked edit packet
+     * @param refused takes the reason when the server's check refuses a released candidate, which
+     *     then goes back, or a Sequencer's genome that only its sure gender pick takes over the
+     *     edit slots
+     * @throws NullPointerException if an argument is null
+     */
+    EditCandidate(
+            Function<DinoData, EditModel> modelOf,
+            Consumer<DinoData> send,
+            Consumer<EditVerdict> refused) {
+        this.modelOf = Objects.requireNonNull(modelOf, "modelOf");
+        this.send = Objects.requireNonNull(send, "send");
+        this.refused = Objects.requireNonNull(refused, "refused");
+    }
+
+    /**
+     * Takes the Sequencer's genome as the candidate, unless a control is held: when its content
+     * changed, or when a sent candidate waits for the server's answer. The candidate is the genome
+     * in the page's form, or a clean genome of its base ({@link #startFrom}). Builds the new model
+     * then.
+     *
+     * @param server the Sequencer's genome as the client has it; a new object at each sync
+     * @param gates the editing values
+     * @return true when the candidate became the server's genome
+     */
+    boolean follow(DinoData server, EditGates gates) {
+        Objects.requireNonNull(server, "server");
+        if (server == this.followed || this.heldControl != null) {
+            return false;
+        }
+        // The client loads a new object at each block update; only new content is a change,
+        // unless the page waits for the answer to a send.
+        boolean newContent = this.followed == null || !server.equals(this.followed);
+        this.followed = server;
+        if (!newContent && this.awaited == null) {
+            return false;
+        }
+        this.awaited = null;
+        startFrom(server, gates);
+        return true;
+    }
+
+    /**
+     * Starts the candidate and its model from the Sequencer's genome: the genome in the page's form
+     * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot,
+     * else a clean genome of its base ({@link EditModel#cleanGenome}) when the check passes that.
+     * When neither passes, such as with no drive or too little DNA for the base, the form stays, so
+     * the page shows the genome that the server holds. A form that only its sure gender pick takes
+     * over the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page
+     * shows the slot reason, so the player knows to free a slot or pick Random.
+     */
+    private void startFrom(DinoData server, EditGates gates) {
+        this.restartGates = null;
+        EditModel start = this.modelOf.apply(EditModel.toNewForm(server, gates));
+        EntityType<?> base = start.candidate().getBaseDino();
+        boolean overBySurePick = start.isOverSlotsOnlyBySurePick(server);
+        if (base != null && !overBySurePick && start.verdictAgainst(server) != EditVerdict.OK) {
+            EditModel clean = this.modelOf.apply(EditModel.cleanGenome(base));
+            if (clean.verdict() == EditVerdict.OK) {
+                start = clean;
+            }
+        }
+        this.unchanged = start.candidate();
+        this.candidate = this.unchanged;
+        this.model = start;
+        this.overSlots = overBySurePick;
+        pageShown();
+    }
+
+    /**
+     * Gives the slot reason of a start that only its sure gender pick takes over the edit slots
+     * ({@link #startFrom}): at the start, and again when the page shows, as a reason given while
+     * another tab showed has gone.
+     */
+    void pageShown() {
+        if (this.overSlots) {
+            this.refused.accept(EditVerdict.TOO_MANY_EDITS);
+        }
+    }
+
+    /**
+     * Installs a changed candidate from a control of the page and builds its model at once. The
+     * control holds the candidate until it lets go ({@link #release}).
+     *
+     * @param control the control that changed it, such as a donor slider
+     * @param next the new candidate; the model keeps its own copy
+     * @throws NullPointerException if an argument is null
+     */
+    void change(Object control, DinoData next) {
+        this.heldControl = Objects.requireNonNull(control, "control");
+        this.candidate = Objects.requireNonNull(next, "next");
+        buildModel();
+    }
+
+    /**
+     * Ends the hold of a control. When the control is the one that holds the candidate, sends a
+     * candidate that the server's check passes and that differs from the genome the server will
+     * hold: the candidate last sent while its answer is awaited, else the Sequencer's genome. Any
+     * other candidate goes back to that genome ({@link #goBack}); when the check refused it, its
+     * reason goes to the page, so the player sees why. The release of another control does nothing.
+     *
+     * @param control the control that the player let go of
+     * @return true when the release sent the candidate
+     */
+    boolean release(Object control) {
+        if (control != this.heldControl) {
+            return false;
+        }
+        this.heldControl = null;
+        DinoData expected = expected();
+        EditModel shown = model();
+        if (shown.isSendable(expected)) {
+            DinoData sent = shown.candidate();
+            this.awaited = sent;
+            this.send.accept(sent);
+            return true;
+        }
+        boolean changed = !this.candidate.equals(expected);
+        EditVerdict verdict = changed ? shown.verdictAgainst(expected) : EditVerdict.OK;
+        goBack(expected);
+        if (changed) {
+            this.refused.accept(verdict);
+        }
+        return false;
+    }
+
+    /**
+     * Ends the hold of a control and never sends: the candidate goes back to the genome the server
+     * will hold ({@link #goBack}), as for a refused release, but with no reason. For a candidate
+     * that is only looked at, such as a base below the clone threshold in the preview (decision
+     * 23). The discard of another control does nothing.
+     *
+     * @param control the control whose candidate is dropped
+     */
+    void discard(Object control) {
+        if (control != this.heldControl) {
+            return;
+        }
+        this.heldControl = null;
+        goBack(expected());
+    }
+
+    /** The genome that the server will hold: the last send while it waits, else the start. */
+    private DinoData expected() {
+        return this.awaited != null ? this.awaited : this.unchanged;
+    }
+
+    /**
+     * Puts the candidate back to the genome that the server will hold at the end of a hold. When
+     * the drive or the gene table changed during the hold and no send waits, the start is checked
+     * again ({@link #startFrom}), so a refused release never brings back a genome that the new
+     * drive refuses.
+     */
+    private void goBack(DinoData expected) {
+        EditGates restart = this.restartGates;
+        DinoData server = this.followed;
+        if (restart != null && server != null && this.awaited == null) {
+            startFrom(server, restart);
+        } else if (!this.candidate.equals(expected)) {
+            this.candidate = expected;
+            buildModel();
+        }
+    }
+
+    /**
+     * Returns the server's check of a model of the page as a release runs it: against the genome
+     * that the server will hold, with its stored gender choice ({@link EditModel#verdictAgainst}).
+     *
+     * @param shown a model of the page, such as the candidate with the colour try
+     */
+    EditVerdict verdictOf(EditModel shown) {
+        return shown.verdictAgainst(expected());
+    }
+
+    /**
+     * Builds the model again, after the drive in the slot or the gene table changed. While no
+     * control holds the candidate and no send waits, the candidate starts again from the
+     * Sequencer's genome ({@link #startFrom}), so a drive swapped for one that allows less never
+     * holds the page in a genome that no edit can leave, and a drive swapped back gives the genome
+     * back. While a control holds it, the start is checked again when the hold ends.
+     *
+     * @param gates the editing values
+     */
+    void rebuild(EditGates gates) {
+        DinoData server = this.followed;
+        if (server != null && this.heldControl == null && this.awaited == null) {
+            startFrom(server, gates);
+            return;
+        }
+        if (this.heldControl != null) {
+            this.restartGates = gates;
+        }
+        buildModel();
+    }
+
+    private void buildModel() {
+        this.model = this.modelOf.apply(this.candidate);
+    }
+
+    /** Returns true once the candidate has a model. */
+    boolean hasModel() {
+        return this.model != null;
+    }
+
+    /** Returns true while a control holds the candidate. */
+    boolean isHeld() {
+        return this.heldControl != null;
+    }
+
+    /**
+     * Returns the model of the candidate.
+     *
+     * @throws IllegalStateException before the first {@link #follow}, {@link #change} or {@link
+     *     #rebuild}
+     */
+    EditModel model() {
+        EditModel built = this.model;
+        if (built == null) {
+            throw new IllegalStateException("the candidate has no model yet");
+        }
+        return built;
+    }
+}

@@ -6,7 +6,9 @@
     ]
   },
   "genes": {
-    "projectnublar:herd_size": 1.5,
-    "projectnublar:intelligence": 0.75
+    "projectnublar:herd_size": 50.0,
+    "projectnublar:intelligence": -25.0,
+    "projectnublar:pack_size": 50.0,
+    "projectnublar:stress_tolerance": 20.0
   }
 }

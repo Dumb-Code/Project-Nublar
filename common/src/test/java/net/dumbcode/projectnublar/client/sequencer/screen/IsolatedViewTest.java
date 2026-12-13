@@ -17,8 +17,11 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -30,11 +33,16 @@ import org.junit.jupiter.api.Test;
 class IsolatedViewTest {
     private static final double TOLERANCE = 1e-9;
     private static final int GREY = 0xFFB2B2B2;
-    private static final Genes.Gene STRENGTH = new Genes.Gene("strength");
-    private static final Genes.Gene IMMUNITY = new Genes.Gene("immunity");
-    private static final Genes.Gene JUMP = new Genes.Gene("jump");
-    private static final Genes.Gene COLOUR = new Genes.Gene("color", 0);
-    private static final Genes.Gene GENDER = new Genes.Gene("gender");
+    private static final Genes.Gene STRENGTH =
+            new Genes.Gene("strength", GeneGroup.CORE, GeneKind.NUMBER);
+    private static final Genes.Gene IMMUNITY =
+            new Genes.Gene("immunity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+    private static final Genes.Gene JUMP =
+            new Genes.Gene("jump", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+    private static final Genes.Gene COLOUR =
+            new Genes.Gene("color", GeneGroup.LOOK, GeneKind.COLOUR);
+    private static final Genes.Gene GENDER =
+            new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER);
 
     @BeforeAll
     static void bootstrap() {
@@ -158,6 +166,24 @@ class IsolatedViewTest {
 
         assertEquals(2, count.isolated());
         assertEquals(3, count.total(), "not colour and not gender");
+    }
+
+    /**
+     * Every number gene of the registry counts once an animal gives it, the five new ones and
+     * agility too; the colour gene and gender do not count.
+     */
+    @Test
+    void theChipCountsTheNumberGenesOfTheRegistry() {
+        Map<Genes.Gene, List<GeneProgress.Donor>> genes = new LinkedHashMap<>();
+        for (Genes.Gene gene : GeneInit.getList()) {
+            genes.put(gene, gene.kind() == GeneKind.NUMBER ? donors(EntityTypes.PIG) : List.of());
+        }
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.PIG, null, 1.0);
+
+        GeneProgress.Count count = GeneProgress.count(GeneProgress.of(drive, drive, genes));
+
+        assertEquals(27, genes.size(), "21 genes, the five of Task 2 and agility");
+        assertEquals(new GeneProgress.Count(25, 25), count, "not colour and not gender");
     }
 
     @Test

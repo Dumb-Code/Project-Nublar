@@ -3,9 +3,21 @@ package net.dumbcode.projectnublar.block.entity;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -22,6 +34,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -203,8 +216,22 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         super(BlockInit.SEQUENCER.masterType().get(), pos, state, SequencerMachine.DEFINITION);
     }
 
+    /**
+     * Makes the server menu of a player who opens the screen; only the server calls it. First the
+     * drive in the slot gets an id when it has none ({@link #nameDrive}) and takes the hatches that
+     * wait for it ({@link #takeHatchNews}), and the Edit data takes the drive's sure flag ({@link
+     * #takeDriveSure}).
+     */
     @Override
     protected MachineMenu createMenu(int containerId, Inventory inventory) {
+        if (this.level instanceof ServerLevel server) {
+            boolean changed = nameDrive(server);
+            changed |= takeHatchNews(server);
+            changed |= takeDriveSure();
+            if (changed) {
+                setChanged();
+            }
+        }
         return new SequencerMenu(containerId, inventory, this);
     }
 
@@ -290,6 +317,64 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dinoData = dinoData;
         markSyncDirty();
         setChanged();
+    }
+
+    /**
+     * Checks the edit wish of a player at the screen against the drive in the slot ({@link
+     * EditRules#check}, F1.5 Task 10) and, when it passes, stores the server's own copy ({@link
+     * EditRules#storedGenome}): the sure flag from the drive, the drive's id as its source and no
+     * rolled value. A drive with no id gets one first, as at a screen opening ({@link #nameDrive}),
+     * so the copy can name it: the screen's check passes a drive that went in after the screen
+     * opened. An empty slot is refused here ({@link EditVerdict#NO_DRIVE}), because the check
+     * cannot tell it from a blank drive. A refused wish changes nothing, and the genome goes to the
+     * clients again, so the screen that sent the wish takes the stored genome back. The server
+     * thread only.
+     *
+     * @param wish the genome that the screen sent; not kept
+     * @param base the facts of the wish's base species
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public EditVerdict applyEdit(DinoData wish, BaseSpecies base) {
+        if (this.level instanceof ServerLevel server && nameDrive(server)) {
+            setChanged();
+        }
+        DriveData drive = driveInSlot();
+        if (drive == null || !drive.hasId()) {
+            markSyncDirty();
+            return EditVerdict.NO_DRIVE;
+        }
+        EditContext context = EditContext.of(drive, base);
+        EditVerdict verdict = EditRules.check(wish, context, this.dinoData.genderChoice());
+        if (verdict == EditVerdict.OK) {
+            setDinoData(EditRules.storedGenome(wish, context));
+        } else {
+            markSyncDirty();
+        }
+        return verdict;
+    }
+
+    /**
+     * Saves a colour preset of a player at the screen on the drive in the slot, under the base
+     * species of the Edit data (F1.5 Task 11, D584), when {@link ColourPresets#check} passes; with
+     * no drive in the slot it refuses with {@link EditVerdict#NO_DRIVE}. The genome does not
+     * change, and a refused preset changes nothing. The server thread only.
+     *
+     * @param colours the layer colours of the preset; not kept
+     * @param base the facts of the Edit data's base species
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public EditVerdict saveColourPreset(Map<VariantLayer, LayerColour> colours, BaseSpecies base) {
+        DriveData drive = driveInSlot();
+        if (drive == null) {
+            return EditVerdict.NO_DRIVE;
+        }
+        EditVerdict verdict = ColourPresets.check(colours, EditContext.of(drive, base));
+        if (verdict == EditVerdict.OK
+                && rewriteDrive(
+                        drive, drive.withColourPreset(this.dinoData.getBaseDino(), colours))) {
+            setChanged();
+        }
+        return verdict;
     }
 
     /**
@@ -513,15 +598,46 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * does. Every slot change ends here, so the levels take what their slots hold at once, and a
      * swapped drive or sample starts the run again at once. A pipe that only tests a transfer
      * changes nothing: the item wrappers of both loaders call this method when a transaction is
-     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}).
+     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}). After the
+     * run's check, the drive takes the hatches that wait for it ({@link #takeHatchNews}), and the
+     * Edit data takes the sure flag of the drive's DNA ({@link #takeDriveSure}).
      */
     @Override
     public void setChanged() {
-        if (this.level != null && !this.level.isClientSide()) {
+        if (this.level instanceof ServerLevel server) {
             takeIngredients();
             this.sequence.slotsChanged();
+            // After the run's check, so a drive that just went in has started the run again.
+            takeHatchNews(server);
+            takeDriveSure();
         }
         super.setChanged();
+    }
+
+    /**
+     * Sets the sure flag of the Edit data from the drive in the slot (decision 10, {@link
+     * EditRules#withSureFromDrive}): a slot change can change the drive's DNA, and the Edit tab,
+     * synthesis and the hatch read one flag. A Male stored at 75 % turns sure when a sample takes
+     * the drive to 80 %, if an edit slot is free for it. The gender choice stays. With no drive in
+     * the slot, or a Random pick that is not sure, nothing changes, so a drive taken out leaves the
+     * genome as it was. The caller marks the change.
+     *
+     * @return true when the Edit data changed
+     */
+    private boolean takeDriveSure() {
+        DinoData genome = this.dinoData;
+        DriveData drive = driveInSlot();
+        if (drive == null
+                || (genome.genderChoice() == GenderChoice.RANDOM && !genome.genderSure())) {
+            return false;
+        }
+        DinoData sure = EditRules.withSureFromDrive(genome, drive, NublarConfig.editing().gates());
+        if (sure == genome) {
+            return false;
+        }
+        this.dinoData = sure;
+        markSyncDirty();
+        return true;
     }
 
     /**
@@ -553,6 +669,60 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         int taken = Math.min(stack.getCount(), limit - level);
         stack.shrink(taken);
         return level + taken;
+    }
+
+    /**
+     * Gives the drive in the slot an id when it has none (F1.5 Task 9): a random UUID, as vanilla
+     * makes an entity's. Only a screen opening and an applied edit call it, so a drive that a pipe
+     * or a hopper puts in stays the stack it was. The caller marks the change.
+     *
+     * @return true when the drive changed
+     */
+    private boolean nameDrive(ServerLevel level) {
+        DriveData drive = driveInSlot();
+        return drive != null
+                && drive.id().isEmpty()
+                && rewriteDrive(drive, drive.withId(Mth.createInsecureUUID(level.getRandom())));
+    }
+
+    /**
+     * Adds the hatches and failed eggs that wait for the drive in the slot in the world's hatch
+     * ledger ({@link HatchLedger#collect}); a drive with no id has none. It runs at each slot
+     * change, at the first tick after a load and when a player opens the screen, never in the
+     * work loop. The caller marks the change. The first-tick hook repeats while part cells wait,
+     * so when nothing waits this makes no object.
+     *
+     * @return true when the drive changed
+     */
+    private boolean takeHatchNews(ServerLevel level) {
+        DriveData drive = driveInSlot();
+        return drive != null
+                && drive.hasId()
+                && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
+    }
+
+    /** Returns the data of the drive in the slot, or null when the slot holds no drive. */
+    private @Nullable DriveData driveInSlot() {
+        ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
+        return stack.getItem() instanceof DiskStorageItem ? DriveData.fromStack(stack) : null;
+    }
+
+    /**
+     * Writes {@code after} onto the drive in the slot when it is not {@code before}, and tells the
+     * sequencing run that the drive is the same one ({@link SequenceTask#driveRewritten}), so a
+     * run in progress keeps its progress.
+     *
+     * @return true when the drive changed
+     */
+    private boolean rewriteDrive(DriveData before, DriveData after) {
+        if (after.equals(before)) {
+            return false;
+        }
+        ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
+        ItemStack old = stack.copy();
+        after.saveTo(stack);
+        this.sequence.driveRewritten(old);
+        return true;
     }
 
     /**
@@ -648,10 +818,17 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * entity and its other cells are part blocks. The first pass updates no neighbour, as
      * {@code MachineBlock} removes part cells; the second sends the neighbour and shape updates.
      * Each removal writes one log line (D482).
+     * <p>
+     * A Sequencer of the framework lets its drive take the hatches that waited for it
+     * ({@link #takeHatchNews}): this is the first tick after a load, with the level set. A repeat
+     * while the part cells wait finds nothing new.
      */
     @Override
     protected void beforePartCellCheck(ServerLevel level) {
         if (!this.oldSequencer) {
+            if (takeHatchNews(level)) {
+                setChanged();
+            }
             return;
         }
         Block sequencer = getBlockState().getBlock();

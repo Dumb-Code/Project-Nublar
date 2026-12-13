@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
@@ -51,6 +52,17 @@ interface SequencerPage {
      * @return true when the page used the click and nothing else may take it
      */
     default boolean mouseClicked(MouseButtonEvent event) {
+        return false;
+    }
+
+    /**
+     * Takes a key on the shown page before the frame and its widgets, so that Esc can close a panel
+     * or a view of the page, such as the Edit tab's animal picker, and leave the screen open.
+     *
+     * @param event the key
+     * @return true when the page used the key and nothing else may take it
+     */
+    default boolean keyPressed(KeyEvent event) {
         return false;
     }
 

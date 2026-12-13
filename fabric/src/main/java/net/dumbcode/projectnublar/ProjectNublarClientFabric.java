@@ -95,6 +95,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         registerSelectItemModelProperties();
         ClientRecipeSynchronizedEvent.EVENT.register((client, recipes) -> storeRecipes(recipes));
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
+        NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial);
+        NublarPayloads.setEditRefusalListener(SequencerScreen::acceptEditRefusal);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,

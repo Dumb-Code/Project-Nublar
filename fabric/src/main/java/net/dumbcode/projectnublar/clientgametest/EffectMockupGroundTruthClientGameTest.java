@@ -187,7 +187,7 @@ public final class EffectMockupGroundTruthClientGameTest implements FabricClient
                 "Ground truth {}: male adult, scale {}, layer colours {}",
                 subject.species(),
                 animal.scaleFactor(),
-                data.getLayerColors());
+                data.layerColours());
         return animal.getUUID();
     }
 

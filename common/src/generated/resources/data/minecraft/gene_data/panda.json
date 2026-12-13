@@ -6,11 +6,11 @@
     ]
   },
   "genes": {
-    "projectnublar:defense": 0.5,
-    "projectnublar:eat_rate": 0.9,
-    "projectnublar:fertility": 0.7,
-    "projectnublar:speed": 0.8,
-    "projectnublar:stomach_capacity": 1.75,
-    "projectnublar:strength": 1.25
+    "projectnublar:defense": -50.0,
+    "projectnublar:eat_rate": -10.0,
+    "projectnublar:fertility": -25.0,
+    "projectnublar:speed": 10.0,
+    "projectnublar:stomach_capacity": 75.0,
+    "projectnublar:strength": 25.0
   }
 }

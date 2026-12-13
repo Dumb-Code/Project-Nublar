@@ -15,6 +15,8 @@ import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -410,7 +412,8 @@ class SequenceNarrowLayoutTest {
         for (int i = 0; i < animals; i++) {
             needs.add(new GeneProgress.Need(Component.literal("Pig"), 0xFFFFFFFF, 0, 0));
         }
-        GeneRow row = new GeneRow(new GeneProgress(new Genes.Gene(gene), needs));
+        Genes.Gene named = new Genes.Gene(gene, GeneGroup.CORE, GeneKind.NUMBER);
+        GeneRow row = new GeneRow(new GeneProgress(named, needs));
         row.setPlaces(places);
         row.fit(SIX_PIXELS);
         return row;

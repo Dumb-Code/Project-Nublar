@@ -345,4 +345,18 @@ final class SequenceTask extends MachineTask {
         }
         return drive.getItem() instanceof DiskStorageItem other ? other.getProcessingTime() : 0;
     }
+
+    /**
+     * Keeps the progress of a run whose drive the Sequencer itself gave a new value (its id, the
+     * hatches that waited for it; F1.5 Task 9): when the run tracked the drive as {@code before},
+     * it tracks the drive in the slot now. A drive that the run did not track still starts the run
+     * again at the next {@link #slotsChanged}, as a swap does.
+     *
+     * @param before a copy of the drive in the slot before the Sequencer's write
+     */
+    void driveRewritten(ItemStack before) {
+        if (ItemStack.matches(before, this.runDrive)) {
+            this.runDrive = drive().copy();
+        }
+    }
 }

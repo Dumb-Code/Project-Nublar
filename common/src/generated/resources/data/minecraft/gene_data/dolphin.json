@@ -5,7 +5,10 @@
     ]
   },
   "genes": {
-    "projectnublar:speed": 1.35,
-    "projectnublar:underwater_capacity": 1.75
+    "projectnublar:herd_size": 20.0,
+    "projectnublar:intelligence": 75.0,
+    "projectnublar:pack_size": 20.0,
+    "projectnublar:speed": 35.0,
+    "projectnublar:underwater_capacity": 75.0
   }
 }

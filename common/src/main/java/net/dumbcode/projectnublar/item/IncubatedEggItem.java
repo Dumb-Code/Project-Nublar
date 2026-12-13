@@ -1,10 +1,13 @@
 package net.dumbcode.projectnublar.item;
 
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -38,12 +41,19 @@ public class IncubatedEggItem extends DNADataItem {
         if (dinoData != null) {
             EntityType<?> entityType = dinoData.getBaseDino();
             Dinosaur dinosaur = (Dinosaur) entityType.spawn((ServerLevel) pContext.getLevel(), pContext.getClickedPos().above(), EntitySpawnReason.EVENT);
-            dinosaur.setDinoData(dinoData);
-            // Its first server tick applies the species record and keeps these bars: a full
-            // hunger and thirst bar, and full stamina, the species' energy, which that tick makes
-            // the energy maximum.
-            float energy = (float) dinosaur.getSpeciesData().stats().energy();
-            dinosaur.setStartingNeeds(HATCH_HUNGER, HATCH_THIRST, energy);
+            // The hatch roll (F1.5, decision 16): the animal gets its own variation of the egg's
+            // genome; the egg keeps none. F1.9 keeps this call when it rebuilds the hatch.
+            dinosaur.setDinoData(CloneRoll.roll(dinoData, dinosaur.getSpeciesData(),
+                    pContext.getLevel().getRandom()));
+            // The hatch ledger (F1.5 Task 9, decision 16): the drive that the genome names counts
+            // this clone the next time it is in a Sequencer. F1.9 keeps this call too.
+            HatchLedger.recordHatch((ServerLevel) pContext.getLevel(), dinosaur.getDinoData());
+            // Its first server tick keeps these bars: a full hunger and thirst bar, and full
+            // stamina. setDinoData rebuilt the stats, so the stamina maximum is the one that the
+            // genome's energy gene and roll give; that tick cuts a bar above it only when it
+            // rebuilds the stats again.
+            dinosaur.setStartingNeeds(HATCH_HUNGER, HATCH_THIRST,
+                    DinoNeedsUtils.getMaxStamina(dinosaur));
 
             pContext.getItemInHand().shrink(1);
             return InteractionResult.CONSUME;

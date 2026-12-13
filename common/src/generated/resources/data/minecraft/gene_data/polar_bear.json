@@ -5,10 +5,11 @@
     ]
   },
   "genes": {
-    "projectnublar:defense": 1.75,
-    "projectnublar:health": 1.35,
-    "projectnublar:size": 1.5,
-    "projectnublar:speed": 1.5,
-    "projectnublar:strength": 1.5
+    "projectnublar:aggression": 45.0,
+    "projectnublar:defense": 75.0,
+    "projectnublar:health": 35.0,
+    "projectnublar:size": 50.0,
+    "projectnublar:speed": 20.0,
+    "projectnublar:strength": 50.0
   }
 }

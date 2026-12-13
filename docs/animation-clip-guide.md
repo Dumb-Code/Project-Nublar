@@ -1,5 +1,7 @@
 # Animation clip guide
 
+> **Retired 2026-12-12 (lead, D331).** Agents make no new clips. The artist makes every new clip. This page stays only for clip fixes that add no new motion (bone renames, static keys, keys past the end, hold clips) and as reference.
+
 For every agent (Claude or Codex) that makes, fixes or reviews a dinosaur clip in F2.3. It tells you where the references are, how to read them, and the taste rules a clip must pass. It does not repeat the tool guides: the clip tools are in `tools/anim-clip/README.md`, and Blockbench, GeckoLib and IK baking in general are in `reports/Animation resources and tools for Beta.md` and the `blockbench-use`, `blockbench-animation` and `geckolib` skills.
 
 - **Per-clip sheets:** [animation-clip-sheets/](animation-clip-sheets/README.md). One file per clip type that has a row (a new idea such as the ground roll has none yet): beats with times per body class, the records to open first, numbers from good blocky-rig clips, species notes and faults to avoid.

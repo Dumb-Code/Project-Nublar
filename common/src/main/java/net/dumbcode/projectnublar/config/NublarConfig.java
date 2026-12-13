@@ -635,6 +635,15 @@ public final class NublarConfig {
         return server.fenceSensorScanIntervalTicks.getAsInt();
     }
 
+    /**
+     * The {@code editing} block of the server file: what a drive allows in the Sequencer's Edit
+     * tab, the genome risk and the hatch roll. The server sends the file to each client, so the
+     * screen and the server read the same values. Its getters throw while no server file is loaded.
+     */
+    public static EditingConfig editing() {
+        return server.editing;
+    }
+
     private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
     }
 
@@ -902,6 +911,7 @@ public final class NublarConfig {
         private final List<ServerInt> filterDurabilities;
         private final ServerInt waterPerRunMb;
         private final List<ServerInt> byproductWeights;
+        private final EditingConfig editing;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -965,6 +975,7 @@ public final class NublarConfig {
                     defineByproductWeight(builder, "gold_nugget", 12),
                     defineByproductWeight(builder, "diamond", 1));
             builder.pop();
+            editing = new EditingConfig(builder);
         }
 
         private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,

@@ -17,6 +17,7 @@ import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 final class ClientGameTestSelection {
     private static final String PROPERTY = "nublar.clientgametest.only";
     private static final String ENTRYPOINT = "fabric-client-gametest";
+    private static final String PACKAGE = ClientGameTestSelection.class.getPackageName() + ".";
 
     private ClientGameTestSelection() {
     }
@@ -70,7 +71,8 @@ final class ClientGameTestSelection {
             if (!registered.contains(name)) {
                 throw new IllegalArgumentException("Unknown client GameTest '" + name + "' in "
                         + PROPERTY + "=" + selection + " (NUBLAR_TESTS, -PclientGameTests);"
-                        + " the client GameTests are " + registered);
+                        + " the client GameTests are " + registered + " (a test that a local"
+                        + " switch registers, such as the Iris test, is there only with it)");
             }
             names.add(name);
         }
@@ -83,16 +85,18 @@ final class ClientGameTestSelection {
     }
 
     /**
-     * Returns the simple class names of this mod's {@code fabric-client-gametest} entrypoints in
-     * {@code fabric.mod.json}, read from the loader without creating the tests.
+     * Returns the simple class names of the {@code fabric-client-gametest} entrypoints in this
+     * package, read from the loader without creating the tests: this mod's, and one that a local
+     * switch registers through a mod of its own ({@code NUBLAR_IRIS_DIR}, {@code
+     * fabric/build.gradle}).
      */
     private static Set<String> registeredTestNames() {
         Set<String> names = new TreeSet<>();
         for (EntrypointContainer<FabricClientGameTest> container : FabricLoader.getInstance()
                 .getEntrypointContainers(ENTRYPOINT, FabricClientGameTest.class)) {
-            if (Constants.MODID.equals(container.getProvider().getMetadata().getId())) {
-                String definition = container.getDefinition();
-                names.add(definition.substring(definition.lastIndexOf('.') + 1));
+            String definition = container.getDefinition();
+            if (definition.startsWith(PACKAGE)) {
+                names.add(definition.substring(PACKAGE.length()));
             }
         }
         return names;

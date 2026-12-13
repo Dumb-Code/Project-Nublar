@@ -15,6 +15,8 @@ import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -26,6 +28,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
@@ -95,7 +98,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final float HOVER_VISIBLE = 0.01F;
 
     private final List<SequencerPage> pages;
-    private final LegacyEditPage editPage;
+    private final EditPage editPage;
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
 
@@ -151,11 +154,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     public SequencerScreen(SequencerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        LegacyEntityPreview previews = new LegacyEntityPreview();
-        this.editPage = new LegacyEditPage(this, previews);
+        this.editPage = new EditPage(this);
         this.pages =
                 List.of(
-                        new SequencePage(this, previews),
+                        new SequencePage(this, new LegacyEntityPreview()),
                         this.editPage,
                         new LegacySynthesisPage(this));
         // The menu starts with every machine and inventory slot off; only the Sequence tab's
@@ -614,6 +616,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 || mouseY > this.topPos + this.imageHeight - 31;
     }
 
+    /** Gives a key to the shown page first: vanilla's Esc would close the screen at once. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return this.pages.get(this.currentTab).keyPressed(event) || super.keyPressed(event);
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (this.getFocused() != null
@@ -899,34 +907,26 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Adds a page's widget that the screen draws with its other widgets.
-     *
-     * @param widget the widget
-     * @param <T> the widget type
-     * @return the widget
-     */
-    <T extends AbstractWidget> T addPageRenderable(T widget) {
-        this.pageWidgets.add(widget);
-        return addRenderableWidget(widget);
-    }
-
-    /**
-     * Removes a page's widget.
-     *
-     * @param widget the widget
-     */
-    void removePageWidget(AbstractWidget widget) {
-        this.pageWidgets.remove(widget);
-        removeWidget(widget);
-    }
-
-    /**
      * Sends the Edit tab's data to this Sequencer on the server ({@link UpdateEditInfoPacket}).
      *
      * @param data the Edit tab's data
      */
     public void sendUpdate(DinoData data) {
         Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
+    }
+
+    /** Hands the server's colour try to the Edit page of the open Sequencer screen (Task 20). */
+    public static void acceptColourTrial(ColourTrialPayload trial) {
+        if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
+            screen.editPage.acceptColourTrial(trial);
+        }
+    }
+
+    /** Hands the server's refusal of an edit packet to the Edit page (Task 20). */
+    public static void acceptEditRefusal(EditRefusalPayload refusal) {
+        if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
+            screen.editPage.acceptEditRefusal(refusal);
+        }
     }
 
     /** Returns the left edge of the 351 px screen, where the pages draw. */

@@ -96,26 +96,26 @@ Status words:
 - An action that borrows the clip of another action needs its own clip. Until the artist makes it, the borrowed clip is a Placeholder and counts as missing.
 - Every species needs the T. rex card extras: startled, shake body, scratch, speak.
 - Young animals play with clips that exist (run, raptor pounce). Play needs no new art.
-- **Who makes a new clip** (D331): the artist, unless the lead gives that row to an agent, case by case. Such a row says "Agent-made (D331)" and stays "To check in game" until the lead checks it in game. An agent clip is a placeholder, and only some kinds can go to an agent (D516): body upright and feet planted: agent. A slow change of posture with the feet on the ground: agent, and the lead sees the first full pass. The body turns over or leaves the ground, a gait cycle, a limb free in the air, or contact with another animal: artist only.
+- **Who makes a new clip** (D331): the artist, always. The agent-made Gallimimus `drink` stays a placeholder until the artist replaces it.
 - **Quality bar:** no hole or seam beyond the rest pose, no part through the body, no flicker, no sliding foot. A loop ends on its first pose. Engineering backlog F2.3 has the checks.
-- **Joint fix first** (D332): each species model has a "Joint fix (seams)" row. The agent edits a copy of the model, with no texture change, and the lead approves it. It comes before the species' next new clip. The same change adds one empty control bone that clips can key (D348).
+- **Control bone** (D348): the agent adds one empty control bone per species model that clips can key. The lead approves it.
 - **Planted feet** (D345): walk and run clips plant their feet with Blockbench IK and "Bake Inverse Kinematics". Each leg gets an IK pole and a null path that closes the loop. The clip check in the unit tests checks the result. The GeckoLib plugin is "GeckoLib Models & Animations" 4.2.5.
 
 ## Summary
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 38 | 3 | 3 | 9 | 35 | 2 | 0 |
-| Velociraptor | 31 | 2 | 31 | 24 | 38 | 1 | 1 |
-| Dilophosaurus | 34 | 1 | 21 | 5 | 74 | 3 | 0 |
-| Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
-| Brachiosaurus | 25 | 3 | 26 | 2 | 35 | 7 | 0 |
-| Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
+| Tyrannosaurus | 38 | 3 | 3 | 9 | 34 | 2 | 0 |
+| Velociraptor | 31 | 2 | 31 | 24 | 37 | 1 | 1 |
+| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 0 |
+| Triceratops | 35 | 4 | 33 | 6 | 29 | 2 | 0 |
+| Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
+| Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 6 | 2 | 0 |
-| Sequencer | 8 | 9 | 1 | 0 | 20 | 1 | 0 |
+| Sequencer | 8 | 22 | 0 | 0 | 9 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
@@ -127,17 +127,17 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **253** | **54** | **168** | **71** | **472** | **33** | **1** |
+| **Total (without guns)** | **253** | **68** | **167** | **71** | **455** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1051 (guns not included).
-- **Work left:** 766 rows (471 to make, 71 to export or convert, 168 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1047 (guns not included).
+- **Work left:** 761 rows (455 to make, 71 to export or convert, 167 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 253.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
+**Changed since last review:** Agents make no new clips, and the six joint fix rows are gone (lead, 2026-12-12, D331, D332). The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
 
 ## Questions for the artist and lead
 
@@ -201,9 +201,8 @@ The Decisions register in the Engineering backlog holds the answers to all other
 The large carnivore. It hunts alone or in pairs, roars before it attacks and can break an unpowered fence.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (34)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (Rexy female, Buck male) (3): Female: eyelids (closed eyes); Male: eyelids (closed eyes); Bioluminescence glow mask.
 - Animations (8): Call 2; Roar 3; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Limp (placeholder).
 - Sounds (23):
@@ -232,7 +231,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck3` to `neck4` 7.7 px open at rest; `thigh` to `calf` 5.6 px |
 | Adult model (male and female use it) | The animal | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel |
 | Baby model | Young animals scale from the adult | Not in Beta | F2.1 | REPO dinosaurs/tyrannosaurus/models/old/tbl/tyrannosaurus_juvenile.tbl exists, not used (D155) |
 
@@ -365,9 +363,8 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (38)**
+**To make (37)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (1): Bioluminescence glow mask.
 - Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
@@ -409,7 +406,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck1` to `neck5` 2.2 to 4.5 px open at rest. Nublar model |
 | Sorna adult model (JP3 look) | The Sorna set uses its own JP3 model | Needs export | F2.2 | REPO models/velociraptor_adult_JP3.bbmodel (28 clips inside) |
 | Nublar adult model (JP and TLW look) | The animal | Done | F2.1 | MOD/geo/entity/velociraptor.geo.json. REPO models/velociraptor_adult_jptlw.bbmodel |
 | Infant model | Young animals scale from the adult | Not in Beta | F2.1 | REPO models/tbl/velociraptor_infant_novel.tbl |
@@ -609,9 +605,8 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 The frilled carnivore. It opens its frill and hoots before it attacks, and it spits.
 Milestone: Dinosaurs.
 
-**To make (74)**
+**To make (73)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (14): Bioluminescence glow mask; Male: base (placeholder), back (placeholder), belly (placeholder), pattern (placeholder), red (placeholder), white outline (placeholder), frills (placeholder), frills green (placeholder), frills white (placeholder), frills red (placeholder), eyes (placeholder), claws (placeholder), frill open look (placeholder).
 - Skins, JPTG set (JP3/Sorna group) (1): JPTG: nostrils.
 - Skins, JWD set (JW) (30): JWD female: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws; JWD male: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws.
@@ -647,7 +642,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `calf` to `ankle` 4.0 px open at rest; `neck1` to `neck5` 1.7 to 3.1 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/dilophosaurus.geo.json. REPO models/Dilophosaurus.bbmodel |
 
 ### Skins and textures: JP set
@@ -848,9 +842,8 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 The horned herbivore. It grazes low plants, lives in herds and charges a threat instead of running.
 Milestone: Dinosaurs.
 
-**To make (30)**
+**To make (29)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (JP) (2): Female: eye sockets; Bioluminescence glow mask.
 - Skins, Sorna set (JP3) and horns (2): Female: osteoderms; Male: eye sockets.
 - Animations (15): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
@@ -884,7 +877,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 2.2 px open at rest; `calf` to `ankle` 1.7 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/triceratops.geo.json. REPO models/Triceratops_25_04.bbmodel |
 
 ### Skins and textures: Nublar set (JP)
@@ -1045,9 +1037,8 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (34)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP and JP3 sets (3): JP3 female: back; JP3 male: back; Bioluminescence glow mask.
 - Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
@@ -1081,7 +1072,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 4.5 px open at rest; `neck5` to `head1` 1.7 to 2.7 px. JP1 model |
 | Adult model, JP3 look | JP3 set uses its own model | Needs export | F2.2 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips inside) |
 | Adult model, JP1 look | The animal | Done | F2.1 | MOD/geo/entity/brachiosaurus.geo.json. REPO models/brachiosaurus_bb.bbmodel |
 
@@ -1243,9 +1233,8 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 The fast herd omnivore. It watches for danger and runs from threats.
 Milestone: Dinosaurs.
 
-**To make (36)**
+**To make (35)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (1): Bioluminescence glow mask.
 - Skins, JW set (1): Male: belly.
 - Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
@@ -1273,7 +1262,6 @@ Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur 
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `legUpper` to `legMiddle` 3.0 px open at rest; `neck5` to `neck8` 0.8 to 1.4 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/gallimimus.geo.json (newer than REPO models/gallimimus_adult.bbmodel) |
 
 ### Skins and textures: JP set
@@ -1762,22 +1750,22 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (19)**
+**To make (7)**
 
 - Skins (1): Tank texture swap per tank tier.
 - Sounds (2): Done; Door open and close.
-- GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, Phenotype list, preview zoom and Inspect, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
+- GUI (4): Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
 - Sounds (1): Start.
 
-**To fix (11)**
+**To fix (23)**
 
 - Skins (4): Lit monitor while powered (check in game); Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
-- GUI (4): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
+- GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch, Phenotype list, preview zoom and Inspect, layer controls (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
 
 ### Models
 
@@ -1836,18 +1824,18 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | Missing | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
-| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red for selected, a colour strip for each group | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: gender and reset buttons | Gender cycles male, female, random | Missing | F1.5 | None. Agent makes it in the tab shape (D310). |
-| Edit tab: colour wheel with brightness strip | Colour genes | Missing | F1.5 | None. Agent makes it with a script (D310). Made 2026-12-10 (commit 3ad66f4e), not yet drawn by code: the blip and the brightness marker, each with a `_highlighted` file (`sprites/sequencer/edit/colour_wheel_blip*.png`, `brightness_marker*.png`; an Opus judge passed them on style guide 11). The disc and its shade come from the F1.5 sprite script (D811). |
-| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
-| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
-| Edit tab: layer controls | Per-layer mode with saturation, opacity and tint strength | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
-| Edit tab: number slider box | Number genes such as Immunity | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: risk panel | Incubation failure chance and stat drops | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
-| Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | Missing | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
-| Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | Missing | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
+| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | To check in game | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
+| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red with a white outline for selected, a white outline under the mouse, a colour strip for each group | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: gender and reset buttons | Gender cycles male, female, random | To check in game | F1.5 | None. Agent makes it in the tab shape (D310). |
+| Edit tab: colour wheel with brightness strip | Colour genes | To check in game | F1.5 | None. Agent makes it with a script (D310). |
+| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
+| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
+| Edit tab: layer controls | Pop-out colour window over the gene grid side with a close mark: large wheel, layer list (every editable layer), saturation, opacity, tint strength, "Save preset" and the preset list (D583, D584; picture C5 option B) | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: number slider box | Number genes such as Immunity | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: risk panel | Incubation failure chance and stat drops | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | To check in game | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
+| Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | To check in game | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
 | Empty-slot icons | A faint icon in each empty slot: drive, sample, leftover, water, sugar, bone matter, plant matter, bird-embryo syringe, dinosaur-embryo syringe | Missing | F1.4, F1.6 | None. Vanilla draws its empty armour slots the same way (style reference). Agent makes each icon from its item texture. The dinosaur-embryo syringe icon waits for that item sprite (D310). F1.4's drive, sample and leftover icons are in the mod (F1.4 Task 14, 2026-12-04), to check in game; the other six stay Missing for F1.5 and F1.6. The dark slot well of the Sequencer's pop-ups (slot_well) is in the mod (F1.4 Task 16, 2026-12-06), to check in game. |
 | Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). The Processor set (glow_slot_warn, glow_slot_ok, glow_arrow in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (glow_slot, glow_button, glow_panel) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. F1.4b makes the slot glows 35 % weaker and smaller (D540). |
 | Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | To check in game | F1.3, F1.4, F1.6 | Agent makes it (D310). The red look for "No power" and "Output full" (D533), the same frame and alert icon in #DC2828, is in the mod (F1.4b Task 9, 2026-12-10): chip_fault and icon_fault in MOD/textures/gui/sprites/processor/ and chip_alert_fault in MOD/textures/gui/sprites/sequencer/. The Processor set (chip_warn, chip_run, chip_ok, icon_warn, icon_ok, icon_run_ring, message, message_bar_ok, message_bar_water in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
@@ -2401,7 +2389,7 @@ Generators get sounds of their own.
 
 ## Park power
 
-The Large Generator and the pylons that carry power across a large park to the fences.
+The Large Generator and the pylons that carry power across a large park to the fences. The Large Generator rows are built in M1, by F1.11b (D830).
 Milestone: Park.
 
 - A pylon is a head on top of a fence pole.
@@ -2429,7 +2417,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon head | Sits on top of a fence pole and carries power far | Needs conversion | F3.2 | REPO blocks/pylons/models/pylon_pole_head.tbl. Question 19 |
-| Large Generator | Park power. A cable port on each side, number displays on the rear door, a breaker with a pump handle, load drawers and a wire rack | Ready to import | F3.2 | REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519, D530). `advanced_power_generator_ports_and_screen.json` gives the port positions, the bones of the displays and drawers, the click box of the pump and the smoke points. The old `tbl/power_generator_advanced.tbl` is not used |
+| Large Generator | Park power. A cable port on each side, number displays on the rear door, a breaker with a pump handle, load drawers and a wire rack | Ready to import | F1.11b | REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519, D530). `advanced_power_generator_ports_and_screen.json` gives the port positions, the bones of the displays and drawers, the click box of the pump and the smoke points. The old `tbl/power_generator_advanced.tbl` is not used |
 | Power line between pylons | Wire. A pylon cable behaves like a fence wire | No art needed | F3.2 | Drawn in code (ElectricWireRenderer). Acceptance is a code task in F3.2 |
 | Pylon pole | The fence pole block serves as the pylon pole | No art needed | F3.2 | The fence post model serves. REPO pylon_pole.tbl is not used |
 | Backup generator | Not selected for Beta | Not in Beta | F3.2 | None |
@@ -2438,8 +2426,8 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator texture | Machine look, pine green | Ready to import | F3.2 | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530, D534). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
-| Large Generator glow mask, dark texture and dye mask | The displays, the drawers and the lamps glow while it has power. With no power it is dark. The hull takes the dye colour | Ready to import | F3.2 | Same folder: advanced_power_generator_glow.png, advanced_power_generator_dark.png and advanced_power_generator_dye_mask.png (D519, D530, D534). Look on all 16 dyes: docs/mockups/2026-12-08-dyes-large-generator.png (D539) |
+| Large Generator texture | Machine look, pine green | Ready to import | F1.11b | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530, D534). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
+| Large Generator glow mask, dark texture and dye mask | The displays, the drawers and the lamps glow while it has power. With no power it is dark. The hull takes the dye colour | Ready to import | F1.11b | Same folder: advanced_power_generator_glow.png, advanced_power_generator_dark.png and advanced_power_generator_dye_mask.png (D519, D530, D534). Look on all 16 dyes: docs/mockups/2026-12-08-dyes-large-generator.png (D539) |
 | Pylon textures | Pylon look | Ready to import | F3.2 | REPO blocks/pylons/textures/ (4 PNG) |
 
 ### Sounds
@@ -2447,22 +2435,22 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon hum | A hum loop near a pylon | Placeholder | F3.2 | Stand-in: the fence hum loop obj_electric_fence_lp.ogg |
-| Large Generator running loop | Running | Placeholder | F3.2 | Stand-in: REPO machines/_common/sounds/mechanical/ (generic). Generators get sounds of their own (Machine sounds rule) |
-| Large Generator ignite | Fuel starts to burn | Missing | F3.2 | Artist makes it |
-| Large Generator fuel out | The last fuel burns out, the buffer runs down | Missing | F3.2 | Artist makes it |
+| Large Generator running loop | Running | Placeholder | F1.11b | Stand-in: REPO machines/_common/sounds/mechanical/ (generic). Generators get sounds of their own (Machine sounds rule) |
+| Large Generator ignite | Fuel starts to burn | Missing | F1.11b | Artist makes it |
+| Large Generator fuel out | The last fuel burns out, the buffer runs down | Missing | F1.11b | Artist makes it |
 
 ### Sprites
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator item | Inventory | Missing | F3.2 | None |
+| Large Generator item | Inventory | Missing | F1.11b | None |
 | Pylon head item | Inventory | Missing | F3.2 | None |
 
 ### GUI
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F3.2 | None |
+| Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F1.11b | None |
 
 **Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art. Its hull is pine green, and a dye mask lets the player dye it (D534).
 

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:themaximumjumpeditclearsthelowpostandnotthehighpost",
+  "function": "projectnublar:themaximumjumpeditclearsthelowpostandnotthehighpost",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_forest"
+}

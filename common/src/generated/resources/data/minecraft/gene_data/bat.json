@@ -5,7 +5,7 @@
     ]
   },
   "genes": {
-    "projectnublar:nocturnal": 1.25,
-    "projectnublar:size": 0.75
+    "projectnublar:nocturnal": 25.0,
+    "projectnublar:size": -25.0
   }
 }

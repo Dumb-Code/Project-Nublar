@@ -6,6 +6,7 @@ import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -69,20 +70,17 @@ record GeneProgress(Genes.Gene gene, List<Need> needs) {
     }
 
     private static List<Need> colourNeeds(DriveData drive, DriveData afterRun) {
-        List<Need> needs = new ArrayList<>(DriveData.GENE_COLOURS.size());
-        for (DyeColor colour : DriveData.GENE_COLOURS) {
+        List<DyeColor> colours = EditRules.colourNeeds();
+        List<Need> needs = new ArrayList<>(colours.size());
+        for (DyeColor colour : colours) {
             needs.add(
                     new Need(
                             Component.translatable(COLOUR_KEY + colour.getName()),
                             ARGB.opaque(colour.getTextureDiffuseColor()),
-                            colourHundredths(drive, colour),
-                            colourHundredths(afterRun, colour)));
+                            EditRules.colourHundredths(drive, colour),
+                            EditRules.colourHundredths(afterRun, colour)));
         }
         return needs;
-    }
-
-    private static int colourHundredths(DriveData drive, DyeColor colour) {
-        return drive.fishColours().contains(colour) ? DriveData.FULL_HUNDREDTHS : 0;
     }
 
     /**
@@ -146,9 +144,12 @@ record GeneProgress(Genes.Gene gene, List<Need> needs) {
         return full;
     }
 
-    /** Returns true when the drive has all that the gene needs, and the gene needs something. */
+    /**
+     * Returns true when the drive has all that the gene needs, and the gene needs something: the
+     * isolation rule that the Edit tab and the server share ({@link EditRules#isIsolated}).
+     */
     boolean isIsolated() {
-        return !this.needs.isEmpty() && fullCount() == this.needs.size();
+        return EditRules.allNeedsMet(this.needs.size(), fullCount());
     }
 
     /** Returns the count of the row, such as "2/4"; empty for a gene that nothing gives. */
@@ -193,7 +194,7 @@ record GeneProgress(Genes.Gene gene, List<Need> needs) {
 
         /** Returns true when the drive has all of it: its square is filled. */
         boolean isFull() {
-            return this.hundredths >= DriveData.FULL_HUNDREDTHS;
+            return EditRules.isFull(this.hundredths);
         }
 
         /** Returns true when the sample in the machine adds to it. */

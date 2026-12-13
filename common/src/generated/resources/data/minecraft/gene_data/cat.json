@@ -3,8 +3,10 @@
     "base": []
   },
   "genes": {
-    "projectnublar:intelligence": 1.5,
-    "projectnublar:size": 0.6,
-    "projectnublar:tamability": 1.45
+    "projectnublar:agility": 20.0,
+    "projectnublar:intelligence": 50.0,
+    "projectnublar:size": -60.0,
+    "projectnublar:stress_tolerance": 30.0,
+    "projectnublar:tamability": 45.0
   }
 }

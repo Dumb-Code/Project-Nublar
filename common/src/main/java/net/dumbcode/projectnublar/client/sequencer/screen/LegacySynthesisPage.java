@@ -23,6 +23,7 @@ final class LegacySynthesisPage implements SequencerPage {
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
+    private final RiskStrip.SummaryLine riskLine = new RiskStrip.SummaryLine();
     private int left;
     private int top;
     private BorderedButton beginButton;
@@ -160,6 +161,7 @@ final class LegacySynthesisPage implements SequencerPage {
                 0xFFFFFFFF);
         guiGraphics.centeredText(
                 screen.getFont(), Component.literal("Sugar"), left + 58, top + 58 + 70, 0xFFFFFFFF);
+        this.riskLine.extract(guiGraphics, screen.getFont(), menu, left, top);
         // Last, so the dim covers the whole page.
         screen.extractSlotPopup(guiGraphics);
     }

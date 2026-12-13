@@ -51,12 +51,13 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The twenty-one species tests also each have an environment of their own: three replace the
- * static species records that every dinosaur reads, one replaces the static fossil table, and the
- * other seventeen check the loaded ones. Two power
- * network tests have one too, because they count the rebuild passes of the level's one manager,
- * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
- * network reads.
+ * The forty-seven species tests (two in the forest template, for a jump's headroom) each have an
+ * environment of their own too: four replace the static species records that every dinosaur
+ * reads, one empties the static gene table, one sets a risk number of the server file, one
+ * replaces the static fossil table, and the other forty check the loaded ones.
+ * Two power network tests have one too, because they count the rebuild passes of the level's
+ * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
+ * that every network reads.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -651,6 +652,74 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("acreativegeneratornevertrips", 40),
             new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
                     environment("azerogeneratorbufferstoresandoffersnothing"), true),
+            // The core stat genes (F1.5 Task 6), registered by GameTestInit. Each has a dinosaur,
+            // and areloadrebuildsonce replaces the species records, so each runs alone.
+            speciesTest("athirtypercentspeededitchangesthemovementspeedattribute"),
+            speciesTest("ahealtheditchangesmaximumhealth"),
+            speciesTest("asecondrebuildwithanunchangedstampwritesnothing"),
+            speciesTest("anuneditedanimalkeepstodaysstatsandsize"),
+            speciesTest("areloadrebuildsonce"),
+            speciesTest("asizeeditscalestheanimal"),
+            // The stat rebuild with no gene data (F1.5 Task 6, fix round 1), registered by
+            // GeneTestInit; it empties the static gene table, so it runs alone.
+            speciesTest("anemptygenetablestillgivesthespeciesstatsandsize"),
+            // The need, behaviour, breeding and survival genes (F1.5 Task 7), registered by
+            // GameTestInit. Each has a dinosaur, so each runs alone.
+            speciesTest("anenergyeditchangesthestaminamaximum"),
+            speciesTest("athirstdonorchangesthethirstfall"),
+            speciesTest("astomachdonorchangesthehungerfall"),
+            // Fifteen animals form a herd: the time of the twenty-animal herd test.
+            herdTest("aherdsizeeditchangesthegroupcapacity", HerdGameTests.ARENA, 1200),
+            speciesTest("aheateditcutsfiredamage"),
+            speciesTest("animmunityeditshortenspoison"),
+            speciesTest("afertilityeditchangesthefertilityattribute"),
+            // The jump needs headroom: the forest template is 11 blocks high, the arena 5.
+            new TestEntry("themaximumjumpeditclearsthelowpostandnotthehighpost",
+                    HerdGameTests.FOREST, SPECIES_TEST_TICKS,
+                    environment("themaximumjumpeditclearsthelowpostandnotthehighpost"), true),
+            speciesTest("alargespeciesgainsnojump"),
+            new TestEntry("thehighestjumplandswithnofalldamage", HerdGameTests.FOREST,
+                    SPECIES_TEST_TICKS, environment("thehighestjumplandswithnofalldamage"), true),
+            speciesTest("theaggressionintelligencetrustandoxygeneditsreachtheirattributes"),
+            // The hatch roll (F1.5 Task 8), registered by GameTestInit. Each has a dinosaur, and
+            // the high-risk test sets a risk number of the server file, so each runs alone.
+            speciesTest("twoeggsofonegenomehatchanimalswithdifferentvalues"),
+            speciesTest("ahighriskgenomehatchesariskbehaviourattheconfiguredchance"),
+            speciesTest("thedebugsticknamestheriskbehaviour"),
+            speciesTest("aneggitemcarriesnorolledvalue"),
+            // Task 8, fix round 1: a carnivore's pack size reader, and a bred young's own roll.
+            speciesTest("apacksizeeditchangesavelociraptorpackcapacity"),
+            speciesTest("abredyoungrollsitsownvalues"),
+            // The drive id and the hatch ledger (F1.5 Task 9), registered by GameTestInit. The two
+            // that hatch a dinosaur run alone.
+            speciesTest("ahatchreachesitsdrivethenexttimeitisinasequencer"),
+            machineTest("adriveintheslotgetsanidonce", 20),
+            speciesTest("agenomewithnodrivecountsnowhere"),
+            machineTest("arunkeepsitsprogresswhenthedrivetakesitshatches", 80),
+            // The server's check of the edit packet (F1.5 Task 10), registered by GeneTestInit.
+            machineTest("aforgededitleavesthegenomeunchanged", 20),
+            machineTest("anacceptededitisstoredwiththedrivesid", 20),
+            machineTest("apacketwithnoopenmenuisignored", 20),
+            machineTest("theserversetsthesureflagitself", 20),
+            // The colour buttons and presets on the server (F1.5 Task 11), registered by
+            // GeneTestInit.
+            machineTest("anaturalrollleavesthegenomeunchanged", 20),
+            machineTest("arollwiththecolourgenelockedisrefused", 20),
+            machineTest("resetgivesthespeciesdefault", 20),
+            machineTest("asavedpresetisonthedriveunderitsspecies", 20),
+            machineTest("asavedpresetleavesthegenomeunchanged", 20),
+            machineTest("apresetwiththecolourgenelockedisrefused", 20),
+            machineTest("acopieddrivehasthesamepresets", 20),
+            // A refused edit syncs the genome again (F1.5 Task 15, fix round 1), registered by
+            // GeneTestInit.
+            machineTest("arefusededitsyncsthegenomeagain", 20),
+            // Edit acceptance (F1.5 Task 22). Each test that hatches animals runs alone.
+            speciesTest("aneditedgenomereachesthehatchedanimal"),
+            machineTest("everycontrolroundtripsthroughtheserver", 20),
+            machineTest("arefusededitkeepsthelastacceptedgenome", 20),
+            speciesTest("thehatchcountopensaneditslot"),
+            speciesTest("aphenotypepickreachesthesavedhatchling"),
+            speciesTest("therigstillmakesatyrannosaurus"),
             // Right-click draws with an empty syringe (F1.2).
             machineTest("acowdrawgivesonesyringeofcowdna", 40),
             machineTest("tendrawsintentickskillatenhpcow", 40),
@@ -754,7 +823,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("arestthatnoreceivercanbepaidfromislostinthattick", 40),
             machineTest("alastfeisdeliveredwhileareceivercanbepaid", 40),
             configuredMachineTest("aloweredlossstartsatrippednetworkagain", 60),
-            machineTest("eachpageslotmapstoitsmachineslot", 20));
+            machineTest("eachpageslotmapstoitsmachineslot", 20),
+            // F1.5 final review F12: a hatch's stamina, registered by GameTestInit.
+            speciesTest("ahatchlingstartswithfullstaminaatitseditedmaximum"),
+            // F1.5 final review F8: the sure flag from the drive, registered by GameTestInit.
+            speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

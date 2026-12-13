@@ -9,5 +9,7 @@
       11579568
     ]
   },
-  "genes": {}
+  "genes": {
+    "projectnublar:immunity": 50.0
+  }
 }

@@ -5,8 +5,8 @@
     ]
   },
   "genes": {
-    "projectnublar:intelligence": 1.25,
-    "projectnublar:speed": 0.8,
-    "projectnublar:strength": 1.25
+    "projectnublar:intelligence": 25.0,
+    "projectnublar:speed": -20.0,
+    "projectnublar:strength": 25.0
   }
 }

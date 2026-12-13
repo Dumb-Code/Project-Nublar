@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -22,9 +23,12 @@ import org.jetbrains.annotations.Nullable;
  * pack load and reload. A card's id is its file id, which is the id of the animal's entity type:
  * {@code data/minecraft/animal_card/cow.json} is the card of {@code minecraft:cow}.
  *
- * <p>A file is a JSON object with {@code diet}, the lowercase name of an {@link AnimalCard.Diet}. A
- * file that is not a JSON object, or whose {@code diet} is missing or another word, is left out
- * with one error line that names it; the other files load. Each load replaces every card at once.
+ * <p>A file is a JSON object with {@code diet}, the lowercase name of an {@link AnimalCard.Diet},
+ * and the optional {@code colours}, a list of three RGB numbers ({@link AnimalCard.ColourSet}); a
+ * file with no {@code colours} gives a card with none. A file that is not a JSON object, whose
+ * {@code diet} is missing or another word, or whose {@code colours} is not three RGB numbers, is
+ * left out with one error line that names it; the other files load. Each load replaces every card
+ * at once.
  *
  * <p>The listener also builds the server's sync of the cards ({@link #syncPayload()}) and gives a
  * client the cards that the server sent ({@link #acceptSyncPayload}). Vanilla scans the files on a
@@ -36,6 +40,7 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
     private static final String FOLDER = "animal_card";
 
     private static final String DIET_KEY = "diet";
+    private static final String COLOURS_KEY = "colours";
     private static final String DIET_NAMES = dietNames();
     private static final Consumer<String> ERROR_LOG = message -> Constants.LOG.error("{}", message);
     private static final Consumer<String> WARN_LOG = message -> Constants.LOG.warn("{}", message);
@@ -101,7 +106,26 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
                             + DIET_NAMES);
             return null;
         }
-        return new AnimalCard(diet);
+        JsonElement coloursJson = file.getAsJsonObject().get(COLOURS_KEY);
+        if (coloursJson == null) {
+            return new AnimalCard(diet);
+        }
+        AnimalCard.ColourSet colours =
+                AnimalCard.ColourSet.CODEC
+                        .parse(JsonOps.INSTANCE, coloursJson)
+                        .result()
+                        .orElse(null);
+        if (colours == null) {
+            errorLog.accept(
+                    "Animal card file "
+                            + fileId
+                            + " left out: its \"colours\" "
+                            + coloursJson
+                            + " is not three RGB numbers from 0 to "
+                            + AnimalCard.ColourSet.MAX_RGB);
+            return null;
+        }
+        return new AnimalCard(diet, Optional.of(colours));
     }
 
     private static String dietNames() {

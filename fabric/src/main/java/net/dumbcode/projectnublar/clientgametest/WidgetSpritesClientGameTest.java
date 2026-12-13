@@ -11,31 +11,28 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
-import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
-import net.dumbcode.projectnublar.client.widget.DNASlider;
-import net.dumbcode.projectnublar.client.widget.EntityWidget;
-import net.dumbcode.projectnublar.client.widget.GeneButton;
-import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
-import net.dumbcode.projectnublar.gui.widget.EditBox;
-import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
-import net.dumbcode.projectnublar.gui.widget.SliderSprites;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -50,6 +47,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
@@ -63,21 +62,22 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.joml.Quaternionfc;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * P8. The Sequencer's Nublar widget sprites on each tab that draws them.
  * <p>
- * {@code f110_p08_dna_sliders} shows the basic Edit tab's DNA sliders: the select boxes in the
- * text box frame, the Nublar slider tracks and handles.
- * {@code f110_p08_slider_normal} shows a percentage gene's slider in Advanced Edit.
- * {@code f110_p08_slider_highlight} shows its highlighted handle under the pointer.
- * {@code f110_p08_slider_track} shows the highlighted track after arrow-key navigation.
- * {@code f110_p08_dropdown_closed} and {@code f110_p08_dropdown_open}: the Color editor's
- * closed down arrow and open up arrow, with the open filter focused in the focused text box frame,
- * the list in the text box frame and its scroll bar. {@code f110_p08_dropdown_row}: the row under
- * the pointer in the highlighted button frame and the ribbed thumb.
+ * {@code f15_t15_view_basic} shows the Edit tab as it opens, with the trapezoid under "Basic", and
+ * {@code f15_t15_view_advanced} the trapezoid under "Advanced" after a click on it.
+ * {@code f15_t16_rows} shows the Basic view's base row with its share slider and the glowing
+ * "+ Add donor" row, {@code f15_t16_picker} the open animal picker with its glow, and
+ * {@code f15_t16_donor_added} the cow's donor row after a pick, with the message.
+ * {@code f15_t17_preview_fit} shows the whole Brachiosaurus in the preview beside the player,
+ * {@code f15_t17_preview_zoom} its zoom of 3x under the pointer with the "Zoom 3x" chip, the hint
+ * and the Inspect button, {@code f15_t17_preview_inspect} the Inspect view over the page, and
+ * {@code f15_t17_preview_censored} the black animal under the static at 20 % DNA.
  * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the species list of the
  * SSD beside its info card, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
@@ -107,14 +107,13 @@ import org.lwjgl.glfw.GLFW;
  * and the red "Output full" chip right of "Isolated" (D533). {@code f14_t17_chip_cut} shows a
  * longer text on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
- * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
- * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
- * {@code f14_t18_locked} shows a drive with "3 of 19 isolated" and the card of a locked gene with
+ * {@code f14_t18_locked} shows a drive with "2 of 25 isolated" and the card of a locked gene with
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
- * that a click on the line opens. {@code f14_t18_dark_animals} shows the bars of two dark animals,
+ * that a click on the line opens, in its Advanced view.
+ * {@code f14_t18_dark_animals} shows the bars of two dark animals,
  * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
  * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
  * that no animal gives.
@@ -145,14 +144,30 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
     private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
     private static final Identifier GENE_MARK = Constants.modLoc("sequencer/gene_mark");
-    /** The places of some genes in the list, which is sorted by name. */
-    private static final int COLOUR_ROW = 1;
-    private static final int GENDER_ROW = 5;
-    private static final int IMMUNITY_ROW = 10;
-    private static final int NOCTURNAL_ROW = 13;
-    private static final int SIZE_ROW = 15;
-    /** The most wheel steps that the gene list can scroll: 21 rows, of which 6 show. */
-    private static final int GENE_SCROLL_STEPS = 15;
+    private static final Identifier SHARE_HANDLE = Constants.modLoc("sequencer/edit/share_handle");
+    private static final Identifier ROW_ADD = Constants.modLoc("sequencer/edit/row_add");
+    private static final Identifier PANEL_RAISED = Constants.modLoc("sequencer/edit/panel_raised");
+    private static final Identifier GLOW_BUTTON = Constants.modLoc("sequencer/glow_button");
+    private static final Identifier GLOW_PANEL = Constants.modLoc("sequencer/glow_panel");
+    private static final Identifier VIEW_TRAPEZOID =
+            Constants.modLoc("sequencer/edit/view_trapezoid");
+    private static final Identifier PREVIEW_INSPECT_ICON =
+            Constants.modLoc("sequencer/edit/icon_inspect");
+    private static final Identifier PREVIEW_INSPECT_FRAME =
+            Constants.modLoc("sequencer/edit/inspect_frame");
+    private static final Identifier PREVIEW_CENSOR_STATIC =
+            Constants.modLoc("sequencer/edit/censor_static");
+    /** The slack of the preview's read scale and turn. */
+    private static final float SCALE_SLACK = 1.0E-3F;
+    private static final double DEGREE_SLACK = 1.0;
+    /** The places of some genes in the list, which is sorted by name: Agility is the second. */
+    private static final int COLOUR_ROW = 2;
+    private static final int GENDER_ROW = 8;
+    private static final int IMMUNITY_ROW = 14;
+    private static final int NOCTURNAL_ROW = 17;
+    private static final int SIZE_ROW = 19;
+    /** The most wheel steps that the gene list can scroll: 27 rows, of which 6 show. */
+    private static final int GENE_SCROLL_STEPS = 21;
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
@@ -179,8 +194,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.gui.screen() instanceof SequencerScreen screen
                     && screen.getMenu().storageSlot.getItem().is(ItemInit.SSD.get()));
             checkScrollBox(fixture);
-            checkSliders(fixture);
-            checkDropdown(fixture);
+            checkViewSwitch(fixture);
+            checkDonorRows(fixture);
+            checkAdvanced(fixture);
+            checkColour(fixture);
+            checkPreview(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
             checkSlotPopup(fixture);
@@ -205,10 +223,20 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     private static void rigGenome(SequencerBlockEntity machine) {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
-        // A full hoglin sample unlocks Aggression. Eight distinct rows overflow the sample list.
-        DriveData storage = DriveData.EMPTY;
-        for (EntityType<?> type : List.of(rex, EntityTypes.HOGLIN, EntityTypes.COW, EntityTypes.PIG,
-                EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.RABBIT, EntityTypes.HORSE)) {
+        machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY));
+        DinoData genome = new DinoData();
+        genome.setBaseDino(rex);
+        genome.addEntity(new DinoData.EntityInfo(rex, null), 100);
+        machine.setDinoData(genome);
+    }
+
+    /** The rig's storage drive: {@code start} with a full sample of each of eight animals. */
+    private static ItemStack rigDrive(DriveData start) {
+        // A full hoglin sample unlocks Heat resistance. Eight distinct rows overflow the sample list.
+        DriveData storage = start;
+        for (EntityType<?> type : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.HOGLIN,
+                EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.CHICKEN,
+                EntityTypes.RABBIT, EntityTypes.HORSE)) {
             DNAData sample = new DNAData();
             sample.setEntityType(type);
             sample.setDnaPercentage(1.0);
@@ -216,11 +244,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         ItemStack drive = new ItemStack(ItemInit.SSD.get());
         storage.saveTo(drive);
-        machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
-        DinoData genome = new DinoData();
-        genome.setBaseDino(rex);
-        genome.addEntity(new DinoData.EntityInfo(rex, null), 100);
-        machine.setDinoData(genome);
+        return drive;
     }
 
     private static void checkScrollBox(Fixture fixture) {
@@ -239,90 +263,641 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
     }
 
-    private static void checkSliders(Fixture fixture) {
+    /**
+     * The Edit tab's view switch: it opens with the trapezoid under "Basic"; a click on "Advanced"
+     * chooses that view, and the trapezoid slides under it.
+     */
+    private static void checkViewSwitch(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 210, 10));
-        fixture.context.runOnClient(client -> require(screen(client).children().stream()
-                        .anyMatch(child -> child instanceof DNASlider slider && slider.visible),
-                "The basic Edit tab shows no DNA slider"));
-        capture(fixture, "f110_p08_dna_sliders", AWAY, List.of(EditBox.FRAME_SPRITE,
-                SliderSprites.NUBLAR.track(), SliderSprites.NUBLAR.handle()));
-        click(fixture, atPanel(fixture, 49, 13));
-        GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                geneButton(screen(client), false)));
-        click(fixture, gene);
-        GuiPoint slider = fixture.context.computeOnClient(client -> {
-            GeneSlider widget = geneSlider(screen(client));
-            require(widget != null,
-                    "Advanced Edit did not open the selected gene's percentage slider");
-            return center(widget);
-        });
-        var sprites = SliderSprites.NUBLAR;
-        capture(fixture, "f110_p08_slider_normal", AWAY,
-                List.of(sprites.track(), sprites.handle()));
-        capture(fixture, "f110_p08_slider_highlight", slider,
-                List.of(sprites.track(), sprites.handleHighlighted()));
-        // NGLSlider handles arrow keys itself and does not forward Enter to AbstractSliderButton.
-        // Moving focus right from the gene buttons, then down, reaches the slider outside
-        // value-edit mode. Before D531 this path went through the machine frame's warning tab.
-        int widgets = fixture.context.computeOnClient(client -> screen(client).children().size());
-        for (int step = 0; step < widgets; step++) {
-            if (fixture.context.computeOnClient(client -> focusesGeneSlider(screen(client)))) {
-                break;
-            }
-            boolean onGenes = fixture.context.computeOnClient(
-                    client -> screen(client).getFocused() instanceof GeneButton);
-            fixture.context.getInput().pressKey(onGenes ? GLFW.GLFW_KEY_RIGHT : GLFW.GLFW_KEY_DOWN);
-        }
-        fixture.context.runOnClient(client -> require(focusesGeneSlider(screen(client)),
-                "Arrow-key navigation did not focus the gene slider"));
-        capture(fixture, "f110_p08_slider_track", slider,
-                List.of(sprites.trackHighlighted(), sprites.handleHighlighted()));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic"),
+                "The Edit tab does not open with the trapezoid under Basic"));
+        capture(fixture, "f15_t15_view_basic", AWAY, List.of(VIEW_TRAPEZOID));
+        GuiPoint advanced =
+                fixture.context.computeOnClient(client -> textCentre(client, "Advanced"));
+        click(fixture, advanced);
+        context.waitTicks(2 * SETTLE_TICKS);
+        context.runOnClient(client -> require(trapezoidIsUnder(client, "Advanced"),
+                "A click on Advanced does not move the trapezoid under it"));
+        capture(fixture, "f15_t15_view_advanced", AWAY, List.of(VIEW_TRAPEZOID));
     }
 
-    private static void checkDropdown(Fixture fixture) {
-        GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                geneButton(screen(client), true)));
-        click(fixture, gene);
-        GuiPoint arrow = fixture.context.computeOnClient(client -> {
-            var dropdown = dropdown(screen(client));
-            require(!dropdown.isExtended(), "The Color dropdown should start closed");
-            return new GuiPoint(dropdown.getX() + dropdown.getWidth() - 10, dropdown.getY() + 4);
-        });
-        capture(fixture, "f110_p08_dropdown_closed", AWAY, List.of(DropdownSprites.NUBLAR.down()));
-        click(fixture, arrow);
-        GuiPoint filter = atPanel(fixture, 255, 44);
-        click(fixture, filter);
-        GuiPoint row = fixture.context.computeOnClient(client -> {
-            var dropdown = dropdown(screen(client));
-            require(dropdown.isExtended() && dropdown.isFocused(),
-                    "The Color dropdown should be open with its text filter focused");
-            require(dropdown.stream().count() > 4,
-                    "The Color dropdown needs more than four rows to show its scroll bar");
-            return new GuiPoint(dropdown.getX() + 10, dropdown.getY() + 27);
-        });
-        capture(fixture, "f110_p08_dropdown_open", filter, List.of(DropdownSprites.NUBLAR.up(),
-                EditBox.FRAME_FOCUSED_SPRITE, EditBox.FRAME_SPRITE,
-                ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
-                ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
-        capture(fixture, "f110_p08_dropdown_row", row, List.of(
-                FilteredSelectionWidget.HOVERED_ROW_SPRITE,
-                ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
+    /**
+     * The Basic view's rows (F1.5 Task 16), the successors of the legacy DNA sliders and animal list:
+     * the base row with its share slider and the glowing "+ Add donor" row; a click on it opens the
+     * picker; a click on an animal fills the row and closes the picker in the same frame, and the
+     * server stores the new donor only when the left button is let go, not on a click of another
+     * button or a key step of a share slider while it is held; the donor's slider let go at 0 %
+     * takes it out of the mix again; a picker that the mouse opened takes Down and Enter; Esc
+     * closes an open picker and leaves the screen open.
+     */
+    private static void checkDonorRows(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        context.waitTicks(SETTLE_TICKS);
+        context.waitFor(client -> showsText(client, "Add donor (7)") && showsText(client, "Base"));
+        capture(fixture, "f15_t16_rows", AWAY, List.of(SHARE_HANDLE, ROW_ADD, GLOW_BUTTON));
+        click(fixture, atPanel(fixture, 54, 66));
+        context.runOnClient(client -> require(showsText(client, "Pick a donor")
+                        && showsText(client, "Pick one \u2192") && showsText(client, "Cow"),
+                "A click on the add row does not open the picker with its animals"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f15_t16_picker", AWAY, List.of(PANEL_RAISED, GLOW_PANEL));
+        // The picker lists Chicken, Cow, ... from y 42 in rows of 13 px; its texts are row-local.
+        GuiPoint cow = atPanel(fixture, 284, 61);
+        fixture.pointAtGui(cow.x(), cow.y());
+        context.getInput().holdMouse(0);
+        context.runOnClient(client -> require(!showsText(client, "Pick a donor")
+                        && showsText(client, "90%") && showsText(client, "10%"),
+                "A pick does not fill the row and close the picker in the same frame"));
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "A pick was sent before the mouse was let go"));
+        // A click of another button while the left one holds the pick does not send it.
+        context.getInput().pressMouse(1);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "The release of another mouse button sent the pick"));
+        // Nor does a key step of a share slider that the keyboard reaches while the pick is held.
+        context.runOnClient(client -> focusShareSlider(screen(client)));
+        context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "A key step of a share slider sent the pick before the mouse was let go"));
+        context.getInput().releaseMouse(0);
+        fixture.sync();
+        context.waitFor(client -> donorShare(client, EntityTypes.COW) == 10
+                && showsText(client, "Cow added as a donor"));
+        capture(fixture, "f15_t16_donor_added", AWAY, List.of(SHARE_HANDLE));
+        removeSecondRowDonor(fixture, EntityTypes.COW);
+        // Opened by the mouse, the picker still takes Down and Enter: Chicken is its first row.
+        click(fixture, atPanel(fixture, 54, 66));
+        context.getInput().pressKey(GLFW.GLFW_KEY_DOWN);
+        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        fixture.sync();
+        context.waitFor(client -> donorShare(client, EntityTypes.CHICKEN) == 10);
+        removeSecondRowDonor(fixture, EntityTypes.CHICKEN);
+        click(fixture, atPanel(fixture, 54, 66));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.runOnClient(client -> require(!showsText(client, "Pick a donor"),
+                "Esc does not close the picker"));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen,
+                "Esc on the open picker closed the screen"));
     }
 
-    private static FilteredSelectionWidget<?, ?> dropdown(SequencerScreen screen) {
-        AdvancedColorWidget editor = null;
-        for (var child : screen.children()) {
-            if (child instanceof AdvancedColorWidget colour && colour.visible && colour.active) {
-                editor = colour;
+    /**
+     * The Edit tab's preview (F1.5 Task 17, D811), in pictures for the judges: the largest dinosaur
+     * fitted whole beside the player; a zoom of 3x by the wheel, with its chip, the hint and the
+     * Inspect button under the pointer; the Inspect view; and below 30 % DNA the black animal under
+     * a light static. In code: a double-click brings back the fitted 1x, a drag turns the animal,
+     * Back and Esc close the Inspect view, and a cut chip shows its whole text under the pointer.
+     */
+    private static void checkPreview(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        // A donor message of the case before would cover the player and the hint.
+        context.waitFor(client -> text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" added as a donor")));
+        rigPreview(fixture, 1.0);
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        capture(fixture, "f15_t17_preview_fit", AWAY, List.of());
+        float fitted = context.computeOnClient(client -> previewGroup(client).scale());
+        checkPreviewZoom(fixture, fitted);
+        checkPreviewDrag(fixture);
+        checkInspect(fixture);
+        checkPreviewCutChip(fixture);
+        rigPreview(fixture, 0.2);
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 20% DNA"));
+        capture(fixture, "f15_t17_preview_censored", AWAY, List.of(PREVIEW_CENSOR_STATIC));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /** A zoom of 3x by the wheel; a double-click brings back the fitted 1x in the box's middle. */
+    private static void checkPreviewZoom(Fixture fixture, float fitted) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint inside = atPanel(fixture, 223, 74);
+        fixture.pointAtGui(inside.x(), inside.y());
+        context.getInput().scroll(1);
+        context.getInput().scroll(1);
+        context.waitFor(client -> showsText(client, "Zoom 3x"));
+        capture(fixture, "f15_t17_preview_zoom", inside, List.of(PREVIEW_INSPECT_ICON));
+        context.runOnClient(client -> require(
+                Math.abs(previewGroup(client).scale() - 3 * fitted) < SCALE_SLACK,
+                "The 3x zoom does not draw the models three times as large"));
+        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(0);
+        context.waitFor(client -> !showsText(client, "Zoom 3x"));
+        GuiPoint middle = atPanel(fixture, 223, 0);
+        context.runOnClient(client -> {
+            GuiEntityGroupRenderState group = previewGroup(client);
+            require(Math.abs(group.scale() - fitted) < SCALE_SLACK
+                            && group.entities().get(0).x() == middle.x(),
+                    "A double-click does not bring back the fitted 1x in the box's middle");
+        });
+    }
+
+    /** With reduced motion the animal stands still, and a drag of 30 px turns it 30 degrees. */
+    private static void checkPreviewDrag(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                client -> MachineHoverBoxClientGameTest.configValue("screen", "reduced_motion"));
+        boolean before = context.computeOnClient(client -> reducedMotion.get());
+        try {
+            context.runOnClient(client -> reducedMotion.set(true));
+            context.waitTicks(SETTLE_TICKS);
+            double still = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            context.waitTicks(SETTLE_TICKS);
+            double later = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            require(Math.abs(later - still) < DEGREE_SLACK, "With reduced motion the animal turns");
+            GuiPoint from = atPanel(fixture, 200, 74);
+            fixture.pointAtGui(from.x(), from.y());
+            // The game hands a move that no frame has seen yet to the next press as a drag.
+            context.waitTicks(1);
+            context.getInput().holdMouse(0);
+            context.waitTicks(1);
+            fixture.pointAtGui(from.x() + 30, from.y());
+            context.waitTicks(1);
+            context.getInput().releaseMouse(0);
+            context.waitTicks(SETTLE_TICKS);
+            double turned = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            double change = Math.floorMod(Math.round(turned - still), 360);
+            require(Math.abs(change - 30) < DEGREE_SLACK, "A drag of 30 px turns the animal by "
+                    + change + " degrees (from " + still + " to " + turned + ")");
+        } finally {
+            context.runOnClient(client -> reducedMotion.set(before));
+        }
+    }
+
+    /** The Inspect view hides the rows; Back closes it, and Esc closes it and keeps the screen. */
+    private static void checkInspect(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint inspect = atPanel(fixture, 332, 115);
+        click(fixture, inspect);
+        context.waitFor(client -> showsText(client, "Back")
+                && showsText(client, "Brachiosaurus · Inspect")
+                && !showsText(client, "DNA mix"));
+        capture(fixture, "f15_t17_preview_inspect", AWAY, List.of(PREVIEW_INSPECT_FRAME));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Back")));
+        context.waitFor(client -> !showsText(client, "Back") && showsText(client, "DNA mix"));
+        click(fixture, inspect);
+        context.waitFor(client -> showsText(client, "Back"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen
+                        && !showsText(client, "Back") && showsText(client, "DNA mix"),
+                "Esc keeps the Inspect view or the hidden rows, or closes the screen"));
+    }
+
+    /** With the picker open the box narrows and cuts the chip; the pointer on it shows it whole. */
+    private static void checkPreviewCutChip(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        String whole = "Brachiosaurus · 100% DNA";
+        click(fixture, context.computeOnClient(client -> textStartCentre(client, "Add donor")));
+        context.waitFor(client -> !showsText(client, whole));
+        context.waitTicks(SETTLE_TICKS);
+        GuiPoint chip = atPanel(fixture, 130, 29);
+        context.runOnClient(client -> require(showsTextAt(client, chip, whole),
+                "The cut chip does not show its whole text under the pointer"));
+        checkEditResize(fixture, "picker", "Pick a donor", List.of(PANEL_RAISED), () -> {
+            GuiPoint narrowChip = atNarrowFrame(fixture, 130, 39);
+            context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic")
+                            && textCentre(client, "Basic").y() == screen(client).topPos() + 26
+                            && text(client).stream().anyMatch(line ->
+                                    line.value().startsWith("Brach") && line.value().endsWith("…"))
+                            && showsTextAt(client, narrowChip, whole),
+                    "The narrow Basic switch or the cut preview chip lost its place or hover"));
+        });
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitFor(client -> showsText(client, whole));
+    }
+
+    /** Gives the Sequencer a Brachiosaurus genome and the rig's drive with that much of its DNA. */
+    private static void rigPreview(Fixture fixture, double dna) {
+        changeSequencer(fixture, machine -> rigBrachiosaurus(machine, dna));
+    }
+
+    private static void rigBrachiosaurus(SequencerBlockEntity machine, double dna) {
+        var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        DNAData sample = new DNAData();
+        sample.setEntityType(brachiosaurus);
+        sample.setDnaPercentage(dna);
+        machine.setItem(
+                SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY.withSample(sample)));
+        DinoData genome = new DinoData();
+        genome.setBaseDino(brachiosaurus);
+        genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);
+        machine.setDinoData(genome);
+    }
+
+    /**
+     * Returns the preview's group of models. The game's GUI state is empty between frames, so the
+     * screen is extracted once; the preview adds its group to the game's GUI state, as in a frame.
+     */
+    private static GuiEntityGroupRenderState previewGroup(Minecraft client) {
+        GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+        List<GuiEntityGroupRenderState> groups = new ArrayList<>();
+        client.gameRenderer.gameRenderState().guiRenderState.forEachPictureInPicture(state -> {
+            if (state instanceof GuiEntityGroupRenderState group) {
+                groups.add(group);
+            }
+        });
+        require(!groups.isEmpty(), "The preview drew no models");
+        return groups.get(groups.size() - 1);
+    }
+
+    /** Returns the animal's turn in degrees: its rotation is rotationZ(PI), then rotateY. */
+    private static double previewDegrees(Minecraft client) {
+        Quaternionfc turn = previewGroup(client).entities().get(0).rotation();
+        // rotationZ(PI) times rotateY(d) is (-sin(d/2), 0, cos(d/2), 0).
+        return Math.toDegrees(2 * Math.atan2(-turn.x(), turn.z()));
+    }
+
+    /** Returns the middle of the first drawn text that starts with {@code start}. */
+    private static GuiPoint textStartCentre(Minecraft client, String start) {
+        for (GuiProbe.DrawnText line : text(client)) {
+            if (line.value().startsWith(start)) {
+                return new GuiPoint(line.x() + client.font.width(line.value()) / 2, line.y() + 4);
             }
         }
-        require(editor != null, "The Color gene did not open its dropdown editor");
-        for (var child : editor.children()) {
-            if (child instanceof FilteredSelectionWidget<?, ?> dropdown) {
-                return dropdown;
+        throw new IllegalStateException("No text that starts with " + start);
+    }
+
+    /** Returns true when the screen, with the pointer at a place, draws a text. */
+    private static boolean showsTextAt(Minecraft client, GuiPoint pointer, String value) {
+        var state = GuiProbe.screen(client, screen(client), pointer.x(), pointer.y());
+        return GuiProbe.text(state).stream().anyMatch(line -> line.value().equals(value));
+    }
+
+    /** The grid at both sides of the edit gate, a held number change and the two Look controls. */
+    private static void checkAdvanced(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        context.waitFor(client -> text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" added as a donor")));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(2 * SETTLE_TICKS);
+        rigAdvanced(fixture, 60);
+        GuiPoint immunity = atPanel(fixture, 42, 113);
+        click(fixture, immunity);
+        context.runOnClient(client -> require(!shows(client, PANEL_RAISED)
+                        && !shows(client, editSprite("gene_bar_open")),
+                "The locked grid allowed a pick at 60%"));
+        capture(fixture, "f15_t19_grid_60", AWAY,
+                List.of(editSprite("gene_bar"), editSprite("group_strip")));
+        rigAdvanced(fixture, 90);
+        capture(fixture, "f15_t19_grid_90", immunity,
+                List.of(editSprite("gene_bar_open"), editSprite("gene_bar_hover")));
+        click(fixture, immunity);
+        checkNumberControl(fixture);
+        rigAdvanced(fixture, 100);
+        click(fixture, atPanel(fixture, 42, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 265, 47));
+        context.waitFor(client -> storedGenome(client).genderSure());
+        capture(fixture, "f15_t19_gender", AWAY, List.of(PANEL_RAISED,
+                Constants.modLoc("sequencer/chip_tick"), editSprite("chip_button")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, atPanel(fixture, 63, 137));
+        context.waitFor(client -> showsText(client, "‹ Phenotype") && text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" edits used")));
+        capture(fixture, "f15_t19_phenotype", AWAY, List.of(editSprite("row_grip"),
+                editSprite("variant_dot"), editSprite("tick_box_on")));
+        checkEditResize(fixture, "phenotype", "‹ Phenotype", List.of(editSprite("row_grip")),
+                () -> context.runOnClient(client -> {
+                    GuiPoint back = textCentre(client, "‹ Phenotype");
+                    require(back.x() >= 9 && back.x() < 103 && trapezoidIsUnder(client, "Advanced"),
+                            "Phenotype did not stay in the narrow left column");
+                }));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    private static void rigAdvanced(Fixture fixture, int percent) {
+        changeSequencer(fixture, machine -> {
+            var base = EntityInit.BRACHIOSAURUS.get();
+            // The screen is already open, so this drive missed the UUID assigned on open.
+            DriveData storage = DriveData.EMPTY.withId(UUID.randomUUID())
+                    .withSample(sample(base, null, percent / 100.0))
+                    .withHatch(base);
+            for (EntityType<?> donor : GeneTable.current().donors(GeneInit.IMMUNITY.get())) {
+                storage = storage.withSample(sample(donor, null, 1.0));
+            }
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive(storage));
+            DinoData genome = new DinoData();
+            genome.setBaseDino(base);
+            genome.setBasePercentage(100);
+            machine.setDinoData(genome);
+        });
+        fixture.context.waitFor(client ->
+                showsText(client, "Brachiosaurus · " + percent + "% DNA"));
+    }
+
+    private static Identifier editSprite(String name) {
+        return Constants.modLoc("sequencer/edit/" + name);
+    }
+
+    private static DinoData storedGenome(Minecraft client) {
+        return ((SequencerBlockEntity) client.level.getBlockEntity(Fixture.MASTER)).getDinoData();
+    }
+
+    private static void checkNumberControl(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        context.waitTicks(SETTLE_TICKS);
+        GuiPoint handle = atPanel(fixture, 317, 75);
+        fixture.pointAtGui(handle.x(), handle.y());
+        context.getInput().holdMouse(0);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(shows(client, editSprite("value_box_dragging"))
+                        && shows(client, editSprite("edit_pip_filled"))
+                        && storedGenome(client).getAdvancedGenes().isEmpty(),
+                "Immunity was sent before release or the held edit was not shown"));
+        context.getInput().releaseMouse(0);
+        fixture.sync();
+        context.waitFor(client -> storedGenome(client).getAdvancedGenes()
+                .getOrDefault(GeneInit.IMMUNITY.get(), 0D) > 0);
+        capture(fixture, "f15_t19_number", AWAY, List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track"),
+                editSprite("centre_mark"), editSprite("value_box"), editSprite("edit_pip_filled")));
+        checkEditResize(fixture, "gene", "Advanced", List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track")), () -> {
+            GuiPoint immunity = atNarrowFrame(fixture, 42, 113);
+            context.runOnClient(client -> {
+                var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+                var selected =
+                        boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
+                require(selected.orElseThrow().containsPoint(immunity.x(), immunity.y())
+                                && trapezoidIsUnder(client, "Advanced"),
+                        "Resizing lost the selected Immunity bar");
+            });
+        });
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+    }
+
+    /**
+     * The colour window (F1.5 Task 20; the successor of the colour editor case that Task 15
+     * removed): the colour bar opens it over the grid, a click on the wheel is a try that only
+     * Apply sends, "Save preset" puts the colours on the drive, a click on a preset loads it, Apply
+     * beside an open panel applies, and closing the screen drops a try.
+     */
+    private static void checkColour(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(2 * SETTLE_TICKS);
+        rigColour(fixture);
+        capture(fixture, "f15_t20_grid_closed", AWAY, List.of(editSprite("gene_bar_open")));
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(showsText(client, "Layers")
+                        && shows(client, editSprite("colour_wheel"))
+                        && !shows(client, editSprite("effect_track")),
+                "The colour bar did not open the colour window over the effect panel"));
+        capture(fixture, "f15_t20_colour_window", AWAY, List.of(PANEL_RAISED,
+                editSprite("colour_wheel"), editSprite("colour_frame"),
+                editSprite("brightness_strip"), editSprite("chip_button")));
+        // Right of the wheel's middle: red on the selected Base layer, a try only.
+        click(fixture, atPanel(fixture, 70, 80));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(storedGenome(client).layerColours().isEmpty(),
+                "A colour try reached the server before Apply"));
+        capture(fixture, "f15_t20_unapplied", AWAY, List.of(editSprite("row_add_edge")));
+        checkEditResize(fixture, "colour", "Unapplied changes",
+                List.of(editSprite("colour_wheel"), editSprite("row_add_edge")),
+                () -> context.runOnClient(client -> require(
+                        storedGenome(client).layerColours().isEmpty(),
+                        "Resizing sent a colour try before Apply")));
+        var first = applyAndSaveColour(fixture, "Preset 1", true);
+        // Above the wheel's middle: a second colour, applied and saved as Preset 2.
+        click(fixture, atPanel(fixture, 50, 60));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        var second = applyAndSaveColour(fixture, "Preset 2", false);
+        require(!first.equals(second), "The two presets hold the same colours");
+        // Preset 1 is not the genome's colours: it loads as a try that only Apply would send.
+        click(fixture, presetRow(fixture, 0));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(
+                storedGenome(client).layerColours().equals(second),
+                "Loading Preset 1 changed the Sequencer's genome before Apply"));
+        capture(fixture, "f15_t20_preset_loaded", AWAY,
+                List.of(Constants.modLoc("sequencer/row_selected"), editSprite("row_add_edge")));
+        checkApplyBesidePanels(fixture, first, second);
+        // Closing the screen drops a try: Preset 1 again, then close and reopen the screen.
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, presetRow(fixture, 0));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitForScreen(null);
+        fixture.use(Fixture.MASTER, Direction.NORTH);
+        context.waitForScreen(SequencerScreen.class);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Edit")));
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        context.runOnClient(client -> require(
+                storedGenome(client).layerColours().equals(second)
+                        && !showsText(client, "Unapplied changes"),
+                "Closing the screen did not drop the colour try"));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /**
+     * Apply beside an open gene control and beside the open animal picker applies the try and
+     * leaves the panel open. Starts with Preset 1 as a try in the open colour window, while the
+     * genome holds {@code second}; ends in the Basic view with the genome at {@code second}.
+     */
+    private static void checkApplyBesidePanels(Fixture fixture,
+            Map<VariantLayer, LayerColour> first, Map<VariantLayer, LayerColour> second) {
+        ClientGameTestContext context = fixture.context;
+        // The gender bar's control narrows the preview; Apply sits in the room left of it.
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        click(fixture, atPanel(fixture, 42, 137));
+        context.waitFor(client -> shows(client, PANEL_RAISED));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> storedGenome(client).layerColours().equals(first)
+                && !showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(shows(client, PANEL_RAISED),
+                "Apply beside the gene control closed the control"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        // Preset 2 as a try again, then the animal picker of the Basic view.
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, presetRow(fixture, 1));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 54, 66));
+        context.waitFor(client -> showsText(client, "Pick a donor"));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> storedGenome(client).layerColours().equals(second)
+                && !showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(showsText(client, "Pick a donor"),
+                "Apply beside the animal picker closed the picker"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+    }
+
+    /** Carries an open Edit control across both sides of the frame boundary (F1.5 Task 21). */
+    private static void checkEditResize(Fixture fixture, String panel, String label,
+            List<Identifier> sprites, Runnable checkNarrow) {
+        ClientGameTestContext context = fixture.context;
+        var original = context.computeOnClient(client -> new WindowSize(
+                client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
+                client.options.guiScale().get()));
+        try {
+            resize(fixture, panel, new WindowSize(640, 520, 2), 320);
+            context.runOnClient(client -> {
+                require(showsText(client, label), "Lost " + label + " at 320 px");
+                var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+                var frame = new ScreenRectangle(0, screen(client).topPos(), 320, 199);
+                for (Identifier sprite : sprites) {
+                    // The Phenotype rows draw at a translated origin. Use screen-space bounds.
+                    var blits = GuiProbe.blits(client, state, sprite);
+                    require(!blits.isEmpty(), "Missing " + sprite);
+                    for (var blit : blits) {
+                        var box = blit.bounds();
+                        require(box != null && frame.encompasses(box),
+                                panel + " outside the narrow frame at " + box);
+                    }
+                }
+            });
+            checkNarrow.run();
+            capture(fixture, "f15_t21_" + panel + "_320", AWAY, sprites);
+            resize(fixture, panel, new WindowSize(702, 520, 2), 351);
+            context.runOnClient(client -> require(showsText(client, label)
+                            && sprites.stream().allMatch(sprite -> shows(client, sprite))
+                            && textCentre(client, "Basic").y() < screen(client).topPos() + 19,
+                    "Lost " + panel + " or the wide view switch at 351 px"));
+        } finally {
+            context.getInput().resizeWindow(original.width(), original.height());
+            context.waitTicks(SETTLE_TICKS);
+            context.runOnClient(client -> {
+                client.options.guiScale().set(original.scale());
+                client.resizeGui();
+            });
+            context.waitTicks(SETTLE_TICKS);
+        }
+    }
+
+    /**
+     * Returns the middle of a row of the colour window's preset list. The list draws its rows
+     * moved by the pose, and the probe reads texts before the pose, so a row's text cannot place
+     * the click: the window is at (4, 23), the list at (106, 103) in it, its rows 81 x 11 px.
+     *
+     * @param index the row, 0 for Preset 1
+     */
+    private static GuiPoint presetRow(Fixture fixture, int index) {
+        return atPanel(fixture, 4 + 106 + 40, 23 + 103 + 5 + index * 11);
+    }
+
+    /**
+     * Applies the colour try, waits until the Sequencer's genome holds it, saves it as a preset
+     * and waits for the preset's row and "Preset saved". With {@code resizeDuringSave} the screen
+     * resizes in the frame of the Save click, before the server answers: the save's wait lives on
+     * the page, so "Preset saved" still shows.
+     *
+     * @return the applied colours
+     */
+    private static Map<VariantLayer, LayerColour> applyAndSaveColour(
+            Fixture fixture, String preset, boolean resizeDuringSave) {
+        ClientGameTestContext context = fixture.context;
+        var before = context.computeOnClient(client -> storedGenome(client).layerColours());
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> !storedGenome(client).layerColours().isEmpty()
+                && !storedGenome(client).layerColours().equals(before)
+                && !showsText(client, "Unapplied changes"));
+        if (resizeDuringSave) {
+            context.runOnClient(client -> {
+                GuiPoint save = textCentre(client, "Save preset");
+                SequencerScreen screen = screen(client);
+                screen.mouseClicked(
+                        new MouseButtonEvent(save.x(), save.y(), new MouseButtonInfo(0, 0)), false);
+                screen.resize(screen.width, screen.height);
+            });
+        } else {
+            click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
+        }
+        context.waitFor(client -> showsText(client, preset) && showsText(client, "Preset saved"));
+        return context.computeOnClient(client -> storedGenome(client).layerColours());
+    }
+
+    /** A Brachiosaurus at 100 % on a drive with every fish colour: the colour gene is isolated. */
+    private static void rigColour(Fixture fixture) {
+        changeSequencer(fixture, machine -> {
+            var base = EntityInit.BRACHIOSAURUS.get();
+            DriveData storage = DriveData.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                            "{\"fish_colours\": [\"white\", \"orange\", \"magenta\","
+                                    + " \"light_blue\", \"yellow\", \"lime\", \"pink\","
+                                    + " \"gray\", \"light_gray\", \"cyan\", \"purple\","
+                                    + " \"blue\", \"brown\", \"green\", \"red\"]}"))
+                    .getOrThrow()
+                    .withId(UUID.randomUUID())
+                    .withSample(sample(base, null, 1.0))
+                    // A donor on the drive, so the Basic view's picker opens.
+                    .withSample(sample(EntityTypes.COW, null, 1.0))
+                    .withHatch(base);
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive(storage));
+            DinoData genome = new DinoData();
+            genome.setBaseDino(base);
+            genome.setBasePercentage(100);
+            machine.setDinoData(genome);
+        });
+        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+    }
+
+    /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */
+    private static void removeSecondRowDonor(Fixture fixture, EntityType<?> donor) {
+        click(fixture, atPanel(fixture, 12, 73));
+        fixture.context.waitFor(client -> donorShare(client, donor) < 0
+                && showsText(client, "Add donor (7)"));
+    }
+
+    /** Returns the share of a donor in the Sequencer's genome as the client has it; -1 for none. */
+    private static int donorShare(Minecraft client, EntityType<?> animal) {
+        var sequencer = (SequencerBlockEntity) client.level.getBlockEntity(Fixture.MASTER);
+        for (var entry : sequencer.getDinoData().getEntityPercentages().entrySet()) {
+            if (entry.getKey().type() == animal) {
+                return (int) Math.round(entry.getValue());
             }
         }
-        throw new IllegalStateException("The Color editor has no dropdown widget");
+        return -1;
+    }
+
+    /**
+     * Returns true when the drawn trapezoid of the view switch reaches past both ends of a label.
+     */
+    private static boolean trapezoidIsUnder(Minecraft client, String label) {
+        var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+        ScreenRectangle box = boxOf(GuiProbe.blits(client, state, VIEW_TRAPEZOID)).orElse(null);
+        if (box == null) {
+            return false;
+        }
+        for (GuiProbe.DrawnText line : GuiProbe.text(state)) {
+            if (line.value().equals(label)) {
+                return box.left() < line.x() && box.right() > line.x() + client.font.width(label);
+            }
+        }
+        return false;
+    }
+
+    /** Returns the middle of a drawn text. */
+    private static GuiPoint textCentre(Minecraft client, String value) {
+        for (GuiProbe.DrawnText line : text(client)) {
+            if (line.value().equals(value)) {
+                return new GuiPoint(line.x() + client.font.width(value) / 2, line.y() + 4);
+            }
+        }
+        throw new IllegalStateException("No text " + value);
     }
 
     private static void checkSynthesis(Fixture fixture) {
@@ -339,30 +914,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 List.of(BorderedButton.HIGHLIGHTED_SPRITE));
     }
 
-    /** Returns the first active gene button of the Advanced view: Color, or another gene. */
-    private static GeneButton geneButton(SequencerScreen screen, boolean colour) {
+    /** Gives the keyboard focus to the first share slider that shows, as Tab would. */
+    private static void focusShareSlider(SequencerScreen screen) {
         for (var child : screen.children()) {
-            if (child instanceof GeneButton button && button.active
-                    && (button.type == GeneInit.COLOR.get()) == colour) {
-                return button;
+            if (child instanceof ShareSlider slider && slider.visible) {
+                screen.setFocused(slider);
+                return;
             }
         }
-        throw new IllegalStateException("No active gene button, colour " + colour);
-    }
-
-    /** Returns the shown percentage control of the chosen gene, or null when none shows. */
-    private static GeneSlider geneSlider(SequencerScreen screen) {
-        for (var child : screen.children()) {
-            if (child instanceof GeneSlider slider && slider.active && slider.visible) {
-                return slider;
-            }
-        }
-        return null;
-    }
-
-    private static boolean focusesGeneSlider(SequencerScreen screen) {
-        GeneSlider slider = geneSlider(screen);
-        return slider != null && screen.getFocused() == slider;
+        throw new IllegalStateException("The Edit tab shows no share slider");
     }
 
     private static BorderedButton beginButton(SequencerScreen screen) {
@@ -697,7 +1257,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkLongList(fixture);
         checkViewChange(fixture);
         checkIsolatedView(fixture);
-        checkEditList(fixture);
     }
 
     /** The cards of a data pack reload reach the open card of the cow. */
@@ -817,9 +1376,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         texts.add(Component.translatable(CHIP_KEY + "done").withStyle(ChatFormatting.BOLD));
         texts.add(Component.translatable(CHIP_KEY + "sequencing", 100));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 4, 19)
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 3, 25)
                 .withStyle(ChatFormatting.BOLD));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 19, 19));
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 25, 25));
         for (MachineIssue issue : List.of(
                 MachineIssue.NO_POWER, MachineIssue.NO_INPUT, MachineIssue.OUTPUT_FULL)) {
             texts.add(Component.translatable(issue.translationKey()));
@@ -840,84 +1399,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             }
         }
         throw new IllegalStateException("The Sequence tab has no Isolated label");
-    }
-
-    /**
-     * The animal list of the Edit tab: the wheel scrolls it, and a rebuild with fewer rows starts
-     * at the top, so the player can pick the base dinosaur.
-     */
-    private static void checkEditList(Fixture fixture) {
-        ClientGameTestContext context = fixture.context;
-        changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_STORAGE,
-                drive(thirtySpecies()
-                        .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 1.0))
-                        .withSample(sample(EntityInit.TRICERATOPS.get(), null, 0.6))
-                        .withSample(sample(EntityInit.VELOCIRAPTOR.get(), null, 0.7)))));
-        click(fixture, atPanel(fixture, 210, 10));
-        if (context.computeOnClient(client -> screen(client).children().stream()
-                .anyMatch(child -> child instanceof GeneButton gene && gene.active))) {
-            click(fixture, atPanel(fixture, 49, 13));
-        }
-        click(fixture, sliderBox(fixture, 1));
-        GuiPoint middle = context.computeOnClient(client -> {
-            require(animalList(client).size() == 30, "The list does not have the 30 animals");
-            return center(animalList(client));
-        });
-        fixture.pointAtGui(middle.x(), middle.y());
-        context.getInput().scroll(-3);
-        context.waitFor(client -> {
-            if (!(client.gui.screen() instanceof SequencerScreen screen)) {
-                return false;
-            }
-            var list = findAnimalList(screen);
-            return list != null && !list.getButtons().isEmpty()
-                    && list.getButtons().getFirst().getY() == list.getY() - 30;
-        });
-        capture(fixture, "f14_t17_edit_scrolled", middle, List.of());
-
-        click(fixture, sliderBox(fixture, 0));
-        GuiPoint first = context.computeOnClient(client -> {
-            var list = animalList(client);
-            require(list.size() == 3, "The list does not have the three dinosaurs");
-            require(list.getButtons().getFirst().getY() == list.getY(),
-                    "The rebuilt list does not start at its first row");
-            return center(list.getButtons().getFirst());
-        });
-        capture(fixture, "f14_t17_edit_rebuilt", first, List.of());
-        boolean before = context.computeOnClient(WidgetSpritesClientGameTest::firstAnimalIsChosen);
-        click(fixture, first);
-        context.runOnClient(client -> require(firstAnimalIsChosen(client) != before,
-                "A click on the first dinosaur does not reach it"));
-    }
-
-    private static boolean firstAnimalIsChosen(Minecraft client) {
-        return ((EntityWidget) animalList(client).getButtons().getFirst()).isSelected();
-    }
-
-    /** Returns a point on the select box of a DNA slider of the Edit tab. */
-    private static GuiPoint sliderBox(Fixture fixture, int index) {
-        return fixture.context.computeOnClient(client -> {
-            List<DNASlider> sliders = screen(client).children().stream()
-                    .filter(DNASlider.class::isInstance).map(DNASlider.class::cast).toList();
-            DNASlider slider = sliders.get(index);
-            require(slider.visible && slider.active, "The Edit tab shows no slider " + index);
-            return new GuiPoint(slider.getX() + 4, slider.getY() + 4);
-        });
-    }
-
-    private static ScrollingButtonListWidget<?> animalList(Minecraft client) {
-        var list = findAnimalList(screen(client));
-        require(list != null, "The Edit tab shows no animal list");
-        return list;
-    }
-
-    private static @Nullable ScrollingButtonListWidget<?> findAnimalList(SequencerScreen screen) {
-        for (var child : screen.children()) {
-            if (child instanceof ScrollingButtonListWidget<?> list && list.active && list.visible) {
-                return list;
-            }
-        }
-        return null;
     }
 
     /** A run on a Hard Drive, frozen at 13 % and at 42 %, then its end. */
@@ -1041,15 +1522,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                         && showsText(client, screen, "Insert a drive"));
         capture(fixture, "f14_t18_no_drive", AWAY, List.of(GLOW_SLOT));
         context.runOnClient(client -> require(
-                showsText(client, "0/2") && showsText(client, "Next: Pig to 100%"),
+                showsText(client, "0/4") && showsText(client, "Next: Armadillo to 100%"),
                 "The view does not show what a gene needs with no drive"));
 
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
-                        && showsText(client, screen, "3 of 19 isolated"));
-        context.waitTicks(SETTLE_TICKS);
+                        && showsText(client, screen, "2 of 25 isolated"));
+        // The card shows two and a half rows of Immunity's four animals; the turtle is the last.
+        GuiPoint animals = atPanel(fixture, 260, 85);
+        fixture.pointAtGui(animals.x(), animals.y());
+        context.getInput().scroll(-2);
+        context.waitTicks(2 * SETTLE_TICKS);
         context.runOnClient(client -> {
             requireChipRightOfLabels(client);
             require(showsText(client, "Locked") && showsText(client, "70%")
@@ -1093,7 +1578,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 RUN_TICKS);
         context.waitTicks(2);
         fixture.capture("f14_t18_message");
-        context.runOnClient(client -> require(showsText(client, "4 of 19 isolated")
+        context.runOnClient(client -> require(showsText(client, "3 of 25 isolated")
                         && showsText(client, "Edit it in the Edit tab \u2192")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
                 "The end of the run does not show the isolated gene with a flat bar"));
@@ -1111,22 +1596,30 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         return clipHeight(client, screen, Constants.modLoc("sequencer/message_accent_isolated"));
     }
 
-    /** A click on the purple line opens the Edit tab with its gene buttons in the same frame. */
+    /** A click on the purple line opens the Edit tab in its Advanced view in the same frame. */
     private static void checkEditLink(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         GuiPoint link = atPanel(fixture, 250, 114);
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
-        context.runOnClient(client -> require(!showsText(client, "4 of 19 isolated")
-                        && screen(client).children().stream().anyMatch(child ->
-                                child instanceof GeneButton gene && gene.active
-                                        && gene.type == GeneInit.IMMUNITY.get()),
-                "A click on the purple line does not open the Edit tab with the isolated gene"));
+        context.runOnClient(client -> require(!showsText(client, "3 of 25 isolated")
+                        && trapezoidIsUnder(client, "Advanced"),
+                "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
         context.waitTicks(SETTLE_TICKS);
-        capture(fixture, "f14_t18_edit_tab", AWAY, List.of());
-        // Back to the Basic view, which the next checks expect, then to the Isolated view.
-        click(fixture, atPanel(fixture, 49, 13));
+        GuiPoint immunity = atPanel(fixture, 42, 113);
+        context.runOnClient(client -> {
+            var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+            var selected = boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
+            boolean picked = selected.filter(box ->
+                    box.containsPoint(immunity.x(), immunity.y())).isPresent();
+            require(picked && trapezoidIsUnder(client, "Advanced"),
+                    "The Edit link did not pick the isolated Immunity gene");
+        });
+        capture(fixture, "f14_t18_edit_tab", AWAY, List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        // Back to the Isolated view; the Edit tab goes back to its Basic view when it hides.
         click(fixture, atPanel(fixture, 131, 10));
         click(fixture, atPanel(fixture, 195, 25));
     }
@@ -1136,14 +1629,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         clickGene(fixture, NOCTURNAL_ROW);
         capture(fixture, "f14_t18_dark_animals", AWAY, List.of());
         clickGene(fixture, SIZE_ROW);
-        context.runOnClient(client -> require(showsText(client, "1/13") && showsText(client, "Bat"),
+        context.runOnClient(client -> require(
+                showsText(client, "1/13") && showsText(client, "Axolotl"),
                 "The card of Size does not start at its first animal"));
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
         context.getInput().scroll(-2);
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
-                        && !showsText(client, screen, "Bat"));
+                        && !showsText(client, screen, "Axolotl"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_size", AWAY, List.of(
                 ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
@@ -1235,7 +1729,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, atNarrowFrame(fixture, 180, 25));
         clickGene(fixture, IMMUNITY_ROW);
         context.runOnClient(client -> require(showsText(client, "Genes")
-                        && showsText(client, "Next: Pig to 100%"),
+                        && showsText(client, "Next: Armadillo to 100%"),
                 "A click on a gene does not show its card"));
         context.waitTicks(2 * SETTLE_TICKS);
         capturePartsApart(fixture, "f14_t19_gene_card" + suffix, "card_panel");
@@ -1468,9 +1962,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, row(fixture, index - steps));
     }
 
-    /** The animals of the mock-up: Immunity needs 30 % of a turtle, and three genes are isolated. */
+    /**
+     * The animals of the mock-up, and the other two animals that give Immunity in full: Immunity
+     * needs 30 % of a turtle, and two genes are isolated.
+     */
     private static DriveData donors() {
         return DriveData.EMPTY
+                // The Edit link needs an editable base on the same drive as Immunity.
+                .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 1.0))
+                .withSample(sample(EntityTypes.ARMADILLO, null, 1.0))
+                .withSample(sample(EntityTypes.MOOSHROOM, null, 1.0))
                 .withSample(sample(EntityTypes.PIG, null, 1.0))
                 .withSample(sample(EntityTypes.TURTLE, null, 0.7))
                 .withSample(sample(EntityTypes.HORSE, "black", 1.0))

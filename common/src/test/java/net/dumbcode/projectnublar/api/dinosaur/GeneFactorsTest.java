@@ -1,0 +1,158 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.minecraft.world.entity.EntityType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@link GeneFactors}: the cached factor of each gene, {@code (1 + gene % ÷ 100)} times the rolled
+ * variation, which the animal's stats and readers take.
+ */
+class GeneFactorsTest {
+    private static final double TOLERANCE = 1e-9;
+
+    private static final Genes.Gene HEALTH = gene("health");
+    private static final Genes.Gene SPEED = gene("speed");
+    private static final Genes.Gene SIZE = gene("size");
+    private static final Genes.Gene COLOUR = gene("color");
+    private static final Genes.Gene JUMP = gene("jump");
+
+    private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    @BeforeEach
+    void keepTheLoadedAnimals() {
+        this.loadedBefore = GeneTable.loaded().animals();
+    }
+
+    @AfterEach
+    void putTheLoadedAnimalsBack() {
+        GeneTable.publishLoaded(this.loadedBefore);
+    }
+
+    @Test
+    void aFactorIsOnePlusThePercentTimesTheVariation() {
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(SPEED, 1.05), 1));
+        genome.setGeneValue(SPEED, 30);
+
+        assertEquals(1.3 * 1.05, factorsOf(genome).factor(SPEED), TOLERANCE);
+    }
+
+    @Test
+    void theSizeFactorTakesTheRolledSize() {
+        // A size entry among the stat factors is not the size roll.
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(SIZE, 2.0), 1.08));
+        genome.setGeneValue(SIZE, 20);
+
+        assertEquals(1.2 * 1.08, factorsOf(genome).factor(SIZE), TOLERANCE);
+    }
+
+    @Test
+    void aTradeOffReachesThePairedFactor() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SPEED, 30);
+
+        assertEquals(0.925, factorsOf(genome).factor(HEALTH), TOLERANCE);
+    }
+
+    @Test
+    void aGeneWithNoValueHasFactorOne() {
+        GeneFactors factors = factorsOf(new DinoData());
+
+        assertEquals(1, factors.factor(HEALTH), TOLERANCE);
+        assertEquals(1, factors.factor(COLOUR), TOLERANCE);
+        assertEquals(1, GeneFactors.NEUTRAL.factor(SPEED), TOLERANCE);
+    }
+
+    @Test
+    void aBaseThatTakesNoDonorJumpHasAJumpFactorOfOne() {
+        // A Tyrannosaurus with a +30 jump edit and a rolled jump factor: no jump (D575).
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(JUMP, 1.05), 1));
+        genome.setGeneValue(JUMP, 30);
+        GeneTable.publishLoaded(Map.of());
+
+        assertEquals(1.3 * 1.05, factorsOf(genome, false).factor(JUMP), TOLERANCE);
+        assertEquals(1, factorsOf(genome, true).factor(JUMP), TOLERANCE);
+    }
+
+    @Test
+    void aFactorNeverFallsBelowZero() {
+        assertEquals(0, GeneFactors.factorOf(-150, 1), TOLERANCE);
+        assertEquals(0.5 * 0.9, GeneFactors.factorOf(-50, 0.9), TOLERANCE);
+    }
+
+    @Test
+    void theSizeFactorNeverFallsBelowAQuarter() {
+        // A legal 40 % rabbit and 40 % cat mix gives -108 % size; a factor of 0 drew no animal.
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(), 0.92));
+        genome.setGeneValue(SIZE, -108);
+
+        assertEquals(GeneFactors.MIN_SIZE_FACTOR, factorsOf(genome).factor(SIZE), TOLERANCE);
+        assertEquals(0.25, GeneFactors.MIN_SIZE_FACTOR, TOLERANCE);
+    }
+
+    @Test
+    void aSizeAboveTheFloorKeepsItsFactor() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SIZE, -70);
+
+        assertEquals(0.3, factorsOf(genome).factor(SIZE), TOLERANCE);
+    }
+
+    @Test
+    void onlyTheSizeHasTheFloor() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SPEED, -108);
+
+        assertEquals(0, factorsOf(genome).factor(SPEED), TOLERANCE);
+    }
+
+    private static Genes.Gene gene(String name) {
+        return Objects.requireNonNull(Genes.byName(name), name);
+    }
+
+    private static CloneVariation statFactors(Map<Genes.Gene, Double> factors, double size) {
+        return new CloneVariation(
+                factors,
+                size,
+                Morph.NONE,
+                Optional.empty(),
+                RiskBehaviour.NONE,
+                Map.of(),
+                Map.of());
+    }
+
+    private static GeneFactors factorsOf(DinoData genome) {
+        GeneTable.publishLoaded(Map.of());
+        return GeneFactors.of(
+                genome, GeneTable.loaded(), EditGates.DEFAULTS, RiskCoefficients.DEFAULTS);
+    }
+
+    private static GeneFactors factorsOf(DinoData genome, boolean noDonorJump) {
+        GeneValues values =
+                GeneValues.of(
+                        genome,
+                        GeneTable.loaded(),
+                        noDonorJump,
+                        EditGates.DEFAULTS,
+                        RiskCoefficients.DEFAULTS);
+        return GeneFactors.of(values, genome.variation());
+    }
+}

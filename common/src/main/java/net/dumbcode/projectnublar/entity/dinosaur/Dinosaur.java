@@ -3,13 +3,20 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
@@ -40,12 +47,15 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -135,6 +145,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final int BABY_MAX_AGE = -18000;
     public static final int JUVENILE_MAX_AGE = -12000;
     public static final int SUB_ADULT_MAX_AGE = -6000;
+
+    /** The old gender gene's numbers, given by {@link #getDinoGender()}: 2.0 male, 1.0 female. */
+    private static final double MALE_GENE_VALUE = 2.0;
+    private static final double FEMALE_GENE_VALUE = 1.0;
+    /** The name of the base pass's colour layer. */
+    private static final String BASE_LAYER = "base";
 
     // Breeding cooldown starts at 500, retries above a 50% roll, resets at 2000.
     private static final int INITIAL_BREEDING_COOLDOWN = 500;
@@ -300,6 +316,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private int speciesAttributesGeneration;
     /**
+     * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
+     * from {@code apply}, on a client from the synced genome. Gene readers take it from here
+     * ({@link #geneFactors()}), never from the genome.
+     */
+    private GeneFactors geneFactors = GeneFactors.NEUTRAL;
+    /** What the last stat rebuild read ({@link GenomeEffects}); null before the first one. */
+    private @Nullable EffectStamp effectStamp;
+    /**
      * Server: the animal was loaded with vanilla's saved health ({@link LivingEntity#TAG_HEALTH}).
      * Every save has the key, so a chunk load, a dimension change and {@code /summon} with data
      * that holds a health set it. An animal spawned from an item with entity data (a spawn egg)
@@ -327,6 +351,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * first server tick keeps them instead of filling them. Not saved.
      */
     private boolean startingNeedsSet;
+    /**
+     * Client: the vertex colours of each layer ({@link #layerVertexColours}), made the first time
+     * the animal draws. Not saved.
+     */
+    private @Nullable RecolourCache recolourCache;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
@@ -459,13 +488,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SIZE
     /**
-     * The size of an animal relative to its model: {@code SIZE} gene / 100 plus the species' adult offset, times
-     * 0.25, 0.5 or 0.75 for growth stage 1, 2 or 3 (1.0 for an adult, stage 4). This is the 1.20.1 render scale.
-     * The renderer applies it by hand when {@link #SCALE_MODE} is false; {@link #updateScale} puts it in the
-     * {@code SCALE} attribute when it is true.
+     * The size of an animal relative to its model: the species' adult offset times the size factor
+     * ({@code 1 + SIZE gene / 100}, times the rolled size; F1.5), times 0.25, 0.5 or 0.75 for
+     * growth stage 1, 2 or 3 (1.0 for an adult, stage 4). At a size factor of 1 this is the 1.20.1
+     * render scale. The renderer applies it by hand when {@link #SCALE_MODE} is false;
+     * {@link #updateScale} puts it in the {@code SCALE} attribute when it is true.
      */
-    public static float scaleFactor(double sizeGene, int growthStage, float adultOffset) {
-        float adult = (float) sizeGene / 100 + adultOffset;
+    public static float scaleFactor(double sizeFactor, int growthStage, float adultOffset) {
+        float adult = adultOffset * (float) sizeFactor;
         return switch (growthStage) {
             case 1 -> adult * 0.25F;
             case 2 -> adult * 0.5F;
@@ -494,9 +524,35 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public abstract EntityDimensions modelBounds();
 
-    /** This animal's {@link #scaleFactor}, from its {@code SIZE} gene, growth stage and species offset. */
+    /**
+     * This animal's {@link #scaleFactor}, from its size factor ({@link #geneFactors()}), growth
+     * stage and species offset. Both sides may call it every frame: the factor is cached.
+     */
     public float scaleFactor() {
-        return scaleFactor(this.getDinoData().getGeneValue(GeneInit.SIZE.get()), this.getGrowthStage(), this.adultScaleOffset());
+        return scaleFactor(this.geneFactors.factor(GeneInit.SIZE.get()), this.getGrowthStage(),
+                this.adultScaleOffset());
+    }
+
+    /**
+     * Returns this animal's gene factors, {@code (1 + gene % / 100)} times the rolled variation of
+     * each gene, from its last stat rebuild ({@link GenomeEffects}). Gene readers take a gene's
+     * value from here, never from the genome:
+     * {@code animal.geneFactors().factor(GeneInit.SPEED.get())}. One hash look-up, no allocation,
+     * so tick and render code may call it. All factors are 1 before the first rebuild.
+     */
+    public GeneFactors geneFactors() {
+        return this.geneFactors;
+    }
+
+    /** {@link GenomeEffects}: the stamp of the last stat rebuild, or null before the first one. */
+    @Nullable EffectStamp effectStamp() {
+        return this.effectStamp;
+    }
+
+    /** {@link GenomeEffects}: keeps what a stat rebuild read and the gene factors it made. */
+    void setGenomeEffects(EffectStamp stamp, GeneFactors factors) {
+        this.effectStamp = Objects.requireNonNull(stamp, "stamp");
+        this.geneFactors = Objects.requireNonNull(factors, "factors");
     }
 
     /**
@@ -518,10 +574,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * reads it, {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the
      * dimensions, and the base value is saved and restored with the entity's attributes
      * ({@code AttributeInstance.pack}/{@code apply}), so a loaded animal keeps its size until the next stage change.
-     * Runs on the first server tick, when the growth stage changes and when the genetics are set. It does not call
-     * {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts before B26/B27.
+     * {@link GenomeEffects#apply} runs it as part of the stat rebuild: on the first server tick,
+     * when the growth stage changes and when the genetics are set. It does not call
+     * {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts
+     * before B26/B27.
      */
-    private void updateScale() {
+    void updateScale() {
         if (this.entityData.get(SCALE_MODE)) {
             this.getAttribute(Attributes.SCALE).setBaseValue(this.scaleFactor());
         }
@@ -533,8 +591,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * add-to-level method an entity can override (vanilla has none; NeoForge's {@code onAddedToLevel} is not visible
      * in common). An animal loaded with a saved mode keeps it ({@link #readAdditionalSaveData}); an undecided animal
      * (a new spawn, or one saved before this port) takes {@link NublarConfig#useScaleAttribute()} here once, and
-     * saves it. The config is never read again for this animal. Then the size is set for the mode,
-     * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal
+     * saves it. The config is never read again for this animal. Then the stats and the size are
+     * set for the record, the genome and the mode ({@link #refreshSpeciesAttributes}). A new animal
      * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
      * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
      * Any other animal takes its saved health ({@link #savedHealth}), at most the species
@@ -553,7 +611,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
             this.scaleModeFixed = true;
         }
-        this.updateScale();
         this.refreshSpeciesAttributes();
         // Killed between its load or spawn and this tick (/summon, then /kill in the same tick):
         // a health set here would give a dead animal health again, so isAlive() would hold.
@@ -653,26 +710,32 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Server: sets the attributes of the current species record
-     * ({@link DinoNeedsUtils#applySpeciesAttributes}, which also cuts the health to a lower
-     * maximum) and keeps the generation they came from, so that the tick sees the next data pack
-     * reload. Runs on the first server tick and after each reload.
+     * Server: keeps the generation of the current species records, so that the tick sees the next
+     * data pack reload, then rebuilds the stats from the record and the genome
+     * ({@link GenomeEffects#apply}, which also cuts the health to a lower maximum). Runs on the
+     * first server tick and after each reload. The generation is kept first, so a rebuild that
+     * waits for data that is not loaded is not tried again every tick.
      */
     private void refreshSpeciesAttributes() {
-        SpeciesData data = this.getSpeciesData();
-        this.speciesAttributesGeneration = this.speciesDataGeneration;
-        DinoNeedsUtils.applySpeciesAttributes(this, data);
+        this.speciesAttributesGeneration = SpeciesRegistry.generation();
+        GenomeEffects.apply(this);
     }
 
     /**
      * A new {@link #SCALE_MODE} changes the box: the client refreshes it here, as vanilla {@code AgeableMob} does for
      * its baby flag, because the {@code SCALE} attribute may keep its value (an adult at gene 0 with offset 1.0).
+     * A new genome on a client (a {@link DinoData} that is not equal to the one before) rebuilds
+     * the gene factors ({@link GenomeEffects#refreshFactors}), so the client's size reads
+     * ({@link #scaleFactor()}: the renderer, the gait, a preview) match the server's. A genome
+     * changed in place and set again is the same value, and rebuilds nothing.
      */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
         if (SCALE_MODE.equals(accessor)) {
             this.refreshDimensions();
+        } else if (DINO_DATA.equals(accessor) && this.level().isClientSide()) {
+            GenomeEffects.refreshFactors(this);
         }
     }
 
@@ -942,11 +1005,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return cache;
     }
     //MAIN DATA SETTERS
-    /** Sets the genetics; on the server the size follows the new {@code SIZE} gene ({@link #updateScale}). */
+    /**
+     * Sets the genetics; on the server the stats and the size follow the new genome
+     * ({@link GenomeEffects#apply}), and a client rebuilds its gene factors when the genome
+     * reaches it ({@link #onSyncedDataUpdated}).
+     */
     public void setDinoData(DinoData dinoData) {
         this.entityData.set(DINO_DATA, dinoData);
         if (!this.level().isClientSide()) {
-            this.updateScale();
+            GenomeEffects.apply(this);
         }
     }
 
@@ -957,7 +1024,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      *
      * @param hunger  the hunger bar
      * @param thirst  the thirst bar
-     * @param stamina the stamina bar; the first tick cuts it to the species' {@code energy}
+     * @param stamina the stamina bar, at most the stamina maximum that the genome gives
+     *                ({@link DinoNeedsUtils#getMaxStamina}); the first tick does not always cut it
      */
     public void setStartingNeeds(float hunger, float thirst, float stamina) {
         DinoNeedsUtils.setCurrentHunger(this, hunger);
@@ -1291,6 +1359,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         tickFlinchAnimation();
 
         if (level().isClientSide()) {
+            // A new gene table (a gene-data sync after /reload) rebuilds the client's gene factors
+            // before the gait reads the size; else one table read and a compare.
+            GenomeEffects.followGeneTable(this);
             this.animator.clientTick();
         } else {
             this.oneShots.serverTick();
@@ -1337,7 +1408,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    /** Mirrors the age-derived growth stage into the synched boolean flags; a new stage updates the size. */
+    /**
+     * Mirrors the age-derived growth stage into the synched boolean flags; a new stage rebuilds the
+     * stats and the size ({@link GenomeEffects#apply}).
+     */
     private void syncGrowthStageFlags() {
         int stage = this.getGrowthStage();
         if(this.isDinoBaby() && !this.entityData.get(BABY_DATA_ID)){
@@ -1361,7 +1435,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.entityData.set(ADULT_DATA_ID, false);
         }
         if (this.getGrowthStage() != stage) {
-            this.updateScale();
+            GenomeEffects.apply(this);
         }
     }
 
@@ -1371,7 +1445,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * ({@link NublarFeatures#breeding()}) is off.
      *
      * <p>TODO(BUG): the initiator check uses {@code getDinoGender() == 1.0F} while other code
-     * treats 2.0 as male and offspring can only roll gender 1.
+     * treats 2.0 as male.
      */
     private void tickBreedingCooldown() {
         if (!NublarFeatures.breeding()) {
@@ -1650,24 +1724,45 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public boolean isIdle(){return !this.isDrinking() && !this.isEating() && !this.isResting() && !this.isRoaring() && !this.isAttacking();}
 
     /**
-     * Gets the gender; if none has been set, returns female.
+     * Gets the gender, {@code "male"} or {@code "female"}, by {@link DinoData#gender()}: the rolled
+     * gender, else the old gene value 2.0 for male; with neither it is female.
      *
-     * <p>TODO(BUG): gender encoding is inconsistent across the codebase: here 2.0 = male, the
-     * breeding initiator checks {@code == 1.0F}, mother selection checks {@code == 1}, T-Rex
-     * male layers check {@code == 2D}, and offspring can only ever roll gender 1.
+     * <p>TODO(BUG): gender encoding is inconsistent across the codebase: the breeding initiator
+     * checks {@link #getDinoGender()} {@code == 1.0F} and mother selection checks {@code == 1}
+     * (the breeding lines are F2.5's).
      */
     public String getStringDinoGender() {
-        double geneGender = this.getDinoData().getGeneValue(GeneInit.GENDER.get());
-        if(geneGender == 2.0D){
-            return "male";
-        } else return "female";
+        return isMale() ? "male" : "female";
     }
-    /** Same rule as {@link #getStringDinoGender()}: gene value 2.0 is male, anything else female. */
+
+    /** Same rule as {@link #getStringDinoGender()}: true when {@link DinoData#gender()} is male. */
     public boolean isMale() {
-        return this.getDinoGender() == 2.0D;
+        return this.getDinoData().gender() == Gender.MALE;
     }
-    public double getDinoGender(){
-      return this.getDinoData().getGeneValue(GeneInit.GENDER.get());
+
+    /**
+     * Returns the odd behaviour that this animal's hatch rolled from a risky genome ({@code
+     * CloneRoll}); {@link RiskBehaviour#NONE} for an animal with none or one hatched before F1.5.
+     * F1.5 stores and names it; its effects land with F2.4 to F2.6.
+     */
+    public RiskBehaviour riskBehaviour() {
+        return this.getDinoData().variation().riskBehaviour();
+    }
+
+    /**
+     * The gender as the old gene number, for the breeding lines and the T-Rex male layers: 2.0 for
+     * a male ({@link DinoData#gender()}), 1.0 for a female that the hatch rolled, else the old gene
+     * value, so an animal saved before F1.5 gives the number it gave before.
+     */
+    public double getDinoGender() {
+        DinoData data = this.getDinoData();
+        if (data.gender() == Gender.MALE) {
+            return MALE_GENE_VALUE;
+        }
+        if (data.isGenderRolled()) {
+            return FEMALE_GENE_VALUE;
+        }
+        return data.getGeneValue(GeneInit.GENDER.get());
     }
     // TODO(BUG): nothing ever populates the PLAYER_REPUTATION memory, and the mutators below
     // return early when the player is *not* in the map - so reputation is permanently inert.
@@ -1720,11 +1815,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(mate instanceof Dinosaur) {
             if (dinosaur != null) {
                 // The baby gets its own copy: synced data must not be changed in place (P121).
-                DinoData babyData = mother.getDinoData().copy();
-                // TODO(BUG): nextInt(1, 2) can only ever return 1, so every offspring gets the
-                // same gender value.
-                babyData.setGeneValue(GeneInit.GENDER.get(), random.nextInt(1,2));
-                dinosaur.setDinoData(babyData);
+                // The mother's rolled values and gender are hers: the baby rolls its own, as at a
+                // hatch (decision 16), so it is male or female at even odds.
+                DinoData babyData = mother.getDinoData().toBredYoung();
+                dinosaur.setDinoData(
+                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), level.getRandom()));
                 // Its first server tick applies the species record and fills its need bars.
                 dinosaur.setBaby(true);
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
@@ -1989,17 +2084,38 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SKIN SETTER
     /**
-     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class). White for a layer with no basic
-     * colour; a layer past the stored colours uses its basic layer's colour.
+     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class): the
+     * {@link LayerColour#argb()} of the layer's colour by its name ({@link DinoData#colourOf}),
+     * which is {@code 0x00FFFFFF} for a layer with no colour, as before. White for a layer with
+     * no basic colour. Each layer has its own colour, so no layer borrows its basic layer's
+     * colour any more: no genome saved before F1.5 holds a colour.
+     *
+     * @param layer     the layer's draw index; the colour no longer depends on it
+     * @param dinoLayer the layer, or null for the base pass, whose colour is the one of
+     *                  {@code base}
      */
     public int layerColor(int layer, DinoLayer dinoLayer) {
         if (dinoLayer != null && dinoLayer.getBasicLayer() == -1) {
             return 0xFFFFFFFF;
         }
-        if (layer >= this.getDinoData().getLayerColors().stream().count()) {
-            return Mth.floor(this.getDinoData().getLayerColor(dinoLayer.getBasicLayer()));
+        String name = dinoLayer == null ? BASE_LAYER : dinoLayer.getLayerName();
+        return this.getDinoData().colourOf(name).argb();
+    }
+
+    /**
+     * Client: the vertex colours of the base pass at index 0 and of each of {@code layers} at its
+     * index plus 1 (F1.5 Task 8c, D587). Made again only when the colours, the sex, the species
+     * projection or the layer list changes, so the renderer may call it every frame.
+     *
+     * @param layers this animal's layers, {@link #getLayers()}
+     * @return the vertex colours
+     */
+    public LayerVertexColours layerVertexColours(List<DinoLayer> layers) {
+        if (this.recolourCache == null) {
+            this.recolourCache = new RecolourCache();
         }
-        return Mth.floor(this.getDinoData().getLayerColor(layer));
+        return this.recolourCache.colours(getDinoData(), SpeciesRegistry.projection(getType()),
+                layers);
     }
 
     public @Nullable SoundEvent getRoarSound(){
@@ -2010,6 +2126,52 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
     public @Nullable SoundEvent getAttackSound(){
         return null;
+    }
+
+    /**
+     * Cuts fire and lava damage ({@code DamageTypeTags.IS_FIRE}) by the heat resistance gene
+     * ({@link GenomeEffects#fireDamage}) before vanilla takes the hit. With no damage left the
+     * animal is not hurt at all, as vanilla's Fire Resistance does in this method. Runs per hit,
+     * never per tick.
+     */
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (!source.is(DamageTypeTags.IS_FIRE)) {
+            return super.hurtServer(level, source, damage);
+        }
+        float taken = GenomeEffects.fireDamage(
+                damage, this.geneFactors.factor(GeneInit.HEAT_RESISTANCE.get()));
+        return taken > 0 && super.hurtServer(level, source, taken);
+    }
+
+    /**
+     * Refuses Poison when the immunity gene leaves it no time
+     * ({@link GenomeEffects#poisonTimeScaleOf}, D581), as vanilla refuses it to an animal in
+     * {@code EntityTypeTags.IGNORES_POISON_AND_REGEN}.
+     */
+    @Override
+    public boolean canBeAffected(MobEffectInstance effect) {
+        if (effect.is(MobEffects.POISON) && GenomeEffects.poisonTimeScaleOf(this) <= 0) {
+            return false;
+        }
+        return super.canBeAffected(effect);
+    }
+
+    /**
+     * Gives a Poison effect its time times the immunity gene's share ({@link
+     * GenomeEffects#poisonTimeScaleOf}, D581) through vanilla's
+     * {@code MobEffectInstance.withScaledDuration}, which keeps an endless effect endless. Runs
+     * when an effect is added, never per tick.
+     */
+    @Override
+    public boolean addEffect(MobEffectInstance effect, @Nullable Entity source) {
+        if (effect.is(MobEffects.POISON)) {
+            double scale = GenomeEffects.poisonTimeScaleOf(this);
+            if (scale > 0 && scale != 1) {
+                return super.addEffect(effect.withScaledDuration((float) scale), source);
+            }
+        }
+        return super.addEffect(effect, source);
     }
 
     @Override

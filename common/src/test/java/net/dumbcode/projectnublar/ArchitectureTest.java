@@ -50,9 +50,15 @@ class ArchitectureTest {
         "net.fabricmc..",
     };
 
-    /** The classes that used reflection when the rule was added; nested classes included. */
+    /**
+     * The classes that used reflection when the rule was added, and IrisHook: the lead chose Iris's
+     * own pipeline hook with no dependency on Iris (F1.5 Task 8c), so it finds Iris's API by name.
+     * Nested classes included.
+     */
     private static final Set<String> REFLECTION_ALLOWED =
-            Set.of("net.dumbcode.projectnublar.gametest.MachineGameTests");
+            Set.of(
+                    "net.dumbcode.projectnublar.gametest.MachineGameTests",
+                    "net.dumbcode.projectnublar.client.renderer.IrisHook");
 
     private static final JavaClasses COMMON_CLASSES =
             new ClassFileImporter().importPath(commonClassesFolder());

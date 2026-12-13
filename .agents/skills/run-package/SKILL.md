@@ -74,7 +74,8 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Routine tasks, tagged medium (recipes, language lines, generated data, docs): `codex exec -m gpt-6.2-sol`, effort medium, in both lanes. Opus on medium builds one only as the fallback. Sonnet never writes a task: it researches and runs suites.
 - Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
 - Agent gate, both lanes: after every builder report and every `codex exec` or `codex exec resume` exit, run `python tools/agent-gate/hook.py check --dir <the builder's folder>`. It first runs the formatter (`spotlessApply`), because the Codex sandbox cannot, then compiles and runs the unit tests when Java changed. The formatted files go into the task's commit. A failure goes back to the builder like a review finding, and does not count as a review. A Claude builder also meets this gate when it reports.
-- The other vendor reviews every task: a task Opus built goes to `codex exec` (GPT-6.3 Astra), whose brief says read and report, edit nothing; a task Codex built (Astra or Sol) goes to a fresh Opus subagent. Every task review also checks for edits outside the task's file list.
+- The other vendor reviews every task tagged high or xhigh: a task Opus built goes to `codex exec` (GPT-6.3 Astra), whose brief says read and report, edit nothing; a task Codex built (Astra or Sol) goes to a fresh Opus subagent. Every task review also checks for edits outside the task's file list.
+- A routine task (tagged medium) gets no task review. The agent gate and the final reviews cover it. The orchestrator compares `git diff --name-only` with the task's file list and sends any file outside it back to the builder.
 - Fixes go back to the builder. For Codex: `codex exec resume <session id> "<findings>"`. The id is the `session id:` line at the top of that task's Codex log. Never use `--last` while two Codex tasks run: it resumes the newest session of any worktree.
 - Small tasks of the same shape (the same edit across several files) go to one builder in one dispatch and get one review, as Superpowers' `references/batching.md` says. A task that needs its own judgment, tests or review keeps its own dispatch.
 - Five fix rounds at most. Then record a ruling in the ledger and go on.
@@ -110,10 +111,10 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - Each run names the part of the picture that it judged. A picture passes only when both runs pass it. A split goes to the lead's list as "judges disagree".
   - The writer never judges its own tests.
 - Golden pictures: a picture of a GUI screen or of a still block scene that both judges passed becomes a template in the test's resources. From then on the test compares by code with `assertScreenshotEquals` (`TestScreenshotComparisonOptions`, one `withRegion` for each screen part), and a picture that matches its template goes to no judge. A scene with a moving animal or particles keeps the judges. A failed comparison goes to the judges with the template beside it.
-- Fix: failed tests and failed pictures go to the builder, as in "Build each task". Rerun the failed tests after each fix. Five rounds at most, then the line goes to the lead's list.
+- Fix: the orchestrator sorts each failed test and failed picture. A game fault goes to the builder, as in "Build each task". A test fault (wrong setup, wrong framing, a check that tests nothing) goes back to the writer. Rerun the failed tests after each fix. Game faults: five rounds at most. Test faults: two writer rounds at most per line after the first run. Then the line goes to the lead's list.
 - Hand to the lead: the in-game list holds only
   - what agents cannot judge: motion, sound, feel and balance, the NeoForge client. Never a multiplayer check or a two-player check, also when a task plan lists one (lead, 2026-12-01);
-  - judge splits, and lines still failing after five rounds.
+  - judge splits, lines still failing after five rounds, and lines whose test still fails after two writer rounds ("agent test not ready").
   - Each line names the agent result and the screenshot folder.
 - Limits: client GameTests run on Fabric only. The game window never shows on the lead's screen and never takes focus (hidden desktop, see Run), and the test never uses the lead's mouse, keyboard or screen. Never start the lead's own playtest client (`runClient`) without the lead's go, and never use computer use for a playtest.
 

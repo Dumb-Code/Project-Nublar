@@ -4,22 +4,27 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -39,10 +44,12 @@ import org.jetbrains.annotations.Nullable;
  * explicitly-set gene values, layer colors, and incubation progress.
  *
  * <p>Items carry it as the {@link DataComponentInit#DINO_DATA} component, saved through
- * {@link #CODEC}; every key name below is a frozen save contract. The layer colours and the
- * final-gene cache are not saved (as in 1.20.1), so they take no part in {@link #equals}; the
- * {@code version} read from a save takes no part either, so a stack saved before a version change
- * still stacks with the same data saved now (ruling P122).
+ * {@link #CODEC}; every key name below is a frozen save contract. F1.5 adds the layer colours, the
+ * gender choice, the look choices, the rolled variation and the source drive under keys of their
+ * own, each optional (it replaces ruling P128: the colours are saved and synced now). The
+ * final-gene cache is not saved, so it takes no part in {@link #equals}; the {@code version} read
+ * from a save takes no part either, so a stack saved before a version change still stacks with the
+ * same data saved now (ruling P122).
  */
 public class DinoData {
     private static final String BASE_PERCENTAGE_KEY = "basePercentage";
@@ -55,11 +62,26 @@ public class DinoData {
     private static final String BASE_DINO_KEY = "baseDino";
     private static final String INCUBATION_PROGRESS_KEY = "incubationProgress";
     private static final String INCUBATION_TIME_LEFT_KEY = "incubationTimeLeft";
+    private static final String LAYER_COLOURS_KEY = "layerColours";
+    private static final String GENDER_CHOICE_KEY = "genderChoice";
+    private static final String GENDER_SURE_KEY = "genderSure";
+    private static final String LOOK_KEY = "look";
+    private static final String VARIATION_KEY = "variation";
+    private static final String SOURCE_DRIVE_KEY = "sourceDrive";
 
-    /** Each gene contribution is weighted by the entity's DNA percentage times this factor. */
-    private static final int GENE_INHERITANCE_MULTIPLIER = 2;
-    private static final int LAYER_COUNT = 8;
-    private static final int DEFAULT_LAYER_COLOR = 0xFFFFFF;
+    /**
+     * The most layer colours a genome holds, each under its {@link VariantLayer} (D811). Today's
+     * art has at most 12 colour layer names over both sexes (Gallimimus); the largest species gets
+     * four variants (Parasaurolophus, D809): 48 keys, plus 12 keys of the own set, 60. 96 leaves
+     * room and keeps the saved list near 10 KiB, under the 32 KiB limit of a packet to the server.
+     */
+    public static final int MAX_LAYER_COLOURS = 96;
+
+    /** The old gender gene's value for a male; any other value was female (decision 10). */
+    private static final double OLD_MALE_GENE_VALUE = 2.0;
+
+    /** The gender gene, a lookup key into the overrides: genes are equal by name. */
+    private static final Genes.Gene GENDER_GENE = Genes.byName("gender");
 
     /** Sentinel meaning "not incubating"/"unknown" for the incubation fields below. */
     private static final int NOT_SET = -1;
@@ -127,7 +149,8 @@ public class DinoData {
      * The saved form, with the keys, the shape and the missing-key defaults of 1.20.1's toNBT and
      * fromNBT (rulings P127, P146), so items, dinosaurs and Sequencers saved on 1.20.1 load. The root
      * {@code version} key is new: it always writes {@link SaveVersion#CURRENT} and reads 0 when
-     * missing. The layer colours are not saved.
+     * missing. The F1.5 keys (the private {@code EditFields.MAP_CODEC}) sit beside the old ones; a
+     * default value is not written, and a missing key reads as its default.
      */
     public static final Codec<DinoData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf(SaveVersion.KEY, 0).forGetter(data -> SaveVersion.CURRENT),
@@ -136,9 +159,13 @@ public class DinoData {
             GENES_FIELD.forGetter(data -> data.advancedGenes),
             ENTITY_TYPE_ID.optionalFieldOf(BASE_DINO_KEY).forGetter(data -> Optional.of(savedEntityType(data.baseDino))),
             Codec.DOUBLE.optionalFieldOf(INCUBATION_PROGRESS_KEY, (double) NOT_SET).forGetter(data -> data.incubationProgress),
-            Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET).forGetter(data -> data.incubationTimeLeft)
-    ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino, incubationProgress, incubationTimeLeft) ->
-            new DinoData(version, basePercentage, entityPercentages, genes, baseDino.orElse(null), incubationProgress, incubationTimeLeft)));
+            Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET)
+                    .forGetter(data -> data.incubationTimeLeft),
+            EditFields.MAP_CODEC.forGetter(data -> data.editFields)
+    ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino,
+                       incubationProgress, incubationTimeLeft, editFields) ->
+            new DinoData(version, basePercentage, entityPercentages, genes, baseDino.orElse(null),
+                    incubationProgress, incubationTimeLeft, editFields)));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
     public static final StreamCodec<RegistryFriendlyByteBuf, DinoData> STREAM_CODEC =
@@ -152,16 +179,26 @@ public class DinoData {
     private Map<EntityInfo, Double> entityPercentages = new HashMap<>();
     private Map<Genes.Gene, Double> advancedGenes = new HashMap<>();
     private Map<Genes.Gene, Double> finalGenes = new HashMap<>();
-    private List<Integer> layerColors =
-            Arrays.asList(Collections.nCopies(LAYER_COUNT, DEFAULT_LAYER_COLOR).toArray(new Integer[0]));
+    /** Immutable; a change sets a new value ({@link #setEditFields}), so a copy may share it. */
+    private EditFields editFields = EditFields.NONE;
+    /**
+     * The renderer reads these each frame, so {@link #setEditFields} works them out once per change
+     * of {@link #editFields}: the colour of each layer of the model variant, by layer name, and the
+     * rolled gender or null. They follow from {@link #editFields} and take no part in equals.
+     */
+    private Map<String, LayerColour> modelColours = Map.of();
+    private @Nullable Gender rolledGender;
 
     public DinoData() {
     }
 
-    /** The decoded form; {@link #CODEC} and {@link #copy} build through it. The maps are copied. */
+    /**
+     * The decoded form; {@link #CODEC} and {@link #copy} build through it. The maps are copied; the
+     * F1.5 fields are immutable and shared.
+     */
     private DinoData(int version, double basePercentage, Map<EntityInfo, Double> entityPercentages,
                      Map<Genes.Gene, Double> advancedGenes, @Nullable EntityType<?> baseDino,
-                     double incubationProgress, int incubationTimeLeft) {
+                     double incubationProgress, int incubationTimeLeft, EditFields editFields) {
         this.version = version;
         this.basePercentage = basePercentage;
         this.entityPercentages = new HashMap<>(entityPercentages);
@@ -169,6 +206,7 @@ public class DinoData {
         this.baseDino = baseDino;
         this.incubationProgress = incubationProgress;
         this.incubationTimeLeft = incubationTimeLeft;
+        setEditFields(Objects.requireNonNull(editFields, "editFields"));
     }
 
     /**
@@ -209,12 +247,284 @@ public class DinoData {
         return version;
     }
 
-    public Integer getLayerColor(int layer) {
-        return layerColors.get(layer);
+    /**
+     * Returns the colour of each layer that the player coloured, under its variant and layer name
+     * (D811): two variants' layers with the same name keep their own colours. An immutable map of
+     * at most {@link #MAX_LAYER_COLOURS}; a layer with no entry is unset. The hatch's rolled
+     * colours are apart, in {@link CloneVariation#layerColours()}.
+     */
+    public Map<VariantLayer, LayerColour> layerColours() {
+        return editFields.layerColours();
     }
 
-    public List<Integer> getLayerColors() {
-        return layerColors;
+    /**
+     * Returns the colour of one layer of one variant.
+     *
+     * @param key the variant and layer
+     * @return its colour; {@link LayerColour#UNSET} when the player did not colour it
+     */
+    public LayerColour layerColour(VariantLayer key) {
+        return editFields.layerColours().getOrDefault(key, LayerColour.UNSET);
+    }
+
+    /**
+     * Returns the colour that today's renderer draws on a layer: the colour of that layer of the
+     * Phenotype's Variant pick, else of the animal's own set ({@link Phenotype#modelVariant()}).
+     * Until F2.2 draws mixed looks, an animal draws that variant's whole set. The player's colour
+     * lies over the hatch's rolled colour. The renderer calls it each frame: one lookup in a map
+     * made when the colours, the rolled values or the look change, no allocation.
+     *
+     * @param layer the layer name; {@code base} for the base pass
+     * @return its colour; {@link LayerColour#UNSET} when neither the player nor the hatch coloured
+     *     it
+     */
+    public LayerColour colourOf(String layer) {
+        return modelColours.getOrDefault(layer, LayerColour.UNSET);
+    }
+
+    /**
+     * Returns the colours that {@link #colourOf} reads, by layer name. Each change of the colours,
+     * the rolled values or the look sets a new map, also when the legacy Edit page changes this
+     * genome in place ({@link #setLayerColours}), so a cache may compare it by identity.
+     *
+     * @return the colours of the model variant's layers; immutable
+     */
+    public Map<String, LayerColour> modelColours() {
+        return modelColours;
+    }
+
+    /**
+     * Returns a copy of this genome with {@code colours} as its layer colours.
+     *
+     * @param colours the colour of each layer by its variant and name; copied, unset entries
+     *     left out
+     * @return the new genome; this one does not change
+     * @throws IllegalArgumentException if there are more than {@link #MAX_LAYER_COLOURS} colours
+     * @throws NullPointerException if {@code colours}, a key or a colour is null
+     */
+    public DinoData withLayerColours(Map<VariantLayer, LayerColour> colours) {
+        DinoData data = copy();
+        data.setLayerColours(colours);
+        return data;
+    }
+
+    /**
+     * Sets {@code colours} as this genome's layer colours, in place. The legacy Edit page uses it:
+     * it changes the client Sequencer's genome in place, and its preview reads that genome. Other
+     * code takes {@link #withLayerColours}.
+     *
+     * @param colours the colour of each layer by its variant and name; copied, unset entries
+     *     left out
+     * @throws IllegalArgumentException if there are more than {@link #MAX_LAYER_COLOURS} colours
+     * @throws NullPointerException if {@code colours}, a key or a colour is null
+     */
+    public void setLayerColours(Map<VariantLayer, LayerColour> colours) {
+        EditFields fields = editFields;
+        setEditFields(new EditFields(colours, fields.genderChoice(), fields.genderSure(),
+                fields.look(), fields.variation(), fields.sourceDrive()));
+    }
+
+    /** Sets the F1.5 fields and works out again what the renderer reads from them each frame. */
+    private void setEditFields(EditFields fields) {
+        editFields = fields;
+        modelColours = modelColoursOf(fields);
+        rolledGender = fields.variation().gender().orElse(null);
+    }
+
+    /**
+     * The colours of the model variant's layers, by layer name: what {@link #colourOf} reads. The
+     * player's colours lie over the hatch's rolled ones.
+     */
+    private static Map<String, LayerColour> modelColoursOf(EditFields fields) {
+        Map<VariantLayer, LayerColour> rolled = fields.variation().layerColours();
+        if (fields.layerColours().isEmpty() && rolled.isEmpty()) {
+            return Map.of();
+        }
+        String variant = fields.look().phenotype().modelVariant();
+        Map<String, LayerColour> colours = new HashMap<>();
+        putVariantColours(colours, rolled, variant);
+        putVariantColours(colours, fields.layerColours(), variant);
+        return Map.copyOf(colours);
+    }
+
+    /** Puts the colours of one variant's layers into {@code colours}, by layer name. */
+    private static void putVariantColours(Map<String, LayerColour> colours,
+                                          Map<VariantLayer, LayerColour> layers, String variant) {
+        for (Map.Entry<VariantLayer, LayerColour> entry : layers.entrySet()) {
+            if (entry.getKey().variant().equals(variant)) {
+                colours.put(entry.getKey().layer(), entry.getValue());
+            }
+        }
+    }
+
+    /** Returns the gender that the player picked; {@link GenderChoice#RANDOM} when none. */
+    public GenderChoice genderChoice() {
+        return editFields.genderChoice();
+    }
+
+    /**
+     * Returns true when the gender pick is sure. The server sets it from the drive (decision 10);
+     * an edit packet never sets it.
+     */
+    public boolean genderSure() {
+        return editFields.genderSure();
+    }
+
+    /**
+     * Returns a copy of this genome with a gender pick.
+     *
+     * @param choice the pick
+     * @param sure whether the pick is sure
+     * @return the new genome; this one does not change
+     */
+    public DinoData withGenderChoice(GenderChoice choice, boolean sure) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), choice, sure, fields.look(),
+                fields.variation(), fields.sourceDrive()));
+    }
+
+    /** Returns the looks that the player picked; {@link LookChoices#NONE} when none. */
+    public LookChoices lookChoices() {
+        return editFields.look();
+    }
+
+    /**
+     * Returns a copy of this genome with {@code look} as its look choices.
+     *
+     * @param look the look choices
+     * @return the new genome; this one does not change
+     */
+    public DinoData withLookChoices(LookChoices look) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), look, fields.variation(), fields.sourceDrive()));
+    }
+
+    /** Returns what the hatch rolled; {@link CloneVariation#EMPTY} before the hatch. */
+    public CloneVariation variation() {
+        return editFields.variation();
+    }
+
+    /**
+     * Returns a copy of this genome with {@code variation} as what its hatch rolled.
+     *
+     * @param variation the rolled values
+     * @return the new genome; this one does not change
+     */
+    public DinoData withVariation(CloneVariation variation) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), fields.look(), variation, fields.sourceDrive()));
+    }
+
+    /**
+     * Returns the id of the drive that the server checked the genome's last edit against; empty for
+     * a genome that no checked edit touched.
+     */
+    public Optional<UUID> sourceDrive() {
+        return editFields.sourceDrive();
+    }
+
+    /**
+     * Returns a copy of this genome that names {@code drive} as its source drive.
+     *
+     * @param drive the drive's id
+     * @return the new genome; this one does not change
+     */
+    public DinoData withSourceDrive(UUID drive) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), fields.look(), fields.variation(), Optional.of(drive)));
+    }
+
+    /**
+     * Returns the genome that a bred young of this animal hatches from: a copy with no rolled
+     * values, the gender choice Random (not sure) and no old gender gene. The young's own hatch
+     * roll ({@link CloneRoll}) then gives it a gender at even odds, as for an unedited egg,
+     * whatever gender this genome picked, held or rolled.
+     *
+     * @return the new genome; this one does not change
+     */
+    public DinoData toBredYoung() {
+        EditFields fields = editFields;
+        DinoData young = withEditFields(new EditFields(fields.layerColours(), GenderChoice.RANDOM,
+                false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive()));
+        // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
+        young.advancedGenes.remove(GENDER_GENE);
+        return young;
+    }
+
+    /** A copy of this genome with {@code fields} as its F1.5 fields. */
+    private DinoData withEditFields(EditFields fields) {
+        DinoData data = copy();
+        data.setEditFields(fields);
+        return data;
+    }
+
+    /**
+     * Returns the sum of the donor shares in percent. A genome of the legacy Edit page holds the
+     * base species in its donor map (decision 8); that entry is not a donor and is left out.
+     */
+    public double donorSharePercent() {
+        double share = 0;
+        for (Map.Entry<EntityInfo, Double> entry : entityPercentages.entrySet()) {
+            if (entry.getKey().type() != baseDino) {
+                share += entry.getValue();
+            }
+        }
+        return share;
+    }
+
+    /**
+     * Returns the edit slots that the genome uses (D576): one for each number gene with an edit
+     * that is not 0; one for the colour gene when the player coloured any layer (all layers
+     * together; the hatch's rolled colours use none); one for a sure Male or Female pick (a pick
+     * that is not sure, and Random, use none); one for the horn set; one for the horn colour; one
+     * for each special gene. The Phenotype gene and a named variant use none (D811, D800).
+     */
+    public int editCount() {
+        int edits = 0;
+        for (Map.Entry<Genes.Gene, Double> override : advancedGenes.entrySet()) {
+            Genes.Gene gene = override.getKey();
+            if (gene != null && gene.kind() == GeneKind.NUMBER && override.getValue() != 0D) {
+                edits++;
+            }
+        }
+        // The map holds no unset colour, so any entry is a coloured layer.
+        if (!editFields.layerColours().isEmpty()) {
+            edits++;
+        }
+        if (editFields.genderSure() && editFields.genderChoice() != GenderChoice.RANDOM) {
+            edits++;
+        }
+        LookChoices look = editFields.look();
+        if (look.hornSet().isPresent()) {
+            edits++;
+        }
+        if (look.hornColour().isPresent()) {
+            edits++;
+        }
+        return edits + look.specialGenes().size();
+    }
+
+    /**
+     * Returns the animal's gender: the rolled gender, else male for the old gender gene value 2.0,
+     * else female (decision 10). The renderer calls it each frame: it reads no gene table and no
+     * {@code Optional}.
+     */
+    public Gender gender() {
+        if (rolledGender != null) {
+            return rolledGender;
+        }
+        Double oldGene = advancedGenes.get(GENDER_GENE);
+        return oldGene != null && oldGene.doubleValue() == OLD_MALE_GENE_VALUE
+                ? Gender.MALE
+                : Gender.FEMALE;
+    }
+
+    /** Returns true when the hatch rolled the gender, as {@link #variation()} holds it. */
+    public boolean isGenderRolled() {
+        return rolledGender != null;
     }
 
     /**
@@ -250,6 +560,17 @@ public class DinoData {
         advancedGenes.put(gene, value);
     }
 
+    /**
+     * Removes the value of a gene, so the genome holds no entry for it. The Edit tab's form
+     * ({@code EditModel.toNewForm}) drops with it the entries of the legacy Edit page that are no
+     * edit: a 0, and a value of the colour or the gender gene.
+     *
+     * @param gene the gene
+     */
+    public void removeGeneValue(Genes.Gene gene) {
+        advancedGenes.remove(gene);
+    }
+
     public void addGeneValue(Genes.Gene gene, double value) {
         if (!advancedGenes.containsKey(gene)) {
             advancedGenes.put(gene, value);
@@ -275,7 +596,13 @@ public class DinoData {
         return entityPercentages.getOrDefault(type, 0D);
     }
 
-    /** Appends incubation status and final gene tooltips to the item tooltip. */
+    /**
+     * Appends the incubation status, then one line for each number gene whose percent is not 0, in
+     * gene order: its {@link GeneValues} percent, the number that the Edit tab's effect panel
+     * shows, with the trade-off costs in it (a speed edit lowers the health line). A genome that
+     * {@link GeneValues#of} refuses (a broken save) shows no gene line, as its animal gets no gene
+     * effect ({@link GeneFactors}).
+     */
     public void createToolTip(Consumer<Component> tooltip) {
         if (incubationProgress != NOT_SET) {
             int incubationPercentage = (int) NublarMath.round(incubationProgress * 100, 0);
@@ -285,10 +612,21 @@ public class DinoData {
             tooltip.accept(Component.literal(
                     StringUtil.formatTickDuration(incubationTimeLeft, SharedConstants.TICKS_PER_SECOND)));
         }
-        if (finalGenes.isEmpty()) {
-            finalizeGenes();
+        GeneValues values;
+        try {
+            values = GeneValues.of(this, GeneTable.current(), DonorEffects.noDonorJump(baseDino),
+                    editGates(), riskCoefficients());
+        } catch (IllegalArgumentException _) {
+            // A donor share below 0 or not a number: no value to show. GeneFactors logs it once
+            // for an animal; a tooltip is drawn every frame, so it does not log.
+            return;
         }
-        finalGenes.forEach((gene, value) -> tooltip.accept(gene.getTooltip(value)));
+        for (Genes.Gene gene : GeneInit.getList()) {
+            double percent = values.percent(gene);
+            if (percent != 0) {
+                tooltip.accept(gene.getTooltip(percent));
+            }
+        }
     }
 
     public void finalizeGenes() {
@@ -305,51 +643,77 @@ public class DinoData {
         this.baseDino = baseDino;
     }
 
-    /** Explicit gene value if set, otherwise the DNA-weighted sum over the source entities. */
+    /**
+     * Returns the gene's percent delta: what the donors give ({@link DonorEffects#percent}), plus
+     * the edit when the gene has one (decision 9). A donor's jump counts as 0 for a base species in
+     * {@link DonorEffects#NO_DONOR_JUMP}.
+     *
+     * @param gene the gene
+     * @return the percent delta; 0 for a genome with no donor value and no edit of the gene
+     */
     public double getGeneValue(Genes.Gene gene) {
-        if (advancedGenes.containsKey(gene)) {
-            return advancedGenes.get(gene);
-        }
-        return computeInheritedGeneValue(gene);
+        // get, not getOrDefault(gene, 0D): a size reader calls this every frame, and 0D boxes.
+        Double edit = advancedGenes.get(gene);
+        return computeInheritedGeneValue(gene) + (edit == null ? 0 : edit);
     }
 
     /**
-     * Like {@link #getGeneValue}, but reads through the {@code finalGenes} cache. Note the
-     * computed (non-advanced) value is intentionally not cached here, matching the original code.
+     * Returns the same value as {@link #getGeneValue} (donor value plus edit), through the
+     * {@code finalGenes} cache that {@link #finalizeGenes} fills.
+     *
+     * @param gene the gene
+     * @return the percent delta
      */
     public double getFinalGeneValue(Genes.Gene gene) {
-        if (finalGenes.containsKey(gene)) {
-            return finalGenes.get(gene);
-        }
-        if (advancedGenes.containsKey(gene)) {
-            finalGenes.put(gene, advancedGenes.get(gene));
-            return finalGenes.get(gene);
-        }
-        return computeInheritedGeneValue(gene);
+        Double cached = finalGenes.get(gene);
+        return cached != null ? cached : getGeneValue(gene);
     }
 
-    /** Sums each source entity's gene contribution weighted by its DNA percentage doubled. */
+    /** Sums what each donor gives the gene; the base dinosaur in the map has no gene data. */
     private double computeInheritedGeneValue(Genes.Gene gene) {
         // One table for the whole sum: a reload can publish another one at any time.
         GeneTable table = GeneTable.current();
+        int maxShare = donorMaxShare();
+        boolean noDonorJump = DonorEffects.noDonorJump(baseDino);
         double value = 0;
         for (Map.Entry<EntityInfo, Double> entry : entityPercentages.entrySet()) {
-            GeneData data = table.of(entry.getKey().type);
-            Double geneValue = data == null ? null : data.genes().get(gene);
-            if (geneValue != null) {
-                value += geneValue * (entry.getValue() * GENE_INHERITANCE_MULTIPLIER);
-            }
+            GeneData donor = table.of(entry.getKey().type);
+            value += DonorEffects.percent(gene, donor, entry.getValue(), maxShare, noDonorJump);
         }
         return value;
     }
 
     /**
-     * A copy of every saved field and the version (ruling P130). The layer colours and the
-     * final-gene cache are not saved, so the copy has their defaults, as a 1.20.1 save and load did.
+     * The server file's {@code editing.donor_max_share}, or its default while no server file is
+     * loaded (a unit test, or a client before it joins), as the Processor getters do.
+     */
+    private static int donorMaxShare() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().donorMaxShare()
+                : EditGates.DEFAULTS.donorMaxShare();
+    }
+
+    /** The server file's edit gates, or their defaults while no server file is loaded. */
+    private static EditGates editGates() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().gates()
+                : EditGates.DEFAULTS;
+    }
+
+    /** The server file's risk numbers, or their defaults while no server file is loaded. */
+    private static RiskCoefficients riskCoefficients() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().risk()
+                : RiskCoefficients.DEFAULTS;
+    }
+
+    /**
+     * A copy of every saved field and the version (ruling P130), the F1.5 fields too. The
+     * final-gene cache is not saved, so the copy has its default, as a 1.20.1 save and load did.
      */
     public DinoData copy() {
         return new DinoData(version, basePercentage, entityPercentages, advancedGenes, baseDino,
-                incubationProgress, incubationTimeLeft);
+                incubationProgress, incubationTimeLeft, editFields);
     }
 
     public String getNameSpace() {
@@ -408,7 +772,10 @@ public class DinoData {
         incubationTimeLeft = ticks;
     }
 
-    /** Equal when every saved field is equal; the version, the layer colours and the gene cache are ignored. */
+    /**
+     * Equal when every saved field is equal, the F1.5 fields too; the version and the gene cache
+     * are ignored.
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -422,12 +789,14 @@ public class DinoData {
                 && incubationTimeLeft == other.incubationTimeLeft
                 && baseDino == other.baseDino
                 && entityPercentages.equals(other.entityPercentages)
-                && advancedGenes.equals(other.advancedGenes);
+                && advancedGenes.equals(other.advancedGenes)
+                && editFields.equals(other.editFields);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(basePercentage, incubationProgress, incubationTimeLeft, baseDino, entityPercentages, advancedGenes);
+        return Objects.hash(basePercentage, incubationProgress, incubationTimeLeft, baseDino,
+                entityPercentages, advancedGenes, editFields);
     }
 
     public record EntityInfo(EntityType<?> type, @Nullable String variant) {
@@ -438,5 +807,58 @@ public class DinoData {
                 ).apply(instance, EntityInfo::new)
         );
 
+    }
+
+    /**
+     * The fields that F1.5 adds: what the Edit tab picks, the drive that the server's check names
+     * and what the hatch rolls. Immutable.
+     *
+     * @param layerColours the colour of each coloured layer by its variant and name, at most
+     *     {@link #MAX_LAYER_COLOURS}; never an unset colour
+     * @param genderChoice the gender pick
+     * @param genderSure whether the pick is sure
+     * @param look the look choices
+     * @param variation what the hatch rolled
+     * @param sourceDrive the drive of the last checked edit
+     */
+    private record EditFields(Map<VariantLayer, LayerColour> layerColours,
+                              GenderChoice genderChoice, boolean genderSure, LookChoices look,
+                              CloneVariation variation, Optional<UUID> sourceDrive) {
+        /** Nothing picked, rolled or named: the value of a genome saved before F1.5. */
+        static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false,
+                LookChoices.NONE, CloneVariation.EMPTY, Optional.empty());
+
+        /**
+         * The F1.5 keys, each optional. Too many layer colours, a key twice or a percent outside 0
+         * to 100 fails the decode; an unknown gender choice reads as Random.
+         */
+        static final MapCodec<EditFields> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        LayerColours.CODEC.optionalFieldOf(LAYER_COLOURS_KEY, Map.of())
+                                .forGetter(EditFields::layerColours),
+                        GenderChoice.CODEC
+                                .lenientOptionalFieldOf(GENDER_CHOICE_KEY, GenderChoice.RANDOM)
+                                .forGetter(EditFields::genderChoice),
+                        Codec.BOOL.optionalFieldOf(GENDER_SURE_KEY, false)
+                                .forGetter(EditFields::genderSure),
+                        LookChoices.CODEC.optionalFieldOf(LOOK_KEY, LookChoices.NONE)
+                                .forGetter(EditFields::look),
+                        CloneVariation.CODEC.optionalFieldOf(VARIATION_KEY, CloneVariation.EMPTY)
+                                .forGetter(EditFields::variation),
+                        UUIDUtil.CODEC.optionalFieldOf(SOURCE_DRIVE_KEY)
+                                .forGetter(EditFields::sourceDrive)
+                ).apply(instance, EditFields::new));
+
+        /**
+         * Checks the components and copies the colours, leaving out unset ones: an unset colour is
+         * the same as no entry.
+         */
+        EditFields {
+            layerColours = LayerColours.checked(layerColours);
+            Objects.requireNonNull(genderChoice, "genderChoice");
+            Objects.requireNonNull(look, "look");
+            Objects.requireNonNull(variation, "variation");
+            Objects.requireNonNull(sourceDrive, "sourceDrive");
+        }
     }
 }

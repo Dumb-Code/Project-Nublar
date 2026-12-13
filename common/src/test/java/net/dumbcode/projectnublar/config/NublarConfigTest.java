@@ -740,6 +740,32 @@ class NublarConfigTest {
         }
     }
 
+    @Test
+    void theEditingValuesReachTheirSnapshots() {
+        CommentedConfig server = defaults(NublarConfig.SERVER_SPEC);
+        server.set("editing.edit_threshold", 60);
+        server.set("editing.donor_slot_thresholds", List.of(40, 60, 90));
+        server.set("editing.variation_percent", 3.0);
+        server.set("editing.risk.tradeoff.per_edit", 7.0);
+        server.set("editing.risk_behaviour.loner_group_max", 2);
+        server.set("editing.jump.max_height", 3.5);
+        server.set("editing.immunity_immune_at", 80);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(server));
+        try {
+            EditingConfig editing = NublarConfig.editing();
+            assertEquals(60, editing.gates().editThreshold());
+            assertEquals(List.of(40, 60, 90), editing.gates().donorSlotThresholds());
+            assertEquals(3.0, editing.gates().variationPercent(), TOLERANCE);
+            assertEquals(50, editing.gates().cloneThreshold());
+            assertEquals(7.0, editing.risk().tradeOffPerEdit(), TOLERANCE);
+            assertEquals(2, editing.risk().lonerGroupMax());
+            assertEquals(3.5, editing.jumpMaxHeight(), TOLERANCE);
+            assertEquals(80, editing.immunityImmuneAt());
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
     /** Runs the load-time correction on a common file whose {@code path} is {@code value}. */
     private static Object correctedCommon(String path, Object value) {
         CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);

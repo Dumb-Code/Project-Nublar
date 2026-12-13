@@ -268,7 +268,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
-| Beta hardening | Performance, cleanup, balance, release | BH.1 (cleanup and performance), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
+| Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 (cleanup and performance), BH.3 (other-mod compatibility), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
 | Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01, R02, R03, R04 | Each R package passes its acceptance |
 
 - M1 gate: each machine also matches the video.
@@ -726,6 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
+- F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
 - F1.8: Incubator.
 - F1.10: only the shared code that every machine needs first.
@@ -738,9 +739,11 @@ flowchart LR
   M0 --> F11["F1.1"] --> G1
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
+  F111 --> F111b["F1.11b"]
+  G2 --> F111b
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs beside F1.6 in lane 2, and F1.9 follows it.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -1718,7 +1721,8 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Donor slots open at 50, 75 and 100, maximum 3. These override the video's 3, 5 and 9 rows.
 - [ ] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
 - [ ] Attack and defense edits need 90 %.
-- [ ] Clone-count limit: each 3 clones hatched add one edit slot.
+- [ ] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
+  - Edit slots are used by: each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the horn set; the horn colour; each special gene (as well as its special slot). Random gender and the skin variant use none.
   - The hard drive stores the count, so a shared drive shares its unlocks.
   - A new drive starts with 2 edit slots.
   - The count rises the next time the drive is in a Sequencer.
@@ -1736,7 +1740,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: genes and their effects
 
-- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat and sheep), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`, which acts on Poison. No vision gene: night sight is part of `nocturnal` (D262).
+- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
 - [ ] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size, agility (turn rate: the F2.0 effect, read by F2.1 steering, D757)
   - needs: stomach, eat rate, thirst, energy
@@ -1750,7 +1754,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - It runs at spawn, on a genome change, on a data pack reload and on a growth step.
   - It has a "data not loaded" guard and a version stamp.
   - The growth-step call and the size scaling of the growth end point land with F2.1.
-- [ ] The `jump` gene raises jump height. A strong edit can clear the 3-block low-security post.
+- [ ] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
   - The cap stays below the 8-block high-security post.
 - [ ] The `heat_resistance` gene cuts fire and lava damage by its percent.
 
@@ -1758,7 +1762,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 - [ ] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
   - The values: incubation failure chance, a stat trade-off list, an abnormal-behaviour chance.
-  - s = donor share ÷ 50 %. The donor share is the total share of all donors (proposal, lead decides).
+  - s = donor share ÷ 50 %. The donor share is the total share of all donors. Each donor has at most 50 %. The numbers are config values, tuned in playtest.
   - incubation failure = 25 % × s² + 2 % per edit
   - abnormal behaviour = 10 % × s² + 1 % per edit
   - trade-off strength = min(100 %, 20 % + 60 % × s² + 5 % per edit). It is the share of a stat gain that its paired stat loses.
@@ -1782,7 +1786,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Albino or melanistic at `editing.morph_chance` (0.05).
 - [ ] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
   - A palette has hue, saturation and lightness ranges and a weight (default 10).
-  - Each species lists about 6 palettes per colour layer, as a species key ("planned: F1.5").
+  - Each species lists about 6 palettes per colour layer, as a species key. An agent drafts them from the skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship.
   - A palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less, or an empty list, fails the species file (D436). Saved colours never change (BD-35, row G2b).
   - A morph replaces the roll.
 - [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
@@ -1803,14 +1807,14 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - [ ] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
   - Unsigned values count as plus.
   - Fix 15 values, add 16 missing effects, fill 4 empty entries. Delete the allay entry.
-  - Villager DNA randomises every gene per use.
+  - Villager DNA rolls every number gene at hatch: −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random".
   - Add frog, camel, sniffer, armadillo, nautilus and villager.
 - [ ] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
   - Add the eight wolf variant palettes.
 - [ ] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
-  - Cosmetic extras stay: a greener skin from turtle DNA, a higher albino chance from rabbit DNA.
+  - Cosmetic extras stay: a greener skin from turtle DNA (F2.7); rabbit DNA adds 0.05 × min(1, share ÷ 50 %) to the albino chance.
   - Stat numbers come only from the new table.
-- [ ] Horse and frog jump effects skip Tyrannosaurus, Triceratops and Brachiosaurus.
+- [ ] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
 - [ ] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
   - Fix the turtle, rabbit, spider, cat and chicken entries, which store multipliers.
 - [ ] Donor effect = table value × min(1, share ÷ 0.5).
@@ -1846,15 +1850,14 @@ Matches video 4:50-7:00, with the section 11.6 changes.
   - While it is open, the preview moves left to stay in view. At other times the preview uses its space.
 - [ ] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
   - The bar shows each donor's part of the effect, in that donor's colours.
-  - A large edit names the paddock effect, for example "Size +40 %: needs the high fence".
-- [ ] Each donor colour bar has two swatches. A click puts that colour on the primary or the secondary layer.
+- [ ] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
   - By default the first colour is primary and the second secondary. The swatch swap stays.
 
 ##### Advanced view
 
 Matches video 6:35-10:25, with the section 11.6 changes.
 
-- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red. Hover shows the gene name, and "locked" on a locked gene.
+- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
   - A locked bar is dim, in the colour of its gene group. A colour strip at the left marks each group.
 - [ ] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
 - [ ] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
@@ -1867,8 +1870,10 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - Gender is a button that cycles Male, Female, Random, with a "Reset Gene" button.
 - [ ] Colour: a colour wheel with a brightness strip and a tinted backdrop.
   - Per layer: saturation, opacity and tint strength.
-  - Primary and secondary mode is the default colour mode.
-  - Fixed layers (claws, teeth, nostrils, eyes, mouth) are not listed.
+  - While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
+  - The window holds a large colour wheel (about 82 GUI px) with a brightness strip, a list of every editable colour layer (it scrolls when needed), saturation, opacity and tint strength for the selected layer, the presets with "Save preset", and Natural, Random, Reset and Apply.
+  - Fixed layers (claws, teeth, nostrils, eyes, eyelids, mouth) are not listed.
+- [ ] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
   - Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
   - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
 - [ ] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
@@ -1878,7 +1883,6 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
   - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
   - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
-- [ ] The Triceratops horn set and horn colour lists unlock at a DNA share: value open, lead decides.
 - [ ] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
   - The Phenotype gene is a choice gene in the gene grid. It takes the place of the skin variant list. A click on its bar puts its list in the left column, in place of the grid ("‹" goes back). With the list open, the preview uses the whole right side.
   - Rows, top to bottom: "Variant ‹Nublar›" (the model the animal draws), "Layers", "Detail colour".
@@ -1918,9 +1922,9 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - Button presses use the vanilla menu button route, checked on the server.
   - Natural and random rolls use the server random. Reset returns the species default.
   - Only Apply changes the genome, through the checked edit packet.
+- [ ] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
+  - No cap: the preset list scrolls. A click loads a preset as a try, and Apply keeps it.
   - Apply never refuses a colour for closeness. A pick closer than the minimum is nudged, and the new view shows the saved colour. Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead. "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
-- [ ] A player copies colours between items of the same species.
-  - A copy between species, or from an item with no colours, fails with a reason.
 - [ ] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
 - [ ] Build the colour-wheel texture once and share it.
 
@@ -1945,8 +1949,10 @@ None. The Edit tab adds no item.
 | `editing.donor_slot_thresholds` | 50, 75, 100 |
 | `editing.attack_defense_threshold` | 90 |
 | `editing.clones_per_edit_slot` | 3 |
-| `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
+| `editing.variation_percent` | 8 (±8 %, D725, tuned in playtest) |
 | `editing.morph_chance` | 0.05 |
+| `editing.rabbit_albino_chance` | 0.05 × min(1, rabbit share ÷ 50 %) added to the albino chance (D579, tuned in playtest) |
+| `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
 | `colors.family_chance` | 0.5 |
 | `colors.family_hue_span` | 30 (degrees each side) |
 | `colors.lightness_step` | 4 (HSL lightness points) |
@@ -1972,7 +1978,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Donor slot count per percent. The gender rule. Risk rises and never falls.
 - `DinoData` NBT round trip with colours and base species.
 - A second rebuild with an unchanged stamp changes nothing.
-- A drive with 3 hatched clones has one more edit slot than a drive with 2. A second player who uses the same drive gets the same edit slots.
+- A drive with 3 hatched clones of a species has one more edit slot for that species than a drive with 2. A second player who uses the same drive gets the same edit slots.
 - A 40 % bee donor with no edits gives 16 % failure, 6 % abnormal behaviour and 58 % trade-off.
 - At 80 % DNA a number gene slider stops at ±17 %.
 - A turtle donor raises health. A neutral donor adds 0. A donor at 25 % gives half its value.
@@ -2007,8 +2013,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Every control round-trips to the server and back after the screen opens again.
 - A reviewer edits speed, gender and a layer colour. The hatched animal shows all three (colour lands with F2.2).
 - Opening the Edit tab again allocates no new colour-wheel texture.
-- A size edit that needs the high fence names it in the effect text.
-- An unapplied colour roll leaves the genome unchanged after the screen closes. A colour copy between species fails with its reason.
+- An unapplied colour roll leaves the genome unchanged after the screen closes.
 - The preview shows the whole adult Brachiosaurus and the whole adult Tyrannosaurus inside its frame. Below 30 % DNA it shows the animal obscured.
 
 #### Today in the code
@@ -2663,6 +2668,8 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 **In game:** each species has its own egg model, with a natural and a printed texture. The player places an incubated egg on the ground, it shakes and cracks in 3 stages, and 60 s later a baby steps out.
 
+**From F1.5 (D585):** F1.5 adds one call of the hatch roll and one call of the drive's hatch ledger in today's hatch point (`IncubatedEggItem.useOn`). F1.9 keeps both calls when it rebuilds the hatch, and writes each hatch and each failed egg to the drive's ledger. A failed egg counts the same as a hatch (D304).
+
 #### At a glance
 
 - **Own egg.** Each species has its egg model from the asset repo, with a natural texture and a printed texture.
@@ -3123,7 +3130,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - Exploding generators, a battery block, a power meter block.
 - Comparator output.
 - A generator thunderstorm failure (Candidates). A generator trips only on overload (D242).
-- The Large Generator and pylons (F3.2).
+- The Large Generator (F1.11b, D830) and pylons (F3.2).
 - Machine draw values (each machine package sets its own draw inside the budget of this package).
 
 #### Basic Generator
@@ -3255,6 +3262,95 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 - A placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1.
 
 **Changed since last review:** The player can dye the Basic Generator, and F1.7 builds the dye (D539). Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers before the generator's own buffer. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time. The conduit has an agent-made placeholder look.
+
+### F1.11b: Large Generator
+
+F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power network (D830). Pylons and fence power stay in F3.2.
+
+- **Size:** M
+- **Depends on:** F1.10, F1.11 (both done)
+- **Runs beside:** F1.6, in lane 2: it starts when F1.6 starts, after F1.4c, and F1.9 follows it in lane 2 (D830). It needs no lab package, so no package waits for it. The M1 exit gate does.
+- **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
+
+**In game:** a Large Generator burns fuel 2 times longer and gives 4 times the power of a Basic Generator. A pump handle switches it, its rear door shows the stored energy, the output and the fuel, and on overload it runs on its buffer and then trips.
+
+#### At a glance
+
+- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the network status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
+- **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
+- **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
+
+#### Steps
+
+- [ ] Fuel and output.
+  - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
+  - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
+  - Buffer 80,000 FE (5 s).
+  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
+- [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the network status. Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
+- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
+  - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
+  - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
+- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
+  - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
+  - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
+  - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
+  - Drawers `sector_1` to `sector_7`: lit = ceil(7 × load ÷ supply), from the top. None is lit at idle.
+  - States: no power, power on, idle, working, overload, tripped and power off. The clips of the model show the same poses, and the Large Generator part of F3.2 in the Feature specs describes them.
+  - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
+  - The shake moves `body` and the side doors. It is stronger with the load.
+  - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
+- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
+  - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
+  - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
+  - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
+  - A click during the power-on motion does nothing.
+  - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
+- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
+  - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
+  - A dye in the hand never opens the GUI screen and never moves the pump.
+  - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
+  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses its own `UNLIT_SHADE` (F1.4b).
+  - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
+  - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
+- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
+  - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
+  - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
+  - Technical choice: on a network with a Large Generator, the trip of every generator waits until the buffers of all its Large Generators are empty.
+  - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
+- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
+- [ ] Sounds: running loop and out of fuel.
+- [ ] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `power.large_fuel_multiplier` | 2 |
+| `power.large_output_multiplier` | 4 |
+| `power.large_buffer_fe` | 80,000 (5 s of output) |
+
+#### Produces and art
+
+- **Produces:** `GeneratorBlockEntity` (large).
+- **Art:** see Art list → Power (the Large Generator rows). Not done until those rows are Done (no Placeholder, no To check). The item sprite and the screen art have no maker yet: the task plan says how each is made, under the art rules (no significant new art unasked).
+
+#### Acceptance (both loaders)
+
+- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the network status.
+- The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
+- The drawers follow the load: none at idle, 4 at half load, 7 at full load.
+- GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
+- GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
+- A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
+- GameTest, with the F1.11 test consumers: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
+- GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
+- Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
+- A conduit that touches the port block of the Large Generator meets the middle of the port.
+- No generator gives a comparator signal.
+- Each generator state plays its own sound event.
+- The recipe row crafts in survival.
 
 ### F1.12: Lab recipes and advancements
 
@@ -4291,6 +4387,7 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
   - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, then the 255 ÷ 195 lift. The bake and the F1.5 colour checks both call it, so "not the same shade" is measured on what the player sees (D796, BD-31).
   - A layer with no saved colour draws its painted colour, untinted (BD-35, row G7a).
 - Gender textures for all six species.
+- Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). F1.5's edit check (Task 10) then also checks detail-layer names in a Phenotype's fixed layers and allows named variants (D800); until then it refuses named variants and checks colour layers against `look.palettes` only.
 - Skin variants: a data list per species in `SpeciesData.variants` (id, biome group, texture set, optional `overrides`).
   - Overrides (D795) set size and movement only: `base_height_blocks`, `height_range_min`, `height_range_max`, `stats.speed`, the walk, run, walk-to-run switch and turn rate values, and the weight-class values `acceleration_ticks`, `wade_share` and `waterline`. Each is checked with the species key's type and range. A broken override leaves that variant at the species values with one error. The file still loads.
   - The animal's profile is its skin set's. Size, hitbox, hit parts, mass, step height, jump and movement read it. The client gets each variant's height and speeds in the join projection (BD-30).
@@ -4502,7 +4599,7 @@ F2.3 gives each species its own clips, sounds and visual effects, with no borrow
 
 - **Size:** XL
 - **Depends on:** F2.1 part B, F2.2
-- **Touches:** `MOD/animations/entity/*`, `MOD/geo/entity/*` (joint fixes only), `MOD/sounds/entity/**`, `MOD/sounds.json`, `J/registry/SoundInit`, `ThreatDisplay`, `DinoAnimator`, `DinosaurRenderer`, `IdleSway`, new bone updaters, the clip and event tables of F2.1, new particle types and client effect classes, overlay layers.
+- **Touches:** `MOD/animations/entity/*`, `MOD/geo/entity/*` (control bones only), `MOD/sounds/entity/**`, `MOD/sounds.json`, `J/registry/SoundInit`, `ThreatDisplay`, `DinoAnimator`, `DinosaurRenderer`, `IdleSway`, new bone updaters, the clip and event tables of F2.1, new particle types and client effect classes, overlay layers.
 
 **In game:** each species moves, eats, drinks, calls, sleeps, fights and dies with its own clips and its own sounds. No species borrows another's roar or clip. Heads turn toward what the animal watches, tails swing behind turns, and no gap opens at a joint.
 
@@ -4511,7 +4608,7 @@ Research designs cited as BD-<n> are in `reports/Book of Dragons and FAUNA Engin
 #### At a glance
 
 - **Own clips and sounds.** Every species has its full clip list and its own sound events.
-- **Clean joints.** No clip opens a hole or seam that the model's rest pose does not have. Each species model gets a joint fix first (D332).
+- **Clean joints.** No clip opens a hole or seam that the model's rest pose does not have.
 - **Living heads and tails.** Code turns the head and neck toward the look target, swings the tail behind turns, and plays short head clips over walking (D333). A tired animal pants (D338).
 - **Weight in every step.** Each footfall gives the body a light bounce (D347), and an animal steps as it turns, never spinning on the spot (D346).
 - **Own warnings.** Each species warns with its own sound, not the T. rex roar.
@@ -4617,8 +4714,8 @@ What needs each added clip:
 - Before the clip work starts, try a Blockbench MCP server on one row (proposal, lead decides, D320). The trial row is the Velociraptor `swim` clip from the jptlw file.
   - Keep the server only if it runs the GeckoLib export, and the clip plays in game as in Blockbench.
   - The server runs code inside Blockbench. Use it on a copy of the REPO file.
-- The agent exports, converts and fixes clips that exist. Who makes a new clip: see Scope: clip quality and joints.
-- The mcblend add-on for Blender is optional for artists (proposal, lead decides, D321). Agent-made clips use it (D331).
+- The agent exports, converts and fixes clips that exist. The artist makes every new clip (D331).
+- The mcblend add-on for Blender is optional for artists (proposal, lead decides, D321).
   - It opens the species `.geo.json` in Blender and writes the new clip to a `.animation.json` file. The artist imports that file into the species `.bbmodel` in Blockbench.
   - It writes a key only where the artist set a key, and only for bones that move. Each key keeps its easing: linear, smooth or step.
   - It cannot open an existing clip. Edits to existing clips stay in Blockbench.
@@ -4640,7 +4737,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
 - A loop clip ends on its first pose.
 - Every keyed bone exists in the model. A keyed bone that never moves is left out.
 - No joint bends past its bend budget (below), unless the model fix for that joint is in.
-- The clip plays the same in the Blender preview, in Blockbench and in game.
+- The clip plays the same in Blockbench and in game.
 
 ##### Checks
 
@@ -4653,7 +4750,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - keys use a form that both GeckoLib and Blockbench open. The GeckoLib plugin 4.2.5 opens the mod's `post: {vector}` keys.
 - [ ] A bend-budget table per species, made from the model: for each joint, the bend in degrees at which a gap opens. The clip test and the code layers read it.
   - The clip test fails a new or changed clip that bends a joint past its budget.
-  - For a clip that is already in the mod, it only reports the joints past budget, until that species' joint fix is in. Many Done clips bend past today's budgets.
+  - For a clip that is already in the mod, it only reports the joints past budget. Many Done clips bend past today's budgets.
 - [ ] A clip check in the unit tests (D344). It poses every clip of every species with GeckoLib 5's own clip evaluation, on the mod's model. It fails on:
   - [ ] In-game check (D427): play one smooth (catmull-rom) clip on both loaders and compare it with Blockbench. All six species' clip files use smooth keyframes, and GeckoLib issue 917 reports that they play as linear on 26.2.
     - Use the clips with the most unevenly spaced keys: Velociraptor (22.9 % of keys), Triceratops (20.7 %) and Brachiosaurus (16.9 %). GeckoLib's smooth easing takes no key times. Add no curve code unless the comparison shows a visible difference.
@@ -4664,39 +4761,11 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - A list per clip turns off the ground rules where they do not apply: swim, drink, lie-down.
   - It is built with F2.3 and runs with the normal tests on every build.
   - Speed sweep, report only: for each species' walk and run clip, step the ground speed over the species' range, pose the clip at the play rate that `MovementGait` gives for that speed, and report the drift per tick of each planted foot against the ground. No pass line until the lead has seen the numbers. A steady-speed sweep does not show turns, speed changes, the start from a stand or a gait switch.
-- [ ] The clip kit's Blender checks run on every agent-made or agent-fixed clip before anybody sees it: holes, poke-through, flicker, foot slip and export match.
-- [ ] The kit's scripts move from `Documents\Minecraft Modding\Animation Work\` into the repo under `tools/animation/`, so the next agent or artist can run them.
 
-##### Joint fix per species (D332)
+##### Who makes a new clip (D331)
 
-The models cause most seams: the joints of a bent neck or leg are already open at rest, and most open after 1 to 5° more bend. A clip cannot close them.
-
-- [ ] Per species, the agent edits a copy of the model, never the mod or REPO file:
-  - 0.5 to 1 px of overlap at each joint;
-  - the pivot on the joint;
-  - a hidden filler cube only where a bend still opens a gap. It reuses the texture area of the cube next to it.
-  - No texture change.
-- [ ] Before and after renders per joint. The lead approves per species. Then the change goes into the mod `.geo.json` and the REPO `.bbmodel`.
-- [ ] A species gets its joint fix before its next new clip, so the new clip gets the larger bend budget.
-- Worst joints (estimates from the box geometry; the renders confirm them):
-  - T. rex: `neck3` to `neck4` is 7.7 px open at rest; `thigh` to `calf` 5.6 px.
-  - Velociraptor: `neck1` to `neck5`, 2.2 to 4.5 px.
-  - Dilophosaurus: `calf` to `ankle`, 4.0 px.
-  - Gallimimus: `legUpper` to `legMiddle`, 3.0 px.
-  - Brachiosaurus: `hips` to `tail1`, 4.5 px.
-  - Head-look budget today, the sum of free pitch over the neck: T. rex 21°, Velociraptor 59°, Dilophosaurus 48°, Triceratops 72°, Brachiosaurus 93°, Gallimimus 150°.
-
-##### Who makes a new clip (D331, D516)
-
-- Case by case. The artist makes a new clip unless the lead gives that Art list row to an agent.
-- An agent clip is a placeholder until the artist replaces it. The kind of clip decides whether an agent can take the row at all (D516):
-  - **Agent:** the body stays upright and the feet stay planted. Idle variants, look around, call, roar, yawn, sneeze, sniff, head shake, eat, drink.
-  - **Agent, and the lead sees the first full pass:** a slow change of posture with the feet on the ground the whole time. Sit, lie down, get up, sleep, rest idle.
-  - **Artist only:** the whole body turns over or leaves the ground (roll, fall, death, jump, landing); a gait cycle (walk, run, limp, swim, turn on the spot); a limb that is free in the air (scratch with a foot, kick); contact with another animal (attack, fight).
-  - A clip with any artist-only part is the artist's as a whole. The agent stops and reports.
-- The agent builds it with the clip kit (mcblend rig of the mod model, solved key poses, the checks above) and the reference the lead approves.
-- After two rounds where a fix trades against another goal, the agent stops, states the limit and recommends a stop point.
-- The row says "Agent-made (D331)". It stays "To check in game" until the lead checks it in game.
+- The artist makes every new clip. Agents make no new clips (lead, 2026-12-12).
+- The agent-made Gallimimus `drink` stays in the mod as a placeholder until the artist replaces it.
 - Clip fixes that add no new motion are not new clips. The agent makes them:
   - rename a clip's bone channel to the model's name where only the name differs (the T. rex right crest bones in 17 clips);
   - leave out keyed bones that never move;
@@ -4743,7 +4812,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - One critically damped spring eases the total yaw and pitch, before the weight curve splits them. Heavy heads use a double spring. The head leads the neck a little.
   - The roar suppression rule above scales it.
   - The look-left and look-right idle clips stay as idle acts.
-  - Until a species has its joint fix, its head look keeps to today's budgets. The T. rex then has about 21° of pitch over its whole neck.
+  - Head look keeps to each species' bend budget. The T. rex has about 21° of pitch over its whole neck.
   - The yaw error wraps to −180° to 180°, so the head turns the short way round.
   - Steady head: while head look has weight, the head takes back `detail.head_steady_share` (0.8) of the body's bob, at most `detail.head_steady_max_degrees` (25°). The bob is measured against a reference that follows over `detail.head_steady_ticks` (10), so on a slope the head still tilts with the body (BD-36, row B137b).
 - [ ] Neck reach:
@@ -4777,7 +4846,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Each species model gets one empty control bone with no cubes. A clip keys it from 0 to 1 to scale a code layer at exact times, for example head look off during a roar.
   - A clip with no control keys uses the rules above, for example the roar suppression.
   - When a clip that keys the control bone ends or is interrupted, the layer weight returns to its rule value through the layer fade, with no jump (D403, AzureLib review AZ7).
-  - The bone is a model change. It goes in with the species' joint fix, and the lead approves it.
+  - The bone is a model change: the agent adds it to the mod `.geo.json` and the REPO `.bbmodel`, and the lead approves it.
 - [ ] Strike claim: an attack clip owns its striking limb. The bake gives each attack clip its claimed bones: the striking bone (D335) and its bone-map group (a leg, the head with neck and jaw, or the tail). During the strike, each client layer adds its change times (1 − claim weight) on those bones, and leg IK on a claimed leg follows the clip's foot. A claim rises and falls over `detail.strike_claim_fade_ticks` (2). At most 2 claims per animal. Server layers and hit parts do not change (BD-36, row B113b).
 - [ ] One bone map per species names the head, neck, tail, leg, foot, jaw or snout, and control bones. Names differ: `head1` on the Brachiosaurus, `legUpperRight` and `thighLeft` on the Velociraptor.
 - [ ] Distance: the head overlay, footfall bounce, head look, neck reach and tail lag run within 32 blocks. Past 32 the pose holds (F2.2). The 32-block line has a 4-block margin on each side (D803), and the hold uses the entity-id phasing of the F2.2 frame skip (BD-8, row I5). Leg IK keeps its F2.1 distances.
@@ -5038,7 +5107,6 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - Footsteps play in time with walk and run for all six species.
 - A loaded Velociraptor clip with a missing bone logs one line that lists the model's bones.
 - The clip-file unit test passes for all six species. No new or changed clip, and no code layer, bends a joint past its bend budget.
-- Each species with its joint fix shows no seam beyond the rest pose in its walk, run, drink and eat clips (before and after renders in the PR).
 - A turning T. rex leads with its head and its tail trails, then settles (a clip in the PR, both loaders).
 - A Gallimimus that speeds up from a walk to a run changes gait smoothly, with its feet in step and no jump in one frame (a clip in the PR, both loaders) (D411).
 - A T. rex that turns hard on the spot swings its tail, the tip trails more than the base, and the tail does not pass through its legs or into the ground (a clip in the PR, both loaders) (D403).
@@ -5102,7 +5170,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - Clip files total 12.4 MB; the T. rex file is 5.7 MB.
 - Fabric builds against GeckoLib 5.5.5 and NeoForge against 5.5.6. `RestartableAnimationController` uses 5.5.6 internals.
 
-**Changed since last review:** The blink sweeps the lid down and up row by row (D745). Clip aliases in species data (D744). Blinking on rigs with an eyelid layer, open eyes while resting awake, and moving pupils after Beta (D745). The wound kind follows its cause in three tag groups, with a puncture decal (D794). From the research designs (BD-22, BD-30, BD-36): an attachment baseline test and event-name checks, a strike claim on the striking limb, a warning roar over a slow walk, a short-way and steady head look, a gait phase that ignores jumps, effect records, clean-up and per-species switches, clocks for foggy breath and sleep bubbles, water crossings, a wake and a water budget, a swipe trail, a seeded spit splash, a voice gate, hearing ranges per sound, calls that wait for the ground, soft calls, and regression tests for blends and clip events (C5). Walk and run mix around the switch speed, once D292 sets the speeds (D411). One layer runner applies the code layers: each has a weight and a fade, none drifts or pops, and a draw never steps a layer. The tail lag grows toward the tip and stays out of the legs and the ground. The head overlay keeps each bone's rest rotation and continues from its last keyframe. A layer weight eases back when a clip ends early (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). The footsteps of one species share a pool per client (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each footstep key names its foot (D406 to D409). The dust ground factors start at 1.5 on loose ground and 0.5 on hard ground (D410). T. rex breathing and low growls follow its action: code starts walk, run, idle and eat sounds at set rates (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow and blood overlays build up and fade, draw in 4 steps from fill-order masks, and wash off in water (D366, D367, D369). Wet skin below the waterline and on the back in rain (D368). Sand, dirt and mud coats are in Beta, each its own layer, from walking and resting (D370 to D372). A body pose layer runs between the footfall bounce and the leg IK (D380). Short sounds never stream, every dinosaur sound varies in pitch and volume, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour, and the run fallback spawns by a chance from speed (D357, D358). Long-lived particles update less often far away (D359). Each animal breathes on its own phase and rate (D360). Head overlay clips play through a Nublar bone updater, not GeckoLib additive mode (D341). Breathing sway runs before the leg IK (D342). Effects start at the bone nearest the tip, with the listener on only when an effect can start (D343). A clip check in the unit tests (D344). Gallimimus walk and sentry fixes go to an agent (D345). No turning on the spot (D346). A light footfall bounce and control bones (D347, D348). Exact springs for tail lag and head look. The artist's GeckoLib plugin is 4.2.5. Agents make a new clip case by case, when the lead gives them the row (D331). A quality bar and clip checks for every clip, and a joint fix per species model first (D332). Head look, neck reach, tail lag and an additive overlay controller for head clips are in Beta (D333). Panting breath, effects from bone positions, and a dust trail of agent-made dust sprites tinted by the ground (D338 to D340). Turn lean waits until after Beta (D337). Every species gets own clips and sounds, placeholders count as missing. Per-species warning sounds. Only T. rex and Velociraptor have nesting clips. Limp in Beta below 30 % health. Get-up idle fallback is development only. Gallimimus gets blood effects. Screen shake for three large species. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down. Two art-tool proposals wait for the lead (D320, D321). The screen shake rule is set (D324, D395, D396). A hit leaves a wound decal sized by the attacker, and some wounds heal into scars (D485).
+**Changed since last review:** The blink sweeps the lid down and up row by row (D745). Clip aliases in species data (D744). Blinking on rigs with an eyelid layer, open eyes while resting awake, and moving pupils after Beta (D745). The wound kind follows its cause in three tag groups, with a puncture decal (D794). From the research designs (BD-22, BD-30, BD-36): an attachment baseline test and event-name checks, a strike claim on the striking limb, a warning roar over a slow walk, a short-way and steady head look, a gait phase that ignores jumps, effect records, clean-up and per-species switches, clocks for foggy breath and sleep bubbles, water crossings, a wake and a water budget, a swipe trail, a seeded spit splash, a voice gate, hearing ranges per sound, calls that wait for the ground, soft calls, and regression tests for blends and clip events (C5). Walk and run mix around the switch speed, once D292 sets the speeds (D411). One layer runner applies the code layers: each has a weight and a fade, none drifts or pops, and a draw never steps a layer. The tail lag grows toward the tip and stays out of the legs and the ground. The head overlay keeps each bone's rest rotation and continues from its last keyframe. A layer weight eases back when a clip ends early (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). The footsteps of one species share a pool per client (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each footstep key names its foot (D406 to D409). The dust ground factors start at 1.5 on loose ground and 0.5 on hard ground (D410). T. rex breathing and low growls follow its action: code starts walk, run, idle and eat sounds at set rates (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow and blood overlays build up and fade, draw in 4 steps from fill-order masks, and wash off in water (D366, D367, D369). Wet skin below the waterline and on the back in rain (D368). Sand, dirt and mud coats are in Beta, each its own layer, from walking and resting (D370 to D372). A body pose layer runs between the footfall bounce and the leg IK (D380). Short sounds never stream, every dinosaur sound varies in pitch and volume, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour, and the run fallback spawns by a chance from speed (D357, D358). Long-lived particles update less often far away (D359). Each animal breathes on its own phase and rate (D360). Head overlay clips play through a Nublar bone updater, not GeckoLib additive mode (D341). Breathing sway runs before the leg IK (D342). Effects start at the bone nearest the tip, with the listener on only when an effect can start (D343). A clip check in the unit tests (D344). Gallimimus walk and sentry fixes go to an agent (D345). No turning on the spot (D346). A light footfall bounce and control bones (D347, D348). Exact springs for tail lag and head look. The artist's GeckoLib plugin is 4.2.5. Agents make no new clips; the artist makes every new clip (D331). A quality bar and clip checks for every clip. Head look, neck reach, tail lag and an additive overlay controller for head clips are in Beta (D333). Panting breath, effects from bone positions, and a dust trail of agent-made dust sprites tinted by the ground (D338 to D340). Turn lean waits until after Beta (D337). Every species gets own clips and sounds, placeholders count as missing. Per-species warning sounds. Only T. rex and Velociraptor have nesting clips. Limp in Beta below 30 % health. Get-up idle fallback is development only. Gallimimus gets blood effects. Screen shake for three large species. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down. Two art-tool proposals wait for the lead (D320, D321). The screen shake rule is set (D324, D395, D396). A hit leaves a wound decal sized by the attacker, and some wounds heal into scars (D485).
 ### F2.4: Needs
 
 F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each need have results, and keeps a 100-dinosaur park at 20 ticks per second.
@@ -5933,6 +6001,7 @@ Build in this order.
 - With `mobGriefing` off, or with no room, she lays the eggs on the ground, on a floor block from a tag.
 - **Hatch:** a nest egg waits 3 in-game days (72,000 ticks), then shakes 60 s and hatches at `hatch_success`. Lab eggs keep their own rules (F1.9).
 - Nest eggs use the natural egg texture (F1.9).
+- A nest egg's young carry no `sourceDrive`: clear it in `DinoData.toBredYoung`, or record no hatch for a bred egg, so that a lab drive's hatch ledger (F1.5) counts only its own clones. Today bred young keep the mother's `sourceDrive`, which is harmless only while no bred egg hatches through `IncubatedEggItem`.
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
 - A failed nest egg cracks open, drops tissue (a DNA source for the Fossil Processor once F2.7 adds remains) and vanishes.
 
@@ -6958,19 +7027,16 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 **Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759).
 ### F3.2: Power grid
 
-F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 power network.
+F3.2 adds pylons, and it puts fence power on the F1.11 power network. The Large Generator is built earlier, in F1.11b (D830).
 
 - **Size:** M
-- **Depends on:** M2
-- **Touches:** `J/block/entity/GeneratorBlockEntity` (large), the Large Generator screen, new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`, the F1.4c path rule (`J/power/ConduitPaths`): a pylon link as a path step.
+- **Depends on:** M2, F1.11b
+- **Touches:** new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`, the F1.4c path rule (`J/power/ConduitPaths`): a pylon link as a path step.
 
-**In game:** a Large Generator burns fuel longer and gives more power. Pylons carry power up to 32 blocks per link with a small loss per link, far less than a conduit line of that length, and when fuel ends the fence lamps go dark post by post within seconds.
+**In game:** pylons carry power up to 32 blocks per link with a small loss per link, far less than a conduit line of that length, and when fuel ends the fence lamps go dark post by post within seconds.
 
 #### At a glance
 
-- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the line status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
-- **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
-- **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the pole height. The Wire Spool links pylons to each other and to fence posts, up to 32 blocks apart.
 - **Cables.** A pylon cable follows any slope, like a fence wire. A pylon also feeds the nearest post within 4 blocks, and it hums.
 - **Draw.** Each pylon link loses a small share of the power, and each conduit block does too (D822, D826). Fences draw power post by post. An overload trips the generator.
@@ -6982,48 +7048,6 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - Backup generators.
 - A battery block, a power meter block and comparator output.
 - Forced chunk loading.
-
-#### Scope: Large Generator
-
-- [ ] Fuel and output.
-  - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
-  - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
-  - Buffer 80,000 FE (5 s).
-  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
-- [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the line status. The task plan defines the line status.
-- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
-  - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
-  - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
-- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
-  - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
-  - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
-  - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
-  - Drawers `sector_1` to `sector_7`: lit = ceil(7 × load ÷ supply), from the top. None is lit at idle.
-  - States: no power, power on, idle, working, overload, tripped and power off. The clips of the model show the same poses, and F3.2 in the Feature specs describes them.
-  - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
-  - The shake moves `body` and the side doors. It is stronger with the load.
-  - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
-- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
-  - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
-  - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
-  - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
-  - A click during the power-on motion does nothing.
-  - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
-- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4).
-  - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
-  - A dye in the hand never opens the GUI screen and never moves the pump.
-  - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
-  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses its own `UNLIT_SHADE` (F1.4b).
-  - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
-  - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
-  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
-- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
-  - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
-  - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
-  - Technical choice: on a network with a Large Generator, the trip of every generator waits until the buffers of all its Large Generators are empty.
-  - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
-- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
-- [ ] Sounds: running loop and out of fuel.
 
 #### Scope: Pylons
 
@@ -7064,9 +7088,6 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 | Key | Default |
 | --- | --- |
-| `power.large_fuel_multiplier` | 2 |
-| `power.large_output_multiplier` | 4 |
-| `power.large_buffer_fe` | 80,000 (5 s of output) |
 | `power.pylon_cable_blocks_per_spool` | 20 |
 | `power.pylon_range` | 32 blocks |
 | `power.pylon_feed_range` | 4 blocks |
@@ -7077,9 +7098,9 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 #### Produces, recipes and art
 
-- **Produces:** `GeneratorBlockEntity` (large), `PylonBlock`, fence membership in `PowerNetwork`.
-- **Recipe rows:** Large Generator. Pylon head. Pole block. F3.4 adds them from the approved recipe table.
-- **Art:** see Art list → Power (Large Generator, pylons, power lines, item sprites, sounds). Not done until those rows are Done (no Placeholder, no To check).
+- **Produces:** `PylonBlock`, fence membership in `PowerNetwork`.
+- **Recipe rows:** Pylon head. Pole block. F3.4 adds them from the approved recipe table.
+- **Art:** see Art list → Power (pylons, power lines, pylon item sprite, pylon hum). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance (both loaders)
 
@@ -7093,19 +7114,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - Two pylons 32 blocks apart link with a spool and carry the power less the link's loss (0.50 %). At 33 blocks the link fails.
 - GameTest: a load of 400 FE per tick behind one pylon link costs its generator 403 FE per tick, and behind two links 405 (the test works these out from 0.50 % per link: 40,202 and 40,405 hundredths). With the key at 0 both cost 400. A small load cannot show the difference: 10 FE cost 11 in both cases.
 - A pylon within 4 blocks of a post feeds the nearest post with no link.
-- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the line status.
-- The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
-- The drawers follow the load: none at idle, 4 at half load, 7 at full load.
-- GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
-- GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
-- A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
-- GameTest: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
-- GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
-- Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
-- A conduit that touches the port block of the Large Generator meets the middle of the port.
-- No generator gives a comparator signal.
 - A line draws between two connected pylons on both clients and stays visible while its span is on screen.
-- Each generator state plays its own sound event.
 - The recipe rows craft in survival: F3.4 tests it, because F3.4 adds them after this package.
 
 #### Carried from F1.11
@@ -7357,7 +7366,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 #### Scope
 
 - [ ] Build the park rows of "Recipes and progression gates". The lead approved Claude's draft with changes.
-  - The rows are the "Recipe rows" of F3.1 (fence items), F3.2 (Large Generator, pylon head) and F3.3 (feeders).
+  - The rows are the "Recipe rows" of F3.1 (fence items), F3.2 (pylon head and pole block) and F3.3 (feeders). F1.11b adds the Large Generator row.
 - [ ] One recipe per feeder.
   - The Large Carnivore Feeder uses the Small Carnivore Feeder.
   - Each taller herbivore feeder uses the one below it.
@@ -7377,7 +7386,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 
 - Unit test: every registered item in the creative tabs (lab and park) has a recipe, a creative-only mark or a listed survival source (a drop, a loot table, a trade or a machine output).
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
-- The Large Generator, pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
+- The pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
 
 ---
@@ -7913,7 +7922,7 @@ Each fast path has three switches. They apply to the part index, the column cach
   - Each machine screen opens with items in its slots, with a screenshot and no exception.
   - Each species spawns and ticks, with a screenshot. Today only the Velociraptor has such a test.
 - The cleanup pass keeps audit records (D434, IF7): a coverage table with one row per file (tool scan or hand read), one record per fault (trigger, cause, effect in game, steps, fix direction, evidence), and a list of the checks that were not run, in the PR.
-- No optimization-mod test matrix: no agent, tester or lead runs Nublar beside another mod (D472). Prove a third-party interface with a GameTest or a source check.
+- No tester or lead runs Nublar beside another mod (D472). Agent tests beside other mods belong to BH.3 (D589); feature packages start no compat work.
 
 #### Out of scope
 
@@ -7945,12 +7954,31 @@ Each fast path has three switches. They apply to the part index, the column cach
 
 **Changed since last review:** An asset reference test, client checks for items, machine screens and species, and audit records for the cleanup pass. The config screen is Nublar's own, with no config library (D434). An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings and a particle switch that follows vanilla wait for the lead (D323, D329). Distance bands have a 4-block margin (D326, D803). Synced needs change in steps of 0.5, and a command shows the path budget counters. Two small faults found near the M0.B00 fixes: the plant matter leaves filter and the `int` cast of the day clock.
 
+### BH.3: Other-mod compatibility
+
+BH.3 proves, with agent tests only, that Nublar works beside popular mods.
+
+- **Size:** L (guess)
+- **Depends on:** BH.1. BH.2 then depends on BH.3.
+
+**In game:** no new gameplay. Nublar's own features work with each listed mod present: dinosaur rendering and colours, machine screens and glows, entities and their AI, world generation, items and recipes.
+
+#### Scope
+
+- [ ] **Shader and render mods:** Iris with free packs (BSL, Super Duper Vanilla) and Sodium. Every Nublar render pipeline is registered with Iris and draws right under a pack. This extends the F1.5 Iris client GameTest.
+- [ ] **Common performance mods:** for example Lithium, FerriteCore, ModernFix, EntityCulling, where they touch entities, rendering or chunks.
+- [ ] **Popular mods by category** (the lead's list): entity, world gen, food, utility, tech, transportation, storage, magic, economy, adventure, game mechanics, optimization, management. The package plan picks the most-downloaded 26.2 mods of each category whose features meet Nublar's (spawns, biomes, items, recipes, energy, storage, entity AI), from public download counts.
+- [ ] Each mod runs as a test-only mod in an agent client or server GameTest run. It is downloaded from its official page with the lead's yes, free version only, and never shipped or declared as a dependency.
+- [ ] A fault found: fix it in Nublar where Nublar is wrong. Otherwise record the mod, its version and what breaks, for the release notes.
+
+**Acceptance:** each listed mod has an agent GameTest run beside Nublar with its result recorded; every Nublar-side fault found is fixed.
+
 ### BH.2: Balance playtest and release
 
 BH.2 tunes the balance with outside players and publishes the Beta.
 
 - **Size:** M
-- **Depends on:** BH.1
+- **Depends on:** BH.1, BH.3
 
 **In game:** no new gameplay. Two players who did not build the mod play the full survival loop on each loader. The Beta jars ship from a tag.
 
@@ -8396,12 +8424,12 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 
 Combat and movement (D527, from Prehistoric Kingdom Update 17):
 
-- A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D516). No species has one.
+- A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D331). No species has one.
 - A carcass that spreads disease to scavengers. It waits for diseases.
 
 Prey handling, water and climate (D532, from Prehistoric Kingdom Update 18). Swallowing a small kill whole is in Beta (D535):
 
-- A predator that grabs, shakes or throws its prey, or carries a carcass or a player in its jaws. Each is contact with another body, so each needs a clip that only the artist makes (D516). No species has one.
+- A predator that grabs, shakes or throws its prey, or carries a carcass or a player in its jaws. Each is contact with another body, so each needs a clip that only the artist makes (D331). No species has one.
   - Reference for prey handling: both contact points must reach the prey, and a mass limit decides what can be carried. The body mass of BD-14 (F2.1, D741) serves it.
   - Research pointer: `reports/Book of Dragons and FAUNA Engine systems.md`, section 5 "Later items, by package", lists 18 items for prey handling.
 - An ambush from water: a predator waits under the surface and takes prey that drinks. No Beta or Release 1 species lives half in water. The nearest case is a Mosasaurus that takes an animal at its shore, and that needs a lunge clip.
@@ -8583,7 +8611,7 @@ Each vehicle part except the body serves both vehicles.
 | Wire Spool | F3.1 | Iron depth (iron, copper) | `CIC` / `CKC` / `CIC`. Out 4. See note | Approved |
 | Fence Remover | F3.1 | Iron | `I.I` / `.I.` / `K.K` | Approved |
 | Fence switch | F3.1 | Iron | `.E.` / `IRI`. E = lever | Approved |
-| Large Generator | F3.2 | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
+| Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
 | Pylon head | F3.2 | Iron depth (copper) | `CAC` / `.I.`. A = lightning rod. It sits on a fence pole | Approved |
 | Small Carnivore Feeder (`small_carnivore_feeder`) | F3.3 | Iron | `ITI` / `IZI` / `IPI` | Approved |
 | Large Carnivore Feeder (`large_carnivore_feeder`) | F3.3 | Iron | `TIT` / `IXI`. X = Small Carnivore Feeder | Approved |
@@ -8925,8 +8953,8 @@ These rows come from the lead's answers to the M3 open items on 2026-10-12. Most
 | D184 | F3.1 | Spool icon (F22): does the artist draw 12 fill stages? | Answered 2026-10-12 (lead). Follow-up pass, reversed: the code shows the 10 stage sprites of the asset repo, not 12. A deviation from parity F22 for art reasons. This replaces "the artist draws 12 fill-stage sprites" | Answered |
 | D185 | F3.1 | Do the design doc's four film fence kinds (Perimeter, Large Carnivore, Small Carnivore, Light Herbivore) ship? | Answered 2026-10-12 (lead): no. They stay out of Beta. Beta has the two parity posts only | Answered |
 | D186 | F3.1 | What does the fence switch block look like? No art and no reference exist. | Answered 2026-10-12 (lead, follow-up pass): a lever like the vanilla lever on a metal post plate. A small new model (Art list) | Answered |
-| D187 | F3.2 | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values. Changed by D519 on 2026-12-07: a new model with a live screen on it replaces the blinking lights. The GUI screen stays | Answered |
-| D188 | F3.2 | Large Generator start values. | Answered 2026-10-13 (lead, final pass): accepted. Large Generator 800 FE per tick (4 × the Basic Generator), fuel lasts 2 × longer, buffer 80,000 FE. It runs 80 posts alone, or about 48 beside a fully upgraded lab. Other mods' cables may take the full output (no export cap) | Answered |
+| D187 | F1.11b | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values. Changed by D519 on 2026-12-07: a new model with a live screen on it replaces the blinking lights. The GUI screen stays | Answered |
+| D188 | F1.11b, F3.2 | Large Generator start values. | Answered 2026-10-13 (lead, final pass): accepted. Large Generator 800 FE per tick (4 × the Basic Generator), fuel lasts 2 × longer, buffer 80,000 FE. It runs 80 posts alone, or about 48 beside a fully upgraded lab. Other mods' cables may take the full output (no export cap) | Answered |
 | D189 | F3.2 | Pylon range, how a pylon meets a fence, pylon sound. | Answered 2026-10-12 (lead): link range 32 blocks. The player links pylon to pylon and pylon to post with the Wire Spool. A pylon also feeds the nearest post within 4 blocks. A pylon hums | Answered |
 | D190 | F3.3 | What are the feeder models, and how big are they? | Answered 2026-10-12 (lead), after clip playback: every feeder model is an in-ground hatch. y = 0 is the ground. A shut hatch shows only its lid. The first reading (heights 2.9 to 8.7 blocks) was mostly shaft below the ground. Feeder 1 is the small carnivore hatch (3 × 3). Feeder 2 is the large one (5.25 × 4.88), with more feeding spots | Answered |
 | D191 | F3.3 | How do the four herbivore feeders differ? | Answered 2026-10-12 (lead): by the height of the food lift. Feeder 5 low (Triceratops, Gallimimus), Feeder 3 medium, Feeder 4 tall, Feeder 6 very tall (Brachiosaurus). Same behaviour. The lead named no species for medium and tall | Answered |
@@ -9163,8 +9191,8 @@ These rows come from a check of gamedev-cheatsheet.com, a list of 34 general gam
 | D328 | F2.1 | Client leg IK solves once per tick for each animal within 32 blocks. No rule skips an animal out of view. Should the solve skip an animal that did not draw in the last frame, and solve before its next frame when it draws again? | Solve every animal within 32 blocks | Lead decision pending |
 | D329 | BH.1, F2.3 | The BH.1 particle switch (all, reduced, none) repeats the vanilla Particles setting (All, Decreased, Minimal). Vanilla already thins particles that spawn through `ClientLevel.addParticle`. Should Nublar particles use that path and that setting, with only an off switch in the mod? Check this on 26.2 first | Keep the three-way switch | Lead decision pending |
 | D330 | F1.7, F1.9, F1.11, F2.3, F3.1, F4.2 | Who makes the effect art: particle sprites, footprints and the overlays on a species texture? | Answered 2026-11-02 (lead): "yes agents can make the particle sprites. I don't want agents making significant art assets from scratch". Then, the same day, "Yes to all of the above": footprints, the species texture overlays, the yawn effect and the fence spark. The agent that builds an effect makes its effect art: particle sprites, footprints, and the overlays on a species texture (bloody mouth, bloody claws, snow cover). These are small frames at particle size, and crops, recolours or paint-overs of art in the mod or of vanilla particles. The fence spark imports the 17 original 1.16 frames. Agents do not make significant new art from scratch: models, item and block textures and new screen art stay with the artist. The Art list marks 39 rows "Agent makes it (D330)" and 1 row "Agent imports it (D330)" | Answered |
-| D331 | F2.3 | Who makes the missing and placeholder clips? Today the artist makes every new clip; the Gallimimus `drink` was a one-off agent clip | Answered 2026-11-03 (lead): "Let's keep it on a case by case basis". The artist makes new clips. The lead may give one Art list row to an agent, which builds it with the clip kit and the quality bar. The Gallimimus `drink` was the first such row. Clip fixes with no new motion (bone renames, static-bone cleanup, hold clips from the species' own last pose) are agent work | Answered |
-| D332 | F2.3 | How do we fix the joint seams that the models cause? Joints of bent necks and legs are open at rest, and most open after 1 to 5° more bend | Answered 2026-11-03 (lead): agent mock-ups, the lead approves. Per species, the agent edits a copy of the model (overlap, pivot on the joint, a hidden filler cube only where needed, no texture change) and shows before and after renders. After approval the change goes into the mod and the REPO model | Answered |
+| D331 | F2.3 | Who makes the missing and placeholder clips? Today the artist makes every new clip; the Gallimimus `drink` was a one-off agent clip | Answered 2026-12-12 (lead): agents make no new clips; the artist makes every new clip. The agent-made Gallimimus `drink` stays as a placeholder until the artist replaces it. Clip fixes with no new motion (bone renames, static-bone cleanup, hold clips from the species' own last pose) are agent work | Answered |
+| D332 | F2.3 | How do we fix the joint seams that the models cause? Joints of bent necks and legs are open at rest, and most open after 1 to 5° more bend | Answered 2026-12-12 (lead): withdrawn, no joint fix by an agent. Clips keep to each model's bend budget | Answered |
 | D333 | F2.3, F2.2 | Which code-driven animation layers go into Beta? | Answered 2026-11-03 (lead): head look, tail lag, an additive overlay controller for head clips, and neck reach for drinking (and eating where the eat clip exists). Leg IK and the server neck and tail bend were already in F2.1 part B. The head clips play through a Nublar bone updater, not an additive controller (D341) | Answered |
 | D334 | F2.1 | How does the leg IK reuse the CHAOS branch code on GeckoLib 5? | Answered 2026-11-03 (lead): "Approve all three" (D334 to D336). Keep the CHAOS solver and foot planner. Rewrite the part that writes bones: GeckoLib 5 bones are read-only, so it adds rotation deltas to the bone snapshots. Leave out the CHAOS tail part and `ServerLimb` | Answered |
 | D335 | F2.1 | When and where does an attack land? Today every attack deals damage 20 ticks after it starts, whatever the clip length | Answered 2026-11-03 (lead): "Approve all three" (D334 to D336). A `hit` marker in each attack clip sets the hit tick, and the bake fails without it. `attack_reach` counts from the striking bone at that tick, from the bake | Answered |
@@ -9187,7 +9215,7 @@ These rows come from the animation resources research (`reports/Animation resour
 | D345 | F2.3, Art list | The shipped Gallimimus `move.walk` slides each foot 5 to 7.5 px forward when it lands, `move.walk` and `run` sink a foot about 1 px, and `sentry` has keys after its end. Who fixes them? | Answered 2026-11-03 (lead): "Walk skid + sink: agent", "Sentry keys: agent". Both rows go to an agent (D331) | Answered |
 | D346 | F2.5, F2.3 | Should big animals stop turning on the spot? | Answered 2026-11-03 (lead): "Yes, all species". The body turn rate falls as ground speed falls. A standing animal turns only while its legs step | Answered |
 | D347 | F2.3 | Should each footfall give the body a small dip and settle, so steps read as heavy? | Answered 2026-11-03 (lead): "all but the strength needs to be relatively light". All species, light by default, before the leg IK | Answered |
-| D348 | F2.3, Art list | Should clips scale code layers at exact times through one empty control bone per model? | Answered 2026-11-03 (lead): "Yes". One control bone per species model, added with its joint fix after the lead approves it | Answered |
+| D348 | F2.3, Art list | Should clips scale code layers at exact times through one empty control bone per model? | Answered 2026-11-03 (lead): "Yes". One control bone per species model, added by the agent after the lead approves it | Answered |
 
 ### D349 and later: Recrafted overhaul research of 2026-11-04
 
@@ -9417,10 +9445,10 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D513 | F1.10 | Do the shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) on machines other than the Sequencer use the Sequencer's slanted cyan bars, or the look of their own machine? | Answered 2026-12-03 (lead): "Own texture". Each machine screen has its own widget set in the colours and shapes of its own screen texture and approved mock-up. Only the Sequencer set uses slanted cyan and dark-blue bars and tab trapezoid buttons. The hover box and the status panel float in the world and keep the Sequencer-style frame (D459, D460) | Answered |
 | D514 | F2.3 | Where do the yawn and sneeze effects start: inside the mouth (D500) or at the nostrils? | Answered 2026-12-03 (lead): "Yawns from the mouth, sneezes from the nostrils". The yawn is a mouth effect (D500). The sneeze starts at the nostrils, as the snort does | Answered |
 | D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
-| D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
+| D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-12 (lead): withdrawn, agents make no new clips (D331). The ground roll draft stays outside the mod | Answered |
 | D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. It stays although the Processor plays the same file when it finishes ("keep the start sound as I chose"). Replaced on 2026-12-10: see D566. Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
 | D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". An idle Sequencer that loses power: "play it when idle too". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
-| D519 | F3.2, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187). Changed by D530 on 2026-12-08: number displays replace the screen, and the model has a fence warning sign | Answered |
+| D519 | F1.11b, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187). Changed by D530 on 2026-12-08: number displays replace the screen, and the model has a fence warning sign | Answered |
 
 ### D520 and later: Prehistoric Kingdom Update 17 review of 2026-12-08
 
@@ -9435,7 +9463,7 @@ These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026
 | D524 | F2.5 | Dominance comes from size, age and the aggression gene only. In Prehistoric Kingdom, wins and losses change herd rank and leadership. Should a fight change dominance? | Answered 2026-12-08 (lead instruction above). Yes. A win adds 10 % for one in-game day, a retreat takes 10 % off, and an animal below 30 % health counts for half. Rank still changes only through a display contest with no damage. The leader stat bonus stays out (D486) | Answered |
 | D525 | F2.5 | The plan slows an animal in a turn and forbids a spin on the spot (D346), but no rule says how fast an animal gathers speed or stops. Prehistoric Kingdom's locomotion pass gives large species mass and momentum, and a tired animal cannot run. Should speed change over a time by body size, and should stamina limit the gait? | Answered 2026-12-08 (lead instruction above). Yes. Rest to full speed takes 6 ticks for the Gallimimus and the Velociraptor, 8 for the Dilophosaurus, 20 for the Triceratops and the Tyrannosaurus and 30 for the Brachiosaurus. Braking takes two thirds of that. Below a third of stamina an animal sprints only to flee, and at zero it walks. Turn lean stays after Beta (D337) | Answered |
 | D526 | F2.1 | A carcass looks the same from death until it vanishes. Prehistoric Kingdom shows decomposition with an overlay. Should a carcass show its age? | Answered 2026-12-08 (lead instruction above). Yes, with a code tint in 4 steps: darker and less saturated. No overlay texture, so no new art. An artist's overlay can replace it later | Answered |
-| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D516), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta. Changed 2026-12-08 (lead): bluff charges and circling come into Beta (D528, D529) | Answered |
+| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D331), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta. Changed 2026-12-08 (lead): bluff charges and circling come into Beta (D528, D529) | Answered |
 | D528 | F2.6 | D527 kept bluff charges out of Beta. How does a bluff charge work with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Triceratops, the Tyrannosaurus, the Velociraptor and the Dilophosaurus (lead, the same day: "let the raptor and dilo bluff too"), with the run clip and no new clip. After its warning the animal may run at the target, stop `attack_reach` + 2 blocks short, hit nothing and warn again. Then it attacks if the target stays. Chance 1 − aggression ÷ 10, at most once per fight, never when hurt, aggressive, guarding young or hunting. The rule is a draft with start values for playtest | Answered |
 | D529 | F2.6 | D527 kept circling out of Beta. How does a fighter circle with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Tyrannosaurus, the Velociraptor, the Dilophosaurus and the Triceratops, with the walk clip and no new clip. Between two strikes the fighter walks an arc of 30° to 90° at `attack_reach` + 2 blocks, head on the target, for its attack cooldown. It walks forward only, because no sideways step clip exists. The Brachiosaurus does not circle. The rule is a draft with start values for playtest | Answered |
 
@@ -9445,7 +9473,7 @@ This row comes from the lead's review of the generator mock-ups. The approved cl
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D530 | F3.2, Art list | What is on the Large Generator, and how does it behave from power on to power off? | Answered 2026-12-08 (lead). Parts, after the breaker cabinet of the film: "the high voltage/danger panels : pull these from the electric fences", "vent grate(ensure that the smoke and other emission vfx comes from these)", "the sector selectors", "wire harness", "circuit breaker with ratcheting pump, have the pump interactable so the player can toggle it to turn on the generator" and "status displays(rework the existing screen to match these)". The vents keep their old look: "revert the grate vent design, the old one was cleaner". Behaviour, from the full-run clip: "build the design and behavior, I approve the new model+texture". The clip shows the drawers follow the load, an overload that drains the stored energy before the breaker trips, and a tripped generator that stays off until the pump is used. For the Large Generator this changes D242 (it trips at once and starts again by itself) and adds the pump to the switches of D509. The lead approved the plan text the same day ("Yes, approve"), with two proposals: one click gives all three strokes, and a new Large Generator is off | Answered |
+| D530 | F1.11b, Art list | What is on the Large Generator, and how does it behave from power on to power off? | Answered 2026-12-08 (lead). Parts, after the breaker cabinet of the film: "the high voltage/danger panels : pull these from the electric fences", "vent grate(ensure that the smoke and other emission vfx comes from these)", "the sector selectors", "wire harness", "circuit breaker with ratcheting pump, have the pump interactable so the player can toggle it to turn on the generator" and "status displays(rework the existing screen to match these)". The vents keep their old look: "revert the grate vent design, the old one was cleaner". Behaviour, from the full-run clip: "build the design and behavior, I approve the new model+texture". The clip shows the drawers follow the load, an overload that drains the stored energy before the breaker trips, and a tripped generator that stays off until the pump is used. For the Large Generator this changes D242 (it trips at once and starts again by itself) and adds the pump to the switches of D509. The lead approved the plan text the same day ("Yes, approve"), with two proposals: one click gives all three strokes, and a new Large Generator is off | Answered |
 
 ### D531: no warning tab, of 2026-12-08
 
@@ -9469,7 +9497,7 @@ This row comes from the lead's request in the asset repo.
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D534 | F3.2, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
+| D534 | F1.11b, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
 
 ### D532 and D535: Prehistoric Kingdom Update 18 review of 2026-12-08
 
@@ -9477,7 +9505,7 @@ These rows come from a review of the Prehistoric Kingdom Update 18 highlights of
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D516). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
+| D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D331). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
 | D535 | F2.4, R04 | D532 kept swallowing whole out of Beta. How does a hunter swallow a small kill with the clips that exist? | Answered 2026-12-08 (lead): "Also swallow-whole". In Beta for every carnivore, with the eat clip and no new clip. A killing hit on a target whose box width and height are each at most 25 % of the hunter's box height swallows it: no carcass, no remains, no drops. The hunter gets the food of the loot roll, or the carcass meat pool of a dinosaur, and plays its eat clip once. Never a player or a villager. The rule is a draft with a start value for playtest. Only an actual death swallows; a collapsed tame (D720) is not swallowed. Answered 2026-12-09 (lead, D804): the collapse clause comes with R04. | Answered |
 
 
@@ -9527,6 +9555,26 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D543 | F1.4b, F1.1 | Are there enough fossils in forest, taiga and swamp, and enough that touch air? | Answered 2026-12-09 (lead): "Double them": forest 60, taiga 60, swamp 15 → 30. Fossils that touch air: measured again in a default world after D541, D542 and the new shares, then the lead sets the target | Answered |
 | D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
 | D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
+| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest | Answered |
+| D571 | F1.5 | At which DNA share do the Triceratops horn set and horn colour lists open? | Answered 2026-12-10 (lead): 75 % Triceratops DNA | Answered |
+| D572 | F1.5 | Who makes the colour palettes (about 6 per colour layer per species)? | Answered 2026-12-10 (lead): an agent drafts them from each species' skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship | Answered |
+| D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Replaced by D725 (lead, 2026-12-09, confirmed again when shown this conflict): 8, so each stat within ±8 %. Tuned in playtest | Answered |
+| D574 | F1.5 | Which Stress Tolerance values do the cat and sheep donors give? | Answered 2026-12-10 (lead): cat +30 %, sheep +20 % at full share. Tuned in playtest | Answered |
+| D575 | F1.5 | How high does the jump gene lift an animal? | Answered 2026-12-10 (lead): 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit clears the 3-block low-security fence; nothing reaches the 8-block fence. Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits. Config values, tuned in playtest | Answered |
+| D576 | F1.5 | What uses an edit slot? | Answered 2026-12-10 (lead): each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the Triceratops horn set and the horn colour (one each); each special gene (as well as its special slot). Random gender and the skin variant use none | Answered |
+| D577 | F1.5 | Does the clone count that opens edit slots count all species on the drive? | Answered 2026-12-10 (lead): no, per species. Each 3 clones of a species hatched from a drive add one edit slot for that species | Answered |
+| D578 | F1.5 | When and how far does villager DNA scramble the genes? | Answered 2026-12-10 (lead): at hatch, each number gene −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random". Tuned in playtest | Answered |
+| D579 | F1.5 | How much does rabbit DNA raise the albino chance? | Answered 2026-12-10 (lead): +0.05 × min(1, share ÷ 50 %) to the morph chance, and that morph is albino. The turtle and green-parrot colour shifts land with F2.7 | Answered |
+| D580 | F1.5 | When does an effect row name the high fence? | Answered 2026-12-10 (lead): never. The Edit tab has no fence warning | Answered |
+| D581 | F1.5 | How much shorter is Poison with the immunity gene? | Answered 2026-12-10 (lead): Poison time × (1 − gene %). At +100 % or more the animal is immune. Tuned in playtest | Answered |
+| D582 | F1.5 | Advanced view: where are the edit-slot marks and gender, and how is the picked gene bar drawn? | Answered 2026-12-10 (lead, picture C2): the slot marks beside the gene name in the gene control; gender is a button in the gene control (Male, Female, Random) with "Reset Gene". The picked bar is red with a white outline; the bar under the mouse gets a white outline | Answered |
+| D583 | F1.5 | Where does the colour control go, and which layers does it list? | Answered 2026-12-10 (lead, pictures C1, C1b, C4 and C5): not over the preview, and roomy. While the colour gene is picked, a raised colour window opens over the gene grid side (option B of C5), with a close mark; the preview moves right and stays visible. A large wheel (about 82 GUI px), every editable colour layer of the species, the per-layer sliders and the presets sit in the window | Answered |
+| D584 | F1.5 | How does a player reuse a colour design? | Answered 2026-12-10 (lead): colour presets instead of a copy between items. "Save preset" saves the layer colours for the species on the hard drive, so a shared drive shares them. No cap; the list scrolls. Answered 2026-12-12 (lead): no cap stands; only an empty preset is refused | Answered |
+| D585 | F1.5 | Technical: the hatch point, the clone ledger, and the scent and vision values | Taken 2026-12-10 (F1.5 plan): F1.5 adds one hatch-roll call and one ledger call in today's hatch point, which F1.9 keeps; F1.9 writes hatches and failed eggs to the drive's ledger; donor scent and vision values are left out (no scent gene in Beta, D48; no vision gene, D262) | Answered |
+| D586 | F1.5 | Technical: the `editing` config keys | Taken 2026-12-10 (F1.5 plan): the `editing` keys live in the server config file, so the screen and the server read the same tables; the full key list is in the F1.5 task plan, Task 1 | Answered |
+| D587 | F1.5 | How do a clone's natural colours look and show (Task 8b, picture palette-question.png)? | Answered 2026-12-11 (lead): each layer's palettes follow its own texture's measured colour spread (10th to 90th percentile), not the no-neon range (that range stays for the Random button only; the no-neon recolour look was rejected); each sex rolls from its own palettes; clones show their rolled colours in game now: F1.5 adds a basic recolour (a layer takes the rolled hue and keeps its own shading), and F2.2 refines it later | Answered |
+| D588 | F1.5 | Can a player move a Phenotype layer row with the keyboard (Task 19)? | Answered 2026-12-11 (lead): yes; Tab to a row, Shift+Up or Shift+Down moves it one place with the same slide motion as a drag, and narration says its new place | Answered |
+| D589 | Beta hardening | Do we test Nublar beside other mods? | Answered 2026-12-11 (lead): a Beta hardening package, BH.3, runs agent tests beside Iris and Sodium, common performance mods and popular mods of the lead's categories, as test-only mods. Feature packages start no compat work; a real issue found earlier may be fixed (Iris in F1.5 Task 8c). Testers and the lead still play Nublar alone (D472) | Answered |
 | D560 | F1.2 | What can the player do with a syringe that holds no usable DNA? The docs say only that the draw gives one | The Sequencer takes it as it takes a filled syringe; the run adds nothing | Answered 2026-12-11 (lead): "Takes nothing, adds nothing", then "Syringe draws nothing". A syringe used on an animal that gives no usable DNA draws nothing: it stays empty, the animal takes no damage and no draw sound plays. Then (lead): "an allay is not an animal so no msg, just shouldn't do anything at all": no message either. No no-DNA filled syringe is made (F1.2 Task 15) | Answered |
 | D561 | F1.2 | What do the new syringe texts say? The spec writes the tooltip as "Contains 64 Red Parrot DNA", with no percent sign | The texts as listed | Answered 2026-12-11 (lead): keep the texts. "Contains 64% Red Parrot DNA"; fish line "Fish colours: Orange, White"; an Embryo Syringe with no known donor: "Embryo Syringe". The no-DNA syringe texts ("Filled Syringe", "No usable DNA", "Allay is not a donor") go, because a non-donor draws nothing (D560) | Answered |
 | D562 | F1.2 | Does each tropical fish colour keep its own drive entry? The drive of F1.4 has one "Tropical Fish" entry and a set of the colours sampled | One "Tropical Fish" entry and the colours | Answered 2026-12-11 (lead): one "Tropical Fish" entry. Each draw adds its percent to it and records the fish's two colours for the colour gene (15 colours, black never counts) | Answered |
@@ -9537,15 +9585,8 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D567 | F1.2, Art list | Which sounds play when a Sequencer job ends? | Answered 2026-12-10 (lead), by ear: "for the finished run replace it with the following: Sequencing complete: 12, Synthesis complete: 14". A finished sequencing run plays the game UI sound "Message" (`pk__UI_Notif_Message/1.ogg`); a finished synthesis job plays the game UI sound "ParkIssue Resolved" (`pk__UI_Notif_ParkIssue_Resolved/1.ogg`), both from the lead's extracted game-sound library, mono, levelled to the D350 rules. This replaces the chirp of D517 and D564 | Answered |
 | D568 | F1.2, Art list | What do the Fossil Processor's meters show? | Answered 2026-12-10 (lead): the left drum meter shows the run's real progress, empty at idle. The right drum meter is "recolor[ed] … to blue to show tank level": it shows the water tank's fill, also at idle with power. The two thin green columns beside the right screen are "random meters that animate with no real correlation" while a run works; nothing blinks. With no power all meters are dark. The blue is drawn from the blues the texture's own screens already have, and no texture pixel changes; speeds are guesses set in playtest | Answered |
 | D569 | F1.2, Art list | Does the Fossil Processor's console screen show something? | Answered 2026-12-10 (lead): it shows a readout while a run works, as the Sequencer monitor does. The readout strip is agent-made (D483) from the Processor's own screen colours; its speed is a guess set in playtest | Answered |
-
----
-
 ### D550 to D558: the F1.4b picks and build answers, of 2026-12-10
-
 These rows come from the lead's answers to the look pictures, the listening page and the build of F1.4b. D554 stays open until the lead answers.
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D550 | F1.4b, Art list | How large is the Processor Tanks item icon in the inventory? | Answered 2026-12-10 (lead): "Actually create real sprites for them", then "I meant the tanks", then "A". The Tanks item gets a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank. Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons | Answered |
 | D551 | F1.4b, F1.2, Art list | How do the lit tubes and the monitor of the Sequencer look? | Answered 2026-12-10 (lead): "B" and "30%". The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter, cut at white. No other glow pixel changes | Answered |
 | D552 | F1.4b, Art list | Which working loop and which power-on sound does the Processor play? | Answered 2026-12-10 (lead, by ear): "combo of F and G" and "A", then "tone down the working loops a bit, maybe G more so than F", then "sound is good". The working loop mixes the magnet hum `obj_magnet_hum_02` (F) and the generator loop `layer_gen_loop` (G), with F 2 dB and G 5 dB under the first mix. The power-on sound is `hydraulic_08` (A). The power-off sound stays | Answered |
@@ -9554,11 +9595,7 @@ These rows come from the lead's answers to the look pictures, the listening page
 | D556 | F1.4b, F1.3 | Does a worn filter lower the DNA bonus? Two tubes of the same fossil did not stack, because wear changed the percent | Answered 2026-12-10 (lead): "A". Filter wear only shortens a filter's life and no longer lowers its DNA bonus. The bonus depends only on the filter type (iron ×1.15, gold ×1.20, diamond ×1.25), so the same fossil on the same filter type always gives the same percent, and the tubes stack | Answered |
 | D557 | F1.4b, F1.1 | With D542 each try is a vein of its own species, so the fossils per chunk rise. Build D542 as written, or keep the total? | Answered 2026-12-10 (lead): "A". D542 is built as written, and the total fossils per chunk rise (a default world about 2.5 → 5.8). The lead sets the target after the count. The period-first pick replaces F1.1's rule that one species fills each 8-block cell | Answered |
 | D558 | F1.4b, F1.3 | The Processor's outline under the crosshair costs frame rate. May the outline skip the four small sticker shapes? | Answered 2026-12-10 (lead): "Keep". The outline and the collision shape of the Processor skip the four sticker shapes (a change of at most 0.075 px), for frame rate | Answered |
-
 ### D590 to D594: the 0.0.32 playtest, of 2026-12-12
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D590 | F1.4c | Which donors give a syringe of which colour? | Answered 2026-12-12 (lead): red for most donors; blue for Squid, Glow Squid, Spider, Cave Spider and Nautilus; pale yellow for Bee and Silverfish (insects, "Pale yellow"); the Glow Squid's blue fill glows | Answered |
 | D591 | F1.4c | How do Fossil Ore and Amber Ore show in caves? | Answered 2026-12-12 (lead): "Cave first". Every vein moves to touch a cave when its chunk has cave air in the vein's band; a vein with no cave stays buried; the count per chunk stays. Replaces the 0.55 chance of D553 | Answered |
 | D592 | F1.4c | How do the mod's items get coloured tooltips? | Answered 2026-12-12 (lead): one colour per item family, on the frame, the background and the name line; colours "Set B", which keeps every name colour away from vanilla's rarity colours | Answered |
@@ -9579,15 +9616,8 @@ These rows come from the lead's answers to the look pictures, the listening page
 | D825 | F1.4c, F1.11 | How is the conduit loss counted? | Answered 2026-12-12 (lead): "Per path". Each machine loses by the conduit blocks between it and its nearest generator: the path with the least loss to a generator that gives power (one with energy to give, burning or with a charged buffer). A machine beside such a generator loses nothing, and the far paddock pays for its long line. An empty, tripped or unloaded generator is no start of a line. This brings a path search into the power network, which D243's F1.11 left out; it runs only after a change of the network, never on a quiet tick | Answered |
 | D826 | F1.4c, F3.2 | Do pylon links lose power? F3.2 said "Lines carry power with no loss" | Answered 2026-12-12 (lead): "Loss per link". A pylon link loses a share per link too: `power.pylon_link_loss`, 0.50 % per link as a start value (a guess, tuned in game; 32 Power Conduits lose 8 %). A link is one step of a path in the rule of D825. F3.2 builds it; F1.4c only changes F3.2's text | Answered |
 | D827 | F1.4c, F1.4 | When does the Sequencer's slot pop-up show its frame, its slot and the inventory (D312)? The mock-up shows them in the first frame | Answered 2026-12-12 (lead): "the animation for the ring to the actual inventory GUI pop-up is a bit too fast, the inventory shows up before the ring finishes going". They show when the ring has arrived (0.3 s); the dim comes in at the click. No time value changes. F1.4c builds it after F1.5 is merged | Answered |
-
----
-
 ### D700 and later: Book of Dragons and FAUNA Engine research of 2026-12-08 and 2026-12-09
-
 These rows come from the lead's answers to the research on the mods Book of Dragons 1.4.2 and FAUNA Engine 1.3 (`reports/Book of Dragons and FAUNA Engine for the plan.md`). Both are reference only: no code is copied and no dependency is added. Designs BD-1 to BD-39 are in `reports/Book of Dragons and FAUNA Engine designs.md`.
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D700 | F2.6, R04 | Should each animal keep fear and familiarity for each player, beside trust? | Answered 2026-12-08 (lead): yes. Fear fades while the player is away. Fear does not slow trust, and the trust gains stay as D163, D286 and D495 decide. Answered 2026-12-09 (lead, D805, D808): the Beta keeps fear and familiarity, and the trust column comes with R04. In the Beta a calm minute takes away 2 × (1 + 4 × familiarity ÷ 100) fear (`keeper_memory.calm_familiarity_boost`). In R04 the trust share replaces the familiarity share, as above (`keeper_memory.calm_trust_boost`). | Answered |
 | D701 | R04 | Does harm by a player cost trust? D286 and D498 had no trust loss | Answered 2026-12-08 (lead): yes. −20 when that player hits the animal, −5 when that player breaks its feeder or a tree it eats from inside its space. Answered 2026-12-09 (lead, D805): moves to R04 with the trust column. | Answered |
 | D702 | F2.6, R04 | Does the warning and flee distance depend on the player? | Answered 2026-12-08 (lead): yes, both ways: 0.5 to 1.5 times the personal space. A keeper it knows well and does not fear gets closer or no warning; a feared player is warned or fled from sooner. This changes D165, D218, D287 and D492. Answered 2026-12-09 (lead, D808): in the Beta, known = familiarity alone, so the known-keeper line is familiarity 60, fear below 10, stress below 20. R04 puts trust back into known and adds the owner exemption. | Answered |
@@ -9645,7 +9675,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D754 | F2.1 | Which species can jump a two-block rise? | Answered 2026-12-08 (lead): the Velociraptor and the Gallimimus. Both jump a two-block rise of terrain or solid blocks. Answered 2026-12-09 (lead): the jump grows with the animal's size, up to 2 blocks. They may jump onto or over a fence, wall or gate whose top is within their jump rise and that has no power; a powered fence is never a jump target | Answered |
 | D755 | F2.1 | Does an animal that flees or hunts across water swim faster? | Answered 2026-12-08 (lead): yes, up to 1.5 times faster, at the sprint stamina cost. Answered 2026-12-09 (lead): calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain). Below a third of its stamina, a calm swimmer that does not flee or hunt heads for the nearest bank | Answered |
 | D756 | F2.4 | Does lost sleep keep slowing stamina recovery? | Answered 2026-12-08 (lead): yes. Sleep debt slows stamina recovery, down to 30 % at full debt. The halving after one missed window is the first step of the debt. D525's two stamina lines stay | Answered |
-| D757 | F1.5, F2.0, F2.1 | Is there a gene that changes how fast an animal turns? | Answered 2026-12-08 (lead): yes, an editable, inherited Agility gene scales the turn rate inside a species range. Answered 2026-12-09 (lead): donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %; Agility has no trade-off pair | Answered |
+| D757 | F1.5, F2.0, F2.1 | Is there a gene that changes how fast an animal turns? | Answered 2026-12-08 (lead): yes, an editable, inherited Agility gene scales the turn rate inside a species range. Answered 2026-12-09 (lead): donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %; Agility has no trade-off pair. Answered 2026-12-12 (lead): the gene itself is F1.5 work (registry, donor data, Edit tab); the turn-rate effect stays F2.0 and F2.1 | Answered |
 | D758 | M0.B00, F2.1, F2.5 | Where do the movement values live that many species share? | Answered 2026-12-08 (lead): weight classes in one shared file (mass, acceleration time, wade share, waterline). A species names its class and may override single values. The D525 acceleration time and the D382 wade share move to the class. Answered 2026-12-09 (lead): the proposed classes stand: light, medium, heavy and titanic. M0.B00 is merged, so F2.1 builds the file | Answered |
 | D759 | F3.1 | Can a Velociraptor open a door? | Answered 2026-12-08 (lead): it is decided with buildings and fences, in F3.1. Nothing now | Answered |
 | D760 | F2.4, F2.5 | May an animal carry food away, and do parents feed their young? | Answered 2026-12-08 (lead): yes. An animal that gets no place at the food takes one piece and eats it nearby; a carnivore parent carries a piece to its young. Head contact is needed only for the take. Follow-up 2026-12-09: young animals take and carry a piece like any animal | Answered |
@@ -9692,36 +9722,25 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D801 | F1.12 | Should a lab recipe work before the recipe book shows it? | Answered 2026-12-09 (lead): keep. A lab recipe works whenever its materials are there; the recipe book only shows it later | Answered |
 | D802 | Unassigned backlog | Should the tablet guide show the looks that a player has seen? | Answered 2026-12-09 (lead): yes. One variant page per species lists the skin sets and morphs that the player has seen. No separate nature page | Answered |
 | D803 | Global constraints, F2.1, F2.2, F2.3, BH.1 | Do the distance lines need a margin, as D326 asked? | Answered 2026-12-08 (set without a question, as a technical start value): a 4-block margin on each side of every distance line, as config values. It answers D326 and adds the margin to the D393 leg lines at 32, 48 and 64 blocks, the F2.3 layer hold, the F2.2 frame-skip lines and the 32-block bend cadence. D299 stays gated and D328 stays pending | Answered |
-
 ### D804 to D808: taming after the Beta, of 2026-12-09
-
 These rows come from the lead's decisions of 2026-12-09 on the taming ledger: where each taming mechanic goes once taming leaves the Beta, and how the Beta rules read without trust.
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D804 | R04, M0.B00, F1.12, F2.0, F2.1, F2.2, F2.3, F2.4, F2.5, F2.6, F2.7, F3.3, F4.1, BH.2, Art list | Does taming ship in the Beta? | Answered 2026-12-09 (lead): no. Taming leaves the Beta and becomes the new Release 1 package R04: Taming, which depends on the released Beta. The Beta ships with wild dinosaurs only. F2.6 loses taming. The BH.2 passive-trust check (D433), the 12 taming art rows (8 mark overlays, 4 keeper tools) and the "first tamed" advancement (D493) move to R04 | Answered |
 | D805 | F2.0, F2.6, R04 | What does the Beta keep of the per-player memory without taming? | Answered 2026-12-09 (lead): fear and familiarity (D700 without trust). Hand-feeding stays in F2.6: it fills hunger, takes away 10 fear and adds 5 familiarity, with its feed order and gesture, its 2,400-tick wait and its hunger gate. The sneak approach with food (D287), the food look and approach (D730), the badly timed feed (D497), witness fear, startle, the reaction distance and the people prior stay. "Knows you" reads familiarity only. The trust column and every trust gain, loss, factor and lock move to R04. R04 adds trust back into "knows you" and the trust-based exemptions | Answered |
 | D806 | F2.5, F2.6, R04 | Which keeper rules that read trust stay in the Beta? | Answered 2026-12-09 (lead): three rules stay in the Beta. The keeper introduction (D750) needs familiarity 60 in place of known 60. The guest touch look (D740) needs familiarity 50 and fear below 10, with no trust clause. The lead length per species (D788) stays as it is. The need cue (D777) moves to R04 | Answered |
 | D807 | R04, F1.9, Unassigned backlog | Which taming items from outside the Beta join R04? | Answered 2026-12-09 (lead): riding and mount storage (D487, D761), an owner on a hatch without sneaking (F1.9 "Not in Beta"), and taming by stun and calming food (D486), still blocked on the guns (D08). The tablet park list and group orders stay in the Unassigned backlog (D728, D746) | Answered |
 | D808 | F2.5, F2.6, R04 | How do the trust terms of the rules that stay in the Beta read without trust? | Answered 2026-12-09 (lead): known (D702) reads familiarity alone, so the known-keeper line is familiarity 60, fear below 10, stress below 20. The startle (D704) spares a player out of view at familiarity above 40 (noticed earlier) and above 70 (never noticed), and its fear is 10 × (1 − knew) × (1 − familiarity ÷ 100). The calm-minute fear relief (D700) is 2 × (1 + 4 × familiarity ÷ 100); in R04 the trust share replaces the familiarity share, as D700 says today. The people prior (D705) has a trust term of 0 in the Beta; R04 adds trust back | Answered |
-
 ### D809 to D811: skin sets across models and mixed variants, of 2026-12-10
-
 These rows come from the lead's test of 2026-12-10: the Brachiosaurus Sorna skins on the Nublar model and back, the mixed-look mock-ups, and the Sequencer review of the same day.
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D809 | F2.2, R02, Unassigned backlog, Art list | Can a skin set draw on another model of its species? | Answered 2026-12-10 (lead): yes, for every species with more than one model. A tool moves the body layers; each model keeps its own detail layers, tinted to the set's colours. Sex stays matched, and a one-sex cube (crest) takes paint only from the same sex. The Brachiosaurus JP and JW looks are one Nublar set: JP female, JW male | Answered |
 | D810 | F2.2, F2.5 | How does a young of two parents with different skin sets look? | Answered 2026-12-10 (lead): each body layer group (base, belly, pattern) comes whole from a random parent. Eyes, teeth, mouth, nostrils and claws keep the young's model shapes; only their colours mix. The young's sex picks the sets | Answered |
 | D811 | F1.5, F1.4 | Can a player mix skin sets in the Sequencer? | Answered 2026-12-10 (lead): yes, at 100 % DNA once every skin set of the species has been cloned (hatched) at least once on the drive. No hybrid entry or mode: the mixed look is the result of the player's picks. The game calls skin sets "variants"; albino and melanistic stay "morphs". A Phenotype gene holds the picks: a Variant row for the model, a variant for base, belly and each detail colour, a tick box for each pattern layer of each variant (any number on together), and drag-and-drop order for belly and patterns (base first, details last). Same-named layers show their variant ("Stripes · Sorna"). The Colour gene holds only the colours: the approved C5 B window (D583), its layer list with variant tags and without detail layers, the hidden colour line, and no natural-colour swatches, no saved-and-new swatch and no hex value. The lock note is a compact chip inside the list. No edit slot and no risk. With gender Random the layer picks wait until the sex is set. A named variant keeps its genes when a layer changes. Bred young keep D810. The Edit preview zooms with the mouse wheel (1× to 4×, toward the pointer, double-click resets) and has an Inspect view over the Edit page | Answered |
-
 ### D812: predator eyeshine, of 2026-12-11
-
 This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three colours, opacity and patterned glow).
-
-| Id | Work package | Question | Default if unanswered | Status |
-| --- | --- | --- | --- | --- |
 | D812 | F2.2 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.2 | Answered |
+### D830: the Large Generator in M1, of 2026-12-12
+| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6, and F1.9 follows it in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+### D840: base switch in the Edit tab, of 2026-12-12
+| D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
 
 ## Change log
 
@@ -9868,6 +9887,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.
 - **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
+- **2026-12-10 (lead: F1.5 open items):** D570 to D586. F1.5: risk counts all donors, horn lists at 75 %, palettes drafted from textures, variation 5 %, stress, jump, villager, rabbit and immunity numbers, slot use, per-species clone count, no fence warning, red picked bar with a white outline, a pop-out colour window over the gene grid with every layer, and drive presets instead of a copy.
 - **2026-12-09 (Book of Dragons and FAUNA Engine research):** D700 and later, from the lead's answers of 2026-12-08 and 2026-12-09. F2.0 to F2.7: fear and familiarity per player, sight and hearing ranges, wounds that slow, herd flight on a shared heading, body mass and knockback, swimming at a waterline, body contact and stuck arrows, new owner orders, rules for food, sleep and stress, colour families and named variants. F4.1: a paleontologist visits after the first fossil. Every distance line gets a 4-block margin (D326). The tablet, riding, prey handling and the Release 1 species get the research pointers. Designs BD-1 to BD-39 are in `reports/Book of Dragons and FAUNA Engine designs.md`.
 - **2026-12-09 (lead: taming after the Beta):** D804 to D808. Taming leaves the Beta and becomes the Release 1 package R04: Taming, which depends on the released Beta. F2.6 keeps detection, warnings, hand-feeding and a keeper memory of fear and familiarity. The keeper introduction and the guest touch look stay and read familiarity. The lead length stays. In the Beta, known, the startle and the calm-minute fear relief read familiarity, and the people prior has no trust term (D808). The owner tools, keeper tag, fetch, the collapse, the BH.2 passive-trust check, the first-tamed advancement and 12 art rows move to R04. Riding, mount storage, an owner on a hatch and taming by stun join R04.
 - **2026-12-10 (lead: skin sets across models, mixed variants):** D809 to D811, D799 changed. F2.2: skin sets draw on every model of their species; mixed looks for every species with two sets; the Brachiosaurus JP and JW looks are one Nublar set. F1.5: a Phenotype gene mixes variants layer by layer at 100 % DNA once every variant is hatched on the drive, with no edit slot and no risk; patterns stack in an order the player drags; the Colour gene keeps the approved C5 B window with variant tags; the Edit preview zooms and has an Inspect view. F2.5 part B: a small colour blend shows in the young, and the copies passed on stay unblended. R02: Parasaurolophus. Unassigned backlog: Stegosaurus.
@@ -9878,3 +9898,5 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
 - **2026-12-12 (0.0.32 playtest, second and third batches):** F1.4c gets 11 more steps: the machine break burst, the Netherite Tank in the Processor, the Processor's cleared progress and the "No input" rule, the status panel's fade and size, the fossil on the Processor's screen, the Embryo Syringe's new sprite and creative stacks, the Egg Printer's chip, shift-click in the Incubator and on the Sequencer's pages, the Gold Power Conduit, the loss on each machine's conduit line and the pop-up's timing. D143, D243, D283 and D78 change; D303 gets one exception. New rows D816 to D827, all answered: the lead picked "Gold only", "Per path", "Craft + swap (default)", "Loss per link" (pylons, built in F3.2) and "Only when stuck (default)". The Edit-tab slider is checked after F1.5 is merged.
+- **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
+- **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
