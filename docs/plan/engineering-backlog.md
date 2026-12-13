@@ -740,9 +740,10 @@ flowchart LR
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
   F111 --> F111b["F1.11b"]
+  G2 --> F111b
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs in lane 2 after F1.4c and before F1.9.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs beside F1.6 in lane 2, and F1.9 follows it.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -3200,7 +3201,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 
 - **Size:** M
 - **Depends on:** F1.10, F1.11 (both done)
-- **Runs:** lane 2, after F1.4c and before F1.9. It needs no lab package, so it does not hold up the lab chain in lane 1. The M1 exit gate waits for it.
+- **Runs beside:** F1.6, in lane 2: it starts when F1.6 starts, after F1.4c, and F1.9 follows it in lane 2 (D830). It needs no lab package, so no package waits for it. The M1 exit gate does.
 - **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
 
 **In game:** a Large Generator burns fuel 2 times longer and gives 4 times the power of a Basic Generator. A pump handle switches it, its rear door shows the stored energy, the output and the fuel, and on overload it runs on its buffer and then trips.
@@ -9675,7 +9676,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2 after F1.4c, before F1.9. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6, and F1.9 follows it in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
 
 ## Change log
 
