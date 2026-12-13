@@ -1434,7 +1434,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 All values are config values, and playtests tune them.
 
-| Value | Basic Generator | Large Generator (F3.2) |
+| Value | Basic Generator | Large Generator (F1.11b) |
 | --- | --- | --- |
 | Output while it burns | 200 FE per tick | 800 FE per tick (4 ×) |
 | Buffer | 20,000 FE (5 s) | 80,000 FE (5 s) |
@@ -3544,7 +3544,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 ### F3.2 Power grid: Large Generator, pylons, fence power
 
-F3.2 is a Large Generator and pylon lines that carry power from the lab to every fence line of a large park.
+F3.2 is a Large Generator and pylon lines that carry power from the lab to every fence line of a large park. The Large Generator is built earlier, in the M1 package F1.11b (D830).
 
 #### At a glance
 

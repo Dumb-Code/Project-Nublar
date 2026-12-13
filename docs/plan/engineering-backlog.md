@@ -726,6 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
+- F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
 - F1.8: Incubator.
 - F1.10: only the shared code that every machine needs first.
@@ -738,9 +739,10 @@ flowchart LR
   M0 --> F11["F1.1"] --> G1
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
+  F111 --> F111b["F1.11b"]
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs in lane 2 after F1.4c and before F1.9.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -3063,7 +3065,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - Exploding generators, a battery block, a power meter block.
 - Comparator output.
 - A generator thunderstorm failure (Candidates). A generator trips only on overload (D242).
-- The Large Generator and pylons (F3.2).
+- The Large Generator (F1.11b, D830) and pylons (F3.2).
 - Machine draw values (each machine package sets its own draw inside the budget of this package).
 
 #### Basic Generator
@@ -3191,6 +3193,95 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 - A placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1.
 
 **Changed since last review:** The player can dye the Basic Generator, and F1.7 builds the dye (D539). Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers before the generator's own buffer. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time. The conduit has an agent-made placeholder look.
+
+### F1.11b: Large Generator
+
+F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power network (D830). Pylons and fence power stay in F3.2.
+
+- **Size:** M
+- **Depends on:** F1.10, F1.11 (both done)
+- **Runs:** lane 2, after F1.4c and before F1.9. It needs no lab package, so it does not hold up the lab chain in lane 1. The M1 exit gate waits for it.
+- **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
+
+**In game:** a Large Generator burns fuel 2 times longer and gives 4 times the power of a Basic Generator. A pump handle switches it, its rear door shows the stored energy, the output and the fuel, and on overload it runs on its buffer and then trips.
+
+#### At a glance
+
+- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the network status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
+- **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
+- **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
+
+#### Steps
+
+- [ ] Fuel and output.
+  - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
+  - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
+  - Buffer 80,000 FE (5 s).
+  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values.
+- [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the network status. Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
+- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
+  - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
+  - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
+- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
+  - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
+  - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
+  - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
+  - Drawers `sector_1` to `sector_7`: lit = ceil(7 × load ÷ supply), from the top. None is lit at idle.
+  - States: no power, power on, idle, working, overload, tripped and power off. The clips of the model show the same poses, and the Large Generator part of F3.2 in the Feature specs describes them.
+  - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
+  - The shake moves `body` and the side doors. It is stronger with the load.
+  - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
+- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
+  - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
+  - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
+  - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
+  - A click during the power-on motion does nothing.
+  - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
+- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
+  - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
+  - A dye in the hand never opens the GUI screen and never moves the pump.
+  - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
+  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses its own `UNLIT_SHADE` (F1.4b).
+  - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
+  - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
+- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
+  - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
+  - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
+  - Technical choice: on a network with a Large Generator, the trip of every generator waits until the buffers of all its Large Generators are empty.
+  - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
+- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
+- [ ] Sounds: running loop and out of fuel.
+- [ ] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `power.large_fuel_multiplier` | 2 |
+| `power.large_output_multiplier` | 4 |
+| `power.large_buffer_fe` | 80,000 (5 s of output) |
+
+#### Produces and art
+
+- **Produces:** `GeneratorBlockEntity` (large).
+- **Art:** see Art list → Power (the Large Generator rows). Not done until those rows are Done (no Placeholder, no To check). The item sprite and the screen art have no maker yet: the task plan says how each is made, under the art rules (no significant new art unasked).
+
+#### Acceptance (both loaders)
+
+- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the network status.
+- The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
+- The drawers follow the load: none at idle, 4 at half load, 7 at full load.
+- GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
+- GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
+- A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
+- GameTest, with the F1.11 test consumers: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
+- GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
+- Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
+- A conduit that touches the port block of the Large Generator meets the middle of the port.
+- No generator gives a comparator signal.
+- Each generator state plays its own sound event.
+- The recipe row crafts in survival.
 
 ### F1.12: Lab recipes and advancements
 
@@ -6894,19 +6985,16 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 **Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759).
 ### F3.2: Power grid
 
-F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 power network.
+F3.2 adds pylons, and it puts fence power on the F1.11 power network. The Large Generator is built earlier, in F1.11b (D830).
 
 - **Size:** M
-- **Depends on:** M2
-- **Touches:** `J/block/entity/GeneratorBlockEntity` (large), the Large Generator screen, new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`.
+- **Depends on:** M2, F1.11b
+- **Touches:** new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`.
 
-**In game:** a Large Generator burns fuel longer and gives more power. Pylons carry power up to 32 blocks per link with no loss, and when fuel ends the fence lamps go dark post by post within seconds.
+**In game:** pylons carry power up to 32 blocks per link with no loss, and when fuel ends the fence lamps go dark post by post within seconds.
 
 #### At a glance
 
-- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the line status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
-- **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
-- **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the pole height. The Wire Spool links pylons to each other and to fence posts, up to 32 blocks apart.
 - **Cables.** A pylon cable follows any slope, like a fence wire. A pylon also feeds the nearest post within 4 blocks, and it hums.
 - **Draw.** Lines carry power with no loss. Fences draw power post by post. An overload trips the generator.
@@ -6918,48 +7006,6 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - Backup generators.
 - A battery block, a power meter block and comparator output.
 - Forced chunk loading.
-
-#### Scope: Large Generator
-
-- [ ] Fuel and output.
-  - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
-  - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
-  - Buffer 80,000 FE (5 s).
-  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values.
-- [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the line status. The task plan defines the line status.
-- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
-  - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
-  - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
-- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
-  - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
-  - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
-  - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
-  - Drawers `sector_1` to `sector_7`: lit = ceil(7 × load ÷ supply), from the top. None is lit at idle.
-  - States: no power, power on, idle, working, overload, tripped and power off. The clips of the model show the same poses, and F3.2 in the Feature specs describes them.
-  - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
-  - The shake moves `body` and the side doors. It is stronger with the load.
-  - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
-- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
-  - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
-  - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
-  - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
-  - A click during the power-on motion does nothing.
-  - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
-- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4).
-  - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
-  - A dye in the hand never opens the GUI screen and never moves the pump.
-  - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
-  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses its own `UNLIT_SHADE` (F1.4b).
-  - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
-  - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
-  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
-- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
-  - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
-  - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
-  - Technical choice: on a network with a Large Generator, the trip of every generator waits until the buffers of all its Large Generators are empty.
-  - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
-- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
-- [ ] Sounds: running loop and out of fuel.
 
 #### Scope: Pylons
 
@@ -6999,9 +7045,6 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 | Key | Default |
 | --- | --- |
-| `power.large_fuel_multiplier` | 2 |
-| `power.large_output_multiplier` | 4 |
-| `power.large_buffer_fe` | 80,000 (5 s of output) |
 | `power.pylon_cable_blocks_per_spool` | 20 |
 | `power.pylon_range` | 32 blocks |
 | `power.pylon_feed_range` | 4 blocks |
@@ -7011,9 +7054,9 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 #### Produces, recipes and art
 
-- **Produces:** `GeneratorBlockEntity` (large), `PylonBlock`, fence membership in `PowerNetwork`.
-- **Recipe rows:** Large Generator. Pylon head. Pole block. F3.4 adds them from the approved recipe table.
-- **Art:** see Art list → Power (Large Generator, pylons, power lines, item sprites, sounds). Not done until those rows are Done (no Placeholder, no To check).
+- **Produces:** `PylonBlock`, fence membership in `PowerNetwork`.
+- **Recipe rows:** Pylon head. Pole block. F3.4 adds them from the approved recipe table.
+- **Art:** see Art list → Power (pylons, power lines, pylon item sprite, pylon hum). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance (both loaders)
 
@@ -7026,19 +7069,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - The generator chunk of a lit paddock unloads for 10 in-game minutes with 5 minutes of fuel left. The lamps stay lit. After the chunk loads, the fuel is gone, and the lamps go dark post by post.
 - Two pylons 32 blocks apart link with a spool and carry full power. At 33 blocks the link fails.
 - A pylon within 4 blocks of a post feeds the nearest post with no link.
-- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the line status.
-- The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
-- The drawers follow the load: none at idle, 4 at half load, 7 at full load.
-- GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
-- GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
-- A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
-- GameTest: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
-- GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
-- Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
-- A conduit that touches the port block of the Large Generator meets the middle of the port.
-- No generator gives a comparator signal.
 - A line draws between two connected pylons on both clients and stays visible while its span is on screen.
-- Each generator state plays its own sound event.
 - The recipe rows craft in survival: F3.4 tests it, because F3.4 adds them after this package.
 
 #### Carried from F1.11
@@ -7290,7 +7321,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 #### Scope
 
 - [ ] Build the park rows of "Recipes and progression gates". The lead approved Claude's draft with changes.
-  - The rows are the "Recipe rows" of F3.1 (fence items), F3.2 (Large Generator, pylon head) and F3.3 (feeders).
+  - The rows are the "Recipe rows" of F3.1 (fence items), F3.2 (pylon head and pole block) and F3.3 (feeders). F1.11b adds the Large Generator row.
 - [ ] One recipe per feeder.
   - The Large Carnivore Feeder uses the Small Carnivore Feeder.
   - Each taller herbivore feeder uses the one below it.
@@ -7310,7 +7341,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 
 - Unit test: every registered item in the creative tabs (lab and park) has a recipe, a creative-only mark or a listed survival source (a drop, a loot table, a trade or a machine output).
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
-- The Large Generator, pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
+- The pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
 
 ---
@@ -8515,7 +8546,7 @@ Each vehicle part except the body serves both vehicles.
 | Wire Spool | F3.1 | Iron depth (iron, copper) | `CIC` / `CKC` / `CIC`. Out 4. See note | Approved |
 | Fence Remover | F3.1 | Iron | `I.I` / `.I.` / `K.K` | Approved |
 | Fence switch | F3.1 | Iron | `.E.` / `IRI`. E = lever | Approved |
-| Large Generator | F3.2 | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
+| Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
 | Pylon head | F3.2 | Iron depth (copper) | `CAC` / `.I.`. A = lightning rod. It sits on a fence pole | Approved |
 | Small Carnivore Feeder (`small_carnivore_feeder`) | F3.3 | Iron | `ITI` / `IZI` / `IPI` | Approved |
 | Large Carnivore Feeder (`large_carnivore_feeder`) | F3.3 | Iron | `TIT` / `IXI`. X = Small Carnivore Feeder | Approved |
@@ -8857,8 +8888,8 @@ These rows come from the lead's answers to the M3 open items on 2026-10-12. Most
 | D184 | F3.1 | Spool icon (F22): does the artist draw 12 fill stages? | Answered 2026-10-12 (lead). Follow-up pass, reversed: the code shows the 10 stage sprites of the asset repo, not 12. A deviation from parity F22 for art reasons. This replaces "the artist draws 12 fill-stage sprites" | Answered |
 | D185 | F3.1 | Do the design doc's four film fence kinds (Perimeter, Large Carnivore, Small Carnivore, Light Herbivore) ship? | Answered 2026-10-12 (lead): no. They stay out of Beta. Beta has the two parity posts only | Answered |
 | D186 | F3.1 | What does the fence switch block look like? No art and no reference exist. | Answered 2026-10-12 (lead, follow-up pass): a lever like the vanilla lever on a metal post plate. A small new model (Art list) | Answered |
-| D187 | F3.2 | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values. Changed by D519 on 2026-12-07: a new model with a live screen on it replaces the blinking lights. The GUI screen stays | Answered |
-| D188 | F3.2 | Large Generator start values. | Answered 2026-10-13 (lead, final pass): accepted. Large Generator 800 FE per tick (4 × the Basic Generator), fuel lasts 2 × longer, buffer 80,000 FE. It runs 80 posts alone, or about 48 beside a fully upgraded lab. Other mods' cables may take the full output (no export cap) | Answered |
+| D187 | F1.11b | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values. Changed by D519 on 2026-12-07: a new model with a live screen on it replaces the blinking lights. The GUI screen stays | Answered |
+| D188 | F1.11b, F3.2 | Large Generator start values. | Answered 2026-10-13 (lead, final pass): accepted. Large Generator 800 FE per tick (4 × the Basic Generator), fuel lasts 2 × longer, buffer 80,000 FE. It runs 80 posts alone, or about 48 beside a fully upgraded lab. Other mods' cables may take the full output (no export cap) | Answered |
 | D189 | F3.2 | Pylon range, how a pylon meets a fence, pylon sound. | Answered 2026-10-12 (lead): link range 32 blocks. The player links pylon to pylon and pylon to post with the Wire Spool. A pylon also feeds the nearest post within 4 blocks. A pylon hums | Answered |
 | D190 | F3.3 | What are the feeder models, and how big are they? | Answered 2026-10-12 (lead), after clip playback: every feeder model is an in-ground hatch. y = 0 is the ground. A shut hatch shows only its lid. The first reading (heights 2.9 to 8.7 blocks) was mostly shaft below the ground. Feeder 1 is the small carnivore hatch (3 × 3). Feeder 2 is the large one (5.25 × 4.88), with more feeding spots | Answered |
 | D191 | F3.3 | How do the four herbivore feeders differ? | Answered 2026-10-12 (lead): by the height of the food lift. Feeder 5 low (Triceratops, Gallimimus), Feeder 3 medium, Feeder 4 tall, Feeder 6 very tall (Brachiosaurus). Same behaviour. The lead named no species for medium and tall | Answered |
@@ -9352,7 +9383,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
 | D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. It stays although the Processor plays the same file when it finishes ("keep the start sound as I chose"). Replaced on 2026-12-10: see D566. Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
 | D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". An idle Sequencer that loses power: "play it when idle too". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
-| D519 | F3.2, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187). Changed by D530 on 2026-12-08: number displays replace the screen, and the model has a fence warning sign | Answered |
+| D519 | F1.11b, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187). Changed by D530 on 2026-12-08: number displays replace the screen, and the model has a fence warning sign | Answered |
 
 ### D520 and later: Prehistoric Kingdom Update 17 review of 2026-12-08
 
@@ -9377,7 +9408,7 @@ This row comes from the lead's review of the generator mock-ups. The approved cl
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D530 | F3.2, Art list | What is on the Large Generator, and how does it behave from power on to power off? | Answered 2026-12-08 (lead). Parts, after the breaker cabinet of the film: "the high voltage/danger panels : pull these from the electric fences", "vent grate(ensure that the smoke and other emission vfx comes from these)", "the sector selectors", "wire harness", "circuit breaker with ratcheting pump, have the pump interactable so the player can toggle it to turn on the generator" and "status displays(rework the existing screen to match these)". The vents keep their old look: "revert the grate vent design, the old one was cleaner". Behaviour, from the full-run clip: "build the design and behavior, I approve the new model+texture". The clip shows the drawers follow the load, an overload that drains the stored energy before the breaker trips, and a tripped generator that stays off until the pump is used. For the Large Generator this changes D242 (it trips at once and starts again by itself) and adds the pump to the switches of D509. The lead approved the plan text the same day ("Yes, approve"), with two proposals: one click gives all three strokes, and a new Large Generator is off | Answered |
+| D530 | F1.11b, Art list | What is on the Large Generator, and how does it behave from power on to power off? | Answered 2026-12-08 (lead). Parts, after the breaker cabinet of the film: "the high voltage/danger panels : pull these from the electric fences", "vent grate(ensure that the smoke and other emission vfx comes from these)", "the sector selectors", "wire harness", "circuit breaker with ratcheting pump, have the pump interactable so the player can toggle it to turn on the generator" and "status displays(rework the existing screen to match these)". The vents keep their old look: "revert the grate vent design, the old one was cleaner". Behaviour, from the full-run clip: "build the design and behavior, I approve the new model+texture". The clip shows the drawers follow the load, an overload that drains the stored energy before the breaker trips, and a tripped generator that stays off until the pump is used. For the Large Generator this changes D242 (it trips at once and starts again by itself) and adds the pump to the switches of D509. The lead approved the plan text the same day ("Yes, approve"), with two proposals: one click gives all three strokes, and a new Large Generator is off | Answered |
 
 ### D531: no warning tab, of 2026-12-08
 
@@ -9401,7 +9432,7 @@ This row comes from the lead's request in the asset repo.
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D534 | F3.2, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
+| D534 | F1.11b, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
 
 ### D532 and D535: Prehistoric Kingdom Update 18 review of 2026-12-08
 
@@ -9640,6 +9671,12 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | --- | --- | --- | --- | --- |
 | D812 | F2.2 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.2 | Answered |
 
+### D830: the Large Generator in M1, of 2026-12-12
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2 after F1.4c, before F1.9. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -9794,3 +9831,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
 - **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
+- **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
