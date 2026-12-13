@@ -122,7 +122,8 @@ import org.lwjgl.glfw.GLFW;
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
  * that a click on the line opens, in its Advanced view.
  * {@code f14_t18_dark_animals} shows the bars of two dark animals,
- * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
+ * which are a little lighter than the animals. {@code f14_t18_size} shows the scrolled list of
+ * 14 Size donors. F1.4c Task 11 added Silverfish as the 14th donor.
  * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
  * that no animal gives.
  * The {@code f14_t19} pictures show the Sequence tab in the narrow frame, in windows that are 320
@@ -1721,7 +1722,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f14_t18_dark_animals", AWAY, List.of());
         clickGene(fixture, SIZE_ROW);
         context.runOnClient(client -> require(
-                showsText(client, "1/13") && showsText(client, "Axolotl"),
+                showsText(client, "1/14") && showsText(client, "Axolotl"),
                 "The card of Size does not start at its first animal"));
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
