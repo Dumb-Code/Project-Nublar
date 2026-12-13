@@ -198,8 +198,23 @@ public final class ShareSlider extends AbstractWidget {
 
     /** The handle's middle: its share of the track, kept 2 px inside each end. */
     private int handleCentre() {
-        int place = (int) Math.round(getX() + getWidth() * (double) this.value / FULL_PERCENT);
-        return Mth.clamp(place, getX() + 2, getX() + getWidth() - 2);
+        return getX() + handleCentre(getWidth(), this.value);
+    }
+
+    private static int handleCentre(int width, int percent) {
+        int place = (int) Math.round(width * (double) percent / FULL_PERCENT);
+        return Mth.clamp(place, 2, width - 2);
+    }
+
+    /**
+     * Returns the left edge of the handle at a share, from the slider's left edge, so a screen can
+     * keep a text clear of it.
+     *
+     * @param width the slider's width in GUI pixels
+     * @param percent the share, 0 to 100
+     */
+    public static int handleLeft(int width, int percent) {
+        return handleCentre(width, percent) - HANDLE_WIDTH / 2;
     }
 
     private static void blit(

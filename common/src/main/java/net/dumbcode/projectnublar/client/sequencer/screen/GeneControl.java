@@ -312,7 +312,7 @@ final class GeneControl {
         if (bar.gene() != null && bar.gene().kind() == GeneKind.COLOUR) {
             return;
         }
-        this.usage = Component.translatable(KEY + "used", model.editsUsed(), model.editSlots());
+        this.usage = GeneGrid.usage(model);
         this.pipCount = Math.min(model.editSlots(), PIPS_IN_VIEW);
         this.pipStart = 96 - this.pipCount * PIP_STEP;
         this.pips.setRectangle(

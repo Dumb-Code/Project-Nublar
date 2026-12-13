@@ -129,4 +129,13 @@ class ShareSliderTest {
         assertEquals(40, slider.value());
         assertEquals(List.of(), changes);
     }
+
+    /** The 2 px handle stands at its share of the track, its middle kept 2 px inside each end. */
+    @Test
+    void theHandleStandsAtItsShareInsideTheEnds() {
+        assertEquals(1, ShareSlider.handleLeft(WIDTH, 0));
+        assertEquals(42, ShareSlider.handleLeft(WIDTH, 50));
+        assertEquals(WIDTH - 3, ShareSlider.handleLeft(WIDTH, 99));
+        assertEquals(WIDTH - 3, ShareSlider.handleLeft(WIDTH, 100));
+    }
 }

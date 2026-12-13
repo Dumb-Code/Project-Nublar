@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -15,9 +17,10 @@ import org.jetbrains.annotations.Nullable;
  * the window keeps it and closing the screen drops it. One Apply at a time: Apply notes the colours
  * that it sent, and while they wait Apply is off ({@link #isAwaited}). The wait ends at the
  * server's acceptance, a synced genome that holds the sent colours ({@link #follow}), or at the
- * server's refusal ({@link #refused}); a later send of the page replaces the sent colours ({@link
- * #sending}). Closing the screen drops it with the page. The player may go on trying while it
- * waits, and no other sync drops that try. Not thread-safe: the client thread only.
+ * server's refusal ({@link #refused}); a later send of the page replaces the sent colours, and the
+ * try takes its colours on the layers that still hold the sent ones ({@link #sending}). Closing the
+ * screen drops it with the page. The player may go on trying while it waits, and no other sync
+ * drops that try. Not thread-safe: the client thread only.
  */
 final class ColourTry {
     private @Nullable Map<VariantLayer, LayerColour> colours;
@@ -89,9 +92,9 @@ final class ColourTry {
     /**
      * Returns the page's send of its candidate that keeps the wait of an Apply in step: a later
      * send while the sent colours wait, such as another base or a donor that leaves before the
-     * server's sync, replaces them with its own. The wait then ends when the server's genome holds
-     * the later colours ({@link #follow}), or at a refusal. Apply notes its own colours after its
-     * send ({@link #sent}).
+     * server's sync, replaces them with its own, and the try follows it ({@link #followSend}). The
+     * wait then ends when the server's genome holds the later colours ({@link #follow}), or at a
+     * refusal. Apply notes its own colours after its send ({@link #sent}).
      *
      * @param send the send of the edit packet
      * @return the send to give the page's candidate
@@ -99,11 +102,48 @@ final class ColourTry {
     Consumer<DinoData> sending(Consumer<DinoData> send) {
         Objects.requireNonNull(send, "send");
         return wish -> {
-            if (this.sent != null) {
-                this.sent = Map.copyOf(wish.layerColours());
+            Map<VariantLayer, LayerColour> replaced = this.sent;
+            if (replaced != null) {
+                Map<VariantLayer, LayerColour> later = Map.copyOf(wish.layerColours());
+                this.sent = later;
+                followSend(replaced, later);
             }
             send.accept(wish);
         };
+    }
+
+    /**
+     * Takes a later send into the try: a layer that still has the colour that Apply sent takes the
+     * later send's colour, or none when the send dropped it, such as the swatch of a donor that
+     * left. A layer that the player changed after Apply keeps the change. A try equal to the later
+     * colours ends.
+     */
+    private void followSend(
+            Map<VariantLayer, LayerColour> replaced, Map<VariantLayer, LayerColour> later) {
+        Map<VariantLayer, LayerColour> tried = this.colours;
+        if (tried == null) {
+            return;
+        }
+        Map<VariantLayer, LayerColour> kept = new LinkedHashMap<>(tried);
+        Set<VariantLayer> layers = new HashSet<>(replaced.keySet());
+        layers.addAll(later.keySet());
+        for (VariantLayer layer : layers) {
+            LayerColour applied = replaced.get(layer);
+            LayerColour next = later.get(layer);
+            if (!Objects.equals(tried.get(layer), applied) || Objects.equals(applied, next)) {
+                continue;
+            }
+            if (next == null) {
+                kept.remove(layer);
+            } else {
+                kept.put(layer, next);
+            }
+        }
+        Map<VariantLayer, LayerColour> followed = kept.equals(later) ? null : Map.copyOf(kept);
+        if (!Objects.equals(followed, tried)) {
+            this.colours = followed;
+            this.version++;
+        }
     }
 
     /** Returns true while colours that Apply sent wait for the server's answer: Apply is off. */

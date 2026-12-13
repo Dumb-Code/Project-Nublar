@@ -43,6 +43,12 @@ final class ColourTools {
      */
     static final int SLIDER_HIT = SLIDER_PITCH - SLIDER_DOWN;
 
+    /**
+     * The room of a slider's name, from the slider's left edge: it ends 1 px left of the handle at
+     * 100 %, so a handle at the full share covers no letter. A longer name is cut.
+     */
+    static final int NAME_ROOM = ShareSlider.handleLeft(SLIDER_WIDTH, 100) - 1;
+
     private final Consumer<LayerColour> onChange;
     private final ColourWheel wheel;
     private final BrightnessStrip strip;

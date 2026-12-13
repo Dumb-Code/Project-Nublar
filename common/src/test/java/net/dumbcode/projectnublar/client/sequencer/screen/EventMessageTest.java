@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.minecraft.network.chat.Component;
@@ -119,6 +120,28 @@ class EventMessageTest {
 
         assertSame(second, message.text());
         assertTrue(message.isShowing(1.6));
+    }
+
+    /**
+     * The Edit tab gives its slot reason again when it shows (F8, review #7) and shows it at the
+     * screen's time, which runs on while another tab shows: the message shows on the tab's first
+     * frame. At the time of the page's last frame, 3 s back, it was gone before that frame.
+     */
+    @Test
+    void aMessageAtTheScreenTimeShowsOnTheFirstFrameAfterTheTabShows() {
+        double lastEditFrame = 1.0;
+        double tabShown = lastEditFrame + 3.0;
+        double firstFrame = tabShown + 0.05;
+        EventMessage message = new EventMessage(FRAME, SequencerWidgetLooks.MESSAGE);
+        Component reason = ColourRules.refusal(EditVerdict.TOO_MANY_EDITS);
+        assertNotNull(reason);
+
+        message.show(reason, ACCENT, tabShown);
+        assertTrue(message.isShowing(firstFrame));
+        assertTrue(message.uncoveredHeight(firstFrame) > 0, "covered on the first frame");
+
+        message.show(reason, ACCENT, lastEditFrame);
+        assertFalse(message.isShowing(firstFrame), "the page's own time stops on another tab");
     }
 
     @Test

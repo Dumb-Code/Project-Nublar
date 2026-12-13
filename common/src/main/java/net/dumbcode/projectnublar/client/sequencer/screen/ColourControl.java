@@ -227,9 +227,13 @@ final class ColourControl {
         hideOutside();
     }
 
-    /** Fits each slider's name to the room left of its value ("100%"). */
+    /**
+     * Fits each slider's name to the room left of its value ("100%") and of the handle at 100 %
+     * ({@link ColourTools#NAME_ROOM}); the hover text shows a cut name whole.
+     */
     private List<FittedText> fitLabels() {
-        int width = VALUE_RIGHT - SLIDER_X - this.font.width(WIDEST_VALUE) - 3;
+        int valueRoom = VALUE_RIGHT - SLIDER_X - this.font.width(WIDEST_VALUE) - 3;
+        int width = Math.min(valueRoom, ColourTools.NAME_ROOM);
         List<FittedText> fitted = new ArrayList<>(ColourTools.SETTINGS.size());
         for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
             fitted.add(FittedText.of(ColourTools.SETTINGS.get(i).label(), width, this.font, false));
@@ -402,8 +406,7 @@ final class ColourControl {
         this.swapUseful = hasTwoSwatches(shown);
         int extra = shown.editSlots() - PIPS_IN_VIEW;
         this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
-        this.usage =
-                Component.translatable(GeneGrid.KEY + "used", shown.editsUsed(), shown.editSlots());
+        this.usage = GeneGrid.usage(shown);
         showRows(shown);
         this.tools.follow(selectedColour());
         place(this.slide);

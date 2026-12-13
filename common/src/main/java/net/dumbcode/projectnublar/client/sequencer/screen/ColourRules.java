@@ -259,6 +259,18 @@ final class ColourRules {
     }
 
     /**
+     * Returns the message of an Apply that the server accepted, or null: the count of the edit
+     * slots with the applied colours, "3 of 3 edits used", which takes the place of an older count.
+     *
+     * @param answer the try's answer to the Sequencer's genome ({@link ColourTry#follow})
+     * @param candidate the page's candidate, which followed that genome
+     */
+    static @Nullable Component accepted(ColourTry.Answer answer, EditCandidate candidate) {
+        boolean shows = answer == ColourTry.Answer.ACCEPTED && candidate.hasModel();
+        return shows ? GeneGrid.usage(candidate.model()) : null;
+    }
+
+    /**
      * Returns the reason to show for the server's refusal of a packet of this menu, or null. A
      * refused edit always shows its reason, as the release that the server refused went back to the
      * stored genome (F3); a waiting Apply ends with it ({@link ColourTry#refused}). A refused save

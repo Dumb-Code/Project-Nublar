@@ -93,6 +93,17 @@ final class SequencerWidgetLooks {
     static final NextInputGlow.Look SLOT_GLOW =
             new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 8, NextInputGlow.PEAK_OPACITY);
 
+    /** The glow of the "+ Add donor" row: the peak frame with 12 px of halo room. */
+    static final NextInputGlow.Look BUTTON_GLOW =
+            new NextInputGlow.Look(SequencerSprites.GLOW_BUTTON, 12, NextInputGlow.PEAK_OPACITY);
+
+    /**
+     * The glow of the open picker: the peak frame with 12 px of halo room. Its ring lies on the
+     * panel's edge, so the page draws it over the panel; under the panel only a faint halo shows.
+     */
+    static final NextInputGlow.Look PANEL_GLOW =
+            new NextInputGlow.Look(SequencerSprites.GLOW_PANEL, 12, NextInputGlow.PEAK_OPACITY);
+
     /**
      * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message is
      * uncovered in its place in 0.25 s, and shows for 2.4 s in all.

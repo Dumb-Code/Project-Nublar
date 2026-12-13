@@ -38,6 +38,7 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -616,6 +617,23 @@ class ColourControlTest {
         assertTrue(tools.slider(0).isMouseOver(20, 100 + ColourTools.SLIDER_PITCH - 1));
     }
 
+    /**
+     * A slider's name ends 1 px left of the handle at 100 %: a full share's handle covers no
+     * letter, and a longer name, such as "Tint strength", is cut and shows whole on hover (playtest
+     * P9). The window is the same in the wide and the 320 px layout.
+     */
+    @Test
+    void aSliderNameEndsLeftOfTheHandleAtAFullShare() {
+        ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes -> {});
+        int nameLeft = 4;
+        tools.place(0, 0, 90, nameLeft, 100);
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            ShareSlider slider = tools.slider(i);
+            int handle = slider.getX() + ShareSlider.handleLeft(slider.getWidth(), 100);
+            assertEquals(handle - 1, nameLeft + ColourTools.NAME_ROOM, "slider " + i);
+        }
+    }
+
     @Test
     void aPresetSaveIsDoneOnlyOnItsDriveSpeciesAndColours() {
         Map<VariantLayer, LayerColour> colours = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
@@ -704,6 +722,81 @@ class ColourControlTest {
 
         assertFalse(colourTry.isAwaited(), "the replaced Apply still waits");
         assertFalse(ColourRules.isBusy(colourTry, new PresetSave()));
+        assertFalse(colourTry.isActive(), "the leaving donor's swatch stays as a try");
+        assertEquals(Map.of(), colourTry.colours(candidate.model().candidate()));
+    }
+
+    /**
+     * Apply, then a change of the player, then the donor of the applied swatch leaves before the
+     * server's sync: the try drops the swatch that the later send dropped and keeps the player's
+     * newer change, which still waits for Apply.
+     */
+    @Test
+    void aLaterSendDropsTheAppliedSwatchFromTheTryAndKeepsANewerChange() {
+        List<DinoData> sent = new ArrayList<>();
+        ColourTry colourTry = new ColourTry();
+        EditCandidate candidate =
+                new EditCandidate(
+                        wish -> model(wish, SPECIES), colourTry.sending(sent::add), refused -> {});
+        candidate.follow(genome(), EditGates.DEFAULTS);
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
+        Map<VariantLayer, LayerColour> newer =
+                Map.of(BASE, LayerColour.of(TURTLE_GREEN), BELLY, LayerColour.of(RED));
+        colourTry.set(newer, candidate.model().candidate());
+        int version = colourTry.version();
+
+        Object slider = new Object();
+        DinoData.EntityInfo turtle = new DinoData.EntityInfo(EntityTypes.TURTLE, null);
+        DinoData atZero =
+                EditModel.withDonorShare(
+                        candidate.model().candidate(), turtle, 0, EditGates.DEFAULTS);
+        candidate.change(slider, atZero);
+        candidate.change(slider, candidate.model().withoutEmptyDonors());
+        assertTrue(candidate.release(slider));
+
+        assertTrue(sent.getLast().layerColours().isEmpty(), "the leaving donor kept its swatch");
+        assertEquals(
+                Map.of(BELLY, LayerColour.of(RED)),
+                colourTry.colours(candidate.model().candidate()));
+        assertTrue(colourTry.version() > version, "the preview did not follow the try");
+        DinoData landed = sent.getLast().copy();
+        candidate.follow(landed, EditGates.DEFAULTS);
+        assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(landed));
+        assertTrue(colourTry.isActive(), "the newer change waits for Apply");
+        assertEquals(
+                Map.of(BELLY, LayerColour.of(RED)),
+                colourTry.colours(candidate.model().candidate()));
+    }
+
+    /**
+     * After speed, a sure Male and an applied Base colour on a drive with three edit slots, the
+     * accepted Apply shows "3 of 3 edits used" in place of the older "2 of 3" of the Male pick
+     * (playtest P6). Other answers show nothing.
+     */
+    @Test
+    void anAcceptedApplyShowsTheNewCountOfTheEditSlots() {
+        DriveData clones =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.HORSE)
+                        .withHatch(EntityTypes.HORSE)
+                        .withHatch(EntityTypes.HORSE);
+        EditCandidate candidate =
+                new EditCandidate(wish -> model(wish, SPECIES, clones), wish -> {}, reason -> {});
+        DinoData applied = genome().withGenderChoice(GenderChoice.MALE, true);
+        applied.setGeneValue(Genes.byName("speed"), 5);
+        applied = applied.withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_GREEN)));
+        candidate.follow(applied, EditGates.DEFAULTS);
+
+        Component used = ColourRules.accepted(ColourTry.Answer.ACCEPTED, candidate);
+
+        assertNotNull(used);
+        TranslatableContents text = (TranslatableContents) used.getContents();
+        assertEquals(GeneGrid.KEY + "used", text.getKey());
+        assertEquals(List.of(3, 3), List.of(text.getArgs()));
+        assertNull(ColourRules.accepted(ColourTry.Answer.NONE, candidate));
+        assertNull(ColourRules.accepted(ColourTry.Answer.REFUSED, candidate));
     }
 
     /**

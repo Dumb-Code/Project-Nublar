@@ -84,16 +84,6 @@ final class EditPage implements SequencerPage {
     private static final int SUB_LINE_WIDTH = 130;
     private static final int SUB_LINE_HEIGHT = 12;
 
-    /** The glow of the "+ Add donor" row: the peak frame with 12 px of halo room. */
-    private static final NextInputGlow.Look BUTTON_GLOW =
-            new NextInputGlow.Look(
-                    Constants.modLoc("sequencer/glow_button"), 12, NextInputGlow.PEAK_OPACITY);
-
-    /** The glow of the open picker: the peak frame with 12 px of halo room. */
-    private static final NextInputGlow.Look PANEL_GLOW =
-            new NextInputGlow.Look(
-                    Constants.modLoc("sequencer/glow_panel"), 12, NextInputGlow.PEAK_OPACITY);
-
     private final SequencerScreen screen;
     private final SequencerMenu menu;
     private final ViewSwitch viewSwitch = new ViewSwitch();
@@ -310,7 +300,7 @@ final class EditPage implements SequencerPage {
     /**
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
      * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive or the
-     * gene table changed.
+     * gene table changed. An Apply that the server accepted shows the new count of the edit slots.
      */
     private void refresh() {
         DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
@@ -325,11 +315,13 @@ final class EditPage implements SequencerPage {
         this.shownTable = table;
         DinoData server = serverGenome();
         boolean followed = server != null && this.candidate.follow(server, gates());
-        if (server != null) {
-            this.colourTry.follow(server);
-        }
+        var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild(gates());
+        }
+        Component used = ColourRules.accepted(answer, this.candidate);
+        if (used != null) {
+            showEvent(used, SequencerSprites.MESSAGE_ACCENT);
         }
     }
 
@@ -639,7 +631,8 @@ final class EditPage implements SequencerPage {
      * @param accent the accent sprite of its kind
      */
     void showEvent(Component text, Identifier accent) {
-        this.message.show(text, accent, this.nowSeconds);
+        // The screen's time: the page's own stops while another tab shows.
+        this.message.show(text, accent, this.screen.frameSeconds());
     }
 
     /** Puts the event message beside an open colour window, else at the page's spot. */
@@ -738,8 +731,9 @@ final class EditPage implements SequencerPage {
             this.colour.extractOutside(graphics, mouseX, mouseY, this.stepSeconds, keyboard);
         }
         showGlow(basic);
-        this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
+        // Over the picker: the ring of its glow lies on the panel's edge (PANEL_GLOW).
+        this.glow.extract(graphics, this.nowSeconds);
         extractAdvanced(graphics, font, mouseX, mouseY);
         if (inspecting) {
             extractPreview(graphics, mouseX, mouseY);
@@ -805,14 +799,18 @@ final class EditPage implements SequencerPage {
         if (basic && this.picker.isOpen()) {
             ScreenRectangle box = this.picker.box();
             this.glow.show(
-                    PANEL_GLOW,
+                    SequencerWidgetLooks.PANEL_GLOW,
                     box.left() + this.picker.slideOffset(this.nowSeconds),
                     box.top(),
                     box.width(),
                     box.height());
         } else if (basic && next != null) {
             this.glow.show(
-                    BUTTON_GLOW, next.getX(), next.getY(), next.getWidth(), next.getHeight());
+                    SequencerWidgetLooks.BUTTON_GLOW,
+                    next.getX(),
+                    next.getY(),
+                    next.getWidth(),
+                    next.getHeight());
         } else {
             this.glow.hide();
         }

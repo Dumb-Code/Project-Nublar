@@ -64,6 +64,15 @@ final class GeneGrid extends AbstractWidget {
         this.legend = FittedText.of(KEY_TEXT, 80, font, false);
     }
 
+    /**
+     * Returns the count of the edit slots in use, "2 of 3 edits used".
+     *
+     * @param model the shown model
+     */
+    static Component usage(EditModel model) {
+        return Component.translatable(KEY + "used", model.editsUsed(), model.editSlots());
+    }
+
     static Component name(Bar bar) {
         if (bar.gene() != null) {
             return Component.translatable("gene." + Constants.MODID + "." + bar.gene().name());

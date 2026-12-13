@@ -23,6 +23,12 @@ final class SequencerSprites {
     /** The amber glow around a 21 px slot box, the peak of its pulse (Task 14). */
     static final Identifier GLOW_SLOT = sprite("glow_slot");
 
+    /** The amber glow around the Edit tab's "+ Add donor" row, the peak of its pulse. */
+    static final Identifier GLOW_BUTTON = sprite("glow_button");
+
+    /** The glow around the Edit tab's open animal picker, the peak of its pulse. */
+    static final Identifier GLOW_PANEL = sprite("glow_panel");
+
     /** The faint icon of the empty drive slot: the Hard Drive at full alpha. */
     static final Identifier SLOT_DRIVE = sprite("slot_drive");
 
