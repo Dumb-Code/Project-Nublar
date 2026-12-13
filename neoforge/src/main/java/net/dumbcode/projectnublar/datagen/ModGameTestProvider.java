@@ -667,7 +667,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("afullfishentrytakesonlynewcolours", 320),
             machineTest("loadingduringstallgracedoesnotreplaypowerdown", 80),
             machineTest("aworkingsequencersyncsitspowerflipimmediately", 80),
-            machineTest("aprocessorsyncsitspowerflipimmediately", 40));
+            machineTest("aprocessorsyncsitspowerflipimmediately", 40),
+            fossilTest("everymoditemhasatooltipfamily", 20),
+            fossilTest("afamilyitemcarriesitstooltipstyle", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

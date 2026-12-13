@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TooltipFamily;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -126,6 +128,7 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
 
     private static Item.Properties itemProperties(String name) {
         return new Item.Properties()
-                .setId(ResourceKey.create(Registries.ITEM, Constants.modLoc(name)));
+                .setId(ResourceKey.create(Registries.ITEM, Constants.modLoc(name)))
+                .component(DataComponents.TOOLTIP_STYLE, TooltipFamily.MACHINES.styleId());
     }
 }

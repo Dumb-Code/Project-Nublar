@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TooltipFamily;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.BulbItem;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
 import net.dumbcode.projectnublar.item.UnincubatedEggItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -164,7 +166,10 @@ public class ItemInit {
      * that the item is registered under: on 26.2 the key sets the item's name and model.
      */
     public static Item.Properties getItemProperties(String name) {
-        return new Item.Properties().setId(itemKey(name));
+        Item.Properties properties = new Item.Properties().setId(itemKey(name));
+        TooltipFamily.ofItemId(name).ifPresent(family ->
+                properties.component(DataComponents.TOOLTIP_STYLE, family.styleId()));
+        return properties;
     }
 
     public static void loadClass() {

@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
+import dev.architectury.event.events.client.ClientTooltipEvent;
+import net.dumbcode.projectnublar.TooltipFamily;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -46,6 +48,7 @@ public class CommonClientClass {
     public static void initClient() {
         registerGeneWidgets();
         registerLayerNames();
+        ClientTooltipEvent.ITEM.register(TooltipFamily::colourTooltip);
     }
     public static void registerLayerNames(){
 

@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.TooltipFamily;
 import org.junit.jupiter.api.Test;
 
 /** Set B tooltip sprites and their vanilla 26.2 nine-slice geometry (D592). */
@@ -129,6 +130,15 @@ final class TooltipSpriteFilesTest {
                             where);
                 }
             }
+        }
+    }
+
+    @Test
+    void everyFamilyOfTheEnumHasItsSpritePair() {
+        for (TooltipFamily family : TooltipFamily.values()) {
+            String path = SPRITES + family.styleId().getPath();
+            assertNotNull(getClass().getResource(path + "_background.png"), path);
+            assertNotNull(getClass().getResource(path + "_frame.png"), path);
         }
     }
 

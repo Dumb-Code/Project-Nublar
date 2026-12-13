@@ -728,6 +728,10 @@ public final class GameTestInit {
                 () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
         TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
                 () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
+        TEST_FUNCTIONS.register("everymoditemhasatooltipfamily",
+                () -> TooltipGameTests::everyModItemHasATooltipFamily);
+        TEST_FUNCTIONS.register("afamilyitemcarriesitstooltipstyle",
+                () -> TooltipGameTests::aFamilyItemCarriesItsTooltipStyle);
     }
 
     private GameTestInit() {

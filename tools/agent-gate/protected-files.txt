@@ -107,6 +107,7 @@ common/src/generated/resources/data/projectnublar/test_instance/adnatubeneverrea
 common/src/generated/resources/data/projectnublar/test_instance/adrawntropicalfishsyringerecordsitscolours.json
 common/src/generated/resources/data/projectnublar/test_instance/adrivetimeofonehourreachestheclient.json
 common/src/generated/resources/data/projectnublar/test_instance/adyesetsthecolourandusesonedye.json
+common/src/generated/resources/data/projectnublar/test_instance/afamilyitemcarriesitstooltipstyle.json
 common/src/generated/resources/data/projectnublar/test_instance/afasterchipdrawsmore.json
 common/src/generated/resources/data/projectnublar/test_instance/afedmachineneverstops.json
 common/src/generated/resources/data/projectnublar/test_instance/afeedernexttoageneratorjoinsandleavesitsnetwork.json
@@ -307,6 +308,7 @@ common/src/generated/resources/data/projectnublar/test_instance/emptymachineruns
 common/src/generated/resources/data/projectnublar/test_instance/energyisneithermadenorlost.json
 common/src/generated/resources/data/projectnublar/test_instance/everybiomegroupholdsabiome.json
 common/src/generated/resources/data/projectnublar/test_instance/everycellofamachinepicksitsassembleditem.json
+common/src/generated/resources/data/projectnublar/test_instance/everymoditemhasatooltipfamily.json
 common/src/generated/resources/data/projectnublar/test_instance/everyspecieshasablockforitspiecesonly.json
 common/src/generated/resources/data/projectnublar/test_instance/farpoststayspoweredwhenthebottomrowiscut.json
 common/src/generated/resources/data/projectnublar/test_instance/faultbitshowsinthemenu.json
@@ -513,6 +515,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/SequencingGameTests.jav
 common/src/main/java/net/dumbcode/projectnublar/gametest/SequencingHoldGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/SpeciesRecordSwap.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/SyringeGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/TooltipGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/GeneDataGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/GeneTestInit.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/package-info.java
@@ -577,6 +580,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitTabsClient
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeGeneratorLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeTabNamesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DnaLabelClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/EffectMockupGroundTruthClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/EmbryoSyringeClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FencePowerAndRepairClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilItemsTabClientGameTest.java
