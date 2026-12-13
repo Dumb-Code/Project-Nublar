@@ -48,8 +48,6 @@ final class EditLayout {
     final ScreenRectangle besideColour;
     final ScreenRectangle colourPicture;
     final ScreenRectangle inspect;
-    final ScreenRectangle badge;
-    final ScreenRectangle apply;
     final ScreenRectangle swap;
     final int messageCentre;
 
@@ -84,14 +82,20 @@ final class EditLayout {
                         this.preview.width(),
                         this.besideColour.bottom() - PREVIEW_Y);
         this.inspect = new ScreenRectangle(8, 20, 335 - lost, 160);
-        this.badge = new ScreenRectangle(202 - lost, 97, 98, 11);
-        this.apply = new ScreenRectangle(302 - lost, 97, 36, 11);
         int middle = this.effects.left() + this.effects.width() / 2;
         this.swap = new ScreenRectangle(middle - 5, 152, 10, 9);
     }
 
     static EditLayout forFrame(boolean narrow) {
         return narrow ? NARROW : WIDE;
+    }
+
+    /** The room for the badge and Apply when the colour window is closed. */
+    ScreenRectangle outsideRoom(boolean inspecting, boolean panelOpen) {
+        if (inspecting) {
+            return this.inspect;
+        }
+        return panelOpen ? this.besidePanel : this.preview;
     }
 
     /** An opening panel takes the pointer immediately, even during the preview spring. */

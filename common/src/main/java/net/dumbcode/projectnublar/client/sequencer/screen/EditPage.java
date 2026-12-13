@@ -78,6 +78,14 @@ final class EditPage implements SequencerPage {
     private static final Identifier SEQUENCE_PAGE =
             Constants.modLoc("textures/gui/sequencer_page.png");
 
+    private static final int SEQUENCE_PAGE_WIDTH = 472;
+    private static final int SUB_LINE_X = 96;
+    private static final int SUB_LINE_Y = 23;
+    private static final int SUB_LINE_U = 112;
+    private static final int SUB_LINE_V = 23;
+    private static final int SUB_LINE_WIDTH = 130;
+    private static final int SUB_LINE_HEIGHT = 12;
+
     /** The glow of the "+ Add donor" row: the peak frame with 12 px of halo room. */
     private static final NextInputGlow.Look BUTTON_GLOW =
             new NextInputGlow.Look(
@@ -641,13 +649,13 @@ final class EditPage implements SequencerPage {
             graphics.blit(
                     RenderPipelines.GUI_TEXTURED,
                     SEQUENCE_PAGE,
-                    this.left + 96,
-                    this.top + 23,
-                    112,
-                    23,
-                    130,
-                    12,
-                    472,
+                    this.left + SUB_LINE_X,
+                    this.top + SUB_LINE_Y,
+                    SUB_LINE_U,
+                    SUB_LINE_V,
+                    SUB_LINE_WIDTH,
+                    SUB_LINE_HEIGHT,
+                    SEQUENCE_PAGE_WIDTH,
                     SequencerFrameLayout.HEIGHT,
                     this.screen.pageArtColour());
             return;
@@ -736,10 +744,7 @@ final class EditPage implements SequencerPage {
         if (!this.shown || !windowClosed) {
             return null;
         }
-        if (inspecting) {
-            return PreviewFit.INSPECT_BOX;
-        }
-        return isPanelOpen() ? PreviewFit.NARROW_BOX : PreviewFit.WIDE_BOX;
+        return this.layout.outsideRoom(inspecting, isPanelOpen());
     }
 
     private void showAdvanced(boolean inspecting) {

@@ -5,28 +5,18 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityDimensions;
 
 /**
- * The boxes of the Edit tab's preview ({@link EditPreview}, F1.5 Task 17) and their rules as pure
- * functions: where the animal and the player stand and how large they draw, how far the box is on
- * its way toward a panel, the room that takes the pointer, and the room that the texts fit. The
+ * Fits the animal and the player to the Edit tab's preview ({@link EditPreview}, F1.5 Task 17). The
  * animal is as large as the room allows at every angle of its turn, and the player stands beside it
  * at the same scale ({@code preview} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}).
  * While a panel opens or closes, the box's width moves on a spring, and the fit follows the box's
  * whole-pixel width in each frame.
  */
 final class PreviewFit {
-    /** The preview box, and the box while a picker or a gene control is open beside it. */
-    static final ScreenRectangle WIDE_BOX = EditLayout.forFrame(false).preview;
-
-    static final ScreenRectangle NARROW_BOX = EditLayout.forFrame(false).besidePanel;
-
     /** The box while the colour window is open: moved right and down over the effect panel. */
     static final ScreenRectangle COLOUR_BOX = EditLayout.colourPreviewBox();
 
     /** Where the picture may draw on the colour box's way: the wide box and the colour box. */
     static final ScreenRectangle COLOUR_PICTURE = EditLayout.forFrame(false).colourPicture;
-
-    /** The Inspect view over the page (D811 mock-up, picture 5, measured at 2.4x). */
-    static final ScreenRectangle INSPECT_BOX = EditLayout.forFrame(false).inspect;
 
     /**
      * How far the drawn player reaches to each side of its middle, in blocks: the arms reach 8 of
@@ -153,15 +143,6 @@ final class PreviewFit {
     }
 
     /**
-     * Returns the right edge of the box on its way toward a panel, in page pixels.
-     *
-     * @param part 0 for the wide box, 1 for the narrow box left of a panel ({@link #boxPart})
-     */
-    static int boxRight(float part) {
-        return WIDE_BOX.left() + Math.round(Mth.lerp(part, WIDE_BOX.width(), NARROW_BOX.width()));
-    }
-
-    /**
      * Returns an edge of the box on its way from the wide box toward a panel's box, in whole page
      * pixels (F1.5 Task 20: the colour window's box moves its left, right and bottom edges).
      *
@@ -171,30 +152,5 @@ final class PreviewFit {
      */
     static int edge(float part, int wideEdge, int sideEdge) {
         return Math.round(Mth.lerp(part, wideEdge, sideEdge));
-    }
-
-    /**
-     * Returns the right edge up to which the preview takes the pointer: the window, except that an
-     * open panel takes its own room at once, while the box still narrows on its spring. The Inspect
-     * view takes the whole window over the panel.
-     *
-     * @param inspecting true while the Inspect view shows
-     * @param panelOpen true while a picker or a gene control is open
-     * @param windowRight the window's right edge in this frame
-     */
-    static int hitRight(boolean inspecting, boolean panelOpen, int windowRight) {
-        return EditLayout.forFrame(false).hitRight(inspecting, panelOpen, windowRight);
-    }
-
-    /**
-     * Returns the width that the chips and the hint fit: the narrow box's while a panel is open or
-     * the box is still narrower than the wide one, so a text grows only once the box has room.
-     *
-     * @param inspecting true while the Inspect view shows
-     * @param panelOpen true while a picker or a gene control is open
-     * @param windowRight the window's right edge in this frame
-     */
-    static int textRoom(boolean inspecting, boolean panelOpen, int windowRight) {
-        return EditLayout.forFrame(false).textRoom(inspecting, panelOpen, windowRight);
     }
 }

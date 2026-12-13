@@ -170,7 +170,7 @@ final class EditPreview {
     private final PreviewPicture modelPicture = new PreviewPicture();
 
     /** The window as one rectangle for the picture's cut; {@link #layOut} makes it. */
-    private ScreenRectangle windowBox = PreviewFit.WIDE_BOX;
+    private ScreenRectangle windowBox = this.layout.preview;
 
     /** The window of this frame in page pixels, and the fit in it ({@link #layOut}). */
     private int windowLeft;
@@ -187,7 +187,7 @@ final class EditPreview {
     private FittedText zoomChip = FittedText.EMPTY;
     private FittedText hint = FittedText.EMPTY;
 
-    /** The width that the texts fit ({@link PreviewFit#textRoom}). */
+    /** The width that the texts fit ({@link EditLayout#textRoom}). */
     private int textRoom;
 
     /**
@@ -806,7 +806,7 @@ final class EditPreview {
 
     /**
      * Returns true while the pointer is on the window of the preview, not on a panel beside it: an
-     * open panel takes its room at once, while the box still narrows ({@link PreviewFit#hitRight}).
+     * open panel takes its room at once, while the box still narrows ({@link EditLayout#hitRight}).
      */
     private boolean isPointerOn(double mouseX, double mouseY) {
         int right =

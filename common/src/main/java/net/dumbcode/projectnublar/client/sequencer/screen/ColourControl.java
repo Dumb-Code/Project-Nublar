@@ -310,7 +310,14 @@ final class ColourControl {
      */
     void showOutside(@Nullable ScreenRectangle room, boolean effects) {
         if (room != null && !room.equals(this.outsideRoom)) {
-            placeOutside(room);
+            this.outsideText = fitBadge(outsideBadgeWidth(room));
+            this.outsideBadge =
+                    placeOutside(
+                            room,
+                            this.pageLeft,
+                            this.pageTop,
+                            this.outsideApply,
+                            this.outsideText.width());
         }
         this.outsideRoom = room;
         boolean outside = room != null && this.state.isActive();
@@ -327,15 +334,18 @@ final class ColourControl {
         this.swap.visible = false;
     }
 
-    private void placeOutside(ScreenRectangle room) {
-        int applyX = this.pageLeft + room.right() - OUTSIDE_INSET - APPLY_WIDTH;
-        int y = this.pageTop + room.bottom() - OUTSIDE_UP;
-        this.outsideApply.setPosition(applyX, y);
-        int most = room.width() - 2 * OUTSIDE_INSET - APPLY_WIDTH - OUTSIDE_GAP;
-        this.outsideText = fitBadge(most);
-        int width = Math.min(most, this.outsideText.width() + BADGE_PAD);
-        this.outsideBadge =
-                new ScreenRectangle(applyX - OUTSIDE_GAP - width, y, width, BUTTON_HEIGHT);
+    private static int outsideBadgeWidth(ScreenRectangle room) {
+        return room.width() - 2 * OUTSIDE_INSET - APPLY_WIDTH - OUTSIDE_GAP;
+    }
+
+    /** Places Apply and returns the badge beside it, both in screen pixels. */
+    static ScreenRectangle placeOutside(
+            ScreenRectangle room, int pageLeft, int pageTop, ChipButton apply, int textWidth) {
+        int applyX = pageLeft + room.right() - OUTSIDE_INSET - APPLY_WIDTH;
+        int y = pageTop + room.bottom() - OUTSIDE_UP;
+        apply.setRectangle(APPLY_WIDTH, BUTTON_HEIGHT, applyX, y);
+        int width = Math.min(outsideBadgeWidth(room), textWidth + BADGE_PAD);
+        return new ScreenRectangle(applyX - OUTSIDE_GAP - width, y, width, BUTTON_HEIGHT);
     }
 
     private void updateVisibility() {

@@ -65,8 +65,10 @@ class EditPreviewTest {
     private static final EntityDimensions VELOCIRAPTOR =
             EntityDimensions.scalable(2 * 5.174F, 3.490F).scale(0.6F);
 
+    private static final EditLayout WIDE = EditLayout.forFrame(false);
+
     /** The Inspect view over the page (D811). */
-    private static final ScreenRectangle INSPECT = new ScreenRectangle(8, 20, 335, 160);
+    private static final ScreenRectangle INSPECT = WIDE.inspect;
 
     /** The chip row above the animal and the ring under it, as the preview keeps them free. */
     private static final int CHIP_ROW = 15;
@@ -185,8 +187,8 @@ class EditPreviewTest {
 
     @Test
     void thePreviewMovesLeftWhileAPanelIsOpen() {
-        ScreenRectangle wideBox = EditLayout.previewBox(false);
-        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        ScreenRectangle wideBox = WIDE.preview;
+        ScreenRectangle narrowBox = WIDE.besidePanel;
         PreviewFit.Fit wide =
                 PreviewFit.fit(wideBox, PreviewFit.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
         PreviewFit.Fit narrow =
@@ -195,11 +197,11 @@ class EditPreviewTest {
         assertTrue(narrow.centreX() < wide.centreX());
         assertTrue(
                 narrow.centreX() + TYRANNOSAURUS.width() / 2 * narrow.pixelsPerBlock()
-                        <= EditLayout.panelBox().left());
+                        <= WIDE.picker.left());
         // The box narrows on the spring, and the animal stays in the middle of it.
-        assertEquals(wideBox.right(), PreviewFit.boxRight(0));
-        assertEquals(narrowBox.right(), PreviewFit.boxRight(1));
-        int halfWay = PreviewFit.boxRight(0.5F);
+        assertEquals(wideBox.right(), PreviewFit.edge(0, wideBox.right(), narrowBox.right()));
+        assertEquals(narrowBox.right(), PreviewFit.edge(1, wideBox.right(), narrowBox.right()));
+        int halfWay = PreviewFit.edge(0.5F, wideBox.right(), narrowBox.right());
         assertTrue(halfWay < wideBox.right() && halfWay > narrowBox.right());
         assertEquals(wide.centreX(), PreviewView.middle(wideBox.left(), wideBox.right()));
         assertEquals(narrow.centreX(), PreviewView.middle(narrowBox.left(), narrowBox.right()));
@@ -350,8 +352,8 @@ class EditPreviewTest {
     @Test
     void eachFrameOfTheBoxsSpringFitsTheAnimalInItsWholePixelWidth() {
         MotionSettings.setSource(MotionSettings.DEFAULTS);
-        ScreenRectangle wideBox = EditLayout.previewBox(false);
-        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        ScreenRectangle wideBox = WIDE.preview;
+        ScreenRectangle narrowBox = WIDE.besidePanel;
         EntityDimensions[] animals = {TYRANNOSAURUS, TYRANNOSAURUS.scale(1.3F), BRACHIOSAURUS};
         boolean overshot = false;
         // A picker opens and closes: the box narrows and widens on its spring at 60 FPS.
@@ -361,7 +363,8 @@ class EditPreviewTest {
             for (int frame = 0; frame < SPRING_FRAMES; frame++) {
                 spring.step(FRAME_60_FPS);
                 overshot |= spring.value() > 1 || spring.value() < 0;
-                int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
+                float part = PreviewFit.boxPart(spring.value());
+                int right = PreviewFit.edge(part, wideBox.right(), narrowBox.right());
                 assertTrue(right >= narrowBox.right() && right <= wideBox.right());
                 ScreenRectangle room =
                         new ScreenRectangle(
@@ -384,42 +387,44 @@ class EditPreviewTest {
     @Test
     void anOpenPanelTakesThePointerAtOnceWhileTheBoxNarrows() {
         MotionSettings.setSource(MotionSettings.DEFAULTS);
-        ScreenRectangle wideBox = EditLayout.previewBox(false);
-        ScreenRectangle narrowBox = EditLayout.previewBox(true);
-        ScreenRectangle panel = EditLayout.panelBox();
+        ScreenRectangle wideBox = WIDE.preview;
+        ScreenRectangle narrowBox = WIDE.besidePanel;
+        ScreenRectangle panel = WIDE.picker;
         ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 0);
         spring.set(1);
         for (int frame = 0; frame < SPRING_FRAMES; frame++) {
             spring.step(FRAME_60_FPS);
-            int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
-            int hitRight = PreviewFit.hitRight(false, true, right);
+            float part = PreviewFit.boxPart(spring.value());
+            int right = PreviewFit.edge(part, wideBox.right(), narrowBox.right());
+            int hitRight = WIDE.hitRight(false, true, right);
             // A wheel turn over the picker goes to the picker, also while the box still covers it.
             assertTrue(panel.left() >= hitRight, "The preview takes the wheel over the picker");
             assertEquals(Math.min(right, narrowBox.right()), hitRight);
         }
         // With the panel closed the whole box takes the pointer; the Inspect view takes all of it.
-        assertEquals(wideBox.right(), PreviewFit.hitRight(false, false, wideBox.right()));
-        assertEquals(INSPECT.right(), PreviewFit.hitRight(true, true, INSPECT.right()));
+        assertEquals(wideBox.right(), WIDE.hitRight(false, false, wideBox.right()));
+        assertEquals(INSPECT.right(), WIDE.hitRight(true, true, INSPECT.right()));
     }
 
     @Test
     void theTextsGrowOnlyOnceTheBoxIsWideAgain() {
         MotionSettings.setSource(MotionSettings.DEFAULTS);
-        ScreenRectangle wideBox = EditLayout.previewBox(false);
-        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        ScreenRectangle wideBox = WIDE.preview;
+        ScreenRectangle narrowBox = WIDE.besidePanel;
         // A picker opens: the texts fit the narrow box at once.
-        assertEquals(narrowBox.width(), PreviewFit.textRoom(false, true, wideBox.right()));
+        assertEquals(narrowBox.width(), WIDE.textRoom(false, true, wideBox.right()));
         // The picker closes: the texts keep the narrow box until the box is wide.
         ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 1);
         spring.set(0);
         for (int frame = 0; frame < SPRING_FRAMES; frame++) {
             spring.step(FRAME_60_FPS);
-            int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
-            int room = PreviewFit.textRoom(false, false, right);
+            float part = PreviewFit.boxPart(spring.value());
+            int right = PreviewFit.edge(part, wideBox.right(), narrowBox.right());
+            int room = WIDE.textRoom(false, false, right);
             assertEquals(right == wideBox.right() ? wideBox.width() : narrowBox.width(), room);
         }
-        assertEquals(wideBox.width(), PreviewFit.textRoom(false, false, wideBox.right()));
-        assertEquals(INSPECT.width(), PreviewFit.textRoom(true, true, narrowBox.right()));
+        assertEquals(wideBox.width(), WIDE.textRoom(false, false, wideBox.right()));
+        assertEquals(INSPECT.width(), WIDE.textRoom(true, true, narrowBox.right()));
     }
 
     @Test
@@ -427,25 +432,24 @@ class EditPreviewTest {
         MotionSettings.setSource(MotionSettings.DEFAULTS);
         PreviewPicture picture = new PreviewPicture();
         // A picker opens and closes: the box narrows inside the wide box and widens again.
-        assertPictureFollows(picture, PreviewFit.WIDE_BOX, PreviewFit.NARROW_BOX);
+        assertPictureFollows(picture, WIDE.preview, WIDE.besidePanel);
         // The colour window opens and closes: the box moves right and down inside its way.
         assertPictureFollows(picture, PreviewFit.COLOUR_PICTURE, PreviewFit.COLOUR_BOX);
 
         // A still window keeps its cut: no new rectangle in each frame.
-        ScreenRectangle narrow = PreviewFit.NARROW_BOX;
+        ScreenRectangle narrow = WIDE.besidePanel;
         ScreenRectangle sameWindow =
                 new ScreenRectangle(narrow.left(), narrow.top(), narrow.width(), narrow.height());
         ScreenRectangle first =
-                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X, ORIGIN_Y, narrow)
-                        .scissorArea();
+                picture.group(List.of(), 1, WIDE.preview, ORIGIN_X, ORIGIN_Y, narrow).scissorArea();
         ScreenRectangle next =
-                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X, ORIGIN_Y, sameWindow)
+                picture.group(List.of(), 1, WIDE.preview, ORIGIN_X, ORIGIN_Y, sameWindow)
                         .scissorArea();
         assertNotNull(first);
         assertSame(first, next);
         // A page that slides moves the cut with it.
         ScreenRectangle slid =
-                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X + 1, ORIGIN_Y, narrow)
+                picture.group(List.of(), 1, WIDE.preview, ORIGIN_X + 1, ORIGIN_Y, narrow)
                         .scissorArea();
         assertEquals(first.left() + 1, slid.left());
     }
@@ -580,7 +584,7 @@ class EditPreviewTest {
      */
     private static void assertPictureFollows(
             PreviewPicture picture, ScreenRectangle place, ScreenRectangle side) {
-        ScreenRectangle wideBox = PreviewFit.WIDE_BOX;
+        ScreenRectangle wideBox = WIDE.preview;
         ScreenRectangle inside =
                 new ScreenRectangle(
                         ORIGIN_X + place.left() + 1,

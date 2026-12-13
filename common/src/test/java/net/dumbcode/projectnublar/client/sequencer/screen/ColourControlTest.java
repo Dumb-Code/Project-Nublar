@@ -181,7 +181,7 @@ class ColourControlTest {
     @Test
     void thePreviewMovesRightAndStaysInsideItsBox() {
         ScreenRectangle colour = PreviewFit.COLOUR_BOX;
-        ScreenRectangle wide = PreviewFit.WIDE_BOX;
+        ScreenRectangle wide = EditLayout.forFrame(false).preview;
         ScreenRectangle frame =
                 new ScreenRectangle(
                         0, 0, SequencerFrameLayout.WIDE_WIDTH, SequencerFrameLayout.HEIGHT);

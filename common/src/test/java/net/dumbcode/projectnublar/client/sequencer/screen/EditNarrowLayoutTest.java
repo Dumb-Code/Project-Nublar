@@ -54,9 +54,6 @@ class EditNarrowLayoutTest {
                 layout.effects,
                 layout.risk);
         assertEquals(layout.picker.left(), layout.besidePanel.right());
-        assertTrue(layout.preview.encompasses(layout.badge));
-        assertTrue(layout.preview.encompasses(layout.apply));
-        assertFalse(layout.badge.overlaps(layout.apply));
         assertTrue(layout.effects.encompasses(layout.swap));
     }
 
@@ -76,6 +73,33 @@ class EditNarrowLayoutTest {
         assertTrue(layout.colourPicture.encompasses(layout.preview));
         assertTrue(layout.colourPicture.encompasses(layout.besideColour));
         assertTrue(FRAME.encompasses(layout.colourPicture));
+
+        // With the colour window closed, a pending try still has a badge and Apply.
+        for (int width : new int[] {320, 351}) {
+            EditLayout current = EditLayout.forFrame(SequencerFrameLayout.isNarrow(width));
+            ScreenRectangle frame = new ScreenRectangle(0, 0, width, SequencerFrameLayout.HEIGHT);
+            checkOutside(frame, current.preview, current.outsideRoom(false, false));
+            checkOutside(frame, current.besidePanel, current.outsideRoom(false, true));
+            checkOutside(frame, current.inspect, current.outsideRoom(true, true));
+        }
+    }
+
+    private static void checkOutside(
+            ScreenRectangle frame, ScreenRectangle expected, ScreenRectangle room) {
+        assertEquals(expected, room);
+        var apply = new ColourControl.ChipButton(Component.literal("Apply"), 3, () -> {});
+        // A long translation uses all the available space beside Apply.
+        ScreenRectangle badge = ColourControl.placeOutside(room, 0, 0, apply, frame.width());
+        ScreenRectangle button = apply.getRectangle();
+        assertEquals(36, button.width());
+        assertEquals(11, button.height());
+        assertTrue(badge.width() > 0);
+        assertEquals(button.height(), badge.height());
+        assertTrue(frame.encompasses(button));
+        assertTrue(frame.encompasses(badge));
+        assertTrue(room.encompasses(button));
+        assertTrue(room.encompasses(badge));
+        assertFalse(badge.overlaps(button));
     }
 
     @Test
