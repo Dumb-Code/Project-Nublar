@@ -14,8 +14,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -33,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * GameTests of the power networks (F1.11): how conduits, generators, machine cells and the GameTest
  * consumer join, leave and split networks, that idle conduits cost no tick, and that a network
- * never loads a chunk. No energy moves in these tests. Every test uses the herd arena template.
+ * never loads a chunk. The gold conduit tests also check energy flow. All use the herd arena.
  * {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
  * instances. Run one test with {@code /test run projectnublar:<name>}, where the name is the method
  * name in lower case.
@@ -561,6 +563,142 @@ public final class PowerNetworkGameTests {
                             level.setChunkForced(far.x(), far.z(), false);
                         })
                 .thenSucceed();
+    }
+
+    /** A Basic Generator feeds a consumer across copper and gold on the same network. */
+    public static void aGoldConduitJoinsACopperNetwork(GameTestHelper helper) {
+        BlockPos copper = new BlockPos(2, FLOOR_Y, 2);
+        BlockPos gold = copper.east();
+        helper.setBlock(copper, BlockInit.POWER_CONDUIT.get());
+        helper.setBlock(gold, BlockInit.GOLD_POWER_CONDUIT.get());
+        PowerFlowFixtures.placeGenerator(helper, copper.west())
+                .setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity consumer = PowerFlowFixtures.placeConsumer(helper, gold.east());
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            PowerNetwork network = assertNetwork(helper, copper, 3);
+                            helper.assertTrue(
+                                    networkOf(helper, copper.west()) == network
+                                            && networkOf(helper, gold) == network,
+                                    "the generator and both conduits must share a network");
+                            assertEndpoint(helper, network, gold.east(), "the consumer");
+                            helper.assertTrue(
+                                    consumer.isPowered() && consumer.energyFe() > 0,
+                                    "no power reached the consumer through gold");
+                        })
+                .thenSucceed();
+    }
+
+    /** Only a builder can swap. Survival takes one gold and returns one copper, even when full. */
+    public static void aGoldConduitSwapsAPlacedCopperOneAndGivesItBack(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, FLOOR_Y, 2);
+        Block copper = BlockInit.POWER_CONDUIT.get();
+        Block gold = BlockInit.GOLD_POWER_CONDUIT.get();
+        helper.setBlock(pos, copper);
+        Player visitor = holdingConduits(helper, GameType.ADVENTURE, gold);
+        helper.useBlock(pos, visitor);
+        helper.assertBlockPresent(copper, pos);
+        helper.assertBlockPresent(Blocks.AIR, pos.north());
+        helper.assertValueEqual(visitor.getMainHandItem().getCount(), 2, "adventure stack");
+
+        Player builder = holdingConduits(helper, GameType.SURVIVAL, gold);
+        helper.useBlock(pos, builder);
+        helper.assertBlockPresent(gold, pos);
+        helper.assertBlockPresent(Blocks.AIR, pos.north());
+        helper.assertValueEqual(builder.getInventory().countItem(gold.asItem()), 1, "gold left");
+        helper.assertValueEqual(
+                builder.getInventory().countItem(copper.asItem()), 1, "copper returned");
+        helper.assertItemEntityNotPresent(copper.asItem());
+
+        BlockPos feet = pos.east();
+        Player full = holdingConduits(helper, GameType.SURVIVAL, gold);
+        full.setPos(Vec3.atBottomCenterOf(helper.absolutePos(feet)));
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            full.getInventory().setItem(slot, new ItemStack(gold, 2));
+        }
+        helper.setBlock(pos, copper);
+        helper.useBlock(pos, full);
+        helper.assertBlockPresent(gold, pos);
+        helper.assertValueEqual(full.getMainHandItem().getCount(), 1, "gold left when full");
+        helper.assertItemEntityCountIs(copper.asItem(), feet, 0, 1);
+        helper.succeed();
+    }
+
+    /** Copper on gold and matching tiers both leave the target and place beside it. */
+    public static void aCopperConduitDoesNotSwapAGoldOne(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, FLOOR_Y, 2);
+        Block copper = BlockInit.POWER_CONDUIT.get();
+        Block gold = BlockInit.GOLD_POWER_CONDUIT.get();
+        helper.setBlock(pos, gold);
+        helper.useBlock(pos, holdingConduits(helper, GameType.SURVIVAL, copper));
+        helper.assertBlockPresent(gold, pos);
+        helper.assertBlockPresent(copper, pos.north());
+        for (Block tier : List.of(copper, gold)) {
+            helper.setBlock(pos, tier);
+            helper.setBlock(pos.north(), Blocks.AIR);
+            helper.useBlock(pos, holdingConduits(helper, GameType.SURVIVAL, tier));
+            helper.assertBlockPresent(tier, pos);
+            helper.assertBlockPresent(tier, pos.north());
+        }
+        helper.succeed();
+    }
+
+    /** A creative swap keeps both arms and the rebuilt network delivers fresh energy. */
+    public static void aSwappedConduitKeepsTheNetworkPowered(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, FLOOR_Y, 2);
+        Block copper = BlockInit.POWER_CONDUIT.get();
+        Block gold = BlockInit.GOLD_POWER_CONDUIT.get();
+        helper.setBlock(pos, copper);
+        PowerFlowFixtures.placeGenerator(helper, pos.west()).setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity consumer = PowerFlowFixtures.placeConsumer(helper, pos.east());
+        Player player = holdingConduits(helper, GameType.CREATIVE, gold);
+        PowerNetwork[] before = new PowerNetwork[1];
+        long[] receivedFe = new long[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            before[0] = assertNetwork(helper, pos, 2);
+                            helper.assertTrue(consumer.isPowered(), "no power before the swap");
+                            receivedFe[0] = consumer.energyFe() + consumer.drainedFe();
+                            helper.useBlock(pos, player);
+                            helper.assertBlockPresent(gold, pos);
+                            BlockState state = helper.getBlockState(pos);
+                            helper.assertTrue(
+                                    state.getValue(PipeBlock.WEST)
+                                            && state.getValue(ConduitBlock.GENERATOR_WEST)
+                                            && state.getValue(PipeBlock.EAST),
+                                    "the swap lost an arm or the generator extension");
+                            helper.assertValueEqual(
+                                    player.getInventory().countItem(gold.asItem()), 2, "gold kept");
+                            helper.assertValueEqual(
+                                    player.getInventory().countItem(copper.asItem()), 0, "refund");
+                            helper.assertItemEntityNotPresent(copper.asItem());
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            PowerNetwork after = assertNetwork(helper, pos, 2);
+                            helper.assertTrue(after != before[0], "the network was not rebuilt");
+                            assertEndpoint(helper, after, pos.east(), "the consumer");
+                            helper.assertTrue(
+                                    consumer.isPowered()
+                                            && consumer.energyFe() + consumer.drainedFe()
+                                                    > receivedFe[0],
+                                    "no new power reached the consumer after the swap");
+                        })
+                .thenSucceed();
+    }
+
+    private static Player holdingConduits(GameTestHelper helper, GameType mode, Block block) {
+        Player player = helper.makeMockPlayer(mode);
+        mode.updatePlayerAbilities(player.getAbilities());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(block, 2));
+        return player;
     }
 
     /** Places a run of {@code length} conduits from {@code start} toward the east. */

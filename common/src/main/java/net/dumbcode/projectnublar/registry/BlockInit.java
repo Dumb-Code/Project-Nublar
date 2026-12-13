@@ -126,11 +126,16 @@ public class BlockInit {
 
     /** The Power Conduit (F1.11): the mod's thin cable; it drops itself. */
     public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_conduit",
-            properties -> new ConduitBlock(properties.noOcclusion()));
-    /** The Power Conduit's block entity type: no ticker, no save data. */
+            properties -> new ConduitBlock(properties.noOcclusion(), ConduitBlock.Tier.COPPER));
+    /** The Gold Power Conduit, also used to upgrade a placed copper conduit. */
+    public static final DeferredSupplier<Block> GOLD_POWER_CONDUIT =
+            registerBlock("gold_power_conduit",
+                    props -> new ConduitBlock(props.noOcclusion(), ConduitBlock.Tier.GOLD));
+    /** The block entity type shared by both conduits, with no ticker or save data. */
     public static final DeferredSupplier<BlockEntityType<ConduitBlockEntity>>
             POWER_CONDUIT_BLOCK_ENTITY = BLOCK_ENTITIES.register("power_conduit",
-                    () -> new BlockEntityType<>(ConduitBlockEntity::new, Set.of(POWER_CONDUIT.get())));
+                    () -> new BlockEntityType<>(ConduitBlockEntity::new,
+                            Set.of(POWER_CONDUIT.get(), GOLD_POWER_CONDUIT.get())));
 
     public static void loadClass() {
         BLOCKS.register();

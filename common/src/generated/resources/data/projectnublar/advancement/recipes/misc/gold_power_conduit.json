@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_power_conduit": {
+      "conditions": {
+        "items": [
+          {
+            "items": "projectnublar:power_conduit"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "projectnublar:gold_power_conduit"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_power_conduit"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "projectnublar:gold_power_conduit"
+    ]
+  }
+}

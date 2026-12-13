@@ -707,7 +707,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thefossilslotissyncedforthescreen", 20),
             machineTest("acountchangemarksnosync", 20),
             machineTest("aloadedprocessorshowsitsfossil", 20),
-            machineTest("thesyringetabholdsanembryosyringeofeachembryodonor", 20));
+            machineTest("thesyringetabholdsanembryosyringeofeachembryodonor", 20),
+            machineTest("agoldconduitjoinsacoppernetwork", 20),
+            machineTest("agoldconduitswapsaplacedcopperoneandgivesitback", 20),
+            machineTest("acopperconduitdoesnotswapagoldone", 20),
+            machineTest("aswappedconduitkeepsthenetworkpowered", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

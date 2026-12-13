@@ -93,8 +93,6 @@ public class ModModelProvider extends ModelProvider {
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
     private static final Identifier MACHINE_PARTICLE =
             Identifier.withDefaultNamespace("block/iron_block");
-    /** The Power Conduit's placeholder texture (lead, 2026-12-02): the vanilla copper block. */
-    private static final String CONDUIT_TEXTURE = "minecraft:block/copper_block";
     /** The low edge of the conduit's cross-section, in pixels; the block's shape uses the same. */
     private static final float CONDUIT_LOW = 8.0F - ConduitBlock.THICKNESS_PIXELS / 2.0F;
     /** The high edge of the conduit's cross-section, in pixels. */
@@ -134,7 +132,10 @@ public class ModModelProvider extends ModelProvider {
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
-        powerConduit(blockModels, itemModels);
+        powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
+                "minecraft:block/copper_block");
+        powerConduit(blockModels, itemModels, BlockInit.GOLD_POWER_CONDUIT.get(),
+                "minecraft:block/gold_block");
 
         Stream.of(
                         ItemInit.IRON_FILTER,
@@ -485,7 +486,7 @@ public class ModModelProvider extends ModelProvider {
     /**
      * The Power Conduit's placeholder look (F1.11 Task 17): a core cube and an arm cube from the
      * core to the north face, both {@value ConduitBlock#THICKNESS_PIXELS} px across like the
-     * block's shape, on the vanilla copper block texture. The block state shows the core always
+     * block's shape, on the tier's vanilla block texture. The block state shows the core always
      * and the arm, turned in quarter turns, for each connected side, as vanilla's chorus plant
      * does. The item is the core with a north and a south arm, so it reads as a cable.
      *
@@ -494,25 +495,25 @@ public class ModModelProvider extends ModelProvider {
      * {@link #GENERATOR_REACH_UP} up and {@link #GENERATOR_REACH_DOWN} down.
      */
     private static void powerConduit(
-            BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
-        Block block = BlockInit.POWER_CONDUIT.get();
+            BlockModelGenerators blockModels, ItemModelGenerators itemModels,
+            Block block, String texture) {
         JsonObject northArm = conduitCube(0.0F, CONDUIT_LOW, EnumSet.of(Direction.SOUTH));
         JsonObject southArm = conduitCube(CONDUIT_HIGH, BLOCK_PIXELS, EnumSet.of(Direction.NORTH));
 
         Identifier core = ModelLocationUtils.getModelLocation(block, "_core");
         Identifier arm = ModelLocationUtils.getModelLocation(block, "_arm");
         Identifier extension = ModelLocationUtils.getModelLocation(block, "_arm_extension");
-        blockModels.modelOutput.accept(core, conduitModel(null,
+        blockModels.modelOutput.accept(core, conduitModel(texture, null,
                 List.of(conduitCube(CONDUIT_LOW, CONDUIT_HIGH, EnumSet.noneOf(Direction.class)))));
-        blockModels.modelOutput.accept(arm, conduitModel(null, List.of(northArm)));
+        blockModels.modelOutput.accept(arm, conduitModel(texture, null, List.of(northArm)));
         Identifier extensionUp = ModelLocationUtils.getModelLocation(block, "_arm_extension_up");
         Identifier extensionDown =
                 ModelLocationUtils.getModelLocation(block, "_arm_extension_down");
-        blockModels.modelOutput.accept(extension, conduitModel(null,
+        blockModels.modelOutput.accept(extension, conduitModel(texture, null,
                 List.of(conduitCube(-GENERATOR_REACH, 0.0F, EnumSet.of(Direction.SOUTH)))));
-        blockModels.modelOutput.accept(extensionUp, conduitModel(null,
+        blockModels.modelOutput.accept(extensionUp, conduitModel(texture, null,
                 List.of(conduitCube(-GENERATOR_REACH_UP, 0.0F, EnumSet.of(Direction.SOUTH)))));
-        blockModels.modelOutput.accept(extensionDown, conduitModel(null,
+        blockModels.modelOutput.accept(extensionDown, conduitModel(texture, null,
                 List.of(conduitCube(-GENERATOR_REACH_DOWN, 0.0F, EnumSet.of(Direction.SOUTH)))));
 
         MultiVariant arms = BlockModelGenerators.plainVariant(arm);
@@ -552,24 +553,26 @@ public class ModModelProvider extends ModelProvider {
         Identifier itemModel = ModelLocationUtils.getModelLocation(item);
         JsonObject itemCore = conduitCube(CONDUIT_LOW, CONDUIT_HIGH,
                 EnumSet.of(Direction.NORTH, Direction.SOUTH));
-        itemModels.modelOutput.accept(itemModel, conduitModel("minecraft:block/block",
+        itemModels.modelOutput.accept(itemModel, conduitModel(texture, "minecraft:block/block",
                 List.of(itemCore, northArm, southArm)));
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(itemModel));
     }
 
     /**
-     * A conduit model on the copper texture with these cubes.
+     * A conduit model on the tier's texture with these cubes.
      *
      * @param parent the parent model, or null for none
      */
-    private static ModelInstance conduitModel(@Nullable String parent, List<JsonObject> cubes) {
+    private static ModelInstance conduitModel(
+            String texture, @Nullable String parent, List<JsonObject> cubes) {
         JsonObject model = new JsonObject();
         if (parent != null) {
             model.addProperty("parent", parent);
         }
         JsonObject textures = new JsonObject();
-        textures.addProperty("copper", CONDUIT_TEXTURE);
-        textures.addProperty("particle", CONDUIT_TEXTURE);
+        // Keep the original face reference (#copper) so the copper models stay unchanged.
+        textures.addProperty("copper", texture);
+        textures.addProperty("particle", texture);
         model.add("textures", textures);
         JsonArray elements = new JsonArray();
         cubes.forEach(elements::add);

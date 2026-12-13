@@ -301,6 +301,18 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "azerogeneratorbufferstoresandoffersnothing",
                 () -> PowerFlowGameTests::aZeroGeneratorBufferStoresAndOffersNothing);
+        TEST_FUNCTIONS.register(
+                "agoldconduitjoinsacoppernetwork",
+                () -> PowerNetworkGameTests::aGoldConduitJoinsACopperNetwork);
+        TEST_FUNCTIONS.register(
+                "agoldconduitswapsaplacedcopperoneandgivesitback",
+                () -> PowerNetworkGameTests::aGoldConduitSwapsAPlacedCopperOneAndGivesItBack);
+        TEST_FUNCTIONS.register(
+                "acopperconduitdoesnotswapagoldone",
+                () -> PowerNetworkGameTests::aCopperConduitDoesNotSwapAGoldOne);
+        TEST_FUNCTIONS.register(
+                "aswappedconduitkeepsthenetworkpowered",
+                () -> PowerNetworkGameTests::aSwappedConduitKeepsTheNetworkPowered);
     }
 
     private PowerTestInit() {

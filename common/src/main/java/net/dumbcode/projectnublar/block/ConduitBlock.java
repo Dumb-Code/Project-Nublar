@@ -9,14 +9,24 @@ import static net.minecraft.world.level.block.PipeBlock.UP;
 import static net.minecraft.world.level.block.PipeBlock.WEST;
 
 import com.google.common.collect.Maps;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -28,15 +38,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Power Conduit ({@code projectnublar:power_conduit}): the mod's own thin cable. Conduits and
- * generators are the conductors of a power network; a conduit carries power to the machines and the
- * other energy blocks next to it.
+ * The Power Conduit and Gold Power Conduit share the same thin cable shape. Conduits and generators
+ * are the conductors of a power network; a conduit carries power to the machines and the other
+ * energy blocks next to it.
  *
  * <p>Its shape is a core and one arm per connected side, {@value #THICKNESS_PIXELS} px across. The
  * six connection properties follow the neighbours: an arm shows toward a block that {@link
@@ -97,18 +108,27 @@ public final class ConduitBlock extends Block implements EntityBlock {
                             Direction.UP, GENERATOR_UP,
                             Direction.DOWN, GENERATOR_DOWN));
 
-    private static final MapCodec<ConduitBlock> CODEC = simpleCodec(ConduitBlock::new);
+    private static final MapCodec<ConduitBlock> CODEC =
+            RecordCodecBuilder.mapCodec(builder ->
+                    builder.group(
+                                    propertiesCodec(),
+                                    Tier.CODEC.fieldOf("tier").forGetter(ConduitBlock::tier))
+                            .apply(builder, ConduitBlock::new));
     private static final Direction[] DIRECTIONS = Direction.values();
 
+    private final Tier tier;
     private final Function<BlockState, VoxelShape> shapes;
 
     /**
      * Makes the conduit block with no arm.
      *
      * @param properties the block properties, with the block's registry key
+     * @param tier the material of the cable
+     * @throws NullPointerException if {@code tier} is null
      */
-    public ConduitBlock(Properties properties) {
+    public ConduitBlock(Properties properties, Tier tier) {
         super(properties);
+        this.tier = Objects.requireNonNull(tier, "tier");
         this.shapes = makeShapes();
         this.registerDefaultState(
                 this.stateDefinition
@@ -156,6 +176,48 @@ public final class ConduitBlock extends Block implements EntityBlock {
     @Override
     protected MapCodec<ConduitBlock> codec() {
         return CODEC;
+    }
+
+    /** Returns the material of this conduit. */
+    public Tier tier() {
+        return tier;
+    }
+
+    /**
+     * Upgrades copper to gold in place, keeping every arm and generator extension. The old and new
+     * block entities notify the network manager. Other pairings leave placement to the item.
+     */
+    @Override
+    protected InteractionResult useItemOn(
+            ItemStack stack,
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            Player player,
+            InteractionHand hand,
+            BlockHitResult hit) {
+        if (tier != Tier.COPPER
+                || !(stack.getItem() instanceof BlockItem item)
+                || !(item.getBlock() instanceof ConduitBlock replacement)
+                || replacement.tier != Tier.GOLD) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (!player.mayBuild()) {
+            return InteractionResult.FAIL;
+        }
+        if (level instanceof ServerLevel server) {
+            if (!server.setBlockAndUpdate(pos, replacement.withPropertiesOf(state))) {
+                return InteractionResult.FAIL;
+            }
+            if (!player.hasInfiniteMaterials()) {
+                stack.shrink(1);
+                ItemStack copper = new ItemStack(this);
+                if (!player.getInventory().add(copper)) {
+                    player.spawnAtLocation(server, copper);
+                }
+            }
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -263,5 +325,31 @@ public final class ConduitBlock extends Block implements EntityBlock {
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ConduitBlockEntity(pos, state);
+    }
+
+    /** The conduit materials and their per-block loss settings. */
+    public enum Tier implements StringRepresentable {
+        COPPER("copper"),
+        GOLD("gold");
+
+        private static final Codec<Tier> CODEC = StringRepresentable.fromEnum(Tier::values);
+
+        private final String serializedName;
+        private final String lossKey;
+
+        Tier(String serializedName) {
+            this.serializedName = serializedName;
+            this.lossKey = "power.conduit_loss." + serializedName;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return serializedName;
+        }
+
+        /** Returns the common config key for the loss of one block of this tier. */
+        public String lossKey() {
+            return lossKey;
+        }
     }
 }

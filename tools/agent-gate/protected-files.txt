@@ -94,6 +94,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aconduitonanypar
 common/src/generated/resources/data/projectnublar/test_instance/aconsumeratanunloadedchunkedgekeepsitsflag.json
 common/src/generated/resources/data/projectnublar/test_instance/aconsumerleftonnonetworkgoesunpowered.json
 common/src/generated/resources/data/projectnublar/test_instance/aconsumerontwonetworksstayspoweredwhileeitherispowered.json
+common/src/generated/resources/data/projectnublar/test_instance/acopperconduitdoesnotswapagoldone.json
 common/src/generated/resources/data/projectnublar/test_instance/acountchangemarksnosync.json
 common/src/generated/resources/data/projectnublar/test_instance/acowdrawgivesonesyringeofcowdna.json
 common/src/generated/resources/data/projectnublar/test_instance/acreativegeneratornevertrips.json
@@ -131,6 +132,8 @@ common/src/generated/resources/data/projectnublar/test_instance/ageneratorgivesn
 common/src/generated/resources/data/projectnublar/test_instance/ageneratoronanycellfillstheprocessor.json
 common/src/generated/resources/data/projectnublar/test_instance/ageneratoronanycellfillsthesequencer.json
 common/src/generated/resources/data/projectnublar/test_instance/ageneratorwhosechunkdoesnottickcountsasaway.json
+common/src/generated/resources/data/projectnublar/test_instance/agoldconduitjoinsacoppernetwork.json
+common/src/generated/resources/data/projectnublar/test_instance/agoldconduitswapsaplacedcopperoneandgivesitback.json
 common/src/generated/resources/data/projectnublar/test_instance/ahalfbuiltmachineonalivenetworktakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/ahalfbuiltsequencerrefusesitemsandenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/ahalfbuiltsequencertakesnodye.json
@@ -274,6 +277,7 @@ common/src/generated/resources/data/projectnublar/test_instance/astalledmachines
 common/src/generated/resources/data/projectnublar/test_instance/astoppedjobkeepsitsprogressinitsclock.json
 common/src/generated/resources/data/projectnublar/test_instance/asurvivalplayerbuildsitinthevideoorder.json
 common/src/generated/resources/data/projectnublar/test_instance/aswapinthelastticknevergetstheotherdna.json
+common/src/generated/resources/data/projectnublar/test_instance/aswappedconduitkeepsthenetworkpowered.json
 common/src/generated/resources/data/projectnublar/test_instance/aswappeddrivestartstherunagain.json
 common/src/generated/resources/data/projectnublar/test_instance/aswitchonorarestartburnsnofuelforthetimebefore.json
 common/src/generated/resources/data/projectnublar/test_instance/asyncneverreplacesthegenesofitsownserver.json

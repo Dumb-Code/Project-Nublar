@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "projectnublar:power_conduit",
+    "G": "#c:ingots/gold"
+  },
+  "pattern": [
+    "CCC",
+    "CGC",
+    "CCC"
+  ],
+  "result": {
+    "count": 8,
+    "id": "projectnublar:gold_power_conduit"
+  }
+}

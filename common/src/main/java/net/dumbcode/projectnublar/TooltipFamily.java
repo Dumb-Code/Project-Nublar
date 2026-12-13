@@ -106,6 +106,7 @@ public enum TooltipFamily {
             case "basic_generator",
                     "creative_generator",
                     "power_conduit",
+                    "gold_power_conduit",
                     "low_security_electric_fence_post",
                     "high_security_electric_fence_post",
                     "electric_fence",

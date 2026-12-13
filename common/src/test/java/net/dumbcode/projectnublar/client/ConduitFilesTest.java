@@ -127,6 +127,49 @@ final class ConduitFilesTest {
     }
 
     @Test
+    void goldUsesTheSameCableAndItemOnTheGoldBlockTexture() throws IOException {
+        for (String file :
+                List.of(
+                        "blockstates/power_conduit.json",
+                        "items/power_conduit.json",
+                        "models/block/power_conduit_core.json",
+                        "models/block/power_conduit_arm.json",
+                        EXTENSION_FILE,
+                        EXTENSION_UP_FILE,
+                        EXTENSION_DOWN_FILE,
+                        "models/item/power_conduit.json")) {
+            String goldFile = file.replace("power_conduit", "gold_power_conduit");
+            String expected =
+                    read(file)
+                            .toString()
+                            .replace("power_conduit", "gold_power_conduit")
+                            .replace(COPPER, "minecraft:block/gold_block");
+            assertEquals(JsonParser.parseString(expected), read(goldFile), goldFile);
+        }
+    }
+
+    @Test
+    void eachConduitDropsItself() throws IOException {
+        Path loot =
+                RepositoryFiles.resolve(
+                        Path.of(
+                                "common/src/generated/resources/data/projectnublar",
+                                "loot_table/blocks"));
+        for (String id : List.of("power_conduit", "gold_power_conduit")) {
+            JsonObject table =
+                    JsonParser.parseString(Files.readString(loot.resolve(id + ".json")))
+                            .getAsJsonObject();
+            JsonArray pools = table.getAsJsonArray("pools");
+            assertEquals(1, pools.size(), id);
+            JsonArray entries = pools.get(0).getAsJsonObject().getAsJsonArray("entries");
+            assertEquals(1, entries.size(), id);
+            JsonObject drop = entries.get(0).getAsJsonObject();
+            assertEquals("minecraft:item", drop.get("type").getAsString(), id);
+            assertEquals("projectnublar:" + id, drop.get("name").getAsString(), id);
+        }
+    }
+
+    @Test
     void itemUsesTheItemModel() throws IOException {
         JsonObject model = read("items/power_conduit.json").getAsJsonObject("model");
         assertEquals("minecraft:model", model.get("type").getAsString());

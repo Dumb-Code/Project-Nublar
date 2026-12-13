@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "projectnublar:gold_power_conduit"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "projectnublar:blocks/gold_power_conduit"
+}

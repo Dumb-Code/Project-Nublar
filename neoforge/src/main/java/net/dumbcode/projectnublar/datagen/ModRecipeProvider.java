@@ -145,6 +145,15 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('R', Tags.Items.DUSTS_REDSTONE)
                 .unlockedBy("has_copper_ingot", this.has(Tags.Items.INGOTS_COPPER))
                 .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, BlockInit.GOLD_POWER_CONDUIT.get(), 8)
+                .pattern("CCC")
+                .pattern("CGC")
+                .pattern("CCC")
+                .define('C', BlockInit.POWER_CONDUIT.get())
+                .define('G', Tags.Items.INGOTS_GOLD)
+                .unlockedBy("has_power_conduit", this.has(BlockInit.POWER_CONDUIT.get()))
+                .save(this.output);
     }
 
     private void addProcessorItems() {
