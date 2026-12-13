@@ -9496,6 +9496,9 @@ These rows come from the lead's answers to the look pictures, the listening page
 | D592 | F1.4c | How do the mod's items get coloured tooltips? | Answered 2026-12-12 (lead): one colour per item family, on the frame, the background and the name line; colours "Set B", which keeps every name colour away from vanilla's rarity colours | Answered |
 | D593 | F1.4c | Does the filled syringe's DNA line start with "Contains"? | Answered 2026-12-12 (lead): no, remove it. The line says "64% Red Parrot DNA". Replaces the text that D561 kept from the 1.12 video | Answered |
 | D594 | F1.4c | Where do the 0.0.32 playtest findings go? | Answered 2026-12-12 (lead): "1.2 and 1.4b are both done, just move the playtest fixes into a new 1.4c package and get it done alongside F1.5" | Answered |
+| D813 | F1.4c | Is the Silverfish a DNA donor, so that its syringe fills pale yellow (D590)? | Answered 2026-12-12 (lead): "Add a Silverfish gene row". Its DNA gives "Size small (0.5)" and "Speed up" (speed 1.3, the Bee's value: the number is a guess); its card diet: "nothing", so the Silverfish has no card (a card always has a diet); its coat: "Stone grey" (#7F7F7F, the vanilla silverfish texture) | Answered |
+| D814 | F1.4c | Does the item name above the hotbar take the family colour of D592? | Answered 2026-12-12 (lead): yes, "Hotbar name too", beside the tooltip | Answered |
+| D815 | F1.4c | Does an identified fossil's name keep its quality colour under D592? | Answered 2026-12-12 (lead): "Keep quality colour": the name stays in its quality colour in the tooltip and above the hotbar; the frame and the background take the Fossils colours | Answered |
 
 ---
 
