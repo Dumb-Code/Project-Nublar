@@ -42,6 +42,11 @@ final class ViewSwitch {
     /** The room between "Basic" and "Advanced". */
     private static final int LABEL_GAP = 3;
 
+    /** The anchors of stabs(…, -16, EDL) below the tabs. */
+    private static final int BASIC_RIGHT = 158;
+
+    private static final int ADVANCED_LEFT = 164;
+
     /** The most width of "Basic", about half of the room of the two labels. */
     private static final int BASIC_ROOM = 36;
 
@@ -108,8 +113,12 @@ final class ViewSwitch {
      */
     static ScreenRectangle trapezoidBox(View view, int basicWidth, int advancedWidth) {
         int labelWidth = view == View.BASIC ? basicWidth : advancedWidth;
+        return trapezoidAt(labelX(view, basicWidth), labelWidth);
+    }
+
+    private static ScreenRectangle trapezoidAt(int textX, int labelWidth) {
         return new ScreenRectangle(
-                labelX(view, basicWidth) - TRAPEZOID_PADDING,
+                textX - TRAPEZOID_PADDING,
                 TRAPEZOID_Y,
                 labelWidth + 2 * TRAPEZOID_PADDING,
                 TRAPEZOID_HEIGHT);
@@ -132,19 +141,27 @@ final class ViewSwitch {
      * @param left the page's left edge
      * @param top the page's top edge
      * @param font the screen's font
+     * @param layout the frame's label strip
      */
-    void place(int left, int top, Font font) {
+    void place(int left, int top, Font font, EditLayout layout) {
         this.left = left;
-        this.top = top;
-        this.basic.fit(BASIC_ROOM, font);
+        ScreenRectangle switchBox = layout.labels;
+        this.top = layout.narrow ? top + switchBox.top() - LABEL_BOX_Y : top;
+        this.basic.fit(
+                layout.narrow ? BASIC_RIGHT - switchBox.left() - TRAPEZOID_PADDING : BASIC_ROOM,
+                font);
         int basicWidth = this.basic.text().width();
-        this.advanced.fit(advancedRoom(basicWidth), font);
-        this.basic.place(left + labelX(View.BASIC, basicWidth), top, basicWidth);
-        this.advanced.place(
-                left + labelX(View.ADVANCED, basicWidth), top, this.advanced.text().width());
+        int basicX = layout.narrow ? BASIC_RIGHT - basicWidth : labelX(View.BASIC, basicWidth);
+        int advancedX = layout.narrow ? ADVANCED_LEFT : labelX(View.ADVANCED, basicWidth);
+        this.advanced.fit(
+                layout.narrow
+                        ? switchBox.right() - advancedX - TRAPEZOID_PADDING
+                        : advancedRoom(basicWidth),
+                font);
+        this.basic.place(left + basicX, this.top, basicWidth);
+        this.advanced.place(left + advancedX, this.top, this.advanced.text().width());
         ScreenRectangle box = trapezoidBox();
-        this.trapezoid.place(left + box.left(), top + box.top(), box.width());
-        ScreenRectangle switchBox = EditLayout.viewSwitch();
+        this.trapezoid.place(left + box.left(), this.top + box.top(), box.width());
         this.clip =
                 new ScreenRectangle(
                         left + switchBox.left(),
@@ -176,7 +193,8 @@ final class ViewSwitch {
     }
 
     private ScreenRectangle trapezoidBox() {
-        return trapezoidBox(this.view, this.basic.text().width(), this.advanced.text().width());
+        Label chosen = this.view == View.BASIC ? this.basic : this.advanced;
+        return trapezoidAt(chosen.getX() + LABEL_ROOM - this.left, chosen.text().width());
     }
 
     /**
@@ -185,10 +203,13 @@ final class ViewSwitch {
      * @param shown true while the page is on the screen
      */
     void setShown(boolean shown) {
-        for (AbstractWidget label : widgets()) {
-            label.visible = shown;
-            label.active = shown;
+        if (this.basic.visible == shown) {
+            return;
         }
+        this.basic.visible = shown;
+        this.basic.active = shown;
+        this.advanced.visible = shown;
+        this.advanced.active = shown;
     }
 
     /**

@@ -15,23 +15,18 @@ import net.minecraft.world.entity.EntityDimensions;
  */
 final class PreviewFit {
     /** The preview box, and the box while a picker or a gene control is open beside it. */
-    static final ScreenRectangle WIDE_BOX = EditLayout.previewBox(false);
+    static final ScreenRectangle WIDE_BOX = EditLayout.forFrame(false).preview;
 
-    static final ScreenRectangle NARROW_BOX = EditLayout.previewBox(true);
+    static final ScreenRectangle NARROW_BOX = EditLayout.forFrame(false).besidePanel;
 
     /** The box while the colour window is open: moved right and down over the effect panel. */
     static final ScreenRectangle COLOUR_BOX = EditLayout.colourPreviewBox();
 
     /** Where the picture may draw on the colour box's way: the wide box and the colour box. */
-    static final ScreenRectangle COLOUR_PICTURE =
-            new ScreenRectangle(
-                    WIDE_BOX.left(),
-                    WIDE_BOX.top(),
-                    WIDE_BOX.width(),
-                    COLOUR_BOX.bottom() - WIDE_BOX.top());
+    static final ScreenRectangle COLOUR_PICTURE = EditLayout.forFrame(false).colourPicture;
 
     /** The Inspect view over the page (D811 mock-up, picture 5, measured at 2.4x). */
-    static final ScreenRectangle INSPECT_BOX = new ScreenRectangle(8, 20, 335, 160);
+    static final ScreenRectangle INSPECT_BOX = EditLayout.forFrame(false).inspect;
 
     /**
      * How far the drawn player reaches to each side of its middle, in blocks: the arms reach 8 of
@@ -188,7 +183,7 @@ final class PreviewFit {
      * @param windowRight the window's right edge in this frame
      */
     static int hitRight(boolean inspecting, boolean panelOpen, int windowRight) {
-        return panelOpen && !inspecting ? Math.min(windowRight, NARROW_BOX.right()) : windowRight;
+        return EditLayout.forFrame(false).hitRight(inspecting, panelOpen, windowRight);
     }
 
     /**
@@ -200,10 +195,6 @@ final class PreviewFit {
      * @param windowRight the window's right edge in this frame
      */
     static int textRoom(boolean inspecting, boolean panelOpen, int windowRight) {
-        if (inspecting) {
-            return INSPECT_BOX.width();
-        }
-        boolean narrow = panelOpen || windowRight < WIDE_BOX.right();
-        return narrow ? NARROW_BOX.width() : WIDE_BOX.width();
+        return EditLayout.forFrame(false).textRoom(inspecting, panelOpen, windowRight);
     }
 }

@@ -117,14 +117,18 @@ final class GeneControl {
                                 66,
                                 () -> chooseGender(CYCLE.indexOf(GenderChoice.RANDOM))));
         this.back = screen.addPageWidget(button("back", 90, page::closeGene));
-        this.back.setPosition(box.left() - 222, box.top());
         this.choices = screen.addPageWidget(new ChoiceList(this::change));
         this.layers = screen.addPageWidget(new ChoiceList.Layers(this::change, this::release));
-        this.layers.setPosition(box.left() - 223, box.top() + 17);
         screen.addPageWidget(this.pips);
         screen.addPageWidget(this.donors);
         place(0);
         setShown(false);
+    }
+
+    /** Phenotype replaces the grid, independently of the right-hand panel's position. */
+    void placePhenotype(ScreenRectangle backBox, ScreenRectangle listBox) {
+        this.back.setPosition(backBox.left(), backBox.top());
+        this.layers.setPosition(listBox.left(), listBox.top());
     }
 
     private TextButton button(String key, int width, Runnable press) {

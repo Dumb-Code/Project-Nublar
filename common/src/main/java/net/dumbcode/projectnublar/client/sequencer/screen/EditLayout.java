@@ -3,10 +3,9 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
 /**
- * The places of the Edit tab in the wide frame, from {@code drawEB} and {@code drawEA} of the
- * approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. Every place is in GUI
- * pixels from the left top corner of the 351 px page. The page reads them in {@code init} only, on
- * open and on resize. The narrow frame gets its own places in F1.5 Task 21.
+ * The Edit tab in frame-relative GUI pixels. The wide places follow {@code drawEB} and {@code
+ * drawEA}, the 320 px ones {@code drawEBN} and {@code drawEAN} in {@code
+ * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. Both layouts are immutable.
  */
 final class EditLayout {
     /** The middle of the event message ("Wolf added as a donor"): the mock-up's toast. */
@@ -33,8 +32,83 @@ final class EditLayout {
     private static final int PANEL_WIDTH = 109;
     private static final int PANEL_HEIGHT = 100;
 
-    private EditLayout() {
-        throw new AssertionError("no instances");
+    private static final EditLayout WIDE = new EditLayout(false);
+    private static final EditLayout NARROW = new EditLayout(true);
+
+    final boolean narrow;
+    final ScreenRectangle labels;
+    final ScreenRectangle back = new ScreenRectangle(10, 24, 90, TextButton.HEIGHT);
+    final ScreenRectangle layers = new ScreenRectangle(9, 41, 94, 137);
+    final ScreenRectangle preview;
+    final ScreenRectangle besidePanel;
+    final ScreenRectangle picker;
+    final ScreenRectangle genePanel;
+    final ScreenRectangle effects;
+    final ScreenRectangle risk;
+    final ScreenRectangle besideColour;
+    final ScreenRectangle colourPicture;
+    final ScreenRectangle inspect;
+    final ScreenRectangle badge;
+    final ScreenRectangle apply;
+    final ScreenRectangle swap;
+    final int messageCentre;
+
+    private EditLayout(boolean narrow) {
+        this.narrow = narrow;
+        this.labels = narrow ? new ScreenRectangle(100, 20, 126, 13) : viewSwitch();
+        this.preview = narrow ? new ScreenRectangle(105, 33, 205, 91) : previewBox(false);
+        this.picker = narrow ? new ScreenRectangle(201, 33, PANEL_WIDTH, 91) : panelBox();
+        // A choice list still needs its 80 px of rows below the title.
+        this.genePanel =
+                new ScreenRectangle(
+                        this.picker.left(), this.picker.top(), PANEL_WIDTH, PANEL_HEIGHT);
+        this.besidePanel =
+                narrow
+                        ? new ScreenRectangle(
+                                this.preview.left(),
+                                this.preview.top(),
+                                this.picker.left() - this.preview.left(),
+                                this.preview.height())
+                        : previewBox(true);
+        this.effects = narrow ? new ScreenRectangle(105, 135, 205, 43) : effectPanel();
+        this.risk = narrow ? new ScreenRectangle(9, 186, RIGHT_SIDE_WIDTH, 9) : riskStrip();
+        this.messageCentre = narrow ? SequencerFrameLayout.HALF_WIDTH : MESSAGE_CENTRE_X;
+
+        // Keep the colour tools at their C5 size. Only the room to their right loses width.
+        int lost = RIGHT_SIDE_WIDTH - this.preview.width();
+        this.besideColour = new ScreenRectangle(206, PREVIEW_Y, 135 - lost, 157);
+        this.colourPicture =
+                new ScreenRectangle(
+                        RIGHT_SIDE_X,
+                        PREVIEW_Y,
+                        this.preview.width(),
+                        this.besideColour.bottom() - PREVIEW_Y);
+        this.inspect = new ScreenRectangle(8, 20, 335 - lost, 160);
+        this.badge = new ScreenRectangle(202 - lost, 97, 98, 11);
+        this.apply = new ScreenRectangle(302 - lost, 97, 36, 11);
+        int middle = this.effects.left() + this.effects.width() / 2;
+        this.swap = new ScreenRectangle(middle - 5, 152, 10, 9);
+    }
+
+    static EditLayout forFrame(boolean narrow) {
+        return narrow ? NARROW : WIDE;
+    }
+
+    /** An opening panel takes the pointer immediately, even during the preview spring. */
+    int hitRight(boolean inspecting, boolean panelOpen, int windowRight) {
+        return panelOpen && !inspecting
+                ? Math.min(windowRight, this.besidePanel.right())
+                : windowRight;
+    }
+
+    /** Keep the short labels until the preview is fully open again. */
+    int textRoom(boolean inspecting, boolean panelOpen, int windowRight) {
+        if (inspecting) {
+            return this.inspect.width();
+        }
+        return panelOpen || windowRight < this.preview.right()
+                ? this.besidePanel.width()
+                : this.preview.width();
     }
 
     /**
@@ -95,6 +169,6 @@ final class EditLayout {
      * over the hidden effect panel (picture C5 option B: about 135 x 157).
      */
     static ScreenRectangle colourPreviewBox() {
-        return new ScreenRectangle(206, PREVIEW_Y, 135, 157);
+        return WIDE.besideColour;
     }
 }

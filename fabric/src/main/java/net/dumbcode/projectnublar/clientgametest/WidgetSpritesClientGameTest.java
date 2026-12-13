@@ -458,6 +458,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint chip = atPanel(fixture, 130, 29);
         context.runOnClient(client -> require(showsTextAt(client, chip, whole),
                 "The cut chip does not show its whole text under the pointer"));
+        checkEditResize(fixture, "picker", "Pick a donor", List.of(PANEL_RAISED), () -> {
+            GuiPoint narrowChip = atNarrowFrame(fixture, 130, 39);
+            context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic")
+                            && textCentre(client, "Basic").y() == screen(client).topPos() + 26
+                            && text(client).stream().anyMatch(line ->
+                                    line.value().startsWith("Brach") && line.value().endsWith("…"))
+                            && showsTextAt(client, narrowChip, whole),
+                    "The narrow Basic switch or the cut preview chip lost its place or hover"));
+        });
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         context.waitFor(client -> showsText(client, whole));
     }
@@ -552,6 +561,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 .noneMatch(line -> line.value().endsWith(" edits used")));
         capture(fixture, "f15_t19_phenotype", AWAY, List.of(editSprite("row_grip"),
                 editSprite("variant_dot"), editSprite("tick_box_on")));
+        checkEditResize(fixture, "phenotype", "‹ Phenotype", List.of(editSprite("row_grip")),
+                () -> context.runOnClient(client -> {
+                    GuiPoint back = textCentre(client, "‹ Phenotype");
+                    require(back.x() >= 9 && back.x() < 103 && trapezoidIsUnder(client, "Advanced"),
+                            "Phenotype did not stay in the narrow left column");
+                }));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
@@ -605,6 +620,18 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f15_t19_number", AWAY, List.of(PANEL_RAISED,
                 editSprite("gene_bar_selected"), editSprite("centre_track"),
                 editSprite("centre_mark"), editSprite("value_box"), editSprite("edit_pip_filled")));
+        checkEditResize(fixture, "gene", "Advanced", List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track")), () -> {
+            GuiPoint immunity = atNarrowFrame(fixture, 42, 113);
+            context.runOnClient(client -> {
+                var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+                var selected =
+                        boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
+                require(selected.orElseThrow().containsPoint(immunity.x(), immunity.y())
+                                && trapezoidIsUnder(client, "Advanced"),
+                        "Resizing lost the selected Immunity bar");
+            });
+        });
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
     }
 
@@ -634,6 +661,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(storedGenome(client).layerColours().isEmpty(),
                 "A colour try reached the server before Apply"));
         capture(fixture, "f15_t20_unapplied", AWAY, List.of(editSprite("row_add_edge")));
+        checkEditResize(fixture, "colour", "Unapplied changes",
+                List.of(editSprite("colour_wheel"), editSprite("row_add_edge")),
+                () -> context.runOnClient(client -> require(
+                        storedGenome(client).layerColours().isEmpty(),
+                        "Resizing sent a colour try before Apply")));
         var first = applyAndSaveColour(fixture, "Preset 1");
         // Above the wheel's middle: a second colour, applied and saved as Preset 2.
         click(fixture, atPanel(fixture, 50, 60));
@@ -655,6 +687,48 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
         context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /** Carries an open Edit control across both sides of the frame boundary (F1.5 Task 21). */
+    private static void checkEditResize(Fixture fixture, String panel, String label,
+            List<Identifier> sprites, Runnable checkNarrow) {
+        ClientGameTestContext context = fixture.context;
+        var original = context.computeOnClient(client -> new WindowSize(
+                client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
+                client.options.guiScale().get()));
+        try {
+            resize(fixture, panel, new WindowSize(640, 520, 2), 320);
+            context.runOnClient(client -> {
+                require(showsText(client, label), "Lost " + label + " at 320 px");
+                var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+                var frame = new ScreenRectangle(0, screen(client).topPos(), 320, 199);
+                for (Identifier sprite : sprites) {
+                    // The Phenotype rows draw at a translated origin. Use screen-space bounds.
+                    var blits = GuiProbe.blits(client, state, sprite);
+                    require(!blits.isEmpty(), "Missing " + sprite);
+                    for (var blit : blits) {
+                        var box = blit.bounds();
+                        require(box != null && frame.encompasses(box),
+                                panel + " outside the narrow frame at " + box);
+                    }
+                }
+            });
+            checkNarrow.run();
+            capture(fixture, "f15_t21_" + panel + "_320", AWAY, sprites);
+            resize(fixture, panel, new WindowSize(702, 520, 2), 351);
+            context.runOnClient(client -> require(showsText(client, label)
+                            && sprites.stream().allMatch(sprite -> shows(client, sprite))
+                            && textCentre(client, "Basic").y() < screen(client).topPos() + 19,
+                    "Lost " + panel + " or the wide view switch at 351 px"));
+        } finally {
+            context.getInput().resizeWindow(original.width(), original.height());
+            context.waitTicks(SETTLE_TICKS);
+            context.runOnClient(client -> {
+                client.options.guiScale().set(original.scale());
+                client.resizeGui();
+            });
+            context.waitTicks(SETTLE_TICKS);
+        }
     }
 
     /**

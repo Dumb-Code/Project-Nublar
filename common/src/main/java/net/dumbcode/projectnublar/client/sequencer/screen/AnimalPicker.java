@@ -73,10 +73,12 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     static final int ROOM = 1;
 
     /**
-     * The height of the list: six whole rows and their room, so no part of a seventh row shows at
-     * rest.
+     * The height of the wide list, six whole rows and their room. The narrow list leaves 2 px below
+     * its scrolling area (drawEBN).
      */
     static final int LIST_HEIGHT = 79;
+
+    private static final int LIST_BOTTOM = 2;
 
     /** The height of a row's fill. */
     static final int ROW_HEIGHT = 12;
@@ -260,6 +262,8 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
      */
     void place(ScreenRectangle box, ContrastLevel contrast) {
         this.panel.place(box);
+        int height = Math.min(LIST_HEIGHT, box.height() - LIST_Y - LIST_BOTTOM);
+        setLayout(new Layout(LIST_WIDTH, height, ROW_X, ROW_WIDTH));
         this.lineColour = contrast.line();
         this.dimText = contrast.dimText();
         setPosition(box.left() + LIST_X, box.top() + LIST_Y);

@@ -105,9 +105,6 @@ final class ColourControl {
     private static final int OUTSIDE_GAP = 2;
     private static final int APPLY_WIDTH = 36;
 
-    /** The swap mark in the middle of the effect panel, between its two columns. */
-    private static final ScreenRectangle SWAP = new ScreenRectangle(218, 152, 10, 9);
-
     private final EditPage page;
     private final ColourTry state;
     private final Font font;
@@ -170,6 +167,7 @@ final class ColourControl {
      * @param left the left edge of the page
      * @param top the top edge of the page
      * @param contrast the player's contrast level
+     * @param layout the frame's preview and effect panel positions
      */
     ColourControl(
             EditPage page,
@@ -177,7 +175,8 @@ final class ColourControl {
             ColourTry state,
             int left,
             int top,
-            ContrastLevel contrast) {
+            ContrastLevel contrast,
+            EditLayout layout) {
         this.page = page;
         this.state = Objects.requireNonNull(state, "state");
         this.font = screen.getFont();
@@ -214,7 +213,7 @@ final class ColourControl {
         this.save = screen.addPageWidget(button("save", 68, this::savePreset));
         this.chips = List.of(this.natural, this.random, this.reset, this.save);
         this.outsideApply = screen.addPageWidget(button("apply", APPLY_WIDTH, page::applyColours));
-        ScreenRectangle mark = SWAP;
+        ScreenRectangle mark = layout.swap;
         this.swap = screen.addPageWidget(new SwapButton(this.state::swap));
         this.swap.setRectangle(mark.width(), mark.height(), left + mark.left(), top + mark.top());
         this.swap.fit(mark.width() - 1, this.font);

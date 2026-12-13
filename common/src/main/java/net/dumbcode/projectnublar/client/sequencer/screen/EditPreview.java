@@ -90,9 +90,10 @@ final class EditPreview {
     private static final float LOOK_DEGREES = 20;
     private static final float FACING_VIEWER_DEGREES = 180;
 
-    /** The ring: {@code ellipse} of the mock-up, 46 or 30 wide, 5 high, cyan at 35 %. */
+    /** Ring radii in the wide and 320 px frames and beside a panel. */
     private static final int RING_RADIUS_X_WIDE = 46;
 
+    private static final int RING_RADIUS_X_COMPACT = 40;
     private static final int RING_RADIUS_X_NARROW = 30;
     private static final int RING_RADIUS_Y = 5;
     private static final float RING_HALF_THICKNESS = 0.5F;
@@ -160,8 +161,10 @@ final class EditPreview {
     /** The box on its spring toward a panel: 0 wide, 1 narrow ({@link PreviewFit#boxPart}). */
     private float boxPart;
 
+    private EditLayout layout = EditLayout.forFrame(false);
+
     /** The box that the spring moves toward: the narrow box, or the colour window's box. */
-    private ScreenRectangle sideBox = PreviewFit.NARROW_BOX;
+    private ScreenRectangle sideBox = this.layout.besidePanel;
 
     /** The picture of the models, cut to the window ({@link PreviewPicture}). */
     private final PreviewPicture modelPicture = new PreviewPicture();
@@ -235,14 +238,16 @@ final class EditPreview {
     }
 
     /** Places the preview on the page at its left top corner. Call it on open and on resize. */
-    void place(int left, int top, Font font) {
+    void place(int left, int top, Font font, EditLayout layout) {
+        this.layout = layout;
+        this.sideBox = layout.besidePanel;
         this.left = left;
         this.top = top;
         this.font = font;
         this.contrast = MotionSettings.contrast();
         this.inspectFrame = this.contrast.sprite(INSPECT_FRAME);
         this.chipButton = this.contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
-        ScreenRectangle inspectBox = PreviewFit.INSPECT_BOX;
+        ScreenRectangle inspectBox = layout.inspect;
         this.backLink.place(left + inspectBox.left(), top + inspectBox.top(), font);
         this.narrowRoom = followSide();
         this.room.snap(this.narrowRoom ? 1 : 0);
@@ -337,21 +342,22 @@ final class EditPreview {
     private void layOut() {
         PreviewFit.Stage stage;
         if (this.inspecting) {
-            ScreenRectangle box = PreviewFit.INSPECT_BOX;
+            ScreenRectangle box = this.layout.inspect;
             this.windowLeft = box.left();
             this.windowTop = box.top();
             this.windowRight = box.right();
             this.windowBottom = box.bottom();
             stage = PreviewFit.Stage.INSPECT;
         } else {
-            ScreenRectangle box = PreviewFit.WIDE_BOX;
+            ScreenRectangle box = this.layout.preview;
             ScreenRectangle side = this.sideBox;
             float part = this.boxPart;
             this.windowLeft = PreviewFit.edge(part, box.left(), side.left());
             this.windowTop = PreviewFit.edge(part, box.top(), side.top());
             this.windowRight = PreviewFit.edge(part, box.right(), side.right());
             this.windowBottom = PreviewFit.edge(part, box.bottom(), side.bottom());
-            this.ringRadiusX = Mth.lerp(this.boxPart, RING_RADIUS_X_WIDE, RING_RADIUS_X_NARROW);
+            int radius = this.layout.narrow ? RING_RADIUS_X_COMPACT : RING_RADIUS_X_WIDE;
+            this.ringRadiusX = Mth.lerp(this.boxPart, radius, RING_RADIUS_X_NARROW);
             stage = PreviewFit.Stage.PREVIEW;
         }
         this.perBlock =
@@ -375,9 +381,15 @@ final class EditPreview {
                 this.top + bottomChipY());
     }
 
+    private int textWidth() {
+        // A closing colour window moves the left edge while the right edge stays still.
+        boolean reduced = this.narrowRoom || this.windowLeft > this.layout.preview.left();
+        return this.layout.textRoom(this.inspecting, reduced, this.windowRight);
+    }
+
     /** Fits the chip, the zoom chip and the hint to the room that they have in this frame. */
     private void refitTexts() {
-        int roomWidth = PreviewFit.textRoom(this.inspecting, this.narrowRoom, this.windowRight);
+        int roomWidth = textWidth();
         this.textRoom = roomWidth;
         int zoom = this.view.zoom();
         this.zoomChip =
@@ -493,7 +505,7 @@ final class EditPreview {
             this.boxPart = part;
             layOut();
         }
-        if (PreviewFit.textRoom(this.inspecting, narrow, this.windowRight) != this.textRoom) {
+        if (textWidth() != this.textRoom) {
             refitTexts();
         }
     }
@@ -593,11 +605,11 @@ final class EditPreview {
     /** Returns where the picture may draw: the Inspect view, or the wide box and its side box. */
     private ScreenRectangle pictureBox() {
         if (this.inspecting) {
-            return PreviewFit.INSPECT_BOX;
+            return this.layout.inspect;
         }
-        return this.sideBox == PreviewFit.COLOUR_BOX && this.boxPart > 0
-                ? PreviewFit.COLOUR_PICTURE
-                : PreviewFit.WIDE_BOX;
+        return this.sideBox == this.layout.besideColour && this.boxPart > 0
+                ? this.layout.colourPicture
+                : this.layout.preview;
     }
 
     /**
@@ -612,9 +624,9 @@ final class EditPreview {
         boolean panel = this.panelOpen.getAsBoolean();
         ScreenRectangle side = this.sideBox;
         if (colour) {
-            side = PreviewFit.COLOUR_BOX;
+            side = this.layout.besideColour;
         } else if (panel) {
-            side = PreviewFit.NARROW_BOX;
+            side = this.layout.besidePanel;
         }
         if (side != this.sideBox) {
             this.sideBox = side;
@@ -798,7 +810,7 @@ final class EditPreview {
      */
     private boolean isPointerOn(double mouseX, double mouseY) {
         int right =
-                PreviewFit.hitRight(
+                this.layout.hitRight(
                         this.inspecting, this.panelOpen.getAsBoolean(), this.windowRight);
         return mouseX >= this.left + this.windowLeft
                 && mouseX < this.left + right

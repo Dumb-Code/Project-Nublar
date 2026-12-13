@@ -64,8 +64,8 @@ import org.jetbrains.annotations.Nullable;
  * frame. When the player lets go of a control it sends the candidate in the checked edit packet,
  * but only a candidate that the server's check passes and that the player changed; any other goes
  * back to the Sequencer's genome. While the player holds no control, the candidate follows the
- * Sequencer's genome when the server syncs it. The page ignores the narrow window until F1.5 Task
- * 21. Client thread only.
+ * Sequencer's genome when the server syncs it. Resizing replaces the controls and keeps the page's
+ * view, pick and colour try. Client thread only.
  */
 final class EditPage implements SequencerPage {
     /** The key of the event message of a new donor: "Wolf added as a donor". */
@@ -73,6 +73,10 @@ final class EditPage implements SequencerPage {
 
     /** The Edit page art with its trapezoid painted out; the switch draws the trapezoid. */
     private static final Identifier PAGE = Constants.modLoc("textures/gui/edit_page_plain.png");
+
+    /** The line under the narrow view switch, from the Sequence page (subLineN). */
+    private static final Identifier SEQUENCE_PAGE =
+            Constants.modLoc("textures/gui/sequencer_page.png");
 
     /** The glow of the "+ Add donor" row: the peak frame with 12 px of halo room. */
     private static final NextInputGlow.Look BUTTON_GLOW =
@@ -122,6 +126,7 @@ final class EditPage implements SequencerPage {
     private boolean lookHeld;
 
     private ContrastLevel contrast = MotionSettings.contrast();
+    private EditLayout layout = EditLayout.forFrame(false);
     private int left;
     private int top;
     private double nowSeconds;
@@ -144,49 +149,64 @@ final class EditPage implements SequencerPage {
 
     @Override
     public void init(int left, int top, boolean narrow) {
-        this.left = left;
+        this.layout = EditLayout.forFrame(narrow);
+        this.left = SequencerFrameLayout.frameLeft(left, this.screen.width);
         this.top = top;
         this.contrast = MotionSettings.contrast();
-        this.viewSwitch.place(left, top, this.screen.getFont());
+        Font font = this.screen.getFont();
+        this.viewSwitch.place(this.left, top, font, this.layout);
         for (AbstractWidget label : this.viewSwitch.widgets()) {
             this.screen.addPageWidget(label);
         }
-        if (this.geneControl != null) {
-            closeGene();
-        }
-        this.grid.place(left, top, this.screen.getFont(), this.contrast);
-        this.screen.addPageWidget(this.grid);
-        this.geneControl =
-                new GeneControl(this, this.screen, onPage(EditLayout.panelBox()), this.contrast);
-        this.colour =
-                new ColourControl(this, this.screen, this.colourTry, left, top, this.contrast);
+        placeAdvanced(font);
         // Before the rows and the picker: the Inspect view takes the clicks over them.
-        this.preview.place(left, top, this.screen.getFont());
         for (AbstractWidget control : this.preview.widgets()) {
             this.screen.addPageWidget(control);
         }
-        Font font = this.screen.getFont();
-        this.donorRows.place(left, top, font, this.contrast);
+        this.donorRows.place(this.left, top, font, this.contrast);
         for (AbstractWidget widget : this.donorRows.widgets()) {
             this.screen.addPageWidget(widget);
         }
-        ScreenRectangle panel = EditLayout.panelBox();
-        this.picker.place(
-                new ScreenRectangle(
-                        left + panel.left(), top + panel.top(), panel.width(), panel.height()),
-                this.contrast);
+        this.picker.place(onPage(this.layout.picker), this.contrast);
         this.screen.addPageWidget(this.picker);
-        this.effects.place(onPage(EditLayout.effectPanel()), font, this.contrast);
+        this.effects.place(onPage(this.layout.effects), font, this.contrast);
         this.screen.addPageWidget(this.effects);
-        this.riskStrip.place(onPage(EditLayout.riskStrip()), font, this.contrast);
+        this.riskStrip.place(onPage(this.layout.risk), font, this.contrast);
         this.screen.addPageWidget(this.riskStrip);
         this.message.place(
                 this.contrast.sprite(SequencerSprites.MESSAGE_FRAME),
-                left + EditLayout.MESSAGE_CENTRE_X,
+                this.left + this.layout.messageCentre,
                 top + EditLayout.MESSAGE_TOP);
         refresh();
         this.shownModel = null;
         followModel();
+        // Reopen only a pick that is still available, before the preview snaps to its room.
+        var picked = this.grid.picked();
+        if (picked != null) {
+            this.grid.pick(picked);
+        }
+        this.preview.place(this.left, top, font, this.layout);
+    }
+
+    private void placeAdvanced(Font font) {
+        if (this.geneControl != null) {
+            // The old widget cannot receive a release after a resize. Never send its held edit.
+            this.candidate.discard(this.geneControl);
+        }
+        this.grid.place(this.left, this.top, font, this.contrast);
+        this.screen.addPageWidget(this.grid);
+        this.geneControl =
+                new GeneControl(this, this.screen, onPage(this.layout.genePanel), this.contrast);
+        this.geneControl.placePhenotype(onPage(this.layout.back), onPage(this.layout.layers));
+        this.colour =
+                new ColourControl(
+                        this,
+                        this.screen,
+                        this.colourTry,
+                        this.left,
+                        this.top,
+                        this.contrast,
+                        this.layout);
     }
 
     /** Returns a box of {@link EditLayout}, which is from the page's corner, on the screen. */
@@ -605,11 +625,22 @@ final class EditPage implements SequencerPage {
         this.message.show(text, accent, this.nowSeconds);
     }
 
-    @Override
-    public void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        double now = this.screen.frameSeconds();
-        this.stepSeconds = now - this.nowSeconds;
-        this.nowSeconds = now;
+    private void extractPageArt(GuiGraphicsExtractor graphics) {
+        if (this.layout.narrow) {
+            graphics.blit(
+                    RenderPipelines.GUI_TEXTURED,
+                    SEQUENCE_PAGE,
+                    this.left + 96,
+                    this.top + 23,
+                    112,
+                    23,
+                    130,
+                    12,
+                    472,
+                    SequencerFrameLayout.HEIGHT,
+                    this.screen.pageArtColour());
+            return;
+        }
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 PAGE,
@@ -622,9 +653,23 @@ final class EditPage implements SequencerPage {
                 SequencerFrameLayout.WIDE_WIDTH,
                 SequencerFrameLayout.HEIGHT,
                 this.screen.pageArtColour());
+    }
+
+    @Override
+    public void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        double now = this.screen.frameSeconds();
+        this.stepSeconds = now - this.nowSeconds;
+        this.nowSeconds = now;
         Font font = this.screen.getFont();
-        this.viewSwitch.step(this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
-        this.viewSwitch.extract(graphics, font, this.contrast.dimText());
+        // The raised colour window and Inspect both cover the narrow switch's row.
+        boolean covered = this.layout.narrow && (isColourOpen() || this.preview.isInspecting());
+        this.viewSwitch.setShown(this.shown && !covered);
+        if (!covered) {
+            extractPageArt(graphics);
+            this.viewSwitch.step(
+                    this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
+            this.viewSwitch.extract(graphics, font, this.contrast.dimText());
+        }
         followModel();
         if (this.candidate.hasModel()) {
             this.colour.follow(shownModel(), this.candidate.model());
