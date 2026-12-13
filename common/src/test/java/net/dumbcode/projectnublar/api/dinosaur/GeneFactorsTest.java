@@ -98,6 +98,32 @@ class GeneFactorsTest {
         assertEquals(0.5 * 0.9, GeneFactors.factorOf(-50, 0.9), TOLERANCE);
     }
 
+    @Test
+    void theSizeFactorNeverFallsBelowAQuarter() {
+        // A legal 40 % rabbit and 40 % cat mix gives -108 % size; a factor of 0 drew no animal.
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(), 0.92));
+        genome.setGeneValue(SIZE, -108);
+
+        assertEquals(GeneFactors.MIN_SIZE_FACTOR, factorsOf(genome).factor(SIZE), TOLERANCE);
+        assertEquals(0.25, GeneFactors.MIN_SIZE_FACTOR, TOLERANCE);
+    }
+
+    @Test
+    void aSizeAboveTheFloorKeepsItsFactor() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SIZE, -70);
+
+        assertEquals(0.3, factorsOf(genome).factor(SIZE), TOLERANCE);
+    }
+
+    @Test
+    void onlyTheSizeHasTheFloor() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SPEED, -108);
+
+        assertEquals(0, factorsOf(genome).factor(SPEED), TOLERANCE);
+    }
+
     private static Genes.Gene gene(String name) {
         return Objects.requireNonNull(Genes.byName(name), name);
     }

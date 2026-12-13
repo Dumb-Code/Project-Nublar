@@ -736,7 +736,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("afullfishentrytakesonlynewcolours", 320),
             machineTest("loadingduringstallgracedoesnotreplaypowerdown", 80),
             machineTest("aworkingsequencersyncsitspowerflipimmediately", 80),
-            machineTest("aprocessorsyncsitspowerflipimmediately", 40));
+            machineTest("aprocessorsyncsitspowerflipimmediately", 40),
+            // F1.5 final review F12: a hatch's stamina, registered by GameTestInit.
+            speciesTest("ahatchlingstartswithfullstaminaatitseditedmaximum"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

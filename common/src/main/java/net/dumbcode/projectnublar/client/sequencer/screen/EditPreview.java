@@ -1,10 +1,14 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -218,6 +222,34 @@ final class EditPreview {
     }
 
     /**
+     * Returns the genome that the preview's animal shows for a candidate. With a Male or Female
+     * choice it is a copy whose rolled gender is that choice: the model, its layers and its crest
+     * follow {@link DinoData#gender()}, which reads only a rolled gender, so a Male choice drew the
+     * female look before. With Random it is the candidate, which keeps the look it had. The
+     * candidate does not change, so the genome that the page sends holds no rolled value.
+     *
+     * @param candidate the candidate genome
+     * @return the genome to show
+     */
+    static DinoData shownGenome(DinoData candidate) {
+        GenderChoice choice = candidate.genderChoice();
+        if (choice == GenderChoice.RANDOM) {
+            return candidate;
+        }
+        Gender shown = choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
+        CloneVariation rolled = candidate.variation();
+        return candidate.withVariation(
+                new CloneVariation(
+                        rolled.statFactors(),
+                        rolled.sizeFactor(),
+                        rolled.morph(),
+                        Optional.of(shown),
+                        rolled.riskBehaviour(),
+                        rolled.randomGenePercents(),
+                        rolled.layerColours()));
+    }
+
+    /**
      * Returns true when the animal turns by itself: not with reduced motion, and not while a drag
      * holds it. A drag turns it in both cases.
      *
@@ -328,7 +360,7 @@ final class EditPreview {
         }
         Dinosaur shownAnimal = this.subject.animal();
         if (shownAnimal != null) {
-            shownAnimal.setDinoData(genome);
+            shownAnimal.setDinoData(shownGenome(genome));
         }
         refitTexts();
     }

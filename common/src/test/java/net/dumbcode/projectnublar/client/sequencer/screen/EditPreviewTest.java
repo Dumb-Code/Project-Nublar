@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -174,6 +177,35 @@ class EditPreviewTest {
         assertTrue(EditPreview.isCensored(29.99, below));
         assertFalse(EditPreview.isCensored(30, below));
         assertFalse(EditPreview.isCensored(100, below));
+    }
+
+    @Test
+    void aMaleChoiceShowsAMaleWithoutChangingTheCandidate() {
+        DinoData candidate = new DinoData().withGenderChoice(GenderChoice.MALE, false);
+
+        DinoData shown = EditPreview.shownGenome(candidate);
+
+        assertEquals(Gender.MALE, shown.gender());
+        assertEquals(GenderChoice.MALE, shown.genderChoice());
+        assertEquals(Gender.FEMALE, candidate.gender());
+        assertTrue(candidate.variation().isEmpty(), "the candidate gained a rolled value");
+    }
+
+    @Test
+    void aFemaleChoiceShowsAFemale() {
+        DinoData candidate = new DinoData().withGenderChoice(GenderChoice.FEMALE, true);
+
+        DinoData shown = EditPreview.shownGenome(candidate);
+
+        assertEquals(Gender.FEMALE, shown.gender());
+        assertTrue(shown.isGenderRolled());
+    }
+
+    @Test
+    void aRandomChoiceShowsTheCandidateAsItIs() {
+        DinoData candidate = new DinoData();
+
+        assertSame(candidate, EditPreview.shownGenome(candidate));
     }
 
     @Test

@@ -29,6 +29,14 @@ public final class GeneFactors {
     /** The size gene: its variation is the rolled size, not a stat factor. */
     private static final Genes.Gene SIZE = Objects.requireNonNull(Genes.byName("size"), "size");
 
+    /**
+     * The smallest size factor: a quarter of the species' size. A legal donor mix can take the
+     * size gene below -100 % (40 % rabbit and 40 % cat: -108 %), and a factor of 0 drew no animal
+     * and gave it no box. A quarter is the floor that the other {@code (1 + gene %)} factor with
+     * one keeps (the trust threshold, D112), and the smallest growth share of the size.
+     */
+    static final double MIN_SIZE_FACTOR = 0.25;
+
     private static final double NO_CHANGE = 1.0;
     private static final double PERCENT = 100.0;
 
@@ -53,10 +61,12 @@ public final class GeneFactors {
 
     /**
      * Returns the factors of a genome's gene values and its rolled variation. The size gene takes
-     * the rolled size ({@link CloneVariation#sizeFactor()}); a gene that the base species gains
-     * nothing in (the jump of a species in {@code projectnublar:no_donor_jump}, D575: {@link
-     * GeneValues}) takes no rolled factor, so its factor is 1; every other number gene takes its
-     * stat factor, 1 when none was rolled.
+     * the rolled size ({@link CloneVariation#sizeFactor()}) and is at least {@link
+     * #MIN_SIZE_FACTOR}, so every reader of the size (the renderer, the Edit preview, the {@code
+     * SCALE} attribute and so the box) draws and sizes a visible animal; a gene that the base
+     * species gains nothing in (the jump of a species in {@code projectnublar:no_donor_jump}, D575:
+     * {@link GeneValues}) takes no rolled factor, so its factor is 1; every other number gene takes
+     * its stat factor, 1 when none was rolled.
      *
      * @param values the genome's gene values
      * @param variation the genome's rolled variation, {@link CloneVariation#EMPTY} before the hatch
@@ -70,7 +80,8 @@ public final class GeneFactors {
                 new Object2DoubleOpenHashMap<>(GeneInit.getList().size());
         for (Genes.Gene gene : GeneInit.getList()) {
             if (gene.kind() == GeneKind.NUMBER) {
-                factors.put(gene, factorOf(values.percent(gene), rolled(gene, values, variation)));
+                double factor = factorOf(values.percent(gene), rolled(gene, values, variation));
+                factors.put(gene, gene.equals(SIZE) ? Math.max(MIN_SIZE_FACTOR, factor) : factor);
             }
         }
         return new GeneFactors(factors);

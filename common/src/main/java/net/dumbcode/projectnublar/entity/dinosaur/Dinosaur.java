@@ -1024,7 +1024,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      *
      * @param hunger  the hunger bar
      * @param thirst  the thirst bar
-     * @param stamina the stamina bar; the first tick cuts it to the species' {@code energy}
+     * @param stamina the stamina bar, at most the stamina maximum that the genome gives
+     *                ({@link DinoNeedsUtils#getMaxStamina}); the first tick does not always cut it
      */
     public void setStartingNeeds(float hunger, float thirst, float stamina) {
         DinoNeedsUtils.setCurrentHunger(this, hunger);

@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -41,6 +42,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code thedebugsticknamestheriskbehaviour}
  *   <li>{@code aneggitemcarriesnorolledvalue}
  *   <li>{@code abredyoungrollsitsownvalues}
+ *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
@@ -56,6 +58,13 @@ public final class GenomeHatchGameTests {
 
     /** The mother's rolled speed factor in the breeding test: inside ±8 %, and not 1. */
     private static final double MOTHERS_SPEED_FACTOR = 1.0625D;
+
+    /**
+     * The energy edit of the stamina test: with a rolled factor of 0.92 or more the stamina
+     * maximum is at least 1.104 times the species' energy, so a bar at the species' energy is
+     * below it.
+     */
+    private static final double ENERGY_EDIT = 20D;
 
     private GenomeHatchGameTests() {
         throw new AssertionError("No GenomeHatchGameTests instances");
@@ -213,6 +222,31 @@ public final class GenomeHatchGameTests {
                 !genome.getAdvancedGenes().containsKey(GeneInit.GENDER.get()),
                 "the young carries its mother's old gender gene");
         helper.succeed();
+    }
+
+    /**
+     * An egg with a +20 % energy edit hatches a Velociraptor with a full stamina bar at its own
+     * maximum, which the edit and its rolled energy factor set, not at the species' energy.
+     */
+    public static void aHatchlingStartsWithFullStaminaAtItsEditedMaximum(GameTestHelper helper) {
+        DinoData genome = raptorGenome();
+        genome.setGeneValue(GeneInit.ENERGY.get(), ENERGY_EDIT);
+        Dinosaur hatched = hatchFromEggs(helper, genome, 1).get(0);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GenomeGameTests.SETTLE_TICKS,
+                        () -> {
+                            double maximum = DinoNeedsUtils.getMaxStamina(hatched);
+                            helper.assertTrue(
+                                    maximum > hatched.getSpeciesData().stats().energy(),
+                                    "the energy edit left the stamina maximum at " + maximum);
+                            GenomeGameTests.assertNear(
+                                    helper,
+                                    DinoNeedsUtils.getCurrentStamina(hatched),
+                                    maximum,
+                                    "the hatchling's stamina");
+                        })
+                .thenSucceed();
     }
 
     /** A rolled value with the given gender and risk behaviour, and no other change. */

@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -584,7 +585,13 @@ public class DinoData {
         return entityPercentages.getOrDefault(type, 0D);
     }
 
-    /** Appends incubation status and final gene tooltips to the item tooltip. */
+    /**
+     * Appends the incubation status, then one line for each number gene whose percent is not 0, in
+     * gene order: its {@link GeneValues} percent, the number that the Edit tab's effect panel
+     * shows, with the trade-off costs in it (a speed edit lowers the health line). A genome that
+     * {@link GeneValues#of} refuses (a broken save) shows no gene line, as its animal gets no gene
+     * effect ({@link GeneFactors}).
+     */
     public void createToolTip(Consumer<Component> tooltip) {
         if (incubationProgress != NOT_SET) {
             int incubationPercentage = (int) NublarMath.round(incubationProgress * 100, 0);
@@ -594,10 +601,21 @@ public class DinoData {
             tooltip.accept(Component.literal(
                     StringUtil.formatTickDuration(incubationTimeLeft, SharedConstants.TICKS_PER_SECOND)));
         }
-        if (finalGenes.isEmpty()) {
-            finalizeGenes();
+        GeneValues values;
+        try {
+            values = GeneValues.of(this, GeneTable.current(), DonorEffects.noDonorJump(baseDino),
+                    editGates(), riskCoefficients());
+        } catch (IllegalArgumentException _) {
+            // A donor share below 0 or not a number: no value to show. GeneFactors logs it once
+            // for an animal; a tooltip is drawn every frame, so it does not log.
+            return;
         }
-        finalGenes.forEach((gene, value) -> tooltip.accept(gene.getTooltip(value)));
+        for (Genes.Gene gene : GeneInit.getList()) {
+            double percent = values.percent(gene);
+            if (percent != 0) {
+                tooltip.accept(gene.getTooltip(percent));
+            }
+        }
     }
 
     public void finalizeGenes() {
@@ -630,7 +648,7 @@ public class DinoData {
 
     /**
      * Returns the same value as {@link #getGeneValue} (donor value plus edit), through the
-     * {@code finalGenes} cache that {@link #finalizeGenes} fills for the tooltip.
+     * {@code finalGenes} cache that {@link #finalizeGenes} fills.
      *
      * @param gene the gene
      * @return the percent delta
@@ -662,6 +680,20 @@ public class DinoData {
         return NublarConfig.SERVER_SPEC.isLoaded()
                 ? NublarConfig.editing().donorMaxShare()
                 : EditGates.DEFAULTS.donorMaxShare();
+    }
+
+    /** The server file's edit gates, or their defaults while no server file is loaded. */
+    private static EditGates editGates() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().gates()
+                : EditGates.DEFAULTS;
+    }
+
+    /** The server file's risk numbers, or their defaults while no server file is loaded. */
+    private static RiskCoefficients riskCoefficients() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().risk()
+                : RiskCoefficients.DEFAULTS;
     }
 
     /**

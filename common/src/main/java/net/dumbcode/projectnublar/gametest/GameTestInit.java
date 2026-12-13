@@ -791,6 +791,9 @@ public final class GameTestInit {
                 () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
         TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
                 () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
+        // F1.5 final review F12: the hatch starts stamina at the edited maximum.
+        TEST_FUNCTIONS.register("ahatchlingstartswithfullstaminaatitseditedmaximum",
+                () -> GenomeHatchGameTests::aHatchlingStartsWithFullStaminaAtItsEditedMaximum);
     }
 
     private GameTestInit() {

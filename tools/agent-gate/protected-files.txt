@@ -873,3 +873,5 @@ common/src/generated/resources/data/projectnublar/test_instance/arefusededitkeep
 common/src/generated/resources/data/projectnublar/test_instance/everycontrolroundtripsthroughtheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/thehatchcountopensaneditslot.json
 common/src/generated/resources/data/projectnublar/test_instance/therigstillmakesatyrannosaurus.json
+common/src/generated/resources/data/projectnublar/test_environment/ahatchlingstartswithfullstaminaatitseditedmaximum.json
+common/src/generated/resources/data/projectnublar/test_instance/ahatchlingstartswithfullstaminaatitseditedmaximum.json
