@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -16,10 +19,6 @@ import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.world.entity.EntityTypes;
 import net.neoforged.neoforge.common.ModConfigSpec;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /** F1.5 P11. Both Edit views fit the 320 px frame, including high contrast. */
 public final class EditNarrowClientGameTest implements FabricClientGameTest {

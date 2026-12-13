@@ -6,7 +6,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-
+import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -29,8 +29,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-
-import java.util.UUID;
 
 /** F1.5 P6. Three checked genome edits reach a dinosaur hatched from an incubated egg. */
 public final class EditToHatchClientGameTest implements FabricClientGameTest {

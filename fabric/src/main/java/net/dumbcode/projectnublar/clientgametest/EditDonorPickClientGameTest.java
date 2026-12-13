@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.sliders;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
@@ -16,10 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.world.entity.EntityTypes;
-
 import org.lwjgl.glfw.GLFW;
-
-import java.util.List;
 
 /** F1.5 P3. Picking Wolf updates every Basic view projection before mouse release. */
 public final class EditDonorPickClientGameTest implements FabricClientGameTest {

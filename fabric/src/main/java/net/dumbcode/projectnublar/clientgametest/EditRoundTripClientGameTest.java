@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.
 import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.sliders;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -19,8 +20,6 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.world.entity.EntityTypes;
-
-import java.util.List;
 
 /** F1.5 P5. Reopening the real menu restores the edited genome and its widget values. */
 public final class EditRoundTripClientGameTest implements FabricClientGameTest {
