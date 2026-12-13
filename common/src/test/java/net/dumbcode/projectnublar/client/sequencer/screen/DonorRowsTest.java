@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,11 +24,13 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +49,17 @@ class DonorRowsTest {
     private static final double TOLERANCE = 1e-9;
     private static final int SLIDER_X = 12;
     private static final int SLIDER_WIDTH = 86;
+    private static final int SLIDER_DOWN = 9;
+
+    /**
+     * The middle of the base row of an unplaced column (text at y 0), on its slider: the row is 22
+     * px high from 2 px above its text, and the slider lies 9 px under the text.
+     */
+    private static final int ROW_MIDDLE_X = 55;
+
+    private static final int ROW_MIDDLE_Y = 12;
+    private static final MouseButtonEvent CLICK =
+            new MouseButtonEvent(ROW_MIDDLE_X, ROW_MIDDLE_Y, new MouseButtonInfo(0, 0));
     private static final ColourSwatch GREY = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
     private static final BaseSpecies DINOSAUR =
             new BaseSpecies(
@@ -285,6 +299,10 @@ class DonorRowsTest {
         assertEquals(50.0, sent.getEntityPercentage(turtle()), TOLERANCE);
     }
 
+    /**
+     * The page gives a genome no base only when the drive has no dinosaur DNA: the first row says
+     * to sequence a dinosaur (the lead's bug of 2026-12-13 showed a Pig base there).
+     */
     @Test
     void withNoBaseTheFirstRowAsksForABase() {
         DinoData empty = new DinoData();
@@ -293,7 +311,51 @@ class DonorRowsTest {
         List<DonorRows.Line> lines = DonorRows.linesOf(model(empty, drive(100)), CHOICES, GATES);
 
         assertInstanceOf(DonorRows.NoBaseLine.class, lines.get(0));
-        assertEquals(Component.translatable(DonorRows.PICK_BASE_KEY), lines.get(0).label());
+        assertEquals(Component.translatable(DonorRows.NO_DINOSAUR_KEY), lines.get(0).label());
+    }
+
+    /**
+     * The no-base row is a text, not a button: no click opens a picker with no dinosaur in it, and
+     * it does not glow as the next input.
+     */
+    @Test
+    void theNoBaseRowTakesNoInputAndDoesNotGlow() {
+        PickingHost host = new PickingHost(model(new DinoData(), drive(100)));
+        DonorRows rows = shownRows(host);
+
+        row(rows, 0).onPress(CLICK);
+
+        assertNull(host.opened, "the no-base row opened a picker");
+        assertNull(rows.nextInputRow(), "the no-base row glows as the next input");
+    }
+
+    /**
+     * The lead's bug of 2026-12-13: the middle of the base row is its slider, which took the click
+     * and stayed put. A base slider that cannot move, with no donor share to give back or below the
+     * clone threshold, leaves the click to the row, which opens the base picker.
+     */
+    @Test
+    void aBaseSliderThatCannotMoveLeavesTheRowsMiddleToTheBasePicker() {
+        for (double basePercent : new double[] {100, 49}) {
+            PickingHost host = new PickingHost(model(baseOnly(), drive(basePercent)));
+            DonorRows rows = shownRows(host);
+
+            AbstractWidget under = firstUnder(rows, ROW_MIDDLE_X, ROW_MIDDLE_Y);
+
+            DonorRowWidget baseRow =
+                    assertInstanceOf(DonorRowWidget.class, under, "at " + basePercent + " %");
+            baseRow.onPress(CLICK);
+            assertEquals(new AnimalPicker.ForBase(base), host.opened);
+        }
+    }
+
+    /** A base slider that can move, with a donor share to give back, takes the click itself. */
+    @Test
+    void aBaseSliderThatCanMoveTakesTheClick() {
+        DinoData withTurtle = EditModel.withDonorShare(baseOnly(), turtle(), 10, GATES);
+        DonorRows rows = shownRows(new PickingHost(model(withTurtle, drive(100))));
+
+        assertSame(rows.widgets().get(0), firstUnder(rows, ROW_MIDDLE_X, ROW_MIDDLE_Y));
     }
 
     // The share rules.
@@ -396,6 +458,68 @@ class DonorRowsTest {
     }
 
     // Helpers.
+
+    /** A page that only records the picker that a row opens. */
+    private static final class PickingHost implements DonorRows.Host {
+        private final EditModel model;
+        private AnimalPicker.@Nullable Target opened;
+
+        PickingHost(EditModel model) {
+            this.model = model;
+        }
+
+        @Override
+        public EditModel model() {
+            return this.model;
+        }
+
+        @Override
+        public void change(Object control, DinoData next) {
+            // The test changes no share.
+        }
+
+        @Override
+        public void release(Object control) {
+            // The test lets go of no slider.
+        }
+
+        @Override
+        public void dropLook() {
+            // The test holds no look.
+        }
+
+        @Override
+        public void openPicker(AnimalPicker.Target target) {
+            this.opened = target;
+        }
+    }
+
+    /**
+     * The shown column of a page's model. A test has no font to place the column, so each row has
+     * its text at y 0; the base's slider lies where {@link DonorRows#place} puts it for that row.
+     */
+    private static DonorRows shownRows(DonorRows.Host host) {
+        DonorRows rows = new DonorRows(host);
+        rows.show(host.model(), CHOICES, GATES);
+        rows.setShown(true);
+        rows.widgets().get(0).setRectangle(SLIDER_WIDTH, ShareSlider.HEIGHT, SLIDER_X, SLIDER_DOWN);
+        return rows;
+    }
+
+    /** The row widget of a slot: the widgets list the sliders first, then the rows. */
+    private static DonorRowWidget row(DonorRows rows, int slot) {
+        return assertInstanceOf(DonorRowWidget.class, rows.widgets().get(DonorRows.SLOTS + slot));
+    }
+
+    /** The first widget in the screen's order that the pointer is over, as a click finds it. */
+    private static @Nullable AbstractWidget firstUnder(DonorRows rows, int x, int y) {
+        for (AbstractWidget widget : rows.widgets()) {
+            if (widget.isMouseOver(x, y)) {
+                return widget;
+            }
+        }
+        return null;
+    }
 
     /** A page that holds a looked-at base until a control drops it, as {@link EditPage} does. */
     private static final class LookingHost implements DonorRows.Host {

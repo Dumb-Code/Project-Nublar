@@ -47,6 +47,7 @@ public final class ShareSlider extends AbstractWidget {
     private int value;
     private int maximum = FULL_PERCENT;
     private boolean dragging;
+    private boolean movable = true;
 
     /**
      * Makes a slider at 0 % with a maximum of 100 % and no place. Place it with {@link
@@ -106,6 +107,25 @@ public final class ShareSlider extends AbstractWidget {
      */
     public void setColours(ColourSwatch colours) {
         this.colours = Objects.requireNonNull(colours, "colours");
+    }
+
+    /**
+     * Sets whether the share can move. A slider that cannot move still draws its value, but takes
+     * no click, key or focus ({@link #isActive}), so no drag starts on it and a click on it reaches
+     * the widget under it, such as the row that the slider lies in.
+     *
+     * @param movable true when the player can change the share
+     */
+    public void setMovable(boolean movable) {
+        this.movable = movable;
+    }
+
+    /**
+     * Returns true while the slider takes input: shown, active and movable ({@link #setMovable}).
+     */
+    @Override
+    public boolean isActive() {
+        return super.isActive() && this.movable;
     }
 
     /**
@@ -229,7 +249,7 @@ public final class ShareSlider extends AbstractWidget {
         output.add(
                 NarratedElementType.TITLE,
                 Component.translatable("gui.narrate.slider", getMessage()));
-        if (this.active) {
+        if (isActive()) {
             output.add(
                     NarratedElementType.USAGE,
                     Component.translatable(

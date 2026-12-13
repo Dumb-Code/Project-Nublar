@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -137,5 +139,26 @@ class ShareSliderTest {
         assertEquals(42, ShareSlider.handleLeft(WIDTH, 50));
         assertEquals(WIDTH - 3, ShareSlider.handleLeft(WIDTH, 99));
         assertEquals(WIDTH - 3, ShareSlider.handleLeft(WIDTH, 100));
+    }
+
+    /**
+     * A share that cannot move, such as the base's below the clone threshold, takes no click and no
+     * key, so a click on it reaches the row under it (the lead's bug of 2026-12-13: the middle of
+     * the base row was its slider). It still shows its value.
+     */
+    @Test
+    void aSliderThatCannotMoveTakesNoClickAndNoKey() {
+        ShareSlider slider = slider();
+        slider.setValue(30);
+        slider.setMovable(false);
+
+        assertFalse(slider.isMouseOver(X + 10, 64), "a fixed slider is under the pointer");
+        assertFalse(slider.mouseClicked(mouse(X + 10), false), "a fixed slider took the click");
+        assertFalse(slider.keyPressed(new KeyEvent(GLFW_KEY_RIGHT, 0, 0)), "it took the key");
+        assertEquals(30, slider.value());
+        assertEquals(List.of(), changes);
+
+        slider.setMovable(true);
+        assertTrue(slider.isMouseOver(X + 10, 64), "a movable slider is not under the pointer");
     }
 }

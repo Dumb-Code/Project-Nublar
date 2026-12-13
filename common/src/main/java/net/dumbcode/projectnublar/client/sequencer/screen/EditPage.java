@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -142,7 +143,8 @@ final class EditPage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         var send = this.colourTry.sending(screen::sendUpdate);
-        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal);
+        Supplier<@Nullable EntityType<?>> first = () -> AnimalPicker.firstBase(pool());
+        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first);
     }
 
     @Override

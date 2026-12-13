@@ -93,7 +93,8 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorScreensClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ColourWheelTextureClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EditColourTryClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.EditColourTryClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditBasePickClientGameTest"
         ]
     },
     "depends": {

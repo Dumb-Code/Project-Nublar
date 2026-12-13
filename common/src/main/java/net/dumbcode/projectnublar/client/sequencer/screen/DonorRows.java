@@ -40,8 +40,14 @@ final class DonorRows {
     /** The key of the "+ Add donor" row's text while its picker is open: "Pick one →". */
     static final String PICK_ONE_KEY = key("pick_one");
 
-    /** The key of the first row while the genome has no base dinosaur. */
+    /** The key of the base picker's title while the genome has no base dinosaur. */
     static final String PICK_BASE_KEY = key("pick_base");
+
+    /**
+     * The key of the first row while the drive has no dinosaur DNA to be the base: "Sequence a
+     * dinosaur".
+     */
+    static final String NO_DINOSAUR_KEY = key("no_dinosaur");
 
     /** The key of the locked row's "Locked". */
     static final String LOCKED_KEY = key("locked");
@@ -129,10 +135,10 @@ final class DonorRows {
     }
 
     /**
-     * Returns the rows of a model from the top down: the base row (or a row that asks for a base),
-     * the donor rows, the "+ Add donor" row while the mix has room, then the locked row while a
-     * donor row is still locked. At most {@link #SLOTS} rows: a genome of the legacy form can hold
-     * more donors than the column shows.
+     * Returns the rows of a model from the top down: the base row (or, with no dinosaur DNA on the
+     * drive, a row that says to sequence one), the donor rows, the "+ Add donor" row while the mix
+     * has room, then the locked row while a donor row is still locked. At most {@link #SLOTS} rows:
+     * a genome of the legacy form can hold more donors than the column shows.
      *
      * @param model the page's model
      * @param donorChoices the number of animals that the picker lists for a new donor
@@ -243,15 +249,22 @@ final class DonorRows {
         this.mixLabelRoom = room;
     }
 
+    /**
+     * Shows a base or donor line in its slider. A slider that cannot move takes no click, so a
+     * click on it opens the row's picker: below the clone threshold, and the base's slider while no
+     * donor has a share to give back (lead's bug, 2026-12-13: the base row's middle is its slider).
+     */
     private static void showSlider(ShareSlider slider, @Nullable Line line) {
         if (line instanceof BaseLine base) {
             slider.setColours(base.row().colours());
             slider.setMaximum(FULL_PERCENT);
             slider.setValue(base.row().share());
+            slider.setMovable(base.moves() && base.row().share() < FULL_PERCENT);
         } else if (line instanceof DonorLine donor) {
             slider.setColours(donor.row().colours());
             slider.setMaximum(donor.maximum());
             slider.setValue(donor.row().share());
+            slider.setMovable(donor.moves());
         }
     }
 
@@ -285,7 +298,7 @@ final class DonorRows {
     DonorRowWidget nextInputRow() {
         for (int slot = 0; slot < SLOTS; slot++) {
             Line line = lineAt(slot);
-            if (line instanceof AddLine add && add.canAdd() || line instanceof NoBaseLine) {
+            if (line instanceof AddLine add && add.canAdd()) {
                 return this.rows[slot];
             }
         }
@@ -527,11 +540,14 @@ final class DonorRows {
         }
     }
 
-    /** The first row while the genome has no base dinosaur: a click opens the dinosaurs. */
+    /**
+     * The first row while the genome has no base dinosaur, which the page gives it only when the
+     * drive has no dinosaur DNA: "Sequence a dinosaur", with the lock. It takes no input.
+     */
     record NoBaseLine() implements Line {
         @Override
         public Component label() {
-            return Component.translatable(PICK_BASE_KEY);
+            return Component.translatable(NO_DINOSAUR_KEY);
         }
 
         @Override

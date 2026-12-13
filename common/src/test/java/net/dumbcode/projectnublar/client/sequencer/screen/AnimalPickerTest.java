@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -226,6 +227,48 @@ class AnimalPickerTest {
         assertEquals(AnimalPicker.State.IN_MIX, choice(choices, black).state());
     }
 
+    /**
+     * The lead's bug of 2026-12-13: a genome with no dinosaur base (a Sequencer that no edit has
+     * touched syncs a Pig base) starts from the first dinosaur of the base row's list that the
+     * server takes as a base: the Donkey at 40 % sorts first but needs DNA, so the Horse at 60 %.
+     */
+    @Test
+    void theFirstBaseIsTheFirstDinosaurByNameThatTheServerTakes() {
+        assertSame(EntityTypes.HORSE, AnimalPicker.firstBase(pool()));
+
+        AnimalPicker.Pool bothAtTheThreshold = pool(dna(EntityTypes.DONKEY, 0.6));
+
+        assertSame(EntityTypes.DONKEY, AnimalPicker.firstBase(bothAtTheThreshold));
+    }
+
+    /**
+     * With no dinosaur at the clone threshold, the first base is the first dinosaur by name, which
+     * the page shows with too little DNA; the pig beside it is never the base.
+     */
+    @Test
+    void withNoDinosaurAtTheThresholdTheFirstBaseIsTheFirstDinosaurByName() {
+        AnimalPicker.Pool low =
+                poolOf(
+                        DriveData.EMPTY
+                                .withSample(dna(EntityTypes.HORSE, 0.3))
+                                .withSample(dna(EntityTypes.PIG, 1.0)));
+
+        assertSame(EntityTypes.HORSE, AnimalPicker.firstBase(low));
+    }
+
+    /** A drive with no dinosaur DNA, only animals, gives no first base: never the pig. */
+    @Test
+    void aDriveWithNoDinosaurDnaHasNoFirstBase() {
+        AnimalPicker.Pool animals =
+                poolOf(
+                        DriveData.EMPTY
+                                .withSample(dna(EntityTypes.PIG, 1.0))
+                                .withSample(dna(EntityTypes.TURTLE, 1.0)));
+
+        assertNull(AnimalPicker.firstBase(animals));
+        assertNull(AnimalPicker.firstBase(poolOf(DriveData.EMPTY)));
+    }
+
     @Test
     void aLongTitleIsCutBeforeTheCloseMark() {
         ToIntFunction<String> sixPixels = text -> 6 * text.length();
@@ -265,6 +308,11 @@ class AnimalPickerTest {
         for (DNAData sample : extra) {
             drive = drive.withSample(sample);
         }
+        return poolOf(drive);
+    }
+
+    /** The pool of a drive, where the horse and the donkey stand in for the dinosaurs. */
+    private static AnimalPicker.Pool poolOf(DriveData drive) {
         return new AnimalPicker.Pool(
                 drive,
                 GeneTable.current(),

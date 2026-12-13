@@ -585,9 +585,18 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** Switches every machine slot and the player inventory off and closes the pop-up. */
+    /**
+     * Switches every machine slot and the player inventory off and closes the pop-up. When a slot
+     * was open, the page widgets that its pop-up switched off take input again, as when its display
+     * slot closes it ({@link #toggleSlotExclusive}).
+     */
     private void closePopup() {
         SequencerMenu menu = this.menu;
+        if (showInventory()) {
+            // Without this, a click outside or a tab change left the Edit rows, sliders and gene
+            // grid off until the screen opened again: no click, no tooltip (lead, 2026-12-13).
+            this.pageWidgets.forEach(widget -> widget.active = true);
+        }
         menu.inventorySlots.forEach(slot -> menu.setActive(slot, false));
         menu.setActive(menu.storageSlot, false);
         menu.setActive(menu.dnaInputSlot, false);

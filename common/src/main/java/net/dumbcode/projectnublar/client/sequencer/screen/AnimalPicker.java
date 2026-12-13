@@ -163,6 +163,24 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
         return List.copyOf(choices);
     }
 
+    /**
+     * Returns the dinosaur that a genome with no dinosaur base starts from: the first of the base
+     * row's list ({@link #choices}, by name) that the server takes as a base, else the first of the
+     * list, which the page shows with too little DNA to edit; null when the drive has no dinosaur
+     * DNA.
+     *
+     * @param pool the drive and the rules that pick the animals
+     */
+    static @Nullable EntityType<?> firstBase(Pool pool) {
+        List<Choice> dinosaurs = choices(new ForBase(null), new DinoData(), pool);
+        for (Choice dinosaur : dinosaurs) {
+            if (!dinosaur.needsDna()) {
+                return dinosaur.animal().type();
+            }
+        }
+        return dinosaurs.isEmpty() ? null : dinosaurs.getFirst().animal().type();
+    }
+
     /** The sequenced dinosaurs, one row per species with the DNA of all its variants. */
     private static List<Choice> dinosaurs(DinoData candidate, Pool pool) {
         Set<EntityType<?>> species = new LinkedHashSet<>();
