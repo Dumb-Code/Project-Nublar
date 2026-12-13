@@ -1040,7 +1040,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 - A syringe on a chicken or a turtle in love mode gives an Embryo Syringe. F1.6 takes it.
   - One item serves all donors.
   - Its tooltip names the donor, for example "Embryo Syringe (Turtle)".
-  - Its sprite is the 1.12 texture `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`).
+  - Its sprite is the asset repo's new-set `sprites/syringe/syringe_embryo.png`, the look of the syringe set (D821, F1.4c). It replaces the 1.12 texture of D283.
   - An embryo draw has no effect on the animal: it stays in love mode and takes no damage.
 - A syringe draw has no sound of its own. It plays an existing vanilla sound.
 - **Sequencer readout and pulse** (from F1.4, D517): an agent makes the readout frames of the monitor from the Sequencer's glow map, as in D483, and builds the pulse. While the Sequencer works, the monitor scrolls the readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still.
@@ -1114,7 +1114,6 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 - A mixed queue, parallel upgrades, a refined-processing upgrade. The Processor and its upgrades are in Beta, but section 11.4 picks no mixed queue, no parallel-run upgrade and not the design doc's refined-processing upgrade.
 - Dust or water particles. No design source asks for them, and the Processor has no working animation (D95).
-- A netherite Processor tank.
 
 #### Parts and building
 
@@ -1234,6 +1233,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 | `processor.base_run_time_ticks` | 4800 (4 minutes, no chip) |
 | `processor.run_time_ticks.<chip>` | iron 3600, gold 2400, diamond 1200 (3, 2, 1 minutes) |
 | `processor.tank_buckets.<tier>` | 2, 3, 4, 8 |
+| `processor.tank_buckets.netherite` | 12 (server config; F1.4c, D816) |
 | `processor.filter_boost.<tier>` | 0.15, 0.20, 0.25 |
 | `processor.filter_durability.<tier>` | 150, 250, 500 runs |
 | `processor.water_per_run_mb` | 250, tuned in playtest |
@@ -1285,7 +1285,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - The Processor uses its water in steps. At a very short run time the tank can go below zero, or a paid run can stall. This package corrects it.
 - `1.20.1-ai` applies the filter as a cut, not a boost: tube DNA = yield × filter factor (iron 0.25, gold 0.5, diamond 1.0) × wear (1.0 new to 0.25 worn), floored to a whole percent. The lead's playtest of 2026-10-24 found the low tubes that this gives. The boost in "Numbers" (D257) replaces it.
 
-**Changed since last review:** The player can dye it, and F1.7 builds the dye (D539). Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots. This package tests the powered glow.
+**Changed since last review:** The player can dye it, and F1.7 builds the dye (D539). Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. The Netherite Tank Upgrade works in the Processor, 12 buckets (D816, F1.4c). No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots. This package tests the powered glow.
 
 ### F1.4: Sequencer: sequencing and drives
 
@@ -1587,15 +1587,17 @@ The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Resu
 
 F1.4c holds the findings of the lead's 0.0.32 playtest of the F1.4b and F1.2 builds. F1.4b and F1.2 are done (D594).
 
-- **Size:** M
+- **Size:** L
 - **Depends on:** F1.2 merged into `m1/fossil-to-egg` (the filled syringe and its texts are F1.2's), F1.4b
 - **Runs beside:** F1.5. No package waits for it. The M1 exit gate does.
 - **Lane:** 2 (Astra builds), so it does not share a builder pool with F1.5 (lane 1).
-- **Touches:** the syringe item definition, sprites and language line (`J/item/SyringeItem`, `ModModelProvider`, `ModLangProvider`, `SyringeGameTests`), the fossil and amber placement (`J/worldgen/FossilFeature`, `AirSeek`, `AmberOreFeature`, `fossils.exposed_vein_chance` in `J/config/NublarConfig`), the tooltip sprites under `textures/gui/sprites/tooltip/` and an item-to-family rule. F1.5 also changes the language file: keep these changes small.
+- **Touches:** the syringe item definition, sprites and language line (`J/item/SyringeItem`, `ModModelProvider`, `ModLangProvider`, `SyringeGameTests`), the fossil and amber placement (`J/worldgen/FossilFeature`, `AirSeek`, `AmberOreFeature`, `fossils.exposed_vein_chance` in `J/config/NublarConfig`), the tooltip sprites under `textures/gui/sprites/tooltip/` and an item-to-family rule. F1.5 also changes the language file: keep these changes small. The second and third batches also touch: the machine blocks' break hook and block models (`J/machine/MachineBlock`, `MachinePartBlock`, `J/block/api/multiblock/MultiEntityBlock`, a new `J/BlockBreakBurst`), the Processor (`J/block/entity/ProcessorMachine`, `ProcessorBlockEntity`, `J/client/processor/`), the status panel (`J/client/machine/StatusDisplay`), `SequencerBlockEntity.findIssues`, `J/block/EggPrinterBlock`, `J/menutypes/IncubatorMenu`, `J/registry/CreativeTabInit`, the conduit and the power network (`J/block/ConduitBlock`, `J/power/PowerNetwork`, `PowerNetworkManager`, `J/power/rule/OverloadRule`, new `J/power/ConduitPaths`, `J/power/rule/ConduitLoss` and `LineLossSplit`), and two hunks that are F1.5's ground: one guard in `SequencerScreen.slotClicked`, and the slot pop-up (`nublar-gui` `SlotPopup`), which is built only after F1.5 is merged.
 
-**In game:** a filled syringe shows its donor's blood colour, fossils and amber show on cave walls, and each family of the mod's items has its own tooltip colour.
+**In game:** a filled syringe shows its donor's blood colour, fossils and amber show on cave walls, and each family of the mod's items has its own tooltip colour. The Netherite Tank Upgrade works in the Processor. An emptied Processor clears its progress, and "No input" shows only for a job that waits. The status panel fades with distance and gets smaller near the player. The Processor's left screen shows the fossil in its slot. A broken machine gives one burst of plain chips. The Egg Printer takes one chip. Shift-click works in the Incubator and on the Sequencer's pages. The Embryo Syringe has the new sprite and is in the creative tab. A Gold Power Conduit joins the copper one, and each machine loses power by the conduit blocks between it and its nearest generator. The slot pop-up shows its inventory when the ring has arrived.
 
 The lead's words are in `docs/superpowers/handoffs/2026-12-12-0.0.32-playtest-findings.md`. The testers: everything else "looks and feels good".
+
+The same file holds the lead's second and third batches of the same day. One of their items has no step here: the Edit-tab slider that "gets choked up near the end of the range". F1.5 deletes that page; the lead checks the new slider in game after F1.5 is merged.
 
 #### Steps
 
@@ -1616,6 +1618,52 @@ The lead's words are in `docs/superpowers/handoffs/2026-12-12-0.0.32-playtest-fi
   - The colours are set B, the lead's pick (`docs/mockups/2026-12-12-tooltip-families-set-b.png`). Each name colour stays away from vanilla's rarity name colours (white, yellow, aqua, light purple) and from the vanilla violet frame, so no mod item reads as Uncommon, Rare or Epic. Name colours: Fossils `#BFA27A`, Amber `#FF963A`, DNA `#4CD98E`, Syringes `#F05A3C`, Eggs `#A9D38A`, Machines `#8C9DB5`, Upgrades `#E0507C`, Power and fences `#4F86FF`. The frame and the background take the same hue, as `tooltip_families.py --set b` draws them.
   - Vanilla way: the item component `minecraft:tooltip_style` names the sprites `tooltip/<style>_background` and `tooltip/<style>_frame` (`TooltipRenderUtil`). Each family has one sprite pair: the vanilla pair recoloured by `tools/concept-render/tooltip_families.py`, with the vanilla `.png.mcmeta`. Check how vanilla colours an item name before new code.
   - Every mod item has a family. A test fails when an item has none.
+- [ ] A broken machine gives one burst of plain chips at the broken block. The lead: "the machine breaking particle effects needs to be fixed, rn it's a mess of a ton of particles from the texturemaps". This covers one clause of an F1.10 step: "Fewer break particles than today".
+  - Today every cell of a machine answers with the shape of the whole machine, and vanilla spawns up to 64 chips for each box of that shape. An old machine (Egg Printer, Incubator) also sends the break event for each of its blocks. The chips show pieces of the machine's whole texture sheet, because the block models name the sheet as their particle texture.
+  - New: the block sends its own burst: one break sound and 64 chips (vanilla's count for a full block) at the broken block. The other blocks of the machine go with no event.
+  - The chips use a plain 16 × 16 texture: the vanilla iron block, as a placeholder. No texture is made. A test fails when a block model of the mod names a particle texture larger than 16 × 16.
+  - The outline, the collision and the drops do not change.
+- [ ] The Netherite Tank Upgrade works in the Fossil Processor (D816; D143 changes). The lead: "netherite tank upgrades need to work", then "Allow in Processor".
+  - The tank slot and the right-click take it. The tank holds `processor.tank_buckets.netherite` buckets, default 12: one step above Diamond (8) with the Diamond step (4). The value is a guess, tuned in game.
+  - The machine shows the Diamond tanks: no netherite tank model exists. The creative max upgraded Processor holds the Netherite Tank.
+- [ ] A Processor whose fossils are taken out clears its progress (D817), and "No input" shows only for a job that waits (D818). The lead: "the progress freezes when all the pending fossil items are taken out of the slot instead of finishing processing the fossil alr consumed or just clearing the meters", and "sequencer and processors HUDs shows no input at all times even when jobs are running with inputs".
+  - The Processor uses its fossil at the end of a run, so an emptied slot has consumed nothing. An empty fossil slot or another fossil sets the progress back to 0, and the three bars (machine face, floating panel, screen) follow. A change of the count alone, a missing tube and too little water keep the progress.
+  - "No input" shows only while a job has its main input and another input is missing: a fossil with no tube or no water, a sample with no drive, synthesis switched on with an ingredient missing. An idle Processor with an empty fossil slot shows none. A Sequencer with a drive and no sample shows none, also while synthesis runs.
+- [ ] The floating status panel fades with distance and gets smaller near the player (D819). The lead: "the HUDs should fade as you get further away and get smaller as you get closer".
+  - The panel fades out over the last quarter of `status_display.range` (default 12), in place of the hard cut.
+  - Nearer than 6 blocks it gets smaller on the screen as the player comes closer. Today it has one size in the world, so it is largest at the machine.
+  - The values are guesses, tuned in game. The hover box at the crosshair does not change.
+- [ ] The Processor's left screen shows the fossil in its input slot (D820). The lead: "the skull screen on the processor should swap out with an overlay of the fossil item being processed".
+  - While a fossil or amber lies in the input slot, the screen shows that item on its blue glass. With an empty slot it shows the painted skull. With no power it is dark.
+  - No art is made: the skull is already a picture over the plain glass. Vanilla way: `ItemModelResolver.updateForTopItem`, as the Brushable Block's item.
+- [ ] The Embryo Syringe has the sprite of the syringe set and is in the creative tab (D821; D283 changes). The lead: "also the textures are different" and "we need an embryo filled syringe item", then "Sprite 4".
+  - `syringe_embryo.png` becomes the asset repo's new-set file `assets/sprites/syringe/syringe_embryo.png` (`docs/mockups/2026-12-12-embryo-syringe-sprites.png`, sprite 4). It differs from `syringe_blood.png` only in the 12 fill pixels. Today the item shows the larger 1.12 sprite.
+  - The syringe tab holds an Embryo Syringe for each embryo donor (Chicken, Turtle).
+  - The hand does not change: in creative the empty syringe stays in the hand after a draw, as a bucket does (vanilla `ItemUtils.createFilledResult`).
+- [ ] The Egg Printer takes one chip and gives a replaced chip back (D136). The lead: "egg printer eats unlimited computer chips".
+  - Today each right-click with a chip overwrites the installed chip and stores the whole hand stack. New: one chip goes in; another kind swaps and the old chip pops out; the same kind stays in the hand, and the click opens the screen. The Leveling Sensor has the same fault in the same method and gets the same rule.
+  - Not in this step: the Egg Printer does not save its chip and its sensor, so both are lost when the world loads again (the code marks this as the original behaviour). F1.7 owns that.
+- [ ] Shift-click moves a stack in the Incubator screen and out of a slot of the Sequencer's pages. The lead: "need to be able to shift click inputs and outputs of slots". This covers a part of the F1.10 step "Shift-click works in every machine screen": the Incubator and the Sequencer's page slots.
+  - Incubator: its menu moves nothing today. New: a machine slot to the inventory, and plant matter into its slot. An egg does not go into the bed by shift-click.
+  - Sequencer: a shift-click on a page slot moves the machine slot's stack to the inventory and opens no pop-up. This is one guard in the Sequencer screen, which is F1.5's ground: check F1.5's diff of that method first.
+- [ ] The Gold Power Conduit (D823, D824). The lead: "the copper cables need to be accessible in survival and upgradable to improve power efficiency or distance carried", then "Gold only" and "Craft + swap (default)".
+  - The Power Conduit already crafts in survival (3 copper, 3 redstone, 3 copper give 16). No step for that.
+  - One more tier: the Gold Power Conduit. Both tiers join one network. No Diamond tier.
+  - No tier art exists in the asset repo or the Art list. The gold tier is the conduit's placeholder model (D511) on the vanilla gold block texture. No art is made.
+  - Recipe: 8 Power Conduits around 1 gold ingot give 8 Gold Power Conduits. The numbers are a guess.
+  - A right-click with a Gold Power Conduit on a placed Power Conduit swaps it in place, and the Power Conduit comes back (as D136).
+- [ ] Each machine loses power by the conduit blocks between it and its nearest generator (D822, D825; D243 changes). The lead: "Loss per block", then "Per path".
+  - Each conduit block on the line adds its loss: Power Conduit 0.25 %, Gold Power Conduit 0.10 %; a line loses at most 50 % (`power.conduit_loss.copper`, `.gold`, `.cap`). The values are guesses, tuned in game.
+  - A machine's line is the path with the least loss to a generator that gives power: one with energy to give, burning or with a charged buffer. A machine beside such a generator loses nothing, whatever else hangs on the network. The far paddock pays for its long line. An empty, tripped or unloaded generator is no start of a line, so an empty generator beside a machine never makes a far generator's line free.
+  - The generators send the lost share on top of what the machines take, so the loss counts toward an overload. The generator's hover box counts the loss in its load line and shows "Line loss N %" from 1 %.
+  - The network computes the lines again only after a change: a conduit, a machine or a generator joins or leaves, a generator starts or stops to give power, or a loss value changes in the config. A quiet tick computes nothing. Cost of one pass: about N × log N steps for N conduits; the task measures it on 5,000 conduits, and it measures a lasting shortage with 300 loads.
+  - With enough supply the split of the power is today's. With a short supply the network gives out the most that its generators can pay for; the last few FE of a buffer go to the loads with the least loss.
+  - Energy is lost at the end of a buffer only when no machine that wants energy can be paid 1 FE from it. Then the rest is lost and the network goes dark, as when a buffer runs empty today. While any machine can be paid, it gets the energy.
+  - Pylon links lose per link too (D826). F3.2 builds that; see the F3.2 lines below.
+- [ ] The Sequencer's slot pop-up shows its frame, its slot and the inventory when the ring has arrived (D827). The lead: "the animation for the ring to the actual inventory GUI pop-up is a bit too fast, the inventory shows up before the ring finishes going".
+  - Today the pop-up is there in the first frame and the ring runs over it for 0.3 s. New: the dim comes in at the click, and the pop-up shows when the ring has arrived. The times do not change.
+  - This replaces "there in the first frame" of the pop-up mock-up, and it is the one exception to D303's "A click shows its result in the same frame": the dim and the ring still start in the frame of the click.
+  - Build it only after F1.5 is merged: its client test changes with it, and F1.5 changes that test.
 
 #### Acceptance
 
@@ -1623,6 +1671,18 @@ The lead's words are in `docs/superpowers/handoffs/2026-12-12-0.0.32-playtest-fi
 - A blue-blooded and an insect donor give a syringe of their colour; the Glow Squid's fill is bright in the dark.
 - In a default world, the agent count shows more chunks with a visible fossil or Amber Ore than today's 2 in 10, at the same blocks per chunk.
 - Every mod item has a tooltip family and shows its colours.
+- A broken machine gives one burst of plain chips at the broken block.
+- The Netherite Tank Upgrade goes into the Processor and gives 12 buckets.
+- A Processor whose fossils are taken out shows empty progress bars.
+- No machine shows "No input" while it has nothing to do or while a job runs with its inputs.
+- The status panel fades out toward its range and is smaller on the screen at the machine than at 6 blocks.
+- The Processor's left screen shows the item in its input slot, and the painted skull when the slot is empty.
+- The Embryo Syringe has the look of the syringe set, and the creative tab holds one for each embryo donor.
+- An Egg Printer takes one chip and gives a replaced chip back.
+- Shift-click moves a stack in the Incubator screen and out of a slot of the Sequencer's pages.
+- The Gold Power Conduit crafts in survival, joins a copper network, and replaces a placed Power Conduit in place.
+- A machine loses power by the conduit blocks between it and its nearest generator; a machine beside the generator loses nothing; gold loses less than copper. The generator's hover box shows the loss.
+- The Sequencer's slot pop-up shows its frame and its items when the ring has arrived.
 - A fix that a test can hold has a unit test or a GameTest.
 
 ### F1.5: Sequencer: gene editing
@@ -2791,7 +2851,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - Both arrive with full stored energy. The Processor also arrives with a full water tank.
 - [ ] Part names follow the video (Base, Needle, Platform, Body on the Egg Printer), not the design doc names.
 - [ ] Parts of a broken machine can build another machine.
-- [ ] The shape follows the placed parts. Breaking one machine never breaks a neighbour. Fewer break particles than today.
+- [ ] The shape follows the placed parts. Breaking one machine never breaks a neighbour. Fewer break particles than today. Partly done in F1.4c (0.0.32 playtest): "Fewer break particles", as one burst at the broken block. F1.4c does not prove the first two clauses.
 - [ ] Fix the static shape map. A public static `HashMap` filled by `computeIfAbsent` in `getShape` can throw or hang (`MultiEntityBlock.java:35,83`).
 
 #### Shared upgrade items and the upgrade hook
@@ -2859,7 +2919,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
   - No art exists. An agent makes its sprites (D310).
 - [ ] Every machine screen darkens the world behind it, as vanilla screens do, and survives a window resize.
-- [ ] Shift-click works in every machine screen. A removed tube leaves the screen.
+- [ ] Shift-click works in every machine screen. A removed tube leaves the screen. Partly done in F1.4c (0.0.32 playtest): shift-click in the Incubator and on the Sequencer's page slots; the Processor, the Egg Printer, the generators and the Fossil Pouch had it. F1.4c does not prove "A removed tube leaves the screen".
 - [ ] Nublar widget look (D289, D513): sliders, dropdown arrows, buttons, scroll bars and text boxes on machine screens draw the mod's own sprites. Each machine screen has its own set, in the colours and shapes of its own screen texture. Only the Sequencer set uses the Sequencer style. This task makes the sprites (D310).
   - The sprites are nine-sliced in the mod's GUI sprites, like vanilla's widget sprites, so resource packs can restyle them.
   - The `nublar-gui` slider and dropdown widgets take a sprite set; until the art exists they keep the vanilla 26.2 sprites.
@@ -3059,7 +3119,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 
 #### Not in Beta
 
-- Rotational power, wire loss, path search, transformer limits.
+- Rotational power, transformer limits. A loss per conduit block along each machine's path is in: F1.4c builds it (D822, D825).
 - Exploding generators, a battery block, a power meter block.
 - Comparator output.
 - A generator thunderstorm failure (Candidates). A generator trips only on overload (D242).
@@ -3095,7 +3155,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 
 - [x] Power Conduit block: the mod's own thin cable block. Until an artist makes it, an agent-made plain thin-cable model on the vanilla copper block texture stands in (Placeholder).
   - Its network also sets which machines show as tabs (F1.10).
-  - A network has no capacity limit. It carries all that its generators make.
+  - A network has no capacity limit. Each machine loses a share of its power for each conduit block between it and its nearest generator (D822, D825, F1.4c).
 - [x] Conduits run no tick.
 - [x] One power network object per connected group:
   - A placed member joins the network next to it. With several networks next to it, the largest adopts the others.
@@ -3129,6 +3189,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - [x] One Basic Generator (200 FE per tick) runs the four base-tier machines (80) and 10 low-security posts (100). 20 FE per tick stay spare. While the Sequencer runs both of its jobs, the machines draw 100 and nothing stays spare.
   - Each post drains 10 FE per tick and holds 350 FE.
   - A second paddock of 10 posts with the lab at work needs 280 FE per tick, so the generator trips.
+  - Each conduit block between a load and the generator adds its loss on top (D822, D825): with every load at the end of 20 Power Conduits the generator sends 190 FE per tick for the 180, so 10 stay spare. At the end of 39 it sends 200, and at the end of 40 or more it must send 201 or more and trips (four machines of 20 FE cost 2,223 hundredths each and ten posts 1,112 each: 20,012). A load beside the generator adds no loss.
   - Machine draw per tier: the F1.10 run-cost rule and the spec F1.11 table.
   - F3.2 checks the fence share.
 
@@ -3155,6 +3216,9 @@ Basic Generator (id `basic_generator`, see the F1.12 id renames). Power Conduit 
 | `power.basic_buffer_fe` | 20,000 (5 s of output) |
 | `power.overload_trips` | true |
 | `power.unpowered_run_ticks` | 100 (5 s) |
+| `power.conduit_loss.copper` | 25 (unit: 0.01 %; common config; F1.4c, D822) |
+| `power.conduit_loss.gold` | 10 (unit: 0.01 %; common config; F1.4c, D822) |
+| `power.conduit_loss.cap` | 5000 (unit: 0.01 %; the range ends at 9000; common config; F1.4c, D822) |
 
 #### Produces
 
@@ -3169,11 +3233,11 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 
 #### Acceptance
 
-- GameTest on both loaders: one Basic Generator with coal runs the four base-tier machines and 10 test consumers of 10 FE per tick each (180 FE per tick). The test consumer is a GameTest-only block that stands in for the F3.2 fence post. A second group of 10 consumers with the lab at work trips it, and the hover box shows "Overload".
+- GameTest on both loaders: one Basic Generator with coal runs the four base-tier machines and 10 test consumers of 10 FE per tick each (180 FE per tick). The test consumer is a GameTest-only block that stands in for the F3.2 fence post. A second group of 10 consumers with the lab at work trips it, and the hover box shows "Overload". The 180 is the consumers' draw; the generator also sends the loss of each consumer's line (D822, D825, F1.4c).
 - Tabs switch between two machines on one conduit network and keep the screen open. A machine on another network shows no tab.
 - Out of fuel: the test starts with a full generator buffer (20,000 FE), empty machine buffers and the 180 FE per tick load of the test above. The machines keep running for about 110 ticks, then stop with "No power". With full machine buffers, the machines run 100 ticks more, then stop with charge left.
 - A generator that is switched off burns no fuel and gives no light, and its buffer still empties into the network. The screen button and sneak + right-click both switch it, and the state survives a reload.
-- The generator hover box shows the state, "Load: 180 / 200 FE/t" and "Fuel: 1:20", and "Overload" in the fault colour when tripped.
+- The generator hover box shows the state, the load with the line's loss in it ("Load: 180 / 200 FE/t" on a line with no loss, "Load: 190 / 200 FE/t" and "Line loss 5 %" with every load at the end of 20 Power Conduits; D822), "Fuel: 1:20", and "Overload" in the fault colour when tripped.
 - Energy survives a world reload.
 - The M0.P2 GameTest-only cable block powers a machine through the loader's energy interface. This proves the interface, not a named cable mod (D472).
 - A generator gives no comparator signal.
@@ -3231,8 +3295,8 @@ F1.12 makes every lab item craftable in survival from vanilla materials, adds th
   - Copper for wiring.
   - Blaze powder in the Hot Bulb.
   - Nether quartz in the quartz-slab parts, the SSD and the Leveling Sensor.
-  - Netherite only in the Sequencer tank.
-- [ ] No recipe uses special pieces. Special pieces serve DNA and trades only. Beta has no emerald tank, no netherite Processor tank and no Ender SSD.
+  - Netherite only in the Netherite Tank Upgrade, for the Sequencer and the Processor (D816).
+- [ ] No recipe uses special pieces. Special pieces serve DNA and trades only. Beta has no emerald tank and no Ender SSD.
 - [ ] No item is trade-only or loot-only.
 
 #### Ids and items
@@ -6898,9 +6962,9 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 - **Size:** M
 - **Depends on:** M2
-- **Touches:** `J/block/entity/GeneratorBlockEntity` (large), the Large Generator screen, new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`.
+- **Touches:** `J/block/entity/GeneratorBlockEntity` (large), the Large Generator screen, new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`, the F1.4c path rule (`J/power/ConduitPaths`): a pylon link as a path step.
 
-**In game:** a Large Generator burns fuel longer and gives more power. Pylons carry power up to 32 blocks per link with no loss, and when fuel ends the fence lamps go dark post by post within seconds.
+**In game:** a Large Generator burns fuel longer and gives more power. Pylons carry power up to 32 blocks per link with a small loss per link, far less than a conduit line of that length, and when fuel ends the fence lamps go dark post by post within seconds.
 
 #### At a glance
 
@@ -6909,7 +6973,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the pole height. The Wire Spool links pylons to each other and to fence posts, up to 32 blocks apart.
 - **Cables.** A pylon cable follows any slope, like a fence wire. A pylon also feeds the nearest post within 4 blocks, and it hums.
-- **Draw.** Lines carry power with no loss. Fences draw power post by post. An overload trips the generator.
+- **Draw.** Each pylon link loses a small share of the power, and each conduit block does too (D822, D826). Fences draw power post by post. An overload trips the generator.
 - **Fuel ends.** The fence runs on its post buffers, and the lamps go dark post by post within seconds.
 - **Unloaded chunk.** While a generator's chunk is not loaded, its fence keeps its last power state.
 
@@ -6925,7 +6989,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
   - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
   - Buffer 80,000 FE (5 s).
-  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values.
+  - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
 - [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the line status. The task plan defines the line status.
 - [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
   - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
@@ -6972,7 +7036,8 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - [ ] Links: the player links pylon to pylon and pylon to post with the Wire Spool, up to `power.pylon_range` (32 blocks).
   - One cable costs ceil(length ÷ 20) spools. The pole height does not count.
 - [ ] A pylon cable behaves like a fence wire: any direction, any slope.
-- [ ] Lines carry power with no loss. Code draws the line between two pylons.
+- [ ] A pylon link loses a share of the power (D826): `power.pylon_link_loss`, 0.50 % per link. The value is a guess, tuned in game. A link is one step of a machine's or a post's path to its nearest generator that gives power, in the path rule that F1.4c built for conduits (`ConduitPaths`): the path with the least loss counts. For comparison, 32 Power Conduits lose 8 % and 32 Gold Power Conduits 3.2 %.
+- [ ] Code draws the line between two pylons.
 - [ ] A pylon also feeds the nearest post within `power.pylon_feed_range` (4 blocks), with no link.
 - [ ] A hum loop plays near a pylon.
 
@@ -6985,7 +7050,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - Then each post runs on its own 350 FE.
   - The lamps fade post by post over about 2 s.
 - [ ] Feed points: keep the parity share.
-  - One feed point carries about 31 posts on a closed loop (300 FE per tick share, about 15 posts each way).
+  - One feed point carries about 31 posts on a closed loop (300 FE per tick share, about 15 posts each way). This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
   - A large fence needs more feed points: pylons or generators.
 - [ ] Overload and grid memory are F1.11 rules, and F1.11 owns their tests. F3.2 adds only the post side: tripped or unloaded posts fade as after fuel ends, and a post keeps its last power state while its generator's chunk is not loaded.
 - [ ] No comparator output and no power meter block.
@@ -6993,7 +7058,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 #### Balance check
 
 - One Basic Generator runs the four machines plus 10 low-security posts (180 of 200 FE per tick). A second paddock trips it.
-- One Large Generator runs 80 posts alone, or 72 beside a base lab.
+- One Large Generator runs 80 posts alone, or 72 beside a base lab. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
 
 #### Config (defaults)
 
@@ -7005,6 +7070,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 | `power.pylon_cable_blocks_per_spool` | 20 |
 | `power.pylon_range` | 32 blocks |
 | `power.pylon_feed_range` | 4 blocks |
+| `power.pylon_link_loss` | 0.50 % per link (a guess) |
 | `fences.post_drain_fe_per_tick` | 10 |
 | `fences.post_capacity_fe` | 350 |
 | `fences.post_share_fe_per_tick` | 300 |
@@ -7019,12 +7085,13 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 - GameTest: the F1.11 overload and grid-memory tests pass again with 10 real posts in place of the test consumers. With a second paddock added, the generator trips, and every lamp fades.
 - A pylon head on a fence pole links to a pylon 20 blocks away for 1 spool. A link of 32 blocks costs 2 spools.
-- One feed point on a 31-post loop lights every post. A 40-post loop with one feed point leaves its far posts dark.
+- One feed point on a 31-post loop lights every post. A 40-post loop with one feed point leaves its far posts dark. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
 - A chunk in the middle of a 100-post line unloads and loads. The powered flag then matches the supply.
 - 60 idle posts run no tick method.
 - After fuel ends, the lamps stay lit for about 5 s, then go dark post by post over about 2 s.
 - The generator chunk of a lit paddock unloads for 10 in-game minutes with 5 minutes of fuel left. The lamps stay lit. After the chunk loads, the fuel is gone, and the lamps go dark post by post.
-- Two pylons 32 blocks apart link with a spool and carry full power. At 33 blocks the link fails.
+- Two pylons 32 blocks apart link with a spool and carry the power less the link's loss (0.50 %). At 33 blocks the link fails.
+- GameTest: a load of 400 FE per tick behind one pylon link costs its generator 403 FE per tick, and behind two links 405 (the test works these out from 0.50 % per link: 40,202 and 40,405 hundredths). With the key at 0 both cost 400. A small load cannot show the difference: 10 FE cost 11 in both cases.
 - A pylon within 4 blocks of a post feeds the nearest post with no link.
 - The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the line status.
 - The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
@@ -8399,8 +8466,8 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 - Nether materials:
   - Nether quartz: the quartz-slab lab parts, SSD, Leveling Sensor.
   - Blaze powder: Hot Bulb.
-  - Netherite: the Sequencer tank only, 300 %.
-- No recipe uses a special piece. No voltage sign item, no decorative fences, no emerald tank, no netherite Processor tank, no Ender SSD.
+  - Netherite: the Netherite Tank Upgrade only (Sequencer 300 %, Processor 12 buckets).
+- No recipe uses a special piece. No voltage sign item, no decorative fences, no emerald tank, no Ender SSD.
 - New `*_base` part items start each machine in survival. The whole-machine items become creative only.
 - The recipe book unlocks the lab parts when the player picks up the first fossil or amber.
 - 26.2 reads recipes from `data/projectnublar/recipe/` (singular).
@@ -8499,9 +8566,10 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 | Diamond computer chip | F1.10 | Diamond | `RDR` / `OCO` / `RDR` | Approved |
 | Basic Generator (`basic_generator`) | F1.11 | Iron | `III` / `CFC` / `IRI`. F = furnace | Approved |
 | Power Conduit | F1.11 | Iron depth (copper) | `CCC` / `RRR` / `CCC`. Out 16 | Approved |
+| Gold Power Conduit (`gold_power_conduit`) | F1.4c | Gold | 8 `power_conduit` around 1 `#c:ingots/gold`. Out 8 (the numbers are a guess; D824) | Approved |
 
 - **Incubator nest:** an empty bed (an iron tray), with no wool and no hay. It stays empty until the player fills it with plant matter.
-- **Netherite tank upgrade:** Diamond Tank Upgrade + netherite ingot (`#c:ingots/netherite`). Sequencer only (300 %).
+- **Netherite tank upgrade:** Diamond Tank Upgrade + netherite ingot (`#c:ingots/netherite`). Sequencer (300 %) and Processor (12 buckets, D816).
 - **Diamond computer chip:** it fits the Processor, the Sequencer (synthesis) and the Egg Printer.
 
 #### Dinosaur, park and world items (F2.7, F3.1 to F3.3, F4.1, F4.2, R04)
@@ -8581,7 +8649,7 @@ These rules shape the recipes. No recipe row stays open.
 
 - **Plant matter** is an item tag list in config: leaves, saplings, wheat, kelp, grass and flowers, also of other mods.
 - **Chips:** the 3 shared chips fit the Processor, the Sequencer and the Egg Printer. Synthesis gets a diamond chip time.
-- **Tanks:** no emerald tank and no netherite Processor tank in Beta. The Sequencer netherite tank stays.
+- **Tanks:** no emerald tank in Beta. The Netherite Tank Upgrade serves the Sequencer and the Processor (D816).
 - **Upgrade limit:** the design-doc cap of 3 per machine stays. It limits nothing today.
 - **Part names:** the video names (Base, Needle, Platform, Body) stay.
 - **The artificial egg** stays only as the failed-print result, the cracked artificial egg.
@@ -8706,7 +8774,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D75 | F4.2 | Does a moving vehicle hurt the mobs and players that it hits? | Answered 2026-10-12 (lead, M4 pass, asker's reading: the lead picked both options): a slow vehicle pushes mobs and players aside with no damage. A fast vehicle hurts what it hits, scaled by speed. The speed threshold is a config value | Answered |
 | D76 | Overview | Which species should a new player clone first? No rule makes one easier to reach or to keep. | Answered 2026-10-12 (lead, follow-up pass): no first-species rule | Answered |
 | D77 | Overview | What is the long-term goal after the park runs (stage 6)? Section 11 has no endgame, park rating or milestone. | Answered 2026-10-12 (lead, follow-up pass): no endgame in Beta. Beta is a sandbox | Answered |
-| D78 | F1.12, F3.4, every package with recipe rows | Which vanilla materials gate each machine, part and upgrade? See "Recipes and progression gates", including its nine gaps. | Answered 2026-10-12 (lead): all nine gaps. Answered 2026-10-13 (lead, final pass): the lead approved Claude's recipe draft with changes. Lab a third cheaper (about 45 iron value and 4 gold). Upgrades crafted fresh. Feeders build on the one below. Copper for wiring. Blaze powder in the Hot Bulb. Nether quartz in the SSD and the Leveling Sensor. Netherite only in the Sequencer tank. Test tubes 3 per craft. (The Identification Tag row is void: D83 removed the tag.) The recipe book unlocks lab parts on the first fossil or amber. Grids: "Recipes and progression gates" | Answered |
+| D78 | F1.12, F3.4, every package with recipe rows | Which vanilla materials gate each machine, part and upgrade? See "Recipes and progression gates", including its nine gaps. | Answered 2026-10-12 (lead): all nine gaps. Answered 2026-10-13 (lead, final pass): the lead approved Claude's recipe draft with changes. Lab a third cheaper (about 45 iron value and 4 gold). Upgrades crafted fresh. Feeders build on the one below. Copper for wiring. Blaze powder in the Hot Bulb. Nether quartz in the SSD and the Leveling Sensor. Netherite only in the Netherite Tank Upgrade, which serves the Sequencer and, from 2026-12-12, the Processor (D816). Test tubes 3 per craft. (The Identification Tag row is void: D83 removed the tag.) The recipe book unlocks lab parts on the first fossil or amber. Grids: "Recipes and progression gates" | Answered |
 | D79 | M0.B00, F1.9, F2.5 | Clutch and hatch success for five species. Section 11.16 sets no value for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus and Gallimimus. | Answered 2026-10-13 (lead, final pass): clutch and nest hatch rate per species. T. rex: 12 to 24 at 6 %. Velociraptor: 8 to 13 at 25 %. Dilophosaurus: 12 to 24 at 16 %. Gallimimus: 15 to 30 at 15 %. Triceratops: 15 to 25 at 11 %. Brachiosaurus: 15 to 30 at 6 %. The lead raised each drafted rate by × 1.25. The T. rex card gives 5 %, and the lead accepted 6 % on 2026-10-13 (Z-8). Config values, tuned in playtest | Answered |
 
 **Design alternatives.** The entity survey lists 16 design alternatives in its section "Gameplay loops, pacing and design alternatives". They are options for the lead. None is decided, and none changes a decision above.
@@ -8794,7 +8862,7 @@ These rows come from the lead's answers to the M1 open items on 2026-10-12. D113
 | D140 | F1.5, F1.9 | Clone-count limit: how many edit slots does a drive have before its first 3 clones hatch? How does the drive learn of a hatch far from the Sequencer? | Answered in part 2026-10-12 (lead): the count counts hatches. Each egg remembers its drive. After a hatch, the count rises the next time that drive is in a Sequencer. Follow-up pass: a new drive starts with 2 edit slots, +1 per 3 clones hatched from it | Answered |
 | D141 | F1.10 | Which upgrades cost more power as their drawback, and how much? | Answered 2026-10-13 (lead, final pass): only chips and bulbs cost extra power. A faster tier draws base × speed × run-cost factor. The factor is 1.05, 1.10 or 1.15 for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy. Filters, the Leveling Sensor, containers and tanks cost nothing extra | Answered |
 | D142 | F1.4 | Is the Ender SSD in Beta? The spec says "in the future". | Answered 2026-10-12 (lead, follow-up pass): not in Beta. No extra tiers in Beta | Answered |
-| D143 | F1.3 | Is a netherite tank in Beta for the Fossil Processor (spec: "possible"), and with what capacity? | Answered 2026-10-12 (lead, follow-up pass): not in Beta. No emerald tank either (D78) | Answered |
+| D143 | F1.3, F1.4c | Is a netherite tank in Beta for the Fossil Processor (spec: "possible"), and with what capacity? | Answered 2026-10-12 (lead, follow-up pass): not in Beta. No emerald tank either (D78). Changed 2026-12-12 (lead, 0.0.32 playtest): "netherite tank upgrades need to work", then "Allow in Processor". The Processor takes the Netherite Tank Upgrade; capacity in D816. The emerald tank stays out | Answered |
 | D144 | F1.2 | Does an embryo draw end the animal's love mode? | Answered 2026-10-12 (lead, follow-up pass): no effect on the animal. It stays in love mode and takes no damage | Answered |
 | D145 | F1.1 | Does amber go into the fossil pouch? | Answered 2026-10-12 (lead): yes. The pouch takes fossils and amber and refuses every other item | Answered |
 | D146 | F1.2, F1.6 | Does a turtle embryo use the bird-embryo syringe item, or an item and a look of its own? | Answered 2026-10-13 (lead, final pass): one item, the "Embryo Syringe", for all donors. The tooltip names the donor, for example "Embryo Syringe (Turtle)" | Answered |
@@ -8939,7 +9007,7 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D240 | F3.2 | Pylon design and pylon height. | Answered 2026-10-13 (lead): the pylon head sits on top of the fence pole block. One pole block serves as a fence pole or a pylon pole. The player sets the height of each pole. Pylon cables behave like fence wires (any direction, any slope). This replaces a separate pylon pole structure. Narrowed by D253: only a pole used as a pylon takes any height | Answered |
 | D241 | F3.2 | Spool cost of a pylon cable. | Answered 2026-10-13 (lead): ceil(length ÷ 20) spools for one cable. The height does not count | Answered |
 | D242 | F1.11, F3.2 | What happens when demand is more than supply? | Answered 2026-10-13 (lead): the generator trips and shuts off until the player removes load or adds a generator. "The player has to build another generator, this is a gameplay decision." This replaces the draft rule "fences first". Changed by D530 on 2026-12-08 for the Large Generator: it runs on its buffer before it trips, and it starts again only with the pump | Answered |
-| D243 | F1.11 | Conduit capacity and outside cables. | Answered 2026-10-13 (lead): no capacity limit inside a network. Other mods' cables may take the full output of a generator | Answered |
+| D243 | F1.11, F1.4c | Conduit capacity and outside cables. | Answered 2026-10-13 (lead): no capacity limit inside a network. Other mods' cables may take the full output of a generator. Changed 2026-12-12 (lead, 0.0.32 playtest): "Loss per block". A network still has no capacity limit, but each machine loses a share of its power for each conduit block between it and its nearest generator (D822, D825). Other mods' cables take power from a generator outside the network and have no loss | Answered |
 | D244 | F3.2 | Posts per feed point. | Answered 2026-10-13 (lead): keep the parity share, about 31 posts per feed point on a loop. Large fences need more feed points (pylons or generators) | Answered |
 | D245 | F1.11, F3.2 | Generator buffer, fence fade and the catch-up burn. | Answered 2026-10-13 (lead): a buffer of 5 s of full output, then the fence lamps fade post by post over about 2 s. Whether the catch-up burn after a chunk load makes energy is a developer choice | Answered |
 | D246 | F2.5, F2.0 | Do young count toward group size? | Answered 2026-10-13 (lead): no, not until they are adult | Answered |
@@ -8988,12 +9056,12 @@ These rows come from the lead's playtest of the M0.P0 build on 2026-10-24. Each 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D277 | F1.5 | The Edit-tab preview cuts off large animals and does not turn. The player model beside it looks up in one fixed pose. Lead (2026-10-24): the preview fits its box, turns and feels interactive, and below 30 % DNA the animal shows obscured. What does the obscured animal look like, and how does the player use the preview? | Answered 2026-10-25 (lead): below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % it is the real animal. Every animal is scaled to fit the preview box. The preview turns slowly on its own, and the player drags it to turn it. The player model beside it looks toward the mouse, like the vanilla inventory | Answered |
-| D278 | F1.10 | Lead (2026-10-24): a persistent display floats above each machine, and the player can turn it off and on. It shows the progress of each task: processing, sequencing, synthesis, printing, and incubation per egg. A symbol shows powered or unpowered, in the machine and on the display. The lead also suggests a list of installed upgrades when the cursor is on a machine. What are the layout, the toggle and the range? | Answered 2026-10-25 (lead): a floating panel above each machine with one bar per task (processing, sequencing, synthesis, printing) and one bar per Incubator egg, and a powered or unpowered dot at its left. The machine itself shows the same powered symbol. Visible range: client config, default 8 blocks. A client key and a client config switch turn the panels off and on for that player only. Looking at a machine keeps the hover box and adds the list of installed upgrades | Answered |
+| D278 | F1.10 | Lead (2026-10-24): a persistent display floats above each machine, and the player can turn it off and on. It shows the progress of each task: processing, sequencing, synthesis, printing, and incubation per egg. A symbol shows powered or unpowered, in the machine and on the display. The lead also suggests a list of installed upgrades when the cursor is on a machine. What are the layout, the toggle and the range? | Answered 2026-10-25 (lead): a floating panel above each machine with one bar per task (processing, sequencing, synthesis, printing) and one bar per Incubator egg, and a powered or unpowered dot at its left. The machine itself shows the same powered symbol. Visible range: client config, default 8 blocks. A client key and a client config switch turn the panels off and on for that player only. Looking at a machine keeps the hover box and adds the list of installed upgrades The default range is 12 blocks, as the F1.10 values table says. Changed 2026-12-12 (lead, 0.0.32 playtest): the panel fades out toward its range and gets smaller near the player (D819) | Answered |
 | D279 | F1.10, F1.3, F1.4, F1.7, F1.8 | Lead (2026-10-24) suggests that some texture elements of the machines are emissive and light up and animate when powered. Which elements light on each machine, and do they light when powered or only while the machine works? | Answered 2026-10-25 (lead): on the Processor, Sequencer, Egg Printer and Incubator these texture regions glow: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid. They light whenever the machine has power and animate while it works. The Processor model stays still (D95): a texture animation is not model motion. The Sequencer monitor and the Egg Printer lamps follow the same rule. No glow mask exists in this repo or the assets repo, so the Art list has one glow mask row per machine | Answered |
 | D280 | F1.8 | Lead (2026-10-24): the Incubator lights up when powered, and its light strength and colour follow the bulb upgrade. Today it gives light only while it incubates, at 9, 11, 13 and 15. Does a powered Incubator with no egg glow, and which colour does each bulb tier show? | Answered 2026-10-25 (lead): the lamp texture glows in its bulb colour whenever the Incubator has power, also with no egg. Block light is on whenever it has power: 9 base lamp, 11, 13, 15 by bulb tier. Colours: warm white base lamp, then yellow, orange and red-orange for the three bulbs. These are placeholders, and the artist sets the final colours. Vanilla block light has no colour, so the colour is in the texture only | Answered |
 | D281 | F1.10, F1.12 | Lead (2026-10-24): creative players and testers need fully assembled machines. The plan already has a creative-only whole-machine item for each machine. What does the placed machine hold? | Answered 2026-10-25 (lead): two creative items per machine (Processor, Sequencer, Egg Printer, Incubator). One places the bare assembled machine: all parts, no upgrades. One places the max-upgraded machine: every upgrade the machine takes, at its best tier, with the 9-egg container on the Incubator and the Leveling Sensor on the Egg Printer. Both arrive with full stored energy, and the Processor also with full water | Answered |
 | D282 | BH.1, F1.10 | The 1.20.1 machines caused visible lag in the lead's playtest of 2026-10-24. The plan has gates for paddocks (25 ms) and herds, but none for machines. What is the machine gate? | Answered 2026-10-25 (lead): with the four lab machines at work, the server tick grows by less than 2 ms. With the lab in view, the client keeps at least 90 % of its frame rate. Both compare with the same world without the machines on the developer's own PC, by the D284 and D285 method (F3 integrated-server tick, median of three readings one minute apart). Each machine package meets it for its machine, and BH.1 measures the whole park. It is the starting gate, tuned after the 26.2 machines are measured. The machine package states the measuring method in its task plan (D285), because F3 shows whole milliseconds | Answered |
-| D283 | F1.6, F1.2 | Lead (2026-10-24): the creative tab needs the "embryo filled syringe with its 1.12 texture". The 1.12 mod has `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`). Today one sprite serves the bird Embryo Syringe, and the dinosaur-embryo syringe has no sprite. Which syringe takes the 1.12 texture? | Answered 2026-10-25 (lead): the bird Embryo Syringe takes the 1.12 texture `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`). The dinosaur-embryo syringe (synthesis output) gets a new sprite. No existing sprite is clearly that item: the assets repo `_old/syringe_embryo.png` is the same file as the 1.12 bird texture, and `syringe/SyringeEmbryo.png` is a variant of the current bird sprite. The Art list has its row | Answered |
+| D283 | F1.6, F1.2 | Lead (2026-10-24): the creative tab needs the "embryo filled syringe with its 1.12 texture". The 1.12 mod has `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`). Today one sprite serves the bird Embryo Syringe, and the dinosaur-embryo syringe has no sprite. Which syringe takes the 1.12 texture? | Answered 2026-10-25 (lead): the bird Embryo Syringe takes the 1.12 texture `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`). The dinosaur-embryo syringe (synthesis output) gets a new sprite. No existing sprite is clearly that item: the assets repo `_old/syringe_embryo.png` is the same file as the 1.12 bird texture, and `syringe/SyringeEmbryo.png` is a variant of the current bird sprite. The Art list has its row. Changed 2026-12-12 (lead, 0.0.32 playtest): "also the textures are different", then "Sprite 4". The bird Embryo Syringe takes the asset repo's new-set `sprites/syringe/syringe_embryo.png`, the syringe of the set with a pink fill, in place of the 1.12 texture (D821). The creative tab holds an Embryo Syringe for each embryo donor, which this row asked for. The dinosaur-embryo syringe still gets a new sprite | Answered |
 | D284 | M0.P1 | `docs/performance-baseline.md` needs the reference machine. | Answered 2026-10-25 (lead): never the lead's PC, which is faster than most players' PCs. The targets are both Mojang Java tiers of 2026-07-21. Minimum PC: 4 CPU cores, 8 GB RAM, a Vulkan 1.3 GPU with 2 GB VRAM, 30 fps on Fast at 1080p. Recommended PC: 16 GB RAM, a 6 GB GPU, 60 fps on Fancy at 1080p. The 120 fps gates become 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy). A developer checks a gate on their own PC: the same world with and without the mod's content. Plan rule: the package that owns a gate states the allowed difference in its task plan | Answered |
 | D285 | M0.P1 | `docs/performance-baseline.md` needs a confirmed tick-time source for the ms gates, a method for a dedicated server, and a method for the gates that the single-player F3 reading cannot test: lines 3931, 4424 (average and peak), 6715 and 5928, and Load B (lines 4423 and 5847). | Answered 2026-10-25 (lead): use the F3 integrated-server value, three readings one minute apart, the median. Plan rule: a gate that the F3 line cannot show, and a gate on a dedicated server, get their method in the task plan of the package that owns them | Answered |
 
@@ -9034,7 +9102,7 @@ These rows come from the lead's review of the Sequencer screen mock-ups. The lea
 | D300 | F1.4, F1.5, F1.6 | How do the Sequencer screens look? Today the inputs "require too much dependence on guides rather than the user knowing where to place inputs or get more information" | Answered 2026-10-26 to 2026-10-29 (lead). Keep the current art and the plain Minecraft font: "straightforward easy to read minecraft font the way it is now". Add status chips, empty-slot hints, clone stats, corner brackets on the info card and event messages. The screen must be "less busy and cleaner": one glow at a time, a label only on the slot needed next, at most one message. Purple marks an isolated gene. Each animal has a three-colour set ("match the colours to the donors"). The dinosaur does not take its skin colours ("I don't want the dinosaur to match their skins"). A full Material Design 3 restyle "strip[s] too much of the original design" and leans "too hard into the pixel art style". The M3 parts sit on the current art | Answered |
 | D301 | F1.4, F1.5, F1.6, F1.10 | What marks the input needed next, and what shape do the buttons have? | Answered 2026-10-29 (lead). Dashed and moving borders "need to go away" and are "replaced with a subtle pulsating glow effect". Pill-shaped buttons "clash with the existing tab designs". A button takes the 45° tab trapezoid. Small controls, chips and messages take 45° cut corners | Answered |
 | D302 | F1.4, F1.5 | The lists grow with the number of animals and genes sequenced. How does the player reach the rest? | Answered 2026-10-29 (lead): "there will need to be scroll bars to go up and down the lists". The species list, the gene list and the Edit-tab animal list scroll by mouse wheel and by a bar drag | Answered |
-| D303 | F1.4, F1.5, F1.6 | Does the Sequencer screen use Material Design 3 motion, and can motion slow the screen? | Answered 2026-10-29 (lead). The lead asked for M3 motion ("Is it not possible to incorporate them?"). A delay after a click is one "I don't want impacting the actual experience". Motion only decorates. A click shows its result in the same frame, and text never fades | Answered |
+| D303 | F1.4, F1.5, F1.6 | Does the Sequencer screen use Material Design 3 motion, and can motion slow the screen? | Answered 2026-10-29 (lead). The lead asked for M3 motion ("Is it not possible to incorporate them?"). A delay after a click is one "I don't want impacting the actual experience". Motion only decorates. A click shows its result in the same frame, and text never fades Exception 2026-12-12 (lead, 0.0.32 playtest): the slot pop-up's frame, slot and inventory show when its outline has arrived, 0.3 s after the click; the dim and the outline still start in the frame of the click (D827) | Answered |
 | D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched and Failed. A failed egg counts on its drive the same way as a hatch (F1.5 clone count). Variants joins the row when F2.2 adds variants. A variant (skin set) counts as cloned on a drive after one hatch of it, and the row reads "Variants" (D811, lead 2026-12-10) | Default taken with the lead's go on the F1.4 plan (2026-12-04) |
 | D305 | F1.4, F1.10 | How does the screen draw the soft glow? | A glow sprite for each shape (slot, button, panel), and code pulses its opacity. No shader, so both loaders draw it the same way | Default taken: F1.3 and F1.4 build it as a sprite with a pulsing opacity, no shader (D309). The lead checks it in game |
 
@@ -9057,7 +9125,7 @@ These rows come from the review of the Material 3 Expressive mock-ups of the Seq
 | D309 | F1.3 to F1.8, F1.10 | What may the screen effects cost on the PCs that players use? | Answered 2026-10-30 (lead): "okay incorporate that into the plan". F1.4 gets screen cost rules for every machine screen. No shader passes. Effects draw as slices of 5 to 10 px or as one strip. Panel tiles are 16 px or more. At most two 3D models show. Layout runs only on open and on resize. Colours stay fixed | Answered |
 | D310 | F1.3 to F1.8, F1.10 | Who makes the GUI sprites: frames, glows, widgets and slot icons? | Answered 2026-10-30 (lead): "have the agent do it themself wherever possible". The agent that builds a screen makes the simple GUI sprites. These are flat shapes, frames, glows, small icons, and crops, slices or recolours of art in the mod. The artist makes new pictures. The Art list marks 25 rows "Agent makes it" | Answered |
 | D311 | F1.4 | Which fps check shows that a machine screen is cheap? | Answered 2026-10-30 (lead): "Stricter: 95 %" and "Tune in playtest". The fps with the screen open stays at 95 % or more of the fps with a chest screen open, on the minimum PC with Fast graphics. 95 % is the start value, and playtests tune it. The value follows the client part of the machine gate (D282) | Answered |
-| D312 | F1.4, F1.5, F1.6 | Which Material 3 Expressive motion does the Sequencer screen use? | Answered 2026-10-30 (lead), from side-by-side demos of the plan rule and the proposal. The lead asked "Is there anyway to incorporate Material 3 Expressive elements into the GUIs?". Page changes keep the slide and cross-fade ("A: slide + cross-fade"). Messages keep their ease ("A: ease in and out"). A pop-up grows an outline out of its slot ("B: outline from the slot"). The run icon changes shape, and the bar of the row that runs waves ("Wavy bar"). The selected row gets its cut corners on a fast spring (800, 0.6). Markers move on a spring (380, 0.8) | Answered |
+| D312 | F1.4, F1.5, F1.6 | Which Material 3 Expressive motion does the Sequencer screen use? | Answered 2026-10-30 (lead), from side-by-side demos of the plan rule and the proposal. The lead asked "Is there anyway to incorporate Material 3 Expressive elements into the GUIs?". Page changes keep the slide and cross-fade ("A: slide + cross-fade"). Messages keep their ease ("A: ease in and out"). A pop-up grows an outline out of its slot ("B: outline from the slot"). The run icon changes shape, and the bar of the row that runs waves ("Wavy bar"). The selected row gets its cut corners on a fast spring (800, 0.6). Markers move on a spring (380, 0.8) Changed 2026-12-12 (lead, 0.0.32 playtest): the pop-up's frame, slot and inventory show when the outline has arrived, not from the first frame (D827) | Answered |
 | D313 | F1.4, F1.5, F1.6 | How does a player get less motion or more contrast on the screen? | Answered 2026-10-30 (lead): "Reduced motion" and "Contrast levels". Two client config options. Reduced motion stops slides, fades, shape changes, waves, ripples and pulses, and each change still shows at once. Contrast has three levels: standard, medium and high. Medium and high make dim text, borders, tracks and lines brighter. Each level uses fixed colour values (D309) | Answered |
 | D314 | F1.5 | Must the Edit-tab animal list and gene control show at all times? | Answered 2026-10-30 (lead): "does this need to be persistent in the basic edit tab? Can it not be collapsible or context dependent and appear on selecting the donor slots?", then "same with this in the advanced edit tab". The animal list is a raised picker that shows only after a click on a donor row. The gene control shows only after a click on a purple gene. A click outside closes each one at once. At other times the preview uses their space | Answered |
 | D315 | F1.4 | How much of the info card goes to the 3D model? | Answered 2026-10-30 (lead): "this takes up far too much of the screen with the cloning stats than it the render window". The model fills about two thirds of the card's height, with the name in a chip on the model area. The clone stats are one short row of small values at the bottom | Answered |
@@ -9499,6 +9567,18 @@ These rows come from the lead's answers to the look pictures, the listening page
 | D813 | F1.4c | Is the Silverfish a DNA donor, so that its syringe fills pale yellow (D590)? | Answered 2026-12-12 (lead): "Add a Silverfish gene row". Its DNA gives "Size small (0.5)" and "Speed up" (speed 1.3, the Bee's value: the number is a guess); its card diet: "nothing", so the Silverfish has no card (a card always has a diet); its coat: "Stone grey" (#7F7F7F, the vanilla silverfish texture) | Answered |
 | D814 | F1.4c | Does the item name above the hotbar take the family colour of D592? | Answered 2026-12-12 (lead): yes, "Hotbar name too", beside the tooltip | Answered |
 | D815 | F1.4c | Does an identified fossil's name keep its quality colour under D592? | Answered 2026-12-12 (lead): "Keep quality colour": the name stays in its quality colour in the tooltip and above the hotbar; the frame and the background take the Fossils colours | Answered |
+| D816 | F1.4c, F1.3 | Does the Netherite Tank Upgrade work in the Fossil Processor, and with what capacity (D143)? | Answered 2026-12-12 (lead): "netherite tank upgrades need to work", then "Allow in Processor": one step above Diamond with the same step size. 12 buckets (Diamond 8 plus the Diamond step of 4), `processor.tank_buckets.netherite`; the number is a guess, tuned in game. The machine shows the Diamond tanks, because no netherite tank model exists | Answered |
+| D817 | F1.4c, F1.3 | What happens to a Processor's progress when the player takes the fossils out? Today the bars stay where they were | Answered 2026-12-12 (lead): "the progress freezes when all the pending fossil items are taken out of the slot instead of finishing processing the fossil alr consumed or just clearing the meters". The Processor uses its fossil at the end of a run, so nothing was consumed: an empty fossil slot or another fossil sets the progress back to 0, and every bar follows. A count change, a missing tube and too little water keep the progress | Answered |
+| D818 | F1.4c, F1.10 | When does a machine say "No input"? The lead (2026-12-12): "sequencer and processors HUDs shows no input at all times even when jobs are running with inputs". Before F1.4c the Sequencer said it whenever it held a drive and no sample, also during synthesis, and the Processor whenever its fossil slot was empty | Answered 2026-12-12 (lead): "Only when stuck (default)". Only while a job has its main input and another input is missing: a fossil with no tube or no water, a sample with no drive, synthesis switched on with an ingredient missing. An idle machine with an empty input, and a Sequencer with a drive and no sample, show no issue. "No filter" stays as it is | Answered |
+| D819 | F1.4c, F1.10 | How does the floating status panel change with the distance (D278)? | Answered 2026-12-12 (lead): "the HUDs should fade as you get further away and get smaller as you get closer". The panel fades out over the last quarter of its range, and nearer than 6 blocks it gets smaller on the screen as the player comes closer. The numbers are guesses, tuned in game. The hover box at the crosshair does not change | Answered |
+| D820 | F1.4c, F1.3 | What does the Processor's left screen show? Today it always shows a painted skull | Answered 2026-12-12 (lead): "the skull screen on the processor should swap out with an overlay of the fossil item being processed". While a fossil or amber lies in the input slot, the screen shows that item on its glass; with an empty slot it shows the painted skull | Answered |
+| D821 | F1.4c, F1.2 | Which sprite does the bird Embryo Syringe take (D283), and is the item in the creative tab? | Answered 2026-12-12 (lead): "also the textures are different" and "we need an embryo filled syringe item", then "Sprite 4" of `docs/mockups/2026-12-12-embryo-syringe-sprites.png`: the asset repo's new-set `sprites/syringe/syringe_embryo.png`. It replaces the 1.12 texture. The syringe tab holds an Embryo Syringe for each embryo donor. In creative the empty syringe stays in the hand after an embryo draw, as a bucket does: no change | Answered |
+| D822 | F1.4c, F1.11, F3.2 | Do conduits limit the power that a line carries (D243)? | Answered 2026-12-12 (lead): "the copper cables need to be accessible in survival and upgradable to improve power efficiency or distance carried", then "Loss per block": copper loses a small share of power per block, and higher tiers lose less. Start values, both guesses: Power Conduit 0.25 %, Gold Power Conduit 0.10 % per block; a line loses at most 50 % (`power.conduit_loss`; the cap's key allows at most 90 %). How the blocks count is D825. Energy is lost at the end of a buffer only when no machine that wants energy can be paid 1 FE from it; then the network is dark in that tick. The generator's hover box counts the loss in its load line and shows "Line loss N %". The Power Conduit already crafts in survival | Answered |
+| D823 | F1.4c, Art list | Which conduit tiers does the game have, and how do they look? No tier art exists in the asset repo or the Art list; the Power Conduit is a placeholder on the vanilla copper block texture (D511) | Answered 2026-12-12 (lead): "Gold only". One more tier, the Gold Power Conduit, as the placeholder model on the vanilla gold block texture; the artist makes the final look. No Diamond tier | Answered |
+| D824 | F1.4c, F1.12 | How does the player upgrade a conduit line? | Answered 2026-12-12 (lead): "Craft + swap (default)". A recipe (8 Power Conduits around 1 gold ingot give 8 Gold Power Conduits; the numbers are a guess), and a right-click with a Gold Power Conduit on a placed Power Conduit, which swaps it in place and gives the Power Conduit back (as D136) | Answered |
+| D825 | F1.4c, F1.11 | How is the conduit loss counted? | Answered 2026-12-12 (lead): "Per path". Each machine loses by the conduit blocks between it and its nearest generator: the path with the least loss to a generator that gives power (one with energy to give, burning or with a charged buffer). A machine beside such a generator loses nothing, and the far paddock pays for its long line. An empty, tripped or unloaded generator is no start of a line. This brings a path search into the power network, which D243's F1.11 left out; it runs only after a change of the network, never on a quiet tick | Answered |
+| D826 | F1.4c, F3.2 | Do pylon links lose power? F3.2 said "Lines carry power with no loss" | Answered 2026-12-12 (lead): "Loss per link". A pylon link loses a share per link too: `power.pylon_link_loss`, 0.50 % per link as a start value (a guess, tuned in game; 32 Power Conduits lose 8 %). A link is one step of a path in the rule of D825. F3.2 builds it; F1.4c only changes F3.2's text | Answered |
+| D827 | F1.4c, F1.4 | When does the Sequencer's slot pop-up show its frame, its slot and the inventory (D312)? The mock-up shows them in the first frame | Answered 2026-12-12 (lead): "the animation for the ring to the actual inventory GUI pop-up is a bit too fast, the inventory shows up before the ring finishes going". They show when the ring has arrived (0.3 s); the dim comes in at the click. No time value changes. F1.4c builds it after F1.5 is merged | Answered |
 
 ---
 
@@ -9797,3 +9877,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
 - **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
+- **2026-12-12 (0.0.32 playtest, second and third batches):** F1.4c gets 11 more steps: the machine break burst, the Netherite Tank in the Processor, the Processor's cleared progress and the "No input" rule, the status panel's fade and size, the fossil on the Processor's screen, the Embryo Syringe's new sprite and creative stacks, the Egg Printer's chip, shift-click in the Incubator and on the Sequencer's pages, the Gold Power Conduit, the loss on each machine's conduit line and the pop-up's timing. D143, D243, D283 and D78 change; D303 gets one exception. New rows D816 to D827, all answered: the lead picked "Gold only", "Per path", "Craft + swap (default)", "Loss per link" (pylons, built in F3.2) and "Only when stuck (default)". The Edit-tab slider is checked after F1.5 is merged.

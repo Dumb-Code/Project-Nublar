@@ -1686,6 +1686,7 @@ Milestone: Fossil to egg.
 | Tanks: iron tier | Tank upgrade changes the look | Done | F1.3 | Bone `iron_tanks` |
 | Tanks: gold tier | Tank upgrade changes the look | Done | F1.3 | Bone `gold_tanks` |
 | Tanks: diamond tier | Tank upgrade changes the look (8 buckets) | Done | F1.3 | Bone `diamond_tanks` |
+| Processor tanks, netherite | The look of the Processor with a Netherite Tank Upgrade | Missing | none yet | None. The model has iron, gold and diamond tank bones. With a Netherite Tank the machine shows the Diamond tanks (D816) |
 
 Base, drum and lid cap:
 
@@ -2177,7 +2178,7 @@ Milestone: Fossil to egg.
 Not in Beta:
 
 - No Identification Tag. Sequencing identifies amber DNA.
-- No extra tiers: no netherite Processor tank, no emerald tank and no Ender SSD.
+- No extra tiers: no emerald tank and no Ender SSD. The Netherite Tank Upgrade works in the Processor (D816); the Processor has no netherite tank model and shows the Diamond tanks.
 - No lysine item.
 - No DNA label sprite on the tube. The DNA percent shows only in the tooltip.
 
@@ -2200,7 +2201,7 @@ Not in Beta:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Syringe with dinosaur embryo | Synthesis output. A look of its own, apart from the bird Embryo Syringe | Missing | F1.6 | None. No sprite in the mod, REPO or the 1.12 mod is this item: REPO `_old/syringe_embryo.png` is the 1.12 bird texture, and REPO `syringe/SyringeEmbryo.png` is a variant of the current bird sprite |
+| Syringe with dinosaur embryo | Synthesis output. A look of its own, apart from the bird Embryo Syringe | Missing | F1.6 | None. No sprite in the mod, REPO or the 1.12 mod is this item: REPO `_old/syringe_embryo.png` is the 1.12 bird texture, REPO `syringe/syringe_embryo.png` is the bird Embryo Syringe (D821), and REPO `syringe/SyringeEmbryo.png` is a variant of it |
 | Test tube: Unidentified DNA look | DNA state of an amber tube | Missing | F1.1 | None |
 | Test tube: Identified DNA look | DNA state of a fossil tube | Missing | F1.1 | None |
 | Test tube: Full DNA look | DNA state after synthesis | Missing | F1.1 | None |
@@ -2213,7 +2214,7 @@ Not in Beta:
 | Syringe with blue blood | Donor with blue blood: Squid, Spider, Cave Spider, Nautilus (D590). Recolour of the red fill by script | To check in game | F1.4c | MOD/textures/item/syringe_blood_blue.png (tools/item-sprites/make_syringe_fills.py) |
 | Syringe with glowing blue blood | Glow Squid donor (D590). Blue fill, full bright in the dark | To check in game | F1.4c | MOD/textures/item/syringe_blood_glow.png, syringe_fill_glow.png (the fill mask) |
 | Syringe with pale yellow blood | Insect donor: Bee, Silverfish (D590, D813) | To check in game | F1.4c | MOD/textures/item/syringe_blood_yellow.png |
-| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Ready to import | F1.2 | The 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png. The same file is REPO sprites/_old/syringe_embryo.png. It replaces MOD/textures/item/syringe_embryo.png |
+| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Ready to import | F1.4c | REPO sprites/syringe/syringe_embryo.png, the new set: the syringe of the set with a pink fill (lead, 2026-12-12, "Sprite 4", D821). It replaces MOD/textures/item/syringe_embryo.png, which is the 1.12 texture today |
 | Test tube, empty | Processor input | Done | F1.3 | MOD/textures/item/test_tube.png |
 | Test tube with genetic material | Processor output | Done | F1.3 | MOD/textures/item/test_tube_full.png |
 
@@ -2231,7 +2232,7 @@ Not in Beta:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Plant tank upgrades: iron, gold | Incubator plant tank | Missing | F1.8 | Items exist in code, no sprite |
-| Netherite tank upgrade | Sequencer tank 300% | Ready to import | F1.10 | REPO sprites/machine_upgrades/NetheriteTankUp. F1.10 registers the item and imports the sprite; F1.6 gives it its use |
+| Netherite tank upgrade | Sequencer tank 300%; Processor tank 12 buckets (D816) | Ready to import | F1.10 | REPO sprites/machine_upgrades/NetheriteTankUp. F1.10 registers the item and imports the sprite; F1.6 gives it its use. F1.4c gives it its use in the Processor |
 | Leveling sensor | Removes the broken-egg chance | Ready to import | F1.7 | REPO sprites/machine_upgrades/LevelingSensor.png |
 | Filters: iron, gold, diamond | Processor filter | Done | F1.3 | MOD/textures/item/iron_filter.png, gold_filter.png, diamond_filter.png |
 | Computer chips: iron, gold, diamond | Faster machine | Done | F1.10 | MOD/textures/item/*_computer_chip.png |
@@ -2261,7 +2262,7 @@ The pouch has 27 slots.
 | Fossil pouch item | Collect fossils | Placeholder | F1.1 | None. Agent makes it (D451): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. `MOD/textures/item/fossil_pouch.png`. The row stays open for the artist to replace it. Placeholder: the agent-made look stands in until the artist draws the real file. |
 | Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | Placeholder | F1.1 | Agent makes it (D310, D481): a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar. Reference mock-up: `build/concept/m1-decisions/round3/` design 1. The lead checks it in game. Placeholder: the agent-made look stands in until the artist draws the real file. |
 
-**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. An agent makes the fossil pouch sprite, and the artist may replace it. No hopper reaches the pouch. Pouch stacks keep biome groups apart.
+**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the asset repo's new-set sprite (D821). The dinosaur-embryo syringe needs a new sprite. An agent makes the fossil pouch sprite, and the artist may replace it. No hopper reaches the pouch. Pouch stacks keep biome groups apart.
 
 ---
 
@@ -2359,6 +2360,7 @@ Milestone: Fossil to egg.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Conduit block | Links machines for power and tabs | Placeholder | F1.11 | Agent placeholder in the mod (D511): a 4 px core and arms, generated by the model provider. Next to a Basic Generator the arm reaches into its block on all six sides (D555, F1.4b). To check in game. Artist makes the final. Other mods' cables also work |
+| Gold Power Conduit block, texture and item | The second conduit tier: less loss per block | Placeholder | F1.4c | The conduit's placeholder model on the vanilla gold block texture (D511, D823). Artist makes the final |
 | Basic Generator | Burns furnace fuel | To check in game | F1.11 | In the mod (da145e80): MOD/models/block/basic_generator.json, converted from REPO machines/basic_power_generator/models/tbl/power_generator_basic.tbl by tools/dcm2bb/tbl2blockmodel.py |
 
 ### Skins and textures
