@@ -419,7 +419,7 @@ and time left. `J/client/processor/` draws the screen and the model.
 
 **Machine.** `J/block/entity/SequencerMachine.java` defines the Sequencer for the shared machine framework. The player places the base first. The door and the computer need the base. The monitor needs the computer. `SequencerBlockEntity` extends `MachineBlockEntity`, and `SequencerMenu` extends `MachineMenu`. The layout has 11 slots, including the chip and tank slots. The master has a 1,000 FE buffer. Sequencing and synthesis can run at the same time. The Sequencer adds their draw and the framework pays it from the buffer.
 
-**Drive and sequencing.** `DriveData` is the immutable value of the drive's `projectnublar:disk_storage` item component. It stores DNA by species and variant in hundredths of a percent. Each entry caps at 100%. The drive also stores biome shares, tropical fish colours, clone counts, hatches by look variant and colour presets. A Sequencer assigns a UUID when a drive without one enters its slot. See section 4.6 for the hatch ledger.
+**Drive and sequencing.** `DriveData` is the immutable value of the drive's `projectnublar:disk_storage` item component. It stores DNA by species and variant in hundredths of a percent. Each entry caps at 100%. The drive also stores biome shares, tropical fish colours, clone counts, hatches by look variant and colour presets. The Sequencer assigns a UUID to an unnamed drive when a player opens its screen or submits an edit. Inserting a drive through a pipe or hopper leaves its ID as it was. See section 4.6 for the hatch ledger.
 
 - `SequenceTask` runs one sample at a time. The drive sets the run time and the draw. See section 11.5 for the defaults.
 - The run holds at completion if the leftover slot has no room. When space is available and the machine can pay for the tick, it consumes the sample, writes a new `DriveData` value to the drive and puts the empty tube or syringe in the leftover slot.
@@ -432,7 +432,7 @@ and time left. `J/client/processor/` draws the screen and the model.
 - `nublar-gui` supplies the shared `NextInputGlow`, `EmptySlotIcon`, `StatusChip`, `EventMessage` and `SlotPopup` widgets. Its motion package supplies springs, easing and the client settings for reduced motion and contrast. The Sequencer supplies its own sprites.
 - The animal card shows a model, period, diet and egg counts from the drive. A species record supplies the period. An animal with no species record shows Modern. `AnimalCardReloadListener` loads diets from `data/<namespace>/animal_card/<entity path>.json`. The server sends `AnimalCardSyncPayload` when a player joins and after a data pack reload. An animal without a card has no diet label.
 - `GeneDataReloadListener` builds an immutable `GeneTable` with each animal's gene data and the donors for each gene. `GeneDataSyncPayload` sends the server's data at join and after reload. A remote client uses the synced table. Single-player uses the loaded table. Isolated and Edit read the same donor data. `DriveData` averages the donors' DNA, or returns zero for a gene with no donors. The colour gene uses the sampled share of 15 tropical fish colours. The drive records fish colours from sequenced samples.
-- Edit has Basic and Advanced views. `EditModel` holds the candidate genome and calculates its mix, effects, risk and edit verdict. The server uses the same rules to check the edits it receives. The Synthesis page shows a one-line risk and gender summary. See section 11.6 for the Edit controls.
+- Edit has Basic and Advanced views. `EditModel` holds the candidate genome and calculates its mix, effects, risk and edit verdict. The server uses the same rules to check the edits it receives. The Synthesis page shows a one-line risk and gender summary. The 320-pixel Edit layout puts both view controls under the tabs and keeps the selected view, pick, open panel and colour try when the window crosses 351 GUI pixels. See section 11.6 for the Edit controls.
 
 **World model.** The server counts open menus on the master. It syncs the screen-open flag, the game time of its last flip and the angle at that flip. `DoorSwing` gives clients the same angle at the same game time. A full swing takes 10 ticks. The screen-open state is not saved.
 
@@ -471,7 +471,7 @@ and time left. `J/client/processor/` draws the screen and the model.
 - **`DriveData`** is immutable. On an accepted edit the server adds the UUID of the drive in the slot to the genome. `HatchLedger` saves pending counts on the server by drive UUID and species. A successful hatch adds one count and records its look variant. A genome with no source drive adds no count. The Sequencer collects pending counts into a new drive value and clears them from the ledger. Copies share a UUID and the unlocks already stored on them. A pending count is collected once.
 - **Rules.** `EditRules`, `GeneValues`, `GenomeRisk` and `CloneRoll` live with the genome in `J/api/dinosaur/`. `EditRules` checks what a drive allows. `GeneValues` combines the donor effects, rolled random-gene values, edits and trade-offs. The server config supplies the gates and risk coefficients.
 - **Rebuild.** `GenomeEffects` in `J/entity/dinosaur/` rebuilds derived stats on the first server tick and after a genome, growth stage or data change. A stamp lets it skip an identical rebuild. It applies the species base, gene effect, growth factor and rolled variation, and caches the gene factors that the animal uses.
-- **Hatch.** `IncubatedEggItem` calls `CloneRoll` on the server. The roll makes a copy for the animal and stores its stat and size factors, gender, morph, risk behaviour, random-gene values and natural layer colours in `CloneVariation`. The egg carries the genome before those rolls. The hatch also records the drive tally in the ledger.
+- **Hatch.** `IncubatedEggItem` calls `CloneRoll` on the server. The roll makes a copy for the animal and stores its stat and size factors, gender, morph, risk behaviour, random-gene values and natural layer colours in `CloneVariation`. The egg carries the genome before those rolls. The hatch also records the drive tally in the ledger. Breeding also calls `CloneRoll` so each young animal rolls its own variation.
 
 ---
 
@@ -1660,7 +1660,7 @@ The Edit and Isolated views read the same drive and donor data. The server sends
 | Edit a number gene | 70% base DNA and isolation of the gene |
 | Edit attack or defense | 90% base DNA and isolation of the gene |
 | Open the Advanced colour control | All 15 tropical fish colours other than black |
-| Pick Male or Female | 70% base DNA. Below 80%, there is a 30% chance the hatch uses an even roll. At 80% the choice is sure |
+| Pick Male or Female | Changing the stored choice to Male or Female requires 70% base DNA. Below 80%, there is a 30% chance the hatch uses an even roll. At 80% the choice is sure |
 | Pick Random gender | Available at any editable mix |
 | Pick a Phenotype variant | 100% base DNA. Below that, the Variant row shows the biome-based choice |
 | Pick individual Phenotype layers | 100% base DNA, Male or Female selected, and every variant of the species hatched on this drive |
@@ -1672,11 +1672,15 @@ A drive starts with two edit slots for each species. Every three clones of that 
 
 **Edit page.** In Basic, select the base dinosaur and donor animals, then set the donor shares. The mix bar shows the base and donor shares. The effect rows show what the mix does, and the risk strip shows hatch failure chance, abnormal behaviour chance and trade-off strength. The donor swatches set colour tries for the first two colour layers. In Advanced, the gene grid groups the controls by effect. Select a gene to see its effect and controls. The number genes use centred sliders. The gender button cycles Male, Female and Random. Selecting a gene leaves its value as saved.
 
+At 320 GUI pixels, Basic and Advanced sit under the tabs and the preview is narrower. A label that does not fit ends in “…” and shows its full text on hover. Crossing 351 GUI pixels rebuilds the layout and keeps the view, pick, open panel and unapplied colour try.
+
 The preview fits the animal beside a player for scale. Drag to turn it and use the wheel to zoom from 1× to 4×. Double-click to reset. Inspect expands the preview across the page. Below 30% base DNA the animal appears black under static.
 
 The Phenotype list picks the whole variant or individual layers. Base is first in the list and detail layers are last. Drag the Belly or pattern rows to change their order, or focus a row and use Shift+Up or Shift+Down. The genome saves the layer picks and their order. The current preview shows the whole variant. The shipped species use their own single look sets.
 
-**Colour.** Select the colour gene in Advanced to open the colour window. It shows Base, Belly and the enabled pattern layers in Phenotype order when those layers are available. Select a layer to use the wheel, brightness strip, saturation, opacity and tint strength. The wheel uses a shipped sprite with a brightness overlay. The server supplies Natural and Random tries. Reset clears colours for the applicable layers. The preview shows the try until Apply saves it or the player leaves the Edit page. Saving a preset puts the colours on the drive for that species. Loading a preset starts a new try.
+**Colour.** Select the colour gene in Advanced to open the colour window. It shows Base, Belly and the enabled pattern layers in Phenotype order when those layers are available. Select a layer to use the wheel, brightness strip, saturation, opacity and tint strength. The wheel uses a shipped sprite with a brightness overlay. The server supplies Natural and Random tries. Reset clears colours for the applicable layers. Loading a preset starts a new try.
+
+Switching tabs keeps the colour try. Apply keeps it until the server's stored genome contains its colours. A refusal shows its reason and keeps the try. Closing the screen discards it. “Preset saved” appears when the updated drive holds the new preset for that species. `EditRules.colourLayers` gives the window and donor swatches the same layer order. The gene control shows up to five slot marks and uses `+n` for the rest.
 
 **Server check.** Donor picks, shares and gene edits go through `UpdateEditInfoPacket` when the player finishes using the control. Colour changes go through that check on Apply. The packet has the proposed genome. The server checks the open menu and reads the actual drive, species and gene data. `EditRules.check` checks the mix, gates, isolation, slot counts, values and look choices. The server sets the sure-gender flag and source drive UUID when it stores the genome.
 
@@ -1701,6 +1705,34 @@ The immunity gene reduces Poison time to zero at +100% by default. The default j
 The trade-off strength scales each cost from the gain before any costs apply. More speed lowers maximum health. More strength raises stomach capacity. More size lowers speed and raises stomach capacity. More defense lowers speed. More health lowers health regeneration.
 
 At hatch the server rolls stat variation within ±8% by default. The size roll also uses the species' gender size weight. The server rolls gender, natural colours for layers the player left uncoloured, and a rare albino or melanistic morph. Rabbit DNA adds an albino chance proportional to its share. The abnormal behaviour roll can store Stresses Easily, Day and Night Flipped, Loner or More Aggressive on the hatchling. The Edit and Synthesis pages show risk before hatch. The current hatch path stores the abnormal behaviour result. The hatch failure figure is a risk estimate on these pages.
+
+#### Later packages
+
+**Donor data and appearance.** The “Vanilla Animal DNA Effects” table (section 7.5) supplies the stat values. If a code value differs, use the table value. An unsigned value is an increase (D66). Gene effects stay in code for Beta. Data-pack editing of genes comes after Beta (D30). Allay, strider, tadpole, happy ghast and sulfur cube give no usable DNA (D64).
+
+- Mob variants change colour only (D65). Green parrot DNA gives raptors a green colour shift. No skin has the name “Delta” (D67). Turtle DNA gives a greener skin and rabbit DNA increases the albino chance (D68).
+- Male and female animals have distinct textures. Beta includes multiple variants for some species. Tyrannosaurus, Triceratops, Gallimimus, Brachiosaurus and Dilophosaurus have biome skin sets.
+- Fossils from Nublar or Sorna biomes produce Velociraptors with that biome's crest. Both quill sets belong to the Sorna genome. A male Sorna clone rolls either “with quills” or “with arm quills”.
+- Mixed raptor looks come from breeding a Nublar and Sorna pair or from Advanced editing after both sets are unlocked. The mixed looks are Nublar with quills, Nublar with a Sorna crest and Sorna with a Nublar crest. A young of a mixed pair gets its base skin set, crest and quills from random parents, with a separate roll for each trait (D249).
+
+**Special genes and extras.** All seven special genes are in Beta (section 7.6). A command or creative mode supplies genes whose donor animals are absent. The default special slots open at 50%, 75% and 100% base DNA (D51).
+
+- Velociraptor has hyper intelligence by default (D43). Hyper intelligence lets the animal detect electric fences without power. Dilophosaurus has poison from hatch (D181).
+- Camouflage and thermal detection are for Tyrannosaurus, Velociraptor and Dilophosaurus (D42). Camouflage makes an animal harder to see. A camouflaged ambusher waits the same time as an uncamouflaged one (D112).
+- Bioluminescence is for all six species. Each species uses one glow mask across all its skin sets (D42).
+- The vanilla frog supplies the gender-swapping gene until the common reed frog is available. The gene works only in a group of one gender. The incubator has no sex lever. The gene rule sets hatch gender (D73).
+- A full lysine reserve lasts three in-game days (72,000 ticks). At zero the animal falls into a coma and dies one in-game day later (24,000 ticks). These times are configurable. Only food supplies lysine, for example chicken and eggs (D170).
+- Beta includes diet genes, quirks and donor colour shifts. Each quirk plays at a random interval of two to five minutes (2,400 to 6,000 ticks), set in config. For each parent with a given quirk, the young has a separate 50% chance to inherit it. A young has a 50% chance to get one parent's abnormal behaviour. An animal with More Aggressive still warns before it attacks (D44).
+- Llama DNA lets a tame animal carry a few items for its owner. Its spit gives a small knockback and no damage (D112). The parrot's cocoa allergy and hybrids are outside Beta.
+
+**Gene effects and behaviour.** Playtests tune the effect sizes (D112). Stress Tolerance is a number gene that increases the stress threshold. Cat and sheep are donors. Beta has no scent gene (D48).
+
+- With intelligence value I, search radius is multiplied by (0.75 + 0.05 × I). Retry delay is divided by that factor, and detection gains I points. A smart animal stops sooner when it cannot reach a target. Failed-target memory lasts (1 + 0.05 × I) times as long.
+- Aggression of +50% or more makes a species that is neutral when fed warn and attack. A standing animal retreats when its attacker's threat exceeds twice its own.
+- Divide the trust threshold by (1 + gene fraction). The minimum is one quarter of the base threshold.
+- When the Nocturnal value is between −50% and +50%, it moves the edges of the sleep window by up to 2,000 ticks. At ±50% the schedule moves one step (D49). Herbivores shifted from diurnal to cathemeral use species-specific windows (D182).
+- Heat resistance decreases the path cost near fire, lava and magma blocks.
+- A strong jump edit can clear the 3-block low-security fence. The 4-block default cap is below the high-security fence (D47).
 
 ### 11.7 Synthesis, egg printer, incubator and hatch
 

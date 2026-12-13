@@ -104,8 +104,6 @@ Each entry names a `layer` (the layer's texture name, `base` for the base pass).
 
 The shipped natural palettes use the measured colour spread of each texture layer, from the 10th to the 90th percentile. The Natural button uses the species palettes. The Random button uses any hue with saturation 20 to 35 and lightness 26 to 38.
 
-Risk behaviour settings apply to all species. The [server config](config-reference.md) lists them under `editing.risk_behaviour`.
-
 ## Fossil set files
 
 Place a set at `data/<namespace>/fossil_sets/<path>.json` and refer to it with `<namespace>:<path>` in the species file's `fossil.fossil_set`. A data pack can replace a set by providing the same id. The server loads the sets and rebuilds `FossilTable` on data pack reload.
@@ -128,3 +126,5 @@ These keys are in the backlog, but no format is settled. The codec does not know
 | `flee_list` | Not in the codec; added by F2.6 |
 | `reach_band` | Not in the codec; added by F2.4 |
 | `idle_weights` | Not in the codec; added by F2.0 |
+
+`risk_behaviours` is also outside the species codec. The settings apply to all species and live under `editing.risk_behaviour` in the [server config](config-reference.md).
