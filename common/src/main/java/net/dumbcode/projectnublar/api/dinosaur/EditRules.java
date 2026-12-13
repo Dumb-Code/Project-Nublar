@@ -269,6 +269,27 @@ public final class EditRules {
     }
 
     /**
+     * Returns the sure flag that a genome holds on a drive: the one rule of the stored genome
+     * ({@link #storedGenome}, {@link #withSureFromDrive}), the Edit tab's sure mark and its risk
+     * numbers. A pick is sure when {@link #isGenderSure} holds and the genome with the sure pick
+     * fits the drive's edit slots for its base, as a sure pick uses a slot (D576); with no slot
+     * free it stays not sure. The check of a new pick still counts the slot from the DNA alone.
+     *
+     * @param genome the genome; its gender choice is read, its flag is not
+     * @param drive the drive in the slot
+     * @param gates the editing values
+     */
+    public static boolean storedSure(DinoData genome, DriveData drive, EditGates gates) {
+        GenderChoice choice = genome.genderChoice();
+        EntityType<?> base = genome.getBaseDino();
+        if (base == null || !isGenderSure(choice, baseDnaPercent(genome, drive), gates)) {
+            return false;
+        }
+        int edits = genome.withGenderChoice(choice, true).editCount();
+        return edits <= editSlots(drive.cloneCount(base), gates);
+    }
+
+    /**
      * Returns the variant of the largest matching DNA share, keeping file order on a tie. With no
      * matching sample or no variants the read-only row shows the species' own set.
      *
@@ -382,6 +403,28 @@ public final class EditRules {
      * @return {@link EditVerdict#OK}, or the first reason of the refusal
      */
     public static EditVerdict check(DinoData wish, EditContext context, GenderChoice storedChoice) {
+        return check(wish, context, storedChoice, false);
+    }
+
+    /**
+     * Checks a wish as the server's check with a stored choice does, but counts the slot of the
+     * gender pick as the stored genome holds it ({@link #storedSure}): a sure pick with no slot
+     * free counts as not sure, and the pick itself stays. The Edit tab asks with it whether only
+     * the slot of a sure pick takes a genome over the edit slots; the server's check of a wish
+     * stays D576's.
+     *
+     * @param wish the genome; not changed
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @param storedChoice the choice on the Sequencer
+     * @return {@link EditVerdict#OK}, or the first reason of the refusal
+     */
+    public static EditVerdict checkWithStoredSure(
+            DinoData wish, EditContext context, GenderChoice storedChoice) {
+        return check(wish, context, storedChoice, true);
+    }
+
+    private static EditVerdict check(
+            DinoData wish, EditContext context, GenderChoice storedChoice, boolean storedSlot) {
         Objects.requireNonNull(wish, "wish");
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(storedChoice, "storedChoice");
@@ -398,7 +441,7 @@ public final class EditRules {
             verdict = checkGeneEdits(wish, context, baseDna, storedChoice);
         }
         if (verdict == EditVerdict.OK) {
-            verdict = checkSlots(wish, context, baseDna);
+            verdict = checkSlots(wish, context, baseDna, storedSlot);
         }
         if (verdict == EditVerdict.OK) {
             verdict = checkLooks(wish, context, baseDna);
@@ -414,7 +457,7 @@ public final class EditRules {
     /**
      * Returns the genome that the server stores for a wish that passed {@link #check}: a copy with
      * the server's own derived values, never the wish's (Global constraints, "Server owns the
-     * genome"): the sure flag from the drive ({@link #isGenderSure}), the drive's id as its source
+     * genome"): the sure flag from the drive ({@link #storedSure}), the drive's id as its source
      * drive and no rolled value.
      *
      * @param wish the genome that passed the check; not changed
@@ -429,20 +472,18 @@ public final class EditRules {
                 drive.id()
                         .orElseThrow(() ->
                                 new IllegalArgumentException("the drive has no id: " + drive));
-        GenderChoice choice = wish.genderChoice();
-        boolean sure = isGenderSure(choice, baseDnaPercent(wish, drive), context.gates());
-        return wish.withGenderChoice(choice, sure)
+        boolean sure = storedSure(wish, drive, context.gates());
+        return wish.withGenderChoice(wish.genderChoice(), sure)
                 .withVariation(CloneVariation.EMPTY)
                 .withSourceDrive(id);
     }
 
     /**
-     * Returns a stored genome with the sure flag that a drive gives it now ({@link #isGenderSure},
-     * decision 10): the server calls it when the DNA of the drive in the slot changes, so a Male
-     * stored at 75 % turns sure at 80 %, as the Edit tab reads it, and synthesis and the hatch read
-     * the same flag. A sure pick uses an edit slot (D576): with no slot free for it, the pick stays
-     * not sure, and the player's next gender edit decides. The gender choice never changes, so a
-     * stored Male or Female stays below the edit threshold too.
+     * Returns a stored genome with the sure flag that a drive gives it now ({@link #storedSure},
+     * decision 10): the server calls it when the drive in the slot changes, so a Male stored at 75
+     * % turns sure at 80 % when an edit slot is free for it, and a sure pick on a drive with fewer
+     * slots turns not sure. The Edit tab, synthesis and the hatch read the same flag. The gender
+     * choice never changes, so a stored Male or Female stays below the edit threshold too.
      *
      * @param genome the stored genome; not changed
      * @param drive the drive in the slot
@@ -450,15 +491,10 @@ public final class EditRules {
      * @return {@code genome} itself when its flag stays, else a copy with the drive's flag
      */
     public static DinoData withSureFromDrive(DinoData genome, DriveData drive, EditGates gates) {
-        GenderChoice choice = genome.genderChoice();
-        boolean sure = isGenderSure(choice, baseDnaPercent(genome, drive), gates);
-        if (sure == genome.genderSure()) {
-            return genome;
-        }
-        DinoData next = genome.withGenderChoice(choice, sure);
-        EntityType<?> base = genome.getBaseDino();
-        boolean fits = base != null && next.editCount() <= editSlots(drive.cloneCount(base), gates);
-        return sure && !fits ? genome : next;
+        boolean sure = storedSure(genome, drive, gates);
+        return sure == genome.genderSure()
+                ? genome
+                : genome.withGenderChoice(genome.genderChoice(), sure);
     }
 
     /**
@@ -795,10 +831,15 @@ public final class EditRules {
     }
 
     /** The edit slots of the base species on the drive (D576, D577) and the special slots. */
-    private static EditVerdict checkSlots(DinoData wish, EditContext context, double baseDna) {
+    private static EditVerdict checkSlots(
+            DinoData wish, EditContext context, double baseDna, boolean storedSlot) {
         EditGates gates = context.gates();
         GenderChoice choice = wish.genderChoice();
-        int edits = wish.withGenderChoice(choice, isGenderSure(choice, baseDna, gates)).editCount();
+        boolean sure =
+                storedSlot
+                        ? storedSure(wish, context.drive(), gates)
+                        : isGenderSure(choice, baseDna, gates);
+        int edits = wish.withGenderChoice(choice, sure).editCount();
         if (edits > editSlots(context.drive().cloneCount(wish.getBaseDino()), gates)) {
             return EditVerdict.TOO_MANY_EDITS;
         }

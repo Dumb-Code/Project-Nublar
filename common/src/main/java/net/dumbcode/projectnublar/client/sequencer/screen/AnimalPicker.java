@@ -258,6 +258,18 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     }
 
     /**
+     * Returns true when a pick changes the base: a pick of the base row with DNA at or above the
+     * clone threshold, which the page sends at the let-go. A dinosaur below it is only looked at
+     * (decision 23) and changes nothing yet, so the page keeps its colour try for it.
+     *
+     * @param target what the pick fills
+     * @param choice the picked animal
+     */
+    static boolean switchesBase(Target target, Choice choice) {
+        return target instanceof ForBase && !choice.needsDna();
+    }
+
+    /**
      * Returns the event message of a donor pick that the page sends, "Wolf added as a donor", or
      * null for a base pick or a pick that the server's check refuses.
      *

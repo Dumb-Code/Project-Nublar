@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
@@ -119,9 +120,14 @@ class ColourControlTest {
     }
 
     private static EditModel model(DinoData wish, BaseSpecies species, DriveData extra) {
+        return model(wish, species, extra, 0.8);
+    }
+
+    private static EditModel model(
+            DinoData wish, BaseSpecies species, DriveData extra, double baseFraction) {
         DNAData base = new DNAData();
         base.setEntityType(EntityTypes.HORSE);
-        base.setDnaPercentage(0.8);
+        base.setDnaPercentage(baseFraction);
         DNAData donor = new DNAData();
         donor.setEntityType(EntityTypes.TURTLE);
         donor.setDnaPercentage(1D);
@@ -134,6 +140,19 @@ class ColourControlTest {
                         EditGates.DEFAULTS,
                         RiskCoefficients.DEFAULTS,
                         species,
+                        type -> ColourSwatch.WHITE));
+    }
+
+    /** A model of the species on a given drive, such as the drive that the server synced. */
+    private static EditModel onDrive(DinoData wish, DriveData drive) {
+        return EditModel.of(
+                wish,
+                new EditModel.Sources(
+                        drive,
+                        GeneTable.current(),
+                        EditGates.DEFAULTS,
+                        RiskCoefficients.DEFAULTS,
+                        SPECIES,
                         type -> ColourSwatch.WHITE));
     }
 
@@ -639,15 +658,109 @@ class ColourControlTest {
         ColourTry colourTry = new ColourTry();
         assertNotNull(save.start(7, horse));
         assertTrue(ColourRules.isBusy(colourTry, save));
-        DinoData donkey = EditModel.withBase(horse.candidate(), EntityTypes.DONKEY);
-        assertEquals(EntityTypes.DONKEY, donkey.getBaseDino());
-
         DriveData synced = horse.sources().drive().withColourPreset(EntityTypes.HORSE, colours);
+        // The page shows the Donkey, a clean genome (D840), when the drive's sync comes.
+        EditModel donkey =
+                onDrive(EditModel.withBase(horse.candidate(), EntityTypes.DONKEY), synced);
+        assertEquals(EntityTypes.DONKEY, donkey.candidate().getBaseDino());
+        assertTrue(donkey.sources().drive().colourPresets(EntityTypes.DONKEY).isEmpty());
 
-        // The page shows the Donkey now; the drive's sync holds the Horse preset.
-        assertTrue(save.landed(synced));
+        // The colour control takes the sync through the model that it shows: the Donkey's.
+        assertTrue(save.landed(donkey.sources().drive()));
 
         assertFalse(ColourRules.isBusy(colourTry, save), "Apply stays off after the switch");
+    }
+
+    /**
+     * Apply, then the donor of the applied swatch leaves before the server's sync: the later send
+     * replaces the waiting colours, and the wait ends when its genome lands, so Apply and Save
+     * preset come back on. Another base sent before the sync takes the same way (F3, F4).
+     */
+    @Test
+    void aSendAfterAnApplyEndsTheWaitWhenItsGenomeLands() {
+        List<DinoData> sent = new ArrayList<>();
+        ColourTry colourTry = new ColourTry();
+        EditCandidate candidate =
+                new EditCandidate(
+                        wish -> model(wish, SPECIES), colourTry.sending(sent::add), refused -> {});
+        candidate.follow(genome(), EditGates.DEFAULTS);
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
+        assertTrue(colourTry.isAwaited());
+
+        Object slider = new Object();
+        DinoData.EntityInfo turtle = new DinoData.EntityInfo(EntityTypes.TURTLE, null);
+        DinoData atZero =
+                EditModel.withDonorShare(
+                        candidate.model().candidate(), turtle, 0, EditGates.DEFAULTS);
+        candidate.change(slider, atZero);
+        candidate.change(slider, candidate.model().withoutEmptyDonors());
+        assertTrue(candidate.release(slider));
+        DinoData landed = sent.getLast().copy();
+        assertTrue(landed.layerColours().isEmpty(), "the leaving donor kept its swatch");
+        candidate.follow(landed, EditGates.DEFAULTS);
+        colourTry.follow(landed);
+
+        assertFalse(colourTry.isAwaited(), "the replaced Apply still waits");
+        assertFalse(ColourRules.isBusy(colourTry, new PresetSave()));
+    }
+
+    /**
+     * At 60 % DNA a Male that the Sequencer stored stays (the lead's rule: below 70 % the server
+     * refuses a Male or Female only when it changes the stored choice), and a donor swatch goes on
+     * with the colour gene locked. Apply checks the try as the release does, with the stored
+     * choice, and sends it (F5, F8).
+     */
+    @Test
+    void applyTakesADonorSwatchBesideAStoredMaleBelowTheEditThreshold() {
+        List<DinoData> sent = new ArrayList<>();
+        EditCandidate candidate =
+                new EditCandidate(
+                        wish -> model(wish, SPECIES, DriveData.EMPTY, 0.6),
+                        sent::add,
+                        refused -> {});
+        candidate.follow(genome().withGenderChoice(GenderChoice.MALE, false), EditGates.DEFAULTS);
+        ColourTry colourTry = new ColourTry();
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        EditModel tried =
+                model(
+                        colourTry.applyTo(candidate.model().candidate()),
+                        SPECIES,
+                        DriveData.EMPTY,
+                        0.6);
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, tried.verdict());
+
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
+
+        assertEquals(1, sent.size());
+        assertEquals(LayerColour.of(TURTLE_GREEN), sent.getFirst().layerColour(BASE));
+    }
+
+    /**
+     * The server refuses an edit that the screen's check passed while no Apply waits: the reason
+     * shows, as the release went back to the stored genome (F3), and a waiting Apply ends. A
+     * refused save shows its reason only while a save waited.
+     */
+    @Test
+    void everyRefusedEditShowsItsReason() {
+        ColourTry colourTry = new ColourTry();
+        EditRefusalPayload edit =
+                new EditRefusalPayload(
+                        3, EditRefusalPayload.Request.EDIT, EditVerdict.TOO_MANY_DONORS);
+        EditRefusalPayload save =
+                new EditRefusalPayload(
+                        3, EditRefusalPayload.Request.PRESET, EditVerdict.COLOUR_LOCKED);
+        Component donors = ColourRules.refusal(EditVerdict.TOO_MANY_DONORS);
+
+        assertEquals(donors, ColourRules.serverRefusal(edit, () -> false, colourTry, genome()));
+        colourTry.sent(Map.of(BASE, LayerColour.of(TURTLE_GREEN)));
+        assertEquals(donors, ColourRules.serverRefusal(edit, () -> false, colourTry, genome()));
+        assertFalse(colourTry.isAwaited(), "the refused edit left the Apply waiting");
+        assertNull(ColourRules.serverRefusal(save, () -> false, colourTry, genome()));
+        assertEquals(
+                ColourRules.refusal(EditVerdict.COLOUR_LOCKED),
+                ColourRules.serverRefusal(save, () -> true, colourTry, genome()));
     }
 
     /**

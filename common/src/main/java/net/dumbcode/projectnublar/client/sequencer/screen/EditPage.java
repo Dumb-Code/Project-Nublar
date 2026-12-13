@@ -151,7 +151,8 @@ final class EditPage implements SequencerPage {
     EditPage(SequencerScreen screen) {
         this.screen = screen;
         this.menu = screen.getMenu();
-        this.candidate = new EditCandidate(this::modelOf, screen::sendUpdate, this::showRefusal);
+        var send = this.colourTry.sending(screen::sendUpdate);
+        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal);
     }
 
     @Override
@@ -258,6 +259,7 @@ final class EditPage implements SequencerPage {
     @Override
     public void onShown() {
         this.shown = true;
+        this.candidate.pageShown();
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
         this.effects.visible = true;
@@ -457,7 +459,7 @@ final class EditPage implements SequencerPage {
      * and the picker holds the candidate until the let-go ({@link #letGo}), which sends it
      * (decision 7). A dinosaur below the clone threshold is only looked at (decision 23): the
      * picker holds it and it is never sent; the next pick, a control of the page or the page's
-     * hiding drops it. Another base drops the colour try with the old genome (D840).
+     * hiding drops it. A base that the page sends drops the colour try with the old one (D840).
      */
     private void pick(AnimalPicker.Choice choice) {
         AnimalPicker.Target target = this.picker.target();
@@ -472,7 +474,7 @@ final class EditPage implements SequencerPage {
             return;
         }
         changeCandidate(this.picker, next);
-        if (target instanceof AnimalPicker.ForBase) {
+        if (AnimalPicker.switchesBase(target, choice)) {
             // Another base starts a clean genome (D840): the try's colours go with the old base.
             this.colourTry.drop();
         }
@@ -927,10 +929,10 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Takes the server's refusal of a packet of this menu: while an Apply or a save waits, the
-     * refusal of its kind is its own (one of each at a time). It ends the wait and shows the
-     * reason; the try stays ({@link ColourTry#refused}). With nothing of the kind waiting it
-     * changes nothing.
+     * Takes the server's refusal of a packet of this menu: a refused edit shows its reason and ends
+     * a waiting Apply; the try stays ({@link ColourTry#refused}). A refused save is the waiting
+     * save's own (one at a time): it ends the wait and shows the reason, and with no save waiting
+     * it changes nothing ({@link ColourRules#serverRefusal}).
      *
      * @param refusal the server's refusal
      */
@@ -938,12 +940,10 @@ final class EditPage implements SequencerPage {
         if (refusal.containerId() != this.menu.containerId) {
             return;
         }
-        boolean waited =
-                refusal.request() == EditRefusalPayload.Request.PRESET
-                        ? this.colour.presetRefused()
-                        : this.colourTry.refused(serverGenome()) == ColourTry.Answer.REFUSED;
-        Component reason = ColourRules.refusal(refusal.verdict());
-        if (waited && reason != null) {
+        Component reason =
+                ColourRules.serverRefusal(
+                        refusal, this.colour::presetRefused, this.colourTry, serverGenome());
+        if (reason != null) {
             showEvent(reason, SequencerSprites.MESSAGE_ACCENT);
         }
     }

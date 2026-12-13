@@ -957,6 +957,25 @@ class EditRulesCheckTest {
         assertEquals(3, sure.editCount());
     }
 
+    /**
+     * One rule for the stored flag ({@link EditRules#storedSure}): a sure pick that a drive with
+     * three slots allowed turns not sure on a drive with two, and the pick stays (F8).
+     */
+    @Test
+    void aSurePickOnADriveWithFewerSlotsTurnsUnsure() {
+        DinoData sure =
+                withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0))
+                        .withGenderChoice(GenderChoice.MALE, true);
+        DriveData threeClones = drive(80).withHatch(base).withHatch(base).withFailedEgg(base);
+
+        assertSame(sure, EditRules.withSureFromDrive(sure, threeClones, GATES));
+        DinoData twoSlots = EditRules.withSureFromDrive(sure, drive(80), GATES);
+        assertFalse(twoSlots.genderSure());
+        assertEquals(GenderChoice.MALE, twoSlots.genderChoice());
+        assertFalse(EditRules.storedSure(sure, drive(80), GATES));
+        assertTrue(EditRules.storedSure(sure, threeClones, GATES));
+    }
+
     // Colours.
 
     @Test

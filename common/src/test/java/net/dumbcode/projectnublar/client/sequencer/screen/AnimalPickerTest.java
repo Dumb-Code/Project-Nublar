@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,6 +153,21 @@ class AnimalPickerTest {
         assertEquals(80.0, next.getBasePercentage(), TOLERANCE);
         assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
         assertEquals(1, next.getEntityPercentages().size());
+    }
+
+    /**
+     * A base below the clone threshold is only looked at (decision 23): its pick switches no base,
+     * so the page keeps the unapplied colour try; a base at the threshold switches it (F3, D840).
+     */
+    @Test
+    void onlyABaseAtTheCloneThresholdSwitchesTheBase() {
+        AnimalPicker.Target target = new AnimalPicker.ForBase(EntityTypes.HORSE);
+        List<AnimalPicker.Choice> choices = AnimalPicker.choices(target, baseOnly(), pool());
+        AnimalPicker.Choice donkey = find(choices, EntityTypes.DONKEY);
+        assertTrue(donkey.needsDna(), "the Donkey at 40 % is not below the clone threshold");
+
+        assertFalse(AnimalPicker.switchesBase(target, donkey));
+        assertTrue(AnimalPicker.switchesBase(target, find(choices, EntityTypes.HORSE)));
     }
 
     /**

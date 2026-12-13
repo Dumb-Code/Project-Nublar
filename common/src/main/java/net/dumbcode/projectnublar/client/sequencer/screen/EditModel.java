@@ -98,10 +98,9 @@ final class EditModel {
         this.lowestBaseShare = lowestBaseShare(candidate, gates);
         this.lockedRowOpensAt = lockedRowOpensAt(this.donorSlots, gates);
         // The derived values read the genome as the server would store it: the sure flag from the
-        // drive. The check reads the candidate as it is, as the server reads the wish.
-        GenderChoice choice = candidate.genderChoice();
-        this.genderSure = EditRules.isGenderSure(choice, baseDna, gates);
-        DinoData stored = candidate.withGenderChoice(choice, this.genderSure);
+        // drive and its edit slots. The check reads the candidate as the server reads the wish.
+        this.genderSure = EditRules.storedSure(candidate, sources.drive(), gates);
+        DinoData stored = candidate.withGenderChoice(candidate.genderChoice(), this.genderSure);
         this.geneValues =
                 GeneValues.of(
                         stored,
@@ -575,11 +574,12 @@ final class EditModel {
     }
 
     /**
-     * Returns true when the candidate's sure gender pick is the only thing over the edit slots: the
-     * server's check refuses it for too many edits and passes it with Random. A drive that reaches
-     * the gender sure threshold makes a stored Male or Female sure, and a sure pick uses a slot
-     * (D576); with no slot free, the server keeps the stored pick not sure ({@link
-     * EditRules#withSureFromDrive}). Its next send must free a slot or pick Random.
+     * Returns true when the slot of the candidate's sure gender pick is the only thing over the
+     * edit slots: the server's check refuses it for too many edits, and passes it with the pick's
+     * slot counted as the stored genome holds it ({@link EditRules#checkWithStoredSure}). A drive
+     * that reaches the gender sure threshold makes a Male or Female sure only with a slot free for
+     * it (D576, {@link EditRules#storedSure}); the pick and its layer picks stay. Its next send
+     * must free a slot or pick Random.
      *
      * @param serverGenome the Sequencer's genome as the client has it
      */
@@ -587,8 +587,8 @@ final class EditModel {
         if (verdictAgainst(serverGenome) != EditVerdict.TOO_MANY_EDITS) {
             return false;
         }
-        DinoData random = this.candidate.withGenderChoice(GenderChoice.RANDOM, false);
-        return EditRules.check(random, context()) == EditVerdict.OK;
+        GenderChoice stored = serverGenome.genderChoice();
+        return EditRules.checkWithStoredSure(this.candidate, context(), stored) == EditVerdict.OK;
     }
 
     /** The context of the server's check: the same snapshot that the open bars read. */
@@ -698,8 +698,9 @@ final class EditModel {
     }
 
     /**
-     * Returns true when the candidate's gender pick is sure, as the server sets it from the drive
-     * ({@link EditRules#isGenderSure}): Male or Female at the gender sure threshold or above.
+     * Returns true when the candidate's gender pick is sure, as the server stores it ({@link
+     * EditRules#storedSure}): Male or Female at the gender sure threshold or above, with an edit
+     * slot for the sure pick.
      */
     boolean isGenderSure() {
         return this.genderSure;

@@ -21,8 +21,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
@@ -76,6 +79,18 @@ class EditModelTest {
                     true,
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
+
+    /** The one-set stand-in with male Stripes too, for a mixed look's layer picks (D811). */
+    private static final BaseSpecies STRIPED =
+            new BaseSpecies(
+                    true,
+                    false,
+                    false,
+                    List.of(VariantLayer.OWN_SET),
+                    List.of(
+                            new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null),
+                            new BaseSpecies.ColourLayer(
+                                    VariantLayer.ownSet("stripes"), Gender.MALE)));
 
     private static Genes.Gene immunity;
     private static Genes.Gene speed;
@@ -412,6 +427,53 @@ class EditModelTest {
         assertFalse(model(baseOnly(), colouredDrive(69)).isGeneOpen(colour));
         assertTrue(model(baseOnly(), colouredDrive(70)).isGeneOpen(colour));
         assertFalse(model(baseOnly(), drive(100)).isGeneOpen(colour), "open with no fish colour");
+    }
+
+    /**
+     * The Edit tab shows the sure flag that the genome is stored with ({@link
+     * EditRules#storedSure}): a Male beside two edits at 80 % on a drive with two slots is not
+     * sure, so the tab shows two slots used and the risk of synthesis; with a slot free the Male is
+     * sure (F8).
+     */
+    @Test
+    void theEditTabShowsTheSureFlagAndRiskThatTheGenomeIsStoredWith() {
+        DriveData drive = colouredDrive(80);
+        DinoData oneEdit = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+        oneEdit.setGeneValue(immunity, 5);
+        DinoData twoEdits =
+                oneEdit.withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)));
+
+        EditModel full = model(twoEdits, drive);
+
+        assertFalse(full.isGenderSure());
+        assertEquals(2, full.editsUsed());
+        DinoData synthesized = EditRules.withSureFromDrive(twoEdits, drive, GATES);
+        assertFalse(synthesized.genderSure());
+        assertEquals(GenomeRisk.evaluate(synthesized, RiskCoefficients.DEFAULTS), full.risk());
+        assertTrue(model(oneEdit, drive).isGenderSure());
+        assertEquals(2, model(oneEdit, drive).editsUsed());
+    }
+
+    /**
+     * A mixed look's layer picks need a Male or Female (D811). When only the slot of the sure Male
+     * takes the genome over the edit slots, the over-slot test keeps the Male, so its layer picks
+     * stay legal and the genome stays in view (F8).
+     */
+    @Test
+    void aSurePickOverTheSlotsKeepsTheGenderOfItsLayerPicks() {
+        LayerPicks stripes = new LayerPicks(Map.of(), List.of(VariantLayer.ownSet("stripes")));
+        Phenotype mixed = new Phenotype(Optional.empty(), Optional.empty(), Optional.of(stripes));
+        LookChoices look = new LookChoices(mixed, Optional.empty(), Optional.empty(), List.of());
+        DinoData genome =
+                baseOnly()
+                        .withGenderChoice(GenderChoice.MALE, false)
+                        .withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)))
+                        .withLookChoices(look);
+        genome.setGeneValue(immunity, 5);
+        EditModel model = model(genome, colouredDrive(100).withHatch(base), STRIPED);
+
+        assertEquals(EditVerdict.TOO_MANY_EDITS, model.verdict());
+        assertTrue(model.isOverSlotsOnlyBySurePick(genome));
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -257,6 +259,29 @@ final class ColourRules {
     }
 
     /**
+     * Returns the reason to show for the server's refusal of a packet of this menu, or null. A
+     * refused edit always shows its reason, as the release that the server refused went back to the
+     * stored genome (F3); a waiting Apply ends with it ({@link ColourTry#refused}). A refused save
+     * shows its reason only when a save waited, one at a time.
+     *
+     * @param refusal the server's refusal
+     * @param presetRefused ends the wait of a save; true when a save waited
+     * @param colourTry the page's try
+     * @param server the Sequencer's genome as the client has it, or null when the block is gone
+     */
+    static @Nullable Component serverRefusal(
+            EditRefusalPayload refusal,
+            BooleanSupplier presetRefused,
+            ColourTry colourTry,
+            @Nullable DinoData server) {
+        if (refusal.request() == EditRefusalPayload.Request.PRESET) {
+            return presetRefused.getAsBoolean() ? refusal(refusal.verdict()) : null;
+        }
+        colourTry.refused(server);
+        return refusal(refusal.verdict());
+    }
+
+    /**
      * Returns the text key of a refusal: {@code refused.colour_locked} for {@link
      * EditVerdict#COLOUR_LOCKED}.
      *
@@ -279,10 +304,11 @@ final class ColourRules {
 
     /**
      * Apply, one at a time: sends the candidate with the try in the checked edit packet while
-     * nothing waits ({@link #isBusy}) and the screen's check passes it. Only a packet that went out
-     * starts the wait ({@link ColourTry#sent}), so Apply is off until the server answers. The try
-     * stays until the server's genome holds its colours; a refusal of the server keeps it too
-     * ({@link ColourTry#refused}).
+     * nothing waits ({@link #isBusy}) and the check passes it as a release runs it, with the stored
+     * gender choice ({@link EditCandidate#verdictOf}). Only a packet that went out starts the wait
+     * ({@link ColourTry#sent}), so Apply is off until the server answers. The try stays until the
+     * server's genome holds its colours; a refusal of the server keeps it too ({@link
+     * ColourTry#refused}).
      *
      * @param candidate the page's candidate
      * @param colourTry the page's try; the control that holds the candidate for the send
@@ -296,7 +322,8 @@ final class ColourRules {
         if (isBusy(colourTry, presetSave)) {
             return WAITING;
         }
-        Component refusal = refusal(tried.verdict());
+        // The check as a release runs it, with the stored gender choice: an unchanged Male stays.
+        Component refusal = refusal(candidate.verdictOf(tried));
         if (refusal != null) {
             return refusal;
         }

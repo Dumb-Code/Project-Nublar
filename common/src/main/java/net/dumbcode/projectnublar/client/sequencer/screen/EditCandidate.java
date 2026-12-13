@@ -49,6 +49,15 @@ final class EditCandidate {
     private @Nullable DinoData awaited;
 
     /**
+     * The editing values of a change of the sources while a control held the candidate: the start
+     * is checked again when the hold ends ({@link #goBack}); null for none.
+     */
+    private @Nullable EditGates restartGates;
+
+    /** True while the start is over the edit slots only by its sure gender pick. */
+    private boolean overSlots;
+
+    /**
      * Makes the candidate of a page, an empty genome until the first {@link #follow}.
      *
      * @param modelOf builds the model of a candidate from what the page knows now
@@ -104,6 +113,7 @@ final class EditCandidate {
      * shows the slot reason, so the player knows to free a slot or pick Random.
      */
     private void startFrom(DinoData server, EditGates gates) {
+        this.restartGates = null;
         EditModel start = this.modelOf.apply(EditModel.toNewForm(server, gates));
         EntityType<?> base = start.candidate().getBaseDino();
         boolean overBySurePick = start.isOverSlotsOnlyBySurePick(server);
@@ -116,7 +126,17 @@ final class EditCandidate {
         this.unchanged = start.candidate();
         this.candidate = this.unchanged;
         this.model = start;
-        if (overBySurePick) {
+        this.overSlots = overBySurePick;
+        pageShown();
+    }
+
+    /**
+     * Gives the slot reason of a start that only its sure gender pick takes over the edit slots
+     * ({@link #startFrom}): at the start, and again when the page shows, as a reason given while
+     * another tab showed has gone.
+     */
+    void pageShown() {
+        if (this.overSlots) {
             this.refused.accept(EditVerdict.TOO_MANY_EDITS);
         }
     }
@@ -139,8 +159,8 @@ final class EditCandidate {
      * Ends the hold of a control. When the control is the one that holds the candidate, sends a
      * candidate that the server's check passes and that differs from the genome the server will
      * hold: the candidate last sent while its answer is awaited, else the Sequencer's genome. Any
-     * other candidate goes back to that genome; when the check refused it, its reason goes to the
-     * page, so the player sees why. The release of another control does nothing.
+     * other candidate goes back to that genome ({@link #goBack}); when the check refused it, its
+     * reason goes to the page, so the player sees why. The release of another control does nothing.
      *
      * @param control the control that the player let go of
      * @return true when the release sent the candidate
@@ -150,7 +170,7 @@ final class EditCandidate {
             return false;
         }
         this.heldControl = null;
-        DinoData expected = this.awaited != null ? this.awaited : this.unchanged;
+        DinoData expected = expected();
         EditModel shown = model();
         if (shown.isSendable(expected)) {
             DinoData sent = shown.candidate();
@@ -158,10 +178,10 @@ final class EditCandidate {
             this.send.accept(sent);
             return true;
         }
-        if (!this.candidate.equals(expected)) {
-            EditVerdict verdict = shown.verdictAgainst(expected);
-            this.candidate = expected;
-            buildModel();
+        boolean changed = !this.candidate.equals(expected);
+        EditVerdict verdict = changed ? shown.verdictAgainst(expected) : EditVerdict.OK;
+        goBack(expected);
+        if (changed) {
             this.refused.accept(verdict);
         }
         return false;
@@ -169,9 +189,9 @@ final class EditCandidate {
 
     /**
      * Ends the hold of a control and never sends: the candidate goes back to the genome the server
-     * will hold, as for a refused release, but with no reason. For a candidate that is only looked
-     * at, such as a base below the clone threshold in the preview (decision 23). The discard of
-     * another control does nothing.
+     * will hold ({@link #goBack}), as for a refused release, but with no reason. For a candidate
+     * that is only looked at, such as a base below the clone threshold in the preview (decision
+     * 23). The discard of another control does nothing.
      *
      * @param control the control whose candidate is dropped
      */
@@ -180,11 +200,39 @@ final class EditCandidate {
             return;
         }
         this.heldControl = null;
-        DinoData expected = this.awaited != null ? this.awaited : this.unchanged;
-        if (!this.candidate.equals(expected)) {
+        goBack(expected());
+    }
+
+    /** The genome that the server will hold: the last send while it waits, else the start. */
+    private DinoData expected() {
+        return this.awaited != null ? this.awaited : this.unchanged;
+    }
+
+    /**
+     * Puts the candidate back to the genome that the server will hold at the end of a hold. When
+     * the drive or the gene table changed during the hold and no send waits, the start is checked
+     * again ({@link #startFrom}), so a refused release never brings back a genome that the new
+     * drive refuses.
+     */
+    private void goBack(DinoData expected) {
+        EditGates restart = this.restartGates;
+        DinoData server = this.followed;
+        if (restart != null && server != null && this.awaited == null) {
+            startFrom(server, restart);
+        } else if (!this.candidate.equals(expected)) {
             this.candidate = expected;
             buildModel();
         }
+    }
+
+    /**
+     * Returns the server's check of a model of the page as a release runs it: against the genome
+     * that the server will hold, with its stored gender choice ({@link EditModel#verdictAgainst}).
+     *
+     * @param shown a model of the page, such as the candidate with the colour try
+     */
+    EditVerdict verdictOf(EditModel shown) {
+        return shown.verdictAgainst(expected());
     }
 
     /**
@@ -192,7 +240,7 @@ final class EditCandidate {
      * control holds the candidate and no send waits, the candidate starts again from the
      * Sequencer's genome ({@link #startFrom}), so a drive swapped for one that allows less never
      * holds the page in a genome that no edit can leave, and a drive swapped back gives the genome
-     * back.
+     * back. While a control holds it, the start is checked again when the hold ends.
      *
      * @param gates the editing values
      */
@@ -200,9 +248,12 @@ final class EditCandidate {
         DinoData server = this.followed;
         if (server != null && this.heldControl == null && this.awaited == null) {
             startFrom(server, gates);
-        } else {
-            buildModel();
+            return;
         }
+        if (this.heldControl != null) {
+            this.restartGates = gates;
+        }
+        buildModel();
     }
 
     private void buildModel() {

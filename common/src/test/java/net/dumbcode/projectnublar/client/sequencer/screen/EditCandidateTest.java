@@ -325,6 +325,46 @@ class EditCandidateTest {
     }
 
     /**
+     * The slot reason of a genome that only its sure pick takes over the slots shows again when the
+     * page shows, as one given while another tab showed has gone; a genome in the slots gives none
+     * (F8).
+     */
+    @Test
+    void theSlotReasonShowsAgainWhenThePageShows() {
+        this.drive = drive(80);
+        EditCandidate over = following(twoEdits().withGenderChoice(GenderChoice.MALE, false));
+        over.pageShown();
+        assertEquals(
+                List.of(EditVerdict.TOO_MANY_EDITS, EditVerdict.TOO_MANY_EDITS), this.refusals);
+
+        this.refusals.clear();
+        EditCandidate inSlots = following(twoEdits());
+        inSlots.pageShown();
+        assertTrue(this.refusals.isEmpty(), "a genome in its slots gave the slot reason");
+    }
+
+    /**
+     * A drive swapped during a held edit for one that allows less: the release is refused, and the
+     * page does not go back to the stored genome, which the new drive refuses too (two donors, one
+     * donor slot). The start is checked again: a clean genome of the base (F2).
+     */
+    @Test
+    void aDriveSwapDuringAHoldChecksTheStartAgainWhenTheHoldEnds() {
+        DinoData server =
+                withShare(withShare(baseOnly(), EntityTypes.TURTLE, 10), EntityTypes.WOLF, 10);
+        EditCandidate candidate = following(server);
+        candidate.change(this.turtleSlider, withShare(server, EntityTypes.TURTLE, 15));
+        this.drive = drive(60);
+        candidate.rebuild(GATES);
+
+        candidate.release(this.turtleSlider);
+
+        assertTrue(this.sent.isEmpty(), "a candidate that the new drive refuses was sent");
+        assertEquals(baseOnly(), candidate.model().candidate());
+        assertEquals(List.of(EditVerdict.TOO_MANY_DONORS), this.refusals);
+    }
+
+    /**
      * A genome that is over the edit slots with Random too, a coloured layer beside two edits and
      * the sure Male, starts from a clean genome with no reason (F2, F8).
      */
