@@ -79,6 +79,8 @@ public class GeneInit {
             register("gestation_time", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> STRESS_TOLERANCE =
             register("stress_tolerance", GeneGroup.BEHAVIOUR);
+    /** How fast the animal turns (D757); its turn-rate effect lands with F2.0 and F2.1. */
+    public static final DeferredSupplier<Genes.Gene> AGILITY = register("agility", GeneGroup.CORE);
 
     /** Registers a number gene. */
     private static DeferredSupplier<Genes.Gene> register(String name, GeneGroup group) {

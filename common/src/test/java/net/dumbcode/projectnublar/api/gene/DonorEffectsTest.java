@@ -21,6 +21,8 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.config.InMemoryConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -130,6 +132,30 @@ class DonorEffectsTest {
         genome.setGeneValue(IMMUNITY, 18);
 
         assertEquals(68, genome.getGeneValue(IMMUNITY), TOLERANCE);
+    }
+
+    /**
+     * A genome saved before the agility gene (D757) has no agility key, and its donors give none:
+     * it reads 0 for agility, with no change to the save.
+     */
+    @Test
+    void anOldGenomeReadsZeroAgility() {
+        Genes.Gene agility = Genes.byName("agility");
+        assertNotNull(agility);
+        GeneTable.publishLoaded(
+                Map.of(EntityTypes.PIG, new GeneData(Map.of(SPEED, 10.0), Map.of())));
+        DinoData old = new DinoData();
+        old.setBaseDino(EntityTypes.COW);
+        old.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), 50);
+        old.setGeneValue(SPEED, 20);
+        CompoundTag saved =
+                (CompoundTag) DinoData.CODEC.encodeStart(NbtOps.INSTANCE, old).getOrThrow();
+        assertEquals(Set.of("speed"), saved.getCompoundOrEmpty("genes").keySet());
+
+        DinoData loaded = DinoData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+
+        assertEquals(0, loaded.getGeneValue(agility), TOLERANCE);
+        assertEquals(30, loaded.getGeneValue(SPEED), TOLERANCE, "the old values stay");
     }
 
     /** The item tooltip shows the same value as the animal: donor value plus edit. */

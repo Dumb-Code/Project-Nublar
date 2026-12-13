@@ -84,7 +84,8 @@ class GenomeEffectsTest {
                     entry("immunity", "the immunity attribute and the Poison time"),
                     entry("underwater_capacity", "the oxygen bonus"),
                     entry("heat_resistance", "the fire and lava damage"),
-                    entry("jump", "the jump strength"));
+                    entry("jump", "the jump strength"),
+                    entry("agility", "value only: F2.0, F2.1 (the turn rate)"));
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 

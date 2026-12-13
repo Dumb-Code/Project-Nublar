@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.gene;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.TradeOffPairs;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
@@ -62,7 +64,8 @@ class GeneRegistryTest {
                     number("energy", GeneGroup.NEEDS),
                     number("egg_clutch", GeneGroup.BREEDING_SURVIVAL),
                     number("gestation_time", GeneGroup.BREEDING_SURVIVAL),
-                    number("stress_tolerance", GeneGroup.BEHAVIOUR));
+                    number("stress_tolerance", GeneGroup.BEHAVIOUR),
+                    number("agility", GeneGroup.CORE));
 
     @BeforeAll
     static void bootstrap() {
@@ -102,6 +105,31 @@ class GeneRegistryTest {
         assertEquals(expected, ids);
         for (String gene : NEW_GENES) {
             assertTrue(ids.contains(Constants.modLoc(gene)), gene);
+        }
+    }
+
+    /** Agility (D757) is the last gene, so the raw ids of the others stay; a core number gene. */
+    @Test
+    void agilityIsRegisteredInCoreStats() {
+        List<Identifier> ids = registeredIds();
+        assertEquals(Constants.modLoc("agility"), ids.getLast());
+
+        Genes.Gene agility = Genes.byName("agility");
+        assertNotNull(agility);
+        assertEquals(GeneGroup.CORE, agility.group());
+        assertEquals(GeneKind.NUMBER, agility.kind());
+        assertFalse(agility.attackOrDefense());
+    }
+
+    /** Agility has no D45 trade-off: no gain costs it, and its gain costs nothing (D757). */
+    @Test
+    void agilityHasNoTradeOffPair() {
+        Genes.Gene agility = Genes.byName("agility");
+        assertNotNull(agility);
+
+        for (TradeOffPairs.TradeOff tradeOff : TradeOffPairs.ALL) {
+            assertNotEquals(agility, tradeOff.gain(), tradeOff.toString());
+            assertNotEquals(agility, tradeOff.cost(), tradeOff.toString());
         }
     }
 

@@ -372,6 +372,7 @@ public class ModLangProvider extends LanguageProvider {
         add(gene + "egg_clutch", "Egg clutch");
         add(gene + "gestation_time", "Gestation time");
         add(gene + "stress_tolerance", "Stress tolerance");
+        add(gene + "agility", "Agility");
         add(GeneGroup.CORE.translationKey(), "Core stats");
         add(GeneGroup.NEEDS.translationKey(), "Needs");
         add(GeneGroup.BEHAVIOUR.translationKey(), "Behavior");

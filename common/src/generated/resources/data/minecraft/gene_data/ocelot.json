@@ -6,6 +6,7 @@
     ]
   },
   "genes": {
+    "projectnublar:agility": 30.0,
     "projectnublar:size": -60.0,
     "projectnublar:speed": 50.0,
     "projectnublar:tamability": -35.0

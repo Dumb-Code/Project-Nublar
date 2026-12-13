@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
  * ({@code docs/ai-behaviour-genetics-reconciliation.md}): +75 is "plus 75 %", and a donor with no
  * value for a gene gives nothing. "Group size" sets both {@code herd_size} and {@code pack_size}.
  * Scent and vision values have no gene in Beta and are left out. The values are tuned in playtest.
+ * The agility values are not in the catalogue: they are the lead's donor values of D757.
  *
  * <p>Note: the provider intentionally writes into the {@code minecraft} namespace (frozen
  * contract - {@code GeneDataReloadListener} resolves file names as entity ids).
@@ -68,7 +69,8 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.INTELLIGENCE.get(), 50d,
                 GeneInit.TAMABILITY.get(), 45d,
                 GeneInit.SIZE.get(), -60d,
-                GeneInit.STRESS_TOLERANCE.get(), 30d
+                GeneInit.STRESS_TOLERANCE.get(), 30d,
+                GeneInit.AGILITY.get(), 20d
         ), Map.of("base", List.of())));
 
         geneData.put(loc(EntityTypes.CAVE_SPIDER), new GeneData(Map.of(
@@ -149,7 +151,8 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
         geneData.put(loc(EntityTypes.OCELOT), new GeneData(Map.of(
                 GeneInit.SPEED.get(), 50d,
                 GeneInit.TAMABILITY.get(), -35d,
-                GeneInit.SIZE.get(), -60d
+                GeneInit.SIZE.get(), -60d,
+                GeneInit.AGILITY.get(), 30d
         ), Map.of("base", List.of(0xFDD976, 0x8C5329))));
         geneData.put(loc(EntityTypes.PANDA), new GeneData(Map.of(
                 GeneInit.SPEED.get(), 10d,
@@ -185,7 +188,8 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 new GeneData(fish(), Map.of("base", List.of(0xC2B091, 0xE3970B))));
         geneData.put(loc(EntityTypes.RABBIT), new GeneData(Map.of(
                 GeneInit.SPEED.get(), 50d,
-                GeneInit.SIZE.get(), -75d
+                GeneInit.SIZE.get(), -75d,
+                GeneInit.AGILITY.get(), 20d
         ), Map.of(
                 "brown", List.of(0x826F58),
                 "white", List.of(0xB2B2B2),
@@ -234,7 +238,8 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.HEALTH.get(), 75d,
                 GeneInit.IMMUNITY.get(), 125d,
                 GeneInit.SPEED.get(), -50d,
-                GeneInit.DEFENSE.get(), 50d
+                GeneInit.DEFENSE.get(), 50d,
+                GeneInit.AGILITY.get(), -30d
         ), Map.of("base", List.of(0xBFB37F, 0x28340A))));
         geneData.put(loc(EntityTypes.WOLF), new GeneData(Map.of(
                 GeneInit.INTELLIGENCE.get(), 75d,

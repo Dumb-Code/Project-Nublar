@@ -93,6 +93,7 @@
   "entity.projectnublar.velociraptor": "Velociraptor",
   "entity.projectnublar.velociraptor.full_name": "Velociraptor Mongoliensis",
   "gene.projectnublar.aggression": "Aggression",
+  "gene.projectnublar.agility": "Agility",
   "gene.projectnublar.color": "Color",
   "gene.projectnublar.defense": "Defense",
   "gene.projectnublar.eat_rate": "Eat rate",

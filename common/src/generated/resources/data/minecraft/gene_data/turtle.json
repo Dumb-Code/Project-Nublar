@@ -6,6 +6,7 @@
     ]
   },
   "genes": {
+    "projectnublar:agility": -30.0,
     "projectnublar:defense": 50.0,
     "projectnublar:health": 75.0,
     "projectnublar:immunity": 125.0,

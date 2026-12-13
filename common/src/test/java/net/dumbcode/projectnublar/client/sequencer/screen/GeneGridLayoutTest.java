@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -39,5 +40,20 @@ class GeneGridLayoutTest {
         }
         assertEquals(new HashSet<>(GeneInit.getList()), genes);
         assertEquals(new HashSet<>(List.of(LookChoice.values())), looks);
+    }
+
+    /** Core stats hold seven genes from their first bar; agility (D757) takes the seventh. */
+    @Test
+    void theCoreBandHoldsSevenGenesWithAgilityLast() {
+        TestBootstrap.ensure();
+        List<String> core = new ArrayList<>();
+        for (var bar : GeneGridLayout.BARS) {
+            if (bar.gene() != null && bar.group() == GeneGroup.CORE) {
+                assertEquals(core.size(), bar.index(), "the core genes start at the first bar");
+                core.add(bar.gene().name());
+            }
+        }
+        assertEquals(7, core.size(), "six core genes and agility: " + core);
+        assertEquals("agility", core.getLast());
     }
 }

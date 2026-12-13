@@ -169,8 +169,8 @@ class IsolatedViewTest {
     }
 
     /**
-     * Every number gene of the registry counts once an animal gives it, the five new ones too; the
-     * colour gene and gender do not count.
+     * Every number gene of the registry counts once an animal gives it, the five new ones and
+     * agility too; the colour gene and gender do not count.
      */
     @Test
     void theChipCountsTheNumberGenesOfTheRegistry() {
@@ -182,8 +182,8 @@ class IsolatedViewTest {
 
         GeneProgress.Count count = GeneProgress.count(GeneProgress.of(drive, drive, genes));
 
-        assertEquals(26, genes.size(), "21 genes and the five new ones");
-        assertEquals(new GeneProgress.Count(24, 24), count, "not colour and not gender");
+        assertEquals(27, genes.size(), "21 genes, the five of Task 2 and agility");
+        assertEquals(new GeneProgress.Count(25, 25), count, "not colour and not gender");
     }
 
     @Test

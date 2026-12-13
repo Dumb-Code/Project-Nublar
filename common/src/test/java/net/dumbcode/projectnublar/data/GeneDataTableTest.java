@@ -155,7 +155,12 @@ class GeneDataTableTest {
                     new Row("camel", "health", 25),
                     new Row("nautilus", "underwater_capacity", 35),
                     new Row("nautilus", "health_regen", 25),
-                    new Row("nautilus", "speed", -5));
+                    new Row("nautilus", "speed", -5),
+                    // Agility is not in the catalogue: the lead's donor values of D757.
+                    new Row("ocelot", "agility", 30),
+                    new Row("cat", "agility", 20),
+                    new Row("rabbit", "agility", 20),
+                    new Row("turtle", "agility", -30));
 
     /** Donors that ship with no gene value: the villager's genes are rolled at hatch (D578). */
     private static final List<String> NO_VALUE = List.of("villager");

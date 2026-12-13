@@ -108,7 +108,7 @@ import org.lwjgl.glfw.GLFW;
  * longer text on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
- * {@code f14_t18_locked} shows a drive with "2 of 24 isolated" and the card of a locked gene with
+ * {@code f14_t18_locked} shows a drive with "2 of 25 isolated" and the card of a locked gene with
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
@@ -160,14 +160,14 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /** The slack of the preview's read scale and turn. */
     private static final float SCALE_SLACK = 1.0E-3F;
     private static final double DEGREE_SLACK = 1.0;
-    /** The places of some genes in the list, which is sorted by name. */
-    private static final int COLOUR_ROW = 1;
-    private static final int GENDER_ROW = 7;
-    private static final int IMMUNITY_ROW = 13;
-    private static final int NOCTURNAL_ROW = 16;
-    private static final int SIZE_ROW = 18;
-    /** The most wheel steps that the gene list can scroll: 26 rows, of which 6 show. */
-    private static final int GENE_SCROLL_STEPS = 20;
+    /** The places of some genes in the list, which is sorted by name: Agility is the second. */
+    private static final int COLOUR_ROW = 2;
+    private static final int GENDER_ROW = 8;
+    private static final int IMMUNITY_ROW = 14;
+    private static final int NOCTURNAL_ROW = 17;
+    private static final int SIZE_ROW = 19;
+    /** The most wheel steps that the gene list can scroll: 27 rows, of which 6 show. */
+    private static final int GENE_SCROLL_STEPS = 21;
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
@@ -1376,9 +1376,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         texts.add(Component.translatable(CHIP_KEY + "done").withStyle(ChatFormatting.BOLD));
         texts.add(Component.translatable(CHIP_KEY + "sequencing", 100));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 3, 24)
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 3, 25)
                 .withStyle(ChatFormatting.BOLD));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 24, 24));
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 25, 25));
         for (MachineIssue issue : List.of(
                 MachineIssue.NO_POWER, MachineIssue.NO_INPUT, MachineIssue.OUTPUT_FULL)) {
             texts.add(Component.translatable(issue.translationKey()));
@@ -1529,7 +1529,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
-                        && showsText(client, screen, "2 of 24 isolated"));
+                        && showsText(client, screen, "2 of 25 isolated"));
         // The card shows two and a half rows of Immunity's four animals; the turtle is the last.
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
@@ -1578,7 +1578,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 RUN_TICKS);
         context.waitTicks(2);
         fixture.capture("f14_t18_message");
-        context.runOnClient(client -> require(showsText(client, "3 of 24 isolated")
+        context.runOnClient(client -> require(showsText(client, "3 of 25 isolated")
                         && showsText(client, "Edit it in the Edit tab \u2192")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
                 "The end of the run does not show the isolated gene with a flat bar"));
@@ -1602,7 +1602,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint link = atPanel(fixture, 250, 114);
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
-        context.runOnClient(client -> require(!showsText(client, "3 of 24 isolated")
+        context.runOnClient(client -> require(!showsText(client, "3 of 25 isolated")
                         && trapezoidIsUnder(client, "Advanced"),
                 "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
