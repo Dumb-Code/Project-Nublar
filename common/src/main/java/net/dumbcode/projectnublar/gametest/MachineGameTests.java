@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGam
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -87,6 +88,8 @@ import java.util.function.Supplier;
  * two legacy machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
  * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
+ * <li>Four Egg Printer tests cover chip swaps and repeated clicks with chips and leveling
+ * sensors. Two Incubator tests cover shift-click transfers into and out of the machine.</li>
  * </ul>
  * {@code machinechainsmoke} logs its readings with the prefix {@code [machinetest]};
  * {@code generatoronpartfillseachmachine} puts its readings in its failure message.
@@ -605,10 +608,12 @@ public final class MachineGameTests {
         helper.succeed();
     }
 
-    /** Checks that shift-click returns both plant matter and a bed egg to the inventory. */
+    /** Checks that shift-click returns both stacks and hides the empty egg slot. */
     public static void shiftClickTakesAStackOutOfTheIncubator(GameTestHelper helper) {
         var incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
                 IncubatorBlockEntity.class);
+        int eggMenuSlot = EGG_SLOT + 1; // The plant-matter slot precedes the eggs in the menu.
+        incubator.updateSlot(eggMenuSlot, IncubatorMenu.BED_OFFSET, IncubatorMenu.BED_OFFSET);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var inventory = player.getInventory();
         var menu = incubator.createMenu(0, inventory, player);
@@ -620,13 +625,17 @@ public final class MachineGameTests {
 
         menu.clicked(menu.findSlot(incubator, plant).orElseThrow(), 0,
                 ContainerInput.QUICK_MOVE, player);
-        menu.clicked(menu.findSlot(incubator, EGG_SLOT).orElseThrow(), 0,
-                ContainerInput.QUICK_MOVE, player);
+        menu.clicked(eggMenuSlot, 0, ContainerInput.QUICK_MOVE, player);
 
         helper.assertTrue(incubator.isEmpty(), "the Incubator still holds a stack");
         helper.assertValueEqual(inventory.countItem(Items.OAK_LEAVES), MATTER_STACK,
                 "plant matter in the inventory");
         helper.assertValueEqual(inventory.countItem(egg), 1, "eggs in the inventory");
+        var hidden = IncubatorBlockEntity.Slot.EMPTY;
+        helper.assertValueEqual(incubator.getX(EGG_SLOT), hidden.x(), "stored egg slot x");
+        helper.assertValueEqual(incubator.getY(EGG_SLOT), hidden.y(), "stored egg slot y");
+        helper.assertValueEqual(menu.getSlot(eggMenuSlot).x, hidden.x(), "menu egg slot x");
+        helper.assertValueEqual(menu.getSlot(eggMenuSlot).y, hidden.y(), "menu egg slot y");
         helper.succeed();
     }
 

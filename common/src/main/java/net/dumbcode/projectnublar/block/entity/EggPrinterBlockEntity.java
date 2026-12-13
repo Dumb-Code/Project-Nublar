@@ -356,7 +356,6 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
     /** Installs one sensor from the stack without changing the caller's stack. */
     public void setSensor(ItemStack sensorStack) {
         this.sensor = sensorStack.copyWithCount(1);
-        updateBlock();
     }
 
     /** Returns a copy of the installed computer chip, or an empty stack. */
@@ -367,7 +366,6 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
     /** Installs one chip from the stack without changing the caller's stack. */
     public void setChip(ItemStack chipStack) {
         this.chip = chipStack.copyWithCount(1);
-        updateBlock();
     }
 
     @Override

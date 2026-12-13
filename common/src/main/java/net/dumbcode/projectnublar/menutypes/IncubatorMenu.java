@@ -35,6 +35,7 @@ public class IncubatorMenu extends AbstractContainerMenu {
     public static final int BED_WIDTH = 158;
     /** The egg bed's height in screen pixels. */
     public static final int BED_HEIGHT = 115;
+    private static final int PLANT_MATTER_SLOT = 0;
 
     private final BlockPos pos;
     private final ContainerData data;
@@ -118,12 +119,20 @@ public class IncubatorMenu extends AbstractContainerMenu {
         int inventoryStart = slots.size() - Inventory.INVENTORY_SIZE;
         boolean moved = pIndex < inventoryStart
                 ? moveItemStackTo(stack, inventoryStart, slots.size(), false)
-                : getSlot(0).mayPlace(stack) && moveItemStackTo(stack, 0, 1, false);
+                : moveItemStackTo(stack, PLANT_MATTER_SLOT, PLANT_MATTER_SLOT + 1, false);
         if (!moved) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {
             slot.setByPlayer(ItemStack.EMPTY);
+            if (slot instanceof IncubatorSlot) {
+                // The screen sends the menu positions back to the server when it closes.
+                slot.x = IncubatorBlockEntity.Slot.EMPTY.x();
+                slot.y = IncubatorBlockEntity.Slot.EMPTY.y();
+                if (container instanceof IncubatorBlockEntity incubator) {
+                    incubator.updateSlot(pIndex, slot.x, slot.y);
+                }
+            }
         } else {
             slot.setChanged();
         }
