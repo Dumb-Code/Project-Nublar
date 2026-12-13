@@ -249,14 +249,14 @@ public final class ProcessorAutomationGameTests {
         helper.succeed();
     }
 
-    /** The max-upgraded item installs both diamond upgrades before filling the larger tank. */
+    /** Checks that the max-upgraded item fills the Netherite Tank and installs a Diamond chip. */
     public static void theMaxUpgradedItemHasADiamondTankAChipAndFullWater(GameTestHelper helper) {
         var machine = ProcessorFixtures.placeMaxUpgraded(helper, MASTER);
         helper.assertValueEqual(
-                machine.tier(ProcessorMachine.TANK_UPGRADE), 3, "diamond tank tier");
+                machine.tier(ProcessorMachine.TANK_UPGRADE), 4, "netherite tank tier");
         helper.assertValueEqual(
                 machine.tier(ProcessorMachine.CHIP_UPGRADE), 3, "diamond chip tier");
-        helper.assertValueEqual(machine.waterMb(), 8000, "full upgraded tank");
+        helper.assertValueEqual(machine.waterMb(), 12_000, "full upgraded tank");
         helper.succeed();
     }
 

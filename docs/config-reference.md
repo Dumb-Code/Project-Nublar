@@ -74,6 +74,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `processor.tank_buckets.iron` | `3` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.gold` | `4` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.diamond` | `8` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
+| `processor.tank_buckets.netherite` | `12` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.4c |
 | `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
 | `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
 | `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |

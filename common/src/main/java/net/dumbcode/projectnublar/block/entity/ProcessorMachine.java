@@ -75,7 +75,7 @@ public final class ProcessorMachine {
                     .upgrade(CHIP_SLOT)
                     .bestUpgrades(
                             List.of(
-                                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get(),
+                                    () -> ItemInit.NETHERITE_TANK_UPGRADE.get(),
                                     () -> ItemInit.DIAMOND_COMPUTER_CHIP.get()))
                     .onCreativePlace(ProcessorMachine::onCreativePlace)
                     .rig(ProcessorMachine::rig)
@@ -129,7 +129,7 @@ public final class ProcessorMachine {
                         stack ->
                                 stack.getItem() instanceof TankItem tank
                                         && tank.tier() >= 1
-                                        && tank.tier() <= 3));
+                                        && tank.tier() <= 4));
         builder.slot(slot(14, 136, 108, SlotRole.ENVIRONMENT, CHIP_SLOT::accepts));
         return builder.build();
     }

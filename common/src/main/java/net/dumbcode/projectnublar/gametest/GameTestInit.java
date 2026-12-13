@@ -175,8 +175,8 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::eachChipTierSetsTheRunTime);
         TEST_FUNCTIONS.register("eachtanktiersetsthecapacity",
                 () -> ProcessorGameTests::eachTankTierSetsTheCapacity);
-        TEST_FUNCTIONS.register("thetankslotrefusesanetheritetank",
-                () -> ProcessorGameTests::theTankSlotRefusesANetheriteTank);
+        TEST_FUNCTIONS.register("thetankslottakesanetheritetank",
+                () -> ProcessorGameTests::theTankSlotTakesANetheriteTank);
         TEST_FUNCTIONS.register("anupgradeinitsslotequalsarightclick",
                 () -> ProcessorGameTests::anUpgradeInItsSlotEqualsARightClick);
         TEST_FUNCTIONS.register("waternevergoesbelowzero",
@@ -758,6 +758,10 @@ public final class GameTestInit {
                 () -> FossilGameTests::anAmberVeinAtTheChanceZeroNeverMoves);
         TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",
                 () -> SyringeGameTests::aSilverfishDrawGivesSilverfishDna);
+        TEST_FUNCTIONS.register("arightclickinstallsanetheritetank",
+                () -> ProcessorGameTests::aRightClickInstallsANetheriteTank);
+        TEST_FUNCTIONS.register("themaxupgradedprocessorholdsanetheritetank",
+                () -> ProcessorGameTests::theMaxUpgradedProcessorHoldsANetheriteTank);
     }
 
     private GameTestInit() {

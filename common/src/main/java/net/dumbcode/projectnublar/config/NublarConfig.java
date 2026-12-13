@@ -493,7 +493,7 @@ public final class NublarConfig {
     /**
      * Returns the tank capacity in millibuckets, with tier zero for the base tank.
      *
-     * @throws IndexOutOfBoundsException if the tank tier is outside 0 to 3
+     * @throws IndexOutOfBoundsException if the tank tier is outside 0 to 4
      */
     public static int processorTankMb(int tankTier) {
         return server.tankBuckets.get(tankTier).read() * MB_PER_BUCKET;
@@ -917,7 +917,9 @@ public final class NublarConfig {
                     defineTankBuckets(builder, "base", 2),
                     defineTankBuckets(builder, "iron", 3),
                     defineTankBuckets(builder, "gold", 4),
-                    defineTankBuckets(builder, "diamond", 8));
+                    defineTankBuckets(builder, "diamond", 8),
+                    defineTankBuckets(builder.comment("Start value for playtesting (G4)."),
+                            "netherite", 12));
             filterBoosts = List.of(
                     defineFilterBoost(builder, "iron", 0.15),
                     defineFilterBoost(builder, "gold", 0.20),

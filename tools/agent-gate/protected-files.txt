@@ -242,6 +242,7 @@ common/src/generated/resources/data/projectnublar/test_instance/areloadedmachine
 common/src/generated/resources/data/projectnublar/test_instance/areloadwakesanidlemachineonce.json
 common/src/generated/resources/data/projectnublar/test_instance/aremovedconduitsplitsthenetworkatthenexttick.json
 common/src/generated/resources/data/projectnublar/test_instance/aremovedplayerclosestheflag.json
+common/src/generated/resources/data/projectnublar/test_instance/arightclickinstallsanetheritetank.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclickonanemptypouchmovesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclicktakesonestackout.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclickwithafossilputsnothingin.json
@@ -454,6 +455,7 @@ common/src/generated/resources/data/projectnublar/test_instance/thelargestnetwor
 common/src/generated/resources/data/projectnublar/test_instance/thelastpartclearsthehint.json
 common/src/generated/resources/data/projectnublar/test_instance/thelastrunofafilterbreaksit.json
 common/src/generated/resources/data/projectnublar/test_instance/themaxupgradeditemhasadiamondtankachipandfullwater.json
+common/src/generated/resources/data/projectnublar/test_instance/themaxupgradedprocessorholdsanetheritetank.json
 common/src/generated/resources/data/projectnublar/test_instance/themenusyncswaterandtime.json
 common/src/generated/resources/data/projectnublar/test_instance/themeterfallsonlywhileasampleruns.json
 common/src/generated/resources/data/projectnublar/test_instance/themonitorisrefusedbeforethecomputer.json
@@ -478,7 +480,7 @@ common/src/generated/resources/data/projectnublar/test_instance/theserverholdsac
 common/src/generated/resources/data/projectnublar/test_instance/theswitchsurvivessaveandload.json
 common/src/generated/resources/data/projectnublar/test_instance/thesyncnameseverygeneoftheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/thetankandtheprogresssurvivesaveandload.json
-common/src/generated/resources/data/projectnublar/test_instance/thetankslotrefusesanetheritetank.json
+common/src/generated/resources/data/projectnublar/test_instance/thetankslottakesanetheritetank.json
 common/src/generated/resources/data/projectnublar/test_instance/thetubekeepsthefossilsbiomegroupandsource.json
 common/src/generated/resources/data/projectnublar/test_instance/thetubeslottakesonlyaplaintesttube.json
 common/src/generated/resources/data/projectnublar/test_instance/theunfedcountsurvivessaveandload.json

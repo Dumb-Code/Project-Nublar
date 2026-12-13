@@ -270,6 +270,7 @@ class NublarConfigTest {
         assertProcessorInt("tank_buckets.iron", 3, 1, 32);
         assertProcessorInt("tank_buckets.gold", 4, 1, 32);
         assertProcessorInt("tank_buckets.diamond", 8, 1, 32);
+        assertProcessorInt("tank_buckets.netherite", 12, 1, 32);
         assertServerYield("processor.filter_boost.iron", 0.15, 10.0);
         assertServerYield("processor.filter_boost.gold", 0.20, 10.0);
         assertServerYield("processor.filter_boost.diamond", 0.25, 10.0);
@@ -294,9 +295,11 @@ class NublarConfigTest {
     void processorGettersUseDefaultsBeforeTheServerFileLoads() {
         NublarConfig.SERVER_SPEC.acceptConfig(null);
         int[] ticks = {4800, 3600, 2400, 1200};
-        int[] capacities = {2000, 3000, 4000, 8000};
         for (int tier = 0; tier < ticks.length; tier++) {
             assertEquals(ticks[tier], NublarConfig.processorRunTimeTicks(tier));
+        }
+        int[] capacities = {2000, 3000, 4000, 8000, 12_000};
+        for (int tier = 0; tier < capacities.length; tier++) {
             assertEquals(capacities[tier], NublarConfig.processorTankMb(tier));
         }
         double[] boosts = {0.15, 0.20, 0.25};
@@ -331,12 +334,25 @@ class NublarConfigTest {
     }
 
     @Test
+    void anOlderServerConfigGainsTheNetheriteTankDefault() {
+        var config = defaults(NublarConfig.SERVER_SPEC);
+        config.set("processor.tank_buckets.diamond", 32);
+        config.remove("processor.tank_buckets.netherite");
+
+        NublarConfig.SERVER_SPEC.correct(config);
+
+        assertEquals(12, config.getInt("processor.tank_buckets.netherite"));
+        assertEquals(32, config.getInt("processor.tank_buckets.diamond"));
+    }
+
+    @Test
     void processorGettersReadTheLoadedServerValues() {
         var config = defaults(NublarConfig.SERVER_SPEC);
         config.set("processor.rounding", "HALF");
         config.set("processor.base_run_time_ticks", 1200);
         config.set("processor.run_time_ticks.gold", 3600);
         config.set("processor.tank_buckets.iron", 32);
+        config.set("processor.tank_buckets.netherite", 1);
         config.set("processor.filter_boost.diamond", 0.20);
         config.set("processor.filter_durability.gold", 150);
         config.set("processor.water_per_run_mb", 0);
@@ -347,6 +363,7 @@ class NublarConfigTest {
             assertEquals(1200, NublarConfig.processorRunTimeTicks(0));
             assertEquals(3600, NublarConfig.processorRunTimeTicks(2));
             assertEquals(32_000, NublarConfig.processorTankMb(1));
+            assertEquals(1000, NublarConfig.processorTankMb(4));
             assertEquals(0.20, NublarConfig.processorFilterBoost(3), TOLERANCE);
             assertEquals(150, NublarConfig.processorFilterDurability(2));
             assertEquals(0, NublarConfig.processorWaterPerRunMb());
@@ -362,6 +379,8 @@ class NublarConfigTest {
         for (int tier : new int[]{-1, 4}) {
             assertThrows(IndexOutOfBoundsException.class,
                     () -> NublarConfig.processorRunTimeTicks(tier));
+        }
+        for (int tier : new int[]{-1, 5}) {
             assertThrows(IndexOutOfBoundsException.class,
                     () -> NublarConfig.processorTankMb(tier));
         }

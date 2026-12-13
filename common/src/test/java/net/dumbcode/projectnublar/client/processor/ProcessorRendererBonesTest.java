@@ -22,4 +22,9 @@ class ProcessorRendererBonesTest {
         assertEquals(Set.of("diamond_tanks"), ProcessorRenderer.hiddenTankBones(2));
         assertEquals(Set.of(), ProcessorRenderer.hiddenTankBones(3));
     }
+
+    @Test
+    void aNetheriteTankShowsTheDiamondTanks() {
+        assertEquals(Set.of(), ProcessorRenderer.hiddenTankBones(4));
+    }
 }

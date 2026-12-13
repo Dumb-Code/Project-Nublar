@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:thetankslotrefusesanetheritetank",
+  "function": "projectnublar:thetankslottakesanetheritetank",
   "max_ticks": 20,
   "structure": "projectnublar:herd_arena"
 }

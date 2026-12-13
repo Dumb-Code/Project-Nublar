@@ -368,7 +368,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("thedevfilterneverwears"), true),
             machineTest("eachchiptiersetstheruntime", 20),
             machineTest("eachtanktiersetsthecapacity", 20),
-            machineTest("thetankslotrefusesanetheritetank", 20),
+            machineTest("thetankslottakesanetheritetank", 20),
             machineTest("anupgradeinitsslotequalsarightclick", 20),
             new TestEntry("waternevergoesbelowzero", HerdGameTests.ARENA, 40,
                     environment("waternevergoesbelowzero"), true),
@@ -687,7 +687,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             caveTest("amovedamberveinnevertakesitsownplaces"),
             caveTest("anamberplacewithnobiomegroupisnevertaken"),
             caveTest("anamberveinatthechancezeronevermoves"),
-            machineTest("asilverfishdrawgivessilverfishdna", 40));
+            machineTest("asilverfishdrawgivessilverfishdna", 40),
+            machineTest("arightclickinstallsanetheritetank", 20),
+            machineTest("themaxupgradedprocessorholdsanetheritetank", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

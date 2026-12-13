@@ -448,15 +448,16 @@ public final class ProcessorGameTests {
         helper.succeed();
     }
 
-    /** Checks all four capacities and preserves excess water after a downgrade. */
+    /** Checks all five capacities and preserves excess water after a downgrade. */
     public static void eachTankTierSetsTheCapacity(GameTestHelper helper) {
         var machine = ProcessorFixtures.place(helper, MASTER);
-        int[] capacities = {2000, 3000, 4000, 8000};
+        int[] capacities = {2000, 3000, 4000, 8000, 12_000};
         var tanks =
                 List.of(
                         ItemInit.IRON_TANK_UPGRADE,
                         ItemInit.GOLD_TANK_UPGRADE,
-                        ItemInit.DIAMOND_TANK_UPGRADE);
+                        ItemInit.DIAMOND_TANK_UPGRADE,
+                        ItemInit.NETHERITE_TANK_UPGRADE);
         for (int tier = 0; tier < capacities.length; tier++) {
             if (tier > 0) {
                 machine.setItem(SLOT_TANK_UPGRADE, new ItemStack(tanks.get(tier - 1).get()));
@@ -468,21 +469,54 @@ public final class ProcessorGameTests {
         helper.assertTrue(
                 tank.isEmpty(0) && tank.getFluid(0) == Fluids.EMPTY,
                 "non-water fluid stored through the tank setter");
-        tank.fill(0, Fluids.WATER, 8000, false);
+        tank.fill(0, Fluids.WATER, 12_000, false);
         machine.removeItem(SLOT_TANK_UPGRADE, 1);
         helper.assertValueEqual(
                 tank.fill(0, Fluids.WATER, 1000, false), 0, "overfull tank accepts water");
-        helper.assertValueEqual(machine.waterMb(), 8000, "stored water after downgrade");
+        helper.assertValueEqual(machine.waterMb(), 12_000, "stored water after downgrade");
         helper.succeed();
     }
 
-    /** Refuses the netherite tank. */
-    public static void theTankSlotRefusesANetheriteTank(GameTestHelper helper) {
+    /** Checks that the tank slot accepts the Netherite Tank Upgrade. */
+    public static void theTankSlotTakesANetheriteTank(GameTestHelper helper) {
         var machine = ProcessorFixtures.place(helper, MASTER);
-        helper.assertFalse(
+        helper.assertTrue(
                 machine.canPlaceItem(
                         SLOT_TANK_UPGRADE, new ItemStack(ItemInit.NETHERITE_TANK_UPGRADE.get())),
-                "netherite tank accepted");
+                "netherite tank refused");
+        helper.succeed();
+    }
+
+    /** Swaps the Diamond Tank for one held Netherite Tank and returns the old tank in survival. */
+    public static void aRightClickInstallsANetheriteTank(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        machine.setItem(SLOT_TANK_UPGRADE, new ItemStack(ItemInit.DIAMOND_TANK_UPGRADE.get()));
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Item netherite = ItemInit.NETHERITE_TANK_UPGRADE.get();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(netherite, 2));
+
+        helper.useBlock(MASTER, player);
+
+        ItemStack installed = machine.getItem(SLOT_TANK_UPGRADE);
+        helper.assertTrue(installed.is(netherite), "netherite tank not installed");
+        helper.assertValueEqual(installed.getCount(), 1, "installed tanks");
+        ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+        helper.assertTrue(held.is(netherite), "wrong item left in hand");
+        helper.assertValueEqual(held.getCount(), 1, "tanks left in hand");
+        helper.assertValueEqual(
+                player.getInventory().countItem(ItemInit.DIAMOND_TANK_UPGRADE.get()),
+                1,
+                "diamond tanks returned");
+        helper.assertValueEqual(machine.tankMb(), 12_000, "upgraded capacity");
+        helper.succeed();
+    }
+
+    /** Checks the tank item installed by the max-upgraded creative Processor. */
+    public static void theMaxUpgradedProcessorHoldsANetheriteTank(GameTestHelper helper) {
+        var machine = ProcessorFixtures.placeMaxUpgraded(helper, MASTER);
+        helper.assertTrue(
+                machine.getItem(SLOT_TANK_UPGRADE).is(ItemInit.NETHERITE_TANK_UPGRADE.get()),
+                "missing netherite tank");
         helper.succeed();
     }
 

@@ -22,9 +22,8 @@ import net.minecraft.world.level.BlockGetter;
  * F1.3 P12. A creative player places the item "Fossil Processor (Max Upgraded)" with one
  * right-click on the floor and opens the machine.
  *
- * <p>Code checks: the machine has all four parts, the tank tier 3, the chip tier 3 and 8000 mB of
- * water, on the server and (the parts and the tiers) on the client; the screen's gauge is filled
- * over its whole height and both upgrade slots hold the diamond upgrade.
+ * <p>Checks all four parts, tank tier 4 and chip tier 3 on the server and client. The server holds
+ * 12,000 mB of water. The screen shows a full gauge, a Netherite Tank and a Diamond chip.
  *
  * <p>The picture of the screen has a template ({@link ScreenTemplate}), with the gauge and the
  * upgrade slots as their own parts. The two pictures of the world have none.
@@ -37,15 +36,16 @@ import net.minecraft.world.level.BlockGetter;
  *       four blue tanks in a row along the foot of the side that shows: eight tanks in all.
  *   <li>{@code f13_p12_screen.png}: the Processor screen. The gauge on the left is full of blue
  *       water up to its top, with a light grey notch near the bottom. The two slots at the bottom
- *       right hold a light blue (diamond) tank and a light blue chip. The energy bar at the left
- *       edge is full and green. The filter slot glows amber and the chip at the top right reads
- *       "Insert a filter". All other slots of the machine are empty.
+ *       right hold a Netherite Tank and a light blue Diamond chip. The energy bar at the left edge
+ *       is full and green. The filter slot glows amber and the chip at the top right reads "Insert
+ *       a filter". All other slots of the machine are empty.
  * </ul>
  */
 public final class ProcessorCreativeClientGameTest implements FabricClientGameTest {
     private static final int ALL_PARTS = 0b1111;
-    private static final int BEST_TIER = 3;
-    private static final int FULL_TANK = 8000;
+    private static final int BEST_TANK_TIER = 4;
+    private static final int BEST_CHIP_TIER = 3;
+    private static final int FULL_TANK = 12_000;
     private static final int GAUGE_ROWS = 46;
 
     @Override
@@ -70,7 +70,7 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
                 context.waitFor(client ->
                         client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity placed
                                 && placed.isPowered()
-                                && placed.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TIER);
+                                && placed.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TANK_TIER);
                 context.runOnClient(client -> checkMachine(client.level));
                 scene.scene.view(7.6, -60, -1.6, 4.0, -58.8, 1.0);
                 scene.captureMachine("f13_p12_machine_left");
@@ -86,8 +86,8 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
         require(
                 machine.partsMask() == ALL_PARTS
                         && machine.isAssembled()
-                        && machine.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TIER
-                        && machine.tier(ProcessorMachine.CHIP_UPGRADE) == BEST_TIER,
+                        && machine.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TANK_TIER
+                        && machine.tier(ProcessorMachine.CHIP_UPGRADE) == BEST_CHIP_TIER,
                 "The max-upgraded machine has the parts "
                         + machine.partsMask()
                         + ", the tank tier "
@@ -112,12 +112,12 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
                     frame.menu()
                                     .getSlot(SLOT_TANK_UPGRADE)
                                     .getItem()
-                                    .is(ItemInit.DIAMOND_TANK_UPGRADE.get())
+                                    .is(ItemInit.NETHERITE_TANK_UPGRADE.get())
                             && frame.menu()
                                     .getSlot(SLOT_CHIP_UPGRADE)
                                     .getItem()
                                     .is(ItemInit.DIAMOND_COMPUTER_CHIP.get()),
-                    "An upgrade slot does not hold its diamond upgrade");
+                    "Expected a Netherite Tank and a Diamond chip");
             require(
                     frame.chip().text().equals("Insert a filter") && !frame.hasAmberNotch(),
                     "The new machine shows " + frame.chip());
