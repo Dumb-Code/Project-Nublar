@@ -673,7 +673,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         var second = applyAndSaveColour(fixture, "Preset 2");
         require(!first.equals(second), "The two presets hold the same colours");
         // Preset 1 is not the genome's colours: it loads as a try that only Apply would send.
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Preset 1")));
+        click(fixture, presetRow(fixture, 0));
         context.waitFor(client -> showsText(client, "Unapplied changes"));
         context.runOnClient(client -> require(
                 storedGenome(client).layerColours().equals(second),
@@ -681,7 +681,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f15_t20_preset_loaded", AWAY,
                 List.of(Constants.modLoc("sequencer/row_selected"), editSprite("row_add_edge")));
         // Preset 2 holds the genome's colours: loading it ends the try.
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Preset 2")));
+        click(fixture, presetRow(fixture, 1));
         context.waitFor(client -> !showsText(client, "Unapplied changes"));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
@@ -729,6 +729,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             });
             context.waitTicks(SETTLE_TICKS);
         }
+    }
+
+    /**
+     * Returns the middle of a row of the colour window's preset list. The list draws its rows
+     * moved by the pose, and the probe reads texts before the pose, so a row's text cannot place
+     * the click: the window is at (4, 23), the list at (106, 103) in it, its rows 81 x 11 px.
+     *
+     * @param index the row, 0 for Preset 1
+     */
+    private static GuiPoint presetRow(Fixture fixture, int index) {
+        return atPanel(fixture, 4 + 106 + 40, 23 + 103 + 5 + index * 11);
     }
 
     /**
