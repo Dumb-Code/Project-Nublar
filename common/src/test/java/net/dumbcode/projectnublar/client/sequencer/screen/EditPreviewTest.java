@@ -2,11 +2,15 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
@@ -37,6 +41,11 @@ class EditPreviewTest {
 
     private static final Object MODEL = new Object();
     private static final Object DRIVE = new Object();
+
+    /** The page's left top corner in GUI pixels, for the models' picture. */
+    private static final int ORIGIN_X = 40;
+
+    private static final int ORIGIN_Y = 30;
 
     /** A stand-in animal's turning circle and height at scale 1, in blocks. */
     private static final EntityDimensions STAND_IN = EntityDimensions.scalable(2.0F, 1.5F);
@@ -414,6 +423,34 @@ class EditPreviewTest {
     }
 
     @Test
+    void thePictureKeepsItsSizeAndItsCutFollowsTheBox() {
+        MotionSettings.setSource(MotionSettings.DEFAULTS);
+        PreviewPicture picture = new PreviewPicture();
+        // A picker opens and closes: the box narrows inside the wide box and widens again.
+        assertPictureFollows(picture, PreviewFit.WIDE_BOX, PreviewFit.NARROW_BOX);
+        // The colour window opens and closes: the box moves right and down inside its way.
+        assertPictureFollows(picture, PreviewFit.COLOUR_PICTURE, PreviewFit.COLOUR_BOX);
+
+        // A still window keeps its cut: no new rectangle in each frame.
+        ScreenRectangle narrow = PreviewFit.NARROW_BOX;
+        ScreenRectangle sameWindow =
+                new ScreenRectangle(narrow.left(), narrow.top(), narrow.width(), narrow.height());
+        ScreenRectangle first =
+                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X, ORIGIN_Y, narrow)
+                        .scissorArea();
+        ScreenRectangle next =
+                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X, ORIGIN_Y, sameWindow)
+                        .scissorArea();
+        assertNotNull(first);
+        assertSame(first, next);
+        // A page that slides moves the cut with it.
+        ScreenRectangle slid =
+                picture.group(List.of(), 1, PreviewFit.WIDE_BOX, ORIGIN_X + 1, ORIGIN_Y, narrow)
+                        .scissorArea();
+        assertEquals(first.left() + 1, slid.left());
+    }
+
+    @Test
     void aHiddenPageMakesTheAnimalAgainOnItsNextShow() {
         StandInAnimals animals = new StandInAnimals();
         PreviewSubject<Object> subject = new PreviewSubject<>(animals);
@@ -534,6 +571,55 @@ class EditPreviewTest {
         int chipRow = stage == PreviewFit.Stage.PREVIEW ? CHIP_ROW : 16;
         assertTrue(
                 top >= box.top() + chipRow - TOLERANCE, "The animal reaches the chip row: " + top);
+    }
+
+    /**
+     * Moves the box on its spring from the wide box to a side box and back at 60 FPS, and checks
+     * the models' picture in each frame: the inside of the place, at one size in every frame, cut
+     * to the inside of the window, and drawn where the two meet.
+     */
+    private static void assertPictureFollows(
+            PreviewPicture picture, ScreenRectangle place, ScreenRectangle side) {
+        ScreenRectangle wideBox = PreviewFit.WIDE_BOX;
+        ScreenRectangle inside =
+                new ScreenRectangle(
+                        ORIGIN_X + place.left() + 1,
+                        ORIGIN_Y + place.top() + 1,
+                        place.width() - 2,
+                        place.height() - 2);
+        ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 0);
+        for (int target = 1; target >= 0; target--) {
+            spring.set(target);
+            for (int frame = 0; frame < SPRING_FRAMES; frame++) {
+                spring.step(FRAME_60_FPS);
+                float part = PreviewFit.boxPart(spring.value());
+                int left = PreviewFit.edge(part, wideBox.left(), side.left());
+                int top = PreviewFit.edge(part, wideBox.top(), side.top());
+                int right = PreviewFit.edge(part, wideBox.right(), side.right());
+                int bottom = PreviewFit.edge(part, wideBox.bottom(), side.bottom());
+                ScreenRectangle window = new ScreenRectangle(left, top, right - left, bottom - top);
+                GuiEntityGroupRenderState group =
+                        picture.group(List.of(), 1, place, ORIGIN_X, ORIGIN_Y, window);
+
+                ScreenRectangle backing =
+                        new ScreenRectangle(
+                                group.x0(),
+                                group.y0(),
+                                group.x1() - group.x0(),
+                                group.y1() - group.y0());
+                assertEquals(inside, backing, "The picture changes its size with the box");
+                ScreenRectangle cut =
+                        window.equals(place)
+                                ? null
+                                : new ScreenRectangle(
+                                        ORIGIN_X + left + 1,
+                                        ORIGIN_Y + top + 1,
+                                        window.width() - 2,
+                                        window.height() - 2);
+                assertEquals(cut, group.scissorArea(), "The cut does not follow the window");
+                assertEquals(cut == null ? inside : cut, group.bounds());
+            }
+        }
     }
 
     /**

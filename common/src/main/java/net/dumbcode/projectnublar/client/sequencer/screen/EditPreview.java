@@ -62,7 +62,7 @@ import org.joml.Quaternionf;
  * the client rebuilds the animal's size; a new gene table or censor value also reaches it ({@link
  * PreviewSubject}). The page's hiding frees the animal. Each frame allocates only the render states
  * of the two models and the group that carries them, as vanilla's inventory player does, and the
- * cut of the picture while the box is narrower than the wide one. Client thread only.
+ * window and the cut of the picture only while the window moves. Client thread only.
  */
 final class EditPreview {
     /** The censor static: four frames of 16 px in one strip, a new frame every 0.1 s. */
@@ -162,6 +162,12 @@ final class EditPreview {
 
     /** The box that the spring moves toward: the narrow box, or the colour window's box. */
     private ScreenRectangle sideBox = PreviewFit.NARROW_BOX;
+
+    /** The picture of the models, cut to the window ({@link PreviewPicture}). */
+    private final PreviewPicture modelPicture = new PreviewPicture();
+
+    /** The window as one rectangle for the picture's cut; {@link #layOut} makes it. */
+    private ScreenRectangle windowBox = PreviewFit.WIDE_BOX;
 
     /** The window of this frame in page pixels, and the fit in it ({@link #layOut}). */
     private int windowLeft;
@@ -326,7 +332,7 @@ final class EditPreview {
      * Sets this frame's window and the fit in it ({@link PreviewFit}): the Inspect view, or the box
      * on its spring with the fit in its whole-pixel width, so no frame of the spring draws the
      * animal wider than the box. The pan is cut to the window, so a narrower window still shows no
-     * place past the zoomed preview. Allocates nothing.
+     * place past the zoomed preview. Allocates only the window's rectangle.
      */
     private void layOut() {
         PreviewFit.Stage stage;
@@ -357,6 +363,12 @@ final class EditPreview {
                         EntityTypes.PLAYER.getDimensions());
         this.floorY = PreviewFit.floorY(this.windowBottom, stage);
         this.playerX = PreviewFit.playerX(this.windowLeft, this.perBlock);
+        this.windowBox =
+                new ScreenRectangle(
+                        this.windowLeft,
+                        this.windowTop,
+                        this.windowRight - this.windowLeft,
+                        this.windowBottom - this.windowTop);
         this.view.clampPan(this.windowLeft, this.windowTop, this.windowRight, this.windowBottom);
         this.inspectButton.setPosition(
                 this.left + this.windowRight - CHIP_INSET - INSPECT_BUTTON_WIDTH,
@@ -531,7 +543,7 @@ final class EditPreview {
      * Draws the animal and the player into one picture with one depth buffer ({@link
      * GuiEntityGroupRenderState}), zoomed and moved by the view, cut to the inside of the window.
      * The picture keeps the size of the wide box or of the Inspect view, so the game keeps its
-     * textures while the box narrows ({@link #pictureCut}). The animal turns about the middle of
+     * textures while the box narrows ({@link PreviewPicture}). The animal turns about the middle of
      * the depth and the player stands at the front of its turning circle, so the two never cross;
      * the group's renderer draws as deep as a 4x zoom needs.
      */
@@ -567,33 +579,15 @@ final class EditPreview {
                         mouseY);
         ScreenRectangle picture = pictureBox();
         this.previews.extractEntityGroup(
-                new GuiEntityGroupRenderState(
+                this.modelPicture.group(
                         playerEntry == null
                                 ? List.of(animalEntry)
                                 : List.of(animalEntry, playerEntry),
-                        originX + picture.left() + 1,
-                        this.top + picture.top() + 1,
-                        originX + picture.right() - 1,
-                        this.top + picture.bottom() - 1,
                         scale,
-                        pictureCut(picture, originX)));
-    }
-
-    /**
-     * Returns the inside of the window, where the picture shows, in GUI pixels, or null while the
-     * window is the whole picture. Allocates only while the box is narrower than the wide box.
-     */
-    private @Nullable ScreenRectangle pictureCut(ScreenRectangle picture, int originX) {
-        if (this.windowLeft == picture.left()
-                && this.windowRight == picture.right()
-                && this.windowBottom == picture.bottom()) {
-            return null;
-        }
-        return new ScreenRectangle(
-                originX + this.windowLeft + 1,
-                this.top + this.windowTop + 1,
-                this.windowRight - this.windowLeft - 2,
-                this.windowBottom - this.windowTop - 2);
+                        picture,
+                        originX,
+                        this.top,
+                        this.windowBox));
     }
 
     /** Returns where the picture may draw: the Inspect view, or the wide box and its side box. */
