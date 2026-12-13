@@ -119,7 +119,7 @@ Status words:
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
-| Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
+| Lab items | 12 | 0 | 2 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
@@ -127,12 +127,12 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **54** | **169** | **71** | **472** | **33** | **1** |
+| **Total (without guns)** | **253** | **54** | **168** | **71** | **472** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1051 (guns not included).
-- **Work left:** 767 rows (471 to make, 71 to export or convert, 169 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
-- **Done:** 252.
+- **Work left:** 766 rows (471 to make, 71 to export or convert, 168 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
+- **Done:** 253.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -2188,9 +2188,8 @@ Not in Beta:
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
 - Fossil pouch (2): Fossil pouch item (placeholder: agent makes it, the artist replaces it); Fossil pouch screen (placeholder: agent makes the strap banner look, the artist replaces it).
 
-**To import (3)**
+**To import (2)**
 
-- Sprites: syringes, tubes and labels (1): Embryo Syringe (bird or turtle embryo).
 - Sprites: upgrades and drives (2): Netherite tank upgrade; Leveling sensor.
 
 **To fix (0)**
@@ -2214,7 +2213,7 @@ Not in Beta:
 | Syringe with blue blood | Donor with blue blood: Squid, Spider, Cave Spider, Nautilus (D590). Recolour of the red fill by script | To check in game | F1.4c | MOD/textures/item/syringe_blood_blue.png (tools/item-sprites/make_syringe_fills.py) |
 | Syringe with glowing blue blood | Glow Squid donor (D590). Blue fill, full bright in the dark | To check in game | F1.4c | MOD/textures/item/syringe_blood_glow.png, syringe_fill_glow.png (the fill mask) |
 | Syringe with pale yellow blood | Insect donor: Bee, Silverfish (D590, D813) | To check in game | F1.4c | MOD/textures/item/syringe_blood_yellow.png |
-| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Ready to import | F1.4c | REPO sprites/syringe/syringe_embryo.png, the new set: the syringe of the set with a pink fill (lead, 2026-12-12, "Sprite 4", D821). It replaces MOD/textures/item/syringe_embryo.png, which is the 1.12 texture today |
+| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Done | F1.4c | REPO sprites/syringe/syringe_embryo.png, the new set: the syringe of the set with a pink fill (lead, 2026-12-12, "Sprite 4", D821). It replaces MOD/textures/item/syringe_embryo.png, which is the 1.12 texture today |
 | Test tube, empty | Processor input | Done | F1.3 | MOD/textures/item/test_tube.png |
 | Test tube with genetic material | Processor output | Done | F1.3 | MOD/textures/item/test_tube_full.png |
 
