@@ -474,5 +474,36 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.gender.male", "Male");
         add("gui." + Constants.MODID + ".sequencer.edit.gender.female", "Female");
         add("gui." + Constants.MODID + ".sequencer.edit.gender.random", "Random");
+        String advanced = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
+        add(advanced + "legend", "Purple: editable");
+        add(advanced + "locked", "%s · locked");
+        add(advanced + "needs", "%s · needs %s%% DNA");
+        add(advanced + "no_jump", "%s · no jump for this species");
+        add(advanced + "phenotype", "Phenotype");
+        add(advanced + "horn_set", "Horn set");
+        add(advanced + "horn_colour", "Horn color");
+        add(advanced + "special_gene", "Special gene");
+        add(advanced + "edits", "Edits");
+        add(advanced + "from", "From");
+        add(advanced + "adjust", "Gene edit");
+        add(advanced + "full", "No free edit slot");
+        add(advanced + "used", "%s of %s edits used");
+        add(advanced + "reset", "Reset");
+        add(advanced + "reset_gene", "Reset Gene");
+        add(advanced + "cycle", "‹ %s ›");
+        add(advanced + "sure", "Sure at %s%% DNA");
+        add(advanced + "chance", "%s%% chance of a random result");
+        add(advanced + "back", "‹ Phenotype");
+        add(advanced + "variant", "Variant");
+        add(advanced + "layers", "Layers");
+        add(advanced + "details", "Detail color");
+        add(advanced + "choices", "Choices");
+        add(advanced + "choose_gender", "Pick a gender");
+        add(advanced + "hatch", "Hatch a %s");
+        add(advanced + "place", "%s, place %s of %s");
+        add(advanced + "row", "%s %s");
+        add(advanced + "own", "Default");
+        add(advanced + "id.base", "Base");
+        add(advanced + "id.belly", "Belly");
     }
 }

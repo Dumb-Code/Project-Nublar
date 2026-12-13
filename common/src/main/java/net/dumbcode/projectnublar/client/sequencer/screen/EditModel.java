@@ -78,13 +78,17 @@ final class EditModel {
     private final int editsUsed;
     private final int editSlots;
     private final EditVerdict verdict;
+    private final Sources sources;
+    private final double baseDnaPercent;
 
     private EditModel(DinoData candidate, Sources sources) {
         this.candidate = candidate;
+        this.sources = sources;
         EditGates gates = sources.gates();
         EntityType<?> base = candidate.getBaseDino();
         double baseDna =
                 base == null ? 0 : sources.drive().speciesHundredths(base) / HUNDREDTHS_PER_PERCENT;
+        this.baseDnaPercent = baseDna;
         this.mixRows = mixRowsOf(candidate, sources.colours());
         this.mixParts = mixPartsOf(this.mixRows);
         this.donorSlots = EditRules.donorSlots(baseDna, gates);
@@ -482,6 +486,16 @@ final class EditModel {
     /** Returns a copy of the candidate genome, which the page sends to the server. */
     DinoData candidate() {
         return this.candidate.copy();
+    }
+
+    /** The same snapshot that the server check and the open bars read. */
+    Sources sources() {
+        return this.sources;
+    }
+
+    /** The base species' DNA on the drive, independent of its share in the mix. */
+    double baseDnaPercent() {
+        return this.baseDnaPercent;
     }
 
     /**

@@ -116,7 +116,21 @@ public final class EditCheckGameTests {
                 sequencer.getDinoData().getAdvancedGenes().get(speed),
                 (double) range,
                 "the stored speed edit at the end of the slider range");
+        assertGenderGate(helper, sequencer, player);
         helper.succeed();
+    }
+
+    private static void assertGenderGate(
+            GameTestHelper helper, SequencerBlockEntity sequencer, ServerPlayer player) {
+        DNAData sample = fullSample(EntityInit.TYRANNOSAURUS_REX.get());
+        sample.setDnaPercentage(0.60);
+        DriveData partial = DriveData.EMPTY.withSample(sample).withId(UUID.randomUUID());
+        insertDrive(sequencer, partial);
+        send(player, sequencer, rexWish());
+        DinoData accepted = sequencer.getDinoData().copy();
+        helper.assertValueEqual(accepted.sourceDrive(), partial.id(), "Random at 60% DNA");
+        send(player, sequencer, rexWish().withGenderChoice(GenderChoice.FEMALE, false));
+        assertUnchanged(helper, sequencer, accepted, "a Female pick at 60% DNA");
     }
 
     /**
@@ -137,7 +151,26 @@ public final class EditCheckGameTests {
                 stored.getBaseDino(), EntityInit.TYRANNOSAURUS_REX.get(), "the stored base");
         helper.assertValueEqual(stored.getBasePercentage(), FULL_PERCENT, "the stored base share");
         helper.assertValueEqual(stored.sourceDrive(), Optional.of(id), "the stored source drive");
+        assertSpeciesFacts(helper);
         helper.succeed();
+    }
+
+    /** Compares the two edit check paths with real registered species and the loaded tags. */
+    private static void assertSpeciesFacts(GameTestHelper helper) {
+        var projections = SpeciesRegistry.syncPayload().species();
+        helper.assertTrue(!SpeciesRegistry.records().isEmpty(), "No species loaded");
+        for (EntityType<?> type : SpeciesRegistry.records().keySet()) {
+            var id = EntityType.getKey(type);
+            var projection =
+                    projections.stream()
+                            .filter(entry -> entry.entityType().equals(id))
+                            .findFirst()
+                            .orElseThrow();
+            helper.assertValueEqual(
+                    BaseSpecies.of(type, projection),
+                    BaseSpecies.of(type, SpeciesRegistry::get),
+                    "Edit facts of " + id);
+        }
     }
 
     /** A player who has no Sequencer screen open changes nothing with the packet. */

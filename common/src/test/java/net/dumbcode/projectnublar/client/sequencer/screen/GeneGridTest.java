@@ -1,0 +1,160 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Real drive and gene table with the horse standing in for a two-variant dinosaur. */
+class GeneGridTest {
+    private Map<EntityType<?>, GeneData> before;
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    @BeforeEach
+    void publishGenes() {
+        before = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.TURTLE,
+                        new GeneData(
+                                Map.of(
+                                        Genes.byName("immunity"),
+                                        50D,
+                                        Genes.byName("strength"),
+                                        10D,
+                                        Genes.byName("speed"),
+                                        20D),
+                                Map.of())));
+    }
+
+    @AfterEach
+    void restoreGenes() {
+        GeneTable.publishLoaded(before);
+    }
+
+    static DinoData genome() {
+        DinoData result = new DinoData();
+        result.setBaseDino(EntityTypes.HORSE);
+        result.setBasePercentage(100);
+        return result;
+    }
+
+    static EditModel model(int dna, DinoData wish) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityTypes.HORSE);
+        sample.setDnaPercentage(dna / 100D);
+        DNAData donor = new DNAData();
+        donor.setEntityType(EntityTypes.TURTLE);
+        donor.setDnaPercentage(1D);
+        DriveData drive =
+                DriveData.EMPTY
+                        .withId(UUID.randomUUID())
+                        .withSample(sample)
+                        .withSample(donor)
+                        .withHatch(EntityTypes.HORSE, "sorna")
+                        .withHatch(EntityTypes.HORSE, "nublar");
+        BaseSpecies facts =
+                new BaseSpecies(
+                        true,
+                        false,
+                        true,
+                        List.of("sorna", "nublar"),
+                        List.of(
+                                layer("sorna", "base"),
+                                layer("sorna", "belly"),
+                                layer("sorna", "stripes"),
+                                layer("nublar", "base"),
+                                layer("nublar", "spots"),
+                                new BaseSpecies.ColourLayer(
+                                        new VariantLayer("nublar", "crest"), Gender.FEMALE)));
+        return EditModel.of(
+                wish,
+                new EditModel.Sources(
+                        drive,
+                        GeneTable.current(),
+                        EditGates.DEFAULTS,
+                        RiskCoefficients.DEFAULTS,
+                        facts,
+                        type -> ColourSwatch.WHITE));
+    }
+
+    private static BaseSpecies.ColourLayer layer(String variant, String name) {
+        return new BaseSpecies.ColourLayer(new VariantLayer(variant, name), null);
+    }
+
+    static GeneGridLayout.Bar bar(String name) {
+        return GeneGridLayout.BARS.stream()
+                .filter(b -> Genes.byName(name).equals(b.gene()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void barsFollowTheDriveAndIsolationAtSixtySeventyAndNinety() {
+        EditModel low = model(60, genome());
+        for (var bar : GeneGridLayout.BARS) {
+            assertFalse(GeneGrid.editable(bar, low));
+        }
+        EditModel editing = model(70, genome());
+        assertTrue(GeneGrid.editable(bar("speed"), editing));
+        assertTrue(GeneGrid.editable(bar("gender"), editing));
+        assertFalse(GeneGrid.editable(bar("health"), editing));
+        assertFalse(GeneGrid.editable(bar("strength"), editing));
+        assertTrue(GeneGrid.editable(bar("strength"), model(90, genome())));
+    }
+
+    @Test
+    void pickingAGeneWritesNothingIntoTheGenome() {
+        var chosen = new AtomicReference<GeneGridLayout.Bar>();
+        GeneGrid grid = new GeneGrid(chosen::set);
+        EditModel model = model(90, genome());
+        DinoData beforePick = model.candidate();
+        grid.show(model);
+        grid.pick(bar("speed"));
+        assertEquals(bar("speed"), chosen.get());
+        assertEquals(beforePick, model.candidate());
+        assertTrue(model.candidate().getAdvancedGenes().isEmpty());
+        assertEquals(
+                Constants.modLoc("sequencer/edit/gene_bar_selected"), grid.sprite(bar("speed")));
+        assertEquals(Constants.modLoc("sequencer/edit/gene_bar_hover"), GeneGrid.HOVER);
+    }
+
+    @Test
+    void aLockedBarDoesNotPickAnything() {
+        var chosen = new AtomicReference<GeneGridLayout.Bar>();
+        GeneGrid grid = new GeneGrid(chosen::set);
+        grid.show(model(70, genome()));
+        grid.pick(bar("strength"));
+        assertNull(chosen.get());
+        assertEquals(Constants.modLoc("sequencer/edit/gene_bar"), grid.sprite(bar("strength")));
+    }
+}

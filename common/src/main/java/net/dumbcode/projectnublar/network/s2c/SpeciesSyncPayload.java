@@ -31,11 +31,13 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
     /** The most projections that one payload carries. */
     public static final int MAX_SPECIES = 256;
 
+    /** Clientbound limit less the switch and the two-byte count of up to 256 species. */
+    public static final int MAX_PROJECTION_BYTES = 1_048_576 - 3;
+
     /**
      * The most layer medians of all projections together (F1.5 Task 8c). One median takes at most
-     * 397 bytes (two names of 64 characters of up to 3 bytes, the sex, two floats), so they take
-     * at most about 400 kilobytes, far below the 1 MiB limit of a clientbound payload; with ASCII
-     * names, 139 bytes each. The six Beta species name 56.
+     * 398 bytes (two names of 64 characters of up to 3 bytes, sex, presence and two floats).
+     * The byte budget also covers entries without medians. The six Beta species name 56.
      */
     public static final int MAX_MEDIANS = 1024;
 
@@ -59,7 +61,7 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
      *
      * @throws NullPointerException     if {@code species} or one of its projections is null
      * @throws IllegalArgumentException if {@code species} holds more than {@link #MAX_SPECIES}
-     *                                  projections or more than {@link #MAX_MEDIANS} medians
+     *                                  projections, too many bytes or more than {@link #MAX_MEDIANS} medians
      */
     public SpeciesSyncPayload {
         species = List.copyOf(species);
@@ -71,6 +73,14 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
         if (medians > MAX_MEDIANS) {
             throw new IllegalArgumentException("A species sync carries at most " + MAX_MEDIANS
                     + " layer medians, not " + medians);
+        }
+        int remaining = MAX_PROJECTION_BYTES;
+        for (SpeciesProjection projection : species) {
+            remaining -= projection.encodedBytes();
+            if (remaining < 0) {
+                throw new IllegalArgumentException("Species projections exceed "
+                        + MAX_PROJECTION_BYTES + " bytes");
+            }
         }
     }
 
@@ -98,6 +108,9 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
     /** Reads the projections, and stops at the one that takes the medians past the limit. */
     private static List<SpeciesProjection> decodeSpecies(ByteBuf buf) {
         int count = ByteBufCodecs.readCount(buf, MAX_SPECIES);
+        if (buf.readableBytes() > MAX_PROJECTION_BYTES) {
+            throw new DecoderException("Species projections exceed " + MAX_PROJECTION_BYTES + " bytes");
+        }
         List<SpeciesProjection> species = new ArrayList<>(count);
         int medians = 0;
         for (int i = 0; i < count; i++) {

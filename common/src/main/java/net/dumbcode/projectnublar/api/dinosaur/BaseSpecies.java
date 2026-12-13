@@ -87,6 +87,33 @@ public record BaseSpecies(
     }
 
     /**
+     * Returns the same facts on a client, using the synced palettes, tag and entity id. Until F2.2
+     * supplies variant definitions each species has only its own set.
+     *
+     * @param type the base type or null when none is picked
+     * @param projection the server projection or null before sync or for a missing record
+     * @return the facts for the screen's check
+     */
+    public static BaseSpecies of(
+            @Nullable EntityType<?> type, @Nullable SpeciesProjection projection) {
+        if (type == null || !isDinosaurId(EntityType.getKey(type))) {
+            return NOT_A_DINOSAUR;
+        }
+        List<ColourLayer> layers = new ArrayList<>();
+        if (projection != null) {
+            for (SpeciesProjection.LayerMedian layer : projection.layers()) {
+                layers.add(new ColourLayer(layer.layer(), layer.sex()));
+            }
+        }
+        return new BaseSpecies(
+                true,
+                DonorEffects.noDonorJump(type),
+                EntityInit.TRICERATOPS.getId().equals(EntityType.getKey(type)),
+                List.of(VariantLayer.OWN_SET),
+                layers);
+    }
+
+    /**
      * Returns true when {@code id} names one of the mod's dinosaur entity types: every entity type
      * that {@link EntityInit} registers but {@link EntityInit#DINOSAUR_PART}, the hitbox helper. An
      * incubated egg spawns its base species and casts it to {@code Dinosaur}, so any other base

@@ -1,12 +1,13 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
@@ -83,6 +85,8 @@ final class EditPage implements SequencerPage {
     private final NextInputGlow glow = new NextInputGlow();
     private final EditPreview preview = new EditPreview(this::isPanelOpen);
     private final EffectPanel effects = new EffectPanel();
+    private final GeneGrid grid = new GeneGrid(this::openGene);
+    private GeneControl geneControl;
     private final RiskStrip riskStrip = new RiskStrip();
     private @Nullable EditModel shownModel;
     private boolean shown;
@@ -107,6 +111,7 @@ final class EditPage implements SequencerPage {
 
     private DriveData shownDrive = DriveData.EMPTY;
     private @Nullable GeneTable shownTable;
+    private Map<EntityType<?>, SpeciesProjection> shownSpecies = Map.of();
 
     /**
      * Makes the page of a screen.
@@ -128,6 +133,13 @@ final class EditPage implements SequencerPage {
         for (AbstractWidget label : this.viewSwitch.widgets()) {
             this.screen.addPageWidget(label);
         }
+        if (this.geneControl != null) {
+            closeGene();
+        }
+        this.grid.place(left, top, this.screen.getFont(), this.contrast);
+        this.screen.addPageWidget(this.grid);
+        this.geneControl =
+                new GeneControl(this, this.screen, onPage(EditLayout.panelBox()), this.contrast);
         // Before the rows and the picker: the Inspect view takes the clicks over them.
         this.preview.place(left, top, this.screen.getFont());
         for (AbstractWidget control : this.preview.widgets()) {
@@ -166,6 +178,31 @@ final class EditPage implements SequencerPage {
     /** Chooses the Advanced view, which shows when the page shows next. */
     void chooseAdvanced() {
         this.viewSwitch.snapTo(ViewSwitch.View.ADVANCED);
+        followModel();
+        for (var child : this.screen.children()) {
+            if (child instanceof GeneList list && list.selected() != null) {
+                var selected = list.selected().progress().gene();
+                for (var bar : GeneGridLayout.BARS) {
+                    if (selected.equals(bar.gene())) {
+                        this.grid.pick(bar);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    private void openGene(GeneGridLayout.Bar bar) {
+        this.geneControl.open(bar, this.candidate.model(), this.nowSeconds);
+        this.effects.setPicked(bar.gene());
+    }
+
+    /** Dismisses the picked control without committing a held change. */
+    void closeGene() {
+        this.candidate.discard(this.geneControl);
+        this.geneControl.close();
+        this.grid.clearPick();
+        this.effects.setPicked(null);
     }
 
     @Override
@@ -192,13 +229,15 @@ final class EditPage implements SequencerPage {
         this.riskStrip.visible = false;
         this.picker.close();
         this.donorRows.setShown(false);
+        this.grid.visible = false;
+        closeGene();
         discardPick();
         discardLook();
     }
 
-    /** Returns true while the animal picker is open: the preview then has half its room. */
+    /** Returns true while a right-hand panel takes part of the preview's room. */
     boolean isPanelOpen() {
-        return this.picker.isOpen();
+        return this.picker.isOpen() || this.geneControl != null && this.geneControl.isPanelOpen();
     }
 
     /** Follows the Sequencer's genome, the drive and the gene table when one of them changed. */
@@ -215,7 +254,12 @@ final class EditPage implements SequencerPage {
     private void refresh() {
         DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
         GeneTable table = GeneTable.current();
-        boolean sourcesChanged = drive != this.shownDrive || table != this.shownTable;
+        var species = SpeciesRegistry.projections();
+        boolean sourcesChanged =
+                drive != this.shownDrive
+                        || table != this.shownTable
+                        || species != this.shownSpecies;
+        this.shownSpecies = species;
         this.shownDrive = drive;
         this.shownTable = table;
         DinoData server = serverGenome();
@@ -255,13 +299,9 @@ final class EditPage implements SequencerPage {
         return NublarConfig.editing().gates();
     }
 
-    /**
-     * Returns the facts of the base species that the client knows. A client of a dedicated server
-     * has no species record, so the variants and colour layers of {@link BaseSpecies#of} stay those
-     * of no record until the client has a layer table of its own; the server checks them.
-     */
+    /** Reads the server's projection, also when connected to a dedicated server. */
     private static BaseSpecies baseSpecies(@Nullable EntityType<?> base) {
-        return BaseSpecies.of(base, type -> SpeciesData.FALLBACK);
+        return BaseSpecies.of(base, base == null ? null : SpeciesRegistry.projection(base));
     }
 
     /** Returns the three colours of a donor: its animal card's set, else the dim set. */
@@ -285,7 +325,7 @@ final class EditPage implements SequencerPage {
      * control changed the candidate, the server synced the genome, or the drive or the gene table
      * changed. A reference check in each frame; the work runs only on a change.
      */
-    private void followModel() {
+    void followModel() {
         if (!this.candidate.hasModel()) {
             return;
         }
@@ -301,6 +341,13 @@ final class EditPage implements SequencerPage {
         this.donorRows.show(model, donorChoices, pool.gates());
         this.effects.show(EffectPanel.rowsOf(model, EditPage::isRandomGeneDonor));
         this.riskStrip.show(model.risk());
+        this.grid.show(model);
+        var picked = this.grid.picked();
+        if (picked != null && !this.grid.canOpen(picked)) {
+            closeGene();
+        } else {
+            this.geneControl.show(model, this.nowSeconds);
+        }
         AnimalPicker.Target target = this.picker.target();
         if (target != null) {
             this.picker.show(
@@ -321,7 +368,7 @@ final class EditPage implements SequencerPage {
 
     /** Returns true for a dinosaur of the mod, which only the base row's picker lists. */
     private static boolean isDinosaur(EntityType<?> type) {
-        return BaseSpecies.of(type, any -> SpeciesData.FALLBACK).dinosaur();
+        return baseSpecies(type).dinosaur();
     }
 
     /**
@@ -408,6 +455,7 @@ final class EditPage implements SequencerPage {
     /** Ends a pick by the mouse when the button that made it is let go; other buttons do not. */
     @Override
     public void mouseReleased(MouseButtonEvent event) {
+        this.geneControl.mouseReleased(event);
         if (event.button() == this.pickButton) {
             letGo();
         }
@@ -419,6 +467,9 @@ final class EditPage implements SequencerPage {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
+        if (this.geneControl.mouseClicked(event, this.nowSeconds)) {
+            return true;
+        }
         if (!this.picker.isOpen()) {
             return false;
         }
@@ -440,6 +491,10 @@ final class EditPage implements SequencerPage {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (this.preview.keyPressed(event)) {
+            return true;
+        }
+        if (event.isEscape() && this.grid.picked() != null) {
+            closeGene();
             return true;
         }
         if (!this.picker.isOpen()) {
@@ -517,6 +572,7 @@ final class EditPage implements SequencerPage {
         this.viewSwitch.extract(graphics, font, this.contrast.dimText());
         followModel();
         boolean inspecting = this.preview.isInspecting();
+        showAdvanced(inspecting);
         if (!inspecting) {
             extractPreview(graphics, mouseX, mouseY);
         }
@@ -541,10 +597,27 @@ final class EditPage implements SequencerPage {
         showGlow(basic);
         this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
+        extractAdvanced(graphics, font, mouseX, mouseY);
         if (inspecting) {
             extractPreview(graphics, mouseX, mouseY);
         }
         this.message.extract(graphics, font, this.nowSeconds);
+    }
+
+    private void showAdvanced(boolean inspecting) {
+        boolean advanced = this.shown && this.viewSwitch.view() == ViewSwitch.View.ADVANCED;
+        if (!advanced && this.grid.picked() != null) {
+            closeGene();
+        }
+        this.geneControl.setShown(advanced && !inspecting);
+        this.grid.visible = advanced && !inspecting && !this.geneControl.isPhenotype();
+    }
+
+    private void extractAdvanced(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        boolean keyboard = this.screen.isLastInputKeyboard();
+        this.grid.extract(graphics, font, mouseX, mouseY, keyboard);
+        this.geneControl.extract(
+                graphics, mouseX, mouseY, this.nowSeconds, this.stepSeconds, keyboard);
     }
 
     /**
@@ -594,6 +667,12 @@ final class EditPage implements SequencerPage {
             return cut;
         }
         Component label = this.viewSwitch.tooltip(mouseX, mouseY);
+        if (label == null) {
+            label = this.grid.tooltip(mouseX, mouseY);
+        }
+        if (label == null) {
+            label = this.geneControl.tooltip(mouseX, mouseY);
+        }
         if (label == null) {
             label = this.donorRows.tooltip(mouseX, mouseY);
         }

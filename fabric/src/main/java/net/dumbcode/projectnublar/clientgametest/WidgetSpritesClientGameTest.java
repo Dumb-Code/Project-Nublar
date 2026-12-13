@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -32,6 +34,7 @@ import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -187,6 +190,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkScrollBox(fixture);
             checkViewSwitch(fixture);
             checkDonorRows(fixture);
+            checkAdvanced(fixture);
             checkPreview(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
@@ -499,6 +503,94 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static boolean showsTextAt(Minecraft client, GuiPoint pointer, String value) {
         var state = GuiProbe.screen(client, screen(client), pointer.x(), pointer.y());
         return GuiProbe.text(state).stream().anyMatch(line -> line.value().equals(value));
+    }
+
+    /** The grid at both sides of the edit gate, a held number change and the two Look controls. */
+    private static void checkAdvanced(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        context.waitFor(client -> text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" added as a donor")));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(2 * SETTLE_TICKS);
+        rigAdvanced(fixture, 60);
+        GuiPoint immunity = atPanel(fixture, 42, 113);
+        click(fixture, immunity);
+        context.runOnClient(client -> require(!shows(client, PANEL_RAISED)
+                        && !shows(client, editSprite("gene_bar_open")),
+                "The locked grid allowed a pick at 60%"));
+        capture(fixture, "f15_t19_grid_60", AWAY,
+                List.of(editSprite("gene_bar"), editSprite("group_strip")));
+        rigAdvanced(fixture, 90);
+        capture(fixture, "f15_t19_grid_90", immunity,
+                List.of(editSprite("gene_bar_open"), editSprite("gene_bar_hover")));
+        click(fixture, immunity);
+        checkNumberControl(fixture);
+        rigAdvanced(fixture, 100);
+        click(fixture, atPanel(fixture, 42, 137));
+        context.waitTicks(SETTLE_TICKS);
+        click(fixture, atPanel(fixture, 265, 47));
+        context.waitFor(client -> storedGenome(client).genderSure());
+        capture(fixture, "f15_t19_gender", AWAY, List.of(PANEL_RAISED,
+                Constants.modLoc("sequencer/chip_tick"), editSprite("chip_button")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, atPanel(fixture, 63, 137));
+        context.waitFor(client -> showsText(client, "‹ Phenotype") && text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" edits used")));
+        capture(fixture, "f15_t19_phenotype", AWAY, List.of(editSprite("row_grip"),
+                editSprite("variant_dot"), editSprite("tick_box_on")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    private static void rigAdvanced(Fixture fixture, int percent) {
+        changeSequencer(fixture, machine -> {
+            var base = EntityInit.BRACHIOSAURUS.get();
+            // The screen is already open, so this drive missed the UUID assigned on open.
+            DriveData storage = DriveData.EMPTY.withId(UUID.randomUUID())
+                    .withSample(sample(base, null, percent / 100.0))
+                    .withHatch(base);
+            for (EntityType<?> donor : GeneTable.current().donors(GeneInit.IMMUNITY.get())) {
+                storage = storage.withSample(sample(donor, null, 1.0));
+            }
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive(storage));
+            DinoData genome = new DinoData();
+            genome.setBaseDino(base);
+            genome.setBasePercentage(100);
+            machine.setDinoData(genome);
+        });
+        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · " + percent + "% DNA"));
+    }
+
+    private static Identifier editSprite(String name) {
+        return Constants.modLoc("sequencer/edit/" + name);
+    }
+
+    private static DinoData storedGenome(Minecraft client) {
+        return ((SequencerBlockEntity) client.level.getBlockEntity(Fixture.MASTER)).getDinoData();
+    }
+
+    private static void checkNumberControl(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        context.waitTicks(SETTLE_TICKS);
+        GuiPoint handle = atPanel(fixture, 317, 75);
+        fixture.pointAtGui(handle.x(), handle.y());
+        context.getInput().holdMouse(0);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(shows(client, editSprite("value_box_dragging"))
+                        && shows(client, editSprite("edit_pip_filled"))
+                        && storedGenome(client).getAdvancedGenes().isEmpty(),
+                "Immunity was sent before release or the held edit was not shown"));
+        context.getInput().releaseMouse(0);
+        fixture.sync();
+        context.waitFor(client -> storedGenome(client).getAdvancedGenes()
+                .getOrDefault(GeneInit.IMMUNITY.get(), 0D) > 0);
+        capture(fixture, "f15_t19_number", AWAY, List.of(PANEL_RAISED,
+                editSprite("gene_bar_selected"), editSprite("centre_track"),
+                editSprite("centre_mark"), editSprite("value_box"), editSprite("edit_pip_filled")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
     }
 
     /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */

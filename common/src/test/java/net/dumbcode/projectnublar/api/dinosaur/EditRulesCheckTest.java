@@ -812,6 +812,17 @@ class EditRulesCheckTest {
     // Gender.
 
     @Test
+    void aGenderPickNeedsTheEditThresholdButRandomDoesNot() {
+        for (GenderChoice choice : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
+            DinoData wish = mix(100).withGenderChoice(choice, false);
+            assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, check(wish, 69));
+            assertEquals(EditVerdict.OK, check(wish, 70));
+        }
+        assertEquals(
+                EditVerdict.OK, check(mix(100).withGenderChoice(GenderChoice.RANDOM, false), 60));
+    }
+
+    @Test
     void aSureGenderBelowEightyPercentIsRefused() {
         DinoData sure = mix(100).withGenderChoice(GenderChoice.MALE, true);
 

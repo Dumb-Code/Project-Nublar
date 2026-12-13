@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -27,17 +29,17 @@ import org.jetbrains.annotations.Nullable;
  *                         height, in blocks
  * @param period           {@code fossil.period} of the species record: the geological period
  *                         word, such as {@code cretaceous}, that the Sequencer's info card shows
- * @param medians          the median of each colour layer that has one; at most
+ * @param layers           every palette entry in file order, including those without a median, at most
  *                         {@link #MAX_MEDIANS}
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
-                                List<LayerMedian> medians) {
+                                List<LayerMedian> layers) {
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 
     /**
      * The entity type id, the height as a 4-byte float, the period as a UTF-8 string, then the
-     * medians. The decode refuses more than {@link #MAX_MEDIANS} medians before it reads them.
+     * layers. The decode refuses more than {@link #MAX_MEDIANS} layers before it reads them.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
@@ -45,22 +47,22 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     ByteBufCodecs.FLOAT, SpeciesProjection::baseHeightBlocks,
                     ByteBufCodecs.STRING_UTF8, SpeciesProjection::period,
                     LayerMedian.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MEDIANS)),
-                    SpeciesProjection::medians,
+                    SpeciesProjection::layers,
                     SpeciesProjection::new);
 
     /**
-     * Checks the entity type id, the period and the medians, and copies the medians.
+     * Copies the layer entries and checks the projection.
      *
-     * @throws NullPointerException     if a component or a median is null
-     * @throws IllegalArgumentException if there are more than {@link #MAX_MEDIANS} medians
+     * @throws NullPointerException     if a component or a layer entry is null
+     * @throws IllegalArgumentException if there are more than {@link #MAX_MEDIANS} layer entries
      */
     public SpeciesProjection {
+        layers = List.copyOf(layers);
         Objects.requireNonNull(entityType, "entityType");
         Objects.requireNonNull(period, "period");
-        medians = List.copyOf(medians);
-        if (medians.size() > MAX_MEDIANS) {
+        if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
-                    "At most " + MAX_MEDIANS + " medians, not " + medians.size());
+                    "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
     }
 
@@ -71,6 +73,22 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      */
     public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period) {
         this(entityType, baseHeightBlocks, period, List.of());
+    }
+
+    /** Returns just the medians present for recolouring, in palette order. */
+    public List<LayerMedian> medians() {
+        return layers.stream().filter(entry -> entry.median() != null).toList();
+    }
+
+    /** Measures one complete projection with its wire codec for the join and reload budget. */
+    public int encodedBytes() {
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            STREAM_CODEC.encode(buffer, this);
+            return buffer.readableBytes();
+        } finally {
+            buffer.release();
+        }
     }
 
     /**
@@ -84,9 +102,9 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      */
     public @Nullable Palette.Median medianOf(String layer, Gender sex) {
         Palette.Median forBothSexes = null;
-        for (int i = 0; i < medians.size(); i++) {
-            LayerMedian entry = medians.get(i);
-            if (!entry.layer().variant().equals(VariantLayer.OWN_SET)
+        for (int i = 0; i < layers.size(); i++) {
+            LayerMedian entry = layers.get(i);
+            if (entry.median() == null || !entry.layer().variant().equals(VariantLayer.OWN_SET)
                     || !entry.layer().layer().equals(layer)) {
                 continue;
             }
@@ -105,9 +123,9 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      *
      * @param layer  the variant and layer of the {@code look.palettes} entry
      * @param sex    the sex of the entry, or null for an entry of both sexes
-     * @param median the entry's median saturation and lightness
+     * @param median the entry's median saturation and lightness, or null if absent or over budget
      */
-    public record LayerMedian(VariantLayer layer, @Nullable Gender sex, Palette.Median median) {
+    public record LayerMedian(VariantLayer layer, @Nullable Gender sex, Palette.@Nullable Median median) {
         /** The wire ids of the sex: an entry for both sexes, a male entry, a female entry. */
         private static final int BOTH_SEXES_ID = 0;
 
@@ -117,8 +135,12 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         private static final StreamCodec<ByteBuf, Gender> SEX_STREAM_CODEC =
                 ByteBufCodecs.idMapper(LayerMedian::sexOfId, LayerMedian::idOfSex);
 
+        private static final StreamCodec<ByteBuf, Palette.Median> MEDIAN =
+                StreamCodec.composite(ByteBufCodecs.FLOAT, Palette.Median::saturation,
+                        ByteBufCodecs.FLOAT, Palette.Median::lightness, LayerMedian::decodeMedian);
+
         /**
-         * The variant, the layer, the sex id (0 for both sexes), then the saturation and the
+         * The variant, the layer, the sex id (0 for both sexes), then optionally the saturation and
          * lightness as 4-byte floats. A name longer than {@link VariantLayer#MAX_ID_LENGTH}, an
          * unknown sex id or a median outside 0 to 100 fails the decode.
          */
@@ -129,25 +151,30 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                         ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH),
                         entry -> entry.layer().layer(),
                         SEX_STREAM_CODEC, LayerMedian::sex,
-                        ByteBufCodecs.FLOAT, entry -> entry.median().saturation(),
-                        ByteBufCodecs.FLOAT, entry -> entry.median().lightness(),
-                        LayerMedian::decoded);
+                        ByteBufCodecs.optional(MEDIAN), entry -> Optional.ofNullable(entry.median()),
+                        LayerMedian::decodeEntry);
 
         /**
          * Checks the components.
          *
-         * @throws NullPointerException if {@code layer} or {@code median} is null
+         * @throws NullPointerException if {@code layer} is null
          */
         public LayerMedian {
             Objects.requireNonNull(layer, "layer");
-            Objects.requireNonNull(median, "median");
         }
 
-        private static LayerMedian decoded(String variant, String layer, @Nullable Gender sex,
-                                           float saturation, float lightness) {
+        private static LayerMedian decodeEntry(
+                String variant, String layer, @Nullable Gender sex, Optional<Palette.Median> value) {
             try {
-                return new LayerMedian(new VariantLayer(variant, layer), sex,
-                        new Palette.Median(saturation, lightness));
+                return new LayerMedian(new VariantLayer(variant, layer), sex, value.orElse(null));
+            } catch (IllegalArgumentException e) {
+                throw new DecoderException("Bad species layer: " + e.getMessage(), e);
+            }
+        }
+
+        private static Palette.Median decodeMedian(float saturation, float lightness) {
+            try {
+                return new Palette.Median(saturation, lightness);
             } catch (IllegalArgumentException e) {
                 throw new DecoderException("Bad species median: " + e.getMessage(), e);
             }

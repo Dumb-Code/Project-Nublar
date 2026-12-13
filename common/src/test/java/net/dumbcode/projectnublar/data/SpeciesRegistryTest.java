@@ -135,6 +135,9 @@ class SpeciesRegistryTest {
 
             assertEquals(List.of(new SpeciesProjection.LayerMedian(VariantLayer.ownSet("base"),
                     Gender.MALE, baseMedian)), projection.medians());
+            assertEquals(2, projection.layers().size());
+            assertEquals(VariantLayer.ownSet("belly"), projection.layers().getLast().layer());
+            assertNull(projection.layers().getLast().median());
         } finally {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();
@@ -165,6 +168,11 @@ class SpeciesRegistryTest {
             assertEquals(types.size(), payload.species().size());
             assertEquals(10 * SpeciesProjection.MAX_MEDIANS,
                     SpeciesSyncPayload.medianCount(payload.species()));
+            for (SpeciesProjection projection : payload.species()) {
+                assertEquals(SpeciesProjection.MAX_MEDIANS, projection.layers().size());
+                assertEquals(VariantLayer.ownSet("layer_95"), projection.layers().getLast().layer());
+                assertEquals(Gender.MALE, projection.layers().getLast().sex());
+            }
         } finally {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();

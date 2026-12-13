@@ -34,6 +34,28 @@ class SpeciesProjectionTest {
     }
 
     @Test
+    void layersWithoutAMedianKeepTheirPlaceAndDoNotHideTheSharedMedian() {
+        var first =
+                new SpeciesProjection.LayerMedian(VariantLayer.ownSet("base"), Gender.MALE, null);
+        var shared = median("base", null, 41F);
+        var last =
+                new SpeciesProjection.LayerMedian(
+                        new VariantLayer("sorna", "stripes"), Gender.FEMALE, null);
+        var projection = new SpeciesProjection(REX, 4F, "cretaceous", List.of(first, shared, last));
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            SpeciesProjection.STREAM_CODEC.encode(buf, projection);
+            SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
+            assertEquals(projection, decoded);
+            assertEquals(List.of(first, shared, last), decoded.layers());
+            assertEquals(shared.median(), decoded.medianOf("base", Gender.MALE));
+            assertEquals(0, buf.readableBytes());
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
     void theMediansReadBackAsWritten() {
         SpeciesProjection projection =
                 new SpeciesProjection(
@@ -88,13 +110,21 @@ class SpeciesProjectionTest {
         ByteBufCodecs.STRING_UTF8.encode(badSex, "");
         ByteBufCodecs.STRING_UTF8.encode(badSex, "base");
         ByteBufCodecs.VAR_INT.encode(badSex, 3);
-        badSex.writeFloat(28.7F).writeFloat(33.5F);
+        badSex.writeBoolean(true).writeFloat(28.7F).writeFloat(33.5F);
         ByteBuf badMedian = Unpooled.buffer();
         ByteBufCodecs.STRING_UTF8.encode(badMedian, "");
         ByteBufCodecs.STRING_UTF8.encode(badMedian, "base");
         ByteBufCodecs.VAR_INT.encode(badMedian, 1);
-        badMedian.writeFloat(28.7F).writeFloat(100.5F);
+        badMedian.writeBoolean(true).writeFloat(28.7F).writeFloat(100.5F);
+        ByteBuf badLayer = Unpooled.buffer();
+        ByteBufCodecs.STRING_UTF8.encode(badLayer, "");
+        ByteBufCodecs.STRING_UTF8.encode(badLayer, "");
+        ByteBufCodecs.VAR_INT.encode(badLayer, 0);
+        badLayer.writeBoolean(false);
 
+        assertThrows(
+                DecoderException.class,
+                () -> SpeciesProjection.LayerMedian.STREAM_CODEC.decode(badLayer));
         assertThrows(
                 DecoderException.class,
                 () -> SpeciesProjection.LayerMedian.STREAM_CODEC.decode(badSex));

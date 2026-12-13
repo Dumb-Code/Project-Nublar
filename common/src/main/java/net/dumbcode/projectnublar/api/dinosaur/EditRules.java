@@ -5,8 +5,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -249,6 +251,29 @@ public final class EditRules {
     }
 
     /**
+     * Returns the variant of the largest matching DNA share, keeping file order on a tie. With no
+     * matching sample or no variants the read-only row shows the species' own set.
+     *
+     * @param variants the species variants in file order
+     * @param shares the drive's biome shares for this species
+     * @return the variant id when a matching share exists
+     */
+    public static Optional<String> biomeVariant(
+            List<SpeciesData.Variant> variants, Map<BiomeGroup, Double> shares) {
+        double largest = 0;
+        String pick = null;
+        for (SpeciesData.Variant variant : variants) {
+            BiomeGroup group = BiomeGroup.byName(variant.biomeGroup());
+            double share = group == null ? 0 : shares.getOrDefault(group, 0D);
+            if (share > largest) {
+                largest = share;
+                pick = variant.id();
+            }
+        }
+        return Optional.ofNullable(pick);
+    }
+
+    /**
      * Returns true when a look list is open: the Phenotype gene at 100 % (D811); the Triceratops
      * horn set and horn colour at {@link EditGates#hornListThreshold()}, for a species with horn
      * lists only (D571); a special gene while a special slot is open.
@@ -280,10 +305,10 @@ public final class EditRules {
      *   <li>a base below the clone threshold on the drive;
      *   <li>shares that do not add up to 100, more donors than the donor slots, a donor above the
      *       most share, not on the drive, with no gene data, or listed twice;
-     *   <li>a gene value that is not for a number gene; an edit below the edit threshold, a jump
-     *       edit of a species that takes no jump, an edit of a gene that the drive has not
-     *       isolated, outside the slider range, or of attack or defense below its threshold (an
-     *       edit of 0 is no edit);
+     *   <li>a gene value that is not for a number gene; a number edit or a non-random gender below
+     *       the edit threshold, a jump edit of a species that takes no jump, an edit of a gene that
+     *       the drive has not isolated, outside the slider range, or of attack or defense below its
+     *       threshold (an edit of 0 is no edit);
      *   <li>more edits than the drive's edit slots for the base species ({@link
      *       DinoData#editCount}, with the sure flag that the server sets: {@link #isGenderSure});
      *   <li>more special genes than the special slots, or one special gene twice;
@@ -545,7 +570,7 @@ public final class EditRules {
                 edits.add(value);
             }
         }
-        if (edits.isEmpty()) {
+        if (edits.isEmpty() && wish.genderChoice() == GenderChoice.RANDOM) {
             return EditVerdict.OK;
         }
         EditGates gates = context.gates();
@@ -673,10 +698,8 @@ public final class EditRules {
             return EditVerdict.PHENOTYPE_GENDER_RANDOM;
         }
         BaseSpecies species = context.base();
-        for (String variant : species.variants()) {
-            if (context.drive().hatched(wish.getBaseDino(), variant) < 1) {
-                return EditVerdict.PHENOTYPE_NOT_HATCHED;
-            }
+        if (firstUnhatched(wish, species, context.drive()).isPresent()) {
+            return EditVerdict.PHENOTYPE_NOT_HATCHED;
         }
         Set<VariantLayer> ordered = new HashSet<>();
         for (VariantLayer layer : picks.order()) {
@@ -695,6 +718,24 @@ public final class EditRules {
             }
         }
         return EditVerdict.OK;
+    }
+
+    /**
+     * Returns the first variant the drive still needs for layer picks, in species order.
+     *
+     * @param wish the genome whose base is being edited
+     * @param species the base species' look facts
+     * @param drive the drive in the slot
+     * @return the missing variant, including the empty id for the own set, or empty if all hatched
+     */
+    public static Optional<String> firstUnhatched(
+            DinoData wish, BaseSpecies species, DriveData drive) {
+        for (String variant : species.variants()) {
+            if (wish.getBaseDino() == null || drive.hatched(wish.getBaseDino(), variant) < 1) {
+                return Optional.of(variant);
+            }
+        }
+        return Optional.empty();
     }
 
     /**
