@@ -111,6 +111,7 @@ final class EditPage implements SequencerPage {
     private GeneControl geneControl;
     private final RiskStrip riskStrip = new RiskStrip();
     private final ColourTry colourTry = new ColourTry();
+    private final PresetSave presetSave = new PresetSave();
     private ColourControl colour;
 
     /** The model of the candidate with the colour try, and what it was built from. */
@@ -181,10 +182,6 @@ final class EditPage implements SequencerPage {
         this.screen.addPageWidget(this.effects);
         this.riskStrip.place(onPage(this.layout.risk), font, this.contrast);
         this.screen.addPageWidget(this.riskStrip);
-        this.message.place(
-                this.contrast.sprite(SequencerSprites.MESSAGE_FRAME),
-                this.left + this.layout.messageCentre,
-                top + EditLayout.MESSAGE_TOP);
         refresh();
         this.shownModel = null;
         followModel();
@@ -644,6 +641,21 @@ final class EditPage implements SequencerPage {
         this.message.show(text, accent, this.nowSeconds);
     }
 
+    /** Puts the event message beside an open colour window, else at the page's spot. */
+    private void placeMessage(Font font) {
+        Component text = this.message.text();
+        boolean beside = isColourOpen() && text != null;
+        int width = beside ? EventMessage.bodyWidth(font.width(text)) : 0;
+        int centre = this.left + this.layout.messageCentreX(beside, width);
+        Identifier frame = this.contrast.sprite(SequencerSprites.MESSAGE_FRAME);
+        this.message.place(frame, centre, this.top + EditLayout.MESSAGE_TOP);
+    }
+
+    /** Returns the page's preset save; like the colour try, a resize keeps it. */
+    PresetSave presetSave() {
+        return this.presetSave;
+    }
+
     private void extractPageArt(GuiGraphicsExtractor graphics) {
         if (this.layout.narrow) {
             graphics.blit(
@@ -732,6 +744,7 @@ final class EditPage implements SequencerPage {
             extractPreview(graphics, mouseX, mouseY);
             this.colour.extractOutside(graphics, mouseX, mouseY, this.stepSeconds, keyboard);
         }
+        placeMessage(font);
         this.message.extract(graphics, font, this.nowSeconds);
     }
 
@@ -889,7 +902,8 @@ final class EditPage implements SequencerPage {
         if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
             return;
         }
-        Component refusal = ColourRules.apply(this.candidate, this.colourTry, shownModel());
+        Component refusal =
+                ColourRules.apply(this.candidate, this.colourTry, this.presetSave, shownModel());
         if (refusal != null) {
             showEvent(refusal, SequencerSprites.MESSAGE_ACCENT);
         }

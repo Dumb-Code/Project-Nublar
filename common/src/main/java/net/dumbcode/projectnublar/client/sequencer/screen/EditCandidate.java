@@ -99,10 +99,11 @@ final class EditCandidate {
      * other candidate goes back to that genome. The release of another control does nothing.
      *
      * @param control the control that the player let go of
+     * @return true when the release sent the candidate
      */
-    void release(Object control) {
+    boolean release(Object control) {
         if (control != this.heldControl) {
-            return;
+            return false;
         }
         this.heldControl = null;
         DinoData expected = this.awaited != null ? this.awaited : this.unchanged;
@@ -111,10 +112,13 @@ final class EditCandidate {
             DinoData sent = shown.candidate();
             this.awaited = sent;
             this.send.accept(sent);
-        } else if (!this.candidate.equals(expected)) {
+            return true;
+        }
+        if (!this.candidate.equals(expected)) {
             this.candidate = expected;
             rebuild();
         }
+        return false;
     }
 
     /**

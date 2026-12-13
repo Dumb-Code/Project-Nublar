@@ -155,11 +155,11 @@ final class ColourControl {
 
     private Component usage = Component.empty();
 
-    /** "Save preset", one at a time. */
-    private final PresetSave presetSave = new PresetSave();
+    /** "Save preset", one at a time: the page's, so a resize keeps its wait. */
+    private final PresetSave presetSave;
 
-    /** True while the buttons show that an Apply waits ({@link ColourTry#isAwaited}). */
-    private boolean applyWaitShown;
+    /** True while the buttons show that an Apply or a save waits ({@link ColourRules#isBusy}). */
+    private boolean busyShown;
 
     /**
      * Makes the window and its widgets, closed, and adds the widgets to the screen. Apply beside
@@ -183,6 +183,7 @@ final class ColourControl {
             EditLayout layout) {
         this.page = page;
         this.state = Objects.requireNonNull(state, "state");
+        this.presetSave = page.presetSave();
         this.font = screen.getFont();
         this.contrast = contrast;
         this.pageLeft = left;
@@ -326,7 +327,7 @@ final class ColourControl {
         this.outsideRoom = room;
         boolean outside = room != null && this.state.isActive();
         this.outsideApply.visible = outside;
-        this.outsideApply.active = outside && !this.state.isAwaited();
+        this.outsideApply.active = outside && !isBusy();
         this.swap.visible = effects && this.swapUseful;
     }
 
@@ -364,10 +365,15 @@ final class ColourControl {
             button.visible = open;
             button.active = usable;
         }
-        this.save.active = open && !this.presetSave.isWaiting();
+        this.busyShown = isBusy();
+        this.save.active = open && !this.busyShown;
         this.apply.visible = open;
-        this.applyWaitShown = this.state.isAwaited();
-        this.apply.active = usable && this.state.isActive() && !this.applyWaitShown;
+        this.apply.active = usable && this.state.isActive() && !this.busyShown;
+    }
+
+    /** Returns true while an Apply or a save waits for the server ({@link ColourRules#isBusy}). */
+    private boolean isBusy() {
+        return ColourRules.isBusy(this.state, this.presetSave);
     }
 
     /**
@@ -378,7 +384,7 @@ final class ColourControl {
      * @param candidate the model of the candidate without the try
      */
     void follow(EditModel shown, EditModel candidate) {
-        if (this.state.isAwaited() != this.applyWaitShown) {
+        if (isBusy() != this.busyShown) {
             updateVisibility();
         }
         if (shown == this.model && candidate == this.candidateModel) {
@@ -495,13 +501,14 @@ final class ColourControl {
     }
 
     /**
-     * Sends "Save preset" while no save waits; "Preset saved" shows once the same drive holds the
-     * sent colours as a new preset of the species ({@link PresetSave}).
+     * Sends "Save preset" while nothing waits ({@link ColourRules#isBusy}); "Preset saved" shows
+     * once the same drive holds the sent colours as a new preset of the species ({@link
+     * PresetSave}).
      */
     private void savePreset() {
         EditModel shown = this.model;
         SaveColourPresetPacket packet =
-                shown == null ? null : this.presetSave.start(this.containerId, shown);
+                shown == null || isBusy() ? null : this.presetSave.start(this.containerId, shown);
         if (packet != null) {
             Services.NETWORK.sendToServer(packet);
             updateVisibility();
@@ -569,10 +576,8 @@ final class ColourControl {
             if (this.outsideBadge.containsPoint(x, y)) {
                 return cutText(this.outsideText);
             }
-            if (this.outsideApply.isMouseOver(x, y)) {
-                return this.state.isAwaited()
-                        ? ColourRules.WAITING
-                        : cutText(this.outsideApply.text());
+            if (isOver(this.outsideApply, x, y)) {
+                return isBusy() ? ColourRules.WAITING : cutText(this.outsideApply.text());
             }
         }
         if (!this.shown || !this.panel.isOpen()) {
@@ -599,8 +604,7 @@ final class ColourControl {
         if (this.presets.isMouseOver(x, y)) {
             return this.presets.tooltip();
         }
-        if (this.save.isMouseOver(x, y) && this.presetSave.isWaiting()
-                || this.apply.isMouseOver(x, y) && this.state.isAwaited()) {
+        if (isBusy() && (isOver(this.save, x, y) || isOver(this.apply, x, y))) {
             return ColourRules.WAITING;
         }
         for (int i = 0; i < this.chips.size(); i++) {
@@ -639,6 +643,15 @@ final class ColourControl {
         }
         int name = ColourTools.nameAt(y - LABEL_Y);
         return name < 0 ? null : cutText(this.labels.get(name));
+    }
+
+    /**
+     * Returns true when the pointer is on a shown widget, also an inactive one: {@link
+     * AbstractWidget#isMouseOver} is false for an inactive widget, so the hover text of an Apply or
+     * a Save preset that waits needs the drawn box.
+     */
+    private static boolean isOver(AbstractWidget widget, int x, int y) {
+        return widget.visible && widget.getRectangle().containsPoint(x, y);
     }
 
     private static @Nullable Component cutText(FittedText text) {

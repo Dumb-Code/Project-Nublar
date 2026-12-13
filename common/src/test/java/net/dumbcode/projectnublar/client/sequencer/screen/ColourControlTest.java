@@ -35,6 +35,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
@@ -319,13 +320,15 @@ class ColourControlTest {
         colourTry.set(green, candidate.model().candidate());
         assertTrue(colourTry.isActive());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
-        assertNull(ColourRules.apply(candidate, colourTry, tried));
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
 
         assertEquals(1, sent.size());
         assertEquals(LayerColour.of(TURTLE_GREEN), sent.getFirst().layerColour(BASE));
         assertTrue(colourTry.isAwaited());
         // One Apply at a time: a second one waits for the server's answer and sends nothing.
-        assertEquals(ColourRules.WAITING, ColourRules.apply(candidate, colourTry, tried));
+        assertEquals(
+                ColourRules.WAITING,
+                ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
         assertEquals(1, sent.size());
         // A sync before the answer, as of another change, is neither an answer nor a refusal.
         assertEquals(ColourTry.Answer.NONE, colourTry.follow(server.copy()));
@@ -377,7 +380,7 @@ class ColourControlTest {
         assertEquals(EditVerdict.COLOUR_LOCKED, red.verdict());
         assertEquals(
                 Component.translatable(ColourControl.KEY + "refused.colour_locked"),
-                ColourRules.apply(candidate, colourTry, red));
+                ColourRules.apply(candidate, colourTry, new PresetSave(), red));
         assertTrue(sent.isEmpty());
         assertTrue(colourTry.isActive());
 
@@ -385,7 +388,7 @@ class ColourControlTest {
         Map<VariantLayer, LayerColour> green = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         colourTry.set(green, candidate.model().candidate());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
-        assertNull(ColourRules.apply(candidate, colourTry, tried));
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
         assertEquals(1, sent.size());
         EditRefusalPayload refusal =
                 new EditRefusalPayload(
@@ -419,7 +422,7 @@ class ColourControlTest {
         Map<VariantLayer, LayerColour> olive = Map.of(BASE, LayerColour.of(TURTLE_OLIVE));
         colourTry.set(olive, candidate.model().candidate());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
-        assertNull(ColourRules.apply(candidate, colourTry, tried));
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
         assertTrue(colourTry.isAwaited());
 
         colourTry.set(stored, candidate.model().candidate());
@@ -611,6 +614,12 @@ class ColourControlTest {
         assertTrue(save.landed(saved, EntityTypes.HORSE));
         assertFalse(save.isWaiting());
         assertFalse(save.landed(saved, EntityTypes.HORSE));
+        // Another preset after the sent one: the save still lands.
+        assertNotNull(save.start(7, shown));
+        DriveData twoLater =
+                saved.withColourPreset(EntityTypes.HORSE, colours)
+                        .withColourPreset(EntityTypes.HORSE, Map.of(BELLY, colours.get(BASE)));
+        assertTrue(save.landed(twoLater, EntityTypes.HORSE));
     }
 
     @Test
@@ -629,6 +638,76 @@ class ColourControlTest {
         assertFalse(save.isWaiting());
         assertFalse(save.refused());
         assertNotNull(save.start(7, shown));
+    }
+
+    @Test
+    void aWaitingSaveHoldsApplyAndAWaitingApplyHoldsSave() {
+        List<DinoData> sent = new ArrayList<>();
+        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        DinoData server = genome();
+        candidate.follow(server, EditGates.DEFAULTS);
+        ColourTry colourTry = new ColourTry();
+        PresetSave save = new PresetSave();
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNotNull(save.start(7, tried));
+
+        assertTrue(ColourRules.isBusy(colourTry, save));
+        assertEquals(ColourRules.WAITING, ColourRules.apply(candidate, colourTry, save, tried));
+        assertTrue(sent.isEmpty());
+        assertTrue(save.refused());
+        assertFalse(ColourRules.isBusy(colourTry, save));
+        assertNull(ColourRules.apply(candidate, colourTry, save, tried));
+
+        assertTrue(ColourRules.isBusy(colourTry, save), "a waiting Apply leaves Save on");
+    }
+
+    /**
+     * Apply, a refusal before the server's sync, Apply again: the candidate is still the sent
+     * genome, so nothing goes out and no wait starts; after the sync Apply sends again.
+     */
+    @Test
+    void aRetryBeforeTheResyncStartsNoWait() {
+        List<DinoData> sent = new ArrayList<>();
+        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        DinoData server = genome();
+        candidate.follow(server, EditGates.DEFAULTS);
+        ColourTry colourTry = new ColourTry();
+        PresetSave save = new PresetSave();
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, save, tried));
+        assertEquals(ColourTry.Answer.REFUSED, colourTry.refused(server));
+
+        assertEquals(ColourRules.WAITING, ColourRules.apply(candidate, colourTry, save, tried));
+        assertEquals(1, sent.size());
+        assertFalse(colourTry.isAwaited(), "a wait started for a packet that never went out");
+        assertTrue(colourTry.isActive());
+        DinoData again = server.copy();
+        candidate.follow(again, EditGates.DEFAULTS);
+        colourTry.follow(again);
+        EditModel retried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, save, retried));
+        assertEquals(2, sent.size());
+        assertTrue(colourTry.isAwaited());
+    }
+
+    @Test
+    void theEventMessageSitsBesideTheOpenColourWindow() {
+        ScreenRectangle window = EditLayout.colourWindow();
+        for (boolean narrow : new boolean[] {false, true}) {
+            EditLayout layout = EditLayout.forFrame(narrow);
+            assertEquals(layout.messageCentre, layout.messageCentreX(false, 80));
+            // "Preset saved" is about 76 px; the narrow room beside the window is 104 px.
+            for (int width : new int[] {40, 76, 100}) {
+                int left = layout.messageCentreX(true, width) - width / 2;
+                ScreenRectangle body =
+                        new ScreenRectangle(
+                                left, EditLayout.MESSAGE_TOP, width, EventMessage.HEIGHT);
+                assertFalse(body.intersects(window), "narrow " + narrow + ", width " + width);
+                assertTrue(body.right() <= layout.besideColour.right());
+            }
+        }
     }
 
     @Test

@@ -67,6 +67,15 @@ public final class EventMessage {
     }
 
     /**
+     * Returns the width of the message body for a text: the text and its room.
+     *
+     * @param textWidth the width of the text in the screen's font
+     */
+    public static int bodyWidth(int textWidth) {
+        return textWidth + ROOM;
+    }
+
+    /**
      * Places the message area. Call it when the screen places its parts, on open and on resize.
      *
      * @param frame the frame sprite of the player's contrast level
@@ -176,7 +185,7 @@ public final class EventMessage {
         if (uncovered == 0) {
             return;
         }
-        int width = this.textWidth + ROOM;
+        int width = bodyWidth(this.textWidth);
         int left = this.centreX - width / 2;
         // The mock-up keeps the clip while the message stays, so its shadow does not jump.
         boolean clipped = this.look.motion() instanceof Uncover;

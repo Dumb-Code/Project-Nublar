@@ -280,20 +280,33 @@ final class ColourRules {
     }
 
     /**
-     * Apply, one at a time: sends the candidate with the try in the checked edit packet when no
-     * Apply waits and the screen's check passes it, and notes the sent colours, so Apply is off
-     * until the server answers ({@link ColourTry#sent}). The try stays until the server's genome
-     * holds them; a refusal of the server keeps it too ({@link ColourTry#refused}).
+     * Returns true while an Apply or a save waits for the server: then Apply, Apply beside the
+     * preview and Save preset are off, and neither sends. The one busy rule of the colour control.
+     *
+     * @param colourTry the page's try
+     * @param presetSave the page's preset save
+     */
+    static boolean isBusy(ColourTry colourTry, PresetSave presetSave) {
+        return colourTry.isAwaited() || presetSave.isWaiting();
+    }
+
+    /**
+     * Apply, one at a time: sends the candidate with the try in the checked edit packet while
+     * nothing waits ({@link #isBusy}) and the screen's check passes it. Only a packet that went out
+     * starts the wait ({@link ColourTry#sent}), so Apply is off until the server answers. The try
+     * stays until the server's genome holds its colours; a refusal of the server keeps it too
+     * ({@link ColourTry#refused}).
      *
      * @param candidate the page's candidate
      * @param colourTry the page's try; the control that holds the candidate for the send
+     * @param presetSave the page's preset save
      * @param tried the model of the candidate with the try
-     * @return why the try was not sent: an Apply waits ({@link #WAITING}) or the screen's check
-     *     refuses it; null when it was sent
+     * @return why the try was not sent: something waits, or the server is still to answer the same
+     *     genome ({@link #WAITING}), or the screen's check refuses it; null when it was sent
      */
     static @Nullable Component apply(
-            EditCandidate candidate, ColourTry colourTry, EditModel tried) {
-        if (colourTry.isAwaited()) {
+            EditCandidate candidate, ColourTry colourTry, PresetSave presetSave, EditModel tried) {
+        if (isBusy(colourTry, presetSave)) {
             return WAITING;
         }
         Component refusal = refusal(tried.verdict());
@@ -302,11 +315,11 @@ final class ColourRules {
         }
         DinoData wish = tried.candidate();
         candidate.change(colourTry, wish);
-        candidate.release(colourTry);
-        // The release keeps a sent candidate and puts back any other.
-        if (candidate.model().candidate().equals(wish)) {
-            colourTry.sent(wish.layerColours());
+        if (!candidate.release(colourTry)) {
+            // The genome the server will hold is this one already: its sync is still to come.
+            return WAITING;
         }
+        colourTry.sent(wish.layerColours());
         return null;
     }
 

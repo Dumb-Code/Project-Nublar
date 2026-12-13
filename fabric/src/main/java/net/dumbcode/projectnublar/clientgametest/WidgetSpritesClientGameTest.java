@@ -46,6 +46,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
@@ -667,11 +669,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 () -> context.runOnClient(client -> require(
                         storedGenome(client).layerColours().isEmpty(),
                         "Resizing sent a colour try before Apply")));
-        var first = applyAndSaveColour(fixture, "Preset 1");
+        var first = applyAndSaveColour(fixture, "Preset 1", true);
         // Above the wheel's middle: a second colour, applied and saved as Preset 2.
         click(fixture, atPanel(fixture, 50, 60));
         context.waitFor(client -> showsText(client, "Unapplied changes"));
-        var second = applyAndSaveColour(fixture, "Preset 2");
+        var second = applyAndSaveColour(fixture, "Preset 2", false);
         require(!first.equals(second), "The two presets hold the same colours");
         // Preset 1 is not the genome's colours: it loads as a try that only Apply would send.
         click(fixture, presetRow(fixture, 0));
@@ -797,19 +799,31 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /**
      * Applies the colour try, waits until the Sequencer's genome holds it, saves it as a preset
-     * and waits for the preset's row and "Preset saved".
+     * and waits for the preset's row and "Preset saved". With {@code resizeDuringSave} the screen
+     * resizes in the frame of the Save click, before the server answers: the save's wait lives on
+     * the page, so "Preset saved" still shows.
      *
      * @return the applied colours
      */
     private static Map<VariantLayer, LayerColour> applyAndSaveColour(
-            Fixture fixture, String preset) {
+            Fixture fixture, String preset, boolean resizeDuringSave) {
         ClientGameTestContext context = fixture.context;
         var before = context.computeOnClient(client -> storedGenome(client).layerColours());
         click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
         context.waitFor(client -> !storedGenome(client).layerColours().isEmpty()
                 && !storedGenome(client).layerColours().equals(before)
                 && !showsText(client, "Unapplied changes"));
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
+        if (resizeDuringSave) {
+            context.runOnClient(client -> {
+                GuiPoint save = textCentre(client, "Save preset");
+                SequencerScreen screen = screen(client);
+                screen.mouseClicked(
+                        new MouseButtonEvent(save.x(), save.y(), new MouseButtonInfo(0, 0)), false);
+                screen.resize(screen.width, screen.height);
+            });
+        } else {
+            click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
+        }
         context.waitFor(client -> showsText(client, preset) && showsText(client, "Preset saved"));
         return context.computeOnClient(client -> storedGenome(client).layerColours());
     }

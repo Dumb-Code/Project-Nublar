@@ -90,6 +90,22 @@ final class EditLayout {
         return narrow ? NARROW : WIDE;
     }
 
+    /**
+     * Returns the middle of the event message from the page's left edge: the page's spot, or, while
+     * the colour window is open, the middle of the room beside it, where it covers none of the
+     * window's labels and controls. A message wider than that room keeps inside its right edge.
+     *
+     * @param colourOpen true while the colour window is open
+     * @param bodyWidth the width of the message body
+     */
+    int messageCentreX(boolean colourOpen, int bodyWidth) {
+        if (!colourOpen) {
+            return this.messageCentre;
+        }
+        int middle = this.besideColour.left() + this.besideColour.width() / 2;
+        return Math.min(middle, this.besideColour.right() - (bodyWidth + 1) / 2);
+    }
+
     /** The room for the badge and Apply when the colour window is closed. */
     ScreenRectangle outsideRoom(boolean inspecting, boolean panelOpen) {
         if (inspecting) {

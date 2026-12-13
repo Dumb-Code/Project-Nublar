@@ -12,9 +12,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * "Save preset" of the colour control: one save at a time. A save waits from its send until the
- * drive in the slot holds the sent colours as the species' new last preset ({@link #landed}) or the
- * server refuses it ({@link #refused}); closing the screen drops it with the page. While it waits,
- * Save preset is off. Not thread-safe: the client thread only.
+ * drive in the slot holds the sent colours as a new preset of the species ({@link #landed}) or the
+ * server refuses it ({@link #refused}). The Edit page holds it beside its colour try, so a resize
+ * keeps the wait and closing the screen drops it. While it waits, Save preset is off. Not
+ * thread-safe: the client thread only.
  */
 final class PresetSave {
     private @Nullable Waiting waiting;
@@ -49,8 +50,8 @@ final class PresetSave {
     }
 
     /**
-     * Ends the wait when the drive in the slot holds the save: the same drive and species, one more
-     * preset than at the send, and the last one the sent colours.
+     * Ends the wait when the drive in the slot holds the save: the same drive and species, and the
+     * sent colours among the presets added since the send.
      *
      * @param now the drive in the slot now
      * @param base the base species now, or null
@@ -102,7 +103,9 @@ final class PresetSave {
                 return false;
             }
             List<Map<VariantLayer, LayerColour>> saved = now.colourPresets(base);
-            return saved.size() > this.countBefore && saved.getLast().equals(this.colours);
+            // Any preset added since the send, not only the last: another save may follow it.
+            return saved.size() > this.countBefore
+                    && saved.subList(this.countBefore, saved.size()).contains(this.colours);
         }
     }
 }
