@@ -3,10 +3,15 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.renderer.base.RenderPassInfo;
+import com.geckolib.renderer.layer.GeoRenderLayer;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.client.renderer.DinoColourLayer;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -14,24 +19,27 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.feature.phase.FeatureRenderPhase;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * The passes that a dinosaur's render state draws, read from its submitted draw commands: the
- * render type of each pass and the alpha of its vertices. GeckoLib submits the base pass and each
- * colour layer ({@code DinoColourLayer}, at the collector of its own order) as custom geometry;
- * each pass is drawn here after the submit, as the game draws it, into a counter of vertices.
- * Client thread only.
+ * The passes that the game itself draws for a dinosaur in a screen's picture (picture-in-picture:
+ * the Edit preview, the Sequence tab's card): the render type of each pass and the alpha of its
+ * vertices. This render layer is added last to the species' renderer. Once armed, it records the
+ * next draw of the species into a picture-in-picture texture: before that draw's base pass it puts
+ * forwarding collections into the picture's submit storage, so each custom geometry of the draw
+ * passes through them to the game unchanged, and after the colour layers it draws each recorded
+ * pass once more into a counter of vertices. Client thread only.
  */
-final class DinosaurPasses extends SubmitNodeStorage {
+final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState> {
     private static final int OPAQUE = 255;
 
     /**
@@ -41,49 +49,86 @@ final class DinosaurPasses extends SubmitNodeStorage {
     private static final DataTicket<boolean[]> LAYER_VISIBLE =
             DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
 
-    private final List<Submitted> submitted = new ArrayList<>();
+    private boolean armed;
+    private @Nullable List<Submitted> recording;
+    private @Nullable String blocked;
+    private @Nullable LivingEntityRenderState drawnState;
+    private List<Pass> drawn = List.of();
 
-    private DinosaurPasses() {}
+    private DinosaurPasses(DinosaurRenderer dinosaurs) {
+        super(dinosaurs);
+    }
 
     /**
-     * Fails unless the render state draws the base texture and the texture of each colour layer
-     * that the animal shows, every pass with opaque vertices. A screen draws its animal into a
+     * Arms the recording layer of a species for its next draw into a screen's picture, and adds the
+     * layer to the species' renderer the first time. The species must have drawn a female once, so
+     * that its colour layers come before this one.
+     *
+     * @param client the game
+     * @param type the species
+     * @return the armed layer
+     */
+    static DinosaurPasses arm(Minecraft client, EntityType<? extends Dinosaur> type) {
+        var renderer = client.getEntityRenderDispatcher().getRenderer(probe(client, type));
+        require(renderer instanceof DinosaurRenderer, type + " has no dinosaur renderer");
+        DinosaurRenderer dinosaurs = (DinosaurRenderer) renderer;
+        DinosaurPasses passes = null;
+        boolean coloured = false;
+        for (var layer : dinosaurs.getRenderLayers()) {
+            coloured |= layer instanceof DinoColourLayer;
+            if (layer instanceof DinosaurPasses added) {
+                passes = added;
+            }
+        }
+        if (passes == null) {
+            require(coloured, type + " has drawn no animal yet, so it has no colour layer");
+            passes = new DinosaurPasses(dinosaurs);
+            dinosaurs.withRenderLayer(passes);
+        }
+        passes.armed = true;
+        passes.recording = null;
+        passes.blocked = null;
+        passes.drawnState = null;
+        passes.drawn = List.of();
+        return passes;
+    }
+
+    /** Returns true once the armed layer recorded a draw into a screen's picture. */
+    boolean hasDrawn() {
+        return this.drawnState != null || this.blocked != null;
+    }
+
+    /**
+     * Fails unless the recorded draw drew the base texture and the texture of each colour layer
+     * that the animal showed, every pass with opaque vertices. A screen draws its animal into a
      * picture whose alpha it blends over the screen, so a pass with clear vertices leaves holes
      * there that the world does not show (lead, 2026-12-13). The animal must be female and have no
      * colour of the player or the hatch: each layer then draws with vanilla's translucent type.
      *
      * @param client the game
-     * @param state the extracted render state of a dinosaur
      * @param where names the part of the screen in the failure messages
      */
-    static void requireEveryLayer(Minecraft client, EntityRenderState state, String where) {
-        require(
-                state instanceof LivingEntityRenderState,
-                where + " draws no living animal: " + state.entityType);
-        LivingEntityRenderState animal = (LivingEntityRenderState) state;
-        var drawer = client.getEntityRenderDispatcher().getRenderer(animal);
-        require(
-                drawer instanceof DinosaurRenderer,
-                where + " draws no dinosaur: " + state.entityType);
-        DinosaurRenderer renderer = (DinosaurRenderer) drawer;
-        List<Pass> passes = draw(client, animal);
+    void requireEveryLayer(Minecraft client, String where) {
+        require(this.blocked == null, where + ": " + this.blocked);
+        LivingEntityRenderState state = this.drawnState;
+        require(state != null, where + " was not drawn into a screen's picture");
         List<RenderType> expected = new ArrayList<>();
-        expected.add(RenderTypes.entityCutout(renderer.getTextureLocation(animal)));
-        for (Identifier texture : layerTextures(client, animal)) {
+        expected.add(RenderTypes.entityCutout(this.renderer.getTextureLocation(state)));
+        for (Identifier texture : layerTextures(client, state)) {
             expected.add(RenderTypes.entityTranslucent(texture));
         }
         for (RenderType type : expected) {
-            require(drawsType(passes, type), where + " does not draw " + type + ": " + passes);
+            require(drawsType(type), where + " does not draw " + type + ": " + this.drawn);
         }
-        for (Pass pass : passes) {
+        for (Pass pass : this.drawn) {
             require(
                     pass.vertices() > 0 && pass.lowestAlpha() == OPAQUE,
                     where + " draws a pass with no vertex or with clear vertices: " + pass);
         }
     }
 
-    private static boolean drawsType(List<Pass> passes, RenderType type) {
-        for (Pass pass : passes) {
+    private boolean drawsType(RenderType type) {
+        for (Pass pass : this.drawn) {
             if (pass.type() == type) {
                 return true;
             }
@@ -91,18 +136,69 @@ final class DinosaurPasses extends SubmitNodeStorage {
         return false;
     }
 
-    /** Submits the render state as the screen's picture does, then draws each submitted pass. */
-    private static List<Pass> draw(Minecraft client, LivingEntityRenderState state) {
-        DinosaurPasses submits = new DinosaurPasses();
-        client.getEntityRenderDispatcher()
-                .submit(state, new CameraRenderState(), 0, 0, 0, new PoseStack(), submits);
-        List<Pass> passes = new ArrayList<>(submits.submitted.size());
-        for (Submitted submit : submits.submitted) {
+    /**
+     * Puts forwarding collections into the picture's storage before the base pass of an armed draw
+     * into a picture-in-picture texture: at order 0 and at the order of each colour layer.
+     */
+    @Override
+    public void preRender(
+            RenderPassInfo<LivingEntityRenderState> info, SubmitNodeCollector renderTasks) {
+        if (!this.armed
+                || RenderSystem.outputColorTextureOverride == null
+                || !(renderTasks instanceof SubmitNodeStorage storage)) {
+            return;
+        }
+        this.armed = false;
+        boolean[] visible = info.renderState().getGeckolibData(LAYER_VISIBLE);
+        int lastOrder = visible == null ? 0 : visible.length;
+        Int2ObjectAVLTreeMap<SubmitNodeCollection> orders = storage.getSubmitsPerOrder();
+        for (int order = 0; order <= lastOrder; order++) {
+            SubmitNodeCollection collection = orders.get(order);
+            if (collection instanceof Forwarding) {
+                continue;
+            }
+            if (collection != null && !isEmpty(collection)) {
+                this.blocked = "order " + order + " of the picture held another draw";
+                return;
+            }
+            orders.put(order, new Forwarding(this));
+        }
+        this.recording = new ArrayList<>();
+    }
+
+    private static boolean isEmpty(SubmitNodeCollection collection) {
+        for (FeatureRenderPhase<?> phase : collection.allPhases()) {
+            if (!phase.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Draws each recorded pass into a counter of vertices, after the colour layers submitted. */
+    @Override
+    public void submitRenderTask(
+            RenderPassInfo<LivingEntityRenderState> info, SubmitNodeCollector renderTasks) {
+        List<Submitted> recorded = this.recording;
+        if (recorded == null) {
+            return;
+        }
+        this.recording = null;
+        List<Pass> passes = new ArrayList<>(recorded.size());
+        for (Submitted submit : recorded) {
             VertexAlpha vertices = new VertexAlpha();
             submit.geometry().render(new PoseStack().last(), vertices);
             passes.add(new Pass(submit.type(), vertices.count, vertices.lowestAlpha));
         }
-        return passes;
+        this.drawn = List.copyOf(passes);
+        this.drawnState = info.renderState();
+    }
+
+    /** Makes a female of the species on the client, as the screens make their animals. */
+    private static Dinosaur probe(Minecraft client, EntityType<?> type) {
+        var made = type.create(client.level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
+        require(made instanceof Dinosaur, "Could not make a " + type);
+        return (Dinosaur) made;
     }
 
     /**
@@ -112,11 +208,7 @@ final class DinosaurPasses extends SubmitNodeStorage {
      * show as many layers, not the same ones.
      */
     private static List<Identifier> layerTextures(Minecraft client, LivingEntityRenderState state) {
-        var made =
-                state.entityType.create(
-                        client.level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
-        require(made instanceof Dinosaur, "Could not make a " + state.entityType);
-        Dinosaur probe = (Dinosaur) made;
+        Dinosaur probe = probe(client, state.entityType);
         boolean drawnMale = Boolean.TRUE.equals(state.getGeckolibData(DinosaurRenderer.MALE));
         require(
                 !probe.isMale() && !drawnMale,
@@ -146,12 +238,6 @@ final class DinosaurPasses extends SubmitNodeStorage {
         return textures;
     }
 
-    /** Keeps the passes of every order: the base pass at order 0, each layer at its own. */
-    @Override
-    public SubmitNodeCollection order(int order) {
-        return new Recorder(this.submitted);
-    }
-
     /** One pass as submitted: its render type and the draw that the game runs later. */
     private record Submitted(
             RenderType type, SubmitNodeCollector.CustomGeometryRenderer geometry) {}
@@ -165,12 +251,15 @@ final class DinosaurPasses extends SubmitNodeStorage {
      */
     private record Pass(RenderType type, int vertices, int lowestAlpha) {}
 
-    /** Keeps the custom geometry of one order; other submits are stored as vanilla stores them. */
-    private static final class Recorder extends SubmitNodeCollection {
-        private final List<Submitted> submitted;
+    /**
+     * A collection of one order of the picture's storage that also hands each custom geometry to
+     * the recording layer while it records; the game draws everything as before.
+     */
+    private static final class Forwarding extends SubmitNodeCollection {
+        private final DinosaurPasses layer;
 
-        Recorder(List<Submitted> submitted) {
-            this.submitted = submitted;
+        Forwarding(DinosaurPasses layer) {
+            this.layer = layer;
         }
 
         @Override
@@ -178,7 +267,11 @@ final class DinosaurPasses extends SubmitNodeStorage {
                 PoseStack pose,
                 RenderType type,
                 SubmitNodeCollector.CustomGeometryRenderer geometry) {
-            this.submitted.add(new Submitted(type, geometry));
+            List<Submitted> recording = this.layer.recording;
+            if (recording != null) {
+                recording.add(new Submitted(type, geometry));
+            }
+            super.submitCustomGeometry(pose, type, geometry);
         }
     }
 

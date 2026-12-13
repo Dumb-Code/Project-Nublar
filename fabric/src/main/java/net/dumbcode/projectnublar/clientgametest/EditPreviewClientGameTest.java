@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtes
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,7 +42,8 @@ import org.lwjgl.glfw.GLFW;
  * pattern, with no hole through which the box shows (lead, 2026-12-13). {@code
  * f15_p10_card_brachiosaurus}, {@code f15_p10_card_triceratops} and {@code
  * f15_p10_card_dilophosaurus} show the same animals whole on the Sequence tab's card. The code
- * check of both: each pass of the animal draws opaque vertices ({@link DinosaurPasses}).
+ * check of both reads the game's own draw of the animal into the picture: each pass draws opaque
+ * vertices ({@link DinosaurPasses}).
  */
 public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static final int TURN_DEGREES = 60;
@@ -71,21 +73,20 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 checkTurns(test, brachiosaurus, "brachiosaurus");
                 test.load(drive, Playtest.genome(tyrannosaurus));
                 checkTurns(test, tyrannosaurus, "tyrannosaurus");
-                List<EntityType<? extends Dinosaur>> patterned =
-                        List.of(
-                                brachiosaurus,
-                                EntityInit.TRICERATOPS.get(),
-                                EntityInit.DILOPHOSAURUS.get());
-                for (EntityType<? extends Dinosaur> type : patterned) {
-                    checkPreviewLayers(test, type);
-                }
+                var triceratops = EntityInit.TRICERATOPS.get();
+                var dilophosaurus = EntityInit.DILOPHOSAURUS.get();
+                checkPreviewLayers(test, brachiosaurus);
+                checkPreviewLayers(test, triceratops);
+                checkPreviewLayers(test, dilophosaurus);
                 checkCensor(test, brachiosaurus, 0.30, false);
                 checkCensor(test, brachiosaurus, 0.29, true);
                 test.capture("f15_p10_censored_29");
                 test.named("Sequence");
-                for (EntityType<? extends Dinosaur> type : patterned) {
-                    checkCardLayers(test, type);
-                }
+                test.context.waitFor(client -> Playtest.frame(client).hasSprite("card_panel"));
+                // The card shows the Brachiosaurus of the last drive: each card below is new.
+                checkCardLayers(test, triceratops);
+                checkCardLayers(test, dilophosaurus);
+                checkCardLayers(test, brachiosaurus);
             }
         }
     }
@@ -135,8 +136,8 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Shows a species alone on the drive, turns it side-on, and checks that the preview draws its
-     * skin and every colour layer with opaque vertices.
+     * Shows a species alone on the drive and turns it side-on, then checks the game's own next draw
+     * of it into the preview's picture: its skin and every colour layer with opaque vertices.
      */
     private static void checkPreviewLayers(Playtest test, EntityType<? extends Dinosaur> type) {
         String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
@@ -147,29 +148,44 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         drag(test, (int) Math.round(Math.IEEEremainder(SIDE_ON_DEGREES - degrees, 360)));
         test.check(frame -> {
             var group = preview(frame);
+            double off = Math.IEEEremainder(degrees(group) - SIDE_ON_DEGREES, 360);
             require(
-                    Math.abs(Math.IEEEremainder(degrees(group) - SIDE_ON_DEGREES, 360)) < 1,
-                    "The preview of " + name + " did not turn side-on");
-            DinosaurPasses.requireEveryLayer(
-                    frame.client(),
-                    group.entities().getFirst().renderState(),
-                    "The preview of " + name);
+                    group.entities().size() == 2 && Math.abs(off) < 1,
+                    "The preview of " + name + " does not show it side-on beside the player");
         });
+        DinosaurPasses passes =
+                test.context.computeOnClient(client -> DinosaurPasses.arm(client, type));
+        test.context.waitFor(client -> passes.hasDrawn());
+        String where = "The preview of " + name;
+        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
         test.capture("f15_p10_layers_" + name);
     }
 
     /**
-     * Shows a species alone on the drive and checks that the Sequence tab's card draws its skin and
+     * Shows a species alone on the drive while the Sequence tab shows, then checks the game's own
+     * draw of the card's new picture: one animal of the species alone in the card, its skin and
      * every colour layer with opaque vertices.
      */
     private static void checkCardLayers(Playtest test, EntityType<? extends Dinosaur> type) {
         String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+        DinosaurPasses passes =
+                test.context.computeOnClient(client -> DinosaurPasses.arm(client, type));
         test.load(Playtest.sample(Playtest.driveWith(), type, 1.0), Playtest.genome(type));
-        test.context.waitFor(client -> shownType(Playtest.frame(client)) == type);
+        test.context.waitFor(client -> passes.hasDrawn());
         test.check(frame -> {
-            var card = preview(frame).entities().getFirst().renderState();
-            DinosaurPasses.requireEveryLayer(frame.client(), card, "The card of " + name);
+            require(
+                    frame.hasSprite("card_panel")
+                            && Playtest.widgets(frame.client(), ShareSlider.class).isEmpty(),
+                    "The Sequence tab does not show for the card of " + name);
+            List<GuiEntityGroupRenderState> groups = groups(frame);
+            require(
+                    groups.size() == 1
+                            && groups.getFirst().entities().size() == 1
+                            && shownType(frame) == type,
+                    "The card does not draw one " + name + " alone: " + groups.size() + " groups");
         });
+        String where = "The card of " + name;
+        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
         test.capture("f15_p10_card_" + name);
     }
 
