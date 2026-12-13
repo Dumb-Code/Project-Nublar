@@ -659,7 +659,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         }
         StatusDisplay status = renderState.getGeckolibData(STATUS);
         if (status != null) {
-            status.submit(poseStack, collector, camera);
+            status.submit(poseStack, collector, camera,
+                    Math.sqrt(renderState.blockPos.distToCenterSqr(camera.pos)),
+                    NublarConfig.statusDisplayRange());
         }
     }
 

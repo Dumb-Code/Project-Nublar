@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.AABB;
@@ -37,7 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * builds a line again and measures the panel only when the line's percent or the top issue
  * changes. It draws its sprites as quads from the PNG files
  * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
- * (T14). The sizes are in panel pixels, 40 to a block, and are the mock-up's start values.
+ * (T14). At full size there are 40 panel pixels to a block. The panel shrinks about its bottom
+ * centre near the camera and fades over the last quarter of its range.
  * <p>
  * The panel draws at full brightness, so it reads at night, and in layers a small depth step
  * apart (frame, track, fill, then the dot and the text) so that no two layers fight.
@@ -48,8 +50,13 @@ public final class StatusDisplay {
     /** The language key of a task line: the task's name, then its progress in percent. */
     public static final String TASK_KEY = "gui.projectnublar.status_display.task";
 
-    /** The size of one panel pixel, in blocks: vanilla's name tag scale. */
+    /** The size of one panel pixel at full size, in blocks: vanilla's name tag scale. */
     private static final float BLOCKS_PER_PIXEL = 0.025F;
+    // F1.4c G5: starting values for the distance fade and close-up scale.
+    private static final double FADE_START_FRACTION = 0.75;
+    private static final double FULL_SIZE_DISTANCE_BLOCKS = 6.0;
+    private static final double SIZE_EXPONENT = 1.5;
+    private static final double MIN_SIZE_DISTANCE_BLOCKS = 1.5;
     /** How far above the machine's top the panel's bottom edge floats, in blocks. */
     private static final double LIFT_BLOCKS = 0.5;
     /** The visible ring of the {@code status_panel} frame: its outline and its edge row. */
@@ -71,10 +78,6 @@ public final class StatusDisplay {
     private static final int BAR_WIDTH_PIXELS = 40;
     /** The depth between two layers of the panel, in panel pixels: vanilla's text effect step. */
     private static final float LAYER_STEP = 0.01F;
-    /** The colour of the task lines: white. */
-    private static final int TEXT_COLOUR = 0xFFFFFFFF;
-    /** The colour of a quad vertex: the texture as it is. */
-    private static final int WHITE = 255;
     /** The percent of a full run. */
     private static final int FULL_PERCENT = 100;
     /** The game time of a panel that has not taken the machine's fields yet. */
@@ -103,6 +106,8 @@ public final class StatusDisplay {
     /** The pose and the vertex consumer of the frame quads that {@link #drawFrame} sends. */
     private PoseStack.@Nullable Pose framePose;
     private @Nullable VertexConsumer frameConsumer;
+    /** White with this frame's alpha, shared by the task lines and the deferred quad drawers. */
+    private int panelColour;
     private @Nullable FormattedCharSequence issueLine;
     /** The issue that {@link #issueLine} shows; null for none. */
     private @Nullable MachineIssue shownIssue;
@@ -147,6 +152,21 @@ public final class StatusDisplay {
     public static boolean visible(double distanceSqr, int rangeBlocks, boolean enabled,
             boolean assembled) {
         return enabled && assembled && distanceSqr <= (double) rangeBlocks * rangeBlocks;
+    }
+
+    /** Returns full opacity until the fade starts, then falls linearly to zero at the range. */
+    static float opacity(double distanceBlocks, int rangeBlocks) {
+        double fadeBlocks = rangeBlocks * (1.0 - FADE_START_FRACTION);
+        return (float) Math.clamp((rangeBlocks - distanceBlocks) / fadeBlocks, 0.0, 1.0);
+    }
+
+    /** Returns the panel's world scale relative to full size, with a floor near the camera. */
+    static float sizeFactor(double distanceBlocks) {
+        if (distanceBlocks >= FULL_SIZE_DISTANCE_BLOCKS) {
+            return 1.0F;
+        }
+        double distance = Math.max(distanceBlocks, MIN_SIZE_DISTANCE_BLOCKS);
+        return (float) Math.pow(distance / FULL_SIZE_DISTANCE_BLOCKS, SIZE_EXPONENT);
     }
 
     /**
@@ -276,16 +296,25 @@ public final class StatusDisplay {
      * Sends the panel to the collector: the frame, the bar tracks, the fills, the power dot and
      * the text, facing the camera.
      *
-     * @param poseStack the pose at the master cell's corner
-     * @param collector the frame's collector
-     * @param camera    the camera of the frame
+     * @param poseStack      the pose at the master cell's corner
+     * @param collector      the frame's collector
+     * @param camera         the camera of the frame
+     * @param distanceBlocks the distance from the camera to the master cell's centre
+     * @param rangeBlocks    the configured range of the panel
      */
-    void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+    void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera,
+            double distanceBlocks, int rangeBlocks) {
+        int alpha = ARGB.as8BitChannel(opacity(distanceBlocks, rangeBlocks));
+        if (alpha == 0) {
+            return;
+        }
+        this.panelColour = ARGB.white(alpha);
+        float scale = BLOCKS_PER_PIXEL * sizeFactor(distanceBlocks);
         poseStack.pushPose();
         poseStack.translate(this.anchorX, this.anchorY, this.anchorZ);
         poseStack.mulPose(camera.orientation);
         // As vanilla's name tags: x to the right and y down, in panel pixels.
-        poseStack.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
+        poseStack.scale(scale, -scale, scale);
         poseStack.translate(-this.width / 2.0F, -this.height, 0.0F);
         collector.submitCustomGeometry(poseStack, this.frameType, this.frameDrawer);
         collector.submitCustomGeometry(poseStack, this.trackType, this.trackDrawer);
@@ -294,12 +323,12 @@ public final class StatusDisplay {
                 : this.unpoweredType, this.dotDrawer);
         for (int i = 0; i < this.taskLines.length; i++) {
             submitLine(poseStack, collector, this.taskLines[i], INSET_PIXELS + i * ROW_PIXELS,
-                    TEXT_COLOUR);
+                    this.panelColour);
         }
         if (this.issueLine != null) {
             submitLine(poseStack, collector, this.issueLine,
                     INSET_PIXELS + this.taskLines.length * ROW_PIXELS,
-                    HoverInfoProvider.FAULT_COLOUR);
+                    ARGB.color(alpha, HoverInfoProvider.FAULT_COLOUR));
         }
         poseStack.popPose();
     }
@@ -372,7 +401,7 @@ public final class StatusDisplay {
      * Adds one textured quad, its front to the camera: corners in the order top left, bottom
      * left, bottom right, top right, as a GUI quad with y down.
      */
-    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, float x0, float y0,
+    private void quad(VertexConsumer consumer, PoseStack.Pose pose, float x0, float y0,
             float x1, float y1, float u0, float v0, float u1, float v1, float z) {
         vertex(consumer, pose, x0, y0, z, u0, v0);
         vertex(consumer, pose, x0, y1, z, u0, v1);
@@ -380,9 +409,9 @@ public final class StatusDisplay {
         vertex(consumer, pose, x1, y0, z, u1, v0);
     }
 
-    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y,
+    private void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y,
             float z, float u, float v) {
-        consumer.addVertex(pose, x, y, z).setColor(WHITE, WHITE, WHITE, WHITE).setUv(u, v)
+        consumer.addVertex(pose, x, y, z).setColor(this.panelColour).setUv(u, v)
                 .setLight(LightCoordsUtil.FULL_BRIGHT);
     }
 }
