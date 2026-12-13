@@ -47,6 +47,10 @@ class GeneControlTest {
         fixture.restoreGenes();
     }
 
+    /**
+     * GeneGrid only. The host supplies the close callback and stands in for the screen widgets.
+     * This checks keyboard selection and callback ordering. EditPage.openGene needs a live screen.
+     */
     @Test
     void keyboardPickReplacesTheNumberPanelWithOnlyThePhenotypeList() {
         var panel = new RaisedPanel(SequencerWidgetLooks.raisedPanel(ContrastLevel.STANDARD));

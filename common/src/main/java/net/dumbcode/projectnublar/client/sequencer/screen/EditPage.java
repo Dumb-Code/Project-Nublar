@@ -9,7 +9,6 @@ import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
-import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -487,13 +486,22 @@ final class EditPage implements SequencerPage {
             return;
         }
         this.pickPending = false;
-        boolean accepted = this.candidate.model().verdict() == EditVerdict.OK;
+        Component added =
+                donorAddedMessage(this.candidate.model(), serverGenome(), this.pendingDonor);
         releaseControl(this.picker);
-        Component donor = this.pendingDonor;
         this.pendingDonor = null;
-        if (accepted && donor != null) {
-            showEvent(Component.translatable(ADDED_KEY, donor), SequencerSprites.MESSAGE_ACCENT);
+        if (added != null) {
+            showEvent(added, SequencerSprites.MESSAGE_ACCENT);
         }
+    }
+
+    /** Returns the message for a sendable donor pick, or null for a base or refused pick. */
+    static @Nullable Component donorAddedMessage(
+            EditModel model, @Nullable DinoData server, @Nullable Component donor) {
+        if (donor == null || server == null || !model.isSendable(server)) {
+            return null;
+        }
+        return Component.translatable(ADDED_KEY, donor);
     }
 
     /** Drops a pick whose mouse button is still down, and sends nothing. */

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -24,6 +25,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -253,6 +255,24 @@ class EditModelTest {
         assertFalse(
                 model(server, drive(100)).isSendable(server),
                 "a candidate equal to the server's genome is sent");
+    }
+
+    @Test
+    void aDonorAtSixtyNinePercentCanKeepTheStoredGenderButCannotChangeIt() {
+        DriveData drive = drive(69);
+        DinoData server = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+        var donor = new DinoData.EntityInfo(EntityTypes.TURTLE, null);
+        DinoData pick = EditModel.withDonor(server, null, donor, GATES);
+        EditModel kept = model(pick, drive);
+        EditModel changed = model(pick.withGenderChoice(GenderChoice.FEMALE, false), drive);
+        Component turtle = Component.literal("Turtle");
+
+        assertTrue(kept.isSendable(server));
+        assertFalse(changed.isSendable(server));
+        assertEquals(
+                Component.translatable(EditPage.ADDED_KEY, turtle),
+                EditPage.donorAddedMessage(kept, server, turtle));
+        assertNull(EditPage.donorAddedMessage(changed, server, turtle));
     }
 
     // The Advanced view's gene bars and the edit slots.
