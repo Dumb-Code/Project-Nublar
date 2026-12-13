@@ -24,7 +24,9 @@ import org.jetbrains.annotations.Nullable;
  * back to the server's value. A genome that the server's check refuses for the drive in the slot,
  * such as a save of the legacy page or a genome of a larger drive, is no start for an edit: no
  * single step would lead out of it. The candidate then starts from a clean genome of its base, when
- * the check passes that one. Not thread-safe: the client thread only.
+ * the check passes that one. A genome that only its sure gender pick takes over the edit slots
+ * stays in view with the slot reason: the player frees a slot or picks Random. Not thread-safe: the
+ * client thread only.
  */
 final class EditCandidate {
     private final Function<DinoData, EditModel> modelOf;
@@ -52,7 +54,8 @@ final class EditCandidate {
      * @param modelOf builds the model of a candidate from what the page knows now
      * @param send sends a candidate to the server in the checked edit packet
      * @param refused takes the reason when the server's check refuses a released candidate, which
-     *     then goes back
+     *     then goes back, or a Sequencer's genome that only its sure gender pick takes over the
+     *     edit slots
      * @throws NullPointerException if an argument is null
      */
     EditCandidate(
@@ -96,12 +99,15 @@ final class EditCandidate {
      * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot,
      * else a clean genome of its base ({@link EditModel#cleanGenome}) when the check passes that.
      * When neither passes, such as with no drive or too little DNA for the base, the form stays, so
-     * the page shows the genome that the server holds.
+     * the page shows the genome that the server holds. A form that only its sure gender pick takes
+     * over the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page
+     * shows the slot reason, so the player knows to free a slot or pick Random.
      */
     private void startFrom(DinoData server, EditGates gates) {
         EditModel start = this.modelOf.apply(EditModel.toNewForm(server, gates));
         EntityType<?> base = start.candidate().getBaseDino();
-        if (base != null && start.verdictAgainst(server) != EditVerdict.OK) {
+        boolean overBySurePick = start.isOverSlotsOnlyBySurePick(server);
+        if (base != null && !overBySurePick && start.verdictAgainst(server) != EditVerdict.OK) {
             EditModel clean = this.modelOf.apply(EditModel.cleanGenome(base));
             if (clean.verdict() == EditVerdict.OK) {
                 start = clean;
@@ -110,6 +116,9 @@ final class EditCandidate {
         this.unchanged = start.candidate();
         this.candidate = this.unchanged;
         this.model = start;
+        if (overBySurePick) {
+            this.refused.accept(EditVerdict.TOO_MANY_EDITS);
+        }
     }
 
     /**

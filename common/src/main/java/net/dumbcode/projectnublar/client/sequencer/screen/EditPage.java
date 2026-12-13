@@ -503,7 +503,7 @@ final class EditPage implements SequencerPage {
         }
     }
 
-    /** Shows why the server's check refused a released candidate, which went back (F3). */
+    /** Shows why the check refuses a released candidate (F3) or the genome that the page shows. */
     private void showRefusal(EditVerdict verdict) {
         showEvent(ColourRules.refusal(verdict), SequencerSprites.MESSAGE_ACCENT);
     }

@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -298,6 +299,51 @@ class EditCandidateTest {
     }
 
     /**
+     * A Male stored beside two edits turns sure at 80 % DNA in the check, and a sure pick uses an
+     * edit slot (D576): only the pick takes the genome over the drive's two slots. The page keeps
+     * the genome in view and shows the slot reason; a send that keeps all three goes back with the
+     * reason, and Random is sent (F8).
+     */
+    @Test
+    void aGenomeThatOnlyItsSurePickTakesOverTheSlotsStaysInViewWithTheReason() {
+        this.drive = drive(80);
+        DinoData server = twoEdits().withGenderChoice(GenderChoice.MALE, false);
+
+        EditCandidate candidate = following(server);
+
+        assertEquals(server, candidate.model().candidate());
+        assertEquals(List.of(EditVerdict.TOO_MANY_EDITS), this.refusals);
+        candidate.change(this.turtleSlider, withShare(server, EntityTypes.TURTLE, 10));
+        candidate.release(this.turtleSlider);
+        assertTrue(this.sent.isEmpty(), "a genome over the slots was sent");
+        assertEquals(
+                List.of(EditVerdict.TOO_MANY_EDITS, EditVerdict.TOO_MANY_EDITS), this.refusals);
+        DinoData random = server.withGenderChoice(GenderChoice.RANDOM, false);
+        candidate.change(this.turtleSlider, random);
+        candidate.release(this.turtleSlider);
+        assertEquals(List.of(random), this.sent);
+    }
+
+    /**
+     * A genome that is over the edit slots with Random too, a coloured layer beside two edits and
+     * the sure Male, starts from a clean genome with no reason (F2, F8).
+     */
+    @Test
+    void aGenomeOverTheSlotsForAnotherReasonStartsFromACleanGenome() {
+        this.drive = drive(80);
+        DinoData server =
+                twoEdits()
+                        .withGenderChoice(GenderChoice.MALE, false)
+                        .withLayerColours(
+                                Map.of(VariantLayer.ownSet("base"), LayerColour.of(0x123456)));
+
+        EditCandidate candidate = following(server);
+
+        assertEquals(baseOnly(), candidate.model().candidate());
+        assertTrue(this.refusals.isEmpty(), "a clean start gave a reason");
+    }
+
+    /**
      * With too little DNA for the base itself a clean genome is refused too: the page keeps the
      * stored genome in view (F2).
      */
@@ -336,6 +382,14 @@ class EditCandidateTest {
     private static DinoData withShare(DinoData candidate, EntityType<?> donor, int share) {
         return EditModel.withDonorShare(
                 candidate, new DinoData.EntityInfo(donor, null), share, GATES);
+    }
+
+    /** The base at 100 % with a +5 % immunity edit and a +5 % speed edit: two edit slots. */
+    private static DinoData twoEdits() {
+        DinoData genome = baseOnly();
+        genome.setGeneValue(Genes.byName("immunity"), 5);
+        genome.setGeneValue(Genes.byName("speed"), 5);
+        return genome;
     }
 
     /** A genome of the base species at 100 % with no donor: the new form. */

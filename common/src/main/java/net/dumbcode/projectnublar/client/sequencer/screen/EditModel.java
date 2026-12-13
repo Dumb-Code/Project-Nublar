@@ -574,6 +574,23 @@ final class EditModel {
         return EditRules.check(this.candidate, context(), serverGenome.genderChoice());
     }
 
+    /**
+     * Returns true when the candidate's sure gender pick is the only thing over the edit slots: the
+     * server's check refuses it for too many edits and passes it with Random. A drive that reaches
+     * the gender sure threshold makes a stored Male or Female sure, and a sure pick uses a slot
+     * (D576); with no slot free, the server keeps the stored pick not sure ({@link
+     * EditRules#withSureFromDrive}). Its next send must free a slot or pick Random.
+     *
+     * @param serverGenome the Sequencer's genome as the client has it
+     */
+    boolean isOverSlotsOnlyBySurePick(DinoData serverGenome) {
+        if (verdictAgainst(serverGenome) != EditVerdict.TOO_MANY_EDITS) {
+            return false;
+        }
+        DinoData random = this.candidate.withGenderChoice(GenderChoice.RANDOM, false);
+        return EditRules.check(random, context()) == EditVerdict.OK;
+    }
+
     /** The context of the server's check: the same snapshot that the open bars read. */
     private EditContext context() {
         return new EditContext(
