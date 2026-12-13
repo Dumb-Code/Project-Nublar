@@ -16,14 +16,12 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.saved;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName;
 
 import java.util.function.Supplier;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -345,12 +343,12 @@ public final class SequencerSoundGameTests {
     }
 
     /**
-     * Fills the synthesis inputs with the dev chip and presses Begin. The Edit data gets a dinosaur
-     * base first, a clean Tyrannosaurus: the drive holds 40 %, below the clone threshold, so Begin
-     * would refuse Edit data with no dinosaur base.
+     * Fills the synthesis inputs with the dev chip and presses Begin. The Edit data gets the rig's
+     * dinosaur base first ({@link SequencerMachine#rigEditData}): the drive holds 40 %, below the
+     * clone threshold, so Begin would refuse Edit data with no dinosaur base.
      */
     private static void startSynthesis(SequencerBlockEntity sequencer) {
-        sequencer.setDinoData(DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get()));
+        SequencerMachine.rigEditData(sequencer);
         sequencer.setItem(
                 SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));

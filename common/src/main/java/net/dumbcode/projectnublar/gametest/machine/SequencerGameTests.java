@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -20,7 +19,6 @@ import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -896,12 +894,12 @@ public final class SequencerGameTests {
 
     /**
      * Fills the synthesis inputs: a water bucket, {@link #MATTER_STACK} bone meal, sugar and oak
-     * leaves, and one empty test tube, and gives the Edit data a dinosaur base, a clean
-     * Tyrannosaurus as the rig's: Begin refuses Edit data with no dinosaur base when the drive
+     * leaves, and one empty test tube, and gives the Edit data the rig's dinosaur base ({@link
+     * SequencerMachine#rigEditData}): Begin refuses Edit data with no dinosaur base when the drive
      * gives none.
      */
     private static void fillSynthInputs(SequencerBlockEntity sequencer) {
-        sequencer.setDinoData(DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get()));
+        SequencerMachine.rigEditData(sequencer);
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         sequencer.setItem(
                 SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, MATTER_STACK));

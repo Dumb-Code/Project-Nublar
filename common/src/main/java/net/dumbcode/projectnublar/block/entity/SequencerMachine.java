@@ -324,6 +324,21 @@ public final class SequencerMachine {
     }
 
     /**
+     * Gives the Sequencer the rig's Edit data: the sample's species, the Tyrannosaurus, at 100 %,
+     * as a player picks it on the Edit tab before Begin. Begin refuses Edit data with no dinosaur
+     * base when the drive gives none at the clone threshold, so the GameTests that press Begin with
+     * a drive of their own set it too.
+     *
+     * @param sequencer the Sequencer
+     */
+    public static void rigEditData(SequencerBlockEntity sequencer) {
+        DinoData choice = new DinoData();
+        choice.setBaseDino(EntityInit.TYRANNOSAURUS_REX.get());
+        choice.setBasePercentage(RIG_BASE_PERCENTAGE);
+        sequencer.setDinoData(choice);
+    }
+
+    /**
      * The rig ({@code /projectnublar machine rig sequencer}): a Hard Drive, the rig's sample
      * ({@link #rigSample}), the synthesis inputs (a water bucket, {@link #RIG_INGREDIENT_COUNT}
      * bone meal, sugar and oak leaves, one empty test tube) and a full buffer. The Edit tab's
@@ -331,10 +346,7 @@ public final class SequencerMachine {
      */
     private static void rig(MachineBlockEntity machine) {
         if (machine instanceof SequencerBlockEntity sequencer) {
-            DinoData choice = new DinoData();
-            choice.setBaseDino(EntityInit.TYRANNOSAURUS_REX.get());
-            choice.setBasePercentage(RIG_BASE_PERCENTAGE);
-            sequencer.setDinoData(choice);
+            rigEditData(sequencer);
         }
         machine.setItem(SLOT_STORAGE, new ItemStack(ItemInit.HARD_DRIVE.get()));
         machine.setItem(SLOT_DNA_INPUT, rigSample());
