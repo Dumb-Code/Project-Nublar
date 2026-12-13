@@ -348,12 +348,26 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         return cache;
     }
 
-    public void setSensor(ItemStack sensorStack) {
-        this.sensor = sensorStack;
+    /** Returns a copy of the installed leveling sensor, or an empty stack. */
+    public ItemStack getSensor() {
+        return sensor.copy();
     }
 
+    /** Installs one sensor from the stack without changing the caller's stack. */
+    public void setSensor(ItemStack sensorStack) {
+        this.sensor = sensorStack.copyWithCount(1);
+        updateBlock();
+    }
+
+    /** Returns a copy of the installed computer chip, or an empty stack. */
+    public ItemStack getChip() {
+        return chip.copy();
+    }
+
+    /** Installs one chip from the stack without changing the caller's stack. */
     public void setChip(ItemStack chipStack) {
-        this.chip = chipStack;
+        this.chip = chipStack.copyWithCount(1);
+        updateBlock();
     }
 
     @Override

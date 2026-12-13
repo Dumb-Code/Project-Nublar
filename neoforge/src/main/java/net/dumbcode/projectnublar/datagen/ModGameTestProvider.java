@@ -697,7 +697,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anotherfossilclearstheprogress", 20),
             machineTest("anemptyfossilslotraisesnoinputissue", 20),
             machineTest("synthesiswithadriveneedsnosample", 40),
-            machineTest("synthesisthatlosesaninputsaysnoinputuntilitisback", 40));
+            machineTest("synthesisthatlosesaninputsaysnoinputuntilitisback", 40),
+            machineTest("theeggprintertakesonechipofastack", 20),
+            machineTest("asecondchipofthesamekindstaysinthehand", 20),
+            machineTest("anotherchipgivestheoldoneback", 20),
+            machineTest("asecondlevelingsensorstaysinthehand", 20),
+            machineTest("shiftclickmovesplantmatterintotheincubator", 20),
+            machineTest("shiftclicktakesastackoutoftheincubator", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

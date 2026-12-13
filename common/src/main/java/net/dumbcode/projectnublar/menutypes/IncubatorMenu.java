@@ -106,9 +106,29 @@ public class IncubatorMenu extends AbstractContainerMenu {
         return pos;
     }
 
+    /** Takes any machine stack out. Only plant matter can go in without a bed position. */
     @Override
     public ItemStack quickMoveStack(Player pPlayer, int pIndex) {
-        return ItemStack.EMPTY;
+        Slot slot = getSlot(pIndex);
+        if (!eggAndInventorySlotsAdded || !slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack before = stack.copy();
+        int inventoryStart = slots.size() - Inventory.INVENTORY_SIZE;
+        boolean moved = pIndex < inventoryStart
+                ? moveItemStackTo(stack, inventoryStart, slots.size(), false)
+                : getSlot(0).mayPlace(stack) && moveItemStackTo(stack, 0, 1, false);
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        slot.onTake(pPlayer, stack);
+        return before;
     }
 
     @Override

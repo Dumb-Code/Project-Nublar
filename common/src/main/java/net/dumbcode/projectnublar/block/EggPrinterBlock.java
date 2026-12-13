@@ -38,25 +38,33 @@ public class EggPrinterBlock extends MultiEntityBlock {
         return CODEC;
     }
 
+    /** Installs one new upgrade, returning a replaced chip, or opens the printer as usual. */
     @Override
-    protected InteractionResult useItemOn(ItemStack pStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        if (!pLevel.isClientSide()) {
-            BlockEntity blockEntity = pLevel.getBlockEntity(MultiBlock.getCorePos(pState, pPos));
-            if (blockEntity instanceof EggPrinterBlockEntity sbe) {
-                if (pPlayer.getItemInHand(pHand).is(ItemInit.LEVELING_SENSOR.get())) {
-                    sbe.setSensor(pPlayer.getMainHandItem().copy());
-                    pPlayer.getItemInHand(pHand).shrink(1);
-                    return InteractionResult.CONSUME;
-                }
-                if (pPlayer.getItemInHand(pHand).getItem() instanceof ComputerChipItem) {
-                    sbe.setChip(pPlayer.getMainHandItem().copy());
-                    pPlayer.getItemInHand(pHand).shrink(1);
+    protected InteractionResult useItemOn(ItemStack pStack, BlockState pState, Level pLevel,
+            BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
+        if (pLevel.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        BlockEntity blockEntity = pLevel.getBlockEntity(MultiBlock.getCorePos(pState, pPos));
+        if (blockEntity instanceof EggPrinterBlockEntity printer) {
+            if (pStack.is(ItemInit.LEVELING_SENSOR.get()) && printer.getSensor().isEmpty()) {
+                printer.setSensor(pStack);
+                pStack.shrink(1);
+                return InteractionResult.CONSUME;
+            }
+            if (pStack.getItem() instanceof ComputerChipItem chip) {
+                ItemStack oldChip = printer.getChip();
+                if (!oldChip.is(chip)) {
+                    if (!oldChip.isEmpty()) {
+                        popResource(pLevel, pPos, oldChip);
+                    }
+                    printer.setChip(pStack);
+                    pStack.shrink(1);
                     return InteractionResult.CONSUME;
                 }
             }
-            return super.useItemOn(pStack, pState, pLevel, pPos, pPlayer, pHand, pHit);
         }
-        return InteractionResult.SUCCESS;
+        return super.useItemOn(pStack, pState, pLevel, pPos, pPlayer, pHand, pHit);
     }
 
     @Override

@@ -11,15 +11,18 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
+import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -34,6 +37,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -42,12 +49,15 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -126,6 +136,7 @@ public final class MachineGameTests {
     private static final BlockPos FIRST_MACHINE_CORE = new BlockPos(4, FLOOR_Y, 4);
     /** East step between two cores: 2 machine columns and a gap, so no generator touches two. */
     private static final int MACHINE_SPACING = 6;
+    private static final int REPEAT_CLICKS = 10;
 
     private MachineGameTests() {
     }
@@ -487,5 +498,141 @@ public final class MachineGameTests {
         sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
         sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+    }
+
+    /** Checks that the printer keeps one chip and leaves the rest of the stack in hand. */
+    public static void theEggPrinterTakesOneChipOfAStack(GameTestHelper helper) {
+        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
+                EggPrinterBlockEntity.class);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
+        Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
+
+        helper.useBlock(CORE, player);
+
+        assertStack(helper, player.getMainHandItem(), iron, 2, "hand");
+        assertStack(helper, printer.getChip(), iron, 1, "printer");
+        helper.succeed();
+    }
+
+    /** Checks that every repeat click opens the printer and leaves both spare chips alone. */
+    public static void aSecondChipOfTheSameKindStaysInTheHand(GameTestHelper helper) {
+        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
+                EggPrinterBlockEntity.class);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
+        Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
+        helper.useBlock(CORE, player);
+
+        repeatPrinterClicks(helper, player);
+
+        assertStack(helper, player.getMainHandItem(), iron, 2, "hand");
+        assertStack(helper, printer.getChip(), iron, 1, "printer");
+        helper.assertItemEntityNotPresent(iron);
+        helper.succeed();
+    }
+
+    /** Checks that an off-hand gold chip replaces the iron chip and drops it at the printer. */
+    public static void anotherChipGivesTheOldOneBack(GameTestHelper helper) {
+        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
+                EggPrinterBlockEntity.class);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
+        Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
+        Item gold = ItemInit.GOLD_COMPUTER_CHIP.get();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
+        helper.useBlock(CORE, player);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(gold));
+
+        BlockPos pos = printer.getBlockPos();
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, true);
+        printer.getBlockState().useItemOn(player.getOffhandItem(), helper.getLevel(), player,
+                InteractionHand.OFF_HAND, hit);
+
+        helper.assertItemEntityCountIs(iron, CORE, 0, 1);
+        helper.assertTrue(player.getOffhandItem().isEmpty(), "gold chip still in the off hand");
+        assertStack(helper, player.getMainHandItem(), iron, 2, "main hand");
+        assertStack(helper, printer.getChip(), gold, 1, "printer");
+        helper.succeed();
+    }
+
+    /** Checks that the first sensor goes in and the spare opens the printer on every click. */
+    public static void aSecondLevelingSensorStaysInTheHand(GameTestHelper helper) {
+        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
+                EggPrinterBlockEntity.class);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
+        Item sensor = ItemInit.LEVELING_SENSOR.get();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(sensor, 2));
+        helper.useBlock(CORE, player);
+        assertStack(helper, player.getMainHandItem(), sensor, 1, "hand after installation");
+
+        repeatPrinterClicks(helper, player);
+
+        assertStack(helper, player.getMainHandItem(), sensor, 1, "hand");
+        assertStack(helper, printer.getSensor(), sensor, 1, "printer");
+        helper.assertItemEntityNotPresent(sensor);
+        helper.succeed();
+    }
+
+    private static void repeatPrinterClicks(GameTestHelper helper, ServerPlayer player) {
+        for (int click = 1; click <= REPEAT_CLICKS; click++) {
+            helper.useBlock(CORE, player);
+            helper.assertTrue(player.containerMenu instanceof EggPrinterMenu,
+                    "repeat click " + click + " left the printer closed");
+            player.closeContainer();
+        }
+    }
+
+    /** Checks that shift-click sends plant matter to its input and leaves eggs for a bed click. */
+    public static void shiftClickMovesPlantMatterIntoTheIncubator(GameTestHelper helper) {
+        var incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
+                IncubatorBlockEntity.class);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var inventory = player.getInventory();
+        var menu = incubator.createMenu(0, inventory, player);
+        helper.assertTrue(menu != null, "the Incubator opened no menu");
+        int hotbar = menu.findSlot(inventory, 0).orElseThrow();
+        inventory.setItem(0, new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
+
+        menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, player);
+
+        helper.assertTrue(inventory.getItem(0).isEmpty(), "plant matter left in the hotbar");
+        assertStack(helper, incubator.getItem(IncubatorBlockEntity.SLOT_PLANT_MATTER),
+                Items.OAK_LEAVES, MATTER_STACK, "plant matter slot");
+        Item egg = ItemInit.UNINCUBATED_EGG.get();
+        inventory.setItem(0, new ItemStack(egg));
+        menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, player);
+        assertStack(helper, inventory.getItem(0), egg, 1, "hotbar");
+        helper.succeed();
+    }
+
+    /** Checks that shift-click returns both plant matter and a bed egg to the inventory. */
+    public static void shiftClickTakesAStackOutOfTheIncubator(GameTestHelper helper) {
+        var incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
+                IncubatorBlockEntity.class);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var inventory = player.getInventory();
+        var menu = incubator.createMenu(0, inventory, player);
+        helper.assertTrue(menu != null, "the Incubator opened no menu");
+        int plant = IncubatorBlockEntity.SLOT_PLANT_MATTER;
+        incubator.setItem(plant, new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
+        Item egg = ItemInit.UNINCUBATED_EGG.get();
+        incubator.setItem(EGG_SLOT, new ItemStack(egg));
+
+        menu.clicked(menu.findSlot(incubator, plant).orElseThrow(), 0,
+                ContainerInput.QUICK_MOVE, player);
+        menu.clicked(menu.findSlot(incubator, EGG_SLOT).orElseThrow(), 0,
+                ContainerInput.QUICK_MOVE, player);
+
+        helper.assertTrue(incubator.isEmpty(), "the Incubator still holds a stack");
+        helper.assertValueEqual(inventory.countItem(Items.OAK_LEAVES), MATTER_STACK,
+                "plant matter in the inventory");
+        helper.assertValueEqual(inventory.countItem(egg), 1, "eggs in the inventory");
+        helper.succeed();
+    }
+
+    private static void assertStack(GameTestHelper helper, ItemStack stack, Item item, int count,
+                                    String location) {
+        helper.assertTrue(stack.is(item) && stack.getCount() == count,
+                location + " holds " + stack + ", expected " + count + " " + item);
     }
 }

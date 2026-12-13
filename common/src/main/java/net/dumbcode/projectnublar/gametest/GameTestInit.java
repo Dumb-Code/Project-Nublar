@@ -774,6 +774,18 @@ public final class GameTestInit {
                 () -> SequencingGameTests::synthesisWithADriveNeedsNoSample);
         TEST_FUNCTIONS.register("synthesisthatlosesaninputsaysnoinputuntilitisback",
                 () -> SequencerGameTests::synthesisThatLosesAnInputSaysNoInputUntilItIsBack);
+        TEST_FUNCTIONS.register("theeggprintertakesonechipofastack",
+                () -> MachineGameTests::theEggPrinterTakesOneChipOfAStack);
+        TEST_FUNCTIONS.register("asecondchipofthesamekindstaysinthehand",
+                () -> MachineGameTests::aSecondChipOfTheSameKindStaysInTheHand);
+        TEST_FUNCTIONS.register("anotherchipgivestheoldoneback",
+                () -> MachineGameTests::anotherChipGivesTheOldOneBack);
+        TEST_FUNCTIONS.register("asecondlevelingsensorstaysinthehand",
+                () -> MachineGameTests::aSecondLevelingSensorStaysInTheHand);
+        TEST_FUNCTIONS.register("shiftclickmovesplantmatterintotheincubator",
+                () -> MachineGameTests::shiftClickMovesPlantMatterIntoTheIncubator);
+        TEST_FUNCTIONS.register("shiftclicktakesastackoutoftheincubator",
+                () -> MachineGameTests::shiftClickTakesAStackOutOfTheIncubator);
     }
 
     private GameTestInit() {

@@ -205,6 +205,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anoldmachinecore
 common/src/generated/resources/data/projectnublar/test_instance/anoldsequencerremovesitselfwithnodrop.json
 common/src/generated/resources/data/projectnublar/test_instance/anopenmenusetstheflagandasecondplayerkeepsit.json
 common/src/generated/resources/data/projectnublar/test_instance/anopensequencerisanimatedandanidleclosedoneisnot.json
+common/src/generated/resources/data/projectnublar/test_instance/anotherchipgivestheoldoneback.json
 common/src/generated/resources/data/projectnublar/test_instance/anotherfossilclearstheprogress.json
 common/src/generated/resources/data/projectnublar/test_instance/anotheritemintheleftoverslotholdstherun.json
 common/src/generated/resources/data/projectnublar/test_instance/anotheritemstaysoutofthepouch.json
@@ -255,7 +256,9 @@ common/src/generated/resources/data/projectnublar/test_instance/asamplewhoseentr
 common/src/generated/resources/data/projectnublar/test_instance/asavedpartsvaluebeyondthedefinitionloads.json
 common/src/generated/resources/data/projectnublar/test_instance/asavedslotcountthatdiffersloadsandresizes.json
 common/src/generated/resources/data/projectnublar/test_instance/asavewithoutthekeyloadsswitchedon.json
+common/src/generated/resources/data/projectnublar/test_instance/asecondchipofthesamekindstaysinthehand.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondgeneratorstartsbothagain.json
+common/src/generated/resources/data/projectnublar/test_instance/asecondlevelingsensorstaysinthehand.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondpaddocktripseverygenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondtubeaddsandneverresets.json
 common/src/generated/resources/data/projectnublar/test_instance/asequencerwithheldprogresssendsnoupdatepertick.json
@@ -402,7 +405,9 @@ common/src/generated/resources/data/projectnublar/test_instance/sequencingandsyn
 common/src/generated/resources/data/projectnublar/test_instance/serverpublishessixfossilspecies.json
 common/src/generated/resources/data/projectnublar/test_instance/severaldueneedtimesgiveonetickeach.json
 common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovesonechiponly.json
+common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovesplantmatterintotheincubator.json
 common/src/generated/resources/data/projectnublar/test_instance/shiftclickmovestotherightslots.json
+common/src/generated/resources/data/projectnublar/test_instance/shiftclicktakesastackoutoftheincubator.json
 common/src/generated/resources/data/projectnublar/test_instance/silktouchdropstheorewithitsstate.json
 common/src/generated/resources/data/projectnublar/test_instance/sixtyidleconduitsrunnotick.json
 common/src/generated/resources/data/projectnublar/test_instance/slotandrightclickgivethesametierandlook.json
@@ -445,6 +450,7 @@ common/src/generated/resources/data/projectnublar/test_instance/thedoorisopenten
 common/src/generated/resources/data/projectnublar/test_instance/thedoorplaysitsownopenandcloseevents.json
 common/src/generated/resources/data/projectnublar/test_instance/thedriveslotholdsonedrive.json
 common/src/generated/resources/data/projectnublar/test_instance/theeggprinterslottakestheembryosyringe.json
+common/src/generated/resources/data/projectnublar/test_instance/theeggprintertakesonechipofastack.json
 common/src/generated/resources/data/projectnublar/test_instance/thefiltertakesitsdurabilityfromtheconfig.json
 common/src/generated/resources/data/projectnublar/test_instance/theflagclearswhenthelastplayerleaves.json
 common/src/generated/resources/data/projectnublar/test_instance/theflagsendsonesyncperchange.json
