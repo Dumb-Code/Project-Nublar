@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.network.c2s;
 
+import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -9,8 +10,6 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
-import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
-import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -38,11 +37,26 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
     /** The payload id; the same id as on 1.20.1. */
     public static final Type<UpdateEditInfoPacket> TYPE = new Type<>(Constants.modLoc(ID));
 
+    /** What the server does after a refusal: nothing until the loader's set-up sets it. */
+    private static RefusalAnswer refusalAnswer = (player, containerId, verdict) -> {};
+
     /** The DinoData, then the position. */
     public static final StreamCodec<RegistryFriendlyByteBuf, UpdateEditInfoPacket> STREAM_CODEC = StreamCodec.composite(
             DinoData.STREAM_CODEC, UpdateEditInfoPacket::info,
             BlockPos.STREAM_CODEC, UpdateEditInfoPacket::pos,
             UpdateEditInfoPacket::new);
+
+    /**
+     * Sets what the server does after its check refused a packet: each loader's common set-up
+     * sets it to send the player the reason ({@code EditRefusals.answer}, F1.5 Task 20). A hook,
+     * so this package names neither the payload nor the platform service, which would close a
+     * package cycle. Set once at set-up, read on the server thread.
+     *
+     * @param answer tells the player who sent a refused packet why
+     */
+    public static void setRefusalAnswer(RefusalAnswer answer) {
+        refusalAnswer = Objects.requireNonNull(answer, "answer");
+    }
 
     @Override
     public Type<UpdateEditInfoPacket> type() {
@@ -54,7 +68,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
      * one debug line when the sender has no menu of this Sequencer open or the block is no
      * Sequencer. Else the Sequencer checks the wish against its drive ({@link
      * SequencerBlockEntity#applyEdit}); a refusal logs the player, the position and the reason
-     * ({@link SequencerPayloadChecks}), and tells the player why ({@link EditRefusalPayload}).
+     * ({@link SequencerPayloadChecks}), and the refusal hook tells the player why ({@link
+     * #setRefusalAnswer}).
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it
@@ -70,8 +85,20 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
         EditVerdict verdict = sequencer.applyEdit(info, base);
         if (verdict != EditVerdict.OK) {
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
-            Services.NETWORK.sendToPlayer(
-                    sender, new EditRefusalPayload(sender.containerMenu.containerId, verdict));
+            refusalAnswer.refused(sender, sender.containerMenu.containerId, verdict);
         }
+    }
+
+    /** What the server does after its check refused an edit packet. */
+    @FunctionalInterface
+    public interface RefusalAnswer {
+        /**
+         * Takes a refusal.
+         *
+         * @param player the player who sent the packet
+         * @param containerId the id of the player's open menu
+         * @param verdict why; never OK
+         */
+        void refused(ServerPlayer player, int containerId, EditVerdict verdict);
     }
 }

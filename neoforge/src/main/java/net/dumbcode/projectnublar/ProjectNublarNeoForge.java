@@ -19,6 +19,8 @@ import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
+import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.colour.EditRefusals;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
@@ -71,6 +73,7 @@ public class ProjectNublarNeoForge {
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
+        UpdateEditInfoPacket.setRefusalAnswer(EditRefusals::answer);
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
