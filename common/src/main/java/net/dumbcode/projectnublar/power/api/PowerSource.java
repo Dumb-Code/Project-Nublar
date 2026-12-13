@@ -18,7 +18,7 @@ public interface PowerSource {
     int energyOnOfferFe();
 
     /**
-     * Takes energy out of the source's buffer: what the network's endpoints took this tick.
+     * Takes energy out of the source's buffer for deliveries and line loss this tick.
      *
      * @param amountFe the energy in FE, 0 to what {@link #energyOnOfferFe()} returned this tick
      * @throws IllegalArgumentException if {@code amountFe} is below 0 or above the buffer
@@ -51,14 +51,17 @@ public interface PowerSource {
     void setTripped(boolean tripped);
 
     /**
-     * Takes the load of the source's network for its hover box: the rated draw of the running
-     * consumers and the rated output of the generators that are switched on and have fuel. The
-     * network calls it once every 20 ticks, with the same numbers while nothing changed.
+     * Takes the load of the source's network for its hover box, including line loss, and the rated
+     * output of the generators that are switched on and have fuel. The network calls it once every
+     * 20 ticks, with the same numbers while nothing changed.
      *
-     * @param demandFePerTick the network's rated demand in FE per tick, at least 0
+     * @param demandFePerTick the network's source load in FE per tick, at least 0
      * @param supplyFePerTick the network's supply in FE per tick, at least 0
      */
     void showLoad(int demandFePerTick, int supplyFePerTick);
+
+    /** Takes the whole percent of the displayed load lost in transit, zero to hide the line. */
+    void showLineLoss(int percent);
 
     /** Returns true while the player has the source switched on. */
     boolean isSwitchedOn();

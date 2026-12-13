@@ -14,7 +14,7 @@ public final class OverloadRule {
      * Returns whether a network trips its generators. A network with no burning supply is not
      * overloaded: it has no power. A demand equal to the supply does not trip.
      *
-     * @param demandFePerTick the rated draw of the network's running consumers, at least 0
+     * @param demandFePerTick the source load including line loss, at least 0
      * @param burningSupplyFePerTick the rated output of the network's generators that are switched
      *     on and burn, at least 0
      * @param overloadTrips the value of {@code power.overload_trips}; {@code false} never trips
@@ -22,7 +22,7 @@ public final class OverloadRule {
      * @throws IllegalArgumentException if a value is below 0
      */
     public static boolean trips(
-            int demandFePerTick, int burningSupplyFePerTick, boolean overloadTrips) {
+            long demandFePerTick, long burningSupplyFePerTick, boolean overloadTrips) {
         checkNotNegative(demandFePerTick, burningSupplyFePerTick);
         return overloadTrips
                 && burningSupplyFePerTick > 0
@@ -33,18 +33,18 @@ public final class OverloadRule {
      * Returns whether a tripped network's generators may start again: the supply covers the demand,
      * because the player removed load or added a generator.
      *
-     * @param demandFePerTick the rated draw of the network's running consumers, at least 0
+     * @param demandFePerTick the source load including line loss, at least 0
      * @param fuelledSupplyFePerTick the rated output of the network's generators that are switched
      *     on and have fuel, at least 0
      * @return {@code true} when the supply is at or above the demand
      * @throws IllegalArgumentException if a value is below 0
      */
-    public static boolean canRestart(int demandFePerTick, int fuelledSupplyFePerTick) {
+    public static boolean canRestart(long demandFePerTick, long fuelledSupplyFePerTick) {
         checkNotNegative(demandFePerTick, fuelledSupplyFePerTick);
         return fuelledSupplyFePerTick >= demandFePerTick;
     }
 
-    private static void checkNotNegative(int demandFePerTick, int supplyFePerTick) {
+    private static void checkNotNegative(long demandFePerTick, long supplyFePerTick) {
         if (demandFePerTick < 0 || supplyFePerTick < 0) {
             throw new IllegalArgumentException(
                     "demand "

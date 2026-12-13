@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aloweredlossstartsatrippednetworkagain",
+  "function": "projectnublar:aloweredlossstartsatrippednetworkagain",
+  "max_ticks": 60,
+  "structure": "projectnublar:herd_arena"
+}

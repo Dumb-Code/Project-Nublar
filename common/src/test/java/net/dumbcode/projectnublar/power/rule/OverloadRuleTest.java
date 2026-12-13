@@ -48,6 +48,16 @@ class OverloadRuleTest {
     }
 
     @Test
+    void aDemandPastTheLargestIntTripsAtTheLargestSupply() {
+        assertTrue(OverloadRule.trips(2_147_483_650L, Integer.MAX_VALUE, true));
+    }
+
+    @Test
+    void aDemandPastTheLargestIntDoesNotStartAgainAtTheLargestSupply() {
+        assertFalse(OverloadRule.canRestart(2_147_483_650L, Integer.MAX_VALUE));
+    }
+
+    @Test
     void aNegativeValueThrows() {
         assertThrows(IllegalArgumentException.class, () -> OverloadRule.trips(-1, 200, true));
         assertThrows(IllegalArgumentException.class, () -> OverloadRule.trips(10, -1, true));

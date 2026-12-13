@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:thehoverloadlinefollowsthenetwork",
   "function": "projectnublar:thehoverloadlinefollowsthenetwork",
   "max_ticks": 60,
   "structure": "projectnublar:herd_arena"

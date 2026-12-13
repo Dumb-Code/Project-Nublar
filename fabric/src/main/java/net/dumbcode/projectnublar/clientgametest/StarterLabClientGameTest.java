@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.power.rule.ConduitLoss;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -120,15 +121,32 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
                                                         instanceof TestMachineBlockEntity machine
                                                 && machine.ratedDrawFePerTick() == machineDraw),
                 START_TIMEOUT_TICKS);
-        int demand =
-                MACHINES.size() * machineDraw
-                        + CONSUMERS * TestConsumerBlockEntity.DRAW_FE_PER_TICK;
+        int demand = sourceLoad(machineDraw);
         require(
                 machineDraw > 0
                         && NublarConfig.basicBufferFe() > 0
                         && demand < NublarConfig.basicOutputFePerTick(),
                 "Configured starter lab needs positive draw, a buffer and spare output");
         return demand;
+    }
+
+    // The upper cell is directly above its master. Each receiver touches just its own column.
+    private static int sourceLoad(int machineDraw) {
+        int copper = NublarConfig.copperConduitLoss();
+        int cap = NublarConfig.conduitLossCap();
+        long price = 0;
+        for (int index = 0; index < CONSUMERS; index++) {
+            int length = consumerPos(index).getX() - GENERATOR.getX();
+            price +=
+                    ConduitLoss.price(
+                            TestConsumerBlockEntity.DRAW_FE_PER_TICK,
+                            Math.min(cap, length * copper));
+        }
+        for (BlockPos machine : MACHINES) {
+            int length = machine.getX() - GENERATOR.getX();
+            price += ConduitLoss.price(machineDraw, Math.min(cap, length * copper));
+        }
+        return Math.toIntExact(ConduitLoss.wholeFe(price));
     }
 
     private static boolean machineBuffersLead(ServerLevel level, AtomicBoolean storedTooEarly) {

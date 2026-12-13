@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:acreativegeneratornevertrips",
   "function": "projectnublar:acreativegeneratornevertrips",
   "max_ticks": 40,
   "structure": "projectnublar:herd_arena"

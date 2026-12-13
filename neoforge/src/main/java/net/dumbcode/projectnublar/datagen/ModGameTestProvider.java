@@ -124,23 +124,41 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("alockedmachinetabkeepstheopenmenu"));
 
     /**
-     * The environments of the tests that set a value of the common config (the five-second tests,
-     * the zero generator buffer and the longest drive time): the value is set when their batch
-     * starts and put back at its end, also when a test fails, times out or is stopped ({@link
-     * CommonConfigTestEnvironment}).
+     * Each test that sets a common config value gets a separate batch. This includes tests
+     * that need lossless copper to check exact energy transfers. The environment restores the
+     * old value even on failure or timeout ({@link CommonConfigTestEnvironment}).
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
-            CommonConfigTestEnvironment> CONFIG_ENVIRONMENTS = Map.of(
-                    environment("afullbufferneverstopsafedmachine"),
-                    new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0),
-                    environment("amachinethatdrawsnothingneverstops"),
-                    new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0),
-                    environment("azerogeneratorbufferstoresandoffersnothing"),
-                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0),
-                    environment("adrivetimeofonehourreachestheclient"),
-                    new CommonConfigTestEnvironment("sequencer.drive_seconds.hard_drive", 3600),
-                    environment("achangedlosskeycomputesthepathsagain"),
-                    new CommonConfigTestEnvironment("power.conduit_loss.copper", 25));
+            CommonConfigTestEnvironment> CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("afullbufferneverstopsafedmachine"),
+                            new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0)),
+                    Map.entry(environment("amachinethatdrawsnothingneverstops"),
+                            new CommonConfigTestEnvironment(
+                                    "power.machine_base_draw_fe_per_tick", 0)),
+                    Map.entry(environment("azerogeneratorbufferstoresandoffersnothing"),
+                            new CommonConfigTestEnvironment("power.basic_buffer_fe", 0)),
+                    Map.entry(environment("adrivetimeofonehourreachestheclient"),
+                            new CommonConfigTestEnvironment(
+                                    "sequencer.drive_seconds.hard_drive", 3600)),
+                    Map.entry(environment("achangedlosskeycomputesthepathsagain"),
+                            new CommonConfigTestEnvironment("power.conduit_loss.copper", 25)),
+                    Map.entry(environment("aloweredlossstartsatrippednetworkagain"),
+                            new CommonConfigTestEnvironment("power.conduit_loss.copper", 25)),
+                    withoutCopperLoss("energyisneithermadenorlost"),
+                    withoutCopperLoss("runningmachinesgettheirdrawbeforeanybuffercharges"),
+                    withoutCopperLoss("fuelendstopsthelabafterthegeneratorbuffer"),
+                    withoutCopperLoss("acreativegeneratornevertrips"),
+                    withoutCopperLoss("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded"),
+                    withoutCopperLoss("ageneratorwhosechunkdoesnottickcountsasaway"),
+                    withoutCopperLoss("anetworkwithanawaygeneratordoesnottrip"),
+                    withoutCopperLoss("runningmachinesgettheirdrawbeforeanoutsidecable"),
+                    withoutCopperLoss("thehoverloadlinefollowsthenetwork"));
+
+    private static Map.Entry<ResourceKey<TestEnvironmentDefinition<?>>, CommonConfigTestEnvironment>
+            withoutCopperLoss(String id) {
+        return Map.entry(environment(id),
+                new CommonConfigTestEnvironment("power.conduit_loss.copper", 0));
+    }
 
     /**
      * The environments of the overload tests that set a switch of the common config: the switch
@@ -552,15 +570,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anemptygeneratorpuffsnosmoke", 120),
             // Energy flow (F1.11 Task 5), registered by PowerTestInit.
             machineTest("onebasicgeneratorrunsthestarterlab", 220),
-            machineTest("fuelendstopsthelabafterthegeneratorbuffer", 160),
+            configuredMachineTest("fuelendstopsthelabafterthegeneratorbuffer", 160),
             machineTest("achargedmachinestopsfivesecondsafterthenetworklosespower", 260),
-            machineTest("runningmachinesgettheirdrawbeforeanybuffercharges", 60),
+            configuredMachineTest("runningmachinesgettheirdrawbeforeanybuffercharges", 60),
             machineTest("leftoverchargesmachinebuffersbeforethegeneratorbuffer", 60),
             machineTest("chargingabufferdoesnottripthegenerator", 40),
             machineTest("aconduitonanypartpowersthemachine", 60),
             machineTest("ahalfbuiltmachineonalivenetworktakesnoenergy", 40),
             machineTest("anidlemachineonalivenetworkshowsthepowereddot", 40),
-            machineTest("energyisneithermadenorlost", 120),
+            configuredMachineTest("energyisneithermadenorlost", 120),
             machineTest("anidlenetworkcomputesnosums", 130),
             machineTest("anoffgeneratorstillemptiesitsbufferintothenetwork", 260),
             machineTest("ageneratorbesideafencepostpowersit", 40),
@@ -577,7 +595,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("overloadtripsoffsharesthesupply", HerdGameTests.ARENA, 40,
                     environment("overloadtripsoffsharesthesupply"), true),
             machineTest("anetworkatitslimitdoesnotflipeverytick", 220),
-            machineTest("thehoverloadlinefollowsthenetwork", 60),
+            configuredMachineTest("thehoverloadlinefollowsthenetwork", 60),
             machineTest("switchingofftheonlygeneratorisnotanoverload", 40),
             machineTest("switchingoffoneoftwogeneratorstripstheother", 40),
             machineTest("switchingageneratoronstartsatrippednetworkagain", 40),
@@ -585,12 +603,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverstateofanoffgeneratorisoff", 20),
             machineTest("thefuellinecountsthelititemandtheslot", 140),
             // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
-            machineTest("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
+            configuredMachineTest(
+                    "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
             machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
             machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 1200),
             machineTest("aloadedchunkjoinsitsnetworkinonebatch", 1200),
             machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 1200),
-            machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
+            configuredMachineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
             machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
             machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
             // Fuel changes and the hover key (F1.11 Task 6, fix round 1), registered by
@@ -601,7 +620,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverkeychangesonceasecondatmost", 80),
             machineTest("aconsumerleftonnonetworkgoesunpowered", 100),
             machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
-            machineTest("anetworkwithanawaygeneratordoesnottrip", 1200),
+            configuredMachineTest("anetworkwithanawaygeneratordoesnottrip", 1200),
             // Generator screen (F1.11 Task 10), registered by PowerTestInit.
             machineTest("thegeneratortitleisitsblockname", 20),
             machineTest("thegeneratormenusyncsburnandenergy", 40),
@@ -624,12 +643,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anoutsidecablecannotfillaconduitorapost", 40),
             machineTest("anoutsidecablecannotdrainamachine", 40),
             machineTest("atrippedgeneratorgivesnothingtoacable", 40),
-            machineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120),
+            configuredMachineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120),
             // The generator's sound events (F1.11 Task 13), registered by GameTestInit.
             machineTest("eachgeneratorstateplaysitsownsoundevent", 200),
             // The final fix pass (F1.11), registered by PowerTestInit. The zero buffer has its
             // own environment (CONFIG_ENVIRONMENTS): it sets power.basic_buffer_fe to 0.
-            machineTest("acreativegeneratornevertrips", 40),
+            configuredMachineTest("acreativegeneratornevertrips", 40),
             new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
                     environment("azerogeneratorbufferstoresandoffersnothing"), true),
             // Right-click draws with an empty syringe (F1.2).
@@ -724,7 +743,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("athousandconduitnetworkcomputesitspathsonce", 20),
             new TestEntry("achangedlosskeycomputesthepathsagain", HerdGameTests.ARENA, 60,
                     environment("achangedlosskeycomputesthepathsagain"), true),
-            machineTest("withtheneargeneratorawaythefargeneratorslinecounts", 1200));
+            machineTest("withtheneargeneratorawaythefargeneratorslinecounts", 1200),
+            machineTest("thefarconsumerspayfortheirlineandthenearonedoesnot", 40),
+            machineTest("abranchdoesnotcostthenearconsumer", 40),
+            machineTest("aswitchedoffneargeneratorwithanemptybuffergivesnofreeline", 40),
+            machineTest("aneargeneratorthatrunsouthandsthelinetothefarone", 40),
+            machineTest("areceiverthattakeslesscostsless", 40),
+            machineTest("alongcopperlinetripsageneratorthatashortonedoesnot", 40),
+            machineTest("agoldlineofthesamelengthdoesnottrip", 40),
+            machineTest("arestthatnoreceivercanbepaidfromislostinthattick", 40),
+            machineTest("alastfeisdeliveredwhileareceivercanbepaid", 40),
+            configuredMachineTest("aloweredlossstartsatrippednetworkagain", 60));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
@@ -865,6 +894,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static TestEntry machineTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
                 true);
+    }
+
+    /** A required machine test with its own config batch named after the test. */
+    private static TestEntry configuredMachineTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true);
     }
 
     private static ResourceKey<TestEnvironmentDefinition<?>> environment(String name) {

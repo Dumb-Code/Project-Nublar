@@ -27,12 +27,14 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -44,9 +46,8 @@ import net.minecraft.world.phys.Vec3;
  * consumers (stand-ins for fence posts) and the mod's other energy blocks through the power
  * networks. Running machines get their rated draw first, the power left over charges the buffers,
  * and the generator keeps only the rest; the energy sums hold; a network computes its sums only on
- * a change. Every test uses the herd arena template and {@code minecraft:default}, with the default
- * config. {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider} writes their
- * test instances.
+ * a change. The exact lossless energy checks have their own copper rate of zero. {@link
+ * PowerTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test instances.
  *
  * <p>The game ticks the level, then the GameTests, in each server tick, and the power network
  * manager feeds the networks at the end of the level's tick. So a value that a test reads at its
@@ -115,8 +116,164 @@ public final class PowerFlowGameTests {
     private static final int REFUSING_DRAW_FE_PER_TICK =
             3 * TestConsumerBlockEntity.DRAW_FE_PER_TICK;
 
+    static final BlockPos LINE_START = new BlockPos(1, FLOOR_Y + 1, 1);
+    static final int LONG_LINE = 40;
+    static final int INITIAL_OFFER = 100;
+
     private PowerFlowGameTests() {
         throw new AssertionError("No instances");
+    }
+
+    /** Five consumers pay for forty conduits each, while the one at the source pays no loss. */
+    public static void theFarConsumersPayForTheirLineAndTheNearOneDoesNot(GameTestHelper helper) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        checkBothEnds(helper, end);
+    }
+
+    /** Leaving the whole branch in place adds nothing to the adjacent consumer's price. */
+    public static void aBranchDoesNotCostTheNearConsumer(GameTestHelper helper) {
+        placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        checkSteadyFlow(helper, 200, LINE_START.south());
+    }
+
+    /** An empty, switched-off source at the far end cannot shorten the five consumers' lines. */
+    public static void aSwitchedOffNearGeneratorWithAnEmptyBufferGivesNoFreeLine(
+            GameTestHelper helper) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        // All five free faces of the last conduit carry loads. Join the source just behind them.
+        placeGenerator(helper, end.north(2).above()).setSwitchedOn(false);
+        checkBothEnds(helper, end);
+    }
+
+    private static void checkBothEnds(GameTestHelper helper, BlockPos end) {
+        BlockPos[] loads = {
+            LINE_START.south(), end.east(), end.west(), end.above(), end.below(), end.south()
+        };
+        checkSteadyFlow(helper, 1320, loads);
+    }
+
+    /** Bends at twenty blocks to keep both lengths inside the herd arena. */
+    static BlockPos placeLine(GameTestHelper helper, Block conduit, int length) {
+        BlockPos end = LINE_START;
+        for (int i = 0; i < length; i++) {
+            end = i < LONG_LINE / 2 ? end.east() : end.south();
+            helper.setBlock(end, conduit);
+        }
+        return end;
+    }
+
+    private static void checkSteadyFlow(GameTestHelper helper, int expectedFe, BlockPos... loads) {
+        GeneratorBlockEntity generator = placeGenerator(helper, LINE_START);
+        generator.setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity[] consumers = new TestConsumerBlockEntity[loads.length];
+        for (int i = 0; i < loads.length; i++) {
+            consumers[i] = placeConsumer(helper, loads[i]);
+            consumers[i].fill(TestConsumerBlockEntity.CAPACITY_FE);
+        }
+        long[] start = new long[2];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            start[0] = remainingFe(generator);
+                            start[1] = drainedByFullBuffers(helper, consumers);
+                        })
+                .thenExecuteAfter(
+                        FEED_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    drainedByFullBuffers(helper, consumers) - start[1],
+                                    (long) loads.length
+                                            * FEED_TICKS
+                                            * TestConsumerBlockEntity.DRAW_FE_PER_TICK,
+                                    "consumer drain");
+                            helper.assertValueEqual(
+                                    start[0] - remainingFe(generator),
+                                    (long) expectedFe,
+                                    "fuel burned less buffer growth");
+                        })
+                .thenSucceed();
+    }
+
+    private static long drainedByFullBuffers(
+            GameTestHelper helper, TestConsumerBlockEntity[] consumers) {
+        long drained = 0;
+        for (TestConsumerBlockEntity consumer : consumers) {
+            helper.assertValueEqual(consumer.roomFe(), 0, "room in the steady consumer");
+            drained += consumer.drainedFe();
+        }
+        return drained;
+    }
+
+    // Each measured generator has lit its one coal and has headroom throughout the measurement.
+    private static long remainingFe(GeneratorBlockEntity generator) {
+        return (long) generator.burnTicksLeft() * generator.ratedOutputFePerTick()
+                + generator.getEnergyStorage().getEnergy();
+    }
+
+    /** Removing only fuel and charge moves the consumer's price to the other end of the line. */
+    public static void aNearGeneratorThatRunsOutHandsTheLineToTheFarOne(GameTestHelper helper) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        GeneratorBlockEntity far = placeGenerator(helper, LINE_START);
+        GeneratorBlockEntity near = placeGenerator(helper, end.south());
+        far.setItem(0, new ItemStack(Items.COAL));
+        near.setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity consumer = placeConsumer(helper, end.south(2));
+        consumer.fill(TestConsumerBlockEntity.CAPACITY_FE);
+        int draw = TestConsumerBlockEntity.DRAW_FE_PER_TICK;
+        int loss = LONG_LINE * NublarConfig.copperConduitLoss();
+        long price = Math.ceilDiv(draw * 10_000L, 10_000 - loss);
+        long[] before = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS, () -> before[0] = remainingFe(far) + remainingFe(near))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    before[0] - remainingFe(far) - remainingFe(near),
+                                    (long) draw,
+                                    "draw with the near source");
+                            GridMemoryFixtures.load(helper, near, new CompoundTag());
+                            before[0] = remainingFe(far);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(near.hasFuel(), "the near generator still has fuel");
+                            helper.assertValueEqual(
+                                    before[0] - remainingFe(far),
+                                    price,
+                                    "price after the near source ran out");
+                            helper.assertValueEqual(
+                                    consumer.roomFe(), 0, "room after the handover");
+                        })
+                .thenSucceed();
+    }
+
+    /** A ten-FE draw that accepts just five FE costs six FE over forty copper conduits. */
+    public static void aReceiverThatTakesLessCostsLess(GameTestHelper helper) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        GeneratorBlockEntity generator = placeGenerator(helper, LINE_START);
+        TestConsumerBlockEntity consumer = placeConsumer(helper, end.south());
+        // A powered, freshly loaded consumer waits for its first feed before it drains.
+        CompoundTag saved = new CompoundTag();
+        saved.putBoolean("powered", true);
+        saved.putInt("energy", TestConsumerBlockEntity.CAPACITY_FE - 5);
+        GridMemoryFixtures.load(helper, consumer, saved);
+        generator.getEnergyStorage().setEnergy(INITIAL_OFFER);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    consumer.roomFe(), 0, "room after accepting five FE");
+                            helper.assertValueEqual(
+                                    generator.getEnergyStorage().getEnergy(),
+                                    INITIAL_OFFER - 6,
+                                    "buffer after sending five FE plus loss");
+                        })
+                .thenSucceed();
     }
 
     /**

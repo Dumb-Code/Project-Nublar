@@ -121,11 +121,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public static final String OFF_KEY = "gui.projectnublar.generator.off";
     /**
      * The language key of the hover box load line, "Load: %s / %s FE/t"; its arguments are the
-     * network's rated demand and its supply.
+     * network's load including line loss and its supply.
      */
     public static final String LOAD_KEY = "gui.projectnublar.generator.load";
     /** The language key of the hover box fuel line, "Fuel: %s"; its argument is the "m:ss" text. */
     public static final String FUEL_KEY = "gui.projectnublar.generator.fuel";
+    /** The language key of the hover box's whole percent of load lost in transit. */
+    public static final String LINE_LOSS_KEY = "gui.projectnublar.generator.line_loss";
     private static final String FUEL_TAG = "fuel";
     private static final String BURN_TICKS_LEFT_TAG = "burn_ticks_left";
     private static final String LIT_ITEM_BURN_TICKS_TAG = "lit_item_burn_ticks";
@@ -143,6 +145,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_DEMAND_TAG = "synced_load_demand";
     /** The update tag key of the network's supply in FE per tick; a save never has it. */
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
+    private static final String SYNCED_LINE_LOSS_TAG = "synced_line_loss";
     private static final int CONTAINER_SIZE = 1;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
@@ -190,12 +193,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** True when the tripped flag, the switch or the network's load changed since the last sync. */
     private boolean shownValuesChanged;
     /**
-     * The network's rated demand in FE per tick, as the network last showed it ({@link #showLoad});
+     * The network's load in FE per tick, as the network last showed it ({@link #showLoad});
      * on the client, the synced one.
      */
     private int loadDemandFePerTick;
     /** The network's supply in FE per tick, as for {@link #loadDemandFePerTick}. */
     private int loadSupplyFePerTick;
+    private int lineLossPercent;
     private final GeneratorFuelDisplay fuelDisplay = new GeneratorFuelDisplay();
     /** The saves and update tags read; on the client it changes with each sync. */
     private int syncsRead;
@@ -306,6 +310,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
+        this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         this.fuelDisplay.read(input);
         this.syncsRead++;
         GeneratorSounds.afterRead(this);
@@ -326,6 +331,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
         tag.putInt(SYNCED_LOAD_DEMAND_TAG, this.loadDemandFePerTick);
         tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
+        tag.putInt(SYNCED_LINE_LOSS_TAG, this.lineLossPercent);
         this.fuelDisplay.write(tag);
         return tag;
     }
@@ -506,6 +512,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.shownValuesChanged = true;
     }
 
+    @Override
+    public void showLineLoss(int percent) {
+        if (this.lineLossPercent != percent) {
+            this.lineLossPercent = percent;
+            this.shownValuesChanged = true;
+        }
+    }
+
     /** Returns the burn ticks left of the lit fuel item; 0 when none burns. */
     public int burnTicksLeft() {
         return this.burnTicksLeft;
@@ -535,8 +549,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /**
      * Gives the hover box lines from the synced fields, in this order: the block's name; the state
      * ({@link #stateKey}), "Overload" in the fault colour; the network's load, "Load: 180 / 200
-     * FE/t"; for the Basic Generator, the burn time left, "Fuel: 1:20" ({@link #fuelTimeText});
-     * then the stored energy. The load, fuel and energy lines are details.
+     * FE/t", followed by line loss when at least one percent shows. The Basic Generator adds
+     * the burn time left, "Fuel: 1:20" ({@link #fuelTimeText}). Stored energy comes last.
      *
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
@@ -549,6 +563,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         lines.accept(OVERLOAD_KEY.equals(state) ? stateLine.withColor(FAULT_COLOUR) : stateLine);
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
                 this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
+        if (this.lineLossPercent > 0) {
+            lines.accept(Component.translatable(LINE_LOSS_KEY, this.lineLossPercent)
+                    .withColor(DETAIL_COLOUR));
+        }
         if (!isCreative()) {
             long ticksLeft = isBurning()
                     ? this.fuelDisplay.burningTicksLeft(gameTime)

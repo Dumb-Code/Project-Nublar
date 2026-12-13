@@ -119,6 +119,7 @@
   "gui.projectnublar.generator.energy": "Energy: %s FE",
   "gui.projectnublar.generator.energy_readout": "%s / %s FE",
   "gui.projectnublar.generator.fuel": "Fuel: %s",
+  "gui.projectnublar.generator.line_loss": "Line loss %s %%",
   "gui.projectnublar.generator.load": "Load: %s / %s FE/t",
   "gui.projectnublar.generator.off": "Off",
   "gui.projectnublar.generator.on": "On",

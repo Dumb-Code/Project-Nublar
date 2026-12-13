@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:fuelendstopsthelabafterthegeneratorbuffer",
   "function": "projectnublar:fuelendstopsthelabafterthegeneratorbuffer",
   "max_ticks": 160,
   "structure": "projectnublar:herd_arena"

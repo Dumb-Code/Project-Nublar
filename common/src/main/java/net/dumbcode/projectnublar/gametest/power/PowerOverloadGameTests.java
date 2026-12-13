@@ -8,20 +8,32 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networ
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeRunningLab;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowGameTests.INITIAL_OFFER;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowGameTests.LINE_START;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowGameTests.LONG_LINE;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowGameTests.placeLine;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.ArrayList;
+import java.util.List;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.Lab;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.FlickerGuard;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -31,11 +43,9 @@ import net.minecraft.world.level.block.Blocks;
  * have fuel count as supply, so fuel put in or taken out counts at once, also in a tripped
  * generator. A network whose load crosses the limit again and again flips at most 4 times in 100
  * ticks, then stays unpowered for 100 ticks. The state that the hover box shows is checked as a
- * client sees it ({@link GeneratorHoverGameTests}). Every test uses the herd arena template and
- * {@code minecraft:default} with the default config, except {@code
- * overloadtripsoffsharesthesupply}, whose own environment sets {@code power.overload_trips} to
- * false. {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider} writes their
- * test instances.
+ * client sees it ({@link GeneratorHoverGameTests}). The switch, copper rate and creative supply
+ * checks have separate config environments. {@link PowerTestInit} registers the bodies, and {@code
+ * ModGameTestProvider} writes their test instances.
  *
  * <p>A value that a test reads at its tick {@code t} is the state after the level's tick {@code t}
  * (see {@link PowerFlowGameTests}). A change that a test makes at tick {@code t} reaches the
@@ -77,8 +87,173 @@ public final class PowerOverloadGameTests {
     /** The conduits east of the Creative Generator; three consumers touch each one. */
     private static final int CREATIVE_RUN_LENGTH = 10;
 
+    private static final int SHORT_LINE = 4;
+    private static final int LINE_DRAW = 190;
+
     private PowerOverloadGameTests() {
         throw new AssertionError("No instances");
+    }
+
+    /** The same draw fits through four copper conduits but trips through forty. */
+    public static void aLongCopperLineTripsAGeneratorThatAShortOneDoesNot(GameTestHelper helper) {
+        GeneratorBlockEntity distant = loadedLine(helper, BlockInit.POWER_CONDUIT.get());
+        BlockPos start = LINE_START.south(SHORT_LINE);
+        GeneratorBlockEntity close = placeGenerator(helper, start);
+        close.setItem(0, new ItemStack(Items.COAL));
+        PowerNetworkGameTests.placeRun(helper, start.east(), SHORT_LINE);
+        placeConsumer(helper, start.east(SHORT_LINE + 1)).setRatedDrawFePerTick(LINE_DRAW);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS + PowerNetwork.LOAD_REFRESH_TICKS,
+                        () -> {
+                            assertTripped(helper, distant, true, "through forty copper conduits");
+                            assertTripped(helper, close, false, "through four copper conduits");
+                            helper.assertTrue(
+                                    networkAt(helper, start).isPowered(), "short line is off");
+                            assertLineLoad(helper, close, 192, 1);
+                            assertLineLoad(helper, distant, 212, 10);
+                        })
+                .thenSucceed();
+    }
+
+    /** Forty gold conduits leave enough of the generator's output for the same load. */
+    public static void aGoldLineOfTheSameLengthDoesNotTrip(GameTestHelper helper) {
+        GeneratorBlockEntity generator = loadedLine(helper, BlockInit.GOLD_POWER_CONDUIT.get());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS + PowerNetwork.LOAD_REFRESH_TICKS,
+                        () -> {
+                            assertTripped(helper, generator, false, "through forty gold conduits");
+                            helper.assertTrue(
+                                    networkAt(helper, LINE_START).isPowered(), "gold line is off");
+                            assertLineLoad(helper, generator, 198, 4);
+                        })
+                .thenSucceed();
+    }
+
+    private static GeneratorBlockEntity loadedLine(GameTestHelper helper, Block conduit) {
+        BlockPos end = placeLine(helper, conduit, LONG_LINE);
+        GeneratorBlockEntity generator = placeGenerator(helper, LINE_START);
+        generator.setItem(0, new ItemStack(Items.COAL));
+        placeConsumer(helper, end.south()).setRatedDrawFePerTick(LINE_DRAW);
+        return generator;
+    }
+
+    private static void assertLineLoad(
+            GameTestHelper helper, GeneratorBlockEntity generator, int load, int percent) {
+        GeneratorBlockEntity client =
+                GeneratorGameTests.loadCopy(
+                        helper,
+                        generator,
+                        generator.getUpdateTag(helper.getLevel().registryAccess()));
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, helper.getLevel().getGameTime());
+        Component demand = lines.get(2);
+        Component loss = lines.get(3);
+        helper.assertTrue(
+                demand.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(GeneratorBlockEntity.LOAD_KEY)
+                        && List.of(text.getArgs()).equals(List.of(load, 200)),
+                "load line " + demand);
+        helper.assertTrue(
+                loss.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(GeneratorBlockEntity.LINE_LOSS_KEY)
+                        && List.of(text.getArgs()).equals(List.of(percent)),
+                "loss line after the load " + loss);
+        helper.assertValueEqual(
+                loss.getStyle().getColor(),
+                demand.getStyle().getColor(),
+                "line loss detail colour");
+    }
+
+    /** A change of the copper rate alone restarts a settled, tripped generator. */
+    public static void aLoweredLossStartsATrippedNetworkAgain(GameTestHelper helper) {
+        GeneratorBlockEntity generator = loadedLine(helper, BlockInit.POWER_CONDUIT.get());
+        PowerNetwork[] network = new PowerNetwork[1];
+        long[] stable = new long[2];
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    assertTripped(helper, generator, true, "before lowering the loss");
+                    PowerNetwork current = networkAt(helper, LINE_START);
+                    if (network[0] != current || stable[0] != current.sumsComputed()) {
+                        network[0] = current;
+                        stable[0] = current.sumsComputed();
+                        stable[1] = helper.getTick();
+                    }
+                    helper.assertTrue(
+                            helper.getTick() - stable[1] >= WATCH_TICKS,
+                            "waiting for steady sums after the burn stopped");
+                })
+                .thenExecute(() ->
+                        new CommonConfigTestEnvironment(ConduitBlock.Tier.COPPER.lossKey(), 0)
+                                .setup(helper.getLevel()))
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    networkAt(helper, LINE_START) == network[0], "line rebuilt");
+                            helper.assertTrue(network[0].sumsComputed() > stable[0], "stale sums");
+                            helper.assertValueEqual(
+                                    network[0].demandFePerTick(), LINE_DRAW, "rated draw");
+                            assertTripped(helper, generator, false, "with no copper loss");
+                            helper.assertTrue(network[0].isPowered(), "line did not restart");
+                        })
+                .thenSucceed();
+    }
+
+    /** An unaffordable last FE empties the buffer and clears both flags in the same feed. */
+    public static void aRestThatNoReceiverCanBePaidFromIsLostInThatTick(GameTestHelper helper) {
+        checkLastFe(helper, false);
+    }
+
+    /** An adjacent consumer takes the last FE even with a distant consumer on the same line. */
+    public static void aLastFeIsDeliveredWhileAReceiverCanBePaid(GameTestHelper helper) {
+        checkLastFe(helper, true);
+    }
+
+    private static void checkLastFe(GameTestHelper helper, boolean withNear) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), SHORT_LINE);
+        EnergyStorage buffer = placeGenerator(helper, LINE_START).getEnergyStorage();
+        TestConsumerBlockEntity far = placeConsumer(helper, end.east());
+        TestConsumerBlockEntity near = withNear ? placeConsumer(helper, LINE_START.south()) : null;
+        buffer.setEnergy(INITIAL_OFFER);
+        long[] before = new long[2];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    networkAt(helper, LINE_START).isPowered() && far.isPowered(),
+                                    "the first feed did not power the line");
+                            before[0] = far.energyFe() + far.drainedFe();
+                            if (near != null) {
+                                before[1] = near.energyFe() + near.drainedFe();
+                            }
+                            buffer.setEnergy(1);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    buffer.getEnergy(), 0, "last FE in the generator");
+                            helper.assertValueEqual(
+                                    networkAt(helper, LINE_START).isPowered(),
+                                    withNear,
+                                    "network power on the last feed");
+                            helper.assertValueEqual(far.isPowered(), withNear, "consumer power");
+                            helper.assertValueEqual(
+                                    far.energyFe() + far.drainedFe(),
+                                    before[0],
+                                    "unaffordable delivery");
+                            if (near != null) {
+                                helper.assertTrue(near.isPowered(), "near consumer lost power");
+                                helper.assertValueEqual(
+                                        near.energyFe() + near.drainedFe(),
+                                        before[1] + 1,
+                                        "last FE at the near consumer");
+                            }
+                        })
+                .thenSucceed();
     }
 
     /**

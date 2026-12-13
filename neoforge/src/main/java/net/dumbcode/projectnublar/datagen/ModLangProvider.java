@@ -435,6 +435,7 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.OFF_KEY, "Off");
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
         add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
+        add(GeneratorBlockEntity.LINE_LOSS_KEY, "Line loss %s %%");
         add(GeneratorScreen.STORED_KEY, "Stored");
         add(GeneratorScreen.DRAINING_KEY, "Draining");
         add(GeneratorScreen.ENERGY_READOUT_KEY, "%s / %s FE");

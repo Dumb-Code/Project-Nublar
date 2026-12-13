@@ -343,6 +343,38 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "withtheneargeneratorawaythefargeneratorslinecounts",
                 () -> GridMemoryEdgeGameTests::withTheNearGeneratorAwayTheFarGeneratorsLineCounts);
+        TEST_FUNCTIONS.register(
+                "thefarconsumerspayfortheirlineandthenearonedoesnot",
+                () -> PowerFlowGameTests::theFarConsumersPayForTheirLineAndTheNearOneDoesNot);
+        TEST_FUNCTIONS.register(
+                "abranchdoesnotcostthenearconsumer",
+                () -> PowerFlowGameTests::aBranchDoesNotCostTheNearConsumer);
+        TEST_FUNCTIONS.register(
+                "aswitchedoffneargeneratorwithanemptybuffergivesnofreeline",
+                () ->
+                        PowerFlowGameTests
+                                ::aSwitchedOffNearGeneratorWithAnEmptyBufferGivesNoFreeLine);
+        TEST_FUNCTIONS.register(
+                "aneargeneratorthatrunsouthandsthelinetothefarone",
+                () -> PowerFlowGameTests::aNearGeneratorThatRunsOutHandsTheLineToTheFarOne);
+        TEST_FUNCTIONS.register(
+                "areceiverthattakeslesscostsless",
+                () -> PowerFlowGameTests::aReceiverThatTakesLessCostsLess);
+        TEST_FUNCTIONS.register(
+                "alongcopperlinetripsageneratorthatashortonedoesnot",
+                () -> PowerOverloadGameTests::aLongCopperLineTripsAGeneratorThatAShortOneDoesNot);
+        TEST_FUNCTIONS.register(
+                "agoldlineofthesamelengthdoesnottrip",
+                () -> PowerOverloadGameTests::aGoldLineOfTheSameLengthDoesNotTrip);
+        TEST_FUNCTIONS.register(
+                "arestthatnoreceivercanbepaidfromislostinthattick",
+                () -> PowerOverloadGameTests::aRestThatNoReceiverCanBePaidFromIsLostInThatTick);
+        TEST_FUNCTIONS.register(
+                "alastfeisdeliveredwhileareceivercanbepaid",
+                () -> PowerOverloadGameTests::aLastFeIsDeliveredWhileAReceiverCanBePaid);
+        TEST_FUNCTIONS.register(
+                "aloweredlossstartsatrippednetworkagain",
+                () -> PowerOverloadGameTests::aLoweredLossStartsATrippedNetworkAgain);
     }
 
     private PowerTestInit() {

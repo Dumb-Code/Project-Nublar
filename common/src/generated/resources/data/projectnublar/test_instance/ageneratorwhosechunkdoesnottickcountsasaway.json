@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:ageneratorwhosechunkdoesnottickcountsasaway",
   "function": "projectnublar:ageneratorwhosechunkdoesnottickcountsasaway",
   "max_ticks": 1200,
   "structure": "projectnublar:herd_arena"

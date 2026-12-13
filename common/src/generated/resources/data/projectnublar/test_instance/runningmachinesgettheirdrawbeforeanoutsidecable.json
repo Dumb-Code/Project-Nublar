@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:runningmachinesgettheirdrawbeforeanoutsidecable",
   "function": "projectnublar:runningmachinesgettheirdrawbeforeanoutsidecable",
   "max_ticks": 120,
   "structure": "projectnublar:herd_arena"
