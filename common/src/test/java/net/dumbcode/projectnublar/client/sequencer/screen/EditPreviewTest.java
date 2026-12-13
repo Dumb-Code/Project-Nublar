@@ -2,21 +2,39 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.gui.motion.ExactSpring;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * The rules of the Edit tab's preview (F1.5 Task 17, D811): the fit at every angle, the player's
- * scale and place, the turn, the zoom toward the pointer, the drawn depth, the censor and the room
- * left of a panel.
+ * scale and place, the turn, the zoom toward the pointer, the drawn depth, the censor, the room
+ * left of a panel in each frame of the box's spring, and when the preview shows its animal again.
  */
 class EditPreviewTest {
     private static final double TOLERANCE = 1.0e-3;
+
+    /** One frame at 60 FPS, in seconds. */
+    private static final double FRAME_60_FPS = 1.0 / 60.0;
+
+    /** More frames than the box's spring takes to come to rest. */
+    private static final int SPRING_FRAMES = 120;
+
+    /** The censor value of the default config, and the model and the drive of a show. */
+    private static final int CENSOR_BELOW = 30;
+
+    private static final Object MODEL = new Object();
+    private static final Object DRIVE = new Object();
 
     /** The vanilla player: 0.6 by 1.8 blocks. */
     private static final EntityDimensions PLAYER = EntityDimensions.scalable(0.6F, 1.8F);
@@ -41,12 +59,17 @@ class EditPreviewTest {
 
     private static final int FLOOR_ABOVE_BOTTOM = 12;
 
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
     @Test
     void theAdultBrachiosaurusFitsTheBoxAtEveryAngle() {
         for (boolean panelOpen : new boolean[] {false, true}) {
             ScreenRectangle box = EditLayout.previewBox(panelOpen);
-            EditPreview.Fit fit =
-                    EditPreview.fit(box, EditPreview.Stage.PREVIEW, BRACHIOSAURUS, PLAYER);
+            PreviewFit.Fit fit =
+                    PreviewFit.fit(box, PreviewFit.Stage.PREVIEW, BRACHIOSAURUS, PLAYER);
 
             assertFitsAtEveryAngle(box, fit, BRACHIOSAURUS);
             assertIsTheLargestFit(box, fit, BRACHIOSAURUS);
@@ -57,9 +80,8 @@ class EditPreviewTest {
     void theAdultTyrannosaurusFitsWithAThirtyPercentSizeEdit() {
         EntityDimensions edited = TYRANNOSAURUS.scale(1.3F);
         ScreenRectangle box = EditLayout.previewBox(false);
-        EditPreview.Fit plain =
-                EditPreview.fit(box, EditPreview.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
-        EditPreview.Fit fit = EditPreview.fit(box, EditPreview.Stage.PREVIEW, edited, PLAYER);
+        PreviewFit.Fit plain = PreviewFit.fit(box, PreviewFit.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
+        PreviewFit.Fit fit = PreviewFit.fit(box, PreviewFit.Stage.PREVIEW, edited, PLAYER);
 
         assertFitsAtEveryAngle(box, fit, edited);
         assertIsTheLargestFit(box, fit, edited);
@@ -72,14 +94,13 @@ class EditPreviewTest {
         ScreenRectangle box = EditLayout.previewBox(false);
         // A small animal: the player beside it is the taller one and sets the scale.
         EntityDimensions small = EntityDimensions.scalable(1.0F, 0.5F);
-        EditPreview.Fit fit = EditPreview.fit(box, EditPreview.Stage.PREVIEW, small, PLAYER);
+        PreviewFit.Fit fit = PreviewFit.fit(box, PreviewFit.Stage.PREVIEW, small, PLAYER);
 
         float playerTop = fit.floorY() - PLAYER.height() * fit.pixelsPerBlock();
         assertEquals(box.top() + CHIP_ROW, playerTop, TOLERANCE);
         assertPlayerInside(box, fit);
         // A large animal sets the one scale; at it the player is small beside the animal.
-        EditPreview.Fit large =
-                EditPreview.fit(box, EditPreview.Stage.PREVIEW, BRACHIOSAURUS, PLAYER);
+        PreviewFit.Fit large = PreviewFit.fit(box, PreviewFit.Stage.PREVIEW, BRACHIOSAURUS, PLAYER);
         float roomHeight = box.height() - FLOOR_ABOVE_BOTTOM - CHIP_ROW;
         assertEquals(roomHeight, BRACHIOSAURUS.height() * large.pixelsPerBlock(), TOLERANCE);
         float playerHeight = PLAYER.height() * large.pixelsPerBlock();
@@ -91,14 +112,14 @@ class EditPreviewTest {
 
     @Test
     void aSmallSpeciesLeavesRoomForThePlayersArmsInTheInspectView() {
-        EditPreview.Fit fit =
-                EditPreview.fit(INSPECT, EditPreview.Stage.INSPECT, VELOCIRAPTOR, PLAYER);
+        PreviewFit.Fit fit =
+                PreviewFit.fit(INSPECT, PreviewFit.Stage.INSPECT, VELOCIRAPTOR, PLAYER);
 
         // The drawn arms, not the 0.6-block box, stay inside the view: the player steps right.
-        assertTrue(EditPreview.PLAYER_DRAWN_HALF_WIDTH > PLAYER.width() / 2);
+        assertTrue(PreviewFit.PLAYER_DRAWN_HALF_WIDTH > PLAYER.width() / 2);
         assertPlayerInside(INSPECT, fit);
         assertTrue(fit.playerX() > INSPECT.left() + 19);
-        assertFitsAtEveryAngle(INSPECT, fit, VELOCIRAPTOR, EditPreview.Stage.INSPECT);
+        assertFitsAtEveryAngle(INSPECT, fit, VELOCIRAPTOR, PreviewFit.Stage.INSPECT);
     }
 
     @Test
@@ -152,19 +173,19 @@ class EditPreviewTest {
     void thePreviewMovesLeftWhileAPanelIsOpen() {
         ScreenRectangle wideBox = EditLayout.previewBox(false);
         ScreenRectangle narrowBox = EditLayout.previewBox(true);
-        EditPreview.Fit wide =
-                EditPreview.fit(wideBox, EditPreview.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
-        EditPreview.Fit narrow =
-                EditPreview.fit(narrowBox, EditPreview.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
+        PreviewFit.Fit wide =
+                PreviewFit.fit(wideBox, PreviewFit.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
+        PreviewFit.Fit narrow =
+                PreviewFit.fit(narrowBox, PreviewFit.Stage.PREVIEW, TYRANNOSAURUS, PLAYER);
 
         assertTrue(narrow.centreX() < wide.centreX());
         assertTrue(
                 narrow.centreX() + TYRANNOSAURUS.width() / 2 * narrow.pixelsPerBlock()
                         <= EditLayout.panelBox().left());
         // The box narrows on the spring, and the animal stays in the middle of it.
-        assertEquals(wideBox.right(), EditPreview.boxRight(0));
-        assertEquals(narrowBox.right(), EditPreview.boxRight(1));
-        int halfWay = EditPreview.boxRight(0.5F);
+        assertEquals(wideBox.right(), PreviewFit.boxRight(0));
+        assertEquals(narrowBox.right(), PreviewFit.boxRight(1));
+        int halfWay = PreviewFit.boxRight(0.5F);
         assertTrue(halfWay < wideBox.right() && halfWay > narrowBox.right());
         assertEquals(wide.centreX(), PreviewView.middle(wideBox.left(), wideBox.right()));
         assertEquals(narrow.centreX(), PreviewView.middle(narrowBox.left(), narrowBox.right()));
@@ -192,24 +213,24 @@ class EditPreviewTest {
 
     @Test
     void theInspectViewDrawsTheAnimalLargerAndStillWhole() {
-        EditPreview.Fit box =
-                EditPreview.fit(
+        PreviewFit.Fit box =
+                PreviewFit.fit(
                         EditLayout.previewBox(false),
-                        EditPreview.Stage.PREVIEW,
+                        PreviewFit.Stage.PREVIEW,
                         BRACHIOSAURUS,
                         PLAYER);
-        EditPreview.Fit fit =
-                EditPreview.fit(INSPECT, EditPreview.Stage.INSPECT, BRACHIOSAURUS, PLAYER);
+        PreviewFit.Fit fit =
+                PreviewFit.fit(INSPECT, PreviewFit.Stage.INSPECT, BRACHIOSAURUS, PLAYER);
 
         assertTrue(fit.pixelsPerBlock() > box.pixelsPerBlock());
         assertTrue(fit.floorY() - BRACHIOSAURUS.height() * fit.pixelsPerBlock() >= INSPECT.top());
         assertTrue(fit.floorY() < INSPECT.bottom());
         // The odd width: the middle is a whole pixel, and the turning circle is inside the edges.
         assertEquals(Math.round(fit.centreX()), fit.centreX(), TOLERANCE);
-        assertFitsAtEveryAngle(INSPECT, fit, BRACHIOSAURUS, EditPreview.Stage.INSPECT);
-        EditPreview.Fit tyrannosaurus =
-                EditPreview.fit(INSPECT, EditPreview.Stage.INSPECT, TYRANNOSAURUS, PLAYER);
-        assertFitsAtEveryAngle(INSPECT, tyrannosaurus, TYRANNOSAURUS, EditPreview.Stage.INSPECT);
+        assertFitsAtEveryAngle(INSPECT, fit, BRACHIOSAURUS, PreviewFit.Stage.INSPECT);
+        PreviewFit.Fit tyrannosaurus =
+                PreviewFit.fit(INSPECT, PreviewFit.Stage.INSPECT, TYRANNOSAURUS, PLAYER);
+        assertFitsAtEveryAngle(INSPECT, tyrannosaurus, TYRANNOSAURUS, PreviewFit.Stage.INSPECT);
     }
 
     @Test
@@ -288,13 +309,12 @@ class EditPreviewTest {
     @Test
     void theZoomedGroupStaysInsideTheDrawnDepth() {
         for (EntityDimensions animal : new EntityDimensions[] {TYRANNOSAURUS, BRACHIOSAURUS}) {
-            EditPreview.Fit fit =
-                    EditPreview.fit(INSPECT, EditPreview.Stage.INSPECT, animal, PLAYER);
+            PreviewFit.Fit fit = PreviewFit.fit(INSPECT, PreviewFit.Stage.INSPECT, animal, PLAYER);
             float perBlock = fit.pixelsPerBlock() * PreviewView.MAX_ZOOM;
             float radius = animal.width() / 2 * perBlock;
             // The far side of the turning animal, and the near side of the player in front of it.
             float far = -radius;
-            float near = radius + EditPreview.PLAYER_DRAWN_HALF_WIDTH * perBlock;
+            float near = radius + PreviewFit.PLAYER_DRAWN_HALF_WIDTH * perBlock;
             for (int guiScale = 1; guiScale <= 8; guiScale++) {
                 float depth =
                         GuiEntityGroupRenderer.depthRange(
@@ -307,10 +327,137 @@ class EditPreviewTest {
             }
         }
         // Vanilla's 1,000 px would cut a 4x Tyrannosaurus at GUI scale 4.
-        EditPreview.Fit fit =
-                EditPreview.fit(INSPECT, EditPreview.Stage.INSPECT, TYRANNOSAURUS, PLAYER);
+        PreviewFit.Fit fit =
+                PreviewFit.fit(INSPECT, PreviewFit.Stage.INSPECT, TYRANNOSAURUS, PLAYER);
         float radius = TYRANNOSAURUS.width() / 2 * fit.pixelsPerBlock() * PreviewView.MAX_ZOOM;
         assertTrue(radius * 4 > GuiEntityGroupRenderer.VANILLA_DEPTH);
+    }
+
+    @Test
+    void eachFrameOfTheBoxsSpringFitsTheAnimalInItsWholePixelWidth() {
+        MotionSettings.setSource(MotionSettings.DEFAULTS);
+        ScreenRectangle wideBox = EditLayout.previewBox(false);
+        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        EntityDimensions[] animals = {TYRANNOSAURUS, TYRANNOSAURUS.scale(1.3F), BRACHIOSAURUS};
+        boolean overshot = false;
+        // A picker opens and closes: the box narrows and widens on its spring at 60 FPS.
+        ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 0);
+        for (int target = 1; target >= 0; target--) {
+            spring.set(target);
+            for (int frame = 0; frame < SPRING_FRAMES; frame++) {
+                spring.step(FRAME_60_FPS);
+                overshot |= spring.value() > 1 || spring.value() < 0;
+                int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
+                assertTrue(right >= narrowBox.right() && right <= wideBox.right());
+                ScreenRectangle room =
+                        new ScreenRectangle(
+                                wideBox.left(),
+                                wideBox.top(),
+                                right - wideBox.left(),
+                                wideBox.height());
+                for (EntityDimensions animal : animals) {
+                    PreviewFit.Fit fit =
+                            PreviewFit.fit(room, PreviewFit.Stage.PREVIEW, animal, PLAYER);
+                    assertFitsAtEveryAngle(room, fit, animal);
+                    assertPlayerInside(room, fit);
+                }
+            }
+        }
+        // The spring passes its end, and the box still stays between the narrow and the wide one.
+        assertTrue(overshot);
+    }
+
+    @Test
+    void anOpenPanelTakesThePointerAtOnceWhileTheBoxNarrows() {
+        MotionSettings.setSource(MotionSettings.DEFAULTS);
+        ScreenRectangle wideBox = EditLayout.previewBox(false);
+        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        ScreenRectangle panel = EditLayout.panelBox();
+        ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 0);
+        spring.set(1);
+        for (int frame = 0; frame < SPRING_FRAMES; frame++) {
+            spring.step(FRAME_60_FPS);
+            int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
+            int hitRight = PreviewFit.hitRight(false, true, right);
+            // A wheel turn over the picker goes to the picker, also while the box still covers it.
+            assertTrue(panel.left() >= hitRight, "The preview takes the wheel over the picker");
+            assertEquals(Math.min(right, narrowBox.right()), hitRight);
+        }
+        // With the panel closed the whole box takes the pointer; the Inspect view takes all of it.
+        assertEquals(wideBox.right(), PreviewFit.hitRight(false, false, wideBox.right()));
+        assertEquals(INSPECT.right(), PreviewFit.hitRight(true, true, INSPECT.right()));
+    }
+
+    @Test
+    void theTextsGrowOnlyOnceTheBoxIsWideAgain() {
+        MotionSettings.setSource(MotionSettings.DEFAULTS);
+        ScreenRectangle wideBox = EditLayout.previewBox(false);
+        ScreenRectangle narrowBox = EditLayout.previewBox(true);
+        // A picker opens: the texts fit the narrow box at once.
+        assertEquals(narrowBox.width(), PreviewFit.textRoom(false, true, wideBox.right()));
+        // The picker closes: the texts keep the narrow box until the box is wide.
+        ExactSpring spring = new ExactSpring(ExactSpring.MARKER, 1);
+        spring.set(0);
+        for (int frame = 0; frame < SPRING_FRAMES; frame++) {
+            spring.step(FRAME_60_FPS);
+            int right = PreviewFit.boxRight(PreviewFit.boxPart(spring.value()));
+            int room = PreviewFit.textRoom(false, false, right);
+            assertEquals(right == wideBox.right() ? wideBox.width() : narrowBox.width(), room);
+        }
+        assertEquals(wideBox.width(), PreviewFit.textRoom(false, false, wideBox.right()));
+        assertEquals(INSPECT.width(), PreviewFit.textRoom(true, true, narrowBox.right()));
+    }
+
+    @Test
+    void aHiddenPageMakesTheAnimalAgainOnItsNextShow() {
+        PreviewSubject subject = new PreviewSubject();
+        assertTrue(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
+        assertTrue(subject.makesNewAnimal(EntityTypes.COW));
+        assertTrue(subject.fitsAgain(1.61F));
+        // The next frame changes nothing.
+        assertFalse(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
+        assertFalse(subject.makesNewAnimal(EntityTypes.COW));
+        assertFalse(subject.fitsAgain(1.61F));
+        // The page hides and frees the animal: the preview starts a new subject, and the same
+        // model, drive and base make the animal again and fit it.
+        subject = new PreviewSubject();
+        assertTrue(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
+        assertTrue(subject.makesNewAnimal(EntityTypes.COW));
+        assertTrue(subject.fitsAgain(1.61F));
+        // A new base makes a new animal, which needs a fit at the same scale as well.
+        assertTrue(subject.makesNewAnimal(EntityTypes.PIG));
+        assertTrue(subject.fitsAgain(1.61F));
+        assertTrue(subject.makesNewAnimal(null));
+        assertNull(subject.base());
+    }
+
+    @Test
+    void aNewCensorValueShowsTheSameAnimalAgain() {
+        PreviewSubject subject = new PreviewSubject();
+        subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW);
+        subject.makesNewAnimal(EntityTypes.COW);
+        double dna = 25;
+        assertTrue(EditPreview.isCensored(dna, CENSOR_BELOW));
+
+        // The server's config lowers the value while the page is open: the same model and drive
+        // show again, with the same animal, now not censored.
+        assertTrue(subject.showsAgain(MODEL, DRIVE, 20));
+        assertFalse(subject.makesNewAnimal(EntityTypes.COW));
+        assertFalse(EditPreview.isCensored(dna, 20));
+        assertFalse(subject.showsAgain(MODEL, DRIVE, 20));
+    }
+
+    @Test
+    void aNewGeneTableRefitsAnAnimalWithTheSameGenome() {
+        PreviewSubject subject = new PreviewSubject();
+        subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW);
+        subject.makesNewAnimal(EntityTypes.COW);
+        assertTrue(subject.fitsAgain(1.0F));
+
+        // A /reload with a new size gene: no new model, drive or genome, but a new scale.
+        assertFalse(subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW));
+        assertTrue(subject.fitsAgain(1.3F));
+        assertFalse(subject.fitsAgain(1.3F));
     }
 
     private static boolean zoomAt(
@@ -332,8 +479,8 @@ class EditPreviewTest {
     }
 
     /** The player's drawn arms stay inside the room, clear of its 1 px border. */
-    private static void assertPlayerInside(ScreenRectangle room, EditPreview.Fit fit) {
-        float arms = EditPreview.PLAYER_DRAWN_HALF_WIDTH * fit.pixelsPerBlock();
+    private static void assertPlayerInside(ScreenRectangle room, PreviewFit.Fit fit) {
+        float arms = PreviewFit.PLAYER_DRAWN_HALF_WIDTH * fit.pixelsPerBlock();
         assertTrue(
                 fit.playerX() - arms >= room.left() + 1 - TOLERANCE,
                 "The player's arms leave the room on the left: " + (fit.playerX() - arms));
@@ -341,17 +488,17 @@ class EditPreviewTest {
     }
 
     private static void assertFitsAtEveryAngle(
-            ScreenRectangle box, EditPreview.Fit fit, EntityDimensions animal) {
-        assertFitsAtEveryAngle(box, fit, animal, EditPreview.Stage.PREVIEW);
+            ScreenRectangle box, PreviewFit.Fit fit, EntityDimensions animal) {
+        assertFitsAtEveryAngle(box, fit, animal, PreviewFit.Stage.PREVIEW);
         assertEquals(box.bottom() - FLOOR_ABOVE_BOTTOM, fit.floorY(), TOLERANCE);
     }
 
     /** The turning animal's farthest point stays inside the box's border at every angle. */
     private static void assertFitsAtEveryAngle(
             ScreenRectangle box,
-            EditPreview.Fit fit,
+            PreviewFit.Fit fit,
             EntityDimensions animal,
-            EditPreview.Stage stage) {
+            PreviewFit.Stage stage) {
         float reach = animal.width() / 2 * fit.pixelsPerBlock();
         for (int degrees = 0; degrees < 360; degrees++) {
             double x = fit.centreX() + reach * Math.cos(Math.toRadians(degrees));
@@ -360,14 +507,14 @@ class EditPreviewTest {
                     "The animal leaves the box at " + degrees + " degrees: x " + x);
         }
         float top = fit.floorY() - animal.height() * fit.pixelsPerBlock();
-        int chipRow = stage == EditPreview.Stage.PREVIEW ? CHIP_ROW : 16;
+        int chipRow = stage == PreviewFit.Stage.PREVIEW ? CHIP_ROW : 16;
         assertTrue(
                 top >= box.top() + chipRow - TOLERANCE, "The animal reaches the chip row: " + top);
     }
 
     /** The width or the height of the box stops a larger scale. */
     private static void assertIsTheLargestFit(
-            ScreenRectangle box, EditPreview.Fit fit, EntityDimensions animal) {
+            ScreenRectangle box, PreviewFit.Fit fit, EntityDimensions animal) {
         float width = animal.width() * fit.pixelsPerBlock();
         float height = Math.max(animal.height(), PLAYER.height()) * fit.pixelsPerBlock();
         float roomHeight = box.height() - FLOOR_ABOVE_BOTTOM - CHIP_ROW;

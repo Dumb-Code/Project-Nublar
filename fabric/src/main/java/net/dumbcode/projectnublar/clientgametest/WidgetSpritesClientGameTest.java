@@ -469,7 +469,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         DNAData sample = new DNAData();
         sample.setEntityType(brachiosaurus);
         sample.setDnaPercentage(dna);
-        machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY.withSample(sample)));
+        machine.setItem(
+                SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY.withSample(sample)));
         DinoData genome = new DinoData();
         genome.setBaseDino(brachiosaurus);
         genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);

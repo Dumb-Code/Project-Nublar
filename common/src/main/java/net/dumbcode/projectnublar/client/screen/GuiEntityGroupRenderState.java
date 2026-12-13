@@ -16,24 +16,23 @@ import java.util.List;
  * {@code graphics.entity} calls in one frame draw into the same texture, and only the last entity
  * shows. The Sequencer edit tab uses this state for the dinosaur and the player.
  *
- * <p>The box ({@code x0} to {@code x1}, {@code y0} to {@code y1}) is the visible window: nothing
- * outside it is drawn, so it needs no scissor. The loaders register {@link GuiEntityGroupRenderer}
+ * <p>The box ({@code x0} to {@code x1}, {@code y0} to {@code y1}) is the picture. A window that
+ * changes its size keeps the picture's size and cuts it with the scissor area: vanilla's renderer
+ * makes both of its textures again at each change of the picture's size
+ * ({@code PictureInPictureRenderer.prepare}). The loaders register {@link GuiEntityGroupRenderer}
  * for this state.
  *
- * @param entities the entities, drawn in this order into the shared texture
- * @param scale    GUI pixels per block, the same for every entity
+ * @param entities    the entities, drawn in this order into the shared texture
+ * @param scale       GUI pixels per block, the same for every entity
+ * @param scissorArea the part of the picture that shows, in GUI pixels, or null for all of it
  */
-public record GuiEntityGroupRenderState(List<Entry> entities, int x0, int y0, int x1, int y1, float scale)
+public record GuiEntityGroupRenderState(List<Entry> entities, int x0, int y0, int x1, int y1, float scale,
+                                        @Nullable ScreenRectangle scissorArea)
         implements PictureInPictureRenderState {
 
     @Override
-    public @Nullable ScreenRectangle scissorArea() {
-        return null;
-    }
-
-    @Override
     public @Nullable ScreenRectangle bounds() {
-        return PictureInPictureRenderState.getBounds(x0, y0, x1, y1, null);
+        return PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea);
     }
 
     /**

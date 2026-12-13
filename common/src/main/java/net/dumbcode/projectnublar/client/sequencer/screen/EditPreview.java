@@ -51,15 +51,18 @@ import org.joml.Quaternionf;
  * the view, and a corner button opens Inspect, the same preview over the whole page, which "‹ Back"
  * or Esc closes ({@code docs/mockups/2026-12-10-sequencer-phenotype-colour.png}). While a picker is
  * open, the box narrows on a spring to the room left of it, and the animal, the zoom, the clip and
- * the static follow the narrow box.
+ * the static follow the narrow box. The picker takes the pointer at once, the animal fits the box's
+ * whole-pixel width in each frame, and the models' picture keeps the wide box's size, cut to the
+ * box ({@link PreviewFit}). The texts fit the narrow box until the box is wide again.
  *
  * <p>Below {@code editing.preview_censor_below} percent of the base dinosaur's DNA the animal draws
  * solid black ({@link DinosaurRenderer#drawSolidBlack}) under a light censor static, a new frame
  * about every 0.1 s. The animal is made on the client with {@code EntityType.create}, as on the
  * info card, and gets a new genome object at each change, so the entity data sees the change and
- * the client rebuilds the animal's size; a new gene table or censor value also reaches it. The
- * page's hiding frees the animal. Each frame allocates only the render states of the two models and
- * the group that carries them, as vanilla's inventory player does. Client thread only.
+ * the client rebuilds the animal's size; a new gene table or censor value also reaches it ({@link
+ * PreviewSubject}). The page's hiding frees the animal. Each frame allocates only the render states
+ * of the two models and the group that carries them, as vanilla's inventory player does, and the
+ * cut of the picture while the box is narrower than the wide one. Client thread only.
  */
 final class EditPreview {
     /** The censor static: four frames of 16 px in one strip, a new frame every 0.1 s. */
@@ -67,41 +70,8 @@ final class EditPreview {
 
     static final int STATIC_FRAMES = 4;
 
-    /**
-     * How far the drawn player reaches to each side of its middle, in blocks: the arms reach 8 of
-     * the model's 16 px (0.5 block), and turned toward the mouse (up to 31 degrees by vanilla's
-     * rule) with an item in the hand the player reaches about 0.75 block. Wider than the 0.6-block
-     * box of the player, and used for its depth in front of the animal as well.
-     */
-    static final float PLAYER_DRAWN_HALF_WIDTH = 0.75F;
-
-    /** The preview box, and the box while a picker or a gene control is open beside it. */
-    private static final ScreenRectangle WIDE_BOX = EditLayout.previewBox(false);
-
-    private static final ScreenRectangle NARROW_BOX = EditLayout.previewBox(true);
-
-    /** The Inspect view over the page (D811 mock-up, picture 5, measured at 2.4x). */
-    private static final ScreenRectangle INSPECT_BOX = new ScreenRectangle(8, 20, 335, 160);
-
-    /** The room above the animal: the chip row of the box ({@code chipA} at y + 3, 11 high). */
-    private static final int ROOM_ABOVE = 15;
-
-    /** The animal's feet above the bottom of the box: the mock-up's ring at {@code o.h - 12}. */
-    private static final int FLOOR_ABOVE_BOTTOM = 12;
-
-    /** The free room beside the animal at both sides together, as on the info card. */
-    private static final int ROOM_BESIDE = 2;
-
-    /** The player's middle from the left of the box: the mock-up's player at x + 11, 16 wide. */
-    private static final int PLAYER_CENTRE_X = 19;
-
     /** The player's feet below the animal's: the mock-up's player stands at {@code o.h - 9}. */
     private static final int PLAYER_IN_FRONT = 3;
-
-    /** The Inspect view's room above the animal (the row of "‹ Back") and its floor. */
-    private static final int INSPECT_ROOM_ABOVE = 16;
-
-    private static final int INSPECT_FLOOR_ABOVE_BOTTOM = 20;
 
     /** The Inspect view's chip from its left edge, right of "‹ Back". */
     private static final int INSPECT_CHIP_X = 54;
@@ -150,9 +120,6 @@ final class EditPreview {
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
-    /** No censor value shown yet: every real value, 0 to 100, differs from it. */
-    private static final int NO_CENSOR_VALUE = -1;
-
     private static final Identifier CENSOR_STATIC =
             Constants.modLoc("sequencer/edit/censor_static");
     private static final Identifier ICON_INSPECT = Constants.modLoc("sequencer/edit/icon_inspect");
@@ -183,22 +150,14 @@ final class EditPreview {
     private boolean inspecting;
     private boolean narrowRoom;
 
-    private @Nullable EditModel shownModel;
-    private @Nullable DriveData shownDrive;
-    private int shownCensorBelow = NO_CENSOR_VALUE;
-    private @Nullable EntityType<?> shownBase;
+    private PreviewSubject subject = new PreviewSubject();
     private @Nullable Dinosaur animal;
-    private float animalScale = Float.NaN;
     private EntityDimensions animalSize = EntityDimensions.fixed(1, 1);
     private boolean censored;
     private Component species = Component.empty();
     private int dnaPercent;
 
-    private Fit wideFit = new Fit(0, 0, 1, 0);
-    private Fit narrowFit = new Fit(0, 0, 1, 0);
-    private Fit inspectFit = new Fit(0, 0, 1, 0);
-
-    /** The box on its spring toward a panel: 0 wide, 1 narrow. */
+    /** The box on its spring toward a panel: 0 wide, 1 narrow ({@link PreviewFit#boxPart}). */
     private float boxPart;
 
     /** The window of this frame in page pixels, and the fit in it ({@link #layOut}). */
@@ -215,6 +174,9 @@ final class EditPreview {
     private FittedText chip = FittedText.EMPTY;
     private FittedText zoomChip = FittedText.EMPTY;
     private FittedText hint = FittedText.EMPTY;
+
+    /** The width that the texts fit ({@link PreviewFit#textRoom}). */
+    private int textRoom;
 
     /** Makes a preview with no animal; {@code panelOpen} tells when a panel of the page is open. */
     EditPreview(BooleanSupplier panelOpen) {
@@ -257,44 +219,6 @@ final class EditPreview {
         return Math.floorMod((long) Math.floor(nowSeconds / STATIC_FRAME_SECONDS), STATIC_FRAMES);
     }
 
-    /**
-     * Returns the right edge of the box on its spring toward a panel, in page pixels.
-     *
-     * @param part 0 for the wide box, 1 for the narrow box left of a panel
-     */
-    static int boxRight(float part) {
-        return WIDE_BOX.left() + Math.round(Mth.lerp(part, WIDE_BOX.width(), NARROW_BOX.width()));
-    }
-
-    /**
-     * Returns where the animal stands in a room and its scale: the largest at which the turning
-     * animal and the player's drawn arms stay inside the room at every angle. A dinosaur's model
-     * bounds are as wide as its turning circle ({@link Dinosaur#modelBounds}). The middle is a
-     * whole pixel, so an odd room loses no half pixel at one side. The player stands 19 px from the
-     * left, or further right when its drawn arms need the room.
-     *
-     * @param room the room, in GUI pixels
-     * @param stage the margins of the preview or of the Inspect view
-     * @param animal the turning circle's width and the height of the animal, in blocks
-     * @param player the width and the height of the player, in blocks
-     */
-    static Fit fit(
-            ScreenRectangle room, Stage stage, EntityDimensions animal, EntityDimensions player) {
-        int half = room.width() / 2;
-        float roomWidth = 2 * half - ROOM_BESIDE;
-        float floorY = room.bottom() - stage.floorAboveBottom;
-        float perBlock =
-                CardModel.fitPixelsPerBlock(
-                        animal.width(),
-                        Math.max(animal.height(), player.height()),
-                        roomWidth,
-                        floorY - room.top() - stage.roomAbove);
-        perBlock = Math.min(perBlock, roomWidth / (2 * PLAYER_DRAWN_HALF_WIDTH));
-        float arms = PLAYER_DRAWN_HALF_WIDTH * perBlock;
-        float playerX = room.left() + Math.max(PLAYER_CENTRE_X, 1 + arms);
-        return new Fit(room.left() + half, floorY, perBlock, playerX);
-    }
-
     /** Places the preview on the page at its left top corner. Call it on open and on resize. */
     void place(int left, int top, Font font) {
         this.left = left;
@@ -303,11 +227,13 @@ final class EditPreview {
         this.contrast = MotionSettings.contrast();
         this.inspectFrame = this.contrast.sprite(INSPECT_FRAME);
         this.chipButton = this.contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
-        this.backLink.place(left + INSPECT_BOX.left(), top + INSPECT_BOX.top(), font);
+        ScreenRectangle inspectBox = PreviewFit.INSPECT_BOX;
+        this.backLink.place(left + inspectBox.left(), top + inspectBox.top(), font);
         this.narrowRoom = this.panelOpen.getAsBoolean();
         this.room.snap(this.narrowRoom ? 1 : 0);
-        this.boxPart = (float) this.room.value();
-        refit();
+        this.boxPart = PreviewFit.boxPart(this.room.value());
+        layOut();
+        refitTexts();
     }
 
     /** Returns the controls in the order of their clicks: Back and Inspect over the room. */
@@ -331,11 +257,7 @@ final class EditPreview {
     private void forget() {
         this.area.held = false;
         this.animal = null;
-        this.shownModel = null;
-        this.shownDrive = null;
-        this.shownBase = null;
-        this.shownCensorBelow = NO_CENSOR_VALUE;
-        this.animalScale = Float.NaN;
+        this.subject = new PreviewSubject();
         this.censored = false;
         this.species = Component.empty();
         refitTexts();
@@ -366,40 +288,32 @@ final class EditPreview {
      * @param censorBelow the value of {@code editing.preview_censor_below}
      */
     void follow(EditModel model, DriveData drive, int censorBelow) {
-        if (model != this.shownModel
-                || drive != this.shownDrive
-                || censorBelow != this.shownCensorBelow) {
+        if (this.subject.showsAgain(model, drive, censorBelow)) {
             show(model, drive, censorBelow);
         }
         Dinosaur shownAnimal = this.animal;
         if (shownAnimal != null) {
             GenomeEffects.followGeneTable(shownAnimal);
             float scale = shownAnimal.scaleFactor();
-            if (scale != this.animalScale) {
-                this.animalScale = scale;
+            if (this.subject.fitsAgain(scale)) {
                 this.animalSize = shownAnimal.modelBounds().scale(scale);
-                refit();
+                layOut();
             }
         }
     }
 
     private void show(EditModel model, DriveData drive, int censorBelow) {
-        this.shownModel = model;
-        this.shownDrive = drive;
-        this.shownCensorBelow = censorBelow;
         // A new copy at each change: the entity data skips a value equal to the one it holds.
         DinoData genome = model.candidate();
         EntityType<?> base = genome.getBaseDino();
         double dna = base == null ? 0 : drive.speciesHundredths(base) / HUNDREDTHS_PER_PERCENT;
         this.censored = isCensored(dna, censorBelow);
         this.dnaPercent = (int) Math.floor(dna);
-        if (base != this.shownBase) {
-            this.shownBase = base;
+        if (this.subject.makesNewAnimal(base)) {
             this.animal =
                     base != null && this.previews.createPreview(base) instanceof Dinosaur made
                             ? made
                             : null;
-            this.animalScale = Float.NaN;
             this.species = base == null ? Component.empty() : base.getDescription();
             this.view.reset();
         }
@@ -410,55 +324,49 @@ final class EditPreview {
         refitTexts();
     }
 
-    /** Works out the fits of the three rooms after a change of the animal's size. */
-    private void refit() {
-        EntityDimensions player = EntityTypes.PLAYER.getDimensions();
-        this.wideFit = fit(WIDE_BOX, Stage.PREVIEW, this.animalSize, player);
-        this.narrowFit = fit(NARROW_BOX, Stage.PREVIEW, this.animalSize, player);
-        this.inspectFit = fit(INSPECT_BOX, Stage.INSPECT, this.animalSize, player);
-        layOut();
-        refitTexts();
-    }
-
     /**
-     * Sets this frame's window and the fit in it: the Inspect view, or the box on its spring with
-     * the fit between the wide and the narrow one. The pan is cut to the window, so a narrower
-     * window still shows no place past the zoomed preview. Allocates nothing.
+     * Sets this frame's window and the fit in it ({@link PreviewFit}): the Inspect view, or the box
+     * on its spring with the fit in its whole-pixel width, so no frame of the spring draws the
+     * animal wider than the box. The pan is cut to the window, so a narrower window still shows no
+     * place past the zoomed preview. Allocates nothing.
      */
     private void layOut() {
+        PreviewFit.Stage stage;
         if (this.inspecting) {
-            this.windowLeft = INSPECT_BOX.left();
-            this.windowTop = INSPECT_BOX.top();
-            this.windowRight = INSPECT_BOX.right();
-            this.windowBottom = INSPECT_BOX.bottom();
-            this.perBlock = this.inspectFit.pixelsPerBlock();
-            this.floorY = this.inspectFit.floorY();
-            this.playerX = this.inspectFit.playerX();
+            ScreenRectangle box = PreviewFit.INSPECT_BOX;
+            this.windowLeft = box.left();
+            this.windowTop = box.top();
+            this.windowRight = box.right();
+            this.windowBottom = box.bottom();
+            stage = PreviewFit.Stage.INSPECT;
         } else {
-            float part = this.boxPart;
-            this.windowLeft = WIDE_BOX.left();
-            this.windowTop = WIDE_BOX.top();
-            this.windowRight = boxRight(part);
-            this.windowBottom = WIDE_BOX.bottom();
-            Fit wide = this.wideFit;
-            Fit narrow = this.narrowFit;
-            this.perBlock = Mth.lerp(part, wide.pixelsPerBlock(), narrow.pixelsPerBlock());
-            this.floorY = Mth.lerp(part, wide.floorY(), narrow.floorY());
-            this.playerX = Mth.lerp(part, wide.playerX(), narrow.playerX());
-            this.ringRadiusX = Mth.lerp(part, RING_RADIUS_X_WIDE, RING_RADIUS_X_NARROW);
+            ScreenRectangle box = PreviewFit.WIDE_BOX;
+            this.windowLeft = box.left();
+            this.windowTop = box.top();
+            this.windowRight = PreviewFit.boxRight(this.boxPart);
+            this.windowBottom = box.bottom();
+            this.ringRadiusX = Mth.lerp(this.boxPart, RING_RADIUS_X_WIDE, RING_RADIUS_X_NARROW);
+            stage = PreviewFit.Stage.PREVIEW;
         }
+        this.perBlock =
+                PreviewFit.perBlockAt(
+                        this.windowRight - this.windowLeft,
+                        this.windowBottom - this.windowTop,
+                        stage,
+                        this.animalSize,
+                        EntityTypes.PLAYER.getDimensions());
+        this.floorY = PreviewFit.floorY(this.windowBottom, stage);
+        this.playerX = PreviewFit.playerX(this.windowLeft, this.perBlock);
         this.view.clampPan(this.windowLeft, this.windowTop, this.windowRight, this.windowBottom);
         this.inspectButton.setPosition(
                 this.left + this.windowRight - CHIP_INSET - INSPECT_BUTTON_WIDTH,
                 this.top + bottomChipY());
     }
 
-    /** Fits the chip, the zoom chip and the hint to the room that shows or that comes. */
+    /** Fits the chip, the zoom chip and the hint to the room that they have in this frame. */
     private void refitTexts() {
-        int roomWidth =
-                this.inspecting
-                        ? INSPECT_BOX.width()
-                        : (this.narrowRoom ? NARROW_BOX : WIDE_BOX).width();
+        int roomWidth = PreviewFit.textRoom(this.inspecting, this.narrowRoom, this.windowRight);
+        this.textRoom = roomWidth;
         int zoom = this.view.zoom();
         this.zoomChip =
                 zoom == PreviewView.MIN_ZOOM
@@ -475,7 +383,7 @@ final class EditPreview {
                         ? Component.translatable(KEY + "inspect_chip", this.species)
                         : Component.translatable(KEY + "chip", this.species, this.dnaPercent);
         this.chip =
-                this.shownBase == null
+                this.subject.base() == null
                         ? FittedText.EMPTY
                         : FittedText.of(chipText, chipRoom - zoomRoom, this.font, false);
         int buttonRoom = this.inspecting ? 0 : INSPECT_BUTTON_WIDTH + CHIP_GAP;
@@ -493,8 +401,8 @@ final class EditPreview {
         }
         this.inspecting = inspecting;
         this.view.centre();
-        refitTexts();
         layOut();
+        refitTexts();
         updateControls();
     }
 
@@ -550,27 +458,31 @@ final class EditPreview {
         }
     }
 
-    /** Turns the animal by frame time and moves the box toward the room that a panel leaves. */
+    /**
+     * Turns the animal by frame time, moves the box toward the room that a panel leaves, and fits
+     * the texts again when their room changes: at once to a narrower box, and to the wide box only
+     * once the box is wide.
+     */
     private void step(double stepSeconds) {
         boolean reducedMotion = MotionSettings.reducedMotion();
         if (turnsByItself(reducedMotion, this.area.held)) {
             this.view.turn(stepSeconds);
         }
         boolean narrow = this.panelOpen.getAsBoolean();
-        if (narrow != this.narrowRoom) {
-            this.narrowRoom = narrow;
-            refitTexts();
-        }
+        this.narrowRoom = narrow;
         this.room.set(narrow ? 1 : 0);
         if (reducedMotion) {
             this.room.snap(narrow ? 1 : 0);
         } else {
             this.room.step(stepSeconds);
         }
-        float part = (float) this.room.value();
+        float part = PreviewFit.boxPart(this.room.value());
         if (part != this.boxPart) {
             this.boxPart = part;
             layOut();
+        }
+        if (PreviewFit.textRoom(this.inspecting, narrow, this.windowRight) != this.textRoom) {
+            refitTexts();
         }
     }
 
@@ -618,9 +530,10 @@ final class EditPreview {
     /**
      * Draws the animal and the player into one picture with one depth buffer ({@link
      * GuiEntityGroupRenderState}), zoomed and moved by the view, cut to the inside of the window.
-     * The animal turns about the middle of the depth and the player stands at the front of its
-     * turning circle, so the two never cross; the group's renderer draws as deep as a 4x zoom
-     * needs.
+     * The picture keeps the size of the wide box or of the Inspect view, so the game keeps its
+     * textures while the box narrows ({@link #pictureCut}). The animal turns about the middle of
+     * the depth and the player stands at the front of its turning circle, so the two never cross;
+     * the group's renderer draws as deep as a 4x zoom needs.
      */
     private void extractModels(
             GuiGraphicsExtractor graphics, Dinosaur shownAnimal, int mouseX, int mouseY) {
@@ -652,16 +565,33 @@ final class EditPreview {
                         EntityTypes.PLAYER.getDimensions().height() * scale,
                         mouseX,
                         mouseY);
+        ScreenRectangle picture = this.inspecting ? PreviewFit.INSPECT_BOX : PreviewFit.WIDE_BOX;
         this.previews.extractEntityGroup(
                 new GuiEntityGroupRenderState(
                         playerEntry == null
                                 ? List.of(animalEntry)
                                 : List.of(animalEntry, playerEntry),
-                        originX + this.windowLeft + 1,
-                        this.top + this.windowTop + 1,
-                        originX + this.windowRight - 1,
-                        this.top + this.windowBottom - 1,
-                        scale));
+                        originX + picture.left() + 1,
+                        this.top + picture.top() + 1,
+                        originX + picture.right() - 1,
+                        this.top + picture.bottom() - 1,
+                        scale,
+                        pictureCut(picture, originX)));
+    }
+
+    /**
+     * Returns the inside of the window, where the picture shows, in GUI pixels, or null while the
+     * window is the whole picture. Allocates only while the box is narrower than the wide box.
+     */
+    private @Nullable ScreenRectangle pictureCut(ScreenRectangle picture, int originX) {
+        if (this.windowRight == picture.right()) {
+            return null;
+        }
+        return new ScreenRectangle(
+                originX + this.windowLeft + 1,
+                this.top + this.windowTop + 1,
+                this.windowRight - this.windowLeft - 2,
+                this.windowBottom - this.windowTop - 2);
     }
 
     /**
@@ -773,7 +703,7 @@ final class EditPreview {
     /** Returns the whole text of a cut chip or hint under the mouse, in GUI px (D353), or null. */
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
-        if (!this.shown) {
+        if (!this.shown || !isPointerOn(mouseX, mouseY)) {
             return null;
         }
         int chipY = chipY();
@@ -833,39 +763,19 @@ final class EditPreview {
         return this.windowBottom - CHIP_INSET - CHIP_HEIGHT - 1;
     }
 
-    /** Returns true while the pointer is on the window of the preview, not on a panel beside it. */
+    /**
+     * Returns true while the pointer is on the window of the preview, not on a panel beside it: an
+     * open panel takes its room at once, while the box still narrows ({@link PreviewFit#hitRight}).
+     */
     private boolean isPointerOn(double mouseX, double mouseY) {
+        int right =
+                PreviewFit.hitRight(
+                        this.inspecting, this.panelOpen.getAsBoolean(), this.windowRight);
         return mouseX >= this.left + this.windowLeft
-                && mouseX < this.left + this.windowRight
+                && mouseX < this.left + right
                 && mouseY >= this.top + this.windowTop
                 && mouseY < this.top + this.windowBottom;
     }
-
-    /** The margins of the two places that the preview draws in. */
-    enum Stage {
-        /** The preview box of the Edit page. */
-        PREVIEW(ROOM_ABOVE, FLOOR_ABOVE_BOTTOM),
-        /** The Inspect view over the page. */
-        INSPECT(INSPECT_ROOM_ABOVE, INSPECT_FLOOR_ABOVE_BOTTOM);
-
-        private final int roomAbove;
-        private final int floorAboveBottom;
-
-        Stage(int roomAbove, int floorAboveBottom) {
-            this.roomAbove = roomAbove;
-            this.floorAboveBottom = floorAboveBottom;
-        }
-    }
-
-    /**
-     * Where the animal and the player stand in a room and how large they draw, before the zoom.
-     *
-     * @param centreX the middle of the animal's turning circle, in page pixels: a whole pixel
-     * @param floorY the line that the animal stands on, in page pixels
-     * @param pixelsPerBlock the GUI pixels of one block, for the animal and the player alike
-     * @param playerX the middle of the player, in page pixels
-     */
-    record Fit(float centreX, float floorY, float pixelsPerBlock, float playerX) {}
 
     /**
      * The preview's window as a control: a drag turns the animal, the wheel zooms, a double-click
@@ -962,6 +872,12 @@ final class EditPreview {
         @Override
         public void onPress(InputWithModifiers input) {
             setInspecting(true);
+        }
+
+        /** Takes the pointer only on the preview: a panel beside it keeps its clicks at once. */
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return super.isMouseOver(mouseX, mouseY) && isPointerOn(mouseX, mouseY);
         }
 
         /** Draws the button: the contrast level's chip and the cyan corner marks in its middle. */
