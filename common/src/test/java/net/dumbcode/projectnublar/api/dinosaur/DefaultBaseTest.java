@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -103,6 +104,35 @@ class DefaultBaseTest {
     void noBaseAndThePigAreNoDinosaurOnTheServer() {
         assertFalse(DefaultBase.isDinosaur(null));
         assertFalse(DefaultBase.isDinosaur(EntityTypes.PIG));
+    }
+
+    /**
+     * Begin refuses a genome with no dinosaur base with no drive in the slot, with a drive that
+     * holds no dinosaur DNA, and with a drive whose only dinosaur is below the clone threshold, so
+     * synthesis never prints a Pig base.
+     */
+    @Test
+    void synthesisMissesTheDriveADinosaurOrItsDna() {
+        assertEquals(DefaultBase.Missing.DRIVE, missing(null));
+        assertEquals(DefaultBase.Missing.DINOSAUR, missing(DriveData.EMPTY));
+        assertEquals(
+                DefaultBase.Missing.DINOSAUR,
+                missing(drive(EntityTypes.PIG, 1.0, EntityTypes.TURTLE, 1.0)));
+        assertEquals(
+                DefaultBase.Missing.DNA,
+                missing(drive(EntityTypes.HORSE, 0.3, EntityTypes.PIG, 1.0)));
+    }
+
+    /** A dinosaur at the clone threshold, beside one below it, gives Begin a base. */
+    @Test
+    void aDinosaurAtTheThresholdMissesNothing() {
+        assertEquals(
+                DefaultBase.Missing.NONE,
+                missing(drive(EntityTypes.DONKEY, 0.3, EntityTypes.HORSE, 0.5)));
+    }
+
+    private static DefaultBase.Missing missing(@Nullable DriveData drive) {
+        return DefaultBase.missing(drive, DefaultBaseTest::isDinosaur, GATES);
     }
 
     private static @Nullable EntityType<?> base(DriveData drive, @Nullable EntityType<?> selected) {

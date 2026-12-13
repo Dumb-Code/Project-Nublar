@@ -17,7 +17,9 @@ import org.jetbrains.annotations.Nullable;
  * which its save and sync give the Pig ({@code DinoData.CODEC}, P131). The Edit tab starts such a
  * genome from a clean genome of the default base ({@link #cleanGenome}, D840) and sends it to the
  * server when the tab shows; at Begin the server stores the same default when no Edit tab sent one,
- * so the printed tube has the base that the Edit tab shows.
+ * so the printed tube has the base that the Edit tab shows. When the drive gives no default base at
+ * the clone threshold, Begin refuses the genome ({@link #missing}), so synthesis never prints a
+ * genome with no dinosaur base.
  */
 public final class DefaultBase {
     private static final double FULL_PERCENT = 100D;
@@ -63,6 +65,28 @@ public final class DefaultBase {
     }
 
     /**
+     * Returns what a genome with no dinosaur base misses for synthesis: Begin refuses it unless the
+     * drive's default base ({@link #of}, with no selection, as the server has none) has DNA at the
+     * clone threshold. The server refuses Begin by it, and the Synthesis tab shows why.
+     *
+     * @param drive the drive in the slot, or null when the slot holds none
+     * @param isDinosaur true for a dinosaur of the mod ({@link #isDinosaur})
+     * @param gates the editing values
+     * @return {@link Missing#NONE} when the default base can be synthesized, else what is missing
+     */
+    public static Missing missing(
+            @Nullable DriveData drive, Predicate<EntityType<?>> isDinosaur, EditGates gates) {
+        if (drive == null) {
+            return Missing.DRIVE;
+        }
+        EntityType<?> base = of(drive, isDinosaur, gates, null);
+        if (base == null) {
+            return Missing.DINOSAUR;
+        }
+        return clonable(drive, base, gates) ? Missing.NONE : Missing.DNA;
+    }
+
+    /**
      * Returns true for a dinosaur of the mod, the only base that an egg can hatch ({@link
      * BaseSpecies}); false for null.
      *
@@ -102,6 +126,18 @@ public final class DefaultBase {
         sorted.sort(
                 Comparator.comparing((EntityType<?> type) -> EntityType.getKey(type).toString()));
         return sorted;
+    }
+
+    /** What a genome with no dinosaur base misses for synthesis ({@link #missing}). */
+    public enum Missing {
+        /** Nothing: the drive's default base has DNA at the clone threshold. */
+        NONE,
+        /** The slot holds no drive. */
+        DRIVE,
+        /** The drive holds no dinosaur DNA. */
+        DINOSAUR,
+        /** No dinosaur on the drive has DNA at the clone threshold. */
+        DNA
     }
 
     /** True when the drive holds DNA of the species at the clone threshold, over all variants. */

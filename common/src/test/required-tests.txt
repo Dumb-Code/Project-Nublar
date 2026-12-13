@@ -2066,3 +2066,5 @@ net.dumbcode.projectnublar.client.sequencer.screen.EditCandidateTest#aSelectedDi
 net.dumbcode.projectnublar.client.sequencer.screen.EditCandidateTest#aBaseStartBelowTheThresholdIsNeverSent
 net.dumbcode.projectnublar.client.sequencer.screen.EditCandidateTest#aRefusedBaseStartIsNotSentAgain
 net.dumbcode.projectnublar.client.sequencer.screen.EditCandidateTest#aHiddenPageSendsItsStartOnlyWhenItShows
+net.dumbcode.projectnublar.api.dinosaur.DefaultBaseTest#synthesisMissesTheDriveADinosaurOrItsDna
+net.dumbcode.projectnublar.api.dinosaur.DefaultBaseTest#aDinosaurAtTheThresholdMissesNothing

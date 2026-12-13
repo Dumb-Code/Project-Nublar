@@ -87,6 +87,10 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "begingivesanuntouchedsequenceritsfirstdinosaur",
                 () -> EditCheckGameTests::beginGivesAnUntouchedSequencerItsFirstDinosaur);
+        // Begin refuses Edit data with no dinosaur base (review of 0d89ed8c).
+        TEST_FUNCTIONS.register(
+                "beginrefusesagenomewithnodinosaurbase",
+                () -> EditCheckGameTests::beginRefusesAGenomeWithNoDinosaurBase);
     }
 
     private GeneTestInit() {

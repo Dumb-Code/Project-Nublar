@@ -67,6 +67,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *   <li>{@code thehatchcountopensaneditslot}
  *   <li>{@code aphenotypepickreachesthesavedhatchling}
  *   <li>{@code begingivesanuntouchedsequenceritsfirstdinosaur}
+ *   <li>{@code beginrefusesagenomewithnodinosaurbase}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -87,6 +88,12 @@ public final class EditCheckGameTests {
 
     /** Ticks for the syncs of a change to go out: more than the machine's sync delay. */
     private static final int SYNC_SETTLE_TICKS = 5;
+
+    /** The DNA of a dinosaur below the clone threshold, as a fraction: 30 %. */
+    private static final double LOW_DNA = 0.3D;
+
+    /** Ticks for a synthesis run with the rig's chip (10 ticks) to end, with room. */
+    private static final int SYNTHESIS_WAIT_TICKS = 40;
 
     private EditCheckGameTests() {
         throw new AssertionError("No EditCheckGameTests instances");
@@ -465,6 +472,62 @@ public final class EditCheckGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Begin refuses Edit data with no dinosaur base when the drive gives none at the clone
+     * threshold: with no drive, and with a drive whose only dinosaur has 30 % DNA, synthesis stays
+     * off and the genome stays. A run that has such Edit data at its end, as one saved before the
+     * check, with its drive taken out, stops with nothing printed.
+     */
+    public static void beginRefusesAGenomeWithNoDinosaurBase(GameTestHelper helper) {
+        EntityType<?> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        DriveData low =
+                DriveData.EMPTY
+                        .withSample(sample(brachiosaurus, LOW_DNA))
+                        .withId(UUID.randomUUID());
+        DriveData full =
+                DriveData.EMPTY.withSample(fullSample(brachiosaurus)).withId(UUID.randomUUID());
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
+        DinoData untouched = untouchedGenome();
+        sequencer.setDinoData(untouched);
+        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> assertBeginRefused(helper, sequencer, untouched, "no drive"))
+                .thenExecute(() -> {
+                    insertDrive(sequencer, low);
+                    assertBeginRefused(helper, sequencer, untouched, "a dinosaur at 30 %");
+                    insertDrive(sequencer, full);
+                    sequencer.toggleSynth();
+                    helper.assertTrue(sequencer.isSynthesizing(), "Begin refused all the DNA");
+                    sequencer.setDinoData(untouched);
+                    sequencer.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
+                })
+                .thenExecuteAfter(
+                        SYNTHESIS_WAIT_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    sequencer.getItem(output).isEmpty(),
+                                    "synthesis printed " + sequencer.getItem(output));
+                            helper.assertFalse(
+                                    sequencer.isSynthesizing(), "the run with no base goes on");
+                            helper.assertValueEqual(
+                                    sequencer.getDinoData(), untouched, "the genome at the end");
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertBeginRefused(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            DinoData untouched,
+            String with) {
+        sequencer.toggleSynth();
+        helper.assertFalse(sequencer.isSynthesizing(), "Begin started synthesis with " + with);
+        helper.assertValueEqual(sequencer.getDinoData(), untouched, "the genome with " + with);
+    }
+
     /** The Edit data of a Sequencer that no edit has touched, as its save and load give it. */
     private static DinoData untouchedGenome() {
         Tag saved = DinoData.CODEC.encodeStart(NbtOps.INSTANCE, new DinoData()).getOrThrow();
@@ -538,9 +601,13 @@ public final class EditCheckGameTests {
     }
 
     private static DNAData fullSample(EntityType<?> type) {
+        return sample(type, 1D);
+    }
+
+    private static DNAData sample(EntityType<?> type, double fraction) {
         DNAData sample = new DNAData();
         sample.setEntityType(type);
-        sample.setDnaPercentage(1D);
+        sample.setDnaPercentage(fraction);
         return sample;
     }
 
