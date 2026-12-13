@@ -162,7 +162,7 @@ final class DonorRows {
             }
         }
         if (model.hasOpenRow()) {
-            lines.add(new AddLine(donorChoices, baseShare >= EditModel.NEW_DONOR_SHARE));
+            lines.add(new AddLine(donorChoices, EditModel.canAddDonor(candidate, gates)));
         }
         model.lockedRowOpensAt().ifPresent(percent -> lines.add(new LockedLine(percent)));
         return List.copyOf(lines.subList(0, Math.min(SLOTS, lines.size())));
@@ -353,22 +353,27 @@ final class DonorRows {
         this.mixBar.extract(graphics);
     }
 
-    /** Takes a new value of a slider: the share changes in the candidate at once. */
+    /**
+     * Takes a new value of a slider: the share changes in the candidate at once. A base that the
+     * picker holds only to look at is dropped first, so the slider starts from the genome that the
+     * server holds and nothing of the look is ever sent.
+     */
     private void changed(int slot, int value) {
         Line line = lineAt(slot);
         ShareSlider slider = this.sliders[slot];
-        EditModel model = this.host.model();
         if (line instanceof BaseLine base && base.moves()) {
             DinoData start = this.baseDragStart;
             if (start == null) {
-                start = model.candidate();
+                this.host.dropLook();
+                start = this.host.model().candidate();
                 this.baseDragStart = start;
             }
             this.host.change(slider, EditModel.withBaseShare(start, value, this.gates));
         } else if (line instanceof DonorLine donor && donor.moves()) {
+            this.host.dropLook();
+            DinoData candidate = this.host.model().candidate();
             this.host.change(
-                    slider,
-                    EditModel.withDonorShare(model.candidate(), donor.donor(), value, this.gates));
+                    slider, EditModel.withDonorShare(candidate, donor.donor(), value, this.gates));
         } else if (line instanceof BaseLine base) {
             slider.setValue(base.row().share());
         } else if (line instanceof DonorLine donor) {
@@ -411,6 +416,13 @@ final class DonorRows {
          * @param control the control that the player let go of
          */
         void release(Object control);
+
+        /**
+         * Drops a candidate that the picker holds only to look at, such as a base below the clone
+         * threshold, and sends nothing; the candidate goes back to the genome that the server
+         * holds. Does nothing while no such candidate is held.
+         */
+        void dropLook();
 
         /**
          * Opens the animal picker for a row.
@@ -481,7 +493,7 @@ final class DonorRows {
 
     /**
      * The "+ Add donor" row, while the mix has room for one more donor. It is closed (dim, with a
-     * lock) while the base cannot give a new donor its first {@value EditModel#NEW_DONOR_SHARE} %.
+     * lock) while the base cannot give a new donor its first share ({@link EditModel#canAddDonor}).
      *
      * @param choices the number of animals that the picker lists
      * @param canAdd true when the base can give a new donor its first share

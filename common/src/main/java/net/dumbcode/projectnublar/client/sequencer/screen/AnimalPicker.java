@@ -233,7 +233,8 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
 
     /**
      * Returns the candidate that a pick gives: the base dinosaur for the base row, the animal in
-     * the place of the row's donor with its share, or a new donor at 10 % from the base.
+     * the place of the row's donor with its share, or a new donor at its first share from the base
+     * ({@link EditModel#withDonor}), which the candidate of the moment must still have room for.
      *
      * @param target what the pick fills
      * @param candidate the page's candidate genome; not changed

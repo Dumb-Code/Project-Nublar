@@ -123,6 +123,22 @@ class EditCandidateTest {
     }
 
     @Test
+    void aDiscardAfterASendGoesBackToTheSentCandidateWhileItsAnswerIsAwaited() {
+        EditCandidate candidate = following(baseOnly());
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+        assertEquals(List.of(turtle), this.sent);
+
+        candidate.change(this.wolfSlider, withShare(turtle, EntityTypes.WOLF, 10));
+        candidate.discard(this.wolfSlider);
+
+        assertEquals(List.of(turtle), this.sent, "the discarded candidate was sent");
+        assertFalse(candidate.isHeld());
+        assertEquals(turtle, candidate.model().candidate(), "not the candidate that was sent");
+    }
+
+    @Test
     void theCandidateDoesNotFollowTheServerWhileAControlIsHeld() {
         EditCandidate candidate = following(baseOnly());
         DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);

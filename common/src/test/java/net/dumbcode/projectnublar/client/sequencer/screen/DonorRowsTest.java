@@ -3,8 +3,10 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +22,9 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -39,6 +44,8 @@ class DonorRowsTest {
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e016");
     private static final int CHOICES = 3;
     private static final double TOLERANCE = 1e-9;
+    private static final int SLIDER_X = 12;
+    private static final int SLIDER_WIDTH = 86;
     private static final ColourSwatch GREY = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
     private static final BaseSpecies DINOSAUR =
             new BaseSpecies(
@@ -194,6 +201,85 @@ class DonorRowsTest {
     }
 
     @Test
+    void aLegacyGenomeRanksItsDonorsBeforeTheHundredPercentIsSharedOut() {
+        DinoData legacy = new DinoData();
+        legacy.setBaseDino(base);
+        legacy.addEntity(info(EntityTypes.CAT), 24.5);
+        legacy.addEntity(info(EntityTypes.CHICKEN), 24.5);
+        legacy.addEntity(info(EntityTypes.COW), 24.5);
+        legacy.addEntity(info(EntityTypes.WOLF), 26.5);
+
+        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+
+        assertEquals(
+                Map.of(
+                        info(EntityTypes.WOLF),
+                        27.0,
+                        info(EntityTypes.CAT),
+                        25.0,
+                        info(EntityTypes.CHICKEN),
+                        25.0),
+                candidate.getEntityPercentages(),
+                "the largest donor was lost");
+        assertEquals(23.0, candidate.getBasePercentage(), TOLERANCE);
+    }
+
+    @Test
+    void aNewDonorNeedsItsWholeFirstShareFromTheBaseOfTheMoment() {
+        DinoData fiftyFortyFive = EditModel.withDonorShare(baseOnly(), turtle(), 50, GATES);
+        fiftyFortyFive =
+                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 45, GATES);
+
+        assertSame(
+                fiftyFortyFive,
+                EditModel.withDonor(fiftyFortyFive, null, info(EntityTypes.PIG), GATES),
+                "a donor joined with less than its first share");
+
+        EditGates lowMaximum = withDonorMaxShare(5);
+        DinoData baseAtFour =
+                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 46, GATES);
+        assertEquals(5, EditModel.newDonorShare(lowMaximum));
+        assertFalse(EditModel.canAddDonor(baseAtFour, lowMaximum), "the base gives 4 of 5 %");
+        DinoData added =
+                EditModel.withDonor(fiftyFortyFive, null, info(EntityTypes.PIG), lowMaximum);
+        assertEquals(5.0, added.getEntityPercentage(info(EntityTypes.PIG)), TOLERANCE);
+        assertEquals(0.0, added.getBasePercentage(), TOLERANCE);
+    }
+
+    /**
+     * A base that the picker holds only to look at reaches the clone threshold, and the player
+     * drags the base's slider: the drag starts from the server's genome, so no change of the drag,
+     * which its release sends, holds the looked-at base. The host acts as the page does: a change
+     * while a look is held drops the look and the change.
+     */
+    @Test
+    void aBaseDragAfterALookStartsFromTheServersGenome() {
+        DinoData server = EditModel.withDonorShare(baseOnly(), turtle(), 20, GATES);
+        DinoData look = EditModel.withBase(server, EntityTypes.DONKEY);
+        LookingHost host = new LookingHost(server, look);
+        DonorRows rows = new DonorRows(host);
+        rows.show(host.model(), CHOICES, GATES);
+        rows.setShown(true);
+        assertTrue(
+                assertInstanceOf(
+                                DonorRows.BaseLine.class,
+                                DonorRows.linesOf(host.model(), CHOICES, GATES).get(0))
+                        .moves(),
+                "the looked-at base is below the clone threshold");
+        ShareSlider slider = assertInstanceOf(ShareSlider.class, rows.widgets().get(0));
+        slider.setRectangle(SLIDER_WIDTH, ShareSlider.HEIGHT, SLIDER_X, 0);
+
+        slider.onClick(atPercent(60), false);
+        slider.mouseDragged(atPercent(50), 0, 0);
+
+        assertFalse(host.changes.isEmpty(), "the drag made no change");
+        for (DinoData change : host.changes) {
+            assertSame(base, change.getBaseDino(), "a change of the drag holds the looked-at base");
+        }
+        assertEquals(50.0, host.candidate.getBasePercentage(), TOLERANCE);
+    }
+
+    @Test
     void withNoBaseTheFirstRowAsksForABase() {
         DinoData empty = new DinoData();
         empty.setBasePercentage(100);
@@ -304,6 +390,79 @@ class DonorRowsTest {
     }
 
     // Helpers.
+
+    /** A page that holds a looked-at base until a control drops it, as {@link EditPage} does. */
+    private static final class LookingHost implements DonorRows.Host {
+        private final DinoData server;
+        private final List<DinoData> changes = new ArrayList<>();
+        private final DriveData drive = drive(100).withSample(dna(EntityTypes.DONKEY, 0.6));
+        private DinoData candidate;
+        private boolean lookHeld = true;
+
+        LookingHost(DinoData server, DinoData look) {
+            this.server = server;
+            this.candidate = look;
+        }
+
+        @Override
+        public EditModel model() {
+            return DonorRowsTest.model(this.candidate, this.drive);
+        }
+
+        @Override
+        public void change(Object control, DinoData next) {
+            if (this.lookHeld) {
+                dropLook();
+                return;
+            }
+            this.changes.add(next);
+            this.candidate = next;
+        }
+
+        @Override
+        public void release(Object control) {
+            // The page sends the last change; the test reads the changes.
+        }
+
+        @Override
+        public void dropLook() {
+            this.lookHeld = false;
+            this.candidate = this.server;
+        }
+
+        @Override
+        public void openPicker(AnimalPicker.Target target) {
+            // The test opens no picker.
+        }
+    }
+
+    private static MouseButtonEvent atPercent(int percent) {
+        return new MouseButtonEvent(
+                SLIDER_X + percent * SLIDER_WIDTH / 100.0, 2, new MouseButtonInfo(0, 0));
+    }
+
+    private static EditGates withDonorMaxShare(int donorMaxShare) {
+        EditGates d = GATES;
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                donorMaxShare,
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance());
+    }
 
     private static void assertLocked(DonorRows.Line line, int opensAt) {
         DonorRows.LockedLine locked = assertInstanceOf(DonorRows.LockedLine.class, line);

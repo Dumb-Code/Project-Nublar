@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -66,7 +65,10 @@ final class DonorRowWidget extends AbstractButton {
     private final Component pickOne = Component.translatable(DonorRows.PICK_ONE_KEY);
     private DonorRows.@Nullable Line line;
     private AnimalPicker.@Nullable Target picking;
-    private Font font = Minecraft.getInstance().font;
+
+    /** The screen's font from {@link #place}; null before it, when the row fits no text. */
+    private @Nullable Font font;
+
     private int left;
     private int rowY;
     private int dimText = ContrastLevel.STANDARD.dimText();
@@ -104,22 +106,23 @@ final class DonorRowWidget extends AbstractButton {
         this.rowY = rowY;
         this.font = font;
         this.dimText = contrast.dimText();
-        this.shownBaseMark = fitted(this.baseMark, BASE_MARK_ROOM);
+        this.shownBaseMark = fitted(font, this.baseMark, BASE_MARK_ROOM);
         this.baseMarkWidth = font.width(this.shownBaseMark);
-        this.shownPickOne = fitted(this.pickOne, BUTTON_WIDTH - 2 * GAP);
+        this.shownPickOne = fitted(font, this.pickOne, BUTTON_WIDTH - 2 * GAP);
         this.pickOneWidth = font.width(this.shownPickOne);
         show(this.line);
     }
 
     /** Returns the text itself when it fits the room, else its start with "…" (D353). */
-    private Component fitted(Component text, int room) {
+    private static Component fitted(Font font, Component text, int room) {
         String full = text.getString();
-        String fitted = TextFit.fit(full, room, this.font::width);
+        String fitted = TextFit.fit(full, room, font::width);
         return fitted.equals(full) ? text : Component.literal(fitted);
     }
 
     /**
-     * Shows a line in this row, or nothing.
+     * Shows a line in this row, or nothing. Before {@link #place} the row has no font, and it fits
+     * its texts when it is placed.
      *
      * @param shown the line, or null for an empty row
      */
@@ -138,19 +141,25 @@ final class DonorRowWidget extends AbstractButton {
         }
         Component label = shown.label();
         Component detail = shown.detail();
-        this.shownLabel = fitted(label, labelRoom(shown));
-        this.shownDetail = fitted(detail, BUTTON_WIDTH - 2 * GAP);
-        this.labelWidth = this.font.width(this.shownLabel);
-        this.detailWidth = this.font.width(this.shownDetail);
-        Component whole = CommonComponents.joinForNarration(label, detail);
+        boolean base = shown instanceof DonorRows.BaseLine;
+        Component whole =
+                base
+                        ? CommonComponents.joinForNarration(label, this.baseMark, detail)
+                        : CommonComponents.joinForNarration(label, detail);
+        setMessage(whole);
+        Font placed = this.font;
+        if (placed == null) {
+            return;
+        }
+        this.shownLabel = fitted(placed, label, labelRoom(placed, shown));
+        this.shownDetail = fitted(placed, detail, BUTTON_WIDTH - 2 * GAP);
+        this.labelWidth = placed.width(this.shownLabel);
+        this.detailWidth = placed.width(this.shownDetail);
         boolean cut =
                 this.shownLabel != label
                         || this.shownDetail != detail
-                        || shown instanceof DonorRows.BaseLine
-                                && this.shownBaseMark != this.baseMark
-                        || shown instanceof DonorRows.AddLine && this.shownPickOne != this.pickOne;
+                        || base && this.shownBaseMark != this.baseMark;
         this.cutText = cut ? whole : null;
-        setMessage(whole);
     }
 
     private void box(int width, int height, int above) {
@@ -158,8 +167,8 @@ final class DonorRowWidget extends AbstractButton {
     }
 
     /** The room of a row's main text: up to the share, the "Base" mark or the button's edge. */
-    private int labelRoom(DonorRows.Line shown) {
-        int detailRoom = this.font.width("100%") + GAP;
+    private int labelRoom(Font font, DonorRows.Line shown) {
+        int detailRoom = font.width("100%") + GAP;
         return switch (shown) {
             case DonorRows.BaseLine _ ->
                     RIGHT_EDGE - detailRoom - NAME_X - this.baseMarkWidth - GAP;
@@ -179,9 +188,17 @@ final class DonorRowWidget extends AbstractButton {
         this.picking = target;
     }
 
-    /** Returns the whole texts of the row when it shows a cut one, else null. */
+    /**
+     * Returns the whole texts of the row when it shows a cut one, else null: the whole "Pick one →"
+     * while the add row shows it cut.
+     */
     @Nullable
     Component cutText() {
+        if (this.line instanceof DonorRows.AddLine
+                && this.picking instanceof AnimalPicker.ForNewDonor
+                && this.shownPickOne != this.pickOne) {
+            return this.pickOne;
+        }
         return this.cutText;
     }
 
@@ -207,20 +224,25 @@ final class DonorRowWidget extends AbstractButton {
     @Override
     protected void extractContents(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        Font placed = this.font;
+        if (placed == null) {
+            return;
+        }
         switch (this.line) {
             case null -> {
                 // An empty row draws nothing.
             }
-            case DonorRows.BaseLine base -> extractAnimal(graphics, base.row(), true);
-            case DonorRows.DonorLine donor -> extractAnimal(graphics, donor.row(), false);
-            case DonorRows.AddLine _ -> extractButton(graphics);
-            case DonorRows.NoBaseLine _ -> extractButton(graphics);
-            case DonorRows.LockedLine locked -> extractLocked(graphics, locked);
+            case DonorRows.BaseLine base -> extractAnimal(graphics, placed, base.row(), true);
+            case DonorRows.DonorLine donor -> extractAnimal(graphics, placed, donor.row(), false);
+            case DonorRows.AddLine _ -> extractButton(graphics, placed);
+            case DonorRows.NoBaseLine _ -> extractButton(graphics, placed);
+            case DonorRows.LockedLine locked -> extractLocked(graphics, placed, locked);
         }
     }
 
     /** Draws a base or donor row: the light under the pointer, the swatch, the texts. */
-    private void extractAnimal(GuiGraphicsExtractor graphics, EditModel.MixRow row, boolean base) {
+    private void extractAnimal(
+            GuiGraphicsExtractor graphics, Font font, EditModel.MixRow row, boolean base) {
         if (isHoveredOrFocused()) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
@@ -238,13 +260,13 @@ final class DonorRowWidget extends AbstractButton {
                         this.rowY + 1,
                         1);
         int nameX = this.left + NAME_X;
-        graphics.text(this.font, this.shownLabel, nameX, this.rowY, TEXT_COLOUR, true);
+        graphics.text(font, this.shownLabel, nameX, this.rowY, TEXT_COLOUR, true);
         if (base) {
             int markX = nameX + this.labelWidth + GAP;
-            graphics.text(this.font, this.shownBaseMark, markX, this.rowY, this.dimText, true);
+            graphics.text(font, this.shownBaseMark, markX, this.rowY, this.dimText, true);
         }
         int detailX = this.left + RIGHT_EDGE - this.detailWidth;
-        graphics.text(this.font, this.shownDetail, detailX, this.rowY, TEXT_COLOUR, true);
+        graphics.text(font, this.shownDetail, detailX, this.rowY, TEXT_COLOUR, true);
     }
 
     /**
@@ -252,7 +274,7 @@ final class DonorRowWidget extends AbstractButton {
      * the edge in the state colour; amber, or cyan while its picker is open. A closed add row is
      * dim and has the lock in the place of the plus, so the colour is not the only cue (D354).
      */
-    private void extractButton(GuiGraphicsExtractor graphics) {
+    private void extractButton(GuiGraphicsExtractor graphics, Font font) {
         boolean closed = this.line instanceof DonorRows.AddLine add && !add.canAdd();
         boolean open =
                 this.line instanceof DonorRows.AddLine
@@ -271,7 +293,7 @@ final class DonorRowWidget extends AbstractButton {
         int middle = this.left + BUTTON_MIDDLE;
         if (open && this.line instanceof DonorRows.AddLine) {
             int x = middle - this.pickOneWidth / 2;
-            graphics.text(this.font, this.shownPickOne, x, this.rowY + 2, state, true);
+            graphics.text(font, this.shownPickOne, x, this.rowY + 2, state, true);
             return;
         }
         int x = Math.round(middle - (this.labelWidth + ICON_ROOM) / 2F);
@@ -283,11 +305,12 @@ final class DonorRowWidget extends AbstractButton {
                 ICON_SIZE,
                 ICON_SIZE,
                 state);
-        graphics.text(this.font, this.shownLabel, x + ICON_ROOM, this.rowY + 2, state, true);
+        graphics.text(font, this.shownLabel, x + ICON_ROOM, this.rowY + 2, state, true);
     }
 
     /** Draws the locked row: its faint plate, then the lock and the texts at 70 %. */
-    private void extractLocked(GuiGraphicsExtractor graphics, DonorRows.LockedLine locked) {
+    private void extractLocked(
+            GuiGraphicsExtractor graphics, Font font, DonorRows.LockedLine locked) {
         blit(graphics, ROW_LOCKED, TEXT_COLOUR);
         int dim = ARGB.multiplyAlpha(this.dimText, LOCKED_ALPHA);
         graphics.blitSprite(
@@ -298,9 +321,9 @@ final class DonorRowWidget extends AbstractButton {
                 ICON_SIZE,
                 ICON_SIZE,
                 dim);
-        graphics.text(this.font, this.shownLabel, this.left + NAME_X + 1, this.rowY - 1, dim, true);
+        graphics.text(font, this.shownLabel, this.left + NAME_X + 1, this.rowY - 1, dim, true);
         int detailX = this.left + LOCKED_RIGHT_EDGE - this.detailWidth;
-        graphics.text(this.font, this.shownDetail, detailX, this.rowY + 10, dim, true);
+        graphics.text(font, this.shownDetail, detailX, this.rowY + 10, dim, true);
     }
 
     private void blit(GuiGraphicsExtractor graphics, Identifier sprite, int colour) {

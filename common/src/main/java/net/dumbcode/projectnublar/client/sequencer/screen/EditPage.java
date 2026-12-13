@@ -90,6 +90,9 @@ final class EditPage implements SequencerPage {
     /** True while a pick by the mouse waits for the mouse to be let go, when it is sent. */
     private boolean pickPending;
 
+    /** The mouse button of the last press on the open picker; only its release sends a pick. */
+    private int pickButton = -1;
+
     /** The name of the donor that the pending pick adds, for the event message; else null. */
     private @Nullable Component pendingDonor;
 
@@ -175,8 +178,9 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Hides the page and goes back to the Basic view, which its tab opens with. The picker closes,
-     * and a dinosaur that the player only looked at goes back to the Sequencer's base.
+     * Hides the page and goes back to the Basic view, which its tab opens with. The picker closes;
+     * a pick whose mouse button is still down and a dinosaur that the player only looked at go back
+     * to the Sequencer's genome, and neither is sent.
      */
     @Override
     public void onHidden() {
@@ -188,7 +192,7 @@ final class EditPage implements SequencerPage {
         this.riskStrip.visible = false;
         this.picker.close();
         this.donorRows.setShown(false);
-        letGo();
+        discardPick();
         discardLook();
     }
 
@@ -384,6 +388,15 @@ final class EditPage implements SequencerPage {
         }
     }
 
+    /** Drops a pick whose mouse button is still down, and sends nothing. */
+    private void discardPick() {
+        if (this.pickPending) {
+            this.pickPending = false;
+            this.pendingDonor = null;
+            this.candidate.discard(this.picker);
+        }
+    }
+
     /** Drops a dinosaur that the picker holds only to look at, and sends nothing. */
     private void discardLook() {
         if (this.lookHeld) {
@@ -392,10 +405,12 @@ final class EditPage implements SequencerPage {
         }
     }
 
-    /** Ends a pick by the mouse when the mouse is let go. */
+    /** Ends a pick by the mouse when the button that made it is let go; other buttons do not. */
     @Override
     public void mouseReleased(MouseButtonEvent event) {
-        letGo();
+        if (event.button() == this.pickButton) {
+            letGo();
+        }
     }
 
     /**
@@ -410,7 +425,10 @@ final class EditPage implements SequencerPage {
         boolean onClose = this.picker.isOnCloseMark(event.x(), event.y(), this.nowSeconds);
         if (onClose || !this.picker.panelContains(event.x(), event.y(), this.nowSeconds)) {
             this.picker.close();
-        } else if (this.picker.mouseClicked(event, false)) {
+            return true;
+        }
+        this.pickButton = event.button();
+        if (this.picker.mouseClicked(event, false)) {
             // As the screen does for the child that takes a click, so a drag of the bar follows.
             this.screen.setFocused(this.picker);
             this.screen.setDragging(true);
@@ -432,7 +450,10 @@ final class EditPage implements SequencerPage {
             return true;
         }
         // The screen focuses the row that opened the picker after its click, so the picker's keys
-        // go to it from here.
+        // go to it from here, and it takes the focus, which shows the row of the keys.
+        if (!this.picker.isFocused()) {
+            this.screen.setFocused(this.picker);
+        }
         return this.picker.keyPressed(event);
     }
 
@@ -613,6 +634,11 @@ final class EditPage implements SequencerPage {
         @Override
         public void release(Object control) {
             EditPage.this.releaseControl(control);
+        }
+
+        @Override
+        public void dropLook() {
+            EditPage.this.discardLook();
         }
 
         @Override

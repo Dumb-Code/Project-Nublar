@@ -221,12 +221,10 @@ class AnimalPickerTest {
     @Test
     void theListShowsWholeRowsOnly() {
         int rowRoom = AnimalPicker.LIST_HEIGHT - AnimalPicker.ROOM;
-        int rows = rowRoom / AnimalPicker.PITCH;
 
-        assertTrue(rows >= 6, "fewer than six rows show: " + rows);
-        assertTrue(
-                rowRoom - rows * AnimalPicker.PITCH < AnimalPicker.ROW_HEIGHT - 1,
-                "part of a row shows at the bottom of the list");
+        assertEquals(6, rowRoom / AnimalPicker.PITCH, "the list does not show six rows");
+        assertEquals(
+                0, rowRoom % AnimalPicker.PITCH, "part of a row shows at the bottom of the list");
     }
 
     // Helpers.

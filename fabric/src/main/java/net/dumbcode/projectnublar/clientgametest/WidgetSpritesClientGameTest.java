@@ -274,7 +274,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * The Basic view's rows (F1.5 Task 16), the successors of the legacy DNA sliders and animal list:
      * the base row with its share slider and the glowing "+ Add donor" row; a click on it opens the
      * picker; a click on an animal fills the row and closes the picker in the same frame, and the
-     * server stores the new donor only when the mouse is let go; the donor's slider let go at 0 %
+     * server stores the new donor only when the left button is let go, not on a click of another
+     * button while it is held; the donor's slider let go at 0 %
      * takes it out of the mix again; a picker that the mouse opened takes Down and Enter; Esc
      * closes an open picker and leaves the screen open.
      */
@@ -301,6 +302,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
                 "A pick was sent before the mouse was let go"));
+        // A click of another button while the left one holds the pick does not send it.
+        context.getInput().pressMouse(1);
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "The release of another mouse button sent the pick"));
         context.getInput().releaseMouse(0);
         fixture.sync();
         context.waitFor(client -> donorShare(client, EntityTypes.COW) == 10

@@ -227,8 +227,9 @@ final class EditModel {
      * base share is what the donors leave of 100. The legacy page had eight donor sliders; the new
      * form keeps at most as many donors as the most donor slots ({@link
      * EditGates#donorSlotThresholds()}), the largest shares, and their share goes to the base, so
-     * every donor shows in a row and the server's check can pass. A genome of the new form comes
-     * back equal.
+     * every donor shows in a row and the server's check can pass. Each share is rounded on its own
+     * and the donors are ranked before the 100 % is shared out, the largest first. A genome of the
+     * new form comes back equal.
      *
      * @param genome the genome; not changed
      * @param gates the editing values
@@ -238,33 +239,28 @@ final class EditModel {
         DinoData candidate = genome.copy();
         EntityType<?> base = candidate.getBaseDino();
         Map<DinoData.EntityInfo, Double> mix = candidate.getEntityPercentages();
-        List<Map.Entry<DinoData.EntityInfo, Double>> donors = new ArrayList<>();
+        List<Map.Entry<DinoData.EntityInfo, Integer>> ranked = new ArrayList<>();
         for (Map.Entry<DinoData.EntityInfo, Double> entry : mix.entrySet()) {
             EntityType<?> animal = entry.getKey().type();
-            if (animal != null && animal != base) {
-                donors.add(entry);
+            int share = wholeShare(entry.getValue(), gates.donorMaxShare());
+            if (animal != null && animal != base && share > 0) {
+                ranked.add(Map.entry(entry.getKey(), share));
             }
         }
-        donors.sort(
-                Comparator.comparing(entry -> EntityType.getKey(entry.getKey().type()).toString()));
-        List<Map.Entry<DinoData.EntityInfo, Integer>> kept = new ArrayList<>();
-        int left = FULL_PERCENT;
-        for (Map.Entry<DinoData.EntityInfo, Double> donor : donors) {
-            int share = wholeShare(donor.getValue(), Math.min(gates.donorMaxShare(), left));
-            if (share > 0) {
-                kept.add(Map.entry(donor.getKey(), share));
-                left -= share;
-            }
-        }
-        // The largest shares first; the sort is stable, so equal shares keep the order by id.
-        kept.sort(Map.Entry.<DinoData.EntityInfo, Integer>comparingByValue().reversed());
+        // The largest shares first, equal shares in the order of their animal's id.
+        ranked.sort(
+                Map.Entry.<DinoData.EntityInfo, Integer>comparingByValue()
+                        .reversed()
+                        .thenComparing(
+                                entry -> EntityType.getKey(entry.getKey().type()).toString()));
         int most = gates.donorSlotThresholds().size();
+        int left = FULL_PERCENT;
         mix.clear();
-        for (Map.Entry<DinoData.EntityInfo, Integer> donor : kept) {
-            if (mix.size() < most) {
-                candidate.addEntity(donor.getKey(), donor.getValue());
-            } else {
-                left += donor.getValue();
+        for (Map.Entry<DinoData.EntityInfo, Integer> donor : ranked) {
+            int share = Math.min(donor.getValue(), left);
+            if (mix.size() < most && share > 0) {
+                candidate.addEntity(donor.getKey(), share);
+                left -= share;
             }
         }
         candidate.setBasePercentage(left);
@@ -401,15 +397,37 @@ final class EditModel {
     }
 
     /**
+     * Returns the share that a new donor starts at: {@link #NEW_DONOR_SHARE}, or less when the
+     * server's {@link EditGates#donorMaxShare()} is lower.
+     *
+     * @param gates the editing values
+     */
+    static int newDonorShare(EditGates gates) {
+        return Math.min(NEW_DONOR_SHARE, gates.donorMaxShare());
+    }
+
+    /**
+     * Returns true when the base of a candidate can give a new donor its whole first share ({@link
+     * #newDonorShare}).
+     *
+     * @param candidate the candidate of the new form; not changed
+     * @param gates the editing values
+     */
+    static boolean canAddDonor(DinoData candidate, EditGates gates) {
+        return Math.round(candidate.getBasePercentage()) >= newDonorShare(gates);
+    }
+
+    /**
      * Returns the candidate with a picked donor: in the place of {@code replaced} with its share,
-     * or as a new donor at {@link #NEW_DONOR_SHARE} from the base ({@link #withDonorShare}) when
-     * there is no {@code replaced} donor in the candidate.
+     * or as a new donor at {@link #newDonorShare} from the base when there is no {@code replaced}
+     * donor in the candidate. When the base cannot give that share ({@link #canAddDonor}), the
+     * candidate comes back unchanged: the candidate can change while the picker is open.
      *
      * @param candidate the candidate of the new form; not changed
      * @param replaced the donor that the pick swaps out, or null for a new donor
      * @param picked the picked animal
      * @param gates the editing values
-     * @return a new candidate
+     * @return a new candidate, or {@code candidate} itself when no donor can join
      * @throws NullPointerException if {@code picked} is null
      */
     static DinoData withDonor(
@@ -420,11 +438,14 @@ final class EditModel {
         Objects.requireNonNull(picked, "picked");
         DinoData next = candidate.copy();
         Double share = replaced == null ? null : next.getEntityPercentages().remove(replaced);
-        if (share == null) {
-            return withDonorShare(candidate, picked, NEW_DONOR_SHARE, gates);
+        if (share != null) {
+            next.addEntity(picked, share);
+            return next;
         }
-        next.addEntity(picked, share);
-        return next;
+        if (!canAddDonor(candidate, gates)) {
+            return candidate;
+        }
+        return withDonorShare(candidate, picked, newDonorShare(gates), gates);
     }
 
     /**
