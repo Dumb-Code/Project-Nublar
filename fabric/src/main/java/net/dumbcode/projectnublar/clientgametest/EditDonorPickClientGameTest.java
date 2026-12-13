@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.sliders;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -10,13 +11,21 @@ import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtes
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityTypes;
 import org.lwjgl.glfw.GLFW;
 
@@ -32,7 +41,12 @@ import org.lwjgl.glfw.GLFW;
 public final class EditDonorPickClientGameTest implements FabricClientGameTest {
     private static final int TURTLE_SHARE = 10;
     private static final int WOLF_SHARE = 10;
+    private static final int PICKER_HALO = 12;
     private static final float SPRITE_U_TOLERANCE = 1.0e-5F;
+    private static final Identifier PICKER_GLOW = Constants.modLoc("sequencer/glow_panel");
+    private static final Identifier PICKER_PANEL = Constants.modLoc("sequencer/edit/panel_raised");
+    private static final Identifier PICKER_SHADOW = Constants.modLoc("sequencer/edit/panel_shadow");
+    private static final Identifier EFFECTS_PANEL = Constants.modLoc("sequencer/list_panel");
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,16 +72,97 @@ public final class EditDonorPickClientGameTest implements FabricClientGameTest {
                     checkRisk(frame, "1%");
                 });
                 test.addDonor(2);
-                test.check(frame ->
-                        require(
-                                frame.hasText("Pick a donor")
-                                        && frame.hasText("Turtle")
-                                        && frame.hasText("In mix")
-                                        && frame.hasText("Wolf")
-                                        && frame.hasSprite("glow_panel"),
-                                "Picker must offer Wolf and dim Turtle as already in the mix"));
+                test.check(EditDonorPickClientGameTest::checkOpenPicker);
                 test.capture("f15_p3_picker");
                 pickWolf(test);
+            }
+        }
+    }
+
+    private static void checkOpenPicker(Playtest.Frame frame) {
+        require(
+                frame.hasText("Pick a donor")
+                        && frame.hasText("Turtle")
+                        && frame.hasText("In mix")
+                        && frame.hasText("Wolf"),
+                "Picker must offer Wolf and dim Turtle as already in the mix");
+        var contrast = MotionSettings.contrast();
+        var panel = GuiProbe.blits(frame.client(), frame.state(), contrast.sprite(PICKER_PANEL));
+        var glow = GuiProbe.blits(frame.client(), frame.state(), PICKER_GLOW);
+        ScreenRectangle picker = blitBounds(panel, "picker panel");
+        ScreenRectangle halo = blitBounds(glow, "picker glow");
+        ScreenRectangle expected =
+                new ScreenRectangle(
+                        picker.left() - PICKER_HALO,
+                        picker.top() - PICKER_HALO,
+                        picker.width() + 2 * PICKER_HALO,
+                        picker.height() + 2 * PICKER_HALO);
+        require(halo.equals(expected), "Picker glow bounds " + halo + ", expected " + expected);
+
+        // NextInputGlow's base plus half of its pulse, divided by the baked peak opacity.
+        float tintAlpha = (float) ((0.3 + 0.35 * 0.5) / NextInputGlow.PEAK_OPACITY);
+        int expectedAlpha = ARGB.as8BitChannel(tintAlpha);
+        for (var piece : glow) {
+            int actualAlpha = ARGB.alpha(piece.color());
+            require(
+                    actualAlpha == expectedAlpha,
+                    "Picker glow alpha " + actualAlpha + ", expected " + expectedAlpha);
+        }
+
+        List<GuiElementRenderState> coveringPanels = new ArrayList<>(panel);
+        coveringPanels.addAll(GuiProbe.blits(frame.client(), frame.state(), PICKER_SHADOW));
+        coveringPanels.addAll(
+                GuiProbe.blits(frame.client(), frame.state(), contrast.sprite(EFFECTS_PANEL)));
+        checkGlowOrder(frame.state(), glow, picker, coveringPanels);
+    }
+
+    private static ScreenRectangle blitBounds(List<BlitRenderState> pieces, String name) {
+        require(!pieces.isEmpty(), "Missing " + name + " blits");
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        for (var piece : pieces) {
+            var box = piece.bounds();
+            require(box != null, name + " has a fully clipped piece");
+            left = Math.min(left, box.left());
+            top = Math.min(top, box.top());
+            right = Math.max(right, box.right());
+            bottom = Math.max(bottom, box.bottom());
+        }
+        return new ScreenRectangle(left, top, right - left, bottom - top);
+    }
+
+    private static void checkGlowOrder(
+            GuiRenderState state,
+            List<BlitRenderState> glow,
+            ScreenRectangle picker,
+            List<GuiElementRenderState> panels) {
+        List<GuiElementRenderState> layers = new ArrayList<>();
+        // Minecraft assigns overlapping elements to separate layers before sorting within a layer.
+        state.forEachElement(layers::add, GuiRenderState.TraverseRange.ALL);
+        for (var piece : glow) {
+            int glowIndex = layers.indexOf(piece);
+            for (int index = glowIndex + 1; index < layers.size(); index++) {
+                var later = layers.get(index);
+                var box = later.bounds();
+                if (box == null || !piece.bounds().overlaps(box)) {
+                    continue;
+                }
+                // The preview panel uses fills. The picker's own row fills belong to its contents.
+                boolean outsideFill =
+                        later instanceof ColoredRectangleRenderState && !picker.encompasses(box);
+                require(
+                        !panels.contains(later) && !outsideFill,
+                        "Picker glow at "
+                                + piece.bounds()
+                                + " is behind a panel at "
+                                + box
+                                + " (draw positions "
+                                + glowIndex
+                                + " and "
+                                + index
+                                + ")");
             }
         }
     }
