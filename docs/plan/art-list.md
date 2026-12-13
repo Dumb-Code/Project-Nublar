@@ -1749,22 +1749,22 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (10)**
+**To make (7)**
 
 - Skins (1): Tank texture swap per tank tier.
 - Sounds (2): Done; Door open and close.
-- GUI (7): Edit tab: Phenotype list, preview zoom and Inspect, layer controls; Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
+- GUI (4): Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
 - Sounds (1): Start.
 
-**To fix (20)**
+**To fix (23)**
 
 - Skins (4): Lit monitor while powered (check in game); Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
-- GUI (13): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
+- GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch, Phenotype list, preview zoom and Inspect, layer controls (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
 
 ### Models
 
@@ -1828,9 +1828,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red with a white outline for selected, a white outline under the mouse, a colour strip for each group | To check in game | F1.5 | None. Agent makes it (D310). |
 | Edit tab: gender and reset buttons | Gender cycles male, female, random | To check in game | F1.5 | None. Agent makes it in the tab shape (D310). |
 | Edit tab: colour wheel with brightness strip | Colour genes | To check in game | F1.5 | None. Agent makes it with a script (D310). |
-| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
-| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
-| Edit tab: layer controls | Pop-out colour window over the gene grid side with a close mark: large wheel, layer list (every editable layer), saturation, opacity, tint strength, "Save preset" and the preset list (D583, D584; picture C5 option B) | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
+| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
+| Edit tab: layer controls | Pop-out colour window over the gene grid side with a close mark: large wheel, layer list (every editable layer), saturation, opacity, tint strength, "Save preset" and the preset list (D583, D584; picture C5 option B) | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
 | Edit tab: number slider box | Number genes such as Immunity | To check in game | F1.5 | None. Agent makes it (D310). |
 | Edit tab: risk panel | Incubation failure chance and stat drops | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
 | Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | To check in game | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
