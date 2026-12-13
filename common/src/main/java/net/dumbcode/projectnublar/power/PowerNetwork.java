@@ -466,6 +466,9 @@ public final class PowerNetwork {
      * overload rule (see the class note). An endpoint or a source whose block entity is not in a
      * loaded chunk counts 0 and is not tripped.
      *
+     * <p>Before the first path pass, marks each source counted in the supply as a start in case no
+     * source offers energy on the first feed.
+     *
      * @param level the network's level
      * @param cursor a position that the reads may change
      */
@@ -613,8 +616,9 @@ public final class PowerNetwork {
     }
 
     /**
-     * Reads each source's offer this tick: 0 for a tripped source or one that is not loaded. It
-     * sets what each source sent to 0.
+     * Reads each source's offer this tick and resets the amount sent to zero. Tripped and unloaded
+     * sources offer nothing. A tick with no offers keeps the previous starts. Otherwise, a change
+     * in the set of offering sources updates the start flags and marks the paths dirty.
      */
     private long readOffers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         int count = this.sources.size();
@@ -674,7 +678,8 @@ public final class PowerNetwork {
 
     /**
      * Computes the losses from the last feed's inputs into a map keyed by this network's endpoints.
-     * A separate result map leaves the live network and its pass count untouched.
+     * This method is public as a test hook so the GameTest can time a pass with a separate result
+     * map without changing the network's cached losses or pass count.
      *
      * @param results the packed endpoint positions with their previous values
      * @throws IllegalStateException before the first feed

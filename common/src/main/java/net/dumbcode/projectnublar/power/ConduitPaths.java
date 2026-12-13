@@ -117,6 +117,10 @@ final class ConduitPaths {
         }
         for (Long2LongMap.Entry contact : Long2LongMaps.fastIterable(contacts)) {
             long endpoint = contact.getLongValue();
+            // The live loss map also defines the network's endpoint membership.
+            if (!losses.containsKey(endpoint)) {
+                continue;
+            }
             int best = losses.get(endpoint);
             for (Direction side : directions) {
                 int cost = costs.get(BlockPos.offset(contact.getLongKey(), side));

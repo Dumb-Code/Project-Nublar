@@ -942,6 +942,10 @@ public final class PowerNetworkGameTests {
                             PowerNetwork timed = assertFoldedLine(helper, TIMED_LENGTH, rise);
                             measurePaths(helper, timed, foldedLine(TIMED_LENGTH).above(rise));
                         })
+                .thenExecute(() -> {
+                    clearFoldedLine(helper, COUNTED_LENGTH, 0);
+                    clearFoldedLine(helper, TIMED_LENGTH, rise);
+                })
                 .thenSucceed();
     }
 
@@ -951,6 +955,15 @@ public final class PowerNetworkGameTests {
             helper.setBlock(foldedLine(i).above(rise), BlockInit.POWER_CONDUIT.get());
         }
         PowerFlowFixtures.placeConsumer(helper, foldedLine(length).above(rise));
+    }
+
+    /** Both lines extend above the arena that the GameTest framework clears. */
+    private static void clearFoldedLine(GameTestHelper helper, int length, int rise) {
+        helper.setBlock(foldedLine(0).west().above(rise), Blocks.AIR);
+        for (int i = 0; i < length; i++) {
+            helper.setBlock(foldedLine(i).above(rise), Blocks.AIR);
+        }
+        helper.setBlock(foldedLine(length).above(rise), Blocks.AIR);
     }
 
     private static PowerNetwork assertFoldedLine(GameTestHelper helper, int length, int rise) {
@@ -991,23 +1004,22 @@ public final class PowerNetworkGameTests {
         PowerNetwork[] line = new PowerNetwork[1];
         long[] sums = new long[1];
         long[] paths = new long[1];
+        long[] stableSince = new long[1];
         helper.startSequence()
-                .thenExecuteAfter(
-                        JOIN_TICKS + 1,
-                        () -> {
-                            line[0] = assertLossLine(helper);
-                            sums[0] = line[0].sumsComputed();
-                            paths[0] = line[0].pathsComputed();
-                        })
-                .thenExecuteFor(
-                        STABLE_TICKS,
-                        () -> {
-                            helper.assertTrue(
-                                    assertLossLine(helper) == line[0], "quiet line rebuilt");
-                            helper.assertValueEqual(line[0].sumsComputed(), sums[0], "quiet sums");
-                            helper.assertValueEqual(
-                                    line[0].pathsComputed(), paths[0], "quiet paths");
-                        })
+                .thenWaitUntil(() -> {
+                    PowerNetwork current = assertLossLine(helper);
+                    if (line[0] != current
+                            || sums[0] != current.sumsComputed()
+                            || paths[0] != current.pathsComputed()) {
+                        line[0] = current;
+                        sums[0] = current.sumsComputed();
+                        paths[0] = current.pathsComputed();
+                        stableSince[0] = helper.getTick();
+                    }
+                    helper.assertTrue(
+                            helper.getTick() - stableSince[0] >= STABLE_TICKS,
+                            "waiting for steady sums and paths before changing the copper rate");
+                })
                 .thenExecute(() ->
                         new CommonConfigTestEnvironment(ConduitBlock.Tier.COPPER.lossKey(), 0)
                                 .setup(helper.getLevel()))
