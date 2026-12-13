@@ -744,6 +744,18 @@ public final class GameTestInit {
                 () -> FossilGameTests::aMovedVeinNeverTakesItsOwnRolledPlaces);
         TEST_FUNCTIONS.register("aplacethespeciescannotuseisnevertaken",
                 () -> FossilGameTests::aPlaceTheSpeciesCannotUseIsNeverTaken);
+        TEST_FUNCTIONS.register("anamberveinmovestoacaveinitschunk",
+                () -> FossilGameTests::anAmberVeinMovesToACaveInItsChunk);
+        TEST_FUNCTIONS.register("anamberveinwithnocaveinitschunkstaysburied",
+                () -> FossilGameTests::anAmberVeinWithNoCaveInItsChunkStaysBuried);
+        TEST_FUNCTIONS.register("anamberveinignoresopenskystone",
+                () -> FossilGameTests::anAmberVeinIgnoresOpenSkyStone);
+        TEST_FUNCTIONS.register("amovedamberveinnevertakesitsownplaces",
+                () -> FossilGameTests::aMovedAmberVeinNeverTakesItsOwnPlaces);
+        TEST_FUNCTIONS.register("anamberplacewithnobiomegroupisnevertaken",
+                () -> FossilGameTests::anAmberPlaceWithNoBiomeGroupIsNeverTaken);
+        TEST_FUNCTIONS.register("anamberveinatthechancezeronevermoves",
+                () -> FossilGameTests::anAmberVeinAtTheChanceZeroNeverMoves);
     }
 
     private GameTestInit() {

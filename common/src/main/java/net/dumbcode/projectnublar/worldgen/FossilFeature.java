@@ -18,11 +18,9 @@ import net.dumbcode.projectnublar.api.fossil.VeinPick;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import org.jetbrains.annotations.Nullable;
@@ -136,24 +134,6 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
     /** One block that a vein rolled at its own place: that place, its piece and its quality. */
     private record BlockRoll(BlockPos pos, String piece, Quality quality) {}
 
-    /** The search area already limits sites to the build height and the species' depth band. */
-    private record LevelGround(WorldGenLevel level, BiomeGroup group, LongSet rolled)
-            implements AirSeek.Ground {
-        @Override
-        public boolean isCaveAir(BlockPos pos) {
-            // Feature generation primes WORLD_SURFACE and loaded chunks keep it current too.
-            return !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).isAir()
-                    && pos.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, pos);
-        }
-
-        @Override
-        public boolean isSite(BlockPos pos) {
-            return !rolled.contains(pos.asLong()) && level.ensureCanWrite(pos)
-                    && FossilBase.hostOf(level.getBlockState(pos)) != null
-                    && BiomeGroup.of(level.getBiome(pos)) == group;
-        }
-    }
-
     /** Places each roll at the matching cave position or, when those run out, at home. */
     private static boolean placeBlocks(WorldGenLevel level, RandomSource random,
             FossilConfiguration config, Vein vein) {
@@ -266,15 +246,9 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             positions[i] = rolls.get(i).pos().asLong();
         }
         var rolled = LongSet.of(positions);
-        var ground = new LevelGround(level, site.group(), rolled);
-        var faces = Direction.values();
-        var neighbor = new BlockPos.MutableBlockPos();
-        for (var roll : rolls) {
-            for (var face : faces) {
-                if (ground.isCaveAir(neighbor.setWithOffset(roll.pos(), face))) {
-                    return List.of();
-                }
-            }
+        var ground = new AmberOreFeature.LevelGround(level, site.group(), rolled);
+        if (ground.touchesCaveAir()) {
+            return List.of();
         }
 
         var depth = vein.species().depth();

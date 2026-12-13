@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -1481,6 +1482,72 @@ public final class FossilGameTests {
             fill(center.north(), center.south(), Blocks.AIR);
         }
 
+        BlockPos openSkyAboveStone() {
+            var bare = origin.east(2);
+            fill(bare.above(), bare.atY((int) slab.helper.getBounds().maxY - 1), Blocks.AIR);
+            slab.helper.assertTrue(level.getHeight(Heightmap.Types.WORLD_SURFACE, bare)
+                    == bare.getY() + 1, "Expected open sky above " + bare);
+            return bare;
+        }
+
+        BlockPos nearWall() {
+            var wall = origin.east();
+            // The only route back from the wall is through the rolled origin.
+            fill(wall.north(2), wall.east().south(2), Blocks.DIRT);
+            fill(wall, wall, Blocks.STONE);
+            fill(wall.east().north(), wall.east().south(), Blocks.AIR);
+            // A vein already touching the near wall must ignore the free wall opposite.
+            fill(wall.east(2), wall.east(2), Blocks.STONE);
+            return wall;
+        }
+
+        BlockPos splitWall(ResourceKey<Biome> neighbor) {
+            fillBiome(area.maxX() - QuartPos.MASK, neighbor);
+            // Biome lookup blurs the border. Find the actual pair of adjacent wall blocks.
+            var desert = origin;
+            while (desert.getX() < area.maxX()
+                    && BiomeGroup.of(level.getBiome(desert.east())) == BiomeGroup.DESERT) {
+                desert = desert.east();
+            }
+            slab.helper.assertTrue(area.isInside(desert.east())
+                            && BiomeGroup.of(level.getBiome(desert)) == BiomeGroup.DESERT,
+                    "Expected a biome border at " + desert);
+            fill(desert, desert.east(), Blocks.STONE);
+            fill(desert.north(), desert.east().north(), Blocks.AIR);
+            return desert;
+        }
+
+        Set<BlockPos> placeAmber(int seed, double chance) {
+            slab.random.setSeed(seed);
+            var layers = new Band(area.minY(), area.maxY());
+            slab.helper.assertTrue(FeatureInit.AMBER_ORE.get().tryVein(level, slab.random,
+                    origin, DepthBand.JURASSIC, layers, chance),
+                    "Expected amber for seed " + seed + " at chance " + chance);
+            return collectAmber();
+        }
+
+        /** Checks each landing, including the room's floor and roof, then restores the stone. */
+        Set<BlockPos> collectAmber() {
+            var amber = new HashSet<BlockPos>();
+            var shell = area.inflatedBy(1);
+            for (var pos : BlockPos.betweenClosed(shell.minX(), shell.minY(), shell.minZ(),
+                    shell.maxX(), shell.maxY(), shell.maxZ())) {
+                var state = level.getBlockState(pos);
+                if (state.getBlock() instanceof AmberOreBlock) {
+                    slab.helper.assertTrue(area.isInside(pos)
+                                    && state.getValue(AmberOreBlock.DEPTH_BAND)
+                                            == DepthBand.JURASSIC
+                                    && state.getValue(AmberOreBlock.BIOME_GROUP)
+                                            == BiomeGroup.of(level.getBiome(pos)),
+                            "Wrong amber layer or biome at " + pos + " for " + state);
+                    amber.add(pos.immutable());
+                    level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            slab.helper.assertTrue(!amber.isEmpty(), "No amber in the band");
+            return Set.copyOf(amber);
+        }
+
         /** Captures the whole vein and restores its stone before replaying the same seed. */
         Map<BlockPos, BlockState> place(FossilForm form, int seed, double chance) {
             slab.random.setSeed(seed);
@@ -1524,10 +1591,7 @@ public final class FossilGameTests {
     /** Checks a nearby bare stone column both with and without a farther roofed room. */
     public static void aVeinIgnoresOpenSkyStoneAndTakesTheCave(GameTestHelper helper) {
         var trial = new CaveTrial(helper);
-        var bare = trial.origin.east(2);
-        trial.fill(bare.above(), bare.atY((int) helper.getBounds().maxY - 1), Blocks.AIR);
-        helper.assertTrue(trial.level.getHeight(Heightmap.Types.WORLD_SURFACE, bare)
-                == bare.getY() + 1, "Expected open sky above " + bare);
+        trial.openSkyAboveStone();
         var room = trial.origin.east(12);
         trial.room(room);
         var moved = trial.place(FossilForm.SINGLE_ORE, 0, 1.0);
@@ -1568,13 +1632,7 @@ public final class FossilGameTests {
     /** Checks growth back towards the rolled blocks and leaves already visible veins alone. */
     public static void aMovedVeinNeverTakesItsOwnRolledPlaces(GameTestHelper helper) {
         var trial = new CaveTrial(helper);
-        var wall = trial.origin.east();
-        // The only route back from the wall is through the rolled origin.
-        trial.fill(wall.north(2), wall.east().south(2), Blocks.DIRT);
-        trial.fill(wall, wall, Blocks.STONE);
-        trial.fill(wall.east().north(), wall.east().south(), Blocks.AIR);
-        // If the roll already includes the near wall, it must ignore the free wall opposite.
-        trial.fill(wall.east(2), wall.east(2), Blocks.STONE);
+        var wall = trial.nearWall();
         boolean reachedOrigin = false;
         boolean alreadyVisible = false;
         for (int seed = 0; seed < 20; seed++) {
@@ -1598,22 +1656,10 @@ public final class FossilGameTests {
     /** Checks that growth stops before an unlisted part of the same cave wall. */
     public static void aPlaceTheSpeciesCannotUseIsNeverTaken(GameTestHelper helper) {
         var trial = new CaveTrial(helper);
-        var area = trial.area;
-        trial.fillBiome(area.maxX() - QuartPos.MASK, Biomes.BADLANDS);
-
-        // Biome lookup blurs the border. Find the actual pair of adjacent wall blocks.
-        var desert = trial.origin;
-        while (desert.getX() < area.maxX()
-                && BiomeGroup.of(trial.level.getBiome(desert.east())) == BiomeGroup.DESERT) {
-            desert = desert.east();
-        }
+        var desert = trial.splitWall(Biomes.BADLANDS);
         var badlands = desert.east();
-        helper.assertTrue(area.isInside(badlands)
-                        && BiomeGroup.of(trial.level.getBiome(desert)) == BiomeGroup.DESERT
-                        && BiomeGroup.of(trial.level.getBiome(badlands)) == BiomeGroup.BADLANDS,
+        helper.assertTrue(BiomeGroup.of(trial.level.getBiome(badlands)) == BiomeGroup.BADLANDS,
                 "Expected a desert and badlands wall at " + desert);
-        trial.fill(desert, badlands, Blocks.STONE);
-        trial.fill(desert.north(), badlands.north(), Blocks.AIR);
 
         boolean hasSecondBlock = false;
         for (int seed = 0; seed < 20; seed++) {
@@ -1854,6 +1900,119 @@ public final class FossilGameTests {
         }
         helper.assertTrue(neighbor != Biomes.DESERT || crossed > 0,
                 "Expected a river vein to reach the desert");
+    }
+
+    /** Checks a move to a badlands room from desert stone with the same feature rolls. */
+    public static void anAmberVeinMovesToACaveInItsChunk(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var room = trial.origin.east(12);
+        trial.fillBiome(trial.area.minX() + 2 * QuartPos.SIZE, Biomes.BADLANDS);
+        trial.room(room);
+        helper.assertTrue(BiomeGroup.of(trial.level.getBiome(trial.origin)) == BiomeGroup.DESERT
+                        && BiomeGroup.of(trial.level.getBiome(room.west())) == BiomeGroup.BADLANDS,
+                "Expected a desert origin and a badlands wall");
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.placeAmber(seed, NO_EXPOSED_VEIN);
+            long nextRoll = trial.slab.random.nextLong();
+            var moved = trial.placeAmber(seed, 1.0);
+            helper.assertTrue(moved.contains(room.west()) && moved.size() == stayed.size(),
+                    "Missed the wall or lost amber for seed " + seed + " " + moved);
+            helper.assertTrue(trial.slab.random.nextLong() == nextRoll,
+                    "Moving amber changed the feature random for seed " + seed);
+        }
+        helper.succeed();
+    }
+
+    /** Checks that a room in the next chunk leaves the amber vein buried. */
+    public static void anAmberVeinWithNoCaveInItsChunkStaysBuried(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        trial.room(trial.origin.west(5));
+        var stayed = trial.placeAmber(0, NO_EXPOSED_VEIN);
+        helper.assertTrue(trial.placeAmber(0, 1.0).equals(stayed),
+                "Amber moved to a cave outside its chunk");
+        var room = trial.origin.east(12);
+        trial.room(room);
+        helper.assertTrue(trial.placeAmber(0, 1.0).contains(room.west()),
+                "Amber missed the farther cave inside its chunk");
+        helper.succeed();
+    }
+
+    /** Checks that bare stone under open sky cannot draw a buried amber vein. */
+    public static void anAmberVeinIgnoresOpenSkyStone(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var bare = trial.openSkyAboveStone();
+        var stayed = trial.placeAmber(0, NO_EXPOSED_VEIN);
+        helper.assertTrue(trial.placeAmber(0, 1.0).equals(stayed),
+                "Amber moved to bare stone under the sky");
+        trial.fill(bare.above(2), bare.above(2), Blocks.STONE);
+        helper.assertTrue(trial.placeAmber(0, 1.0).contains(bare),
+                "Amber ignored the same stone after the air above it gained a roof");
+        helper.succeed();
+    }
+
+    /** Checks that a single free wall block leaves every other block at its own place. */
+    public static void aMovedAmberVeinNeverTakesItsOwnPlaces(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var wall = trial.nearWall();
+        boolean overflow = false;
+        boolean visible = false;
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.placeAmber(seed, NO_EXPOSED_VEIN);
+            var moved = trial.placeAmber(seed, 1.0);
+            if (stayed.contains(wall)) {
+                visible = true;
+                helper.assertTrue(moved.equals(stayed), "Moved visible amber for seed " + seed);
+            } else {
+                overflow |= stayed.size() > 1;
+                var expected = new HashSet<>(stayed);
+                expected.remove(trial.origin);
+                expected.add(wall);
+                helper.assertTrue(moved.equals(expected),
+                        "Expected " + expected + " for seed " + seed + ", got " + moved);
+            }
+        }
+        helper.assertTrue(overflow && visible, "Expected both overflow and an exposed amber vein");
+        helper.succeed();
+    }
+
+    /** Checks that an amber vein stops at the boundary with an excluded biome. */
+    public static void anAmberPlaceWithNoBiomeGroupIsNeverTaken(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var desert = trial.splitWall(Biomes.THE_VOID);
+        var excluded = desert.east();
+        helper.assertTrue(BiomeGroup.of(trial.level.getBiome(excluded)) == null,
+                "Expected no fossil group at " + excluded);
+        boolean hasSecondBlock = false;
+        for (int seed = 0; seed < 20; seed++) {
+            var stayed = trial.placeAmber(seed, NO_EXPOSED_VEIN);
+            var moved = trial.placeAmber(seed, 1.0);
+            hasSecondBlock |= stayed.size() > 1;
+            helper.assertTrue(moved.contains(desert) && !moved.contains(excluded)
+                            && moved.size() == stayed.size(),
+                    "Lost amber or crossed the biome border for seed " + seed + " " + moved);
+        }
+        helper.assertTrue(hasSecondBlock, "No amber vein tried to grow along the wall");
+        trial.fill(desert.north(), desert.north(), Blocks.DIRT);
+        helper.assertTrue(trial.placeAmber(0, 1.0).equals(trial.placeAmber(0, NO_EXPOSED_VEIN)),
+                "Amber started on a wall with no fossil group");
+        helper.succeed();
+    }
+
+    /** Checks chance zero against the original fixed-band entry beside a suitable room. */
+    public static void anAmberVeinAtTheChanceZeroNeverMoves(GameTestHelper helper) {
+        var trial = new CaveTrial(helper);
+        var room = trial.origin.east(12);
+        trial.room(room);
+        trial.slab.random.setSeed(0);
+        helper.assertTrue(FeatureInit.AMBER_ORE.get().tryVein(trial.level, trial.slab.random,
+                trial.origin, DepthBand.JURASSIC), "Expected amber at its original place");
+        var original = trial.collectAmber();
+        helper.assertTrue(original.contains(trial.origin)
+                        && trial.placeAmber(0, NO_EXPOSED_VEIN).equals(original),
+                "Amber moved with the exposure chance at zero");
+        helper.assertTrue(trial.placeAmber(0, 1.0).contains(room.west()),
+                "Expected a suitable wall with the exposure chance at one");
+        helper.succeed();
     }
 
     private static void checkPlainFossil(GameTestHelper helper, ItemStack stack) {

@@ -161,6 +161,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
 
     private static final TestEntry OPEN_SKY_CAVE_TEST =
             caveTest("aveinignoresopenskystoneandtakesthecave");
+    private static final TestEntry OPEN_SKY_AMBER_TEST =
+            caveTest("anamberveinignoresopenskystone");
 
     private static final List<TestEntry> TESTS = List.of(
             herdTest("fivegallimimusformoneherdledbythestrongest", HerdGameTests.ARENA, 600),
@@ -678,7 +680,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             OPEN_SKY_CAVE_TEST,
             caveTest("amovedveinkeepsitsblockcount"),
             caveTest("amovedveinnevertakesitsownrolledplaces"),
-            caveTest("aplacethespeciescannotuseisnevertaken"));
+            caveTest("aplacethespeciescannotuseisnevertaken"),
+            caveTest("anamberveinmovestoacaveinitschunk"),
+            caveTest("anamberveinwithnocaveinitschunkstaysburied"),
+            OPEN_SKY_AMBER_TEST,
+            caveTest("amovedamberveinnevertakesitsownplaces"),
+            caveTest("anamberplacewithnobiomegroupisnevertaken"),
+            caveTest("anamberveinatthechancezeronevermoves"));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
@@ -762,7 +770,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environments.getOrThrow(test.environment()), Constants.modLoc(test.template()),
                     test.maxTicks(), SETUP_TICKS, test.required());
-            if (test.equals(OPEN_SKY_CAVE_TEST)) {
+            if (test.equals(OPEN_SKY_CAVE_TEST) || test.equals(OPEN_SKY_AMBER_TEST)) {
                 // Vanilla's barrier ceiling would turn the bare column into a roofed cave.
                 data = new TestData<>(data.environment(), data.structure(), data.maxTicks(),
                         data.setupTicks(), data.required(), data.rotation(), data.manualOnly(),

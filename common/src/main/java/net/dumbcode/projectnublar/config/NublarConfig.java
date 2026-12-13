@@ -685,8 +685,10 @@ public final class NublarConfig {
                     .comment("Chance to exceed a skeleton piece's maximum count.")
                     .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
             fossilExposedVeinChance = builder
-                    .comment("Chance that a buried fossil vein moves to a cave wall in its",
-                            "own chunk, depth band and biome group. Open sky does not count.",
+                    .comment("Chance that a fossil vein or an Amber Ore vein moves to a cave",
+                            "wall in its own chunk and depth band. Open sky does not count.",
+                            "Fossils seek their own biome group. Amber Ore can move to any",
+                            "fossil biome group. A vein touching cave air stays in place.",
                             "A vein with no suitable wall stays buried. 0 turns the move off.")
                     .defineInRange("exposed_vein_chance", 1.0, 0.0, 1.0);
             qualitySpreadSame = builder
