@@ -22,6 +22,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -180,32 +181,61 @@ class EditPreviewTest {
     }
 
     @Test
-    void aMaleChoiceShowsAMaleWithoutChangingTheCandidate() {
+    void theAnimalOfAMaleChoiceIsMaleAndTheCandidateDoesNotChange() {
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = shownCow(animals);
         DinoData candidate = new DinoData().withGenderChoice(GenderChoice.MALE, false);
 
-        DinoData shown = EditPreview.shownGenome(candidate);
+        subject.showGenome(candidate);
 
+        DinoData shown = animals.genome;
+        assertNotNull(shown, "the animal got no genome");
         assertEquals(Gender.MALE, shown.gender());
+        assertTrue(shown.isGenderRolled());
         assertEquals(GenderChoice.MALE, shown.genderChoice());
         assertEquals(Gender.FEMALE, candidate.gender());
         assertTrue(candidate.variation().isEmpty(), "the candidate gained a rolled value");
     }
 
     @Test
-    void aFemaleChoiceShowsAFemale() {
-        DinoData candidate = new DinoData().withGenderChoice(GenderChoice.FEMALE, true);
+    void theAnimalOfAFemaleChoiceIsFemale() {
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = shownCow(animals);
 
-        DinoData shown = EditPreview.shownGenome(candidate);
+        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.FEMALE, true));
 
-        assertEquals(Gender.FEMALE, shown.gender());
-        assertTrue(shown.isGenderRolled());
+        assertNotNull(animals.genome, "the animal got no genome");
+        assertEquals(Gender.FEMALE, animals.genome.gender());
+        assertTrue(animals.genome.isGenderRolled());
     }
 
     @Test
-    void aRandomChoiceShowsTheCandidateAsItIs() {
+    void theAnimalOfARandomChoiceGetsTheCandidateAsItIs() {
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = shownCow(animals);
         DinoData candidate = new DinoData();
 
-        assertSame(candidate, EditPreview.shownGenome(candidate));
+        subject.showGenome(candidate);
+
+        assertSame(candidate, animals.genome);
+    }
+
+    @Test
+    void noAnimalGetsNoGenome() {
+        StandInAnimals animals = new StandInAnimals();
+        PreviewSubject<Object> subject = new PreviewSubject<>(animals);
+
+        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.MALE, true));
+
+        assertNull(animals.genome);
+    }
+
+    /** A subject that shows a cow, the animal of the stand-ins. */
+    private static PreviewSubject<Object> shownCow(StandInAnimals animals) {
+        PreviewSubject<Object> subject = new PreviewSubject<>(animals);
+        subject.showsAgain(MODEL, DRIVE, CENSOR_BELOW);
+        subject.makesNewAnimal(EntityTypes.COW);
+        return subject;
     }
 
     @Test
@@ -659,13 +689,15 @@ class EditPreviewTest {
     }
 
     /**
-     * Stand-in animals for {@link PreviewSubject}: each made animal counts, and the gene table
-     * gives them its scale, as {@code GenomeEffects.followGeneTable} does for a dinosaur.
+     * Stand-in animals for {@link PreviewSubject}: each made animal counts, the gene table gives
+     * them its scale, as {@code GenomeEffects.followGeneTable} does for a dinosaur, and the last
+     * genome that one got is kept.
      */
     private static final class StandInAnimals implements PreviewSubject.Animals<Object> {
         private int made;
         private int followed;
         private float tableScale = 1;
+        private @Nullable DinoData genome;
 
         @Override
         public Object make(EntityType<?> base) {
@@ -682,6 +714,11 @@ class EditPreviewTest {
         @Override
         public EntityDimensions size(Object animal, float scale) {
             return STAND_IN.scale(scale);
+        }
+
+        @Override
+        public void setGenome(Object animal, DinoData genome) {
+            this.genome = genome;
         }
     }
 

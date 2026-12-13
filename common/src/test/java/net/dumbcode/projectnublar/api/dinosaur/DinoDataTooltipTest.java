@@ -51,6 +51,15 @@ class DinoDataTooltipTest {
     }
 
     @Test
+    void aLineRoundsAsTheEffectPanelDoes() {
+        // Speed +15 % costs health 3.75 %: the panel's Math.round shows -4 %, not a cut -3 %.
+        DinoData genome = new DinoData();
+        genome.setGeneValue(SPEED, 15);
+
+        assertEquals(List.of("Health: -4%", "Speed: 15%"), linesOf(genome));
+    }
+
+    @Test
     void anUneditedGenomeShowsNoGeneLine() {
         assertEquals(List.of(), linesOf(new DinoData()));
     }

@@ -1,6 +1,11 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.Objects;
+import java.util.Optional;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -31,7 +36,7 @@ final class PreviewSubject<A> {
     /**
      * Makes a subject that shows nothing yet.
      *
-     * @param animals makes the animals and reads their gene table and size
+     * @param animals makes the animals, gives them their genome and reads their gene table and size
      */
     PreviewSubject(Animals<A> animals) {
         this.animals = Objects.requireNonNull(animals, "animals");
@@ -70,6 +75,47 @@ final class PreviewSubject<A> {
         this.animal = base == null ? null : this.animals.make(base);
         this.scale = Float.NaN;
         return true;
+    }
+
+    /**
+     * Gives the animal the genome that it shows for a candidate ({@link #shownGenome}); does
+     * nothing with no animal.
+     *
+     * @param candidate the candidate genome
+     */
+    void showGenome(DinoData candidate) {
+        A shown = this.animal;
+        if (shown != null) {
+            this.animals.setGenome(shown, shownGenome(candidate));
+        }
+    }
+
+    /**
+     * Returns the genome that the preview's animal shows for a candidate. With a Male or Female
+     * choice it is a copy whose rolled gender is that choice: the model, its layers and its crest
+     * follow {@link DinoData#gender()}, which reads only a rolled gender, so the candidate itself
+     * would draw a Male choice with the female look. With Random it is the candidate. The candidate
+     * does not change, so the genome that the page sends holds no rolled value.
+     *
+     * @param candidate the candidate genome
+     * @return the genome to show
+     */
+    static DinoData shownGenome(DinoData candidate) {
+        GenderChoice choice = candidate.genderChoice();
+        if (choice == GenderChoice.RANDOM) {
+            return candidate;
+        }
+        Gender shown = choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
+        CloneVariation rolled = candidate.variation();
+        return candidate.withVariation(
+                new CloneVariation(
+                        rolled.statFactors(),
+                        rolled.sizeFactor(),
+                        rolled.morph(),
+                        Optional.of(shown),
+                        rolled.riskBehaviour(),
+                        rolled.randomGenePercents(),
+                        rolled.layerColours()));
     }
 
     /**
@@ -119,7 +165,8 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * How the subject makes its animals and reads their gene table and size.
+     * How the subject makes its animals, gives them their genome and reads their gene table and
+     * size.
      *
      * @param <A> the animal
      */
@@ -133,5 +180,8 @@ final class PreviewSubject<A> {
 
         /** Returns the animal's turning circle and height in blocks at a scale. */
         EntityDimensions size(A animal, float scale);
+
+        /** Gives the animal a genome to show. */
+        void setGenome(A animal, DinoData genome);
     }
 }

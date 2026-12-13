@@ -50,9 +50,20 @@ public class Genes {
             return STRENGTH.equals(this.name) || DEFENSE.equals(this.name);
         }
 
-        public Component getTooltip(Double value) {
-
-            return Component.literal(ProjectNublar.checkReplace(name())).append(Component.literal(": ")).append(Component.literal(String.valueOf(value.intValue())).withStyle(value > 0 ? ChatFormatting.GREEN : ChatFormatting.RED).append(Component.literal("%")));
+        /**
+         * Returns the gene's tooltip line, "Speed: 30%": the percent rounded to a whole number as
+         * the Edit tab's effect panel rounds it ({@code Math.round}), green above 0, else red.
+         *
+         * @param value the gene's percent delta
+         * @return the line
+         */
+        public Component getTooltip(double value) {
+            long whole = Math.round(value);
+            return Component.literal(ProjectNublar.checkReplace(name()))
+                    .append(Component.literal(": "))
+                    .append(Component.literal(String.valueOf(whole))
+                            .withStyle(whole > 0 ? ChatFormatting.GREEN : ChatFormatting.RED)
+                            .append(Component.literal("%")));
         }
 
         public Component getTooltip() {
