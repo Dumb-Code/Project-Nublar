@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.network;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.NublarFeatures;
@@ -8,11 +9,14 @@ import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -60,11 +64,14 @@ public final class NublarPayloads {
 
     /** The client-to-server payloads, in the order the 1.20.1 code registered them. */
     public static final List<Entry<?>> SERVERBOUND = List.of(
-            new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC, UpdateEditInfoPacket::handle),
+            new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC,
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
             new Entry<>(UpdateIncubatorSlotPacket.TYPE, UpdateIncubatorSlotPacket.STREAM_CODEC, UpdateIncubatorSlotPacket::handle),
             new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle),
             new Entry<>(SwitchMachineTabPayload.TYPE, SwitchMachineTabPayload.STREAM_CODEC,
-                    SwitchMachineTabPayload::handle));
+                    SwitchMachineTabPayload::handle),
+            new Entry<>(SaveColourPresetPacket.TYPE, SaveColourPresetPacket.STREAM_CODEC,
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
@@ -75,9 +82,49 @@ public final class NublarPayloads {
             new ClientboundEntry<>(AnimalCardSyncPayload.TYPE, AnimalCardSyncPayload.STREAM_CODEC,
                     AnimalCardReloadListener::acceptSyncPayload),
             new ClientboundEntry<>(GeneDataSyncPayload.TYPE, GeneDataSyncPayload.STREAM_CODEC,
-                    GeneDataReloadListener::acceptSyncPayload));
+                    GeneDataReloadListener::acceptSyncPayload),
+            new ClientboundEntry<>(ColourTrialPayload.TYPE, ColourTrialPayload.STREAM_CODEC,
+                    NublarPayloads::acceptColourTrial),
+            new ClientboundEntry<>(EditRefusalPayload.TYPE, EditRefusalPayload.STREAM_CODEC,
+                    NublarPayloads::acceptEditRefusal));
+
+    /**
+     * What the client does with each colour try from the server ({@link #acceptColourTrial});
+     * nothing until the client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<ColourTrialPayload> colourTrialListener = payload -> {
+    };
+
+    /**
+     * What the client does with each refusal of an edit packet ({@link #acceptEditRefusal});
+     * nothing until the client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<EditRefusalPayload> editRefusalListener = payload -> {
+    };
 
     private NublarPayloads() {
+    }
+
+    /**
+     * Sets what the client does with each colour try that the server sends: each loader's client
+     * set-up hands it to the Sequencer screen, so no common class names the screen. Call it on the
+     * client thread.
+     *
+     * @param listener takes the try for the open Sequencer screen
+     */
+    public static void setColourTrialListener(Consumer<ColourTrialPayload> listener) {
+        colourTrialListener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
+     * Sets what the client does with each refusal of an edit packet: each loader's client set-up
+     * hands it to the Sequencer screen, as {@link #setColourTrialListener} does. Call it on the
+     * client thread.
+     *
+     * @param listener takes the refusal for the open Sequencer screen
+     */
+    public static void setEditRefusalListener(Consumer<EditRefusalPayload> listener) {
+        editRefusalListener = Objects.requireNonNull(listener, "listener");
     }
 
     /**
@@ -88,5 +135,15 @@ public final class NublarPayloads {
     private static void acceptSpeciesSync(SpeciesSyncPayload payload) {
         NublarFeatures.acceptServerValue(payload.breedingEnabled());
         SpeciesRegistry.acceptProjections(payload.species());
+    }
+
+    /** Hands a colour try from the server to the client listener, on the client thread. */
+    private static void acceptColourTrial(ColourTrialPayload payload) {
+        colourTrialListener.accept(payload);
+    }
+
+    /** Hands a refusal of an edit packet to the client listener, on the client thread. */
+    private static void acceptEditRefusal(EditRefusalPayload payload) {
+        editRefusalListener.accept(payload);
     }
 }

@@ -105,6 +105,7 @@ public class DebugStick extends Item {
                 lines.add("Hungry flag: " + DinoNeedsUtils.isHungry(dinosaur)
                         + ", hunting: " + BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.HUNTING.get())
                         + ", next hunger tick in " + dinosaur.ticksToNextHungerTick() + " ticks");
+                lines.add(riskBehaviourLine(dinosaur));
 
                 MinecraftServer server = level.getServer();
                 for (String line : lines) {
@@ -114,6 +115,17 @@ public class DebugStick extends Item {
             }
         }
         return super.interactLivingEntity(stack, player, interactionTarget, usedHand);
+    }
+
+    /**
+     * Returns the info dump's line that names the odd behaviour that the animal hatched with
+     * (F1.5): {@code Risk behaviour: loner}, or {@code none}.
+     *
+     * @param dinosaur the animal
+     * @return the line
+     */
+    public static String riskBehaviourLine(Dinosaur dinosaur) {
+        return "Risk behaviour: " + dinosaur.riskBehaviour().getSerializedName();
     }
 
     /** Sneak and use in the air: switches the dinosaur colour layers off and on, to measure their frame-rate cost. */

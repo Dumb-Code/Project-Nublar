@@ -1,0 +1,628 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.client.sequencer.screen.GeneGridLayout.Bar;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.widget.CentredSlider;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.CycleChip;
+import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The picked gene's panel and the controls it owns. The page sends only on release. Client thread.
+ */
+final class GeneControl {
+    private static final String KEY = GeneGrid.KEY;
+    private static final Identifier VALUE = Constants.modLoc("sequencer/edit/value_box");
+    private static final Identifier DRAGGING =
+            Constants.modLoc("sequencer/edit/value_box_dragging");
+    private static final Identifier EMPTY = Constants.modLoc("sequencer/edit/edit_pip");
+    private static final Identifier USED = Constants.modLoc("sequencer/edit/edit_pip_filled");
+    private static final Component EDITS = Component.translatable(KEY + "edits");
+    private static final Component FROM = Component.translatable(KEY + "from");
+    private static final Component NO_SLOT = Component.translatable(KEY + "full");
+    private static final List<GenderChoice> CYCLE =
+            List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM);
+    private static final int CHIP_ROOM = 74;
+    private static final int PANEL_HEIGHT = 70;
+    private static final int PIP_STEP = 7;
+    private static final int PIPS_IN_VIEW = 5;
+
+    private final EditPage page;
+    private final RaisedPanel panel;
+    private final Font font;
+    private final ContrastLevel contrast;
+    private final CentredSlider slider;
+    private final CycleChip gender;
+    private final TextButton reset;
+    private final TextButton resetGender;
+    private final TextButton back;
+    private final ChoiceList choices;
+    private final ChoiceList.Layers layers;
+    private final Identifier chip;
+    private final Identifier valueBox;
+    private final Identifier emptyPip;
+    private final ScreenRectangle box;
+    private final Strip pips = new Strip(EDITS);
+    private final Donors donors = new Donors();
+    private final FittedText edits;
+    private final FittedText from;
+    private @Nullable Bar picked;
+    private EditModel model;
+    private boolean pressed;
+    private boolean pending;
+    private boolean dragging;
+    private @Nullable DinoData dragStart;
+    private boolean shown;
+    private int slide;
+    private int pipStart;
+    private int pipCount;
+    private FittedText title = FittedText.EMPTY;
+    private FittedText hint = FittedText.EMPTY;
+    private Component value = Component.empty();
+    private Component usage = Component.empty();
+    private @Nullable FittedText lock;
+
+    GeneControl(
+            EditPage page, SequencerScreen screen, ScreenRectangle box, ContrastLevel contrast) {
+        this.page = page;
+        this.box = box;
+        this.font = screen.getFont();
+        this.contrast = contrast;
+        this.panel = new RaisedPanel(SequencerWidgetLooks.raisedPanel(contrast));
+        this.chip = contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
+        this.valueBox = contrast.sprite(VALUE);
+        this.emptyPip = contrast.sprite(EMPTY);
+        this.edits = FittedText.of(EDITS, 26, this.font, false);
+        this.from = FittedText.of(FROM, 25, this.font, false);
+        this.slider =
+                screen.addPageWidget(
+                        new CentredSlider(
+                                SequencerWidgetLooks.centredSlider(contrast),
+                                Component.translatable(KEY + "adjust"),
+                                this::adjust,
+                                ignored -> release()));
+        this.gender =
+                screen.addPageWidget(
+                        new CycleChip(
+                                SequencerWidgetLooks.cycleChip(contrast),
+                                genderEntries(),
+                                this::chooseGender));
+        this.reset = screen.addPageWidget(button("reset", 37, () -> adjust(0)));
+        this.resetGender =
+                screen.addPageWidget(
+                        button(
+                                "reset_gene",
+                                66,
+                                () -> chooseGender(CYCLE.indexOf(GenderChoice.RANDOM))));
+        this.back = screen.addPageWidget(button("back", 90, page::closeGene));
+        this.choices = screen.addPageWidget(new ChoiceList(this::change));
+        this.layers = screen.addPageWidget(new ChoiceList.Layers(this::change, this::release));
+        screen.addPageWidget(this.pips);
+        screen.addPageWidget(this.donors);
+        place(0);
+        setShown(false);
+    }
+
+    /** Phenotype replaces the grid, independently of the right-hand panel's position. */
+    void placePhenotype(ScreenRectangle backBox, ScreenRectangle listBox) {
+        this.back.setPosition(backBox.left(), backBox.top());
+        this.layers.setPosition(listBox.left(), listBox.top());
+    }
+
+    private TextButton button(String key, int width, Runnable press) {
+        TextButton button = new TextButton(Component.translatable(KEY + key), 2, press);
+        button.setWidth(width);
+        button.fit(width - 4, this.font);
+        return button;
+    }
+
+    private List<CycleChip.Entry> genderEntries() {
+        List<CycleChip.Entry> entries = new ArrayList<>();
+        for (GenderChoice choice : CYCLE) {
+            Component name =
+                    Component.translatable(RiskStrip.GENDER_KEY + choice.getSerializedName());
+            Component text = Component.translatable(KEY + "cycle", name);
+            entries.add(
+                    new CycleChip.Entry(
+                            FittedText.of(text, 65, this.font, false).shown(), -1, null));
+        }
+        return List.copyOf(entries);
+    }
+
+    private void place(int slide) {
+        this.slide = slide;
+        int x = this.box.left() + slide;
+        int y = this.box.top();
+        this.slider.setRectangle(100, CentredSlider.HEIGHT, x + 5, y + 46);
+        this.gender.setRectangle(74, CycleChip.HEIGHT, x + 5, y + 18);
+        this.reset.setPosition(x + 68, y + 30);
+        this.resetGender.setPosition(x + 5, y + 51);
+        this.donors.setRectangle(CHIP_ROOM, 11, x + 31, y + 15);
+        this.choices.setPosition(x + 4, y + 16);
+        this.pips.setPosition(x + this.pipStart, y + 2);
+    }
+
+    static boolean filled(EditModel model, int pip) {
+        return pip < model.editsUsed();
+    }
+
+    static int range(EditModel model, Genes.Gene gene) {
+        if (!model.isGeneOpen(gene)
+                || (model.editSlotsFree() == 0
+                        && model.candidate().getAdvancedGenes().getOrDefault(gene, 0D) == 0)) {
+            return 0;
+        }
+        return EditRules.sliderRangePercent(model.baseDnaPercent(), model.sources().gates());
+    }
+
+    static DinoData number(DinoData genome, Genes.Gene gene, int value) {
+        // The genome API and the server treat zero as no override. Never create one on a pick.
+        if (genome.getAdvancedGenes().getOrDefault(gene, 0D) == value) {
+            return genome;
+        }
+        DinoData changed = genome.copy();
+        changed.setGeneValue(gene, value);
+        return changed;
+    }
+
+    static List<GenderChoice> genders(EditModel model) {
+        boolean costsSlot =
+                EditRules.isGenderSure(
+                        GenderChoice.MALE, model.baseDnaPercent(), model.sources().gates());
+        return costsSlot && model.editSlotsFree() == 0 && !model.isGenderSure()
+                ? List.of(GenderChoice.RANDOM)
+                : CYCLE;
+    }
+
+    static DinoData gender(EditModel model, GenderChoice choice) {
+        DinoData genome = model.candidate();
+        if (!genders(model).contains(choice) || choice == genome.genderChoice()) {
+            return genome;
+        }
+        DinoData next = genome.withGenderChoice(choice, false);
+        Phenotype look = next.lookChoices().phenotype();
+        if (look.layers().isPresent()
+                && (choice == GenderChoice.RANDOM
+                        || look.layers().orElseThrow().order().stream()
+                                .anyMatch(layer ->
+                                        !model.sources().base().isColourLayer(layer, choice)))) {
+            return ChoiceList.phenotype(
+                    next, new Phenotype(look.variant(), look.namedVariant(), Optional.empty()));
+        }
+        return next;
+    }
+
+    static Component genderHint(EditModel model) {
+        var gates = model.sources().gates();
+        if (model.isGenderSure()) {
+            return Component.translatable(KEY + "sure", gates.genderSureThreshold());
+        }
+        if (model.baseDnaPercent() >= gates.genderSureThreshold()) {
+            return Component.empty();
+        }
+        return Component.translatable(
+                KEY + "chance", (int) Math.round(100 * gates.genderRandomChance()));
+    }
+
+    private void adjust(int percent) {
+        if (this.picked != null && this.picked.gene() != null) {
+            DinoData start = this.dragStart == null ? this.model.candidate() : this.dragStart;
+            change(number(start, this.picked.gene(), percent));
+        }
+    }
+
+    private void chooseGender(int index) {
+        change(gender(this.model, CYCLE.get(index)));
+    }
+
+    private void change(DinoData next) {
+        if (this.model.candidate().equals(next)) {
+            return;
+        }
+        this.pending = true;
+        this.page.changeCandidate(this, next);
+        this.page.followModel();
+        if (!this.pressed) {
+            // Keyboard activation completes one step, just as CentredSlider does.
+            release();
+        }
+    }
+
+    private void release() {
+        if (!this.pending) {
+            return;
+        }
+        this.pending = false;
+        this.page.releaseControl(this);
+        if (this.model.verdict() == EditVerdict.OK && !this.layers.visible) {
+            this.page.showEvent(this.usage, SequencerSprites.MESSAGE_ACCENT);
+        }
+        this.page.followModel();
+    }
+
+    boolean isPanelOpen() {
+        return this.panel.isOpen();
+    }
+
+    boolean isPhenotype() {
+        return this.picked != null && this.picked.look() == LookChoice.PHENOTYPE;
+    }
+
+    void close() {
+        this.panel.close();
+        this.layers.close();
+        this.picked = null;
+        this.pressed = false;
+        this.pending = false;
+        this.dragging = false;
+        this.dragStart = null;
+        setShown(false);
+    }
+
+    void open(Bar bar, EditModel model, double now) {
+        this.picked = bar;
+        this.pips.first = 0;
+        this.donors.first = 0;
+        if (bar.look() == null && bar.gene().kind() == GeneKind.COLOUR) {
+            // Task 20 supplies its own colour window over the grid.
+            return;
+        }
+        if (bar.look() != LookChoice.PHENOTYPE) {
+            int height = bar.look() == null ? PANEL_HEIGHT : this.box.height();
+            this.panel.place(
+                    new ScreenRectangle(this.box.left(), this.box.top(), this.box.width(), height));
+        }
+        show(model, now);
+        setShown(true);
+    }
+
+    void show(EditModel model, double now) {
+        this.model = model;
+        Bar bar = this.picked;
+        if (bar == null) {
+            return;
+        }
+        if (isPhenotype()) {
+            // No look.variants definitions ship or travel until F2.2.
+            this.layers.show(model, this.font::width, this.contrast.dimText(), List.of());
+            return;
+        }
+        if (bar.gene() != null && bar.gene().kind() == GeneKind.COLOUR) {
+            return;
+        }
+        this.usage = GeneGrid.usage(model);
+        this.pipCount = Math.min(model.editSlots(), PIPS_IN_VIEW);
+        this.pipStart = 96 - this.pipCount * PIP_STEP;
+        this.pips.setRectangle(
+                this.pipCount * PIP_STEP,
+                10,
+                this.box.left() + this.slide + this.pipStart,
+                this.box.top() + 2);
+        this.pips.setMessage(this.usage);
+        this.pips.limit(model.editSlots() - this.pipCount);
+        this.title =
+                FittedText.of(
+                        GeneGrid.name(bar),
+                        this.pipStart - this.edits.width() - 9,
+                        this.font,
+                        true);
+        this.panel.open(this.title.shown(), SequencerWidgetLooks.ISOLATED, now);
+        this.lock = null;
+        if (bar.look() != null) {
+            this.choices.show(model, bar.look(), ChoiceList.entries(bar.look(), model), this.font);
+        } else if (bar.gene().kind() == GeneKind.NUMBER) {
+            showNumber(bar.gene());
+        } else {
+            this.gender.setIndex(CYCLE.indexOf(model.candidate().genderChoice()));
+            if (genders(model).size() == 1) {
+                this.lock = fitLock(NO_SLOT);
+            }
+            this.hint = FittedText.of(genderHint(model), 89, this.font, false);
+        }
+    }
+
+    private void showNumber(Genes.Gene gene) {
+        int percent =
+                (int) Math.round(this.model.candidate().getAdvancedGenes().getOrDefault(gene, 0D));
+        int range = range(this.model, gene);
+        this.slider.setRange(range);
+        this.slider.setValue(percent);
+        this.value = Component.literal((percent > 0 ? "+" : "") + percent + "%");
+        this.slider.setMessage(Component.translatable(KEY + "row", this.title.full(), this.value));
+        if (range == 0) {
+            Component reason =
+                    this.model.isGeneOpen(gene)
+                            ? NO_SLOT
+                            : GeneGrid.reason(this.picked, this.model);
+            this.lock = fitLock(reason);
+        }
+        this.donors.show(gene);
+    }
+
+    private FittedText fitLock(Component reason) {
+        // The alert icon and its gap take 14 px. Keep the panel's 5 px right inset.
+        return FittedText.of(reason, this.box.width() - 14 - 5, this.font, false);
+    }
+
+    void setShown(boolean shown) {
+        this.shown = shown;
+        boolean panelShown = shown && this.panel.isOpen();
+        Genes.Gene gene = this.picked == null ? null : this.picked.gene();
+        boolean number = panelShown && gene != null && gene.kind() == GeneKind.NUMBER;
+        this.slider.visible = number;
+        this.reset.visible = number;
+        this.donors.visible = number;
+        this.pips.visible = panelShown && this.model.editSlots() > PIPS_IN_VIEW;
+        this.gender.visible = panelShown && gene != null && gene.kind() == GeneKind.GENDER;
+        this.gender.active = this.lock == null;
+        this.resetGender.visible = this.gender.visible;
+        this.choices.visible = panelShown && this.picked.look() != null;
+        this.layers.visible = shown && isPhenotype();
+        this.back.visible = this.layers.visible;
+    }
+
+    boolean mouseClicked(MouseButtonEvent event, double now) {
+        if (!this.shown || this.picked == null) {
+            return false;
+        }
+        if (this.panel.isOpen()
+                && (!this.panel.contains(event.x(), event.y(), now)
+                        || this.panel.isOnCloseMark(event.x(), event.y(), now))) {
+            this.page.closeGene();
+            return true;
+        }
+        if (event.button() == 0) {
+            this.pressed = true;
+            this.dragging =
+                    this.slider.isMouseOver(event.x(), event.y()) && !this.slider.isLocked();
+            this.dragStart = this.dragging ? this.model.candidate() : null;
+        }
+        return false;
+    }
+
+    void mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0 && this.pressed) {
+            this.pressed = false;
+            this.dragging = false;
+            this.dragStart = null;
+            release();
+        }
+    }
+
+    @Nullable
+    Component tooltip(int x, int y) {
+        if (this.layers.visible) {
+            return this.layers.tooltip();
+        }
+        if (!this.shown || !this.panel.isOpen()) {
+            return null;
+        }
+        int localY = y - this.box.top();
+        if (localY >= 0 && localY < 14 && x >= this.box.left() + this.slide) {
+            return x < this.box.left() + this.slide + 6 + this.title.width()
+                    ? this.title.full()
+                    : this.usage;
+        }
+        if (this.donors.isMouseOver(x, y)) {
+            return this.donors.all;
+        }
+        if (this.gender.visible && localY >= 14 && localY <= 48 && x >= this.box.left()) {
+            if (this.lock != null) {
+                return this.lock.full();
+            }
+            return this.hint.width() == 0 ? null : this.hint.full();
+        }
+        if (this.lock != null && this.slider.isMouseOver(x, y)) {
+            return this.lock.full();
+        }
+        return this.choices.visible ? this.choices.tooltip() : null;
+    }
+
+    void extract(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            double now,
+            double step,
+            boolean keyboard) {
+        if (!this.shown) {
+            return;
+        }
+        if (this.layers.visible) {
+            this.back.step(step, mouseX, mouseY, keyboard);
+            this.back.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
+            this.layers.prepareFrame(now, step, mouseX, mouseY, 1);
+            this.layers.extractRenderState(graphics, mouseX, mouseY, 0);
+            return;
+        }
+        if (!this.panel.isOpen()) {
+            return;
+        }
+        int offset = this.panel.slideOffset(now);
+        if (offset != this.slide) {
+            place(offset);
+        }
+        this.panel.extract(graphics, this.font, now);
+        int x = this.box.left() + offset;
+        int y = this.box.top();
+        drawPips(graphics, x, y);
+        if (this.slider.visible) {
+            this.slider.step(step);
+            this.reset.step(step, mouseX, mouseY, keyboard);
+            drawNumber(graphics, x, y);
+        } else if (this.gender.visible) {
+            this.resetGender.step(step, mouseX, mouseY, keyboard);
+            this.gender.extract(graphics, this.font, mouseX, mouseY);
+            this.resetGender.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
+            if (this.model.isGenderSure()) {
+                graphics.blitSprite(
+                        RenderPipelines.GUI_TEXTURED,
+                        SequencerSprites.CHIP_TICK,
+                        x + 5,
+                        y + 36,
+                        7,
+                        7,
+                        SequencerWidgetLooks.GAIN);
+                int dim = this.contrast.dimText();
+                graphics.text(this.font, this.hint.shown(), x + 15, y + 36, dim, true);
+            }
+        } else {
+            this.choices.prepareFrame(now, step, mouseX, mouseY, 1);
+            this.choices.extractRenderState(graphics, mouseX, mouseY, 0);
+        }
+    }
+
+    private void drawPips(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.text(
+                this.font,
+                this.edits.shown(),
+                x + this.pipStart - this.edits.width() - 2,
+                y + 4,
+                this.contrast.dimText(),
+                true);
+        for (int i = 0; i < this.pipCount; i++) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    filled(this.model, this.pips.first + i) ? USED : this.emptyPip,
+                    x + this.pipStart + i * PIP_STEP,
+                    y + 5,
+                    6,
+                    5);
+        }
+    }
+
+    private void drawNumber(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.text(this.font, this.from.shown(), x + 5, y + 17, this.contrast.dimText(), true);
+        this.donors.draw(graphics);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                this.dragging ? DRAGGING : this.valueBox,
+                x + 5,
+                y + 30,
+                34,
+                13);
+        int colour =
+                this.slider.value() > 0
+                        ? SequencerWidgetLooks.GAIN
+                        : this.slider.value() < 0 ? SequencerWidgetLooks.LOSS : -1;
+        graphics.text(
+                this.font,
+                this.value,
+                x + 22 - this.font.width(this.value) / 2,
+                y + 33,
+                colour,
+                true);
+        this.reset.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
+        this.slider.extract(graphics, this.font);
+        if (this.slider.isLocked() && this.lock != null) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    SequencerSprites.CHIP_ALERT,
+                    x + 5,
+                    y + 58,
+                    7,
+                    7,
+                    SequencerWidgetLooks.NEXT_COLOUR);
+            graphics.text(
+                    this.font, this.lock.shown(), x + 14, y + 58, this.contrast.dimText(), true);
+        }
+    }
+
+    /** Scroll long chip and edit-slot rows one place at a time, with full counts on hover. */
+    private static class Strip extends TextButton {
+        int first;
+        private int last;
+
+        Strip(Component name) {
+            super(name, 0, () -> {});
+        }
+
+        final void limit(int last) {
+            this.last = Math.max(0, last);
+            this.first = Math.min(this.first, this.last);
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            this.first = this.first == this.last ? 0 : this.first + 1;
+        }
+
+        @Override
+        public boolean mouseScrolled(double x, double y, double dx, double dy) {
+            if (this.last == 0 || !isActive()) {
+                return false;
+            }
+            this.first = Math.clamp(this.first + (dy < 0 ? 1 : -1), 0, this.last);
+            return true;
+        }
+    }
+
+    /** A long From line scrolls one donor at a time, with the whole list on hover. */
+    private final class Donors extends Strip {
+        private final List<Chip> chips = new ArrayList<>();
+        private Component all = Component.empty();
+
+        private Donors() {
+            super(FROM);
+        }
+
+        private void show(Genes.Gene gene) {
+            this.chips.clear();
+            var names = Component.empty();
+            for (EntityType<?> donor : model.sources().table().donors(gene)) {
+                Component name = donor.getDescription();
+                if (!this.chips.isEmpty()) {
+                    names.append(", ");
+                }
+                names.append(name);
+                this.chips.add(
+                        new Chip(
+                                FittedText.of(name, CHIP_ROOM - 12, font, false),
+                                model.sources().colours().apply(donor)));
+            }
+            this.all = names;
+            setMessage(Component.translatable(KEY + "row", FROM, names));
+            limit(this.chips.size() - 1);
+        }
+
+        private void draw(GuiGraphicsExtractor graphics) {
+            int x = getX();
+            for (int i = this.first; i < this.chips.size(); i++) {
+                Chip donor = this.chips.get(i);
+                int width = donor.name().width() + 12;
+                if (x + width > getRight()) {
+                    break;
+                }
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, chip, x, getY(), width, 11);
+                donor.swatch()
+                        .extract(graphics, SequencerWidgetLooks.SWATCH_BAND, x + 2, getY() + 2, 1);
+                graphics.text(font, donor.name().shown(), x + 9, getY() + 2, -1, true);
+                x += width + 2;
+            }
+        }
+    }
+
+    private record Chip(FittedText name, ColourSwatch swatch) {}
+}

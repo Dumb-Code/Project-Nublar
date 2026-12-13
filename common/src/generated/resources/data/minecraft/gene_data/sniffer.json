@@ -1,0 +1,10 @@
+{
+  "colors": {
+    "base": []
+  },
+  "genes": {
+    "projectnublar:energy": -25.0,
+    "projectnublar:health_regen": 43.0,
+    "projectnublar:speed": -30.0
+  }
+}

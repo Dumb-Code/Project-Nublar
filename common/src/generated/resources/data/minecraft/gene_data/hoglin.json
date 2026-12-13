@@ -5,11 +5,11 @@
     ]
   },
   "genes": {
-    "projectnublar:aggression": 1.85,
-    "projectnublar:defense": 1.3,
-    "projectnublar:heat_resistance": 1.5,
-    "projectnublar:size": 1.75,
-    "projectnublar:strength": 1.5,
-    "projectnublar:tamability": 0.5
+    "projectnublar:aggression": 87.0,
+    "projectnublar:defense": 30.0,
+    "projectnublar:heat_resistance": 55.0,
+    "projectnublar:size": 75.0,
+    "projectnublar:strength": 50.0,
+    "projectnublar:tamability": -75.0
   }
 }

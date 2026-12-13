@@ -14,7 +14,8 @@ import net.minecraft.resources.Identifier;
 /**
  * Server-to-client: every animal card of the server's current data pack load. The server sends it
  * to a player who joins and to every player after {@code /reload}; the client replaces its cards
- * with these. Wire format: the card count as a var-int, then each card's file id and diet word.
+ * with these. Wire format: the card count as a var-int, then each card's file id, diet word and
+ * colour set ({@link AnimalCard#STREAM_CODEC}: one flag, then three RGB numbers or none).
  *
  * <p>Immutable. The decode refuses a count above {@link #MAX_CARDS} before it reads or allocates a
  * card.

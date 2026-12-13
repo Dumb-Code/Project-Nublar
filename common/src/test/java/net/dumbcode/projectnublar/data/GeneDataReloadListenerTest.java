@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
@@ -187,8 +189,9 @@ class GeneDataReloadListenerTest {
         return JsonParser.parseString(text);
     }
 
+    /** A gene that is in no registry; equal genes are equal by name, so its group is any. */
     private static Genes.@Nullable Gene gene(String name) {
-        return new Genes.Gene(name);
+        return new Genes.Gene(name, GeneGroup.CORE, GeneKind.NUMBER);
     }
 
     /** Reads every shipped gene data file, with genes that are in no registry. */

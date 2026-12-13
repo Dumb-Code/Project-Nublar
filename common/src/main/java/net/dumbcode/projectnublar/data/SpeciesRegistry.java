@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.fossil.Band;
@@ -266,9 +267,13 @@ public final class SpeciesRegistry {
     /**
      * Returns the payload that tells a client the breeding switch,
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
-     * current load, with its base height and its fossil period. Server side: the loaders call it
-     * when a player joins and after {@code /reload}. A load with more than
-     * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning.
+     * current load, with its base height, its fossil period and the median of each colour layer
+     * that names one (the recolour of a clone's layers reads it, F1.5 Task 8c). Server side: the
+     * loaders call it when a player joins and after {@code /reload}. A load with more than
+     * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning. The
+     * medians stop at {@link SpeciesSyncPayload#MAX_MEDIANS} in all: a species whose medians no
+     * longer fit still sends every layer key and sex. As with the species count, the byte limit
+     * stops the list at a whole projection, never partway through a species.
      *
      * @return a new payload
      * @throws IllegalStateException if the switch needs the common file before the loader loads it
@@ -276,18 +281,57 @@ public final class SpeciesRegistry {
     public static SpeciesSyncPayload syncPayload() {
         Map<EntityType<?>, SpeciesData> records = current.records;
         List<SpeciesProjection> species = new ArrayList<>(records.size());
+        int medianBudget = SpeciesSyncPayload.MAX_MEDIANS;
+        int mediansLeftOut = 0;
+        int bytesLeft = SpeciesSyncPayload.MAX_PROJECTION_BYTES;
         for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
+            if (species.size() == SpeciesSyncPayload.MAX_SPECIES) {
+                Constants.LOG.warn("The species sync sends {} of {} species records; clients get "
+                        + "no projection for the rest", SpeciesSyncPayload.MAX_SPECIES,
+                        records.size());
+                break;
+            }
             SpeciesData data = entry.getValue();
+            int count = 0;
+            for (Palette.Layer layer : data.look().palettes()) {
+                if (layer.median().isPresent()) {
+                    count++;
+                }
+            }
+            boolean includeMedians = count <= medianBudget;
             float height = (float) data.growth().baseHeightBlocks();
-            species.add(new SpeciesProjection(EntityType.getKey(entry.getKey()), height,
-                    data.fossil().period()));
+            SpeciesProjection projection = new SpeciesProjection(EntityType.getKey(entry.getKey()),
+                    height, data.fossil().period(), layersOf(data, includeMedians));
+            bytesLeft -= projection.encodedBytes();
+            if (bytesLeft < 0) {
+                Constants.LOG.warn("The species sync fits {} of {} records in {} bytes",
+                        species.size(), records.size(), SpeciesSyncPayload.MAX_PROJECTION_BYTES);
+                break;
+            }
+            if (includeMedians) {
+                medianBudget -= count;
+            } else {
+                mediansLeftOut += count;
+            }
+            species.add(projection);
         }
-        if (species.size() > SpeciesSyncPayload.MAX_SPECIES) {
-            Constants.LOG.warn("The species sync sends {} of {} species records; clients get no "
-                    + "projection for the rest", SpeciesSyncPayload.MAX_SPECIES, species.size());
-            species = species.subList(0, SpeciesSyncPayload.MAX_SPECIES);
+        if (mediansLeftOut > 0) {
+            Constants.LOG.warn("The species sync leaves out {} layer medians over its limit of {};"
+                    + " those layers of a clone take the rolled hue only on clients",
+                    mediansLeftOut, SpeciesSyncPayload.MAX_MEDIANS);
         }
         return new SpeciesSyncPayload(NublarFeatures.breeding(), species);
+    }
+
+    /** Projects every palette in file order, even when its median does not fit. */
+    private static List<SpeciesProjection.LayerMedian> layersOf(
+            SpeciesData data, boolean includeMedians) {
+        List<SpeciesProjection.LayerMedian> layers = new ArrayList<>();
+        for (Palette.Layer layer : data.look().palettes()) {
+            layers.add(new SpeciesProjection.LayerMedian(layer.key(), layer.sex().orElse(null),
+                    includeMedians ? layer.median().orElse(null) : null));
+        }
+        return layers;
     }
 
     /**

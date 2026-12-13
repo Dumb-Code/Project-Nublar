@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anemptygenetablestillgivesthespeciesstatsandsize",
+  "function": "projectnublar:anemptygenetablestillgivesthespeciesstatsandsize",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

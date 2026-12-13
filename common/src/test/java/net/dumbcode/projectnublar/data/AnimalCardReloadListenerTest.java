@@ -13,8 +13,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.ColourSet;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.Diet;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.minecraft.resources.Identifier;
@@ -31,6 +33,9 @@ import org.junit.jupiter.api.Test;
  * names it. Each load replaces every loaded card at once. The sync gives a client the same cards in
  * a map of its own, and cuts a load above the most cards with one warning. The tests that publish
  * put back the loaded cards that were there before, and leave no synced card.
+ *
+ * <p>The optional {@code colours} key gives the card its three-colour set; a file of before the key
+ * loads with no set, and a file whose {@code colours} is not three RGB numbers is left out.
  */
 class AnimalCardReloadListenerTest {
     private static final Identifier COW = Identifier.fromNamespaceAndPath("minecraft", "cow");
@@ -222,6 +227,69 @@ class AnimalCardReloadListenerTest {
             assertEquals(List.of(), log);
         } finally {
             AnimalCard.publishLoaded(before);
+        }
+    }
+
+    /**
+     * A file with three RGB numbers under {@code colours} gives a card with that set; a file of
+     * before the key, a diet alone, gives a card with no set.
+     */
+    @Test
+    void aCardWithNoColoursStillLoads() {
+        List<String> log = new ArrayList<>();
+
+        Map<Identifier, AnimalCard> cards =
+                AnimalCardReloadListener.readAll(
+                        Map.of(
+                                COW,
+                                json("{\"diet\": \"herbivore\"}"),
+                                WOLF,
+                                json(
+                                        "{\"diet\": \"carnivore\","
+                                                + " \"colours\": [15592941, 12103844, 8285786]}")),
+                        log::add);
+
+        assertEquals(HERBIVORE, cards.get(COW));
+        assertEquals(Optional.empty(), cards.get(COW).colours());
+        assertEquals(
+                new AnimalCard(
+                        Diet.CARNIVORE,
+                        Optional.of(new ColourSet(0xED_ED_ED, 0xB8_B0_A4, 0x7E_6E_5A))),
+                cards.get(WOLF));
+        assertEquals(List.of(), log);
+    }
+
+    /**
+     * Four colours, two, a number that is no RGB colour, a word and a null under {@code colours}
+     * each leave the file out with one log line that names it; the good file of the same load still
+     * loads.
+     */
+    @Test
+    void fourColoursAreRefused() {
+        Map<Identifier, JsonElement> files = new LinkedHashMap<>();
+        files.put(file("four"), json("{\"diet\": \"herbivore\", \"colours\": [1, 2, 3, 4]}"));
+        files.put(file("two"), json("{\"diet\": \"herbivore\", \"colours\": [1, 2]}"));
+        files.put(
+                file("too_large"),
+                json("{\"diet\": \"herbivore\", \"colours\": [1, 2, 16777216]}"));
+        files.put(file("word"), json("{\"diet\": \"herbivore\", \"colours\": \"red\"}"));
+        files.put(file("null"), json("{\"diet\": \"herbivore\", \"colours\": null}"));
+        files.put(COW, json("{\"diet\": \"herbivore\"}"));
+        List<String> log = new ArrayList<>();
+
+        Map<Identifier, AnimalCard> cards = AnimalCardReloadListener.readAll(files, log::add);
+
+        assertEquals(Map.of(COW, HERBIVORE), cards);
+        assertEquals(5, log.size(), log.toString());
+        int line = 0;
+        for (Identifier fileId : files.keySet()) {
+            if (fileId.equals(COW)) {
+                continue;
+            }
+            assertTrue(
+                    log.get(line).contains(fileId.toString()),
+                    "the line names " + fileId + ": " + log.get(line));
+            line++;
         }
     }
 

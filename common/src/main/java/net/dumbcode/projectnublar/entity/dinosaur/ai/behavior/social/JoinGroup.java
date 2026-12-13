@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -95,8 +95,13 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 return;
             }
         }
-        if (partner != null) {
-            manager.create(entity.getUUID(), partner.getUUID(), capacity(entity), roster);
+        if (partner == null) {
+            return;
+        }
+        int capacity = capacity(entity);
+        // A capacity of 1 (a low herd or pack size gene) starts no group: two would be over it.
+        if (capacity > 1) {
+            manager.create(entity.getUUID(), partner.getUUID(), capacity, roster);
         }
     }
 
@@ -123,14 +128,21 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 && dinosaur.getSpeciesData().carriedOver().canFormGroup();
     }
 
-    /**
-     * Species {@code group_size_max} (lead decision L3), scaled by the herd or pack size gene
-     * (-100% .. +100%). At least 2.
-     */
+    /** The most members of a group that this animal starts ({@link GroupManager#capacity}). */
     private static int capacity(Dinosaur founder) {
-        Genes.Gene gene = founder instanceof CarnivoreDinosaur ? GeneInit.PACK_SIZE.get() : GeneInit.HERD_SIZE.get();
-        double scale = 1D + founder.getDinoData().getGeneValue(gene) / 100D;
-        int groupSizeMax = founder.getSpeciesData().group().groupSizeMax();
-        return Math.max(2, (int) Math.round(groupSizeMax * scale));
+        return GroupManager.capacity(founder.getSpeciesData().group().groupSizeMax(),
+                groupSizeFactor(founder));
+    }
+
+    /**
+     * The factor of the gene that sizes the group an animal starts: a carnivore starts a pack and
+     * reads its pack size gene, any other animal starts a herd and reads its herd size gene
+     * (reconciliation G21).
+     */
+    private static double groupSizeFactor(Dinosaur founder) {
+        GeneFactors factors = founder.geneFactors();
+        return founder instanceof CarnivoreDinosaur
+                ? factors.factor(GeneInit.PACK_SIZE.get())
+                : factors.factor(GeneInit.HERD_SIZE.get());
     }
 }

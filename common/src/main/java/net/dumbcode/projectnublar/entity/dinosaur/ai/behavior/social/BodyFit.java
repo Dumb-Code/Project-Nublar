@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.core.BlockPos;
@@ -90,11 +91,14 @@ public final class BodyFit {
         this.fitCache.defaultReturnValue(FIT_ABSENT);
     }
 
-    /** The clearance box of a herd member, from its species, hitbox, growth stage and size gene. */
+    /**
+     * The clearance box of a herd member, from its species, hitbox, growth stage and size: the
+     * percent of its size factor ({@link Dinosaur#geneFactors()}), which holds the rolled size.
+     */
     static ClearanceBox boxOf(Dinosaur dinosaur) {
         return ClearanceBox.of(BuiltInRegistries.ENTITY_TYPE.getKey(dinosaur.getType()).getPath(),
                 dinosaur.getBbWidth(), dinosaur.getBbHeight(), dinosaur.getGrowthStage(),
-                dinosaur.getDinoData().getGeneValue(GeneInit.SIZE.get()));
+                GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.SIZE.get())));
     }
 
     /**

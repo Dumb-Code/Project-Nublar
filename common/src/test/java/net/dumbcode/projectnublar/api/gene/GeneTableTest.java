@@ -29,8 +29,10 @@ import org.junit.jupiter.api.Test;
  */
 class GeneTableTest {
     private static final double TOLERANCE = 1e-9;
-    private static final Genes.Gene JUMP = new Genes.Gene("jump");
-    private static final Genes.Gene SPEED = new Genes.Gene("speed");
+    private static final Genes.Gene JUMP =
+            new Genes.Gene("jump", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+    private static final Genes.Gene SPEED =
+            new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER);
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -69,7 +71,10 @@ class GeneTableTest {
 
         assertEquals(Set.of(EntityTypes.HORSE, EntityTypes.RABBIT), Set.copyOf(table.donors(JUMP)));
         assertEquals(List.of(EntityTypes.HORSE), table.donors(SPEED));
-        assertEquals(List.of(), table.donors(new Genes.Gene("gender")), "no animal gives it");
+        assertEquals(
+                List.of(),
+                table.donors(new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER)),
+                "no animal gives it");
         assertEquals(genes(JUMP, 1.5), table.of(EntityTypes.RABBIT));
         assertNull(table.of(EntityTypes.PIG), "the load had no pig");
     }
@@ -184,9 +189,10 @@ class GeneTableTest {
         assertEquals(0, genome.getGeneValue(JUMP), TOLERANCE);
 
         GeneTable.acceptSynced(
-                Map.of(EntityTypes.RABBIT, genes(JUMP, 1.5), EntityTypes.PIG, genes(SPEED, 3)));
+                Map.of(EntityTypes.RABBIT, genes(JUMP, 30), EntityTypes.PIG, genes(SPEED, 50)));
 
-        assertEquals(1.5 * 25 * 2, genome.getGeneValue(JUMP), TOLERANCE);
-        assertEquals(3 * 10 * 2, genome.getGeneValue(SPEED), TOLERANCE);
+        // A donor gives its value times its share of the most share, 50 % by default.
+        assertEquals(30 * 25 / 50.0, genome.getGeneValue(JUMP), TOLERANCE);
+        assertEquals(50 * 10 / 50.0, genome.getGeneValue(SPEED), TOLERANCE);
     }
 }

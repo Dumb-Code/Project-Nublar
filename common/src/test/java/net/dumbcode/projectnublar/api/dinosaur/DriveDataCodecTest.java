@@ -6,8 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -36,6 +41,9 @@ class DriveDataCodecTest {
      */
     private static final int PACKET_LIMIT_BYTES = 32_767;
 
+    /** The clientbound custom payload limit of 26.2, the next above {@link #PACKET_LIMIT_BYTES}. */
+    private static final int CLIENTBOUND_PAYLOAD_LIMIT_BYTES = 1_048_576;
+
     /** The backlog's size target of a drive with 100 species: "about 2.4 KB". */
     private static final int ONE_HUNDRED_SPECIES_LIMIT_BYTES = 2_400;
 
@@ -44,6 +52,29 @@ class DriveDataCodecTest {
 
     private static final int THOUSAND = 1_000;
     private static final int COUNTER_DIGITS = 4;
+
+    /** A look variant of a species (D811), as a species file's {@code look.variants} names it. */
+    private static final String SORNA = "sorna";
+
+    /** The twelve colour layers of the Gallimimus, the species with the most of them. */
+    private static final List<String> GALLIMIMUS_LAYERS =
+            List.of(
+                    "base",
+                    "speckle",
+                    "green",
+                    "belly",
+                    "tail",
+                    "pattern",
+                    "body-stripes",
+                    "body-darkness",
+                    "peach",
+                    "tail-darkness",
+                    "brown",
+                    "tail-stripes");
+
+    private static final int ONE_HUNDRED = 100;
+
+    private static final UUID DRIVE = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
 
     @BeforeAll
     static void bootstrap() {
@@ -63,7 +94,10 @@ class DriveDataCodecTest {
         return data;
     }
 
-    /** A drive with every kind of value: variants, biome shares, egg counts and fish colours. */
+    /**
+     * A drive with every kind of value: variants, biome shares, egg counts, hatches of look
+     * variants and fish colours.
+     */
     private static DriveData everyKindOfValue() {
         return DriveData.EMPTY
                 .withSample(sample(EntityTypes.COW, null, 0.25, BiomeGroup.PLAINS))
@@ -73,6 +107,8 @@ class DriveDataCodecTest {
                 .withHatch(EntityTypes.COW)
                 .withHatch(EntityTypes.COW)
                 .withFailedEgg(EntityTypes.COW)
+                .withHatch(EntityTypes.COW, SORNA)
+                .withHatch(EntityTypes.COW, SORNA)
                 .withHatch(EntityTypes.PIG)
                 .withFishColour(DyeColor.RED)
                 .withFishColour(DyeColor.LIME);
@@ -103,6 +139,13 @@ class DriveDataCodecTest {
         assertEquals(drive, DriveData.STREAM_CODEC.decode(buf));
         assertEquals(0, buf.readableBytes(), "the decoder must read every byte the encoder wrote");
         return bytes;
+    }
+
+    /** Returns what a client reads of {@code drive} through {@link DriveData#STREAM_CODEC}. */
+    private static DriveData syncedCopy(DriveData drive) {
+        RegistryFriendlyByteBuf buf = buffer();
+        DriveData.STREAM_CODEC.encode(buf, drive);
+        return DriveData.STREAM_CODEC.decode(buf);
     }
 
     @Test
@@ -193,6 +236,25 @@ class DriveDataCodecTest {
         assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManyVariants));
     }
 
+    /**
+     * A preset count larger than the bytes that are left fails the decode before a preset is read,
+     * as the other lists of the drive do; the count itself has no cap (D584).
+     */
+    @Test
+    void aSyncedPresetCountLongerThanItsDataIsRefusedBeforeItIsRead() {
+        RegistryFriendlyByteBuf tooManyPresets = buffer();
+        tooManyPresets.writeVarInt(1);
+        EntityType.STREAM_CODEC.encode(tooManyPresets, EntityTypes.COW);
+        // No entries, no biome DNA, no hatched or failed egg, no look hatches.
+        for (int field = 0; field < 5; field++) {
+            tooManyPresets.writeVarInt(0);
+        }
+        tooManyPresets.writeVarInt(Integer.MAX_VALUE);
+        tooManyPresets.writeVarInt(0);
+
+        assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManyPresets));
+    }
+
     @Test
     void oneHundredSpeciesSyncUnderTwoPointFourKilobytes() {
         BiomeGroup[] groups = BiomeGroup.values();
@@ -219,6 +281,74 @@ class DriveDataCodecTest {
      */
     @Test
     void oneThousandEntriesRoundTripUnderThePacketLimit() {
+        DriveData drive = oneThousandEntries();
+
+        int bytes = syncedBytes(drive);
+        assertTrue(bytes < PACKET_LIMIT_BYTES, "1,000 entries sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+    }
+
+    /**
+     * The drive of {@link #oneThousandEntriesRoundTripUnderThePacketLimit} with its id and a hatch
+     * of a look variant whose id has the longest length a variant id may have.
+     */
+    @Test
+    void oneThousandEntriesWithAnIdStayUnderThePacketLimit() {
+        String longestLook = "v".repeat(VariantLayer.MAX_ID_LENGTH);
+        DriveData drive =
+                oneThousandEntries().withId(DRIVE).withHatch(EntityTypes.CAT, longestLook);
+
+        int bytes = syncedBytes(drive);
+        assertTrue(
+                bytes < PACKET_LIMIT_BYTES, "1,000 entries and an id sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+        assertEquals(Optional.of(DRIVE), load(save(drive)).id());
+    }
+
+    /** The id goes into the save under its own key and through the sync. */
+    @Test
+    void theDriveIdRoundTripsInTheSaveAndTheStream() {
+        DriveData drive = everyKindOfValue().withId(DRIVE);
+        CompoundTag tag = save(drive);
+
+        DriveData loaded = load(tag);
+
+        assertEquals(drive, loaded);
+        assertEquals(Optional.of(DRIVE), loaded.id());
+        assertEquals(Set.of(SaveVersion.KEY, "species", "fish_colours", "drive_id"), tag.keySet());
+        syncedBytes(drive);
+        assertEquals(Optional.of(DRIVE), syncedCopy(drive).id());
+        assertEquals(2, loaded.hatched(EntityTypes.COW, SORNA));
+    }
+
+    /**
+     * A drive saved before F1.5 has no id and no look-variant counts: it loads with its egg counts,
+     * and it equals the same drive made today with no id.
+     */
+    @Test
+    void anOldDriveSaveHasNoIdAndLoads() {
+        CompoundTag cow = new CompoundTag();
+        cow.putString("id", "minecraft:cow");
+        cow.putInt("hatched", 2);
+        cow.putInt("failed", 1);
+        ListTag species = new ListTag();
+        species.add(cow);
+        CompoundTag old = new CompoundTag();
+        old.putInt(SaveVersion.KEY, SaveVersion.CURRENT);
+        old.put("species", species);
+
+        DriveData drive = load(old);
+
+        assertEquals(Optional.empty(), drive.id());
+        assertEquals(2, drive.hatched(EntityTypes.COW));
+        assertEquals(1, drive.failed(EntityTypes.COW));
+        assertEquals(3, drive.cloneCount(EntityTypes.COW));
+        assertEquals(0, drive.hatched(EntityTypes.COW, VariantLayer.OWN_SET));
+        assertEquals(drive, load(save(drive)));
+    }
+
+    /** A drive with every kind of value and 1,000 entries; see the test that names it. */
+    private static DriveData oneThousandEntries() {
         String longestVariant = CatVariants.BRITISH_SHORTHAIR.identifier().toString();
         String longestId = DNAData.createStorageKey(EntityTypes.CAT, longestVariant);
         String variantStem = longestVariant.substring(0, longestVariant.length() - COUNTER_DIGITS);
@@ -240,9 +370,7 @@ class DriveDataCodecTest {
         for (String id : drive.ids()) {
             assertEquals(longestId.length(), id.length(), id);
         }
-        int bytes = syncedBytes(drive);
-        assertTrue(bytes < PACKET_LIMIT_BYTES, "1,000 entries sync in " + bytes + " bytes");
-        assertEquals(drive, load(save(drive)));
+        return drive;
     }
 
     @Test
@@ -253,5 +381,93 @@ class DriveDataCodecTest {
         syncedBytes(DriveData.EMPTY);
         assertTrue(DriveData.EMPTY.ids().isEmpty());
         assertTrue(DriveData.EMPTY.biomeShare(EntityTypes.COW).isEmpty());
+    }
+
+    /**
+     * A colour preset of each of the twelve Gallimimus layers, whose colour and percents differ by
+     * {@code seed}.
+     */
+    private static Map<VariantLayer, LayerColour> gallimimusPreset(int seed) {
+        Map<VariantLayer, LayerColour> preset = new HashMap<>();
+        for (int i = 0; i < GALLIMIMUS_LAYERS.size(); i++) {
+            int shade = (seed * 31 + i * 7) % LayerColour.MAX_PERCENT;
+            preset.put(
+                    VariantLayer.ownSet(GALLIMIMUS_LAYERS.get(i)),
+                    new LayerColour(0x10_00_00 * (i + 1) + seed, shade, 100 - shade, shade));
+        }
+        return preset;
+    }
+
+    /** The presets of a species go into its record of the save and through the sync, in order. */
+    @Test
+    void theDrivePresetsRoundTripInTheSaveAndTheStream() {
+        Map<VariantLayer, LayerColour> first = gallimimusPreset(1);
+        Map<VariantLayer, LayerColour> second =
+                Map.of(new VariantLayer(SORNA, "base"), LayerColour.of(0x2E5A1C));
+        DriveData drive =
+                everyKindOfValue()
+                        .withColourPreset(EntityTypes.COW, first)
+                        .withColourPreset(EntityTypes.COW, second)
+                        .withColourPreset(EntityTypes.SHEEP, first);
+        CompoundTag tag = save(drive);
+
+        DriveData loaded = load(tag);
+
+        assertEquals(drive, loaded);
+        assertEquals(List.of(first, second), loaded.colourPresets(EntityTypes.COW));
+        assertEquals(List.of(first), loaded.colourPresets(EntityTypes.SHEEP));
+        assertEquals(List.of(), loaded.colourPresets(EntityTypes.PIG));
+        assertEquals(Set.of(SaveVersion.KEY, "species", "fish_colours"), tag.keySet());
+        syncedBytes(drive);
+        assertEquals(List.of(first, second), syncedCopy(drive).colourPresets(EntityTypes.COW));
+    }
+
+    /** A drive saved before F1.5 has no presets: it loads, and a save writes no preset key. */
+    @Test
+    void anOldDriveSaveHasNoPresetsAndLoads() {
+        CompoundTag cow = new CompoundTag();
+        cow.putString("id", "minecraft:cow");
+        cow.putInt("hatched", 1);
+        ListTag species = new ListTag();
+        species.add(cow);
+        CompoundTag old = new CompoundTag();
+        old.putInt(SaveVersion.KEY, SaveVersion.CURRENT);
+        old.put("species", species);
+
+        DriveData drive = load(old);
+
+        assertEquals(List.of(), drive.colourPresets(EntityTypes.COW));
+        assertEquals(1, drive.hatched(EntityTypes.COW));
+        assertEquals(drive, load(save(drive)));
+        CompoundTag savedCow = save(drive).getListOrEmpty("species").getCompoundOrEmpty(0);
+        assertTrue(
+                !savedCow.contains("colour_presets"), "a drive with no preset saves no preset key");
+    }
+
+    /**
+     * 100 presets of the twelve Gallimimus layers (D584: no cap on the count). On a drive of every
+     * kind of value they sync under {@link #PACKET_LIMIT_BYTES}. The 1,000 entries of {@link
+     * #oneThousandEntriesRoundTripUnderThePacketLimit} take about 31 KB of that limit alone, so
+     * with them the presets stay under {@link #CLIENTBOUND_PAYLOAD_LIMIT_BYTES}, the limit of the
+     * route that brings a drive to a client.
+     */
+    @Test
+    void oneThousandEntriesAndOneHundredPresetsStayUnderThePacketLimit() {
+        DriveData presets = everyKindOfValue();
+        DriveData drive = oneThousandEntries();
+        for (int i = 0; i < ONE_HUNDRED; i++) {
+            presets = presets.withColourPreset(EntityTypes.CAT, gallimimusPreset(i));
+            drive = drive.withColourPreset(EntityTypes.CAT, gallimimusPreset(i));
+        }
+
+        int presetBytes = syncedBytes(presets);
+        assertTrue(
+                presetBytes < PACKET_LIMIT_BYTES, "100 presets sync in " + presetBytes + " bytes");
+        int bytes = syncedBytes(drive);
+        assertTrue(
+                bytes < CLIENTBOUND_PAYLOAD_LIMIT_BYTES,
+                "1,000 entries and 100 presets sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+        assertEquals(ONE_HUNDRED, load(save(drive)).colourPresets(EntityTypes.CAT).size());
     }
 }

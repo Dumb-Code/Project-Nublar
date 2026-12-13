@@ -1,0 +1,94 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Locale;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The risk strip of the Edit tab and the risk line of the Synthesis tab (F1.5 Task 18): the bar's
+ * fill, and texts that hold chances only and never name a behaviour.
+ */
+class RiskStripTest {
+    private static final int BAR = 28;
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    @Test
+    void theBarIsEmptyAtZeroPartFilledAtThirteenAndFullAtOneHundredPercent() {
+        assertEquals(0, RiskStrip.fillWidth(0.0, BAR));
+        assertEquals(12, RiskStrip.fillWidth(0.13, BAR), "the mock-up's bar is full at 30%");
+        assertEquals(BAR, RiskStrip.fillWidth(1.0, BAR));
+        assertEquals(BAR, RiskStrip.fillWidth(0.30, BAR));
+    }
+
+    @Test
+    void theTextsHoldNumbersOnly() {
+        Risk risk = new Risk(0.13, 0.03, 0.2);
+
+        assertEquals(Component.literal("13%"), RiskStrip.percentText(risk.failureChance()));
+        assertEquals(Component.literal("3%"), RiskStrip.percentText(risk.abnormalChance()));
+        List<Component> texts =
+                List.of(
+                        RiskStrip.tradeOffText(risk),
+                        RiskStrip.narration(risk),
+                        RiskStrip.summary(risk, GenderChoice.MALE));
+        assertEquals(
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 20), RiskStrip.tradeOffText(risk));
+        assertEquals(
+                Component.translatable(
+                        RiskStrip.SUMMARY_KEY,
+                        13,
+                        Component.translatable(RiskStrip.GENDER_KEY + "male")),
+                RiskStrip.summary(risk, GenderChoice.MALE));
+        for (Component text : texts) {
+            assertNamesNoBehaviour(text);
+        }
+    }
+
+    @Test
+    void aNewChanceShowsItsNumberInTheFrameOfTheChange() {
+        RiskStrip strip = new RiskStrip();
+        strip.show(new Risk(0, 0, 0.2));
+        strip.step(1.0 / 60);
+
+        strip.show(new Risk(0.13, 0.03, 0.2));
+
+        assertEquals(Component.literal("13%"), strip.hatchText(), "the hatch risk lags");
+        assertEquals(Component.literal("3%"), strip.oddText(), "the odd behaviour chance lags");
+    }
+
+    /** A text and its arguments name no risk behaviour: only numbers and the gender choice. */
+    private static void assertNamesNoBehaviour(Component text) {
+        String shown = text.getString().toLowerCase(Locale.ROOT);
+        for (RiskBehaviour behaviour : RiskBehaviour.values()) {
+            String name = behaviour.getSerializedName().replace('_', ' ');
+            assertFalse(
+                    behaviour != RiskBehaviour.NONE && shown.contains(name),
+                    "the text names " + behaviour + ": " + shown);
+        }
+        if (text.getContents() instanceof TranslatableContents translatable) {
+            for (Object argument : translatable.getArgs()) {
+                assertTrue(
+                        argument instanceof Number || argument instanceof Component,
+                        "an argument is no number: " + argument);
+                if (argument instanceof Component part) {
+                    assertNamesNoBehaviour(part);
+                }
+            }
+        }
+    }
+}

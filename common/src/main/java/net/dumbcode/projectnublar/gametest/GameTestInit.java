@@ -645,6 +645,69 @@ public final class GameTestInit {
                 () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
         TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
                 () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
+        // The core stat genes (F1.5 Task 6).
+        TEST_FUNCTIONS.register("athirtypercentspeededitchangesthemovementspeedattribute",
+                () -> GenomeGameTests::aThirtyPercentSpeedEditChangesTheMovementSpeedAttribute);
+        TEST_FUNCTIONS.register("ahealtheditchangesmaximumhealth",
+                () -> GenomeGameTests::aHealthEditChangesMaximumHealth);
+        TEST_FUNCTIONS.register("asecondrebuildwithanunchangedstampwritesnothing",
+                () -> GenomeGameTests::aSecondRebuildWithAnUnchangedStampWritesNothing);
+        TEST_FUNCTIONS.register("anuneditedanimalkeepstodaysstatsandsize",
+                () -> GenomeGameTests::anUneditedAnimalKeepsTodaysStatsAndSize);
+        TEST_FUNCTIONS.register("areloadrebuildsonce", () -> GenomeGameTests::aReloadRebuildsOnce);
+        TEST_FUNCTIONS.register("asizeeditscalestheanimal",
+                () -> GenomeGameTests::aSizeEditScalesTheAnimal);
+        // The need, behaviour, breeding and survival genes (F1.5 Task 7).
+        TEST_FUNCTIONS.register("anenergyeditchangesthestaminamaximum",
+                () -> GenomeGameTests::anEnergyEditChangesTheStaminaMaximum);
+        TEST_FUNCTIONS.register("athirstdonorchangesthethirstfall",
+                () -> GenomeGameTests::aThirstDonorChangesTheThirstFall);
+        TEST_FUNCTIONS.register("astomachdonorchangesthehungerfall",
+                () -> GenomeGameTests::aStomachDonorChangesTheHungerFall);
+        TEST_FUNCTIONS.register("aherdsizeeditchangesthegroupcapacity",
+                () -> GenomeGameTests::aHerdSizeEditChangesTheGroupCapacity);
+        TEST_FUNCTIONS.register("aheateditcutsfiredamage",
+                () -> GenomeGameTests::aHeatEditCutsFireDamage);
+        TEST_FUNCTIONS.register("animmunityeditshortenspoison",
+                () -> GenomeGameTests::anImmunityEditShortensPoison);
+        TEST_FUNCTIONS.register("afertilityeditchangesthefertilityattribute",
+                () -> GenomeGameTests::aFertilityEditChangesTheFertilityAttribute);
+        TEST_FUNCTIONS.register("themaximumjumpeditclearsthelowpostandnotthehighpost",
+                () -> GenomeGameTests::theMaximumJumpEditClearsTheLowPostAndNotTheHighPost);
+        TEST_FUNCTIONS.register("alargespeciesgainsnojump",
+                () -> GenomeGameTests::aLargeSpeciesGainsNoJump);
+        TEST_FUNCTIONS.register("thehighestjumplandswithnofalldamage",
+                () -> GenomeGameTests::theHighestJumpLandsWithNoFallDamage);
+        TEST_FUNCTIONS.register("theaggressionintelligencetrustandoxygeneditsreachtheirattributes",
+                () -> GenomeGameTests
+                        ::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
+        // The hatch roll (F1.5 Task 8).
+        TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
+                () -> GenomeHatchGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
+        TEST_FUNCTIONS.register("ahighriskgenomehatchesariskbehaviourattheconfiguredchance",
+                () -> GenomeHatchGameTests
+                        ::aHighRiskGenomeHatchesARiskBehaviourAtTheConfiguredChance);
+        TEST_FUNCTIONS.register("thedebugsticknamestheriskbehaviour",
+                () -> GenomeHatchGameTests::theDebugStickNamesTheRiskBehaviour);
+        TEST_FUNCTIONS.register("aneggitemcarriesnorolledvalue",
+                () -> GenomeHatchGameTests::anEggItemCarriesNoRolledValue);
+        // Task 8, fix round 1: a carnivore's pack size reader, and a bred young's own roll.
+        TEST_FUNCTIONS.register("apacksizeeditchangesavelociraptorpackcapacity",
+                () -> GenomeGameTests::aPackSizeEditChangesAVelociraptorPackCapacity);
+        TEST_FUNCTIONS.register("abredyoungrollsitsownvalues",
+                () -> GenomeHatchGameTests::aBredYoungRollsItsOwnValues);
+        // The drive id and the hatch ledger (F1.5 Task 9).
+        TEST_FUNCTIONS.register("ahatchreachesitsdrivethenexttimeitisinasequencer",
+                () -> HatchLedgerGameTests::aHatchReachesItsDriveTheNextTimeItIsInASequencer);
+        TEST_FUNCTIONS.register("adriveintheslotgetsanidonce",
+                () -> HatchLedgerGameTests::aDriveInTheSlotGetsAnIdOnce);
+        TEST_FUNCTIONS.register("agenomewithnodrivecountsnowhere",
+                () -> HatchLedgerGameTests::aGenomeWithNoDriveCountsNowhere);
+        TEST_FUNCTIONS.register("arunkeepsitsprogresswhenthedrivetakesitshatches",
+                () -> HatchLedgerGameTests::aRunKeepsItsProgressWhenTheDriveTakesItsHatches);
+        // The unedited Sequencer rig (F1.5 Task 22).
+        TEST_FUNCTIONS.register("therigstillmakesatyrannosaurus",
+                () -> GenomeGameTests::theRigStillMakesATyrannosaurus);
         // Right-click draws with an empty syringe (F1.2).
         TEST_FUNCTIONS.register("acowdrawgivesonesyringeofcowdna",
                 () -> SyringeGameTests::aCowDrawGivesOneSyringeOfCowDna);
@@ -728,6 +791,12 @@ public final class GameTestInit {
                 () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
         TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
                 () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
+        // F1.5 final review F12: the hatch starts stamina at the edited maximum.
+        TEST_FUNCTIONS.register("ahatchlingstartswithfullstaminaatitseditedmaximum",
+                () -> GenomeHatchGameTests::aHatchlingStartsWithFullStaminaAtItsEditedMaximum);
+        // F1.5 final review F8: the drive in the slot sets the stored pick's sure flag.
+        TEST_FUNCTIONS.register("astoredpickturnssurewhenitsdrivereacheseightypercent",
+                () -> GenomeHatchGameTests::aStoredPickTurnsSureWhenItsDriveReachesEightyPercent);
     }
 
     private GameTestInit() {

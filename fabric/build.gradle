@@ -69,6 +69,62 @@ loom {
     }
 }
 
+// Local Iris check (F1.5 Task 8c): with the environment variable NUBLAR_IRIS_DIR set to a folder
+// that holds the approved Iris and Sodium jars and shader packs, the client GameTest run loads the
+// two jars through Fabric Loader's fabric.addMods, starts with one pack on (the run folder's
+// shaderpacks and config/iris.properties), and registers DinosaurRecolourIrisClientGameTest
+// through a small local mod (build/iris-client-gametest/fabric.mod.json), which is in no jar. The
+// pack is the zip that NUBLAR_IRIS_PACK names, BSL_v10.1.9.zip by default. With no test selection
+// the Iris test runs alone: under the pack the other tests' pictures differ. The files stay
+// outside the repository and are no dependency of any kind. Without the variable this block adds
+// nothing.
+def irisTestDir = providers.environmentVariable('NUBLAR_IRIS_DIR').orNull
+if (irisTestDir != null && !irisTestDir.isBlank()) {
+    def irisJars = ['iris-fabric-1.11.4+mc26.2.jar', 'sodium-fabric-0.9.2+mc26.2.jar']
+    def irisPackName = providers.environmentVariable('NUBLAR_IRIS_PACK').orElse('BSL_v10.1.9.zip').get()
+    def irisMods = irisJars.collect { file("${irisTestDir}/${it}") }
+    def irisPack = file("${irisTestDir}/${irisPackName}")
+    def missing = (irisMods + [irisPack]).findAll { !it.isFile() }
+    if (!irisPackName.endsWith('.zip') || irisPackName.contains('/') || irisPackName.contains('\\')
+            || !missing.isEmpty()) {
+        throw new GradleException("NUBLAR_IRIS_DIR=${irisTestDir} needs ${irisJars} and the pack zip"
+                + " NUBLAR_IRIS_PACK=${irisPackName}; missing: ${missing*.name}")
+    }
+    def irisTestMod = layout.buildDirectory.dir('iris-client-gametest').get().asFile
+    loom.runs.named('clientGameTest') {
+        systemProperties.put('fabric.addMods',
+                (irisMods + [irisTestMod]).collect { it.absolutePath }.join(File.pathSeparator))
+        systemProperties.put('nublar.clientgametest.iris', irisPackName)
+        systemProperties.put('nublar.clientgametest.only',
+                clientGameTests.get().isBlank() ? 'DinosaurRecolourIrisClientGameTest' : clientGameTests.get())
+    }
+    def irisRunDir = file(loom.runs.named('clientGameTest').get().runDir)
+    tasks.named('runClientGameTest') {
+        doFirst {
+            irisTestMod.mkdirs()
+            new File(irisTestMod, 'fabric.mod.json').text = """{
+  "schemaVersion": 1,
+  "id": "projectnublar_iris_gametest",
+  "version": "1.0.0",
+  "name": "Project Nublar local Iris client GameTest",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["net.dumbcode.projectnublar.clientgametest.DinosaurRecolourIrisClientGameTest"]
+  },
+  "depends": { "projectnublar": "*" }
+}
+"""
+            def packs = new File(irisRunDir, 'shaderpacks')
+            packs.mkdirs()
+            java.nio.file.Files.copy(irisPack.toPath(), new File(packs, irisPackName).toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            def config = new File(irisRunDir, 'config/iris.properties')
+            config.parentFile.mkdirs()
+            config.text = "enableShaders=true\nshaderPack=${irisPackName}\n"
+        }
+    }
+}
+
 // Implement mcgradleconventions loader attribute (MultiLoader Template)
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements', 'includeInternal', 'modCompileClasspath'].each { variant ->

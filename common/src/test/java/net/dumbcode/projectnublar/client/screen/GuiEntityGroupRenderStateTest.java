@@ -14,7 +14,7 @@ class GuiEntityGroupRenderStateTest {
     private static final Object STILL = new Object();
 
     private static GuiEntityGroupRenderState state(Object stillPicture) {
-        return new GuiEntityGroupRenderState(List.of(), 0, 0, 10, 10, 1.0F, stillPicture);
+        return new GuiEntityGroupRenderState(List.of(), 0, 0, 10, 10, 1.0F, null, stillPicture);
     }
 
     @Test

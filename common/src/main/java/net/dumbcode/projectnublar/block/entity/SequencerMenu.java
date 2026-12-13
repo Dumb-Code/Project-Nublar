@@ -2,11 +2,13 @@ package net.dumbcode.projectnublar.block.entity;
 
 import java.util.BitSet;
 import java.util.List;
+import java.util.Objects;
 import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -31,18 +33,22 @@ import net.minecraft.world.inventory.Slot;
  * #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
- * MenuButton}; the tab ids change nothing on the server. Game-thread only.
+ * MenuButton}; the tab ids change nothing on the server. The colour buttons go to the server hook
+ * that the loader's set-up sets ({@link #setColourButtons}). Game-thread only.
  */
 public final class SequencerMenu extends MachineMenu {
     /**
      * The {@code clickMenuButton} ids sent by the Sequencer screen. The numeric wire values
-     * (99–102) are a frozen network contract.
+     * (99–102) are a frozen network contract; the colour buttons of the Edit tab take 103–105.
      */
     public enum MenuButton {
         TOGGLE_SYNTH(99),
         SEQUENCE_TAB(100),
         EDIT_TAB(101),
-        SYNTH_TAB(102);
+        SYNTH_TAB(102),
+        COLOUR_NATURAL(103),
+        COLOUR_RANDOM(104),
+        COLOUR_RESET(105);
 
         private final int id;
 
@@ -55,6 +61,16 @@ public final class SequencerMenu extends MachineMenu {
             return this.id;
         }
     }
+
+    /** The colour buttons of the Edit tab, which {@link #colourButtons} answers. */
+    private static final List<MenuButton> COLOUR_BUTTONS =
+            List.of(MenuButton.COLOUR_NATURAL, MenuButton.COLOUR_RANDOM, MenuButton.COLOUR_RESET);
+
+    /**
+     * What the server does at a press of a colour button: nothing until the loader's set-up sets it
+     * ({@link #setColourButtons}). Set once at set-up, read on the server thread.
+     */
+    private static ColourButtons colourButtons = (player, menu, sequencer, button) -> {};
 
     /** The drive slot. */
     public final Slot storageSlot;
@@ -229,8 +245,9 @@ public final class SequencerMenu extends MachineMenu {
     }
 
     /**
-     * Switches synthesis on or off for {@link MenuButton#TOGGLE_SYNTH}; accepts the tab ids and
-     * does nothing for them.
+     * Switches synthesis on or off for {@link MenuButton#TOGGLE_SYNTH}; hands a colour button on
+     * the server to the colour hook ({@link #setColourButtons}); accepts the tab ids and does
+     * nothing for them.
      *
      * @return true for an id of {@link MenuButton}
      */
@@ -240,8 +257,46 @@ public final class SequencerMenu extends MachineMenu {
             this.sequencer.toggleSynth();
             return true;
         }
+        for (MenuButton button : COLOUR_BUTTONS) {
+            if (id == button.getId()) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    colourButtons.press(serverPlayer, this, this.sequencer, button);
+                }
+                return true;
+            }
+        }
         return id == MenuButton.SEQUENCE_TAB.getId()
                 || id == MenuButton.EDIT_TAB.getId()
                 || id == MenuButton.SYNTH_TAB.getId();
+    }
+
+    /**
+     * Sets what the server does at a press of a colour button. Each loader's common set-up sets it
+     * once, so this class names no class of the network packages (no package cycle).
+     *
+     * @param handler answers each press of {@link MenuButton#COLOUR_NATURAL}, {@link
+     *     MenuButton#COLOUR_RANDOM} and {@link MenuButton#COLOUR_RESET}
+     */
+    public static void setColourButtons(ColourButtons handler) {
+        colourButtons = Objects.requireNonNull(handler, "handler");
+    }
+
+    /** The server's answer to a press of a colour button of the Edit tab (F1.5 Task 11). */
+    @FunctionalInterface
+    public interface ColourButtons {
+        /**
+         * Answers one press on the server thread. It sends the player a colour try and changes no
+         * state: the genome changes only through the checked edit packet.
+         *
+         * @param player the player who pressed
+         * @param menu the player's open Sequencer menu
+         * @param sequencer the Sequencer of the menu
+         * @param button the colour button
+         */
+        void press(
+                ServerPlayer player,
+                SequencerMenu menu,
+                SequencerBlockEntity sequencer,
+                MenuButton button);
     }
 }

@@ -3,6 +3,7 @@
     "base": []
   },
   "genes": {
-    "projectnublar:herd_size": 1.5
+    "projectnublar:herd_size": 50.0,
+    "projectnublar:pack_size": 50.0
   }
 }

@@ -1,0 +1,11 @@
+{
+  "colors": {
+    "base": []
+  },
+  "genes": {
+    "projectnublar:energy": 35.0,
+    "projectnublar:health": 25.0,
+    "projectnublar:stomach_capacity": -25.0,
+    "projectnublar:thirst": -30.0
+  }
+}

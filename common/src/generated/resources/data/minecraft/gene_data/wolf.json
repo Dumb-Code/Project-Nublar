@@ -1,13 +1,38 @@
 {
   "colors": {
+    "ashen": [
+      9735059
+    ],
     "base": [
       11711154
+    ],
+    "black": [
+      3749436
+    ],
+    "pale": [
+      13881295
+    ],
+    "rusty": [
+      7029300
+    ],
+    "snowy": [
+      13687258
+    ],
+    "spotted": [
+      3157815
+    ],
+    "striped": [
+      12560249
+    ],
+    "woods": [
+      4799274
     ]
   },
   "genes": {
-    "projectnublar:intelligence": 1.75,
-    "projectnublar:pack_size": 1.75,
-    "projectnublar:speed": 1.25,
-    "projectnublar:tamability": 2.75
+    "projectnublar:herd_size": 75.0,
+    "projectnublar:intelligence": 75.0,
+    "projectnublar:pack_size": 75.0,
+    "projectnublar:speed": 25.0,
+    "projectnublar:tamability": 100.0
   }
 }

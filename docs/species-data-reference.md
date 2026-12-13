@@ -40,7 +40,7 @@ How to read the table:
 | `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max` | planned: F2.1 |
 | `height_range_max` | `growth` | number | Optional. 0.01 to 15 | planned: F2.1 |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height | planned: F2.1 |
-| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional | planned: F2.1 |
+| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll`; planned: F2.1 |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
 | `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.0 |
@@ -60,6 +60,7 @@ How to read the table:
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
 | `egg_model` | `look` | id | Optional. The species' egg model | planned: F1.9 |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
+| `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
@@ -86,6 +87,23 @@ How to read the table:
 
 The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
 
+## Colour palettes
+
+The `look.palettes` list gives the natural colours of the colour layers. At hatch, the game uses the entries for the rolled sex and the entries for both sexes. For an uncoloured layer with palettes, it picks a palette by weight, then rolls hue, saturation and lightness inside its ranges. It resolves offsets after the palette rolls. A layer with no player colour or applicable roll keeps its texture colour. Albino and melanistic hatches skip the palette roll.
+
+Each entry names a `layer` (the layer's texture name, `base` for the base pass). Omit `variant` for the animal's own set. Set `sex` to `male` or `female`, or omit it for both sexes. Give each entry either a non-empty `palettes` list or an `offset`.
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `palettes` | list of objects | Each palette has `hue`, `saturation`, `lightness` and an optional `weight`. The weights of the layer add up to more than 0 |
+| `hue` | range of whole numbers | Required in each palette. `[20, 40]`, or one number for a range of one value. Degrees, 0 to 359. The start is at most the end; a red that crosses 0 is two palettes |
+| `saturation`, `lightness` | range of whole numbers | Required in each palette. HSL percent, 0 to 100 |
+| `weight` | whole number | Optional, default 10. 0 or more. A palette of weight 0 is never picked |
+| `offset` | object: `from` (a layer name), `hue`, `saturation`, `lightness` (whole numbers) | Shifts the source colour. Hue offset −180 to 180, saturation and lightness offsets −100 to 100. The source must have palettes in the same variant. A sex-specific entry can use a source for its sex or both sexes. A shared entry needs a shared source |
+| `median` | object: `saturation`, `lightness` (numbers from 0 to 100) | Optional. The texture layer's median saturation and lightness. The renderer uses these values to apply the colour while keeping the texture detail |
+
+The shipped natural palettes use the measured colour spread of each texture layer, from the 10th to the 90th percentile. The Natural button uses the species palettes. The Random button uses any hue with saturation 20 to 35 and lightness 26 to 38.
+
 ## Fossil set files
 
 Place a set at `data/<namespace>/fossil_sets/<path>.json` and refer to it with `<namespace>:<path>` in the species file's `fossil.fossil_set`. A data pack can replace a set by providing the same id. The server loads the sets and rebuilds `FossilTable` on data pack reload.
@@ -108,4 +126,5 @@ These keys are in the backlog, but no format is settled. The codec does not know
 | `flee_list` | Not in the codec; added by F2.6 |
 | `reach_band` | Not in the codec; added by F2.4 |
 | `idle_weights` | Not in the codec; added by F2.0 |
-| `risk_behaviours` | Not in the codec; added by F1.5, in the TOML config, because it is the same for every species |
+
+`risk_behaviours` is also outside the species codec. The settings apply to all species and live under `editing.risk_behaviour` in the [server config](config-reference.md).

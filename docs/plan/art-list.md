@@ -115,7 +115,7 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 6 | 2 | 0 |
-| Sequencer | 8 | 9 | 1 | 0 | 20 | 1 | 0 |
+| Sequencer | 8 | 22 | 0 | 0 | 9 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **54** | **169** | **71** | **466** | **33** | **1** |
+| **Total (without guns)** | **252** | **68** | **168** | **71** | **455** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1045 (guns not included).
-- **Work left:** 761 rows (465 to make, 71 to export or convert, 169 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1047 (guns not included).
+- **Work left:** 762 rows (455 to make, 71 to export or convert, 168 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1749,22 +1749,22 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (19)**
+**To make (7)**
 
 - Skins (1): Tank texture swap per tank tier.
 - Sounds (2): Done; Door open and close.
-- GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, Phenotype list, preview zoom and Inspect, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
+- GUI (4): Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
 - Sounds (1): Start.
 
-**To fix (11)**
+**To fix (23)**
 
 - Skins (4): Lit monitor while powered (check in game); Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
-- GUI (4): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
+- GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch, Phenotype list, preview zoom and Inspect, layer controls (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
 
 ### Models
 
@@ -1823,18 +1823,18 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | Missing | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
-| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red for selected, a colour strip for each group | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: gender and reset buttons | Gender cycles male, female, random | Missing | F1.5 | None. Agent makes it in the tab shape (D310). |
-| Edit tab: colour wheel with brightness strip | Colour genes | Missing | F1.5 | None. Agent makes it with a script (D310). Made 2026-12-10 (commit 3ad66f4e), not yet drawn by code: the blip and the brightness marker, each with a `_highlighted` file (`sprites/sequencer/edit/colour_wheel_blip*.png`, `brightness_marker*.png`; an Opus judge passed them on style guide 11). The disc and its shade come from the F1.5 sprite script (D811). |
-| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
-| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | Missing | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
-| Edit tab: layer controls | Per-layer mode with saturation, opacity and tint strength | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
-| Edit tab: number slider box | Number genes such as Immunity | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: risk panel | Incubation failure chance and stat drops | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
-| Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | Missing | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
-| Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | Missing | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
+| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | To check in game | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
+| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red with a white outline for selected, a white outline under the mouse, a colour strip for each group | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: gender and reset buttons | Gender cycles male, female, random | To check in game | F1.5 | None. Agent makes it in the tab shape (D310). |
+| Edit tab: colour wheel with brightness strip | Colour genes | To check in game | F1.5 | None. Agent makes it with a script (D310). |
+| Edit tab: Phenotype list | The Phenotype gene's list (D811): row grip, pattern tick box (on and off), the lifted shadow of a dragged row, the variant colour dot. The lock note uses the existing alert chip | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 1 to 3 |
+| Edit tab: preview zoom and Inspect | The zoom chip ("Zoom 3x", on the existing chip frame), the Inspect corner button and the Inspect frame over the Edit page (D811) | To check in game | F1.5 | None. Agent makes it (D310). Look: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`, pictures 4 and 5 |
+| Edit tab: layer controls | Pop-out colour window over the gene grid side with a close mark: large wheel, layer list (every editable layer), saturation, opacity, tint strength, "Save preset" and the preset list (D583, D584; picture C5 option B) | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: number slider box | Number genes such as Immunity | To check in game | F1.5 | None. Agent makes it (D310). |
+| Edit tab: risk panel | Incubation failure chance and stat drops | To check in game | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | To check in game | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
+| Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | To check in game | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
 | Empty-slot icons | A faint icon in each empty slot: drive, sample, leftover, water, sugar, bone matter, plant matter, bird-embryo syringe, dinosaur-embryo syringe | Missing | F1.4, F1.6 | None. Vanilla draws its empty armour slots the same way (style reference). Agent makes each icon from its item texture. The dinosaur-embryo syringe icon waits for that item sprite (D310). F1.4's drive, sample and leftover icons are in the mod (F1.4 Task 14, 2026-12-04), to check in game; the other six stay Missing for F1.5 and F1.6. The dark slot well of the Sequencer's pop-ups (slot_well) is in the mod (F1.4 Task 16, 2026-12-06), to check in game. |
 | Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). The Processor set (glow_slot_warn, glow_slot_ok, glow_arrow in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (glow_slot, glow_button, glow_panel) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. F1.4b makes the slot glows 35 % weaker and smaller (D540). |
 | Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | To check in game | F1.3, F1.4, F1.6 | Agent makes it (D310). The red look for "No power" and "Output full" (D533), the same frame and alert icon in #DC2828, is in the mod (F1.4b Task 9, 2026-12-10): chip_fault and icon_fault in MOD/textures/gui/sprites/processor/ and chip_alert_fault in MOD/textures/gui/sprites/sequencer/. The Processor set (chip_warn, chip_run, chip_ok, icon_warn, icon_ok, icon_run_ring, message, message_bar_ok, message_bar_water in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |

@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.gene.DonorEffects;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.HolderLookup;
@@ -132,7 +134,10 @@ public class ModTagProvider {
         }
     }
 
-    /** The entity type tags: the vanilla animals that give an embryo. */
+    /**
+     * The entity type tags: the vanilla animals that give an embryo, the base species that take no
+     * jump from a donor, and the donors whose genes are rolled at hatch.
+     */
     public static class EntityTypeTag extends TagsProvider<EntityType<?>>{
 
         public EntityTypeTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
@@ -142,6 +147,9 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.EMBRYO_ENTITY, EntityTypes.CHICKEN, EntityTypes.TURTLE);
+            populateTag(DonorEffects.NO_DONOR_JUMP, EntityInit.TYRANNOSAURUS_REX.get(),
+                    EntityInit.TRICERATOPS.get(), EntityInit.BRACHIOSAURUS.get());
+            populateTag(DonorEffects.RANDOM_GENE_DONOR, EntityTypes.VILLAGER);
 
         }
 

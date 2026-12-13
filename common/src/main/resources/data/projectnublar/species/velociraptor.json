@@ -93,5 +93,26 @@
     "intelligence": 10.0,
     "fertility_chance": 100.0,
     "immunity": 10.0
+  },
+  "look": {
+    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).",
+    "palettes": [
+      {"layer": "base", "sex": "male", "median": {"saturation": 47.6, "lightness": 53.9}, "palettes": [
+        {"hue": [27, 29], "saturation": [45, 51], "lightness": [47, 59], "weight": 40},
+        {"hue": [29, 31], "saturation": [45, 51], "lightness": [47, 59], "weight": 40},
+        {"hue": [22, 35], "saturation": [41, 57], "lightness": [34, 46], "weight": 8},
+        {"hue": [22, 35], "saturation": [41, 57], "lightness": [60, 69], "weight": 8},
+        {"hue": [13, 42], "saturation": [33, 69], "lightness": [9, 33], "weight": 3},
+        {"hue": [13, 42], "saturation": [33, 69], "lightness": [70, 87], "weight": 1}
+      ]},
+      {"layer": "base", "sex": "female", "median": {"saturation": 29.9, "lightness": 37.8}, "palettes": [
+        {"hue": [29, 31], "saturation": [28, 33], "lightness": [35, 44], "weight": 40},
+        {"hue": [31, 33], "saturation": [28, 33], "lightness": [35, 44], "weight": 40},
+        {"hue": [26, 36], "saturation": [25, 40], "lightness": [28, 34], "weight": 8},
+        {"hue": [26, 36], "saturation": [25, 40], "lightness": [45, 58], "weight": 8},
+        {"hue": [19, 43], "saturation": [20, 53], "lightness": [16, 27], "weight": 3},
+        {"hue": [19, 43], "saturation": [20, 53], "lightness": [59, 82], "weight": 1}
+      ]}
+    ]
   }
 }

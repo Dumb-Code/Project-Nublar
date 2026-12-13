@@ -7,9 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -25,7 +29,13 @@ import org.junit.jupiter.api.Test;
 class DriveDataTest {
     private static final String COW = "minecraft:cow";
     private static final double TOLERANCE = 1e-9;
-    private static final Genes.Gene COLOUR_GENE = new Genes.Gene("color", 0);
+    private static final Genes.Gene COLOUR_GENE =
+            new Genes.Gene("color", GeneGroup.LOOK, GeneKind.COLOUR);
+
+    /** A look variant of a species (D811), as a species file's {@code look.variants} names it. */
+    private static final String SORNA = "sorna";
+
+    private static final UUID DRIVE = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
 
     @BeforeAll
     static void bootstrap() {
@@ -189,7 +199,9 @@ class DriveDataTest {
     void aGeneWithNoDonorIsZeroNotNaN() {
         DriveData drive = DriveData.EMPTY.withSample(sample(EntityTypes.COW, null, 1.0));
 
-        double completion = drive.geneCompletion(new Genes.Gene("gender"), List.of());
+        double completion =
+                drive.geneCompletion(
+                        new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER), List.of());
 
         assertFalse(Double.isNaN(completion));
         assertEquals(0.0, completion, TOLERANCE);
@@ -205,7 +217,7 @@ class DriveDataTest {
 
         double completion =
                 drive.geneCompletion(
-                        new Genes.Gene("strength"),
+                        new Genes.Gene("strength", GeneGroup.CORE, GeneKind.NUMBER),
                         List.of(EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP));
 
         assertEquals(0.5, completion, TOLERANCE);
@@ -221,7 +233,7 @@ class DriveDataTest {
 
         double completion =
                 drive.geneCompletion(
-                        new Genes.Gene("intelligence"),
+                        new Genes.Gene("intelligence", GeneGroup.BEHAVIOUR, GeneKind.NUMBER),
                         List.of(EntityTypes.PARROT, EntityTypes.WOLF));
 
         assertEquals(0.5, completion, TOLERANCE);
@@ -270,5 +282,69 @@ class DriveDataTest {
         assertEquals(0.0, first.geneCompletion(COLOUR_GENE, List.of()), TOLERANCE);
         assertTrue(DriveData.EMPTY.ids().isEmpty());
         assertEquals(5_000, changed.percentHundredths(COW));
+    }
+
+    /** D577: the clone count of a species is its hatches and failed eggs, of no other species. */
+    @Test
+    void theCloneCountCountsOneSpeciesOnly() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.COW)
+                        .withHatch(EntityTypes.COW)
+                        .withFailedEgg(EntityTypes.COW)
+                        .withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG)
+                        .withFailedEgg(EntityTypes.PIG)
+                        .withFailedEgg(EntityTypes.PIG);
+
+        assertEquals(3, drive.cloneCount(EntityTypes.COW));
+        assertEquals(5, drive.cloneCount(EntityTypes.PIG));
+        assertEquals(0, drive.cloneCount(EntityTypes.SHEEP));
+    }
+
+    /**
+     * D811: the drive counts the hatches of each look variant of a species beside its hatch count.
+     * A hatch with no variant is one of the animal's own set; a failed egg counts in no variant.
+     */
+    @Test
+    void aHatchCountsUnderItsLookVariant() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withHatch(EntityTypes.COW, SORNA)
+                        .withHatch(EntityTypes.COW, SORNA)
+                        .withHatch(EntityTypes.COW)
+                        .withFailedEgg(EntityTypes.COW)
+                        .withHatch(EntityTypes.PIG, SORNA);
+
+        assertEquals(2, drive.hatched(EntityTypes.COW, SORNA));
+        assertEquals(1, drive.hatched(EntityTypes.COW, VariantLayer.OWN_SET));
+        assertEquals(0, drive.hatched(EntityTypes.COW, "isla_nublar"));
+        assertEquals(3, drive.hatched(EntityTypes.COW));
+        assertEquals(4, drive.cloneCount(EntityTypes.COW));
+        assertEquals(1, drive.hatched(EntityTypes.PIG, SORNA));
+        assertEquals(0, drive.hatched(EntityTypes.SHEEP, VariantLayer.OWN_SET));
+    }
+
+    /** A drive with no id is the empty drive; an id stays through every later change. */
+    @Test
+    void theIdStaysThroughEveryChange() {
+        DriveData named = DriveData.EMPTY.withId(DRIVE);
+
+        DriveData changed =
+                named.withSample(sample(EntityTypes.COW, 0.25, BiomeGroup.PLAINS))
+                        .withHatch(EntityTypes.COW, SORNA)
+                        .withFailedEgg(EntityTypes.COW)
+                        .withFishColour(DyeColor.RED);
+
+        assertEquals(Optional.empty(), DriveData.EMPTY.id());
+        assertEquals(Optional.of(DRIVE), named.id());
+        assertFalse(named.equals(DriveData.EMPTY), "a named drive is not the empty drive");
+        assertEquals(Optional.of(DRIVE), changed.id());
+        assertEquals(2_500, changed.percentHundredths(COW));
+        assertEquals(
+                DriveData.EMPTY.withHatch(EntityTypes.COW).withId(DRIVE),
+                DriveData.EMPTY.withId(DRIVE).withHatch(EntityTypes.COW),
+                "the id and the counts do not depend on their order");
     }
 }

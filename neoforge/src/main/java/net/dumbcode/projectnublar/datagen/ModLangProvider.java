@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
@@ -342,7 +343,7 @@ public class ModLangProvider extends LanguageProvider {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
     }
 
-    /** The names of the genes, which the Isolated view of the Sequencer shows. */
+    /** The names of the genes and of their groups, which the Sequencer's gene views show. */
     private void addGenes() {
         String gene = "gene." + Constants.MODID + ".";
         add(gene + "aggression", "Aggression");
@@ -366,6 +367,17 @@ public class ModLangProvider extends LanguageProvider {
         add(gene + "underwater_capacity", "Underwater capacity");
         add(gene + "color", "Color");
         add(gene + "gender", "Gender");
+        add(gene + "thirst", "Thirst");
+        add(gene + "energy", "Energy");
+        add(gene + "egg_clutch", "Egg clutch");
+        add(gene + "gestation_time", "Gestation time");
+        add(gene + "stress_tolerance", "Stress tolerance");
+        add(gene + "agility", "Agility");
+        add(GeneGroup.CORE.translationKey(), "Core stats");
+        add(GeneGroup.NEEDS.translationKey(), "Needs");
+        add(GeneGroup.BEHAVIOUR.translationKey(), "Behavior");
+        add(GeneGroup.BREEDING_SURVIVAL.translationKey(), "Breeding and survival");
+        add(GeneGroup.LOOK.translationKey(), "Look");
     }
 
     /**
@@ -456,5 +468,140 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");
+        add("gui." + Constants.MODID + ".sequencer.edit.view.basic", "Basic");
+        add("gui." + Constants.MODID + ".sequencer.edit.view.advanced", "Advanced");
+        add("gui." + Constants.MODID + ".sequencer.edit.base", "Base");
+        add("gui." + Constants.MODID + ".sequencer.edit.add_donor", "Add donor (%s)");
+        add("gui." + Constants.MODID + ".sequencer.edit.pick_one", "Pick one \u2192");
+        add("gui." + Constants.MODID + ".sequencer.edit.pick_base", "Pick a base");
+        add("gui." + Constants.MODID + ".sequencer.edit.locked", "Locked");
+        add("gui." + Constants.MODID + ".sequencer.edit.opens_at", "%s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.mix", "DNA mix");
+        add("gui." + Constants.MODID + ".sequencer.edit.share.base", "Base share");
+        add("gui." + Constants.MODID + ".sequencer.edit.share.donor", "Donor %s share");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.donor", "Pick a donor");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.swap", "Swap %s");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.in_mix", "In mix");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.needs_dna", "Needs %s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.list", "Animals");
+        add("gui." + Constants.MODID + ".sequencer.edit.event.added", "%s added as a donor");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.chip", "%s · %s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_chip", "%s · Inspect");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.zoom", "Zoom %sx");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.hint", "Wheel: zoom · Drag: turn");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_hint",
+                "Wheel: zoom · Drag: turn · Double-click: reset");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect", "Inspect");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.back", "Back");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.back.narration",
+                "Close the Inspect view");
+        add("gui." + Constants.MODID + ".sequencer.edit.effect.title", "Effects");
+        add("gui." + Constants.MODID + ".sequencer.edit.effect.random", "Random");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.hatch", "Hatch risk");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.odd", "Odd behavior");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.trade_off",
+                "Stat trade-offs: %s%% of each gain");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.narration",
+                "Hatch risk %s%%, odd behavior %s%%");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.summary", "Risk %s%% · %s");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.male", "Male");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.female", "Female");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.random", "Random");
+        String advanced = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
+        add(advanced + "legend", "Purple: editable");
+        add(advanced + "locked", "%s · locked");
+        add(advanced + "needs", "%s · needs %s%% DNA");
+        add(advanced + "no_jump", "%s · no jump for this species");
+        add(advanced + "phenotype", "Phenotype");
+        add(advanced + "horn_set", "Horn set");
+        add(advanced + "horn_colour", "Horn color");
+        add(advanced + "special_gene", "Special gene");
+        add(advanced + "edits", "Edits");
+        add(advanced + "from", "From");
+        add(advanced + "adjust", "Gene edit");
+        add(advanced + "full", "No free edit slot");
+        add(advanced + "used", "%s of %s edits used");
+        add(advanced + "reset", "Reset");
+        add(advanced + "reset_gene", "Reset Gene");
+        add(advanced + "cycle", "‹ %s ›");
+        add(advanced + "sure", "Sure at %s%% DNA");
+        add(advanced + "chance", "%s%% chance of a random result");
+        add(advanced + "back", "‹ Phenotype");
+        add(advanced + "variant", "Variant");
+        add(advanced + "layers", "Layers");
+        add(advanced + "details", "Detail color");
+        add(advanced + "choices", "Choices");
+        add(advanced + "choose_gender", "Pick a gender");
+        add(advanced + "hatch", "Hatch a %s");
+        add(advanced + "place", "%s, place %s of %s");
+        add(advanced + "row", "%s %s");
+        add(advanced + "own", "Default");
+        add(advanced + "id.base", "Base");
+        add(advanced + "id.belly", "Belly");
+        String colour = "gui." + Constants.MODID + ".sequencer.edit.colour.";
+        add(colour + "title", "Color");
+        add(colour + "layers", "Layers");
+        add(colour + "presets", "Presets");
+        add(colour + "saturation", "Saturation");
+        add(colour + "opacity", "Opacity");
+        add(colour + "tint", "Tint strength");
+        add(colour + "hidden_none", "Hidden: none");
+        add(colour + "natural", "Natural");
+        add(colour + "random", "Random");
+        add(colour + "reset", "Reset");
+        add(colour + "apply", "Apply");
+        add(colour + "unapplied", "Unapplied changes");
+        add(colour + "save", "Save preset");
+        add(colour + "saved", "Preset saved");
+        add(colour + "preset", "Preset %s");
+        add(colour + "tagged", "%s · %s");
+        add(colour + "wheel", "Color wheel");
+        add(colour + "hue", "Hue");
+        add(colour + "wheel_usage", "Click or drag on the wheel to pick a color");
+        add(colour + "brightness", "Brightness");
+        add(colour + "swap", "\u21C4");
+        add(colour + "swap.narration", "Swap the layers of the donor swatches");
+        add(colour + "locked", "The color gene is locked");
+        add(colour + "waiting", "Waiting for the server");
+        // A reason for each refusal of the edit check but a full edit list (F1.5 Task 20).
+        add(colour + "refused.not_a_number", "A value is not a number");
+        add(colour + "refused.share_not_whole", "A share is not a whole percent");
+        add(colour + "refused.base_not_dinosaur", "The base animal is not a dinosaur");
+        add(colour + "refused.rolled_value", "The edit holds a value that only the hatch rolls");
+        add(colour + "refused.incubating", "The edit holds incubation progress");
+        add(colour + "refused.no_drive", "There is no drive in the slot");
+        add(colour + "refused.base_below_clone_threshold",
+                "The drive has too little DNA of the base animal");
+        add(colour + "refused.shares_not_one_hundred", "The shares do not add up to 100%");
+        add(colour + "refused.too_many_donors",
+                "There are more donors than the drive's donor slots");
+        add(colour + "refused.donor_above_max_share", "A donor has more than the largest share");
+        add(colour + "refused.donor_not_on_drive", "A donor is not on the drive");
+        add(colour + "refused.donor_without_gene_data", "A donor has no gene data");
+        add(colour + "refused.donor_listed_twice", "A donor is in the mix two times");
+        add(colour + "refused.gene_not_editable", "A value is for a gene that you cannot edit");
+        add(colour + "refused.edit_below_threshold", "The drive has too little DNA for an edit");
+        add(colour + "refused.no_jump_for_species", "This animal cannot jump");
+        add(colour + "refused.gene_not_isolated", "The drive has not isolated an edited gene");
+        add(colour + "refused.edit_out_of_range", "An edit is out of the drive's range");
+        add(colour + "refused.attack_defense_below_threshold",
+                "The drive has too little DNA for an attack or defense edit");
+        add(colour + "refused.too_many_special_genes",
+                "There are more special genes than open special slots");
+        add(colour + "refused.special_gene_twice", "A special gene is in the edit two times");
+        add(colour + "refused.look_closed", "A look choice is not open yet");
+        add(colour + "refused.phenotype_unknown_variant", "A variant is not one of this animal's");
+        add(colour + "refused.phenotype_named_variant", "Named variants are not available yet");
+        add(colour + "refused.phenotype_gender_random", "Layer picks need a gender, not Random");
+        add(colour + "refused.phenotype_not_hatched", "Layer picks need a hatch of each variant");
+        add(colour + "refused.phenotype_layer_invalid",
+                "A layer pick is not valid for this animal");
+        add(colour + "refused.gender_sure_below_threshold",
+                "The drive has too little DNA for a sure gender");
+        add(colour + "refused.colour_locked",
+                "Only donor swatch colors while the color gene is locked");
+        add(colour + "refused.colour_layer_unknown",
+                "A color is on a layer that this animal does not have");
+        add(colour + "refused.preset_empty", "A preset needs at least one colored layer");
     }
 }

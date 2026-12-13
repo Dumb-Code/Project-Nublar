@@ -1,0 +1,452 @@
+package net.dumbcode.projectnublar.entity.dinosaur;
+
+import java.util.Objects;
+import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.EditingConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Turns an animal's genome into its stats: the one rebuild of its derived stats (F1.5). The
+ * effective value of a stat is the species base × {@code (1 + gene % ÷ 100)} × the growth factor ×
+ * the clone variation ({@link #effective}).
+ *
+ * <p>{@link #apply} runs on the server on a change only, never per tick: the animal's first server
+ * tick, a new genome ({@code Dinosaur.setDinoData}), a data pack reload and a growth stage change.
+ * It keeps an {@link EffectStamp} of what it read; with an equal stamp it does no work and writes
+ * no attribute, and the animal keeps the same {@link GeneFactors} object. A rebuild always sets a
+ * new one. A client builds only the factors, from the synced genome ({@link #refreshFactors}) and
+ * again when its gene table changes ({@link #followGeneTable}), so its size reads match the
+ * server's.
+ *
+ * <p>The rules that take a gene's factor to the value that its reader uses are here too: the group
+ * capacity, the trust threshold, the fire damage, the Poison time, the oxygen bonus and the jump
+ * (F1.5 Task 7). Each works on a gene factor, {@code (1 + gene % ÷ 100)} times the rolled
+ * variation, which the animal reads from {@link Dinosaur#geneFactors()}.
+ *
+ * <p>This class names no gene type, so the package gains no dependency on {@code api.gene}: the
+ * gene work is in {@link GeneFactors} and {@code GeneValues}. Game-thread only.
+ */
+public final class GenomeEffects {
+    /** The species generation before the first data pack load: no record is loaded. */
+    private static final int NOT_LOADED = 0;
+
+    /** The growth factor of every stat in F1.5 ({@link #growthFactor}). */
+    private static final double NO_GROWTH_CURVE = 1.0;
+
+    private static final double PERCENT = 100.0;
+
+    /** The trust threshold never falls below this share of the species base (D112). */
+    private static final double TRUST_FLOOR_SHARE = 0.25;
+
+    /** Vanilla's gravity, {@code Attributes.GRAVITY}'s default, in blocks per tick per tick. */
+    private static final double GRAVITY = 0.08;
+
+    /** {@code Attributes.JUMP_STRENGTH}'s highest value. */
+    private static final double MAX_JUMP_STRENGTH = 32.0;
+
+    /** Halvings of {@link #jumpStrength}'s search: far below a float's step at 32. */
+    private static final int JUMP_SEARCH_STEPS = 64;
+
+    private GenomeEffects() {
+        throw new AssertionError("No GenomeEffects instances");
+    }
+
+    /**
+     * Returns a stat's effective value: {@code speciesBase × (1 + genePercent ÷ 100) × growthFactor
+     * × variation}, never below 0 ({@link GeneFactors#factorOf}).
+     *
+     * @param speciesBase the species' value of the stat
+     * @param genePercent the gene's percent delta
+     * @param growthFactor the growth factor of the stat, 1 for an adult
+     * @param variation the stat's rolled variation, 1 for none
+     * @return the effective value
+     */
+    public static double effective(
+            double speciesBase, double genePercent, double growthFactor, double variation) {
+        return speciesBase * GeneFactors.factorOf(genePercent, variation) * growthFactor;
+    }
+
+    /**
+     * Server: rebuilds the animal's derived stats from its genome when its stamp changed. It sets
+     * the gene factors and every attribute that the species record and the genome give ({@link
+     * DinoNeedsUtils#applySpeciesAttributes}), and the size ({@code Dinosaur.updateScale}); health
+     * is cut to a lower maximum. Health regeneration has no reader yet: its value is ready in the
+     * gene factors.
+     *
+     * <p>Returns at once, and leaves the stamp unset so the next call tries again, while the
+     * species records are not loaded. With no gene data (an empty gene table) it still sets the
+     * species stats and the size, as before F1.5, with every gene factor 1: only the gene part
+     * waits, for the data pack reload that brings gene data and a new stamp. With an equal stamp it
+     * writes nothing.
+     *
+     * @param animal the animal
+     * @throws NullPointerException if {@code animal} is null
+     * @throws IllegalStateException if the animal is on a client
+     */
+    public static void apply(Dinosaur animal) {
+        Objects.requireNonNull(animal, "animal");
+        if (animal.level().isClientSide()) {
+            throw new IllegalStateException("GenomeEffects.apply runs on the server only");
+        }
+        int generation = SpeciesRegistry.generation();
+        if (generation == NOT_LOADED) {
+            return;
+        }
+        EffectStamp stamp = stampOf(animal, generation);
+        if (stamp.equals(animal.effectStamp())) {
+            return;
+        }
+        GeneFactors factors = factorsOf(stamp);
+        animal.setGenomeEffects(stamp, factors);
+        DinoNeedsUtils.applySpeciesAttributes(
+                animal, animal.getSpeciesData(), factors, growthFactor());
+        animal.updateScale();
+    }
+
+    /**
+     * Client: rebuilds the animal's gene factors from its synced genome, so that its size and other
+     * reads match the server's: with no gene data every factor is 1, as on the server ({@link
+     * #factorsOf}). Writes no attribute: the server's attributes reach the client by vanilla's
+     * sync. Does nothing with an equal stamp.
+     *
+     * @param animal the animal
+     */
+    static void refreshFactors(Dinosaur animal) {
+        EffectStamp stamp = stampOf(animal, SpeciesRegistry.generation());
+        if (stamp.equals(animal.effectStamp())) {
+            return;
+        }
+        animal.setGenomeEffects(stamp, factorsOf(stamp));
+    }
+
+    /**
+     * Client, each tick: rebuilds the animal's gene factors when the gene table that the client
+     * reads is not the one of its last rebuild ({@link #followsAnotherTable}): a new gene-data sync
+     * from a dedicated server after a {@code /reload}, or a reload in single player, also one that
+     * removes all gene data. No genome change follows such a sync, so {@link #refreshFactors} would
+     * not run otherwise. A field read and a compare per tick, and no allocation while the table
+     * stays the same. The Edit tab's preview calls it in each frame for its animal, which no tick
+     * reaches.
+     *
+     * @param animal the animal
+     */
+    public static void followGeneTable(Dinosaur animal) {
+        if (followsAnotherTable(animal.effectStamp())) {
+            refreshFactors(animal);
+        }
+    }
+
+    /**
+     * Whether an animal with this stamp must rebuild its factors for the gene table that this side
+     * reads now: with no stamp yet, once the table has gene data; with a stamp, when the table is
+     * another one, empty or not. Allocates nothing.
+     */
+    static boolean followsAnotherTable(@Nullable EffectStamp stamp) {
+        return stamp == null ? EffectStamp.currentGenesLoaded() : !stamp.hasCurrentGenes();
+    }
+
+    private static EffectStamp stampOf(Dinosaur animal, int generation) {
+        return EffectStamp.of(
+                generation,
+                animal.getDinoData(),
+                animal.getGrowthStage(),
+                animal.getEntityData().get(Dinosaur.SCALE_MODE));
+    }
+
+    /**
+     * The factors of the stamp's genome against the stamp's gene table, and {@link
+     * GeneFactors#NEUTRAL} when that table has no gene data. A broken genome gets {@link
+     * GeneFactors#NEUTRAL} too, so a bad save cannot stop the tick. Both sides use this rule.
+     */
+    static GeneFactors factorsOf(EffectStamp stamp) {
+        if (!stamp.genesLoaded()) {
+            return GeneFactors.NEUTRAL;
+        }
+        return GeneFactors.of(stamp.genome(), stamp.genes(), gates(), risk());
+    }
+
+    /**
+     * The growth factor of each stat: 1 in F1.5. F2.1 owns the growth curve, from a hatchling's
+     * value to 1, and sets it here.
+     */
+    private static double growthFactor() {
+        return NO_GROWTH_CURVE;
+    }
+
+    /** The server file's edit gates, or their defaults while no server file is loaded. */
+    private static EditGates gates() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().gates()
+                : EditGates.DEFAULTS;
+    }
+
+    /** The server file's risk numbers, or their defaults while no server file is loaded. */
+    private static RiskCoefficients risk() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().risk()
+                : RiskCoefficients.DEFAULTS;
+    }
+
+    /**
+     * Returns the percent delta of a gene factor: {@code (factor − 1) × 100}. A factor holds the
+     * rolled variation too, so this is the gene's percent with the variation in it.
+     *
+     * @param factor the gene factor
+     * @return the percent delta
+     */
+    public static double percentOf(double factor) {
+        return (factor - 1) * PERCENT;
+    }
+
+    /**
+     * Returns the most animals of a group that an animal starts: the species {@code group_size_max}
+     * × the herd or pack size factor, rounded, and at least 1 (spec F2.0, "Herd size, pack size").
+     *
+     * @param groupSizeMax the species' {@code group_size_max}
+     * @param factor the herd size or pack size factor
+     * @return the capacity, 1 or more
+     */
+    public static int groupCapacity(int groupSizeMax, double factor) {
+        return (int) Math.max(1, Math.round(groupSizeMax * factor));
+    }
+
+    /**
+     * Returns the trust that a player needs to tame an animal: the species threshold ÷ the
+     * tamability factor, never below a quarter of the species threshold (D112). A tamability loss
+     * raises it; a factor of 0 makes it endless, and the attribute stops it at its highest value.
+     *
+     * @param speciesThreshold the species' trust threshold
+     * @param tamabilityFactor the tamability factor, 0 or more
+     * @return the trust threshold
+     */
+    public static double trustThreshold(double speciesThreshold, double tamabilityFactor) {
+        if (tamabilityFactor <= 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return Math.max(speciesThreshold * TRUST_FLOOR_SHARE, speciesThreshold / tamabilityFactor);
+    }
+
+    /**
+     * Returns the fire or lava damage that an animal takes: the damage × {@code (1 − heat % ÷
+     * 100)}, never below 0. A heat loss makes fire hurt more.
+     *
+     * @param damage the damage of the hit
+     * @param heatFactor the heat resistance factor
+     * @return the damage taken, 0 or more
+     */
+    public static float fireDamage(float damage, double heatFactor) {
+        return (float) (damage * Math.max(0, 1 - percentOf(heatFactor) / PERCENT));
+    }
+
+    /**
+     * Returns the share of a Poison effect's time that an animal keeps: {@code 1 − immunity % ÷
+     * immuneAtPercent}, never below 0 (D581). At 0 the animal is immune; a loss of immunity makes
+     * Poison last longer.
+     *
+     * @param immunityFactor the immunity factor
+     * @param immuneAtPercent the immunity percent at which Poison has no time left, 1 or more
+     *     ({@code editing.immunity_immune_at})
+     * @return the time share, 0 or more
+     */
+    public static double poisonTimeScale(double immunityFactor, int immuneAtPercent) {
+        return Math.max(0, 1 - percentOf(immunityFactor) / immuneAtPercent);
+    }
+
+    /**
+     * Returns an animal's Poison time share ({@link #poisonTimeScale(double, int)}) from its
+     * immunity factor and the server file. With no server file loaded, Poison keeps its time.
+     *
+     * @param animal the animal
+     * @return the time share, 0 or more
+     */
+    public static double poisonTimeScaleOf(Dinosaur animal) {
+        if (!NublarConfig.SERVER_SPEC.isLoaded()) {
+            return 1;
+        }
+        double factor = animal.geneFactors().factor(GeneInit.IMMUNITY.get());
+        return poisonTimeScale(factor, NublarConfig.editing().immunityImmuneAt());
+    }
+
+    /**
+     * Returns the value of vanilla's {@code OXYGEN_BONUS} attribute for an underwater capacity
+     * factor: {@code factor − 1}. Each tick under water an animal then loses air with a chance of
+     * {@code 1 ÷ (1 + bonus)}, so on average its air lasts {@code factor} times as long. The
+     * attribute has no value below 0, so a loss gives no bonus and changes nothing.
+     *
+     * @param underwaterFactor the underwater capacity factor
+     * @return the oxygen bonus, 0 or more
+     */
+    public static double oxygenBonus(double underwaterFactor) {
+        return Math.max(0, underwaterFactor - 1);
+    }
+
+    /**
+     * Returns the jump strength (vanilla's {@code JUMP_STRENGTH} attribute) of a jump factor and
+     * the server file's jump numbers: the strength of {@link JumpRule#height}. With no server file
+     * loaded, vanilla's jump strength.
+     *
+     * @param jumpFactor the jump factor; 1 for an animal whose jump no gene changes
+     * @return the jump strength
+     */
+    public static double jumpStrengthOf(double jumpFactor) {
+        if (!NublarConfig.SERVER_SPEC.isLoaded()) {
+            return Attributes.JUMP_STRENGTH.value().getDefaultValue();
+        }
+        return jumpStrength(JumpRule.of(NublarConfig.editing()).height(jumpFactor));
+    }
+
+    /**
+     * Returns the safe fall distance (vanilla's {@code SAFE_FALL_DISTANCE} attribute) of a jump
+     * factor and the server file's jump numbers ({@link #safeFallDistance}). With no server file
+     * loaded, vanilla's safe fall distance.
+     *
+     * @param jumpFactor the jump factor; 1 for an animal whose jump no gene changes
+     * @return the safe fall distance in blocks
+     */
+    public static double safeFallDistanceOf(double jumpFactor) {
+        if (!NublarConfig.SERVER_SPEC.isLoaded()) {
+            return Attributes.SAFE_FALL_DISTANCE.value().getDefaultValue();
+        }
+        return safeFallDistance(JumpRule.of(NublarConfig.editing()), jumpFactor);
+    }
+
+    /**
+     * Returns vanilla's safe fall distance plus the height that the jump gains ({@link
+     * JumpRule#heightGain}), so a landing from the peak of a raised jump hurts no more than one
+     * from the peak of a jump of no jump gene. Vanilla's Jump Boost raises the same attribute with
+     * the jump (1 block a level). A jump loss lowers nothing.
+     *
+     * @param rule the jump numbers
+     * @param jumpFactor the jump factor
+     * @return the safe fall distance in blocks
+     */
+    static double safeFallDistance(JumpRule rule, double jumpFactor) {
+        return Attributes.SAFE_FALL_DISTANCE.value().getDefaultValue()
+                + rule.heightGain(jumpFactor);
+    }
+
+    /**
+     * Returns the jump strength whose jump peaks at {@code heightBlocks}: the least strength that
+     * reaches it ({@link #jumpPeak}). Vanilla has no formula for this, so it searches its own
+     * motion: halving the range of the attribute until the step is far below a float's.
+     *
+     * @param heightBlocks the jump height in blocks
+     * @return the jump strength, 0 for a height of 0 or less
+     */
+    public static double jumpStrength(double heightBlocks) {
+        if (heightBlocks <= 0) {
+            return 0;
+        }
+        double low = 0;
+        double high = MAX_JUMP_STRENGTH;
+        for (int step = 0; step < JUMP_SEARCH_STEPS; step++) {
+            double middle = (low + high) / 2;
+            if (jumpPeak(middle) < heightBlocks) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        return high;
+    }
+
+    /**
+     * Returns the height in blocks that a jump of this strength lifts an animal's feet, by
+     * vanilla's motion on land: the jump sets the upward speed to the strength as a float ({@code
+     * LivingEntity.jumpFromGround}); each tick a speed under {@link
+     * LivingEntity#MIN_MOVEMENT_DISTANCE} becomes 0 ({@code aiStep}), the animal moves by the
+     * speed, and then the speed loses gravity and keeps {@link LivingEntity#BASE_VERTICAL_AIR_DRAG}
+     * of the rest ({@code travelInAir}).
+     *
+     * @param strength the jump strength
+     * @return the height of the peak
+     */
+    static double jumpPeak(double strength) {
+        double speed = (float) strength;
+        double height = 0;
+        while (true) {
+            if (Math.abs(speed) < LivingEntity.MIN_MOVEMENT_DISTANCE) {
+                speed = 0;
+            }
+            if (speed <= 0) {
+                return height;
+            }
+            height += speed;
+            speed = (speed - GRAVITY) * LivingEntity.BASE_VERTICAL_AIR_DRAG;
+        }
+    }
+
+    /**
+     * The jump numbers of D575: an animal with no jump gene jumps {@code baseHeight} blocks, a gene
+     * adds {@code perGene} times its fraction to the factor of that height, and no jump goes higher
+     * than {@code maxHeight}. Tuned in playtest ({@code editing.jump}).
+     *
+     * @param baseHeight the jump height with no jump gene, in blocks
+     * @param perGene the height factor per jump gene fraction
+     * @param maxHeight the highest jump, in blocks
+     */
+    public record JumpRule(double baseHeight, double perGene, double maxHeight) {
+
+        /**
+         * Checks the jump numbers. They are plain numbers, so there is nothing to copy.
+         *
+         * @throws IllegalArgumentException if a number is below 0 or not finite
+         */
+        public JumpRule {
+            requireHeight(baseHeight, "baseHeight");
+            requireHeight(perGene, "perGene");
+            requireHeight(maxHeight, "maxHeight");
+        }
+
+        private static void requireHeight(double value, String name) {
+            if (!Double.isFinite(value) || value < 0) {
+                throw new IllegalArgumentException(
+                        name + " must be finite and 0 or more, not " + value);
+            }
+        }
+
+        /**
+         * Returns the server file's jump numbers.
+         *
+         * @param editing the {@code editing} block of the loaded server file
+         * @return the jump numbers
+         */
+        public static JumpRule of(EditingConfig editing) {
+            return new JumpRule(
+                    editing.jumpBaseHeight(), editing.jumpPerGene(), editing.jumpMaxHeight());
+        }
+
+        /**
+         * Returns the jump height of a jump factor: {@code baseHeight × (1 + perGene × jump % ÷
+         * 100)}, from 0 to {@code maxHeight}. A +30 % gene gives 3.125 blocks with the D575
+         * numbers, and the cap is 4.
+         *
+         * @param jumpFactor the jump factor
+         * @return the jump height in blocks
+         */
+        public double height(double jumpFactor) {
+            double height = this.baseHeight * (1 + this.perGene * percentOf(jumpFactor) / PERCENT);
+            return Math.clamp(height, 0, this.maxHeight);
+        }
+
+        /**
+         * Returns how much higher a jump factor jumps than a factor of 1, at least 0: {@code
+         * height(jumpFactor) - height(1)}. A +30 % gene gains 1.875 blocks with the D575 numbers.
+         *
+         * @param jumpFactor the jump factor
+         * @return the height gained in blocks; 0 for a jump that is no higher
+         */
+        public double heightGain(double jumpFactor) {
+            return Math.max(0, height(jumpFactor) - height(1));
+        }
+    }
+}

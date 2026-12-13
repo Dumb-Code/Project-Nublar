@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agenomewithnodrivecountsnowhere",
+  "function": "projectnublar:agenomewithnodrivecountsnowhere",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

@@ -86,6 +86,38 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `processor.byproduct_weight.iron_nugget` | `13` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
 | `processor.byproduct_weight.gold_nugget` | `12` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
 | `processor.byproduct_weight.diamond` | `1` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `editing.clone_threshold` | `50` | int, 0..100 (base DNA % to clone) | 11.6 | F1.5 |
+| `editing.edit_threshold` | `70` | int, 0..100 (base DNA % to edit genes) | 11.6 | F1.5 |
+| `editing.gender_sure_threshold` | `80` | int, 0..100 (base DNA % for a sure gender) | 11.6 | F1.5 |
+| `editing.gender_random_chance` | `0.30` | double, 0.0..1.0 (chance that a gender that is not sure is random) | 11.6 | F1.5 |
+| `editing.donor_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per donor slot) | 11.6 | F1.5 |
+| `editing.donor_max_share` | `50` | int, 1..100 (most share of one donor, %) | 11.6 | F1.5 |
+| `editing.attack_defense_threshold` | `90` | int, 0..100 (base DNA % to edit attack and defense) | 11.6 | F1.5 |
+| `editing.clones_per_edit_slot` | `3` | int, 1..1000 (hatches and recorded failed eggs of one species per extra slot on that drive) | 11.6 | F1.5 |
+| `editing.starting_edit_slots` | `2` | int, 0..100 (starting edit slots per species on each drive) | 11.6 | F1.5 |
+| `editing.special_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per special slot) | 11.6 | F1.5 |
+| `editing.variation_percent` | `8.0` | double, 0.0..50.0 (± % of each clone stat; tuned in playtest) | 11.6 | F1.5 |
+| `editing.morph_chance` | `0.05` | double, 0.0..1.0 (albino or melanistic chance) | 11.6 | F1.5 |
+| `editing.slider_range.at_edit_threshold` | `10` | int, 0..100 (gene slider ± % at the edit threshold) | 11.6 | F1.5 |
+| `editing.slider_range.at_full` | `30` | int, 0..100 (gene slider ± % at 100 % DNA) | 11.6 | F1.5 |
+| `editing.preview_censor_below` | `30` | int, 0..100 (base DNA % below which the preview is black) | 11.6 | F1.5 |
+| `editing.horn_list_threshold` | `75` | int, 0..100 (Triceratops DNA % for the horn lists) | 11.6 | F1.5 |
+| `editing.random_gene_range` | `15.0` | double, 0.0..100.0 (± percentage points per number gene at full donor share; tuned in playtest) | 11.6 | F1.5 |
+| `editing.rabbit_albino_chance` | `0.05` | double, 0.0..1.0 (albino chance of rabbit DNA at a full donor share; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.failure.per_share_squared` | `25.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.failure.per_edit` | `2.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.abnormal.per_share_squared` | `10.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.abnormal.per_edit` | `1.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.base` | `20.0` | double, 0.0..100.0 (% points; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.per_share_squared` | `60.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.per_edit` | `5.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk_behaviour.stress_threshold` | `-20` | int, -100..100 (stress threshold change) | 11.6 | F1.5 |
+| `editing.risk_behaviour.loner_group_max` | `1` | int, 1..64 (largest group of a loner) | 11.6 | F1.5 |
+| `editing.risk_behaviour.aggression_percent` | `30` | int, 0..1000 (aggression added, %) | 11.6 | F1.5 |
+| `editing.jump.base_height` | `1.25` | double, 0.0..8.0 (blocks; tuned in playtest) | 11.6 | F1.5 |
+| `editing.jump.per_gene` | `5.0` | double, 0.0..100.0 (height factor per gene fraction; tuned in playtest) | 11.6 | F1.5 |
+| `editing.jump.max_height` | `4.0` | double, 0.0..16.0 (blocks; tuned in playtest) | 11.6 | F1.5 |
+| `editing.immunity_immune_at` | `100` | int, 1..1000 (immunity % with no Poison time; tuned in playtest) | 11.6 | F1.5 |
 
 Notes:
 
@@ -116,6 +148,9 @@ Notes:
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 - `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` are in the common file and set the power draw of the lab machines on the shared machine framework. A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. The Processor uses this base draw. The Sequencer's sequencing job uses `power.machine_draw.sequencer.sequence`, and an SSD counts as tier 1. Its synthesis job has a fixed draw and uses none of these keys. An upgraded tier draws base draw × speed × factor, rounded to whole FE, where speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing.
 - `power.machine_draw.sequencer.sequence` sets the FE per working tick for sequencing on a hard drive. An SSD draws the hard drive value × (hard drive seconds ÷ SSD seconds) × the tier 1 factor in `power.run_cost_factor`. The default draw is 20 FE per tick on a hard drive and 42 FE per tick on an SSD.
+- The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
+- The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.
+- The risk curves use `s` equal to the total donor percentage divided by 50. The divider is fixed. Each `per_share_squared` term is multiplied by `s²` and each `per_edit` term by the number of used edit slots. Each result is capped at 100%.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.syringe_damage` sets the damage in health points for a regular syringe draw. The default is 1.0. At 0 the draw deals no damage. Embryo draws always leave the animal unharmed.
 - `power.basic_output_fe_per_tick` sets the Basic Generator's rated output and the FE that one burning tick makes. At the default of 200 FE per tick, one coal burns for 1,600 ticks (80 s) and makes 320,000 FE before buffer limits. The fuel keeps its furnace burn time when this key changes.

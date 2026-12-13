@@ -24,7 +24,8 @@
     ]
   },
   "genes": {
-    "projectnublar:size": 0.75,
-    "projectnublar:speed": 1.5
+    "projectnublar:agility": 20.0,
+    "projectnublar:size": -75.0,
+    "projectnublar:speed": 50.0
   }
 }

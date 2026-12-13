@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +9,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -55,7 +55,15 @@ class SpeciesDataCodecTest {
                         Optional.of(0.05)),
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0)),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus_rex_egg")),
-                        List.of(new SpeciesData.Variant("plain", "desert", "rex_plain"))),
+                        List.of(new SpeciesData.Variant("plain", "desert", "rex_plain")),
+                        List.of(new Palette.Layer(VariantLayer.ownSet("body"), Optional.empty(),
+                                        List.of(new Palette(new InclusiveRange<>(20, 40),
+                                                new InclusiveRange<>(20, 30),
+                                                new InclusiveRange<>(26, 34), 7)),
+                                        Optional.empty(),
+                                        Optional.of(new Palette.Median(28.7F, 33.5F))),
+                                new Palette.Layer(VariantLayer.ownSet("outline"), List.of(),
+                                        Optional.of(new Palette.Offset("body", -10, 0, -8))))),
                 new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
                         10, 100, 10));
     }
@@ -131,11 +139,11 @@ class SpeciesDataCodecTest {
     }
 
     /**
-     * {@link SpeciesData#NESTED_CODECS} lists exactly the records nested in the blocks, so a new
-     * nested record cannot skip the unknown-key check. A list counts through its first entry. The
-     * free-form maps are data, not records. No nested record holds a record of its own: the
-     * unknown-key walk names a list entry by index, so a record below a list entry would need
-     * that walk changed. Compared as sets: the map has no order.
+     * {@link SpeciesData#NESTED_CODECS} lists exactly the records nested in the blocks, at every
+     * depth, so a new nested record cannot skip the unknown-key check. A list counts through each
+     * of its entries, and a record inside a nested record by its path without list indices, as the
+     * unknown-key walk looks it up. The free-form maps are data, not records. Compared as sets: the
+     * map has no order.
      */
     @Test
     void theNestedListNamesEveryNestedRecord() {
@@ -143,31 +151,40 @@ class SpeciesDataCodecTest {
         JsonObject json = toJson(full());
         Set<String> nested = new HashSet<>();
         for (String block : SpeciesData.BLOCK_CODECS.keySet()) {
-            for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject(block).entrySet()) {
-                JsonObject record = recordIn(entry.getValue());
-                if (record == null) {
-                    continue;
-                }
-                String path = block + "." + entry.getKey();
-                nested.add(path);
-                if (!freeFormMaps.contains(path)) {
-                    for (Map.Entry<String, JsonElement> key : record.entrySet()) {
-                        assertNull(recordIn(key.getValue()),
-                                path + "." + key.getKey() + " is a record inside a record");
-                    }
-                }
-            }
+            addRecords(block, json.getAsJsonObject(block), freeFormMaps, nested);
         }
         Set<String> expected = new HashSet<>(SpeciesData.NESTED_CODECS.keySet());
         expected.addAll(freeFormMaps);
         assertEquals(expected, nested);
     }
 
-    /** The object that {@code value} is, or the first entry of a list of objects; else null. */
-    private static @Nullable JsonObject recordIn(JsonElement value) {
-        JsonElement first = value.isJsonArray() && !value.getAsJsonArray().isEmpty()
-                ? value.getAsJsonArray().get(0) : value;
-        return first.isJsonObject() ? first.getAsJsonObject() : null;
+    /** Adds the path of each record under {@code parent}, and of the records inside them. */
+    private static void addRecords(String path, JsonObject parent, Set<String> freeFormMaps,
+                                   Set<String> records) {
+        for (Map.Entry<String, JsonElement> entry : parent.entrySet()) {
+            String keyPath = path + "." + entry.getKey();
+            for (JsonObject record : recordsIn(entry.getValue())) {
+                records.add(keyPath);
+                if (!freeFormMaps.contains(keyPath)) {
+                    addRecords(keyPath, record, freeFormMaps, records);
+                }
+            }
+        }
+    }
+
+    /** The object that {@code value} is, or each object entry of a list. */
+    private static List<JsonObject> recordsIn(JsonElement value) {
+        List<JsonObject> records = new ArrayList<>();
+        if (value.isJsonObject()) {
+            records.add(value.getAsJsonObject());
+        } else if (value.isJsonArray()) {
+            for (JsonElement entry : value.getAsJsonArray()) {
+                if (entry.isJsonObject()) {
+                    records.add(entry.getAsJsonObject());
+                }
+            }
+        }
+        return records;
     }
 
     /** {@code Codec.INT} would cut 45.5 to 45; a species file gets an error that names 45.5. */

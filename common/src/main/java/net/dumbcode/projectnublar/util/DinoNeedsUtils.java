@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.util;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -61,13 +63,12 @@ public class DinoNeedsUtils {
     public static float getMaxStamina(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_ENERGY_NEED));}
     public static float getMaxSocial(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_SOCIAL_NEED));}
 
+    /**
+     * Returns the animal's aggression score: its aggression attribute, which already holds the
+     * aggression gene ({@link #applySpeciesAttributes}), so the gene counts once.
+     */
     public static float getAggressionScoreFromStats(Dinosaur dinosaur){
-        double baseAggression = dinosaur.getAttributeValue(holder(AttributesInit.DINO_AGGRESSION));
-        double multiplier = dinosaur.getDinoData().getGeneValue(GeneInit.AGGRESSION.get());
-        if(multiplier != 0.0D){
-            double finalScore = baseAggression * (1.0D + (multiplier/100));
-            return (float) finalScore;
-        } else return (float) baseAggression;
+        return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_AGGRESSION));
     }
 
     public static void setAggressionScoreFromStats(Dinosaur dinosaur){
@@ -219,8 +220,9 @@ public class DinoNeedsUtils {
     public static float getCurrentStamina(Dinosaur dinosaur){return dinosaur.getEntityData().get(STAMINA);}
 
     /**
-     * Applies one hunger tick: the bar drops by 100 / {@code starvationTime}, split over the
-     * species' {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
+     * Applies one hunger tick: the bar drops by 100 / {@code starvationTime} times the stomach
+     * capacity factor ({@code Dinosaur.geneFactors()}), split over the species'
+     * {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
      * {@code starvationTime} days without food or the bar is empty: its health goes to 0. A dead
      * animal gets no tick, so it dies once (the lead's decision D466).
      *
@@ -246,7 +248,8 @@ public class DinoNeedsUtils {
         }
 
         //get how much hunger can decrease per day
-        double dailyFoodDecrease = (stomachCapacity / maxDays);
+        double dailyFoodDecrease = (stomachCapacity / maxDays)
+                * dinosaur.geneFactors().factor(GeneInit.STOMACH_CAPACITY.get());
         //get how much hunger is lost per hunger tick
         double hungerDecrease = dailyFoodDecrease / eatRate;
         //set new hunger
@@ -262,8 +265,9 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the
-     * species' {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
+     * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime} times the thirst
+     * factor ({@code Dinosaur.geneFactors()}), split over the species'
+     * {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
      * {@code dehydrationTime} days without water or the bar is empty: its health goes to 0. A
      * dead animal gets no tick, so it dies once (the lead's decision D466).
      *
@@ -286,7 +290,8 @@ public class DinoNeedsUtils {
             dieOfNeed(dinosaur);
             return;
         }
-        double dailyThirstDecrease = (stomachCapacity / maxDays);
+        double dailyThirstDecrease = (stomachCapacity / maxDays)
+                * dinosaur.geneFactors().factor(GeneInit.THIRST.get());
         double thirstDecrease = dailyThirstDecrease / drinkRate;
         float newCurrentThirst = currentThirst - (float) thirstDecrease;
         if(newCurrentThirst <= 0){
@@ -308,37 +313,72 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Sets the attributes that {@code data} gives, each base value only where it differs:
-     * {@code MAX_HEALTH} from {@code stats.max_health}, {@code ATTACK_DAMAGE} from
-     * {@code attack_damage}, {@code ARMOR} from {@code defense}, the energy need from
-     * {@code energy}, and the social need, trust, vision, aggression, intelligence, fertility and
-     * immunity from the {@code carried_over} block. Hunger, thirst, speed and follow range keep
-     * their values (L6). Then the health and the stamina are cut to their new maximums
-     * ({@link #clampedHealth}; an animal saved before a lower {@code energy} keeps no stamina above
-     * it) and the aggression score follows the aggression attribute, as before.
+     * Sets the attributes that {@code data} and the genome give, each base value only where it
+     * differs. Four are the effective values of {@code GenomeEffects.effective}, the species base
+     * times the gene's cached factor times {@code growthFactor}: {@code MAX_HEALTH} from
+     * {@code stats.max_health} and the health gene, {@code ATTACK_DAMAGE} from
+     * {@code attack_damage} and the strength gene, {@code ARMOR} from {@code defense} and the
+     * defense gene, and {@code MOVEMENT_SPEED} from {@link Dinosaur#BASE_MOVEMENT_SPEED} and the
+     * speed gene (the species {@code speed} key is F2.1's). These take the species value times
+     * the gene's factor (F1.5 Task 7): the energy need from {@code energy} and the energy gene
+     * (the stamina maximum), and the aggression, intelligence, fertility and immunity from the
+     * {@code carried_over} block and their genes. The trust threshold is the {@code carried_over}
+     * value divided by the tamability factor, never below a quarter of it
+     * ({@code GenomeEffects.trustThreshold}). Vanilla's {@code OXYGEN_BONUS} comes from the
+     * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), {@code JUMP_STRENGTH} from
+     * the jump gene ({@code GenomeEffects.jumpStrengthOf}; the factor is 1 for a species in
+     * {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
+     * height that the jump gains, as vanilla's Jump Boost raises it
+     * ({@code GenomeEffects.safeFallDistanceOf}). The social need and vision come from the record
+     * as before. Hunger, thirst and follow range keep their values (L6).
+     * Then the health and the stamina are cut to their new maximums ({@link #clampedHealth}; an
+     * animal saved before a lower {@code energy} keeps no stamina above it) and the aggression
+     * score follows the aggression attribute, as before.
      *
-     * <p>Server only. The dinosaur calls it on its first server tick and after each data pack
-     * load or reload, not every tick.
+     * <p>Server only. {@code GenomeEffects.apply} calls it when the animal's stats change, not
+     * every tick.
      *
      * @param dino the animal
      * @param data its species record
+     * @param genes the animal's gene factors
+     * @param growthFactor the growth factor of the stats, 1 for an adult
      * @throws IllegalStateException if the animal lacks one of these attributes (its entity type
      *                               was not given {@code Dinosaur.createAttributes()})
      */
-    public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data) {
+    public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data, GeneFactors genes,
+                                              double growthFactor) {
         SpeciesData.Stats stats = data.stats();
         SpeciesData.CarriedOver carriedOver = data.carriedOver();
-        setBaseValue(dino, Attributes.MAX_HEALTH, stats.maxHealth());
-        setBaseValue(dino, Attributes.ATTACK_DAMAGE, stats.attackDamage());
-        setBaseValue(dino, Attributes.ARMOR, stats.defense());
-        setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED), stats.energy());
+        setBaseValue(dino, Attributes.MAX_HEALTH,
+                stats.maxHealth() * genes.factor(GeneInit.HEALTH.get()) * growthFactor);
+        setBaseValue(dino, Attributes.ATTACK_DAMAGE,
+                stats.attackDamage() * genes.factor(GeneInit.STRENGTH.get()) * growthFactor);
+        setBaseValue(dino, Attributes.ARMOR,
+                stats.defense() * genes.factor(GeneInit.DEFENSE.get()) * growthFactor);
+        setBaseValue(dino, Attributes.MOVEMENT_SPEED,
+                Dinosaur.BASE_MOVEMENT_SPEED * genes.factor(GeneInit.SPEED.get()) * growthFactor);
+        setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED),
+                stats.energy() * genes.factor(GeneInit.ENERGY.get()));
         setBaseValue(dino, holder(AttributesInit.DINO_SOCIAL_NEED), carriedOver.maxSocialNeed());
-        setBaseValue(dino, holder(AttributesInit.TRUST_SCORE), carriedOver.tamingTrustThreshold());
+        // A tamability factor of 0 gives an endless threshold: saved as the attribute's highest.
+        Holder<Attribute> trust = holder(AttributesInit.TRUST_SCORE);
+        setBaseValue(dino, trust, trust.value().sanitizeValue(GenomeEffects.trustThreshold(
+                carriedOver.tamingTrustThreshold(), genes.factor(GeneInit.TAMABILITY.get()))));
         setBaseValue(dino, holder(AttributesInit.DINO_VISION), carriedOver.visionQuality());
-        setBaseValue(dino, holder(AttributesInit.DINO_AGGRESSION), carriedOver.aggressionLevel());
-        setBaseValue(dino, holder(AttributesInit.DINO_INTELLIGENCE), carriedOver.intelligence());
-        setBaseValue(dino, holder(AttributesInit.DINO_FERTILITY), carriedOver.fertilityChance());
-        setBaseValue(dino, holder(AttributesInit.DINO_IMMUNITY), carriedOver.immunity());
+        setBaseValue(dino, holder(AttributesInit.DINO_AGGRESSION),
+                carriedOver.aggressionLevel() * genes.factor(GeneInit.AGGRESSION.get()));
+        setBaseValue(dino, holder(AttributesInit.DINO_INTELLIGENCE),
+                carriedOver.intelligence() * genes.factor(GeneInit.INTELLIGENCE.get()));
+        setBaseValue(dino, holder(AttributesInit.DINO_FERTILITY),
+                carriedOver.fertilityChance() * genes.factor(GeneInit.FERTILITY.get()));
+        setBaseValue(dino, holder(AttributesInit.DINO_IMMUNITY),
+                carriedOver.immunity() * genes.factor(GeneInit.IMMUNITY.get()));
+        setBaseValue(dino, Attributes.OXYGEN_BONUS,
+                GenomeEffects.oxygenBonus(genes.factor(GeneInit.UNDERWATER_CAPACITY.get())));
+        double jumpFactor = genes.factor(GeneInit.JUMP.get());
+        setBaseValue(dino, Attributes.JUMP_STRENGTH, GenomeEffects.jumpStrengthOf(jumpFactor));
+        setBaseValue(dino, Attributes.SAFE_FALL_DISTANCE,
+                GenomeEffects.safeFallDistanceOf(jumpFactor));
         dino.setHealth((float) clampedHealth(dino.getHealth(), dino.getMaxHealth()));
         setCurrentStamina(dino, Math.min(getCurrentStamina(dino), getMaxStamina(dino)));
         setAggressionScoreFromStats(dino);

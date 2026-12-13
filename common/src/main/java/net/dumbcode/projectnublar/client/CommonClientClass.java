@@ -1,15 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
-import net.dumbcode.projectnublar.client.widget.GeneEditHost;
-import net.dumbcode.projectnublar.client.widget.GeneHolder;
-import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.dumbcode.projectnublar.registry.GeneInit;
-import net.minecraft.network.chat.Component;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.world.entity.EntityType;
 
@@ -17,17 +9,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
 
 /**
- * Client-only registries: the per-gene editor widgets used by the sequencer's advanced edit tab,
- * and the per-species texture layer definitions. {@code LAYER_REGISTRY} keys and layer name
- * strings are frozen texture-path contracts
+ * Client-only registries: the per-species texture layer definitions. {@code LAYER_REGISTRY} keys
+ * and layer name strings are frozen texture-path contracts
  * ({@code textures/entity/{path}/{male|female}/{layerName}.png}).
  */
 public class CommonClientClass {
 
-    private static final Map<Genes.Gene,  BiFunction<GeneEditHost, DinoData, GeneHolder>> GENE_WIDGET = new HashMap<>();
     private static final Map<EntityType<?>, List<DinoLayer>> LAYER_REGISTRY = new HashMap<>();
     /**
      * Layer lists for male animals of species whose male art is a different set of layers from the female art.
@@ -35,16 +24,8 @@ public class CommonClientClass {
      */
     private static final Map<EntityType<?>, List<DinoLayer>> MALE_LAYER_REGISTRY = new HashMap<>();
 
-    public static  BiFunction<GeneEditHost, DinoData,GeneHolder> getGeneWidget(Genes.Gene gene) {
-        for(Genes.Gene g : GENE_WIDGET.keySet()) {
-            if(g.equals(gene)) {
-                return GENE_WIDGET.get(g);
-            }
-        }
-        return null;
-    }
+    /** Fills the client registries: the texture layers of each species. Once, at client start. */
     public static void initClient() {
-        registerGeneWidgets();
         registerLayerNames();
     }
     public static void registerLayerNames(){
@@ -200,59 +181,6 @@ public class CommonClientClass {
             return MALE_LAYER_REGISTRY.get(type);
         }
         return getDinoLayers(type);
-    }
-
-    // GeneSlider layout/range constants ( shared by all slider genes).
-    private static final int GENE_SLIDER_X_OFFSET = 235;
-    private static final int GENE_SLIDER_Y_OFFSET = 50;
-    private static final int GENE_SLIDER_WIDTH = 100;
-    private static final int GENE_SLIDER_HEIGHT = 20;
-    private static final int GENE_SLIDER_MIN = -100;
-    private static final int GENE_SLIDER_MAX = 100;
-
-    public static void registerGeneWidgets() {
-        // These 19 genes all use an identical percentage slider; only COLOR differs.
-        List<java.util.function.Supplier<Genes.Gene>> sliderGenes = List.of(
-                GeneInit.AGGRESSION,
-                GeneInit.DEFENSE,
-                GeneInit.EAT_RATE,
-                GeneInit.HEALTH,
-                GeneInit.HEALTH_REGEN,
-                GeneInit.HEAT_RESISTANCE,
-                GeneInit.HERD_SIZE,
-                GeneInit.PACK_SIZE,
-                GeneInit.IMMUNITY,
-                GeneInit.INTELLIGENCE,
-                GeneInit.JUMP,
-                GeneInit.NOCTURNAL,
-                GeneInit.FERTILITY,
-                GeneInit.SIZE,
-                GeneInit.SPEED,
-                GeneInit.STOMACH_CAPACITY,
-                GeneInit.STRENGTH,
-                GeneInit.TAMABILITY,
-                GeneInit.UNDERWATER_CAPACITY);
-        for (java.util.function.Supplier<Genes.Gene> geneSupplier : sliderGenes) {
-            registerGeneSliderWidget(geneSupplier.get());
-        }
-        registerGeneWidget(GeneInit.COLOR.get() , (screen, dinoData)-> {
-            AdvancedColorWidget widget =new AdvancedColorWidget(screen, screen.leftPos() + 235, screen.topPos() + 40, 100, 100, Component.empty(), CommonClientClass.getDinoLayers(dinoData.getBaseDino()).stream().filter(l->l.getBasicLayer()!=-1).map(DinoLayer::getLayerName).toList());
-            return widget;
-        });
-    }
-
-    /** Factory for the formerly copy-pasted, byte-identical percentage-slider registrations. */
-    private static void registerGeneSliderWidget(Genes.Gene gene) {
-        registerGeneWidget(gene, (screen, dinoData) -> new GeneSlider(
-                screen.leftPos() + GENE_SLIDER_X_OFFSET, screen.topPos() + GENE_SLIDER_Y_OFFSET,
-                GENE_SLIDER_WIDTH, GENE_SLIDER_HEIGHT,
-                Component.empty(), Component.literal("%"),
-                GENE_SLIDER_MIN, GENE_SLIDER_MAX, 0, true,
-                (slider, value) -> dinoData.setGeneValue(gene, value)));
-    }
-
-    private static void registerGeneWidget(Genes.Gene gene, BiFunction<GeneEditHost, DinoData,GeneHolder> widget) {
-        GENE_WIDGET.put(gene, widget);
     }
 
 }

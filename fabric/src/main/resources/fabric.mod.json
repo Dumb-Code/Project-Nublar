@@ -76,6 +76,13 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditDonorPickClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditRoundTripClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditToHatchClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditPreviewClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditNarrowClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SyringeDrawClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EmbryoSyringeClientGameTest",
@@ -84,7 +91,9 @@
             "net.dumbcode.projectnublar.clientgametest.SequencerScreensClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerPowerMotionClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorScreensClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ColourWheelTextureClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditColourTryClientGameTest"
         ]
     },
     "depends": {

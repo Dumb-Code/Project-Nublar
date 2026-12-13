@@ -1,0 +1,943 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.dumbcode.projectnublar.platform.Services;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The colour window of the Edit tab's Advanced view (F1.5 Task 20, picture C5 option B, D583, D584,
+ * D811): a raised window over the gene grid side with the colour wheel, its brightness strip on a
+ * backdrop in the picked colour, saturation, opacity and tint strength of the selected layer, the
+ * layer list, the drive's presets with "Save preset", Natural, Random, Reset, the "Unapplied
+ * changes" badge and Apply. It also draws the badge and Apply in the preview's room while a try
+ * waits and the window is closed, and the swap mark of the donor swatches.
+ *
+ * <p>A change of a tool is a colour try ({@link ColourTry}): it shows on the preview at once and
+ * changes nothing on the server until Apply sends the candidate in the checked edit packet. The
+ * page holds the try, so it outlives the window, a view change and a resize; closing the screen
+ * drops it. The page builds a new control on each {@code init} and passes the same try. The rules
+ * are in {@link ColourRules}, the tools in {@link ColourTools} and the two lists in {@link
+ * ColourRows}. Each text fits its room and shows whole under the pointer when cut (D353). Client
+ * thread only.
+ */
+final class ColourControl {
+    /** The prefix of the window's lang keys. */
+    static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.colour.";
+
+    private static final Identifier FRAME = Constants.modLoc("sequencer/edit/colour_frame");
+    private static final Identifier BADGE_FILL = Constants.modLoc("sequencer/edit/row_add");
+    private static final Identifier BADGE_EDGE = Constants.modLoc("sequencer/edit/row_add_edge");
+    private static final Identifier USED_PIP = Constants.modLoc("sequencer/edit/edit_pip_filled");
+    private static final Identifier EMPTY_PIP = Constants.modLoc("sequencer/edit/edit_pip");
+    private static final Component TITLE = Component.translatable(KEY + "title");
+    private static final Component HIDDEN_NONE = Component.translatable(KEY + "hidden_none");
+    private static final Component UNAPPLIED = Component.translatable(KEY + "unapplied");
+    private static final Component SAVED = Component.translatable(KEY + "saved");
+    private static final Component WIDEST_VALUE = Component.literal("100%");
+    private static final int BUTTON_HEIGHT = 11;
+    private static final int PIPS_IN_VIEW = 5;
+    private static final int PIP_STEP = 7;
+
+    /** The marks and "+3" after the title, where the pointer shows the edits in use. */
+    private static final int PIPS_ROOM = 4 + PIPS_IN_VIEW * PIP_STEP + 12;
+
+    private static final float BACKDROP_ALPHA = 0.4F;
+
+    /** The badge's text starts 3 px in and keeps 2 px to its right edge. */
+    private static final int BADGE_TEXT_X = 3;
+
+    private static final int BADGE_PAD = 5;
+
+    /** The places inside the window, from its left top corner (picture C5 B at GUI scale 3). */
+    private static final int WHEEL_X = 5;
+
+    private static final int WHEEL_Y = 16;
+    private static final int WHEEL_SIZE = 82;
+    private static final int STRIP_X = 93;
+    private static final int STRIP_WIDTH = 3;
+    private static final int SLIDER_X = 4;
+    private static final int LABEL_Y = 101;
+    private static final int VALUE_RIGHT = 100;
+    private static final int HIDDEN_Y = 141;
+    private static final int BUTTON_Y = 150;
+    private static final int APPLY_Y = 161;
+    private static final int RIGHT_X = 106;
+    private static final int RIGHT_WIDTH = 88;
+    private static final int LAYERS_Y = 16;
+    private static final int PRESETS_Y = 94;
+    private static final int SAVE_Y = 128;
+    private static final int TITLE_X = 5;
+    private static final int TEXT_HEIGHT = 9;
+
+    /** The badge in the window: from the left edge up to Apply, which moves right of it. */
+    private static final int WINDOW_BADGE_WIDTH = 99;
+
+    private static final int LIT_APPLY_X = 105;
+
+    /** Apply and the badge in the preview's room: right, one row above the hint and Inspect. */
+    private static final int OUTSIDE_INSET = 3;
+
+    private static final int OUTSIDE_UP = 28;
+    private static final int OUTSIDE_GAP = 2;
+    private static final int APPLY_WIDTH = 36;
+
+    private final EditPage page;
+    private final ColourTry state;
+    private final Font font;
+    private final ContrastLevel contrast;
+    private final RaisedPanel panel;
+    private final ScreenRectangle window;
+    private final int pageLeft;
+    private final int pageTop;
+    private final int titleWidth;
+    private final int containerId;
+    private final Identifier chip;
+    private final Identifier frame;
+    private final Identifier emptyPip;
+    private final ColourTools tools;
+    private final List<FittedText> labels;
+    private final FittedText layersTitle;
+    private final FittedText presetsTitle;
+    private final FittedText hiddenText;
+    private final FittedText windowBadge;
+    private final ColourRows.LayerList layers;
+    private final ColourRows.PresetList presets;
+    private final ChipButton natural;
+    private final ChipButton random;
+    private final ChipButton reset;
+    private final ChipButton apply;
+    private final ChipButton save;
+    private final ChipButton outsideApply;
+    private final ChipButton swap;
+    private final List<ChipButton> chips;
+    private @Nullable EditModel model;
+    private @Nullable EditModel candidateModel;
+    private Map<VariantLayer, LayerColour> colours = Map.of();
+    private List<VariantLayer> keys = List.of();
+    private boolean locked;
+    private boolean swapUseful;
+    private boolean shown;
+    private int slide;
+
+    /** The preview's room that the badge and Apply sit in, page-relative; null while hidden. */
+    private @Nullable ScreenRectangle outsideRoom;
+
+    private ScreenRectangle outsideBadge = new ScreenRectangle(0, 0, 0, 0);
+    private FittedText outsideText = FittedText.EMPTY;
+
+    /** The edit slots past the five marks, "+3"; empty with five or fewer. */
+    private Component morePips = Component.empty();
+
+    private Component usage = Component.empty();
+
+    /** "Save preset", one at a time: the page's, so a resize keeps its wait. */
+    private final PresetSave presetSave;
+
+    /** True while the buttons show that an Apply or a save waits ({@link ColourRules#isBusy}). */
+    private boolean busyShown;
+
+    /**
+     * Makes the window and its widgets, closed, and adds the widgets to the screen. Apply beside
+     * the preview and the swap mark start hidden.
+     *
+     * @param page the Edit page, which holds the candidate and the try
+     * @param screen the Sequencer screen
+     * @param state the page's colour try
+     * @param left the left edge of the page
+     * @param top the top edge of the page
+     * @param contrast the player's contrast level
+     * @param layout the frame's preview and effect panel positions
+     */
+    ColourControl(
+            EditPage page,
+            SequencerScreen screen,
+            ColourTry state,
+            int left,
+            int top,
+            ContrastLevel contrast,
+            EditLayout layout) {
+        this.page = page;
+        this.state = Objects.requireNonNull(state, "state");
+        this.presetSave = page.presetSave();
+        this.font = screen.getFont();
+        this.contrast = contrast;
+        this.pageLeft = left;
+        this.pageTop = top;
+        this.containerId = screen.getMenu().containerId;
+        ScreenRectangle box = EditLayout.colourWindow();
+        this.window =
+                new ScreenRectangle(left + box.left(), top + box.top(), box.width(), box.height());
+        this.panel = new RaisedPanel(SequencerWidgetLooks.raisedPanel(contrast));
+        this.panel.place(this.window);
+        this.titleWidth = this.font.width(TITLE.copy().withStyle(ChatFormatting.BOLD));
+        this.chip = contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
+        this.frame = contrast.sprite(FRAME);
+        this.emptyPip = contrast.sprite(EMPTY_PIP);
+        this.tools = new ColourTools(contrast, this::changeColour);
+        this.labels = fitLabels();
+        this.layersTitle = FittedText.of(ColourRows.LAYERS_TITLE, RIGHT_WIDTH, this.font, false);
+        this.presetsTitle = FittedText.of(ColourRows.PRESETS_TITLE, RIGHT_WIDTH, this.font, false);
+        this.hiddenText = FittedText.of(HIDDEN_NONE, VALUE_RIGHT - SLIDER_X, this.font, false);
+        this.windowBadge = fitBadge(WINDOW_BADGE_WIDTH);
+        screen.addPageWidget(this.tools.wheel());
+        screen.addPageWidget(this.tools.strip());
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            screen.addPageWidget(this.tools.slider(i));
+        }
+        this.layers = screen.addPageWidget(new ColourRows.LayerList(this::selectLayer));
+        this.presets = screen.addPageWidget(new ColourRows.PresetList(this::loadPreset));
+        this.natural = screen.addPageWidget(button("natural", 43, () -> press(Roll.NATURAL)));
+        this.random = screen.addPageWidget(button("random", 43, () -> press(Roll.RANDOM)));
+        this.reset = screen.addPageWidget(button("reset", 35, () -> press(Roll.RESET)));
+        this.apply = screen.addPageWidget(button("apply", APPLY_WIDTH, page::applyColours));
+        this.save = screen.addPageWidget(button("save", 68, this::savePreset));
+        this.chips = List.of(this.natural, this.random, this.reset, this.save);
+        this.outsideApply = screen.addPageWidget(button("apply", APPLY_WIDTH, page::applyColours));
+        ScreenRectangle mark = layout.swap;
+        this.swap = screen.addPageWidget(new SwapButton(this.state::swap));
+        this.swap.setRectangle(mark.width(), mark.height(), left + mark.left(), top + mark.top());
+        this.swap.fit(mark.width() - 1, this.font);
+        place(0);
+        updateVisibility();
+        hideOutside();
+    }
+
+    /**
+     * Fits each slider's name to the room left of its value ("100%") and of the handle at 100 %
+     * ({@link ColourTools#NAME_ROOM}); the hover text shows a cut name whole.
+     */
+    private List<FittedText> fitLabels() {
+        int valueRoom = VALUE_RIGHT - SLIDER_X - this.font.width(WIDEST_VALUE) - 3;
+        int width = Math.min(valueRoom, ColourTools.NAME_ROOM);
+        List<FittedText> fitted = new ArrayList<>(ColourTools.SETTINGS.size());
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            fitted.add(FittedText.of(ColourTools.SETTINGS.get(i).label(), width, this.font, false));
+        }
+        return List.copyOf(fitted);
+    }
+
+    /** Makes a chip button whose label starts 3 px in and keeps 2 px to the edge, as in C5 B. */
+    private ChipButton button(String key, int width, Runnable press) {
+        ChipButton button = new ChipButton(Component.translatable(KEY + key), 3, press);
+        button.setRectangle(width, BUTTON_HEIGHT, 0, 0);
+        button.fit(width - BADGE_PAD, this.font);
+        return button;
+    }
+
+    /** Fits the badge's text to a badge at most {@code maxWidth} wide. */
+    private FittedText fitBadge(int maxWidth) {
+        return FittedText.of(UNAPPLIED, maxWidth - BADGE_PAD, this.font, false);
+    }
+
+    /** Puts the widgets where the window is drawn at a slide offset. */
+    private void place(int offset) {
+        this.slide = offset;
+        int x = this.window.left() + offset;
+        int y = this.window.top();
+        this.tools.place(x + WHEEL_X, y + WHEEL_Y, x + STRIP_X, x + SLIDER_X, y + LABEL_Y);
+        this.layers.setPosition(x + RIGHT_X, y + LAYERS_Y + TEXT_HEIGHT);
+        this.presets.setPosition(x + RIGHT_X, y + PRESETS_Y + TEXT_HEIGHT);
+        this.natural.setPosition(x + SLIDER_X, y + BUTTON_Y);
+        this.random.setPosition(x + 51, y + BUTTON_Y);
+        this.reset.setPosition(x + 98, y + BUTTON_Y);
+        this.apply.setPosition(x + (this.state.isActive() ? LIT_APPLY_X : SLIDER_X), y + APPLY_Y);
+        this.save.setPosition(x + RIGHT_X, y + SAVE_Y);
+    }
+
+    // ---- Opening, following and input --------------------------------------------------------
+
+    /** Returns true while the window is open. */
+    boolean isOpen() {
+        return this.panel.isOpen();
+    }
+
+    /**
+     * Opens the window in this frame; it slides in.
+     *
+     * @param nowSeconds the frame time in seconds
+     */
+    void open(double nowSeconds) {
+        this.panel.open(TITLE, SequencerWidgetLooks.ISOLATED, nowSeconds);
+        this.tools.reselect();
+        this.model = null;
+        updateVisibility();
+    }
+
+    /** Closes the window at once; the try stays with the page. */
+    void close() {
+        this.panel.close();
+        this.layers.endDrag();
+        this.presets.endDrag();
+        updateVisibility();
+    }
+
+    /**
+     * Shows or hides the window's widgets with the Advanced view.
+     *
+     * @param shown true while the Advanced view shows and no Inspect view covers it
+     */
+    void setShown(boolean shown) {
+        if (shown != this.shown) {
+            this.shown = shown;
+            updateVisibility();
+        }
+    }
+
+    /**
+     * Shows the badge and Apply in the preview's room while a try waits, and the swap mark while
+     * the effect panel shows a donor with two swatches. A new room places them again, and the badge
+     * fits its text to the room.
+     *
+     * @param room the preview's room in page pixels: the wide box, the box beside a panel or the
+     *     Inspect view; null while the window is open or the page hides
+     * @param effects true while the effect panel shows
+     */
+    void showOutside(@Nullable ScreenRectangle room, boolean effects) {
+        if (room != null && !room.equals(this.outsideRoom)) {
+            this.outsideText = fitBadge(outsideBadgeWidth(room));
+            this.outsideBadge =
+                    placeOutside(
+                            room,
+                            this.pageLeft,
+                            this.pageTop,
+                            this.outsideApply,
+                            this.outsideText.width());
+        }
+        this.outsideRoom = room;
+        boolean outside = room != null && this.state.isActive();
+        this.outsideApply.visible = outside;
+        this.outsideApply.active = outside && !isBusy();
+        this.swap.visible = effects && this.swapUseful;
+    }
+
+    /** Hides Apply beside the preview and the swap mark: they take no click on another page. */
+    void hideOutside() {
+        this.outsideRoom = null;
+        this.outsideApply.visible = false;
+        this.outsideApply.active = false;
+        this.swap.visible = false;
+    }
+
+    private static int outsideBadgeWidth(ScreenRectangle room) {
+        return room.width() - 2 * OUTSIDE_INSET - APPLY_WIDTH - OUTSIDE_GAP;
+    }
+
+    /** Places Apply and returns the badge beside it, both in screen pixels. */
+    static ScreenRectangle placeOutside(
+            ScreenRectangle room, int pageLeft, int pageTop, ChipButton apply, int textWidth) {
+        int applyX = pageLeft + room.right() - OUTSIDE_INSET - APPLY_WIDTH;
+        int y = pageTop + room.bottom() - OUTSIDE_UP;
+        apply.setRectangle(APPLY_WIDTH, BUTTON_HEIGHT, applyX, y);
+        int width = Math.min(outsideBadgeWidth(room), textWidth + BADGE_PAD);
+        return new ScreenRectangle(applyX - OUTSIDE_GAP - width, y, width, BUTTON_HEIGHT);
+    }
+
+    private void updateVisibility() {
+        boolean open = this.shown && this.panel.isOpen();
+        boolean usable = open && !this.locked;
+        this.tools.show(open, usable);
+        this.layers.visible = open;
+        this.presets.visible = open;
+        this.presets.active = usable;
+        for (int i = 0; i < this.chips.size(); i++) {
+            ChipButton button = this.chips.get(i);
+            button.visible = open;
+            button.active = usable;
+        }
+        this.busyShown = isBusy();
+        this.save.active = open && !this.busyShown && !this.colours.isEmpty();
+        this.apply.visible = open;
+        this.apply.active = usable && this.state.isActive() && !this.busyShown;
+    }
+
+    /** Returns true while an Apply or a save waits for the server ({@link ColourRules#isBusy}). */
+    private boolean isBusy() {
+        return ColourRules.isBusy(this.state, this.presetSave);
+    }
+
+    /**
+     * Shows a new model: the candidate with the try. A reference check in each frame; the work runs
+     * only on a change.
+     *
+     * @param shown the model of the candidate with the try
+     * @param candidate the model of the candidate without the try
+     */
+    void follow(EditModel shown, EditModel candidate) {
+        if (isBusy() != this.busyShown) {
+            updateVisibility();
+        }
+        if (shown == this.model && candidate == this.candidateModel) {
+            return;
+        }
+        this.model = shown;
+        this.candidateModel = candidate;
+        this.colours = shown.candidate().layerColours();
+        this.locked = ColourRules.isLocked(candidate);
+        this.keys = ColourRules.layers(shown);
+        VariantLayer selected = this.state.selected();
+        if (selected == null || !this.keys.contains(selected)) {
+            this.state.select(this.keys.isEmpty() ? null : this.keys.getFirst());
+        }
+        this.swapUseful = hasTwoSwatches(shown);
+        int extra = shown.editSlots() - PIPS_IN_VIEW;
+        this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
+        this.usage = GeneGrid.usage(shown);
+        showRows(shown);
+        this.tools.follow(selectedColour());
+        place(this.slide);
+        updateVisibility();
+    }
+
+    private static boolean hasTwoSwatches(EditModel model) {
+        for (EditModel.MixRow row : model.mixRows()) {
+            List<Integer> swatches =
+                    ColourRules.swatchColours(model.sources().table().of(row.animal()));
+            if (!row.base() && swatches.size() == ColourRules.SWATCHES) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void showRows(EditModel shown) {
+        int dim = this.contrast.dimText();
+        List<ColourRows.LayerRow> rows = new ArrayList<>(this.keys.size());
+        for (VariantLayer key : this.keys) {
+            LayerColour colour = this.colours.getOrDefault(key, LayerColour.UNSET);
+            int swatch = colour.isUnset() ? dim : ARGB.opaque(colour.rgb());
+            boolean selected = key.equals(this.state.selected());
+            rows.add(new ColourRows.LayerRow(key, ColourRules.layerName(key), swatch, selected));
+        }
+        this.layers.show(rows, this.font::width);
+        var base = shown.candidate().getBaseDino();
+        List<Map<VariantLayer, LayerColour>> saved =
+                base == null ? List.of() : shown.sources().drive().colourPresets(base);
+        List<ColourRows.PresetRow> presetRows = new ArrayList<>(saved.size());
+        for (int i = 0; i < saved.size(); i++) {
+            Map<VariantLayer, LayerColour> preset = saved.get(i);
+            presetRows.add(
+                    new ColourRows.PresetRow(
+                            i,
+                            Component.translatable(KEY + "preset", i + 1),
+                            presetSwatch(preset),
+                            preset.equals(this.colours)));
+        }
+        this.presets.show(presetRows, this.font::width);
+        if (this.presetSave.landed(shown.sources().drive())) {
+            this.page.showEvent(SAVED, SequencerSprites.MESSAGE_ACCENT);
+            updateVisibility();
+        }
+    }
+
+    /** The three colours of a preset's swatch: its first three layers in the window's order. */
+    private ColourSwatch presetSwatch(Map<VariantLayer, LayerColour> preset) {
+        int[] bands = {this.contrast.dimText(), this.contrast.dimText(), this.contrast.dimText()};
+        int band = 0;
+        for (VariantLayer key : this.keys) {
+            LayerColour colour = preset.get(key);
+            if (colour != null && band < bands.length) {
+                bands[band++] = ARGB.opaque(colour.rgb());
+            }
+        }
+        return new ColourSwatch(bands[0], bands[1], bands[2]);
+    }
+
+    private LayerColour selectedColour() {
+        VariantLayer key = this.state.selected();
+        return key == null ? LayerColour.UNSET : this.colours.getOrDefault(key, LayerColour.UNSET);
+    }
+
+    /** Puts a colour from the tools on the selected layer, as a try. */
+    private void changeColour(LayerColour colour) {
+        VariantLayer key = this.state.selected();
+        if (key == null || this.locked) {
+            return;
+        }
+        this.page.changeColourTry(ColourRules.withLayer(this.colours, key, colour));
+    }
+
+    private void selectLayer(VariantLayer key) {
+        this.state.select(key);
+        this.tools.reselect();
+        this.model = null;
+    }
+
+    private void loadPreset(int index) {
+        EditModel shown = this.model;
+        Map<VariantLayer, LayerColour> preset =
+                shown == null ? null : ColourRules.preset(shown, this.locked, index);
+        if (preset != null) {
+            this.page.changeColourTry(preset);
+        }
+    }
+
+    private void press(Roll roll) {
+        var gameMode = Minecraft.getInstance().gameMode;
+        if (gameMode != null) {
+            gameMode.handleInventoryButtonClick(this.containerId, roll.button.getId());
+        }
+    }
+
+    /**
+     * Sends "Save preset" while nothing waits ({@link ColourRules#isBusy}) and the try has a colour
+     * ({@link PresetSave#isEmpty}); "Preset saved" shows once the same drive holds the sent colours
+     * as a new preset of the species ({@link PresetSave}).
+     */
+    private void savePreset() {
+        EditModel shown = this.model;
+        SaveColourPresetPacket packet =
+                shown == null || isBusy() ? null : this.presetSave.start(this.containerId, shown);
+        if (packet != null) {
+            Services.NETWORK.sendToServer(packet);
+            updateVisibility();
+        }
+    }
+
+    /**
+     * Takes the server's refusal of a save: it ends the wait of a sent save.
+     *
+     * @return true when a save waited, so the page shows the reason
+     */
+    boolean presetRefused() {
+        if (!this.presetSave.refused()) {
+            return false;
+        }
+        updateVisibility();
+        return true;
+    }
+
+    /**
+     * Takes a click on Apply beside the preview before an open picker or gene control can take it
+     * as a click outside itself and close.
+     *
+     * @param event the click
+     * @return true when Apply took the click
+     */
+    boolean clickOutsideApply(MouseButtonEvent event) {
+        if (!this.outsideApply.visible || !this.outsideApply.isMouseOver(event.x(), event.y())) {
+            return false;
+        }
+        return this.outsideApply.mouseClicked(event, false);
+    }
+
+    /**
+     * Closes the window on a click outside it or on its close mark, and takes that click. The close
+     * mark plays the vanilla click.
+     *
+     * @param event the click
+     * @param nowSeconds the frame time in seconds
+     * @return true when the click closed the window
+     */
+    boolean mouseClicked(MouseButtonEvent event, double nowSeconds) {
+        if (!this.shown
+                || !this.panel.isOpen()
+                || !ColourRules.closesAt(this.panel, event.x(), event.y(), nowSeconds)) {
+            return false;
+        }
+        if (this.panel.isOnCloseMark(event.x(), event.y(), nowSeconds)) {
+            AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
+        }
+        this.page.closeGene();
+        return true;
+    }
+
+    /**
+     * Returns the hover text under the pointer: the whole of a cut text, the edit slots in use, or
+     * why the tools are locked.
+     *
+     * @param x the mouse x in GUI pixels
+     * @param y the mouse y in GUI pixels
+     */
+    @Nullable
+    Component tooltip(int x, int y) {
+        if (this.outsideApply.visible) {
+            if (this.outsideBadge.containsPoint(x, y)) {
+                return cutText(this.outsideText);
+            }
+            if (isOver(this.outsideApply, x, y)) {
+                return isBusy() ? ColourRules.WAITING : cutText(this.outsideApply.text());
+            }
+        }
+        if (!this.shown || !this.panel.isOpen()) {
+            return null;
+        }
+        Component text = windowTooltip(x, y);
+        if (text != null) {
+            return text;
+        }
+        return this.locked && this.window.containsPoint(x, y) ? ColourRules.NO_SLOT : null;
+    }
+
+    private @Nullable Component windowTooltip(int x, int y) {
+        int left = this.window.left() + this.slide;
+        int top = this.window.top();
+        int pipsLeft = left + TITLE_X + this.titleWidth;
+        boolean onPips = x >= pipsLeft && x < pipsLeft + PIPS_ROOM;
+        if (onPips && y >= top + 2 && y < top + 13) {
+            return this.usage;
+        }
+        if (this.layers.isMouseOver(x, y)) {
+            return this.layers.tooltip();
+        }
+        if (this.presets.isMouseOver(x, y)) {
+            return this.presets.tooltip();
+        }
+        if (isBusy() && (isOver(this.save, x, y) || isOver(this.apply, x, y))) {
+            return ColourRules.WAITING;
+        }
+        if (this.colours.isEmpty() && isOver(this.save, x, y)) {
+            return ColourRules.EMPTY_PRESET;
+        }
+        for (int i = 0; i < this.chips.size(); i++) {
+            if (this.chips.get(i).isMouseOver(x, y)) {
+                return cutText(this.chips.get(i).text());
+            }
+        }
+        if (this.apply.isMouseOver(x, y)) {
+            return cutText(this.apply.text());
+        }
+        if (this.state.isActive()
+                && x >= left + SLIDER_X
+                && x < left + SLIDER_X + this.windowBadge.width() + BADGE_PAD
+                && y >= this.apply.getY()
+                && y < this.apply.getY() + BUTTON_HEIGHT) {
+            return cutText(this.windowBadge);
+        }
+        return textTooltip(x - left, y - top);
+    }
+
+    /** The whole of a cut heading, slider name or hidden line at a place in the window. */
+    private @Nullable Component textTooltip(int x, int y) {
+        if (y >= LAYERS_Y && y < LAYERS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
+            return cutText(this.layersTitle);
+        }
+        if (y >= PRESETS_Y && y < PRESETS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
+            return cutText(this.presetsTitle);
+        }
+        boolean leftColumn = x >= SLIDER_X && x < VALUE_RIGHT;
+        if (!leftColumn || ColourTools.isOnSliderRow(y - LABEL_Y)) {
+            // A slider's own room: its handle reaches under the next name.
+            return null;
+        }
+        if (y >= HIDDEN_Y && y < HIDDEN_Y + TEXT_HEIGHT) {
+            return cutText(this.hiddenText);
+        }
+        int name = ColourTools.nameAt(y - LABEL_Y);
+        return name < 0 ? null : cutText(this.labels.get(name));
+    }
+
+    /**
+     * Returns true when the pointer is on a shown widget, also an inactive one: {@link
+     * AbstractWidget#isMouseOver} is false for an inactive widget, so the hover text of an Apply or
+     * a Save preset that waits needs the drawn box.
+     */
+    private static boolean isOver(AbstractWidget widget, int x, int y) {
+        return widget.visible && widget.getRectangle().containsPoint(x, y);
+    }
+
+    private static @Nullable Component cutText(FittedText text) {
+        return text.cut() ? text.full() : null;
+    }
+
+    // ---- Drawing --------------------------------------------------------------------------------
+
+    /**
+     * Draws the open window: the panel, the edit-slot marks, the wheel, the sliders, the lists and
+     * the buttons.
+     *
+     * @param graphics the graphics of the frame
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param nowSeconds the frame time in seconds
+     * @param stepSeconds the time since the last frame in seconds
+     * @param keyboard true after a key press
+     */
+    void extract(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            double nowSeconds,
+            double stepSeconds,
+            boolean keyboard) {
+        EditModel shown = this.model;
+        if (!this.shown || !this.panel.isOpen() || shown == null) {
+            return;
+        }
+        int offset = this.panel.slideOffset(nowSeconds);
+        if (offset != this.slide) {
+            place(offset);
+        }
+        this.panel.extract(graphics, this.font, nowSeconds);
+        int x = this.window.left() + offset;
+        int y = this.window.top();
+        extractPips(graphics, shown, x, y);
+        extractWheel(graphics, x, y, mouseX, mouseY);
+        extractSliders(graphics, x, y, mouseX, mouseY);
+        int dim = this.contrast.dimText();
+        graphics.text(this.font, this.layersTitle.shown(), x + RIGHT_X, y + LAYERS_Y, dim, true);
+        graphics.text(this.font, this.presetsTitle.shown(), x + RIGHT_X, y + PRESETS_Y, dim, true);
+        this.layers.prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, 1);
+        this.layers.extractRenderState(graphics, mouseX, mouseY, 0);
+        this.presets.prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, 1);
+        this.presets.extractRenderState(graphics, mouseX, mouseY, 0);
+        extractButtons(graphics, mouseX, mouseY, stepSeconds, keyboard);
+    }
+
+    /** Draws up to five edit-slot marks after the title, then "+3" for more slots. */
+    private void extractPips(GuiGraphicsExtractor graphics, EditModel shown, int x, int y) {
+        int count = Math.min(shown.editSlots(), PIPS_IN_VIEW);
+        int pipX = x + TITLE_X + this.titleWidth + 4;
+        for (int i = 0; i < count; i++) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    GeneControl.filled(shown, i) ? USED_PIP : this.emptyPip,
+                    pipX + i * PIP_STEP,
+                    y + 6,
+                    6,
+                    5);
+        }
+        graphics.text(
+                this.font,
+                this.morePips,
+                pipX + count * PIP_STEP,
+                y + 5,
+                this.contrast.dimText(),
+                true);
+    }
+
+    private void extractWheel(GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+        int backdrop = ARGB.multiplyAlpha(ARGB.opaque(selectedColour().rgb()), BACKDROP_ALPHA);
+        int size = WHEEL_SIZE + 2;
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerWidgetLooks.SWATCH_BAND,
+                x + WHEEL_X - 1,
+                y + WHEEL_Y - 1,
+                size,
+                size,
+                backdrop);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                this.frame,
+                x + WHEEL_X - 1,
+                y + WHEEL_Y - 1,
+                size,
+                size);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                this.frame,
+                x + STRIP_X - 1,
+                y + WHEEL_Y - 1,
+                STRIP_WIDTH + 2,
+                size);
+        this.tools.wheel().extractRenderState(graphics, mouseX, mouseY, 0);
+        this.tools.strip().extractRenderState(graphics, mouseX, mouseY, 0);
+    }
+
+    /** Draws the sliders first and their texts over them, so a handle covers no text. */
+    private void extractSliders(
+            GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
+        int count = ColourTools.SETTINGS.size();
+        for (int i = 0; i < count; i++) {
+            this.tools.slider(i).extractRenderState(graphics, mouseX, mouseY, 0);
+        }
+        int colour = this.locked ? this.contrast.dimText() : -1;
+        for (int i = 0; i < count; i++) {
+            int labelY = y + LABEL_Y + i * ColourTools.SLIDER_PITCH;
+            Component label = this.labels.get(i).shown();
+            graphics.text(this.font, label, x + SLIDER_X, labelY, colour, true);
+            Component value = this.tools.value(i);
+            int valueX = x + VALUE_RIGHT - this.font.width(value);
+            graphics.text(this.font, value, valueX, labelY, colour, true);
+        }
+        graphics.text(
+                this.font,
+                this.hiddenText.shown(),
+                x + SLIDER_X,
+                y + HIDDEN_Y,
+                this.contrast.dimText(),
+                true);
+    }
+
+    private void extractButtons(
+            GuiGraphicsExtractor graphics, int mouseX, int mouseY, double step, boolean keyboard) {
+        int dim = this.contrast.dimText();
+        for (int i = 0; i < this.chips.size(); i++) {
+            ChipButton button = this.chips.get(i);
+            button.step(step, mouseX, mouseY, keyboard);
+            button.extractChip(graphics, this.font, this.chip, button.active ? -1 : dim);
+        }
+        this.apply.step(step, mouseX, mouseY, keyboard);
+        if (!this.state.isActive()) {
+            this.apply.extractChip(graphics, this.font, this.chip, dim);
+            return;
+        }
+        int badgeX = this.window.left() + this.slide + SLIDER_X;
+        int width = this.windowBadge.width() + BADGE_PAD;
+        extractBadge(graphics, this.windowBadge, badgeX, this.apply.getY(), width);
+        extractApply(graphics, this.apply);
+    }
+
+    /** Draws Apply lit, or dim while an Apply waits for the server. */
+    private void extractApply(GuiGraphicsExtractor graphics, ChipButton button) {
+        if (button.active) {
+            button.extractLit(graphics, this.font);
+        } else {
+            button.extractChip(graphics, this.font, this.chip, this.contrast.dimText());
+        }
+    }
+
+    /**
+     * Draws the swap mark, and the badge and Apply in the preview's room while a try waits and the
+     * window is closed.
+     *
+     * @param graphics the graphics of the frame
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param stepSeconds the time since the last frame in seconds
+     * @param keyboard true after a key press
+     */
+    void extractOutside(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            double stepSeconds,
+            boolean keyboard) {
+        if (this.swap.visible) {
+            this.swap.step(stepSeconds, mouseX, mouseY, keyboard);
+            int colour =
+                    this.state.isSwapped()
+                            ? SequencerWidgetLooks.HIGHLIGHT
+                            : this.contrast.dimText();
+            this.swap.extractLabel(graphics, this.font, colour);
+        }
+        if (!this.outsideApply.visible) {
+            return;
+        }
+        ScreenRectangle badge = this.outsideBadge;
+        extractBadge(graphics, this.outsideText, badge.left(), badge.top(), badge.width());
+        this.outsideApply.step(stepSeconds, mouseX, mouseY, keyboard);
+        extractApply(graphics, this.outsideApply);
+    }
+
+    /** Draws the amber "Unapplied changes" badge (the add row's look, D354: a word, not a hue). */
+    private void extractBadge(
+            GuiGraphicsExtractor graphics, FittedText text, int x, int y, int width) {
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                BADGE_FILL,
+                x,
+                y,
+                width,
+                BUTTON_HEIGHT,
+                SequencerWidgetLooks.CHIP_PLATE);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                BADGE_EDGE,
+                x,
+                y,
+                width,
+                BUTTON_HEIGHT,
+                SequencerWidgetLooks.NEXT_COLOUR);
+        graphics.text(
+                this.font,
+                text.shown(),
+                x + BADGE_TEXT_X,
+                y + 2,
+                SequencerWidgetLooks.NEXT_COLOUR,
+                true);
+    }
+
+    // ---- Parts ---------------------------------------------------------------------------------
+
+    /** The three colour buttons and their menu buttons (F1.5 Task 11). */
+    private enum Roll {
+        NATURAL(SequencerMenu.MenuButton.COLOUR_NATURAL),
+        RANDOM(SequencerMenu.MenuButton.COLOUR_RANDOM),
+        RESET(SequencerMenu.MenuButton.COLOUR_RESET);
+
+        private final SequencerMenu.MenuButton button;
+
+        Roll(SequencerMenu.MenuButton button) {
+            this.button = button;
+        }
+    }
+
+    /** A button in the cut-corner chip that plays the vanilla click, as each colour button does. */
+    static class ChipButton extends TextButton {
+        ChipButton(Component message, int textX, Runnable press) {
+            super(message, textX, BUTTON_HEIGHT, press);
+        }
+
+        /** Draws the chip and the label. */
+        final void extractChip(
+                GuiGraphicsExtractor graphics, Font font, Identifier chip, int colour) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED, chip, getX(), getY(), getWidth(), getHeight());
+            extractLabel(graphics, font, colour);
+        }
+
+        /** Draws the lit Apply: the add row's look in the screen's cyan. */
+        final void extractLit(GuiGraphicsExtractor graphics, Font font) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    BADGE_FILL,
+                    getX(),
+                    getY(),
+                    getWidth(),
+                    getHeight(),
+                    SequencerWidgetLooks.CHIP_PLATE);
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    BADGE_EDGE,
+                    getX(),
+                    getY(),
+                    getWidth(),
+                    getHeight(),
+                    SequencerWidgetLooks.HIGHLIGHT);
+            extractLabel(graphics, font, SequencerWidgetLooks.HIGHLIGHT);
+        }
+
+        @Override
+        public void playDownSound(SoundManager soundManager) {
+            playButtonClickSound(soundManager);
+        }
+    }
+
+    /** The swap mark of the donor swatches: "⇄", read by the screen reader by its full name. */
+    private static final class SwapButton extends ChipButton {
+        SwapButton(Runnable press) {
+            super(Component.translatable(KEY + "swap"), 1, press);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            output.add(NarratedElementType.TITLE, Component.translatable(KEY + "swap.narration"));
+        }
+    }
+}

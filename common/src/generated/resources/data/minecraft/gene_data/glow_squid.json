@@ -2,5 +2,9 @@
   "colors": {
     "base": []
   },
-  "genes": {}
+  "genes": {
+    "projectnublar:health": -30.0,
+    "projectnublar:health_regen": 30.0,
+    "projectnublar:underwater_capacity": 50.0
+  }
 }

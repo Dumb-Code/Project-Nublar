@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 
-/** The textures and GUI sprites of the Sequencer screen frame and its Sequence tab. */
+/** The textures and GUI sprites of the Sequencer screen frame and its Sequence and Edit tabs. */
 final class SequencerSprites {
     /** The frame art: the frame at the top half, the tabs, lines and corner piece below it. */
     static final Identifier FRAME = Constants.modLoc("textures/gui/sequencer.png");
@@ -22,6 +22,12 @@ final class SequencerSprites {
 
     /** The amber glow around a 21 px slot box, the peak of its pulse (Task 14). */
     static final Identifier GLOW_SLOT = sprite("glow_slot");
+
+    /** The amber glow around the Edit tab's "+ Add donor" row, the peak of its pulse. */
+    static final Identifier GLOW_BUTTON = sprite("glow_button");
+
+    /** The glow around the Edit tab's open animal picker, the peak of its pulse. */
+    static final Identifier GLOW_PANEL = sprite("glow_panel");
 
     /** The faint icon of the empty drive slot: the Hard Drive at full alpha. */
     static final Identifier SLOT_DRIVE = sprite("slot_drive");
@@ -142,6 +148,68 @@ final class SequencerSprites {
 
     /** The read head at the fill edge of the helix, with its glow. */
     static final Identifier HELIX_READ_HEAD = sprite("helix_read_head");
+
+    /** The empty track of a donor's share slider, of the standard contrast level. */
+    static final Identifier EDIT_SHARE_TRACK = sprite("edit/share_track");
+
+    /** The white filled part of a share slider, which the slider tints in three slices. */
+    static final Identifier EDIT_SHARE_FILL = sprite("edit/share_fill");
+
+    /** The thin white handle of the share slider and the gene slider. */
+    static final Identifier EDIT_SHARE_HANDLE = sprite("edit/share_handle");
+
+    /** The cyan dot at the end of a share slider's track. */
+    static final Identifier EDIT_SHARE_END_DOT = sprite("edit/share_end_dot");
+
+    /** The white band of an animal's three-colour swatch. */
+    static final Identifier EDIT_SWATCH_BAND = sprite("edit/swatch_band");
+
+    /** The white part of the DNA mix bar, which the bar tints in three slices. */
+    static final Identifier EDIT_MIX_PART = sprite("edit/mix_part");
+
+    /** The track of the gene slider, of the standard contrast level. */
+    static final Identifier EDIT_CENTRE_TRACK = sprite("edit/centre_track");
+
+    /** The white centre mark of the gene slider. */
+    static final Identifier EDIT_CENTRE_MARK = sprite("edit/centre_mark");
+
+    /** The white fill of the gene slider. */
+    static final Identifier EDIT_CENTRE_FILL = sprite("edit/centre_fill");
+
+    /** The hue and saturation disc at full brightness. */
+    static final Identifier EDIT_COLOUR_WHEEL = sprite("edit/colour_wheel");
+
+    /** The black disc that darkens the wheel for the brightness. */
+    static final Identifier EDIT_COLOUR_WHEEL_SHADE = sprite("edit/colour_wheel_shade");
+
+    /** The blip on the wheel's colour. */
+    static final Identifier EDIT_COLOUR_WHEEL_BLIP = sprite("edit/colour_wheel_blip");
+
+    /** The blip while the player drags it, with corner ticks (D354). */
+    static final Identifier EDIT_COLOUR_WHEEL_BLIP_DRAGGED =
+            sprite("edit/colour_wheel_blip_highlighted");
+
+    /** The white-to-black brightness strip, which the strip tints. */
+    static final Identifier EDIT_BRIGHTNESS_STRIP = sprite("edit/brightness_strip");
+
+    /** The marker of the brightness strip. */
+    static final Identifier EDIT_BRIGHTNESS_MARKER = sprite("edit/brightness_marker");
+
+    /** The marker of the brightness strip while the player drags it. */
+    static final Identifier EDIT_BRIGHTNESS_MARKER_DRAGGED =
+            sprite("edit/brightness_marker_highlighted");
+
+    /** The cut-corner chip of the gender and reset buttons, of the standard contrast level. */
+    static final Identifier EDIT_CHIP_BUTTON = sprite("edit/chip_button");
+
+    /** The raised panel of the picker and the gene control, of the standard contrast level. */
+    static final Identifier EDIT_PANEL_RAISED = sprite("edit/panel_raised");
+
+    /** The shadow under a raised panel. */
+    static final Identifier EDIT_PANEL_SHADOW = sprite("edit/panel_shadow");
+
+    /** The white close mark of a raised panel. */
+    static final Identifier EDIT_ICON_CLOSE = sprite("edit/icon_close");
 
     /** The size of {@link #FRAME} in pixels. */
     static final int FRAME_TEXTURE_WIDTH = 351;

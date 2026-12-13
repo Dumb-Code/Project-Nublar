@@ -1,0 +1,10 @@
+{
+  "colors": {
+    "base": []
+  },
+  "genes": {
+    "projectnublar:health_regen": 25.0,
+    "projectnublar:speed": -5.0,
+    "projectnublar:underwater_capacity": 35.0
+  }
+}

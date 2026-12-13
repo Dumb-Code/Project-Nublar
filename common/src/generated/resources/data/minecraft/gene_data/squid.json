@@ -6,8 +6,8 @@
     ]
   },
   "genes": {
-    "projectnublar:health": 0.7,
-    "projectnublar:health_regen": 1.25,
-    "projectnublar:underwater_capacity": 1.5
+    "projectnublar:health": -30.0,
+    "projectnublar:health_regen": 25.0,
+    "projectnublar:underwater_capacity": 50.0
   }
 }

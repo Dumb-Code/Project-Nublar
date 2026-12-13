@@ -88,6 +88,121 @@ class SpeciesValidationTest {
                 SpeciesValidation.unknownKeys(json));
     }
 
+    /** A palette entry, its palettes and its offset are records inside a list entry. */
+    @Test
+    void anExtraKeyInAPaletteEntryIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonArray palettes = json.getAsJsonObject("look").getAsJsonArray("palettes");
+        JsonObject body = palettes.get(0).getAsJsonObject();
+        body.addProperty("colour", "red");
+        body.getAsJsonArray("palettes").get(0).getAsJsonObject().addProperty("wieght", 5);
+        palettes.get(1).getAsJsonObject().getAsJsonObject("offset").addProperty("hue_shift", 5);
+
+        assertEquals(List.of("look.palettes[0].palettes[0].wieght", "look.palettes[0].colour",
+                        "look.palettes[1].offset.hue_shift"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void anOffsetFromALayerWithNoPalettesIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%s]},
+                 {"layer": "outline", "offset": {"from": "belly", "hue": 0, "saturation": 0,
+                  "lightness": -8}}]""");
+
+        assertOneBreak(data, "look.palettes[1].offset.from", "belly");
+    }
+
+    @Test
+    void anOffsetFromAnotherVariantsLayerIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%s]},
+                 {"variant": "sorna", "layer": "outline", "offset": {"from": "body", "hue": 0,
+                  "saturation": 0, "lightness": -8}}]""");
+
+        assertOneBreak(data, "look.palettes[1].offset.from", "body");
+    }
+
+    @Test
+    void anOffsetChainIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%s]},
+                 {"layer": "outline", "offset": {"from": "body", "hue": 0, "saturation": 0,
+                  "lightness": -8}},
+                 {"layer": "rim", "offset": {"from": "outline", "hue": 0, "saturation": 0,
+                  "lightness": -8}}]""");
+
+        assertOneBreak(data, "look.palettes[2].offset.from", "outline");
+    }
+
+    @Test
+    void aLayerListedTwiceIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%1$s]},
+                 {"layer": "body", "palettes": [%1$s]}]""");
+
+        assertOneBreak(data, "look.palettes[1]", "body");
+    }
+
+    @Test
+    void aLayerListedOnceForEachSexIsAllowed() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "sex": "male", "palettes": [%1$s]},
+                 {"layer": "body", "sex": "female", "palettes": [%1$s]},
+                 {"layer": "outline", "sex": "male", "offset": {"from": "body", "hue": 0,
+                  "saturation": 0, "lightness": -8}}]""");
+
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+    }
+
+    @Test
+    void aLayerListedForBothSexesAndForOneSexIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%1$s]},
+                 {"layer": "body", "sex": "male", "palettes": [%1$s]}]""");
+
+        assertOneBreak(data, "look.palettes[1]", "body");
+    }
+
+    @Test
+    void anOffsetFromTheOtherSexsLayerIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "sex": "female", "palettes": [%s]},
+                 {"layer": "outline", "sex": "male", "offset": {"from": "body", "hue": 0,
+                  "saturation": 0, "lightness": -8}}]""");
+
+        assertOneBreak(data, "look.palettes[1].offset.from", "body");
+    }
+
+    @Test
+    void aLayerNeedsPalettesOrAnOffsetButNotBoth() {
+        assertOneBreak(withPalettes("[{\"layer\": \"body\"}]"), "look.palettes[0]", "body");
+        assertOneBreak(withPalettes("""
+                [{"layer": "belly", "palettes": [%s]},
+                 {"layer": "body", "palettes": [%s], "offset": {"from": "belly", "hue": 0,
+                  "saturation": 0, "lightness": 0}}]"""), "look.palettes[1]", "body");
+    }
+
+    @Test
+    void aLayerWhosePalettesAllWeighZeroIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [{"hue": [20, 40], "saturation": [20, 30],
+                  "lightness": [26, 34], "weight": 0}]}]""");
+
+        assertOneBreak(data, "look.palettes[0].palettes", "0");
+    }
+
+    /**
+     * {@link SpeciesDataCodecTest#full()} with {@code palettes} as its {@code look.palettes}; each
+     * {@code %s} in it is a valid palette.
+     */
+    private static SpeciesData withPalettes(String palettes) {
+        String palette = "{\"hue\": [20, 40], \"saturation\": [20, 30], \"lightness\": [26, 34]}";
+        String list = palettes.replace("%1$s", palette).replace("%s", palette);
+        return edited(json -> json.getAsJsonObject("look")
+                .add("palettes", JsonParser.parseString(list)));
+    }
+
     @Test
     void aNoteInANestedRecordStaysAllowed() {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
