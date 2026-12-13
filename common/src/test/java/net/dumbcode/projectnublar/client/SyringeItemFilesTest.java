@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -25,9 +30,10 @@ import org.junit.jupiter.api.Test;
 final class SyringeItemFilesTest {
     private static final Path GENERATED =
             RepositoryFiles.resolve(Path.of("common/src/generated/resources"));
-    private static final Path ITEM =
-            RepositoryFiles.resolve(
-                    Path.of("common/src/main/resources/assets/projectnublar/textures/item"));
+    private static final Path MAIN = RepositoryFiles.resolve(Path.of("common/src/main/resources"));
+    private static final Path ITEM = MAIN.resolve("assets/projectnublar/textures/item");
+    private static final String DEFINITION = "assets/projectnublar/items/syringe.json";
+    private static final String MODELS = "assets/projectnublar/models/item/";
     private static final int SIZE = 16;
     private static final Set<Pixel> FILL =
             Set.of(
@@ -64,22 +70,163 @@ final class SyringeItemFilesTest {
 
     @Test
     void itemModelSelectsTheEmbryoDnaAndEmptyLooks() throws IOException {
-        JsonObject model = read("assets/projectnublar/items/syringe.json").getAsJsonObject("model");
+        JsonObject model = read(MAIN.resolve(DEFINITION)).getAsJsonObject("model");
+        assertEquals("minecraft:condition", model.get("type").getAsString());
+        assertEquals("minecraft:has_component", model.get("property").getAsString());
         assertEquals("projectnublar:embryo", model.get("component").getAsString());
-        assertEquals("projectnublar:item/syringe_embryo", modelName(model, "on_true"));
+        assertEquals(
+                "projectnublar:item/syringe_embryo", modelName(model.getAsJsonObject("on_true")));
         JsonObject dna = model.getAsJsonObject("on_false");
+        assertEquals("minecraft:condition", dna.get("type").getAsString());
+        assertEquals("minecraft:has_component", dna.get("property").getAsString());
         assertEquals("projectnublar:dna_data", dna.get("component").getAsString());
-        assertEquals("projectnublar:item/syringe_dna", modelName(dna, "on_true"));
-        assertEquals("projectnublar:item/syringe", modelName(dna, "on_false"));
+        assertEquals("projectnublar:item/syringe", modelName(dna.getAsJsonObject("on_false")));
+        JsonObject select = dna.getAsJsonObject("on_true");
+        assertEquals("minecraft:select", select.get("type").getAsString());
+        assertEquals("projectnublar:syringe_donor", select.get("property").getAsString());
+        assertEquals(
+                "projectnublar:item/syringe_dna", modelName(select.getAsJsonObject("fallback")));
     }
 
-    private static String modelName(JsonObject condition, String branch) {
-        return condition.getAsJsonObject(branch).get("model").getAsString();
+    @Test
+    void theDonorListIsWrittenByHandAndDatagenWritesNone() {
+        assertTrue(Files.isRegularFile(MAIN.resolve(DEFINITION)));
+        assertTrue(Files.notExists(GENERATED.resolve(DEFINITION)));
+    }
+
+    @Test
+    void eachBlueDonorPicksTheBlueFill() throws IOException {
+        Map<String, JsonObject> cases = donorCases();
+        for (String donor :
+                List.of(
+                        "minecraft:squid",
+                        "minecraft:spider",
+                        "minecraft:cave_spider",
+                        "minecraft:nautilus")) {
+            assertEquals("projectnublar:item/syringe_dna_blue", modelName(cases.get(donor)), donor);
+        }
+    }
+
+    @Test
+    void beeAndSilverfishPickThePaleYellowFill() throws IOException {
+        Map<String, JsonObject> cases = donorCases();
+        for (String donor : List.of("minecraft:bee", "minecraft:silverfish")) {
+            assertEquals(
+                    "projectnublar:item/syringe_dna_yellow", modelName(cases.get(donor)), donor);
+        }
+    }
+
+    @Test
+    void theGlowSquidPicksTheGlowSpriteThenTheFullBrightFill() throws IOException {
+        JsonObject glow = donorCases().get("minecraft:glow_squid");
+        assertNotNull(glow);
+        assertEquals("minecraft:composite", glow.get("type").getAsString());
+        JsonArray models = glow.getAsJsonArray("models");
+        assertEquals(2, models.size());
+        assertEquals(
+                "projectnublar:item/syringe_dna_glow", modelName(models.get(0).getAsJsonObject()));
+        assertEquals(
+                "projectnublar:item/syringe_fill_glow", modelName(models.get(1).getAsJsonObject()));
+    }
+
+    @Test
+    void aDonorInNoListKeepsTheRedFill() throws IOException {
+        assertFalse(donorCases().containsKey("minecraft:cow"));
+        assertEquals(
+                "projectnublar:item/syringe_dna",
+                modelName(donorSelect().getAsJsonObject("fallback")));
+    }
+
+    @Test
+    void theFullBrightFillIsOneElementAtLightFifteen() throws IOException {
+        JsonObject model = read(MAIN.resolve(MODELS + "syringe_fill_glow.json"));
+        JsonArray elements = model.getAsJsonArray("elements");
+        assertEquals(1, elements.size());
+        JsonObject fill = elements.get(0).getAsJsonObject();
+        assertEquals(15, fill.get("light_emission").getAsInt());
+        assertEquals(JsonParser.parseString("[0, 0, 7.49]"), fill.get("from"));
+        assertEquals(JsonParser.parseString("[16, 16, 8.51]"), fill.get("to"));
+        JsonObject faces = fill.getAsJsonObject("faces");
+        assertEquals(Set.of("north", "south"), faces.keySet());
+        for (String face : faces.keySet()) {
+            assertEquals("#layer0", faces.getAsJsonObject(face).get("texture").getAsString());
+        }
+        assertEquals(
+                JsonParser.parseString("[16, 0, 0, 16]"), faces.getAsJsonObject("north").get("uv"));
+        assertEquals(
+                JsonParser.parseString("[0, 0, 16, 16]"), faces.getAsJsonObject("south").get("uv"));
+    }
+
+    @Test
+    void everyCaseModelAndItsTextureExist() throws IOException {
+        JsonObject model = read(MAIN.resolve(DEFINITION)).getAsJsonObject("model");
+        assertTexture(model.getAsJsonObject("on_true"));
+        JsonObject dna = model.getAsJsonObject("on_false");
+        assertTexture(dna.getAsJsonObject("on_false"));
+        JsonObject select = dna.getAsJsonObject("on_true");
+        assertTexture(select.getAsJsonObject("fallback"));
+        for (JsonElement entry : select.getAsJsonArray("cases")) {
+            JsonObject branch = entry.getAsJsonObject().getAsJsonObject("model");
+            if ("minecraft:composite".equals(branch.get("type").getAsString())) {
+                for (JsonElement layer : branch.getAsJsonArray("models")) {
+                    assertTexture(layer.getAsJsonObject());
+                }
+            } else {
+                assertTexture(branch);
+            }
+        }
+    }
+
+    private static void assertTexture(JsonObject reference) throws IOException {
+        String id = modelName(reference);
+        String prefix = "projectnublar:item/";
+        assertTrue(id.startsWith(prefix), id);
+        String name = id.substring(prefix.length());
+        Path root = name.equals("syringe_fill_glow") ? MAIN : GENERATED;
+        JsonObject model = read(root.resolve(MODELS + name + ".json"));
+        assertEquals("minecraft:item/generated", model.get("parent").getAsString(), name);
+        if (root.equals(GENERATED)) {
+            assertFalse(model.has("elements"), name);
+        }
+        String texture = name.replace("syringe_dna", "syringe_blood");
+        assertEquals(
+                prefix + texture,
+                model.getAsJsonObject("textures").get("layer0").getAsString(),
+                name);
+        assertTrue(Files.isRegularFile(ITEM.resolve(texture + ".png")), texture);
+    }
+
+    private static JsonObject donorSelect() throws IOException {
+        return read(MAIN.resolve(DEFINITION))
+                .getAsJsonObject("model")
+                .getAsJsonObject("on_false")
+                .getAsJsonObject("on_true");
+    }
+
+    private static Map<String, JsonObject> donorCases() throws IOException {
+        Map<String, JsonObject> cases = new HashMap<>();
+        for (JsonElement entry : donorSelect().getAsJsonArray("cases")) {
+            JsonObject branch = entry.getAsJsonObject();
+            JsonArray donors = branch.getAsJsonArray("when");
+            assertFalse(donors.isEmpty(), "Empty donor list");
+            for (JsonElement value : donors) {
+                String donor = value.getAsString();
+                JsonObject previous = cases.put(donor, branch.getAsJsonObject("model"));
+                assertNull(previous, "Duplicate donor " + donor);
+            }
+        }
+        return Map.copyOf(cases);
+    }
+
+    private static String modelName(JsonObject model) {
+        assertNotNull(model);
+        assertEquals("minecraft:model", model.get("type").getAsString());
+        return model.get("model").getAsString();
     }
 
     @Test
     void onlyChickenAndTurtleGiveEmbryos() throws IOException {
-        var tag = read("data/projectnublar/tags/entity_type/embryo_entity.json");
+        var tag = read(GENERATED.resolve("data/projectnublar/tags/entity_type/embryo_entity.json"));
         assertEquals(
                 List.of("minecraft:chicken", "minecraft:turtle"),
                 tag.getAsJsonArray("values").asList().stream()
@@ -88,8 +235,8 @@ final class SyringeItemFilesTest {
                         .toList());
     }
 
-    private static JsonObject read(String path) throws IOException {
-        return JsonParser.parseString(Files.readString(GENERATED.resolve(path))).getAsJsonObject();
+    private static JsonObject read(Path path) throws IOException {
+        return JsonParser.parseString(Files.readString(path)).getAsJsonObject();
     }
 
     @Test

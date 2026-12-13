@@ -24,7 +24,6 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -230,8 +229,8 @@ public class ModModelProvider extends ModelProvider {
     /**
      * Every item of the mod must get an item definition here, so the run fails for a new item
      * without one. Leaving an item out also stops the default definition ({@code block/<id>}) that
-     * the run would write for a block item. These items have no item model, no texture and no
-     * definition, as on 1.20.1, and are left out (the port adds no art):
+     * the run would write for a block item. The following items have no art or have a
+     * hand-written definition.
      * <ul>
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_computer_chip}: no item model or texture.</li>
@@ -245,6 +244,7 @@ public class ModModelProvider extends ModelProvider {
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
      *       test machine's creative pair, hand-written in the same way.</li>
+     *   <li>{@code syringe} has a hand-written donor list in {@code items/syringe.json}.</li>
      * </ul>
      */
     @Override
@@ -261,7 +261,8 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
-                TestMachineInit.MACHINE.maxUpgradedItem().get());
+                TestMachineInit.MACHINE.maxUpgradedItem().get(),
+                ItemInit.SYRINGE.get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
     }
 
@@ -344,22 +345,20 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /**
-     * The syringe item, one look per content as 1.12.2's three syringe items had: a syringe with an
-     * embryo shows {@code item/syringe_embryo}, a syringe with DNA data shows {@code item/syringe_dna}
-     * (texture {@code item/syringe_blood}), and any other syringe shows {@code item/syringe}.
+     * Writes the flat models selected by {@code items/syringe.json}. The donor list and the
+     * full-bright fill model are hand-written in the main resources.
      */
     private static void syringeItem(ItemModelGenerators itemModels) {
         Item syringe = ItemInit.SYRINGE.get();
-        Identifier empty = flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe), "item/syringe");
-        Identifier dna = flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_dna"), "item/syringe_blood");
-        Identifier embryo = flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_embryo"), "item/syringe_embryo");
-        itemModels.itemModelOutput.accept(syringe, ItemModelUtils.conditional(
-                ItemModelUtils.hasComponent(DataComponentInit.EMBRYO.get()),
-                ItemModelUtils.plainModel(embryo),
-                ItemModelUtils.conditional(
-                        ItemModelUtils.hasComponent(DataComponentInit.DNA_DATA.get()),
-                        ItemModelUtils.plainModel(dna),
-                        ItemModelUtils.plainModel(empty))));
+        flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe), "item/syringe");
+        flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_dna"),
+                "item/syringe_blood");
+        flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_embryo"),
+                "item/syringe_embryo");
+        for (String fill : List.of("blue", "yellow", "glow")) {
+            flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_dna_" + fill),
+                    "item/syringe_blood_" + fill);
+        }
     }
 
     /** Shares unrotated hosts and independently rotated overlays across the fossil ores. */

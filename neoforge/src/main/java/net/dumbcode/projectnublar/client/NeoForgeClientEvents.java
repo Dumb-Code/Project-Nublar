@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
+import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
@@ -106,8 +107,8 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the {@code select} properties that {@code items/fossil.json} and
-     * {@code items/test_tube.json} name: they pick the texture of each fossil and test tube stack.
+     * Registers the {@code select} properties for fossil textures, test tube overlays and
+     * syringe fills. The donor list lives in {@code items/syringe.json}.
      *
      * @param event the select item model property registration event
      */
@@ -115,6 +116,7 @@ public final class NeoForgeClientEvents {
     public static void registerSelectItemModelProperties(RegisterSelectItemModelPropertyEvent event) {
         event.register(FossilTextureProperty.ID, FossilTextureProperty.TYPE);
         event.register(TestTubeOverlayProperty.ID, TestTubeOverlayProperty.TYPE);
+        event.register(SyringeDonorProperty.ID, SyringeDonorProperty.TYPE);
     }
 
     /**
