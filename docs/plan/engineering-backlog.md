@@ -4530,7 +4530,7 @@ F2.3 gives each species its own clips, sounds and visual effects, with no borrow
 
 - **Size:** XL
 - **Depends on:** F2.1 part B, F2.2
-- **Touches:** `MOD/animations/entity/*`, `MOD/geo/entity/*` (joint fixes only), `MOD/sounds/entity/**`, `MOD/sounds.json`, `J/registry/SoundInit`, `ThreatDisplay`, `DinoAnimator`, `DinosaurRenderer`, `IdleSway`, new bone updaters, the clip and event tables of F2.1, new particle types and client effect classes, overlay layers.
+- **Touches:** `MOD/animations/entity/*`, `MOD/geo/entity/*` (control bones only), `MOD/sounds/entity/**`, `MOD/sounds.json`, `J/registry/SoundInit`, `ThreatDisplay`, `DinoAnimator`, `DinosaurRenderer`, `IdleSway`, new bone updaters, the clip and event tables of F2.1, new particle types and client effect classes, overlay layers.
 
 **In game:** each species moves, eats, drinks, calls, sleeps, fights and dies with its own clips and its own sounds. No species borrows another's roar or clip. Heads turn toward what the animal watches, tails swing behind turns, and no gap opens at a joint.
 
@@ -4539,7 +4539,7 @@ Research designs cited as BD-<n> are in `reports/Book of Dragons and FAUNA Engin
 #### At a glance
 
 - **Own clips and sounds.** Every species has its full clip list and its own sound events.
-- **Clean joints.** No clip opens a hole or seam that the model's rest pose does not have. Each species model gets a joint fix first (D332).
+- **Clean joints.** No clip opens a hole or seam that the model's rest pose does not have.
 - **Living heads and tails.** Code turns the head and neck toward the look target, swings the tail behind turns, and plays short head clips over walking (D333). A tired animal pants (D338).
 - **Weight in every step.** Each footfall gives the body a light bounce (D347), and an animal steps as it turns, never spinning on the spot (D346).
 - **Own warnings.** Each species warns with its own sound, not the T. rex roar.
@@ -4645,8 +4645,8 @@ What needs each added clip:
 - Before the clip work starts, try a Blockbench MCP server on one row (proposal, lead decides, D320). The trial row is the Velociraptor `swim` clip from the jptlw file.
   - Keep the server only if it runs the GeckoLib export, and the clip plays in game as in Blockbench.
   - The server runs code inside Blockbench. Use it on a copy of the REPO file.
-- The agent exports, converts and fixes clips that exist. Who makes a new clip: see Scope: clip quality and joints.
-- The mcblend add-on for Blender is optional for artists (proposal, lead decides, D321). Agent-made clips use it (D331).
+- The agent exports, converts and fixes clips that exist. The artist makes every new clip (D331).
+- The mcblend add-on for Blender is optional for artists (proposal, lead decides, D321).
   - It opens the species `.geo.json` in Blender and writes the new clip to a `.animation.json` file. The artist imports that file into the species `.bbmodel` in Blockbench.
   - It writes a key only where the artist set a key, and only for bones that move. Each key keeps its easing: linear, smooth or step.
   - It cannot open an existing clip. Edits to existing clips stay in Blockbench.
@@ -4668,7 +4668,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
 - A loop clip ends on its first pose.
 - Every keyed bone exists in the model. A keyed bone that never moves is left out.
 - No joint bends past its bend budget (below), unless the model fix for that joint is in.
-- The clip plays the same in the Blender preview, in Blockbench and in game.
+- The clip plays the same in Blockbench and in game.
 
 ##### Checks
 
@@ -4681,7 +4681,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - keys use a form that both GeckoLib and Blockbench open. The GeckoLib plugin 4.2.5 opens the mod's `post: {vector}` keys.
 - [ ] A bend-budget table per species, made from the model: for each joint, the bend in degrees at which a gap opens. The clip test and the code layers read it.
   - The clip test fails a new or changed clip that bends a joint past its budget.
-  - For a clip that is already in the mod, it only reports the joints past budget, until that species' joint fix is in. Many Done clips bend past today's budgets.
+  - For a clip that is already in the mod, it only reports the joints past budget. Many Done clips bend past today's budgets.
 - [ ] A clip check in the unit tests (D344). It poses every clip of every species with GeckoLib 5's own clip evaluation, on the mod's model. It fails on:
   - [ ] In-game check (D427): play one smooth (catmull-rom) clip on both loaders and compare it with Blockbench. All six species' clip files use smooth keyframes, and GeckoLib issue 917 reports that they play as linear on 26.2.
     - Use the clips with the most unevenly spaced keys: Velociraptor (22.9 % of keys), Triceratops (20.7 %) and Brachiosaurus (16.9 %). GeckoLib's smooth easing takes no key times. Add no curve code unless the comparison shows a visible difference.
@@ -4692,39 +4692,11 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - A list per clip turns off the ground rules where they do not apply: swim, drink, lie-down.
   - It is built with F2.3 and runs with the normal tests on every build.
   - Speed sweep, report only: for each species' walk and run clip, step the ground speed over the species' range, pose the clip at the play rate that `MovementGait` gives for that speed, and report the drift per tick of each planted foot against the ground. No pass line until the lead has seen the numbers. A steady-speed sweep does not show turns, speed changes, the start from a stand or a gait switch.
-- [ ] The clip kit's Blender checks run on every agent-made or agent-fixed clip before anybody sees it: holes, poke-through, flicker, foot slip and export match.
-- [ ] The kit's scripts move from `Documents\Minecraft Modding\Animation Work\` into the repo under `tools/animation/`, so the next agent or artist can run them.
 
-##### Joint fix per species (D332)
+##### Who makes a new clip (D331)
 
-The models cause most seams: the joints of a bent neck or leg are already open at rest, and most open after 1 to 5° more bend. A clip cannot close them.
-
-- [ ] Per species, the agent edits a copy of the model, never the mod or REPO file:
-  - 0.5 to 1 px of overlap at each joint;
-  - the pivot on the joint;
-  - a hidden filler cube only where a bend still opens a gap. It reuses the texture area of the cube next to it.
-  - No texture change.
-- [ ] Before and after renders per joint. The lead approves per species. Then the change goes into the mod `.geo.json` and the REPO `.bbmodel`.
-- [ ] A species gets its joint fix before its next new clip, so the new clip gets the larger bend budget.
-- Worst joints (estimates from the box geometry; the renders confirm them):
-  - T. rex: `neck3` to `neck4` is 7.7 px open at rest; `thigh` to `calf` 5.6 px.
-  - Velociraptor: `neck1` to `neck5`, 2.2 to 4.5 px.
-  - Dilophosaurus: `calf` to `ankle`, 4.0 px.
-  - Gallimimus: `legUpper` to `legMiddle`, 3.0 px.
-  - Brachiosaurus: `hips` to `tail1`, 4.5 px.
-  - Head-look budget today, the sum of free pitch over the neck: T. rex 21°, Velociraptor 59°, Dilophosaurus 48°, Triceratops 72°, Brachiosaurus 93°, Gallimimus 150°.
-
-##### Who makes a new clip (D331, D516)
-
-- Case by case. The artist makes a new clip unless the lead gives that Art list row to an agent.
-- An agent clip is a placeholder until the artist replaces it. The kind of clip decides whether an agent can take the row at all (D516):
-  - **Agent:** the body stays upright and the feet stay planted. Idle variants, look around, call, roar, yawn, sneeze, sniff, head shake, eat, drink.
-  - **Agent, and the lead sees the first full pass:** a slow change of posture with the feet on the ground the whole time. Sit, lie down, get up, sleep, rest idle.
-  - **Artist only:** the whole body turns over or leaves the ground (roll, fall, death, jump, landing); a gait cycle (walk, run, limp, swim, turn on the spot); a limb that is free in the air (scratch with a foot, kick); contact with another animal (attack, fight).
-  - A clip with any artist-only part is the artist's as a whole. The agent stops and reports.
-- The agent builds it with the clip kit (mcblend rig of the mod model, solved key poses, the checks above) and the reference the lead approves.
-- After two rounds where a fix trades against another goal, the agent stops, states the limit and recommends a stop point.
-- The row says "Agent-made (D331)". It stays "To check in game" until the lead checks it in game.
+- The artist makes every new clip. Agents make no new clips (lead, 2026-12-12).
+- The agent-made Gallimimus `drink` stays in the mod as a placeholder until the artist replaces it.
 - Clip fixes that add no new motion are not new clips. The agent makes them:
   - rename a clip's bone channel to the model's name where only the name differs (the T. rex right crest bones in 17 clips);
   - leave out keyed bones that never move;
@@ -4771,7 +4743,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - One critically damped spring eases the total yaw and pitch, before the weight curve splits them. Heavy heads use a double spring. The head leads the neck a little.
   - The roar suppression rule above scales it.
   - The look-left and look-right idle clips stay as idle acts.
-  - Until a species has its joint fix, its head look keeps to today's budgets. The T. rex then has about 21° of pitch over its whole neck.
+  - Head look keeps to each species' bend budget. The T. rex has about 21° of pitch over its whole neck.
   - The yaw error wraps to −180° to 180°, so the head turns the short way round.
   - Steady head: while head look has weight, the head takes back `detail.head_steady_share` (0.8) of the body's bob, at most `detail.head_steady_max_degrees` (25°). The bob is measured against a reference that follows over `detail.head_steady_ticks` (10), so on a slope the head still tilts with the body (BD-36, row B137b).
 - [ ] Neck reach:
@@ -4805,7 +4777,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Each species model gets one empty control bone with no cubes. A clip keys it from 0 to 1 to scale a code layer at exact times, for example head look off during a roar.
   - A clip with no control keys uses the rules above, for example the roar suppression.
   - When a clip that keys the control bone ends or is interrupted, the layer weight returns to its rule value through the layer fade, with no jump (D403, AzureLib review AZ7).
-  - The bone is a model change. It goes in with the species' joint fix, and the lead approves it.
+  - The bone is a model change: the agent adds it to the mod `.geo.json` and the REPO `.bbmodel`, and the lead approves it.
 - [ ] Strike claim: an attack clip owns its striking limb. The bake gives each attack clip its claimed bones: the striking bone (D335) and its bone-map group (a leg, the head with neck and jaw, or the tail). During the strike, each client layer adds its change times (1 − claim weight) on those bones, and leg IK on a claimed leg follows the clip's foot. A claim rises and falls over `detail.strike_claim_fade_ticks` (2). At most 2 claims per animal. Server layers and hit parts do not change (BD-36, row B113b).
 - [ ] One bone map per species names the head, neck, tail, leg, foot, jaw or snout, and control bones. Names differ: `head1` on the Brachiosaurus, `legUpperRight` and `thighLeft` on the Velociraptor.
 - [ ] Distance: the head overlay, footfall bounce, head look, neck reach and tail lag run within 32 blocks. Past 32 the pose holds (F2.2). The 32-block line has a 4-block margin on each side (D803), and the hold uses the entity-id phasing of the F2.2 frame skip (BD-8, row I5). Leg IK keeps its F2.1 distances.
@@ -5066,7 +5038,6 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - Footsteps play in time with walk and run for all six species.
 - A loaded Velociraptor clip with a missing bone logs one line that lists the model's bones.
 - The clip-file unit test passes for all six species. No new or changed clip, and no code layer, bends a joint past its bend budget.
-- Each species with its joint fix shows no seam beyond the rest pose in its walk, run, drink and eat clips (before and after renders in the PR).
 - A turning T. rex leads with its head and its tail trails, then settles (a clip in the PR, both loaders).
 - A Gallimimus that speeds up from a walk to a run changes gait smoothly, with its feet in step and no jump in one frame (a clip in the PR, both loaders) (D411).
 - A T. rex that turns hard on the spot swings its tail, the tip trails more than the base, and the tail does not pass through its legs or into the ground (a clip in the PR, both loaders) (D403).
@@ -8361,7 +8332,7 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 
 Combat and movement (D527, from Prehistoric Kingdom Update 17):
 
-- A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D516). No species has one.
+- A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D331). No species has one.
 - A carcass that spreads disease to scavengers. It waits for diseases.
 
 Prey handling, water and climate (D532, from Prehistoric Kingdom Update 18). Swallowing a small kill whole is in Beta (D535):
@@ -9127,8 +9098,8 @@ These rows come from a check of gamedev-cheatsheet.com, a list of 34 general gam
 | D328 | F2.1 | Client leg IK solves once per tick for each animal within 32 blocks. No rule skips an animal out of view. Should the solve skip an animal that did not draw in the last frame, and solve before its next frame when it draws again? | Solve every animal within 32 blocks | Lead decision pending |
 | D329 | BH.1, F2.3 | The BH.1 particle switch (all, reduced, none) repeats the vanilla Particles setting (All, Decreased, Minimal). Vanilla already thins particles that spawn through `ClientLevel.addParticle`. Should Nublar particles use that path and that setting, with only an off switch in the mod? Check this on 26.2 first | Keep the three-way switch | Lead decision pending |
 | D330 | F1.7, F1.9, F1.11, F2.3, F3.1, F4.2 | Who makes the effect art: particle sprites, footprints and the overlays on a species texture? | Answered 2026-11-02 (lead): "yes agents can make the particle sprites. I don't want agents making significant art assets from scratch". Then, the same day, "Yes to all of the above": footprints, the species texture overlays, the yawn effect and the fence spark. The agent that builds an effect makes its effect art: particle sprites, footprints, and the overlays on a species texture (bloody mouth, bloody claws, snow cover). These are small frames at particle size, and crops, recolours or paint-overs of art in the mod or of vanilla particles. The fence spark imports the 17 original 1.16 frames. Agents do not make significant new art from scratch: models, item and block textures and new screen art stay with the artist. The Art list marks 39 rows "Agent makes it (D330)" and 1 row "Agent imports it (D330)" | Answered |
-| D331 | F2.3 | Who makes the missing and placeholder clips? Today the artist makes every new clip; the Gallimimus `drink` was a one-off agent clip | Answered 2026-11-03 (lead): "Let's keep it on a case by case basis". The artist makes new clips. The lead may give one Art list row to an agent, which builds it with the clip kit and the quality bar. The Gallimimus `drink` was the first such row. Clip fixes with no new motion (bone renames, static-bone cleanup, hold clips from the species' own last pose) are agent work | Answered |
-| D332 | F2.3 | How do we fix the joint seams that the models cause? Joints of bent necks and legs are open at rest, and most open after 1 to 5° more bend | Answered 2026-11-03 (lead): agent mock-ups, the lead approves. Per species, the agent edits a copy of the model (overlap, pivot on the joint, a hidden filler cube only where needed, no texture change) and shows before and after renders. After approval the change goes into the mod and the REPO model | Answered |
+| D331 | F2.3 | Who makes the missing and placeholder clips? Today the artist makes every new clip; the Gallimimus `drink` was a one-off agent clip | Answered 2026-12-12 (lead): agents make no new clips; the artist makes every new clip. The agent-made Gallimimus `drink` stays as a placeholder until the artist replaces it. Clip fixes with no new motion (bone renames, static-bone cleanup, hold clips from the species' own last pose) are agent work | Answered |
+| D332 | F2.3 | How do we fix the joint seams that the models cause? Joints of bent necks and legs are open at rest, and most open after 1 to 5° more bend | Answered 2026-12-12 (lead): withdrawn, no joint fix by an agent. Clips keep to each model's bend budget | Answered |
 | D333 | F2.3, F2.2 | Which code-driven animation layers go into Beta? | Answered 2026-11-03 (lead): head look, tail lag, an additive overlay controller for head clips, and neck reach for drinking (and eating where the eat clip exists). Leg IK and the server neck and tail bend were already in F2.1 part B. The head clips play through a Nublar bone updater, not an additive controller (D341) | Answered |
 | D334 | F2.1 | How does the leg IK reuse the CHAOS branch code on GeckoLib 5? | Answered 2026-11-03 (lead): "Approve all three" (D334 to D336). Keep the CHAOS solver and foot planner. Rewrite the part that writes bones: GeckoLib 5 bones are read-only, so it adds rotation deltas to the bone snapshots. Leave out the CHAOS tail part and `ServerLimb` | Answered |
 | D335 | F2.1 | When and where does an attack land? Today every attack deals damage 20 ticks after it starts, whatever the clip length | Answered 2026-11-03 (lead): "Approve all three" (D334 to D336). A `hit` marker in each attack clip sets the hit tick, and the bake fails without it. `attack_reach` counts from the striking bone at that tick, from the bake | Answered |
@@ -9151,7 +9122,7 @@ These rows come from the animation resources research (`reports/Animation resour
 | D345 | F2.3, Art list | The shipped Gallimimus `move.walk` slides each foot 5 to 7.5 px forward when it lands, `move.walk` and `run` sink a foot about 1 px, and `sentry` has keys after its end. Who fixes them? | Answered 2026-11-03 (lead): "Walk skid + sink: agent", "Sentry keys: agent". Both rows go to an agent (D331) | Answered |
 | D346 | F2.5, F2.3 | Should big animals stop turning on the spot? | Answered 2026-11-03 (lead): "Yes, all species". The body turn rate falls as ground speed falls. A standing animal turns only while its legs step | Answered |
 | D347 | F2.3 | Should each footfall give the body a small dip and settle, so steps read as heavy? | Answered 2026-11-03 (lead): "all but the strength needs to be relatively light". All species, light by default, before the leg IK | Answered |
-| D348 | F2.3, Art list | Should clips scale code layers at exact times through one empty control bone per model? | Answered 2026-11-03 (lead): "Yes". One control bone per species model, added with its joint fix after the lead approves it | Answered |
+| D348 | F2.3, Art list | Should clips scale code layers at exact times through one empty control bone per model? | Answered 2026-11-03 (lead): "Yes". One control bone per species model, added by the agent after the lead approves it | Answered |
 
 ### D349 and later: Recrafted overhaul research of 2026-11-04
 
@@ -9381,7 +9352,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D513 | F1.10 | Do the shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) on machines other than the Sequencer use the Sequencer's slanted cyan bars, or the look of their own machine? | Answered 2026-12-03 (lead): "Own texture". Each machine screen has its own widget set in the colours and shapes of its own screen texture and approved mock-up. Only the Sequencer set uses slanted cyan and dark-blue bars and tab trapezoid buttons. The hover box and the status panel float in the world and keep the Sequencer-style frame (D459, D460) | Answered |
 | D514 | F2.3 | Where do the yawn and sneeze effects start: inside the mouth (D500) or at the nostrils? | Answered 2026-12-03 (lead): "Yawns from the mouth, sneezes from the nostrils". The yawn is a mouth effect (D500). The sneeze starts at the nostrils, as the snort does | Answered |
 | D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
-| D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
+| D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-12 (lead): withdrawn, agents make no new clips (D331). The ground roll draft stays outside the mod | Answered |
 | D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. It stays although the Processor plays the same file when it finishes ("keep the start sound as I chose"). Replaced on 2026-12-10: see D566. Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
 | D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". An idle Sequencer that loses power: "play it when idle too". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
 | D519 | F1.11b, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187). Changed by D530 on 2026-12-08: number displays replace the screen, and the model has a fence warning sign | Answered |
@@ -9399,7 +9370,7 @@ These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026
 | D524 | F2.5 | Dominance comes from size, age and the aggression gene only. In Prehistoric Kingdom, wins and losses change herd rank and leadership. Should a fight change dominance? | Answered 2026-12-08 (lead instruction above). Yes. A win adds 10 % for one in-game day, a retreat takes 10 % off, and an animal below 30 % health counts for half. Rank still changes only through a display contest with no damage. The leader stat bonus stays out (D486) | Answered |
 | D525 | F2.5 | The plan slows an animal in a turn and forbids a spin on the spot (D346), but no rule says how fast an animal gathers speed or stops. Prehistoric Kingdom's locomotion pass gives large species mass and momentum, and a tired animal cannot run. Should speed change over a time by body size, and should stamina limit the gait? | Answered 2026-12-08 (lead instruction above). Yes. Rest to full speed takes 6 ticks for the Gallimimus and the Velociraptor, 8 for the Dilophosaurus, 20 for the Triceratops and the Tyrannosaurus and 30 for the Brachiosaurus. Braking takes two thirds of that. Below a third of stamina an animal sprints only to flee, and at zero it walks. Turn lean stays after Beta (D337) | Answered |
 | D526 | F2.1 | A carcass looks the same from death until it vanishes. Prehistoric Kingdom shows decomposition with an overlay. Should a carcass show its age? | Answered 2026-12-08 (lead instruction above). Yes, with a code tint in 4 steps: darker and less saturated. No overlay texture, so no new art. An artist's overlay can replace it later | Answered |
-| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D516), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta. Changed 2026-12-08 (lead): bluff charges and circling come into Beta (D528, D529) | Answered |
+| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D331), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta. Changed 2026-12-08 (lead): bluff charges and circling come into Beta (D528, D529) | Answered |
 | D528 | F2.6 | D527 kept bluff charges out of Beta. How does a bluff charge work with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Triceratops, the Tyrannosaurus, the Velociraptor and the Dilophosaurus (lead, the same day: "let the raptor and dilo bluff too"), with the run clip and no new clip. After its warning the animal may run at the target, stop `attack_reach` + 2 blocks short, hit nothing and warn again. Then it attacks if the target stays. Chance 1 − aggression ÷ 10, at most once per fight, never when hurt, aggressive, guarding young or hunting. The rule is a draft with start values for playtest | Answered |
 | D529 | F2.6 | D527 kept circling out of Beta. How does a fighter circle with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Tyrannosaurus, the Velociraptor, the Dilophosaurus and the Triceratops, with the walk clip and no new clip. Between two strikes the fighter walks an arc of 30° to 90° at `attack_reach` + 2 blocks, head on the target, for its attack cooldown. It walks forward only, because no sideways step clip exists. The Brachiosaurus does not circle. The rule is a draft with start values for playtest | Answered |
 
@@ -9441,7 +9412,7 @@ These rows come from a review of the Prehistoric Kingdom Update 18 highlights of
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D516). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
+| D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D331). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
 | D535 | F2.4, R04 | D532 kept swallowing whole out of Beta. How does a hunter swallow a small kill with the clips that exist? | Answered 2026-12-08 (lead): "Also swallow-whole". In Beta for every carnivore, with the eat clip and no new clip. A killing hit on a target whose box width and height are each at most 25 % of the hunter's box height swallows it: no carcass, no remains, no drops. The hunter gets the food of the loot roll, or the carcass meat pool of a dinosaur, and plays its eat clip once. Never a player or a villager. The rule is a draft with a start value for playtest. Only an actual death swallows; a collapsed tame (D720) is not swallowed. Answered 2026-12-09 (lead, D804): the collapse clause comes with R04. | Answered |
 
 
@@ -9832,4 +9803,5 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
 - **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
+- **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.

@@ -1,5 +1,7 @@
 # Animation clip sheets
 
+> **Retired 2026-12-12 (lead, D331).** Agents make no new clips. The artist makes every new clip. This page stays only for clip fixes that add no new motion (bone renames, static keys, keys past the end, hold clips) and as reference.
+
 One sheet per clip type. Read [the guide](../animation-clip-guide.md) first. The format of a sheet is in [_format.md](_format.md).
 
 Each sheet has: when the clip plays, its length, timed beats per body class, the references to open first, numbers from good blocky-rig clips, species notes, the code layers it touches, faults to avoid, and what is still an inference.

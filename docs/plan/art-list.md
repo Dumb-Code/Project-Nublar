@@ -96,21 +96,21 @@ Status words:
 - An action that borrows the clip of another action needs its own clip. Until the artist makes it, the borrowed clip is a Placeholder and counts as missing.
 - Every species needs the T. rex card extras: startled, shake body, scratch, speak.
 - Young animals play with clips that exist (run, raptor pounce). Play needs no new art.
-- **Who makes a new clip** (D331): the artist, unless the lead gives that row to an agent, case by case. Such a row says "Agent-made (D331)" and stays "To check in game" until the lead checks it in game. An agent clip is a placeholder, and only some kinds can go to an agent (D516): body upright and feet planted: agent. A slow change of posture with the feet on the ground: agent, and the lead sees the first full pass. The body turns over or leaves the ground, a gait cycle, a limb free in the air, or contact with another animal: artist only.
+- **Who makes a new clip** (D331): the artist, always. The agent-made Gallimimus `drink` stays a placeholder until the artist replaces it.
 - **Quality bar:** no hole or seam beyond the rest pose, no part through the body, no flicker, no sliding foot. A loop ends on its first pose. Engineering backlog F2.3 has the checks.
-- **Joint fix first** (D332): each species model has a "Joint fix (seams)" row. The agent edits a copy of the model, with no texture change, and the lead approves it. It comes before the species' next new clip. The same change adds one empty control bone that clips can key (D348).
+- **Control bone** (D348): the agent adds one empty control bone per species model that clips can key. The lead approves it.
 - **Planted feet** (D345): walk and run clips plant their feet with Blockbench IK and "Bake Inverse Kinematics". Each leg gets an IK pole and a null path that closes the loop. The clip check in the unit tests checks the result. The GeckoLib plugin is "GeckoLib Models & Animations" 4.2.5.
 
 ## Summary
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 38 | 3 | 3 | 9 | 35 | 2 | 0 |
-| Velociraptor | 31 | 2 | 31 | 24 | 38 | 1 | 1 |
-| Dilophosaurus | 34 | 1 | 21 | 5 | 74 | 3 | 0 |
-| Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
-| Brachiosaurus | 25 | 3 | 26 | 2 | 35 | 7 | 0 |
-| Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
+| Tyrannosaurus | 38 | 3 | 3 | 9 | 34 | 2 | 0 |
+| Velociraptor | 31 | 2 | 31 | 24 | 37 | 1 | 1 |
+| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 0 |
+| Triceratops | 35 | 4 | 33 | 6 | 29 | 2 | 0 |
+| Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
+| Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
@@ -127,17 +127,17 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **54** | **169** | **71** | **472** | **33** | **1** |
+| **Total (without guns)** | **252** | **54** | **169** | **71** | **466** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1051 (guns not included).
-- **Work left:** 767 rows (471 to make, 71 to export or convert, 169 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1045 (guns not included).
+- **Work left:** 761 rows (465 to make, 71 to export or convert, 169 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
+**Changed since last review:** Agents make no new clips, and the six joint fix rows are gone (lead, 2026-12-12, D331, D332). The 12 taming rows (8 mark overlays, 4 keeper tools) move to Release 1 (R04, D804). Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
 
 ## Questions for the artist and lead
 
@@ -201,9 +201,8 @@ The Decisions register in the Engineering backlog holds the answers to all other
 The large carnivore. It hunts alone or in pairs, roars before it attacks and can break an unpowered fence.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (34)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (Rexy female, Buck male) (3): Female: eyelids (closed eyes); Male: eyelids (closed eyes); Bioluminescence glow mask.
 - Animations (8): Call 2; Roar 3; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Limp (placeholder).
 - Sounds (23):
@@ -232,7 +231,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck3` to `neck4` 7.7 px open at rest; `thigh` to `calf` 5.6 px |
 | Adult model (male and female use it) | The animal | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel |
 | Baby model | Young animals scale from the adult | Not in Beta | F2.1 | REPO dinosaurs/tyrannosaurus/models/old/tbl/tyrannosaurus_juvenile.tbl exists, not used (D155) |
 
@@ -365,9 +363,8 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (38)**
+**To make (37)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (1): Bioluminescence glow mask.
 - Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
@@ -409,7 +406,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck1` to `neck5` 2.2 to 4.5 px open at rest. Nublar model |
 | Sorna adult model (JP3 look) | The Sorna set uses its own JP3 model | Needs export | F2.2 | REPO models/velociraptor_adult_JP3.bbmodel (28 clips inside) |
 | Nublar adult model (JP and TLW look) | The animal | Done | F2.1 | MOD/geo/entity/velociraptor.geo.json. REPO models/velociraptor_adult_jptlw.bbmodel |
 | Infant model | Young animals scale from the adult | Not in Beta | F2.1 | REPO models/tbl/velociraptor_infant_novel.tbl |
@@ -609,9 +605,8 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 The frilled carnivore. It opens its frill and hoots before it attacks, and it spits.
 Milestone: Dinosaurs.
 
-**To make (74)**
+**To make (73)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (14): Bioluminescence glow mask; Male: base (placeholder), back (placeholder), belly (placeholder), pattern (placeholder), red (placeholder), white outline (placeholder), frills (placeholder), frills green (placeholder), frills white (placeholder), frills red (placeholder), eyes (placeholder), claws (placeholder), frill open look (placeholder).
 - Skins, JPTG set (JP3/Sorna group) (1): JPTG: nostrils.
 - Skins, JWD set (JW) (30): JWD female: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws; JWD male: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws.
@@ -647,7 +642,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `calf` to `ankle` 4.0 px open at rest; `neck1` to `neck5` 1.7 to 3.1 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/dilophosaurus.geo.json. REPO models/Dilophosaurus.bbmodel |
 
 ### Skins and textures: JP set
@@ -848,9 +842,8 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 The horned herbivore. It grazes low plants, lives in herds and charges a threat instead of running.
 Milestone: Dinosaurs.
 
-**To make (30)**
+**To make (29)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (JP) (2): Female: eye sockets; Bioluminescence glow mask.
 - Skins, Sorna set (JP3) and horns (2): Female: osteoderms; Male: eye sockets.
 - Animations (15): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
@@ -884,7 +877,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 2.2 px open at rest; `calf` to `ankle` 1.7 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/triceratops.geo.json. REPO models/Triceratops_25_04.bbmodel |
 
 ### Skins and textures: Nublar set (JP)
@@ -1045,9 +1037,8 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (35)**
+**To make (34)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP and JP3 sets (3): JP3 female: back; JP3 male: back; Bioluminescence glow mask.
 - Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
@@ -1081,7 +1072,6 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 4.5 px open at rest; `neck5` to `head1` 1.7 to 2.7 px. JP1 model |
 | Adult model, JP3 look | JP3 set uses its own model | Needs export | F2.2 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips inside) |
 | Adult model, JP1 look | The animal | Done | F2.1 | MOD/geo/entity/brachiosaurus.geo.json. REPO models/brachiosaurus_bb.bbmodel |
 
@@ -1243,9 +1233,8 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 The fast herd omnivore. It watches for danger and runs from threats.
 Milestone: Dinosaurs.
 
-**To make (36)**
+**To make (35)**
 
-- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (1): Bioluminescence glow mask.
 - Skins, JW set (1): Male: belly.
 - Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
@@ -1273,7 +1262,6 @@ Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur 
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `legUpper` to `legMiddle` 3.0 px open at rest; `neck5` to `neck8` 0.8 to 1.4 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/gallimimus.geo.json (newer than REPO models/gallimimus_adult.bbmodel) |
 
 ### Skins and textures: JP set

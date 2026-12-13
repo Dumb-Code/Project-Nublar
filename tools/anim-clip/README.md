@@ -1,5 +1,7 @@
 # Agent clip tools
 
+> **Retired 2026-12-12 (lead, D331).** Agents make no new clips. The artist makes every new clip. This page stays only for clip fixes that add no new motion (bone renames, static keys, keys past the end, hold clips) and as reference.
+
 Tools for an agent that makes or fixes a dinosaur clip. The rules for a clip (when an agent may make one, the taste rules, the hand-in) are in `docs/animation-clip-guide.md`. Read that first. This page is the tool reference: the route, the commands, the settings of every check and what each check cannot see.
 
 ## The route
