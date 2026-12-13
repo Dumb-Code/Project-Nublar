@@ -138,11 +138,13 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * Makes a render state that this renderer extracted draw the whole animal solid black, with no texture colour
-     * and no colour layer: the Sequencer Edit tab's preview of an animal with too little DNA (F1.5 Task 17). The
-     * base pass keeps its texture's alpha, so the outline stays the model's, and its vertex colour black makes every
-     * texel black; no shader pass draws it (D309). Call it after the state is extracted and before it is drawn.
-     * Allocates nothing.
+     * Makes a render state that this renderer extracted draw the whole animal solid black, with no
+     * texture colour and no colour layer: the Sequencer Edit tab's preview of an animal with too
+     * little DNA (F1.5 Task 17). Three values of the state, and no shader pass (D309): the base
+     * pass's vertex colour is black, so every texel is black and the outline stays the model's;
+     * the base pass draws with GeckoLib's render type, not the recolour one, which reads the vertex
+     * colour as a recolour; and no colour layer draws. Call it after the state is extracted and
+     * before it is drawn. Allocates nothing.
      *
      * @param state the extracted render state of a dinosaur
      */
@@ -151,7 +153,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         state.addGeckolibData(BASE_RECOLOURED, Boolean.FALSE);
         boolean[] visible = state.getGeckolibData(LAYER_VISIBLE);
         if (visible != null) {
-            // The array is new in each extraction, so this frame's state is the only one that sees it.
+            // The array is new in each extraction: only this frame's state sees the change.
             Arrays.fill(visible, false);
         }
     }

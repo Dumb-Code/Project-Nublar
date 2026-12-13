@@ -532,7 +532,9 @@ final class EditPage implements SequencerPage {
      */
     private void extractPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (this.candidate.hasModel()) {
-            this.preview.follow(this.candidate.model(), this.shownDrive, gates());
+            // The one value of the editing file that the preview reads: no list copy per frame.
+            int censorBelow = NublarConfig.editing().previewCensorBelow();
+            this.preview.follow(this.candidate.model(), this.shownDrive, censorBelow);
         }
         this.preview.extract(
                 graphics,
@@ -565,6 +567,11 @@ final class EditPage implements SequencerPage {
     /** Returns the whole text of a cut view label, row name or animal name under the pointer. */
     @Override
     public @Nullable Component tooltip(int mouseX, int mouseY) {
+        // First the preview: its Inspect view covers the other parts of the page.
+        Component cut = this.preview.tooltip(mouseX, mouseY);
+        if (cut != null) {
+            return cut;
+        }
         Component label = this.viewSwitch.tooltip(mouseX, mouseY);
         if (label == null) {
             label = this.donorRows.tooltip(mouseX, mouseY);

@@ -100,6 +100,19 @@ public final class EditingConfig {
     }
 
     /**
+     * Returns the base dinosaur's DNA in percent below which the Edit tab's preview hides the
+     * animal ({@code editing.preview_censor_below}): the value of {@link
+     * EditGates#previewCensorBelow()}, without the list copies of {@link #gates()}, for the
+     * preview, which reads it in each frame.
+     *
+     * @return the percent, 0 to 100
+     * @throws IllegalStateException if the server file is not loaded
+     */
+    public int previewCensorBelow() {
+        return rolls.previewCensorBelow.getAsInt();
+    }
+
+    /**
      * Returns the jump height of an animal with no jump gene ({@code editing.jump.base_height}).
      *
      * @return the height in blocks, 0 to 8

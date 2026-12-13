@@ -134,11 +134,12 @@ public final class GenomeEffects {
      * from a dedicated server after a {@code /reload}, or a reload in single player, also one that
      * removes all gene data. No genome change follows such a sync, so {@link #refreshFactors} would
      * not run otherwise. A field read and a compare per tick, and no allocation while the table
-     * stays the same.
+     * stays the same. The Edit tab's preview calls it in each frame for its animal, which no tick
+     * reaches.
      *
      * @param animal the animal
      */
-    static void followGeneTable(Dinosaur animal) {
+    public static void followGeneTable(Dinosaur animal) {
         if (followsAnotherTable(animal.effectStamp())) {
             refreshFactors(animal);
         }

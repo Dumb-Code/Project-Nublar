@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -52,6 +53,8 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.joml.Quaternionfc;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -145,6 +148,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             Constants.modLoc("sequencer/edit/inspect_frame");
     private static final Identifier PREVIEW_CENSOR_STATIC =
             Constants.modLoc("sequencer/edit/censor_static");
+    /** The slack of the preview's read scale and turn. */
+    private static final float SCALE_SLACK = 1.0E-3F;
+    private static final double DEGREE_SLACK = 1.0;
     /** The places of some genes in the list, which is sorted by name. */
     private static final int COLOUR_ROW = 1;
     private static final int GENDER_ROW = 7;
@@ -320,8 +326,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /**
      * The Edit tab's preview (F1.5 Task 17, D811), in pictures for the judges: the largest dinosaur
      * fitted whole beside the player; a zoom of 3x by the wheel, with its chip, the hint and the
-     * Inspect button under the pointer; a double-click back to 1x; the Inspect view, which Esc
-     * closes with the screen left open; and below 30 % DNA the black animal under the static.
+     * Inspect button under the pointer; the Inspect view; and below 30 % DNA the black animal under
+     * a light static. In code: a double-click brings back the fitted 1x, a drag turns the animal,
+     * Back and Esc close the Inspect view, and a cut chip shows its whole text under the pointer.
      */
     private static void checkPreview(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
@@ -331,26 +338,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         rigPreview(fixture, 1.0);
         context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
         capture(fixture, "f15_t17_preview_fit", AWAY, List.of());
-        GuiPoint inside = atPanel(fixture, 223, 74);
-        fixture.pointAtGui(inside.x(), inside.y());
-        context.getInput().scroll(1);
-        context.getInput().scroll(1);
-        context.waitFor(client -> showsText(client, "Zoom 3x"));
-        capture(fixture, "f15_t17_preview_zoom", inside, List.of(PREVIEW_INSPECT_ICON));
-        context.getInput().pressMouse(0);
-        context.getInput().pressMouse(0);
-        context.waitFor(client -> !showsText(client, "Zoom 3x"));
-        click(fixture, atPanel(fixture, 332, 115));
-        // The rows hide under the Inspect view.
-        context.waitFor(client -> showsText(client, "Back")
-                && showsText(client, "Brachiosaurus · Inspect")
-                && !showsText(client, "DNA mix"));
-        capture(fixture, "f15_t17_preview_inspect", AWAY, List.of(PREVIEW_INSPECT_FRAME));
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-        context.waitTicks(SETTLE_TICKS);
-        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen
-                        && !showsText(client, "Back") && showsText(client, "DNA mix"),
-                "Esc keeps the Inspect view or the hidden rows, or closes the screen"));
+        float fitted = context.computeOnClient(client -> previewGroup(client).scale());
+        checkPreviewZoom(fixture, fitted);
+        checkPreviewDrag(fixture);
+        checkInspect(fixture);
+        checkPreviewCutChip(fixture);
         rigPreview(fixture, 0.2);
         context.waitFor(client -> showsText(client, "Brachiosaurus · 20% DNA"));
         capture(fixture, "f15_t17_preview_censored", AWAY, List.of(PREVIEW_CENSOR_STATIC));
@@ -358,20 +350,148 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
     }
 
+    /** A zoom of 3x by the wheel; a double-click brings back the fitted 1x in the box's middle. */
+    private static void checkPreviewZoom(Fixture fixture, float fitted) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint inside = atPanel(fixture, 223, 74);
+        fixture.pointAtGui(inside.x(), inside.y());
+        context.getInput().scroll(1);
+        context.getInput().scroll(1);
+        context.waitFor(client -> showsText(client, "Zoom 3x"));
+        capture(fixture, "f15_t17_preview_zoom", inside, List.of(PREVIEW_INSPECT_ICON));
+        context.runOnClient(client -> require(
+                Math.abs(previewGroup(client).scale() - 3 * fitted) < SCALE_SLACK,
+                "The 3x zoom does not draw the models three times as large"));
+        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(0);
+        context.waitFor(client -> !showsText(client, "Zoom 3x"));
+        GuiPoint middle = atPanel(fixture, 223, 0);
+        context.runOnClient(client -> {
+            GuiEntityGroupRenderState group = previewGroup(client);
+            require(Math.abs(group.scale() - fitted) < SCALE_SLACK
+                            && group.entities().get(0).x() == middle.x(),
+                    "A double-click does not bring back the fitted 1x in the box's middle");
+        });
+    }
+
+    /** With reduced motion the animal stands still, and a drag of 30 px turns it 30 degrees. */
+    private static void checkPreviewDrag(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                client -> MachineHoverBoxClientGameTest.configValue("screen", "reduced_motion"));
+        boolean before = context.computeOnClient(client -> reducedMotion.get());
+        try {
+            context.runOnClient(client -> reducedMotion.set(true));
+            context.waitTicks(SETTLE_TICKS);
+            double still = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            context.waitTicks(SETTLE_TICKS);
+            double later = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            require(Math.abs(later - still) < DEGREE_SLACK, "With reduced motion the animal turns");
+            GuiPoint from = atPanel(fixture, 200, 74);
+            fixture.pointAtGui(from.x(), from.y());
+            context.getInput().holdMouse(0);
+            context.waitTicks(1);
+            fixture.pointAtGui(from.x() + 30, from.y());
+            context.waitTicks(1);
+            context.getInput().releaseMouse(0);
+            context.waitTicks(SETTLE_TICKS);
+            double turned = context.computeOnClient(WidgetSpritesClientGameTest::previewDegrees);
+            double change = Math.floorMod(Math.round(turned - still), 360);
+            require(Math.abs(change - 30) < DEGREE_SLACK,
+                    "A drag of 30 px turns the animal by " + change + " degrees");
+        } finally {
+            context.runOnClient(client -> reducedMotion.set(before));
+        }
+    }
+
+    /** The Inspect view hides the rows; Back closes it, and Esc closes it and keeps the screen. */
+    private static void checkInspect(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint inspect = atPanel(fixture, 332, 115);
+        click(fixture, inspect);
+        context.waitFor(client -> showsText(client, "Back")
+                && showsText(client, "Brachiosaurus · Inspect")
+                && !showsText(client, "DNA mix"));
+        capture(fixture, "f15_t17_preview_inspect", AWAY, List.of(PREVIEW_INSPECT_FRAME));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Back")));
+        context.waitFor(client -> !showsText(client, "Back") && showsText(client, "DNA mix"));
+        click(fixture, inspect);
+        context.waitFor(client -> showsText(client, "Back"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen
+                        && !showsText(client, "Back") && showsText(client, "DNA mix"),
+                "Esc keeps the Inspect view or the hidden rows, or closes the screen"));
+    }
+
+    /** With the picker open the box narrows and cuts the chip; the pointer on it shows it whole. */
+    private static void checkPreviewCutChip(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        String whole = "Brachiosaurus · 100% DNA";
+        click(fixture, context.computeOnClient(client -> textStartCentre(client, "Add donor")));
+        context.waitFor(client -> !showsText(client, whole));
+        context.waitTicks(SETTLE_TICKS);
+        GuiPoint chip = atPanel(fixture, 130, 29);
+        context.runOnClient(client -> require(showsTextAt(client, chip, whole),
+                "The cut chip does not show its whole text under the pointer"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitFor(client -> showsText(client, whole));
+    }
+
     /** Gives the Sequencer a Brachiosaurus genome and the rig's drive with that much of its DNA. */
     private static void rigPreview(Fixture fixture, double dna) {
-        changeSequencer(fixture, machine -> {
-            var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
-            DNAData sample = new DNAData();
-            sample.setEntityType(brachiosaurus);
-            sample.setDnaPercentage(dna);
-            machine.setItem(SequencerMachine.SLOT_STORAGE,
-                    rigDrive(DriveData.EMPTY.withSample(sample)));
-            DinoData genome = new DinoData();
-            genome.setBaseDino(brachiosaurus);
-            genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);
-            machine.setDinoData(genome);
+        changeSequencer(fixture, machine -> rigBrachiosaurus(machine, dna));
+    }
+
+    private static void rigBrachiosaurus(SequencerBlockEntity machine, double dna) {
+        var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        DNAData sample = new DNAData();
+        sample.setEntityType(brachiosaurus);
+        sample.setDnaPercentage(dna);
+        machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY.withSample(sample)));
+        DinoData genome = new DinoData();
+        genome.setBaseDino(brachiosaurus);
+        genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);
+        machine.setDinoData(genome);
+    }
+
+    /**
+     * Returns the preview's group of models. The game's GUI state is empty between frames, so the
+     * screen is extracted once; the preview adds its group to the game's GUI state, as in a frame.
+     */
+    private static GuiEntityGroupRenderState previewGroup(Minecraft client) {
+        GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
+        List<GuiEntityGroupRenderState> groups = new ArrayList<>();
+        client.gameRenderer.gameRenderState().guiRenderState.forEachPictureInPicture(state -> {
+            if (state instanceof GuiEntityGroupRenderState group) {
+                groups.add(group);
+            }
         });
+        require(!groups.isEmpty(), "The preview drew no models");
+        return groups.get(groups.size() - 1);
+    }
+
+    /** Returns the animal's turn in degrees: its rotation is rotationZ(PI), then rotateY. */
+    private static double previewDegrees(Minecraft client) {
+        Quaternionfc turn = previewGroup(client).entities().get(0).rotation();
+        // rotationZ(PI) times rotateY(d) is (-sin(d/2), 0, cos(d/2), 0).
+        return Math.toDegrees(2 * Math.atan2(-turn.x(), turn.z()));
+    }
+
+    /** Returns the middle of the first drawn text that starts with {@code start}. */
+    private static GuiPoint textStartCentre(Minecraft client, String start) {
+        for (GuiProbe.DrawnText line : text(client)) {
+            if (line.value().startsWith(start)) {
+                return new GuiPoint(line.x() + client.font.width(line.value()) / 2, line.y() + 4);
+            }
+        }
+        throw new IllegalStateException("No text that starts with " + start);
+    }
+
+    /** Returns true when the screen, with the pointer at a place, draws a text. */
+    private static boolean showsTextAt(Minecraft client, GuiPoint pointer, String value) {
+        var state = GuiProbe.screen(client, screen(client), pointer.x(), pointer.y());
+        return GuiProbe.text(state).stream().anyMatch(line -> line.value().equals(value));
     }
 
     /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */
