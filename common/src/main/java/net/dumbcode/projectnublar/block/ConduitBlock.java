@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
@@ -34,10 +35,12 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -206,9 +209,20 @@ public final class ConduitBlock extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (level instanceof ServerLevel server) {
-            if (!server.setBlockAndUpdate(pos, replacement.withPropertiesOf(state))) {
+            BlockState upgraded = replacement.withPropertiesOf(state);
+            if (!server.setBlockAndUpdate(pos, upgraded)) {
                 return InteractionResult.FAIL;
             }
+            // Only the server performs the swap, so the sound must include the player who clicked.
+            SoundType sound = upgraded.getSoundType();
+            server.playSound(
+                    null,
+                    pos,
+                    sound.getPlaceSound(),
+                    SoundSource.BLOCKS,
+                    (sound.getVolume() + 1.0F) / 2.0F,
+                    sound.getPitch() * 0.8F);
+            server.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(player, upgraded));
             if (!player.hasInfiniteMaterials()) {
                 stack.shrink(1);
                 ItemStack copper = new ItemStack(this);

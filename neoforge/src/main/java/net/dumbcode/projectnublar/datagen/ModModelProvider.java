@@ -93,6 +93,10 @@ public class ModModelProvider extends ModelProvider {
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
     private static final Identifier MACHINE_PARTICLE =
             Identifier.withDefaultNamespace("block/iron_block");
+    /** The Power Conduit's vanilla copper block placeholder (lead, 2026-12-02, D511). */
+    private static final String COPPER_CONDUIT_TEXTURE = "minecraft:block/copper_block";
+    /** The Gold Power Conduit's vanilla gold block placeholder (D823). */
+    private static final String GOLD_CONDUIT_TEXTURE = "minecraft:block/gold_block";
     /** The low edge of the conduit's cross-section, in pixels; the block's shape uses the same. */
     private static final float CONDUIT_LOW = 8.0F - ConduitBlock.THICKNESS_PIXELS / 2.0F;
     /** The high edge of the conduit's cross-section, in pixels. */
@@ -133,9 +137,9 @@ public class ModModelProvider extends ModelProvider {
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
         powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
-                "minecraft:block/copper_block");
+                COPPER_CONDUIT_TEXTURE);
         powerConduit(blockModels, itemModels, BlockInit.GOLD_POWER_CONDUIT.get(),
-                "minecraft:block/gold_block");
+                GOLD_CONDUIT_TEXTURE);
 
         Stream.of(
                         ItemInit.IRON_FILTER,
