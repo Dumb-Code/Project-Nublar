@@ -5,6 +5,12 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -40,9 +46,26 @@ import net.minecraft.world.item.Items;
  * texture in the fault and running states.
  * <p>{@code f14b_p01_test_machine}: the open Test Machine during a power fault, with the
  * machine frame and inventory visible and nothing to the right of the frame.
+ *
+ * <p>F1.4c P10 (Task 13), in a second world: a survival player loads a powered Fossil Processor
+ * through its screen with the mouse. The code reads the floating panel's lines as the renderer
+ * submits them, from six blocks in front of the machine:
+ *
+ * <ul>
+ *   <li>A filter, a test tube and water, no fossil: the panel has no issue line, and the server's
+ *       issue mask is 0. {@code f14c_p10_processor_idle}: the panel above the idle Processor with
+ *       no red issue line.
+ *   <li>The filter taken out again: the panel says "No filter" and not "No input".
+ *       {@code f14c_p10_processor_no_filter}: the panel with the red line "No filter".
+ *   <li>The filter back, a fossil in and the test tube taken out: the panel says "No input".
+ *       {@code f14c_p10_processor_no_tube}: the panel with the red line "No input".
+ * </ul>
  */
 public final class MachineFaultClientGameTest implements FabricClientGameTest {
     private static final int RESTART_TIMEOUT_TICKS = 10;
+    private static final int PROCESSOR_EMPTY_HOTBAR = 8;
+    private static final double PANEL_DISTANCE = 6.0;
+    private static final int ISSUE_TICKS = 60;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -85,6 +108,69 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             restart(fixture);
             checkScreenBounds(fixture);
         }
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            checkProcessorInputRule(context, world);
+        }
+    }
+
+    /** The Processor's "No input" rule, seen on its floating panel (F1.4c P10). */
+    private static void checkProcessorInputRule(ClientGameTestContext context,
+            TestSingleplayerContext world) {
+        ProcessorScene scene = new ProcessorScene(context, world);
+        PlayerInput input = new PlayerInput(context, world);
+        ProcessorPlayer player = new ProcessorPlayer(input, scene);
+        BlockPos master = ProcessorScene.MASTER;
+        scene.command("time set noon");
+        scene.place(master);
+        scene.power(master);
+        input.gameMode(GameType.SURVIVAL);
+        player.load(master, PROCESSOR_EMPTY_HOTBAR, ItemStack.EMPTY, true);
+        requireIssues(scene, input, List.of(), "f14c_p10_processor_idle");
+
+        player.open(master, PROCESSOR_EMPTY_HOTBAR);
+        scene.clickSlot(Panel.PROCESSOR, ProcessorBlockEntity.SLOT_FILTER);
+        scene.clickSlot(Panel.PROCESSOR, scene.inventorySlot(ProcessorPlayer.FILTER_INDEX));
+        input.closeScreen();
+        requireIssues(scene, input, List.of(text(MachineIssue.NO_FILTER)),
+                "f14c_p10_processor_no_filter");
+
+        input.put(Map.of(ProcessorPlayer.FOSSIL_INDEX, ProcessorPlayer.fossil()));
+        player.open(master, PROCESSOR_EMPTY_HOTBAR);
+        scene.moveToMachine(ProcessorPlayer.FILTER_INDEX, ProcessorBlockEntity.SLOT_FILTER);
+        scene.clickSlot(Panel.PROCESSOR, ProcessorBlockEntity.SLOT_TEST_TUBE);
+        scene.clickSlot(Panel.PROCESSOR, scene.inventorySlot(ProcessorPlayer.TUBE_INDEX));
+        scene.moveToMachine(ProcessorPlayer.FOSSIL_INDEX, ProcessorBlockEntity.SLOT_INPUT);
+        input.closeScreen();
+        requireIssues(scene, input, List.of(text(MachineIssue.NO_INPUT)),
+                "f14c_p10_processor_no_tube");
+    }
+
+    /**
+     * Stands six blocks in front of the Processor, waits until its panel shows exactly these
+     * issue lines and saves the picture.
+     */
+    private static void requireIssues(ProcessorScene scene, PlayerInput input,
+            List<String> issues, String picture) {
+        BlockPos master = ProcessorScene.MASTER;
+        input.stand(new Vec3(master.getX() + 0.5, -60, master.getZ() - PANEL_DISTANCE),
+                new Vec3(master.getX(), -56.5, master.getZ() + 1.0));
+        input.world.getConnection().waitForChunksRender();
+        try {
+            input.context.waitFor(client ->
+                    PanelProbe.of(client, master).issueLines().equals(issues), ISSUE_TICKS);
+        } catch (AssertionError timeout) {
+            List<String> lines = input.context.computeOnClient(client ->
+                    PanelProbe.of(client, master).lines);
+            throw new IllegalStateException(picture + ": the panel reads " + lines
+                    + ", not the issues " + issues, timeout);
+        }
+        input.context.runOnClient(client -> require(!PanelProbe.of(client, master).frame
+                .isEmpty(), picture + ": no status panel was drawn"));
+        scene.capture(picture);
+    }
+
+    private static String text(MachineIssue issue) {
+        return Component.translatable(issue.translationKey()).getString();
     }
 
     private static void checkScreenBounds(Fixture fixture) {

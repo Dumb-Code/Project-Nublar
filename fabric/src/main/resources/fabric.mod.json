@@ -93,7 +93,17 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorScreensClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorPowerMotionClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ColourWheelTextureClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EditColourTryClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.EditColourTryClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SyringeBloodColourClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GlowSquidSyringeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.TooltipFamiliesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.HotbarNameClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineBreakClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ProcessorInputClearedClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterChipClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.IncubatorShiftClickClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerShiftClickClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ConduitTiersClientGameTest"
         ]
     },
     "depends": {

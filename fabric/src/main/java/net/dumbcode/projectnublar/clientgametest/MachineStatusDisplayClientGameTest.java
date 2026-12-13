@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -49,8 +50,31 @@ import org.lwjgl.glfw.GLFW;
  * {@code f110_p07_disabled}: back at six blocks, the panel is hidden by the status-display key.
  * {@code f14b_p09_extracting_dna}: above the working Processor, the panel reads "Extracting DNA"
  * with a whole percent and a nearly empty progress bar at the start of extraction.
+ *
+ * <p>F1.4c P11 (Task 16): with the range at 12 blocks, the camera stands 2, 6, 10, 11.5 and 13
+ * blocks from the working Processor's master (the distance that the panel uses) and looks at the
+ * panel. In each frame the code reads the panel's frame as the renderer submits it: its height on
+ * the screen (the angle between its top and bottom corner, seen from the eye) and its alpha. At 2
+ * blocks the frame is less tall on the screen than at 6; at 10 its alpha is lower than at 6 and
+ * higher than at 11.5; at 13 no panel is drawn. The five pictures side by side:
+ *
+ * <ul>
+ *   <li>{@code f14c_p11_status_2}: the panel close above the machine, smaller than a full-size
+ *       panel would be at this distance.
+ *   <li>{@code f14c_p11_status_6}: the panel at full size and full strength.
+ *   <li>{@code f14c_p11_status_10}: the panel a little see-through, its text still readable.
+ *   <li>{@code f14c_p11_status_11_5}: the panel faint, almost gone.
+ *   <li>{@code f14c_p11_status_13}: the machine with no panel.
+ * </ul>
  */
 public final class MachineStatusDisplayClientGameTest implements FabricClientGameTest {
+    private static final BlockPos PROCESSOR_MASTER = ProcessorScene.MASTER.east(12);
+    /** The default range of the panel, which the fade check needs. */
+    private static final int FADE_RANGE_BLOCKS = 12;
+    /** The height above the master at which the camera looks for the panel. */
+    private static final double PANEL_LOOK_HEIGHT = 3.5;
+    private static final double DISTANCE_SLACK = 0.05;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -83,6 +107,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             exercisePanel(fixture);
             // F8 saves to disk, and the file watcher reloads that value asynchronously.
             checkProcessorPanel(context, fixture.world);
+            checkFade(context, fixture.world, range);
             checkToggleOff(fixture);
         } finally {
             context.runOnClient(client -> {
@@ -98,7 +123,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     private static void checkProcessorPanel(ClientGameTestContext context,
                                             TestSingleplayerContext world) {
         ProcessorScene scene = new ProcessorScene(context, world);
-        var master = ProcessorScene.MASTER.east(12);
+        var master = PROCESSOR_MASTER;
         scene.place(master);
         scene.power(master);
         scene.scene.view(17.5, -60, -4.6, 16.0, -57.7, 1.0);
@@ -135,6 +160,68 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         });
         scene.capture("f14b_p09_extracting_dna");
     }
+
+    /** The panel's size and fade by distance, on the working Processor (F1.4c P11). */
+    private static void checkFade(ClientGameTestContext context, TestSingleplayerContext world,
+            ModConfigSpec.IntValue range) {
+        context.runOnClient(client -> range.set(FADE_RANGE_BLOCKS));
+        PlayerInput input = new PlayerInput(context, world);
+        BlockPos master = PROCESSOR_MASTER;
+        Sight near = sight(input, master, 2.0, "f14c_p11_status_2");
+        Sight full = sight(input, master, 6.0, "f14c_p11_status_6");
+        Sight fading = sight(input, master, 10.0, "f14c_p11_status_10");
+        Sight faint = sight(input, master, 11.5, "f14c_p11_status_11_5");
+        Sight gone = sight(input, master, 13.0, "f14c_p11_status_13");
+        require(near.drawn() && full.drawn() && fading.drawn() && faint.drawn(),
+                "A panel inside the range was not drawn: " + List.of(near, full, fading, faint));
+        require(near.angle() < full.angle(),
+                "At 2 blocks the panel is " + near.angle() + " rad tall on the screen, not less"
+                        + " than the " + full.angle() + " rad at 6 blocks");
+        require(fading.alpha() < full.alpha() && fading.alpha() > faint.alpha(),
+                "The frame's alpha at 6, 10 and 11.5 blocks is " + full.alpha() + ", "
+                        + fading.alpha() + " and " + faint.alpha());
+        require(!gone.drawn(), "A panel was drawn 13 blocks away, past the range");
+    }
+
+    /**
+     * Stands the camera {@code distance} blocks north of the master's centre, looking at the
+     * panel, reads the submitted frame and saves the picture.
+     */
+    private static Sight sight(PlayerInput input, BlockPos master, double distance,
+            String picture) {
+        Vec3 centre = Vec3.atCenterOf(master);
+        double eyeHeight = input.context.computeOnClient(client ->
+                (double) client.player.getEyeHeight());
+        double eyeY = master.getY() + eyeHeight;
+        double rise = eyeY - centre.y;
+        double across = Math.sqrt(distance * distance - rise * rise);
+        Vec3 feet = new Vec3(centre.x, master.getY(), centre.z - across);
+        input.stand(feet, new Vec3(centre.x - 0.5, master.getY() + PANEL_LOOK_HEIGHT,
+                centre.z + 0.5));
+        input.world.getConnection().waitForChunksRender();
+        input.context.waitTicks(2);
+        Sight sight = input.context.computeOnClient(client -> {
+            Vec3 eye = client.player.getEyePosition();
+            double actual = eye.distanceTo(centre);
+            require(Math.abs(actual - distance) < DISTANCE_SLACK,
+                    picture + ": the eye is " + actual + " blocks from the master");
+            PanelProbe panel = PanelProbe.of(client, master);
+            return panel.frame.isEmpty()
+                    ? new Sight(false, 0, 0)
+                    : new Sight(true, panel.frameAngle(master, eye), panel.frameAlpha());
+        });
+        ClientGameTestScreenshots.capture(input.context, picture);
+        return sight;
+    }
+
+    /**
+     * What one frame drew of the panel.
+     *
+     * @param drawn whether a frame was submitted
+     * @param angle its height on the screen in radians
+     * @param alpha its alpha, 0 to 255
+     */
+    private record Sight(boolean drawn, double angle, int alpha) {}
 
     private static void exercisePanel(Fixture fixture) {
         view(fixture, 6);

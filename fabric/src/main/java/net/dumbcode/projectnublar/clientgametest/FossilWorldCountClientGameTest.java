@@ -100,7 +100,18 @@ import org.jetbrains.annotations.Nullable;
  * or on the back wall near the centre of the picture; some may float in the open pocket. The
  * camera is in air (checked), and its line to the centre block first meets a fossil ore
  * (checked). No block shows the magenta and black missing texture.</li>
+ * <li>{@code f14c_default_cave_fossil.png} (F1.4c P5): a natural cave of the default world, lit as
+ * by night vision, with the HUD hidden: a fossil ore (host stone with a bone overlay) in the cave
+ * wall near the centre of the picture. The camera is in the cave's air (checked) and its line to
+ * the ore first meets the ore (checked); the test changed no block of this world (checked: the
+ * blocks around the ore and the camera are the same before and after the picture).</li>
+ * <li>{@code f14c_default_cave_amber.png} (F1.4c P5): the same for an Amber Ore block in a cave
+ * wall.</li>
  * </ul>
+ *
+ * <p>F1.4c P5 (D591): in the default world the chunks with a fossil or amber ore touching air must
+ * be more than {@link #CHUNKS_SHOWING_ORE_BEFORE}, the count of the same 100 chunks before the
+ * veins moved to the cave walls. A cave block is air below the surface of its column.
  */
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
     // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
@@ -125,6 +136,20 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     /** One second for anything that would fall or flow back into the pocket to show itself. */
     private static final int POCKET_SETTLE_TICKS = 20;
     private static final int MAX_LISTED_VIOLATIONS = 20;
+    /**
+     * The default world's chunks with a fossil or amber ore touching air before the veins moved
+     * to the cave walls (F1.4c Task 6). Source: {@code build/playtest/f1.4c/ore-count-before.txt},
+     * the line "default world (what a player sees) | fossil or amber ore | chunks with a block
+     * touching air: 21 of 100 chunks".
+     */
+    private static final int CHUNKS_SHOWING_ORE_BEFORE = 21;
+    /** The most cave exposures of each ore kept as camera candidates. */
+    private static final int MAX_CAVE_CANDIDATES = 200;
+    /** The farthest the camera stands from the ore, in blocks of cave air. */
+    private static final int MAX_CAMERA_BLOCKS = 4;
+    private static final int MIN_CAMERA_BLOCKS = 2;
+    /** Half the side of the box whose blocks must not change for a cave picture. */
+    private static final int UNCHANGED_RADIUS = 6;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -139,6 +164,12 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     .adjustSettings(settings(scene))
                     .create()) {
                 counts.add(generateAndCount(world, scene));
+                if (scene == Scene.DEFAULT) {
+                    addProblem(failures, "cave fossil picture", photographCave(context, world,
+                            counts.getLast().caveFossils(), "f14c_default_cave_fossil"));
+                    addProblem(failures, "cave amber picture", photographCave(context, world,
+                            counts.getLast().caveAmber(), "f14c_default_cave_amber"));
+                }
                 if (scene == Scene.DESERT) {
                     String pictureProblem = photographVein(context, world, counts.getLast());
                     if (pictureProblem != null) {
@@ -270,7 +301,11 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                         BlockState state = section.getBlockState(x, y, z);
                         if (isOre(state)) {
                             BlockPos pos = new BlockPos(baseX + x, baseY + y, baseZ + z);
-                            tally.add(pos, state, touchesAir(level, pos));
+                            boolean exposed = touchesAir(level, pos);
+                            tally.add(pos, state, exposed);
+                            if (exposed) {
+                                tally.addCave(pos, state, caveFace(level, pos));
+                            }
                         }
                     }
                 }
@@ -291,6 +326,123 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             }
         }
         return false;
+    }
+
+    /**
+     * Returns a face of the ore that touches cave air: air below the surface of its column, as
+     * the world surface heightmap has it. Null when no face does.
+     */
+    private static @Nullable Direction caveFace(ServerLevel level, BlockPos pos) {
+        for (Direction face : FACES) {
+            BlockPos next = pos.relative(face);
+            BlockState neighbor = level.getBlockState(next);
+            if ((neighbor.is(Blocks.AIR) || neighbor.is(Blocks.CAVE_AIR))
+                    && next.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, next.getX(),
+                    next.getZ()) - 1) {
+                return face;
+            }
+        }
+        return null;
+    }
+
+    // --- The default world's cave pictures (F1.4c P5) -------------------------------------------
+
+    private static void addProblem(List<String> failures, String what, @Nullable String problem) {
+        if (problem != null) {
+            failures.add(Scene.DEFAULT.label + " " + what + ": " + problem);
+        }
+    }
+
+    /**
+     * Photographs the first ore of the list that a camera in its cave can see, with no block
+     * changed. Returns why no picture could be taken, or null once it is taken.
+     */
+    private static @Nullable String photographCave(ClientGameTestContext context,
+                                                   TestSingleplayerContext world,
+                                                   List<Exposure> exposures, String picture) {
+        if (exposures.isEmpty()) {
+            return "no ore of the 100 chunks touches cave air";
+        }
+        world.getServer().runCommand("gamemode spectator @p");
+        world.getServer().runCommand("effect give @p minecraft:night_vision infinite 0 true");
+        String last = null;
+        for (Exposure exposure : exposures) {
+            BlockPos eye = world.getServer().computeOnServer(
+                    server -> cameraBlock(server.overworld(), exposure));
+            if (eye == null) {
+                last = "no room for the camera in front of " + exposure.pos();
+                continue;
+            }
+            Map<BlockPos, BlockState> before = world.getServer().computeOnServer(
+                    server -> blocksAround(server.overworld(), exposure.pos()));
+            double eyeHeight = world.getServer().computeOnServer(server -> (double) world
+                    .getConnection().getServerPlayer().getEyeHeight());
+            Vec3 target = Vec3.atCenterOf(exposure.pos());
+            world.getServer().runCommand(String.format(Locale.ROOT,
+                    "execute anchored eyes run tp @p %.2f %.2f %.2f facing %.2f %.2f %.2f",
+                    eye.getX() + 0.5D, eye.getY() + 0.5D - eyeHeight, eye.getZ() + 0.5D,
+                    target.x, target.y, target.z));
+            world.getConnection().waitForClientboundPackets();
+            world.getConnection().waitForChunksRender();
+            context.waitTicks(2);
+            String blocked = context.computeOnClient(client -> caveViewProblem(client, exposure));
+            if (blocked != null) {
+                last = blocked;
+                continue;
+            }
+            setHudHidden(context, true);
+            try {
+                ClientGameTestScreenshots.capture(context, picture);
+            } finally {
+                setHudHidden(context, false);
+            }
+            Map<BlockPos, BlockState> after = world.getServer().computeOnServer(
+                    server -> blocksAround(server.overworld(), exposure.pos()));
+            return before.equals(after) ? null
+                    : "a block near the ore at " + exposure.pos() + " changed during the picture";
+        }
+        return last;
+    }
+
+    /** Returns the farthest cave air block in front of the ore's open face, or null. */
+    private static @Nullable BlockPos cameraBlock(ServerLevel level, Exposure exposure) {
+        BlockPos camera = null;
+        for (int blocks = 1; blocks <= MAX_CAMERA_BLOCKS; blocks++) {
+            BlockPos pos = exposure.pos().relative(exposure.face(), blocks);
+            if (!level.getBlockState(pos).isAir()) {
+                break;
+            }
+            if (blocks >= MIN_CAMERA_BLOCKS) {
+                camera = pos.immutable();
+            }
+        }
+        return camera;
+    }
+
+    private static Map<BlockPos, BlockState> blocksAround(ServerLevel level, BlockPos centre) {
+        Map<BlockPos, BlockState> blocks = new HashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-UNCHANGED_RADIUS,
+                -UNCHANGED_RADIUS, -UNCHANGED_RADIUS), centre.offset(UNCHANGED_RADIUS,
+                UNCHANGED_RADIUS, UNCHANGED_RADIUS))) {
+            blocks.put(pos.immutable(), level.getBlockState(pos));
+        }
+        return blocks;
+    }
+
+    /** Says why the camera cannot see the ore, or null when it is in air and sees the ore first. */
+    private static @Nullable String caveViewProblem(Minecraft client, Exposure exposure) {
+        Vec3 eye = client.player.getEyePosition();
+        BlockState atEye = client.level.getBlockState(BlockPos.containing(eye));
+        if (!atEye.isAir()) {
+            return "the camera at " + eye + " is inside " + atEye;
+        }
+        BlockHitResult hit = client.level.clip(new ClipContext(eye, Vec3.atCenterOf(exposure.pos()),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, client.player));
+        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(exposure.pos())) {
+            return "the line from the camera to the ore at " + exposure.pos() + " first meets "
+                    + client.level.getBlockState(hit.getBlockPos()) + " at " + hit.getBlockPos();
+        }
+        return null;
     }
 
     // --- The desert picture --------------------------------------------------------------------
@@ -617,7 +769,12 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                               Map<BiomeGroup, GroupCount> byGroup, GroupCount noGroup,
                               int amber, AirCount amberAir, int chunksWithExposedOre,
                               ChunkLoad load, List<String> violations,
-                              @Nullable BlockPos showcase) {
+                              @Nullable BlockPos showcase, List<Exposure> caveFossils,
+                              List<Exposure> caveAmber) {
+    }
+
+    /** An ore block that touches cave air, and the face that touches it. */
+    private record Exposure(BlockPos pos, Direction face) {
     }
 
     /** Ore blocks that touch air, and the chunks that hold at least one of them. */
@@ -670,6 +827,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         private int chunkAmberAir;
         private int chunksWithExposedOre;
         private int dilophosaurus;
+        private final List<Exposure> caveFossils = new ArrayList<>();
+        private final List<Exposure> caveAmber = new ArrayList<>();
 
         private Tally(Scene scene, FossilTable table, Map<Identifier, FossilTable.Entry> entries) {
             this.scene = scene;
@@ -732,6 +891,17 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             }
         }
 
+        /** Keeps a default-world ore that touches cave air as a camera candidate. */
+        void addCave(BlockPos pos, BlockState state, @Nullable Direction face) {
+            if (scene != Scene.DEFAULT || face == null) {
+                return;
+            }
+            List<Exposure> list = state.getBlock() instanceof FossilBlock ? caveFossils : caveAmber;
+            if (list.size() < MAX_CAVE_CANDIDATES) {
+                list.add(new Exposure(pos.immutable(), face));
+            }
+        }
+
         private void addFossil(BlockPos pos, BlockState state, FossilBlock block) {
             fossils++;
             fossilPositions.add(pos);
@@ -788,8 +958,15 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                 violation("Counted " + chunks + " chunks, not " + CHUNK_COUNT);
             }
             switch (scene) {
-                case DEFAULT, FOREST, TAIGA, SWAMP -> {
-                    // Mixed biomes, or a world for the report only: the per-block checks apply.
+                case DEFAULT -> {
+                    if (chunksWithExposedOre <= CHUNKS_SHOWING_ORE_BEFORE) {
+                        violation(chunksWithExposedOre + " of 100 chunks show a fossil or amber"
+                                + " ore, not more than the " + CHUNKS_SHOWING_ORE_BEFORE
+                                + " before the move to the cave walls");
+                    }
+                }
+                case FOREST, TAIGA, SWAMP -> {
+                    // A world for the report only: the per-block checks apply.
                 }
                 case DESERT -> {
                     if (fossils == 0) {
@@ -820,7 +997,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     Map.copyOf(airBySpecies),
                     Collections.unmodifiableMap(new EnumMap<>(byGroup)), noGroup, amber,
                     amberAir, chunksWithExposedOre, load, List.copyOf(violations),
-                    scene == Scene.DESERT ? densestVein() : null);
+                    scene == Scene.DESERT ? densestVein() : null, List.copyOf(caveFossils),
+                    List.copyOf(caveAmber));
         }
 
         /** The fossil with the most fossils within {@value #VEIN_RADIUS} blocks, or null. */

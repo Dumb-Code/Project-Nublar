@@ -2,45 +2,73 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
- * F1.2 P2. A survival player uses a syringe on a chicken and on a turtle in love mode, through the
- * client (crosshair and right mouse button). Each gives an Embryo Syringe that names its donor.
+ * F1.2 P2 and F1.4c P13 (Task 18, D283). A survival player feeds a chicken wheat seeds and a turtle
+ * seagrass with right-clicks, which puts each in love mode, then uses a syringe on each through the
+ * client (crosshair and right mouse button). Each gives an Embryo Syringe that names its donor. The
+ * player then draws blood from a cow, so the inventory holds the empty, the filled and the embryo
+ * syringe.
  *
- * <p>Code checks, on the server: each use takes one syringe from the hand (3, then 2, then 1) and
- * puts one new stack in the inventory with the {@code embryo} flag, the donor {@code embryo_donor}
- * of the animal's type and no DNA data; the animal keeps its health, has no attacker and is still
- * in love. On the client: the tooltip's name is "Embryo Syringe (Chicken)" or "Embryo Syringe
- * (Turtle)", the icon draws {@code item/syringe_embryo}, and the open inventory draws that name at
- * the mouse.
+ * <p>Code checks, on the server: each feeding puts the animal in love; each embryo draw takes one
+ * syringe from the hand and puts one new stack in the inventory with the {@code embryo} flag, the
+ * donor {@code embryo_donor} of the animal's type and no DNA data; the animal keeps its health, has
+ * no attacker and is still in love. On the client: the tooltip's name is "Embryo Syringe (Chicken)"
+ * or "Embryo Syringe (Turtle)", the icon draws only {@code item/syringe_embryo}, and the open
+ * inventory draws that name at the mouse. The game loaded the embryo sprite from the asset
+ * repository's file (its SHA-256 is {@value #EMBRYO_SHA256}) and the atlas holds it at 16 x 16
+ * pixels, the size of the syringe set. The empty syringe draws only {@code item/syringe} and the
+ * cow's syringe only {@code item/syringe_blood}.
  *
- * <p>Each picture shows the survival inventory over the flat daytime world, with the mouse on one
- * slot and its tooltip beside it:
+ * <p>Pictures, the survival inventory over the flat daytime world:
  *
  * <ul>
- *   <li>{@code f12_p2_chicken_embryo.png}: the 1.12 embryo syringe sprite: a thick barrel of pink
- *       liquid with a dark spot in it and a dark T-shaped plunger (not the DNA sprite, whose thin
- *       barrel holds dark red). The tooltip reads "Embryo Syringe (Chicken)".
+ *   <li>{@code f12_p2_chicken_embryo.png}: the new embryo syringe sprite: the barrel, plunger and
+ *       needle of the syringe set with a pink fill. The tooltip reads "Embryo Syringe (Chicken)".
  *   <li>{@code f12_p2_turtle_embryo.png}: the same embryo sprite. The tooltip reads "Embryo Syringe
  *       (Turtle)".
+ *   <li>{@code f14c_p13_syringe_set.png}: no tooltip. The hotbar holds the empty syringe (a clear
+ *       barrel), the two embryo syringes (pink fills) and the cow's syringe (a red fill), side by
+ *       side: one shape, three fills.
  * </ul>
  */
 public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
     private static final BlockPos CHICKEN = new BlockPos(2, -60, 2);
     private static final BlockPos TURTLE = new BlockPos(7, -60, 2);
-    private static final int SYRINGES = 3;
+    private static final BlockPos COW = new BlockPos(12, -60, 2);
+
+    /** Two for the embryos, one for the cow and one that stays empty in the hand. */
+    private static final int SYRINGES = 4;
+
+    private static final int SEEDS_SLOT = 7;
+    private static final int SEAGRASS_SLOT = 8;
+    private static final String EMBRYO_SHA256 =
+            "5becc92ca8b44eefc75ea9a0485fa47eb598d3369323a309da0fbfd6053d58ad";
+    private static final int SPRITE_PIXELS = 16;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -50,20 +78,35 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
             SyringeScene syringes = new SyringeScene(context, world);
             syringes.survival();
-            syringes.holdSyringes(SYRINGES);
+            syringes.scene.give(
+                    Map.of(
+                            SyringeScene.HAND_SLOT,
+                            new ItemStack(ItemInit.SYRINGE.get(), SYRINGES),
+                            SEEDS_SLOT,
+                            new ItemStack(Items.WHEAT_SEEDS, 2),
+                            SEAGRASS_SLOT,
+                            new ItemStack(Items.SEAGRASS, 2)));
+            syringes.select(SyringeScene.HAND_SLOT);
             UUID chicken = syringes.spawn(EntityTypes.CHICKEN, CHICKEN);
             UUID turtle = syringes.spawn(EntityTypes.TURTLE, TURTLE);
+            context.runOnClient(EmbryoSyringeClientGameTest::checkEmbryoSprite);
 
-            int chickenSlot = drawEmbryo(syringes, chicken, EntityTypes.CHICKEN, 1);
+            int chickenSlot = drawEmbryo(syringes, chicken, EntityTypes.CHICKEN, SEEDS_SLOT, 1);
             show(syringes, chickenSlot, "Embryo Syringe (Chicken)", "f12_p2_chicken_embryo");
-            int turtleSlot = drawEmbryo(syringes, turtle, EntityTypes.TURTLE, 2);
+            int turtleSlot = drawEmbryo(syringes, turtle, EntityTypes.TURTLE, SEAGRASS_SLOT, 2);
             show(syringes, turtleSlot, "Embryo Syringe (Turtle)", "f12_p2_turtle_embryo");
+            showSet(syringes, syringes.spawn(EntityTypes.COW, COW));
         }
     }
 
-    /** Puts the animal in love, uses a syringe on it and returns the new embryo's slot. */
+    /**
+     * Feeds the animal its food with a right-click, uses a syringe on it and returns the new
+     * embryo's slot.
+     */
     private static int drawEmbryo(
-            SyringeScene syringes, UUID id, EntityType<?> donor, int embryos) {
+            SyringeScene syringes, UUID id, EntityType<?> donor, int foodSlot, int embryos) {
+        syringes.select(foodSlot);
+        syringes.use(id);
         int love =
                 syringes.world
                         .getServer()
@@ -72,11 +115,12 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
                                     syringes.mob(id) instanceof Animal,
                                     donor + " is not an animal");
                             Animal animal = (Animal) syringes.mob(id);
-                            animal.setAge(0);
-                            animal.setInLove(syringes.player());
-                            require(animal.isInLove(), donor + " is not in love");
+                            require(
+                                    animal.isInLove(),
+                                    "The food did not put " + donor + " in love");
                             return animal.getInLoveTime();
                         });
+        syringes.select(SyringeScene.HAND_SLOT);
         float before = syringes.health(id);
         List<Integer> old = embryoSlots(syringes);
         syringes.use(id);
@@ -131,5 +175,63 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
             SyringeScene.requireSprite(client, shown, "item/syringe_embryo");
         });
         syringes.showTooltip(slot, List.of(name), picture);
+    }
+
+    /** Requires that the game loaded the asset repository's embryo sprite at 16 x 16 pixels. */
+    private static void checkEmbryoSprite(Minecraft client) {
+        Identifier sprite = Constants.modLoc("item/syringe_embryo");
+        Identifier file = sprite.withPath(path -> "textures/" + path + ".png");
+        try (InputStream stream = client.getResourceManager().getResourceOrThrow(file).open()) {
+            String hash =
+                    HexFormat.of()
+                            .formatHex(
+                                    MessageDigest.getInstance("SHA-256")
+                                            .digest(stream.readAllBytes()));
+            require(EMBRYO_SHA256.equals(hash), "The game loaded the embryo sprite " + hash);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Cannot read " + file, exception);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("No SHA-256 in this Java", exception);
+        }
+        var contents =
+                client.getAtlasManager()
+                        .getAtlasOrThrow(AtlasIds.ITEMS)
+                        .getSprite(sprite)
+                        .contents();
+        require(
+                contents.name().equals(sprite)
+                        && contents.width() == SPRITE_PIXELS
+                        && contents.height() == SPRITE_PIXELS,
+                "The item atlas holds "
+                        + contents.name()
+                        + " at "
+                        + contents.width()
+                        + " x "
+                        + contents.height());
+    }
+
+    /** Draws from the cow, then shows the three kinds of syringe side by side in the inventory. */
+    private static void showSet(SyringeScene syringes, UUID cow) {
+        List<Integer> before = syringes.slots(stack -> stack.has(DataComponentInit.DNA_DATA.get()));
+        syringes.use(cow);
+        List<Integer> filled = syringes.slots(stack -> stack.has(DataComponentInit.DNA_DATA.get()));
+        require(filled.size() == before.size() + 1, "The draw from the cow gave no filled syringe");
+        int filledSlot = filled.getFirst();
+        syringes.awaitClientSlot(filledSlot, syringes.stack(filledSlot));
+        syringes.context.runOnClient(client -> {
+            var inventory = client.player.getInventory();
+            SyringeScene.requireSprite(
+                    client, inventory.getItem(SyringeScene.HAND_SLOT), "item/syringe");
+            SyringeScene.requireSprite(client, inventory.getItem(filledSlot), "item/syringe_blood");
+            for (int slot : embryoSlots(syringes)) {
+                SyringeScene.requireSprite(client, inventory.getItem(slot), "item/syringe_embryo");
+            }
+        });
+        PlayerInput input = new PlayerInput(syringes.context, syringes.world);
+        input.openInventory();
+        input.parkMouse();
+        syringes.context.waitTicks(2);
+        syringes.scene.capture("f14c_p13_syringe_set");
+        input.closeScreen();
     }
 }

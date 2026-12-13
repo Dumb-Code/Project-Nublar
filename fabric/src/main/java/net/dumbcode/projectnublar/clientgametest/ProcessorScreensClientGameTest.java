@@ -8,10 +8,17 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 import static net.dumbcode.projectnublar.clientgametest.ScreenFrames.TOLERANCE;
 
+import java.awt.image.BufferedImage;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
@@ -21,6 +28,8 @@ import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.Fluids;
@@ -78,6 +87,25 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f12_p8_no_power}: the three screens and the small glass are black, the drum meters
  *       are dark, nothing shines; the housing is only a little darker than with power.
  * </ul>
+ *
+ * <p>F1.4c P12 (Task 17), in the idle full-tank state at noon, with the same close camera: the
+ * player opens the screen with a right-click, puts a Common Tyrannosaurus skull fossil into the
+ * input slot with the mouse, closes the screen and comes back to the camera; later the player takes
+ * the fossil out the same way. Code checks: with the fossil in the slot the renderer submits an
+ * item whose faces are the fossil item's own sprites; with the slot empty it submits no item. The
+ * pictures are compared pixel for pixel in their middle part: the picture with the fossil differs
+ * from the one before it, and at least {@value #FOSSIL_PIXELS} of the changed pixels are shades of
+ * the fossil sprite's colours; the picture after the fossil is out equals the one before it went in
+ * (at most {@value #STILL_CHANGE_SHARE} of the pixels changed). With no power (the ribcage of the
+ * work pictures still in the slot) no item is submitted, and the screens are dark.
+ *
+ * <ul>
+ *   <li>{@code f14c_p12_left_screen_skull}: the left screen with the painted skull, as in the idle
+ *       pictures.
+ *   <li>{@code f14c_p12_left_screen_fossil}: the same view with the fossil item drawn on the blue
+ *       glass of the left screen, in place of the painted skull.
+ *   <li>{@code f14c_p12_left_screen_skull_again}: the painted skull back, equal to the first.
+ * </ul>
  */
 public final class ProcessorScreensClientGameTest implements FabricClientGameTest {
     /** The meter indexes of {@code ProcessorScreens}: progress, then water. */
@@ -107,6 +135,23 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
 
     private static final int SYNC_TIMEOUT_TICKS = 80;
 
+    /** The camera of the close pictures and the point that it looks at. */
+    private static final Vec3 CLOSE_UP_EYE = new Vec3(4.91, -59.61, -2.08);
+
+    private static final Vec3 CLOSE_UP_TARGET = new Vec3(4.0, -58.7, 1.0);
+
+    /** An empty hotbar slot for the right-click that opens the screen. */
+    private static final int EMPTY_HOTBAR = 8;
+
+    /** The middle share of each side of a picture that the pixel checks read. */
+    private static final double MIDDLE_SHARE = 0.6;
+
+    /** The least changed pixels in the fossil's colours: the item covers about 8 px of glass. */
+    private static final int FOSSIL_PIXELS = 20;
+
+    /** The largest share of changed pixels between two pictures of the same still view. */
+    private static final double STILL_CHANGE_SHARE = 0.005;
+
     /** The field of view of the close pictures, the least that the game allows. */
     private static final int CLOSE_UP_FOV = 30;
 
@@ -124,6 +169,7 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
                     Restore _ = closeUp(frames)) {
                 showIdle(scene, frames, WATER_STEPS / 2, "f12_p8_idle_half_tank");
                 showIdle(scene, frames, WATER_STEPS, "f12_p8_idle_full_tank");
+                showFossilOnScreen(scene, frames);
                 showWork(scene, frames);
                 showStopped(scene, frames);
                 showNoPower(scene, frames);
@@ -144,8 +190,90 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
      * meters fill most of the picture.
      */
     static Restore closeUp(ScreenFrames frames) {
-        return frames.closeUp(
-                new Vec3(4.91, -59.61, -2.08), new Vec3(4.0, -58.7, 1.0), CLOSE_UP_FOV);
+        return frames.closeUp(CLOSE_UP_EYE, CLOSE_UP_TARGET, CLOSE_UP_FOV);
+    }
+
+    /**
+     * The skull fossil on the left screen (F1.4c P12): the painted skull, the fossil put in with
+     * the mouse, then taken out again. Leaves the slot empty and the camera at the close view.
+     */
+    private static void showFossilOnScreen(ProcessorScene scene, ScreenFrames frames) {
+        PlayerInput input = new PlayerInput(scene.context, scene.world);
+        ProcessorPlayer player = new ProcessorPlayer(input, scene);
+        ItemStack skull =
+                FossilItem.create(
+                        EntityInit.TYRANNOSAURUS_REX.getId(),
+                        FossilPiece.TYRANNOSAURUS_SKULL,
+                        Quality.COMMON,
+                        null);
+        frames.daylight("noon");
+        BufferedImage before = closeLook(scene, "f14c_p12_left_screen_skull");
+        scene.context.runOnClient(client ->
+                require(
+                        Pictures.submittedItemSprites(client, MASTER).isEmpty(),
+                        "The idle Processor with an empty slot draws an item"));
+
+        input.put(Map.of(ProcessorPlayer.FOSSIL_INDEX, skull));
+        player.open(MASTER, EMPTY_HOTBAR);
+        scene.moveToMachine(ProcessorPlayer.FOSSIL_INDEX, SLOT_INPUT);
+        input.closeScreen();
+        Set<Identifier> sprites =
+                scene.context.computeOnClient(client ->
+                        ItemQuads.sprites(ItemQuads.of(client, skull, ItemDisplayContext.FIXED)));
+        scene.context.waitFor(
+                client -> Pictures.submittedItemSprites(client, MASTER).equals(sprites),
+                SYNC_TIMEOUT_TICKS);
+        BufferedImage fossil = closeLook(scene, "f14c_p12_left_screen_fossil");
+        Set<Integer> colours =
+                scene.context.computeOnClient(client -> {
+                    Set<Integer> all = new HashSet<>();
+                    for (Identifier sprite : sprites) {
+                        all.addAll(Pictures.spriteColours(client, sprite));
+                    }
+                    return Set.copyOf(all);
+                });
+        List<Integer> changed = Pictures.changed(before, fossil, MIDDLE_SHARE);
+        long fossilPixels =
+                changed.stream().filter(pixel -> Pictures.isShadeOf(pixel, colours)).count();
+        require(
+                fossilPixels >= FOSSIL_PIXELS,
+                "Of "
+                        + changed.size()
+                        + " changed pixels, "
+                        + fossilPixels
+                        + " have the fossil sprite's colours");
+
+        takeOutAgain(scene, player, before);
+    }
+
+    /** Takes the fossil out with the mouse; the painted skull comes back as it was. */
+    private static void takeOutAgain(
+            ProcessorScene scene, ProcessorPlayer player, BufferedImage before) {
+        player.takeFossil(MASTER, EMPTY_HOTBAR);
+        player.input.closeScreen();
+        scene.context.waitFor(
+                client -> Pictures.submittedItemSprites(client, MASTER).isEmpty(),
+                SYNC_TIMEOUT_TICKS);
+        BufferedImage after = closeLook(scene, "f14c_p12_left_screen_skull_again");
+        int still = Pictures.changed(before, after, MIDDLE_SHARE).size();
+        int middle = (int) (before.getWidth() * MIDDLE_SHARE * before.getHeight() * MIDDLE_SHARE);
+        require(
+                still <= middle * STILL_CHANGE_SHARE,
+                still + " pixels differ between the painted skull before and after the fossil");
+    }
+
+    /** Goes back to the close camera, lets the screens settle and saves a picture. */
+    private static BufferedImage closeLook(ProcessorScene scene, String picture) {
+        scene.scene.view(
+                CLOSE_UP_EYE.x,
+                CLOSE_UP_EYE.y,
+                CLOSE_UP_EYE.z,
+                CLOSE_UP_TARGET.x,
+                CLOSE_UP_TARGET.y,
+                CLOSE_UP_TARGET.z);
+        scene.context.waitTicks(SETTLE_TICKS);
+        scene.context.runOnClient(client -> ProcessorScene.requireInView(client, MASTER));
+        return Pictures.read(scene.capture(picture));
     }
 
     /** Adds water up to a level of the tank's capacity on the server. Server thread only. */
@@ -393,6 +521,14 @@ public final class ProcessorScreensClientGameTest implements FabricClientGameTes
                     screens.pictureLight() < TOLERANCE && screens.housingLight() < TOLERANCE,
                     "The unpowered Processor still shines: " + ScreenFrames.describe(screens));
             return null;
+        });
+        scene.context.runOnClient(client -> {
+            require(
+                    !processor(client.level).shownInput().isEmpty(),
+                    "The no-power check needs a fossil in the slot");
+            require(
+                    Pictures.submittedItemSprites(client, MASTER).isEmpty(),
+                    "The unpowered Processor draws its fossil on the dark left screen");
         });
         frames.captureStill("f12_p8_no_power");
     }

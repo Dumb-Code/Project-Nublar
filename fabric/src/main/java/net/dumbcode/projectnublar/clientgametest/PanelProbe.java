@@ -1,0 +1,209 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.client.machine.MachineSprites;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * What a machine's renderer submits for its floating status panel in one frame, read through the
+ * same render-state extraction and submission that the frame uses: the text lines, and the corners
+ * of the frame and of the bar fills in the pose of the master cell's corner. Client thread only.
+ */
+final class PanelProbe extends SubmitNodeStorage {
+    private static final RenderType FRAME = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
+    private static final RenderType FILL = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
+
+    /** The panel's text lines, in submit order. */
+    final List<String> lines = new ArrayList<>();
+
+    /** The frame's vertices. Empty when no panel is drawn. */
+    final List<Vertex> frame = new ArrayList<>();
+
+    /** The vertices of the bar fills. */
+    final List<Vertex> fill = new ArrayList<>();
+
+    private PanelProbe() {}
+
+    /** Extracts and submits the machine at the master as the frame does now. */
+    static PanelProbe of(Minecraft client, BlockPos master) {
+        BlockEntity entity = client.level.getBlockEntity(master);
+        require(entity instanceof MachineBlockEntity, "No machine at " + master);
+        var dispatcher = client.getBlockEntityRenderDispatcher();
+        var state =
+                dispatcher.tryExtractRenderState(
+                        entity,
+                        client.getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                        null,
+                        true);
+        PanelProbe probe = new PanelProbe();
+        if (state != null) {
+            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            dispatcher.submit(state, new PoseStack(), probe, camera);
+        }
+        return probe;
+    }
+
+    /** Returns true when a line equals the text. */
+    boolean hasLine(String text) {
+        return this.lines.contains(text);
+    }
+
+    /** Returns the lines that name a machine issue, such as "No input" or "No filter". */
+    List<String> issueLines() {
+        List<String> found = new ArrayList<>();
+        for (MachineIssue issue : MachineIssue.values()) {
+            String text = Component.translatable(issue.translationKey()).getString();
+            if (this.lines.contains(text)) {
+                found.add(text);
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** Returns the frame's alpha, 0 to 255; 0 when no frame is drawn. */
+    int frameAlpha() {
+        int alpha = 0;
+        for (Vertex vertex : this.frame) {
+            alpha = Math.max(alpha, vertex.colour() >>> 24);
+        }
+        return alpha;
+    }
+
+    /** Returns the area that the bar fills cover, in the square units of the panel's pose. */
+    double fillArea() {
+        double area = 0;
+        for (int quad = 0; quad + 3 < this.fill.size(); quad += 4) {
+            Vec3 a = this.fill.get(quad).position();
+            Vec3 b = this.fill.get(quad + 1).position();
+            Vec3 d = this.fill.get(quad + 3).position();
+            area += b.subtract(a).cross(d.subtract(a)).length();
+        }
+        return area;
+    }
+
+    /**
+     * Returns the angle in radians between the frame's highest and lowest corner, seen from the
+     * eye: the panel's height on the screen. The vertices are relative to the master's corner.
+     */
+    double frameAngle(BlockPos master, Vec3 eye) {
+        require(!this.frame.isEmpty(), "No status panel frame was drawn at " + master);
+        Vertex top = this.frame.getFirst();
+        Vertex bottom = this.frame.getFirst();
+        for (Vertex vertex : this.frame) {
+            if (vertex.position().y > top.position().y) {
+                top = vertex;
+            }
+            if (vertex.position().y < bottom.position().y) {
+                bottom = vertex;
+            }
+        }
+        Vec3 corner = Vec3.atLowerCornerOf(master);
+        Vec3 up = corner.add(top.position()).subtract(eye);
+        Vec3 down = corner.add(bottom.position()).subtract(eye);
+        double cosine = up.dot(down) / (up.length() * down.length());
+        return Math.acos(Math.clamp(cosine, -1.0, 1.0));
+    }
+
+    @Override
+    public void submitCustomGeometry(
+            PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
+        if (type.equals(FRAME)) {
+            renderer.render(pose.last(), new Recorder(this.frame));
+        } else if (type.equals(FILL)) {
+            renderer.render(pose.last(), new Recorder(this.fill));
+        }
+    }
+
+    @Override
+    public void submitText(
+            PoseStack pose,
+            float x,
+            float y,
+            FormattedCharSequence text,
+            boolean shadow,
+            Font.DisplayMode mode,
+            int light,
+            int color,
+            int background,
+            int outlineColor) {
+        this.lines.add(GuiProbe.string(text));
+    }
+
+    /**
+     * One submitted vertex.
+     *
+     * @param position its place in the pose of the master's corner
+     * @param colour its colour as {@code 0xAARRGGBB}
+     */
+    record Vertex(Vec3 position, int colour) {}
+
+    /** Keeps each vertex's place and colour. */
+    private static final class Recorder implements VertexConsumer {
+        private final List<Vertex> vertices;
+        private Vec3 position = Vec3.ZERO;
+
+        Recorder(List<Vertex> vertices) {
+            this.vertices = vertices;
+        }
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            this.position = new Vec3(x, y, z);
+            this.vertices.add(new Vertex(this.position, 0));
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return setColor((alpha << 24) | (red << 16) | (green << 8) | blue);
+        }
+
+        @Override
+        public VertexConsumer setColor(int colour) {
+            this.vertices.set(this.vertices.size() - 1, new Vertex(this.position, colour));
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            return this;
+        }
+    }
+}

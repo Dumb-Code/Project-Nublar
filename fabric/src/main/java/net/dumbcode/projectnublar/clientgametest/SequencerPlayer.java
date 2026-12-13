@@ -1,0 +1,134 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import java.util.function.Function;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.widget.BorderedButton;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * A player at a Sequencer: opens its screen with a right-click, chooses a tab with a click and
+ * moves stacks through the slot pop-up with the mouse. GameTest thread only.
+ */
+final class SequencerPlayer {
+    /** The left edges of the tabs on the frame, from the screen's left edge, and their row. */
+    static final int SEQUENCE_TAB_X = 131;
+
+    static final int SYNTHESIS_TAB_X = 305;
+    static final int TAB_Y = 10;
+    static final GuiPoint AWAY = new GuiPoint(2, 2);
+    private static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
+
+    final PlayerInput input;
+
+    SequencerPlayer(PlayerInput input) {
+        this.input = input;
+    }
+
+    /** Right-clicks the Sequencer's front from {@code feet} and waits for its screen. */
+    void open(BlockPos master, Vec3 feet) {
+        this.input.useAt(
+                feet,
+                PlayerInput.faceCentre(master, Direction.NORTH),
+                hit -> hit.getBlockPos().closerThan(master, 4));
+        this.input.context.waitForScreen(SequencerScreen.class);
+        this.input.parkMouse();
+    }
+
+    /** Clicks a tab of the frame. */
+    void tab(int tabX) {
+        GuiPoint tab =
+                this.input.context.computeOnClient(client ->
+                        new GuiPoint(
+                                screen(client).leftPos() + tabX, screen(client).topPos() + TAB_Y));
+        click(tab);
+    }
+
+    /** Clicks a place in GUI pixels with the left button and waits for both sides. */
+    void click(GuiPoint point) {
+        this.input.pointAtGui(point.x(), point.y());
+        this.input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        this.input.sync();
+    }
+
+    /**
+     * Opens a page slot's pop-up with a click, shift-clicks the stack of an inventory slot into it
+     * and closes the pop-up with a click outside the frame.
+     */
+    void insert(Function<SequencerMenu, Slot> display, int inventoryIndex) {
+        openPopup(display);
+        this.input.shiftClickSlot(this.input.inventorySlot(inventoryIndex));
+        closePopup();
+    }
+
+    /**
+     * Opens a page slot's pop-up with a click, takes the machine slot's stack with the mouse into
+     * an empty inventory slot and closes the pop-up with a click outside the frame.
+     */
+    void remove(
+            Function<SequencerMenu, Slot> display,
+            Function<SequencerMenu, Slot> machine,
+            int inventoryIndex) {
+        openPopup(display);
+        int slot =
+                this.input.context.computeOnClient(
+                        client -> machine.apply(screen(client).getMenu()).index);
+        this.input.clickSlot(slot, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        this.input.clickSlot(this.input.inventorySlot(inventoryIndex), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        closePopup();
+    }
+
+    /** Clicks a page slot and waits until its pop-up's frame shows. */
+    void openPopup(Function<SequencerMenu, Slot> display) {
+        int slot =
+                this.input.context.computeOnClient(
+                        client -> display.apply(screen(client).getMenu()).index);
+        this.input.clickSlot(slot, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        this.input.context.waitFor(SequencerPlayer::showsPopup);
+    }
+
+    /** Closes the pop-up with a click outside the frame and waits until it is gone. */
+    void closePopup() {
+        click(AWAY);
+        this.input.context.waitFor(client -> !showsPopup(client));
+    }
+
+    /** Clicks the Begin button of the Synthesis tab. */
+    void begin() {
+        GuiPoint centre =
+                this.input.context.computeOnClient(client -> {
+                    for (var child : screen(client).children()) {
+                        if (child instanceof BorderedButton button && button.visible) {
+                            require(button.active, "The Begin button is off");
+                            return new GuiPoint(
+                                    button.getX() + button.getWidth() / 2,
+                                    button.getY() + button.getHeight() / 2);
+                        }
+                    }
+                    throw new IllegalStateException("The Synthesis tab shows no Begin button");
+                });
+        click(centre);
+    }
+
+    static boolean showsPopup(Minecraft client) {
+        SequencerScreen screen = screen(client);
+        return GuiProbe.hasSprite(
+                client, GuiProbe.screen(client, screen, AWAY.x(), AWAY.y()), SLOT_DIALOG);
+    }
+
+    static SequencerScreen screen(Minecraft client) {
+        require(client.gui.screen() instanceof SequencerScreen, "Expected the Sequencer screen");
+        return (SequencerScreen) client.gui.screen();
+    }
+}

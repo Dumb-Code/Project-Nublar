@@ -3,14 +3,18 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -47,6 +51,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -96,7 +101,11 @@ import org.lwjgl.glfw.GLFW;
  * and 3.
  * {@code f14_t16_popup_outline} shows the outline growing from the sample slot over the dimmed
  * page, with no dialog yet. {@code f14_t16_popup} shows the titled dialog and inventory after
- * the outline arrives.
+ * the outline arrives. After a pop-up closes by a click outside its frame, and after one closes
+ * by a tab change with the keyboard, the page's controls work again (F1.4c P17): over the drive's
+ * page slot the pointer is not the no-entry cursor and the drive's tooltip shows; a click on the
+ * sample's page slot opens its pop-up again; and each widget of the Edit tab that took the pointer
+ * before the first pop-up opened (its cursor was not the no-entry cursor) still takes it.
  * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
  * the faint icons and the "Insert a drive" chip.
  * {@code f14_p02_full_entry} shows a sample whose entry is full already, during a synthesis: the
@@ -136,6 +145,7 @@ import org.lwjgl.glfw.GLFW;
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
+    private static final Field PENDING_CURSOR = pendingCursorField();
     private static final Identifier TAB_HOVER = Constants.modLoc("sequencer/tab_hover");
     private static final Identifier GLOW_SLOT = Constants.modLoc("sequencer/glow_slot");
     private static final Identifier POPUP_OUTLINE = Constants.modLoc("sequencer/popup_outline");
@@ -1029,6 +1039,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      */
     private static void checkSlotPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
+        Set<String> editControls = editControls(fixture);
         GuiPoint sampleSlot = atPanel(fixture, 35, 161);
         long startNanos = clickSlotWithoutSync(fixture, sampleSlot);
         context.runOnClient(client -> {
@@ -1074,8 +1085,100 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
                         && !shows(client, screen, POPUP_OUTLINE));
+        requireControlsWork(fixture, editControls, "A click outside the frame");
         checkDrivePopup(fixture);
-        checkSynthesisPopup(fixture);
+        checkSynthesisPopup(fixture, editControls);
+    }
+
+    /**
+     * Returns the widgets of the Edit tab that take the pointer now: the cursor over their middle
+     * is not the no-entry cursor. Visits the Edit tab and comes back to the Sequence tab.
+     */
+    private static Set<String> editControls(Fixture fixture) {
+        click(fixture, atPanel(fixture, 210, 10));
+        fixture.context.waitTicks(SETTLE_TICKS);
+        Set<String> controls = fixture.context.computeOnClient(client -> {
+            var screen = screen(client);
+            Set<String> found = new HashSet<>();
+            for (var child : screen.children()) {
+                if (child instanceof AbstractWidget widget && widget.visible) {
+                    GuiPoint middle = center(widget);
+                    if (cursorAt(client, screen, middle) != CursorTypes.NOT_ALLOWED) {
+                        found.add(describe(widget));
+                    }
+                }
+            }
+            return Set.copyOf(found);
+        });
+        click(fixture, atPanel(fixture, 131, 10));
+        fixture.context.waitTicks(SETTLE_TICKS);
+        return controls;
+    }
+
+    /**
+     * After a pop-up closed: on the Sequence tab the drive's page slot shows its tooltip and no
+     * no-entry cursor, the sample's page slot opens its pop-up on a click, and every Edit tab
+     * control of {@code before} still takes the pointer. Leaves the Sequence tab shown.
+     */
+    private static void requireControlsWork(Fixture fixture, Set<String> before, String after) {
+        ClientGameTestContext context = fixture.context;
+        context.runOnClient(client -> requirePopupClosed(client, after));
+        GuiPoint drive = context.computeOnClient(client ->
+                slotCentre(screen(client), screen(client).getMenu().storageDisplaySlot));
+        fixture.pointAtGui(drive.x(), drive.y());
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            var screen = screen(client);
+            ItemStack stack = screen.getMenu().storageDisplaySlot.getItem();
+            require(!stack.isEmpty(), after + ": the drive's page slot shows no drive");
+            require(cursorAt(client, screen, drive) != CursorTypes.NOT_ALLOWED,
+                    after + ": the pointer over the drive's slot is the no-entry cursor");
+            String name = stack.getHoverName().getString();
+            require(GuiProbe.text(GuiProbe.screen(client, screen, drive.x(), drive.y())).stream()
+                            .anyMatch(line -> line.value().equals(name)),
+                    after + ": no tooltip " + name + " over the drive's slot");
+        });
+        GuiPoint sample = atPanel(fixture, 35, 161);
+        click(fixture, sample);
+        waitForPopup(context, after + ", then a click on the sample's slot");
+        click(fixture, sample);
+        context.runOnClient(client -> requirePopupClosed(client, after + ", the second click"));
+        context.waitFor(client -> !shows(client, screen(client), POPUP_OUTLINE));
+
+        click(fixture, atPanel(fixture, 210, 10));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> {
+            var screen = screen(client);
+            Set<String> blocked = new HashSet<>(before);
+            for (var child : screen.children()) {
+                if (child instanceof AbstractWidget widget && widget.visible
+                        && cursorAt(client, screen, center(widget)) != CursorTypes.NOT_ALLOWED) {
+                    blocked.remove(describe(widget));
+                }
+            }
+            require(blocked.isEmpty(), after + ": these Edit tab controls show the no-entry"
+                    + " cursor or are gone: " + blocked);
+        });
+        click(fixture, atPanel(fixture, 131, 10));
+        context.waitTicks(SETTLE_TICKS);
+    }
+
+    /** Returns the cursor that the screen asks for with the pointer at a place. */
+    private static CursorType cursorAt(Minecraft client, SequencerScreen screen, GuiPoint point) {
+        GuiGraphicsExtractor graphics =
+                new GuiGraphicsExtractor(client, new GuiRenderState(), point.x(), point.y());
+        screen.extractRenderStateWithTooltipAndSubtitles(graphics, point.x(), point.y(), 0F);
+        try {
+            CursorType cursor = (CursorType) PENDING_CURSOR.get(graphics);
+            return cursor == null ? CursorType.DEFAULT : cursor;
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException("Cannot read the requested cursor", exception);
+        }
+    }
+
+    private static String describe(AbstractWidget widget) {
+        return widget.getClass().getSimpleName() + " '" + widget.getMessage().getString()
+                + "' at " + widget.getX() + ", " + widget.getY();
     }
 
     /** Returns a lower bound on the time of the frame the screen uses to open the pop-up. */
@@ -1177,7 +1280,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * it, a tab change with the keyboard closes it, and a resize, which switches this tab's open
      * slot off, closes it and leaves no dim.
      */
-    private static void checkSynthesisPopup(Fixture fixture) {
+    private static void checkSynthesisPopup(Fixture fixture, Set<String> editControls) {
         ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 305, 10));
         GuiPoint waterSlot = context.computeOnClient(client ->
@@ -1203,6 +1306,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             require(menu.storageDisplaySlot.isActive() && !menu.waterInputSlot.isActive(),
                     "A tab change with the keyboard left the slots of the pop-up on");
         });
+        requireControlsWork(fixture, editControls, "A tab change with the keyboard");
 
         click(fixture, atPanel(fixture, 305, 10));
         click(fixture, waterSlot);
@@ -2321,6 +2425,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         @Override
         public FormattedCharSequence getVisualOrder(FormattedText logicalOrder) {
             return this.base.getVisualOrder(logicalOrder);
+        }
+    }
+
+    private static Field pendingCursorField() {
+        try {
+            Field field = GuiGraphicsExtractor.class.getDeclaredField("pendingCursor");
+            field.setAccessible(true);
+            return field;
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Cannot read GuiGraphicsExtractor.pendingCursor",
+                    exception);
         }
     }
 

@@ -2,15 +2,18 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_CHIP_UPGRADE;
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_TANK_UPGRADE;
+import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_WATER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -22,8 +25,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -54,6 +59,22 @@ import org.jetbrains.annotations.Nullable;
  * has 2 tanks in one picture and 1 in the other, 3 in all. Machine 3 (gold) has 2 and 2, 4 in all.
  * Machine 4 (diamond) has 4 and 4, 8 in all. Machine 5, upgraded through its screen, looks the same
  * as machine 4 in both pictures.
+ *
+ * <p>F1.4c P8 (Task 12, D143), after those pictures, with the hover box shown: the player
+ * right-clicks machine 1 with a Netherite Tank Upgrade. Code checks: the hand is empty, the
+ * machine's tank tier is 4 on the server and on the client, and the hover box says "Tank: tier 4".
+ * Through the screen the player then puts water buckets one by one into the water slot and takes
+ * each empty bucket back: {@value #NETHERITE_BUCKETS} buckets go in (the tank holds {@value
+ * #NETHERITE_BUCKETS} x 1000 mB) and the next one stays a full bucket in the slot. Machine 5 takes
+ * the Netherite Tank in its tank slot with the mouse, and the Diamond Tank comes back to the
+ * pointer.
+ *
+ * <ul>
+ *   <li>{@code f14c_p08_netherite_screen.png}: machine 1's screen with the Netherite Tank in the
+ *       tank slot, the full water bucket still in the water slot and the water gauge full.
+ *   <li>{@code f14c_p08_netherite_tanks.png}: machine 1 from the east, close: it shows the Diamond
+ *       tanks (4 small blue cylinders on this side), as machine 4 does: no netherite model exists.
+ * </ul>
  */
 public final class ProcessorTanksClientGameTest implements FabricClientGameTest {
     private static final int SPACING_BLOCKS = 3;
@@ -76,6 +97,15 @@ public final class ProcessorTanksClientGameTest implements FabricClientGameTest 
                     ItemInit.GOLD_COMPUTER_CHIP,
                     ItemInit.DIAMOND_COMPUTER_CHIP);
     private static final int TANK_ITEM = 9;
+    private static final int NETHERITE_TIER = 4;
+
+    /** The Netherite tank's buckets: guess G4, the Diamond value plus the Diamond step. */
+    private static final int NETHERITE_BUCKETS = 12;
+
+    private static final int BUCKET_MB = 1000;
+    private static final int FIRST_BUCKET_INDEX = 9;
+    private static final int EMPTY_HOTBAR = 8;
+    private static final int HOVER_TICKS = 40;
     private static final int CHIP_ITEM = 10;
     private static final WindowSize WIDE = new WindowSize(1280, 720, 2);
     private static final double ROW_MIDDLE_Z = 7.0;
@@ -110,7 +140,132 @@ public final class ProcessorTanksClientGameTest implements FabricClientGameTest 
                     captureRow(scene, 3.0 - CAMERA_DISTANCE, "f13_p10_tanks_west");
                 }
             }
+            netherite(scene);
         }
+    }
+
+    /** The Netherite Tank by right-click and by the screen slot, and its 12 buckets (P8). */
+    private static void netherite(ProcessorScene scene) {
+        PlayerInput input = new PlayerInput(scene.context, scene.world);
+        ProcessorPlayer player = new ProcessorPlayer(input, scene);
+        BlockPos machine = ROW.getFirst();
+        input.give(Map.of(0, new ItemStack(ItemInit.NETHERITE_TANK_UPGRADE.get())));
+        input.select(0);
+        player.rightClick(machine);
+        require(
+                input.stack(0).isEmpty(),
+                "The right-click left " + input.stack(0) + " in the hand");
+        requireTankTier(scene, machine, NETHERITE_TIER);
+        String tier = "Tank: tier " + NETHERITE_TIER;
+        scene.context.waitFor(
+                client -> GeneratorHoverClientGameTest.hudText(client).contains(tier), HOVER_TICKS);
+        fillWithBuckets(scene, input, player, machine);
+        putNetheriteIntoTheSlot(scene, input);
+
+        try (Restore _ = scene.hideReadouts()) {
+            scene.scene.view(
+                    machine.getX() + 4.5,
+                    -59.5,
+                    machine.getZ() + 0.5,
+                    machine.getX(),
+                    -59.5,
+                    machine.getZ() + 1.0);
+            scene.context.runOnClient(client -> ProcessorScene.requireInView(client, machine));
+            scene.capture("f14c_p08_netherite_tanks");
+        }
+    }
+
+    /**
+     * Puts water buckets one by one into the water slot through the screen and takes each empty
+     * bucket back, until the tank is full and the next bucket stays full in the slot.
+     */
+    private static void fillWithBuckets(
+            ProcessorScene scene, PlayerInput input, ProcessorPlayer player, BlockPos machine) {
+        Map<Integer, ItemStack> buckets = new HashMap<>();
+        for (int bucket = 0; bucket <= NETHERITE_BUCKETS; bucket++) {
+            buckets.put(FIRST_BUCKET_INDEX + bucket, new ItemStack(Items.WATER_BUCKET));
+        }
+        input.give(buckets);
+        player.open(machine, EMPTY_HOTBAR);
+        for (int bucket = 0; bucket < NETHERITE_BUCKETS; bucket++) {
+            int index = FIRST_BUCKET_INDEX + bucket;
+            scene.moveToMachine(index, SLOT_WATER);
+            scene.world
+                    .getServer()
+                    .waitFor(
+                            server ->
+                                    ProcessorScene.machine(server.overworld(), machine)
+                                            .getItem(SLOT_WATER)
+                                            .is(Items.BUCKET),
+                            HOVER_TICKS);
+            scene.clickSlot(Panel.PROCESSOR, SLOT_WATER);
+            scene.clickSlot(Panel.PROCESSOR, scene.inventorySlot(index));
+        }
+        scene.moveToMachine(FIRST_BUCKET_INDEX + NETHERITE_BUCKETS, SLOT_WATER);
+        scene.context.waitTicks(HOVER_TICKS);
+        scene.world
+                .getServer()
+                .runOnServer(server -> {
+                    ProcessorBlockEntity processor =
+                            ProcessorScene.machine(server.overworld(), machine);
+                    require(
+                            processor.waterMb() == NETHERITE_BUCKETS * BUCKET_MB
+                                    && processor.tankMb() == NETHERITE_BUCKETS * BUCKET_MB,
+                            "The Netherite tank holds "
+                                    + processor.waterMb()
+                                    + " of "
+                                    + processor.tankMb()
+                                    + " mB");
+                    require(
+                            processor.getItem(SLOT_WATER).is(Items.WATER_BUCKET),
+                            "Bucket "
+                                    + (NETHERITE_BUCKETS + 1)
+                                    + " went in: "
+                                    + processor.getItem(SLOT_WATER));
+                });
+        int empty = input.count(stack -> stack.is(Items.BUCKET));
+        require(empty == NETHERITE_BUCKETS, "The inventory holds " + empty + " empty buckets");
+        scene.parkMouse();
+        scene.context.waitTicks(2);
+        scene.capture("f14c_p08_netherite_screen");
+        input.closeScreen();
+    }
+
+    /** Machine 5 takes the Netherite Tank in its tank slot; the Diamond Tank comes back. */
+    private static void putNetheriteIntoTheSlot(ProcessorScene scene, PlayerInput input) {
+        input.give(Map.of(TANK_ITEM, new ItemStack(ItemInit.NETHERITE_TANK_UPGRADE.get())));
+        input.select(0);
+        input.useAt(
+                Vec3.atBottomCenterOf(SCREEN_MACHINE).add(3, 0, 0),
+                PlayerInput.faceCentre(SCREEN_MACHINE.above(), Direction.EAST),
+                hit -> ProcessorPlayer.isCell(hit, SCREEN_MACHINE));
+        scene.context.waitForScreen(ProcessorScreen.class);
+        scene.parkMouse();
+        putIntoSlot(scene, TANK_ITEM, SLOT_TANK_UPGRADE, ItemInit.DIAMOND_TANK_UPGRADE);
+        input.closeScreen();
+        requireTankTier(scene, SCREEN_MACHINE, NETHERITE_TIER);
+    }
+
+    private static void requireTankTier(ProcessorScene scene, BlockPos master, int tier) {
+        scene.world
+                .getServer()
+                .runOnServer(server -> {
+                    ProcessorBlockEntity machine =
+                            ProcessorScene.machine(server.overworld(), master);
+                    require(
+                            machine.tier(ProcessorMachine.TANK_UPGRADE) == tier
+                                    && machine.tankMb() == NETHERITE_BUCKETS * BUCKET_MB,
+                            "The machine at "
+                                    + master
+                                    + " has tank tier "
+                                    + machine.tier(ProcessorMachine.TANK_UPGRADE)
+                                    + " and "
+                                    + machine.tankMb()
+                                    + " mB");
+                });
+        scene.context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                        && machine.tier(ProcessorMachine.TANK_UPGRADE) == tier);
     }
 
     private static void rightClick(ProcessorScene scene, BlockPos master, Item upgrade) {
