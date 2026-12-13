@@ -179,11 +179,14 @@ public class CreativeTabInit {
                             .build());
 
     /**
-     * Adds one filled syringe per living vanilla entity, with one entry per variant for parrots
-     * and cats. Cat variants are data-driven on 26.2, so they come from the tab's registries.
+     * Adds the empty syringe, one embryo syringe per tagged donor, then the DNA syringes.
+     * Parrots and cats have one DNA syringe per variant.
      */
     private static void addSyringesForAllEntities(HolderLookup.Provider registries, CreativeModeTab.Output output) {
         output.accept(ItemInit.SYRINGE.get());
+        for (var donor : registries.getOrThrow(TagInit.EMBRYO_ENTITY)) {
+            output.accept(createEmbryoSyringe(donor.value()));
+        }
         for (Identifier entry : BuiltInRegistries.ENTITY_TYPE.keySet()) {
             if (entry.getPath().contains("parrot")) {
                 for (Parrot.Variant variant : Parrot.Variant.values()) {
@@ -200,6 +203,13 @@ public class CreativeTabInit {
                 }
             }
         }
+    }
+
+    private static ItemStack createEmbryoSyringe(EntityType<?> donor) {
+        ItemStack stack = new ItemStack(ItemInit.SYRINGE.get());
+        stack.set(DataComponentInit.EMBRYO.get(), true);
+        stack.set(DataComponentInit.EMBRYO_DONOR.get(), donor);
+        return stack;
     }
 
     private static ItemStack createSyringe(

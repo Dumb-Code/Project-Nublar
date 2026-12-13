@@ -792,6 +792,8 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::aCountChangeMarksNoSync);
         TEST_FUNCTIONS.register("aloadedprocessorshowsitsfossil",
                 () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
+        TEST_FUNCTIONS.register("thesyringetabholdsanembryosyringeofeachembryodonor",
+                () -> SyringeGameTests::theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor);
     }
 
     private GameTestInit() {

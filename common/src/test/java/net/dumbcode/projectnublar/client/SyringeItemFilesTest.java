@@ -57,15 +57,27 @@ final class SyringeItemFilesTest {
                     0xFF3E_0812, new Shades(0xFF1E_3B4C, 0xFF2D_5263, 0xFF5B_5531));
 
     @Test
-    void embryoSpriteMatchesTheOriginal() throws IOException, NoSuchAlgorithmException {
-        Path sprite =
-                RepositoryFiles.resolve(
-                        Path.of(
-                                "common/src/main/resources/assets/projectnublar/textures/item/syringe_embryo.png"));
+    void embryoSpriteIsTheAssetRepoSprite() throws IOException, NoSuchAlgorithmException {
+        Path sprite = ITEM.resolve("syringe_embryo.png");
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(sprite));
         assertEquals(
-                "78040db5d98e592e88ac9689120af7d2f39934303481611d9e831f5d5f1df745",
+                "5becc92ca8b44eefc75ea9a0485fa47eb598d3369323a309da0fbfd6053d58ad",
                 HexFormat.of().formatHex(hash));
+    }
+
+    @Test
+    void theEmbryoSpriteChangesOnlyTheFillPixels() throws IOException {
+        BufferedImage blood = sprite("syringe_blood");
+        BufferedImage embryo = sprite("syringe_embryo");
+        Set<Pixel> changed = new HashSet<>();
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (blood.getRGB(x, y) != embryo.getRGB(x, y)) {
+                    changed.add(new Pixel(x, y));
+                }
+            }
+        }
+        assertEquals(FILL, changed);
     }
 
     @Test

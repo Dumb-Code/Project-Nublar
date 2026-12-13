@@ -10,9 +10,11 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.CreativeTabInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -36,6 +38,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -45,7 +48,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Survival right-clicks with an empty syringe, including mobs with their own interaction. */
+/** Survival draws with an empty syringe and the syringes available in creative mode. */
 public final class SyringeGameTests {
     private static final BlockPos DRAW_POS = new BlockPos(3, 2, 3);
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
@@ -488,6 +491,37 @@ public final class SyringeGameTests {
                 silverfish.getHealth(),
                 before - (float) NublarConfig.syringeDamage(),
                 "Silverfish HP after one draw");
+        helper.succeed();
+    }
+
+    /** Checks that the empty syringe is followed by one embryo syringe per tagged donor. */
+    public static void theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var tab = CreativeTabInit.SYRINGE_TAB.get();
+        tab.buildContents(
+                new CreativeModeTab.ItemDisplayParameters(
+                        level.enabledFeatures(), false, registries));
+        var entries = tab.getDisplayItems().iterator();
+        ItemStack empty = new ItemStack(ItemInit.SYRINGE.get());
+        helper.assertTrue(
+                entries.hasNext() && ItemStack.matches(entries.next(), empty),
+                "expected an empty syringe first");
+
+        var donors = registries.getOrThrow(TagInit.EMBRYO_ENTITY);
+        helper.assertTrue(donors.size() > 0, "no embryo donors loaded");
+        for (var donor : donors) {
+            helper.assertTrue(entries.hasNext(), "missing embryo syringe for " + donor.value());
+            ItemStack stack = entries.next();
+            assertEmbryo(helper, stack);
+            helper.assertTrue(
+                    stack.get(DataComponentInit.EMBRYO_DONOR.get()) == donor.value(),
+                    "expected embryo donor " + donor.value());
+        }
+        while (entries.hasNext()) {
+            helper.assertFalse(
+                    entries.next().has(DataComponentInit.EMBRYO.get()), "extra embryo syringe");
+        }
         helper.succeed();
     }
 
