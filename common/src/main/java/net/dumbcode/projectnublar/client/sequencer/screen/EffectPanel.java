@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -52,7 +53,11 @@ import org.jetbrains.annotations.Nullable;
  * click shows its result in the same frame, motion only decorates); with reduced motion every part
  * shows its width at once. The page calls {@link #show} when its model changes, never per frame;
  * the texts, their widths and the sprites are made there and in {@link #place}, so {@link #step}
- * and the draw make no allocation. Client thread only.
+ * and the draw make no allocation.
+ *
+ * <p>Each donor's part of a bar ends in two small swatches, the donor's first two gene-data colours
+ * (F1.5 Task 20). A click on one hands its colour and its place to the page, which puts it on a
+ * colour layer as a try. Client thread only.
  */
 final class EffectPanel extends AbstractWidget {
     /** The key of the panel's name for the screen reader: "Effects". */
@@ -108,10 +113,17 @@ final class EffectPanel extends AbstractWidget {
     private static final int HIGHLIGHT_HEIGHT = 13;
     private static final float SHOWN_ALPHA = 0.01F;
 
+    /** A donor swatch on its bar: 4 x 4 px, 1 px apart, at the end of the donor's part. */
+    static final int SWATCH_SIZE = 4;
+
+    private static final int SWATCH_GAP = 1;
+
     /** The largest effect first; equal effects keep the order of the gene registry. */
     private static final Comparator<Row> LARGEST_FIRST =
             Comparator.comparingDouble(row -> -Math.abs(row.percent()));
 
+    private final SwatchClick onSwatch;
+    private Map<EntityType<?>, List<Integer>> swatches = Map.of();
     private List<RowView> views = List.of();
     private @Nullable Genes.Gene picked;
     private int firstShown;
@@ -124,9 +136,19 @@ final class EffectPanel extends AbstractWidget {
     /** False until the first frame after {@link #place}, which shows every value at rest. */
     private boolean stepped;
 
-    /** Makes an empty panel of no size, hidden until the page places and shows it. */
+    /** Makes an empty panel of no size whose swatches do nothing, hidden until it shows. */
     EffectPanel() {
+        this((rgb, swatch) -> {});
+    }
+
+    /**
+     * Makes an empty panel of no size, hidden until the page places and shows it.
+     *
+     * @param onSwatch takes a click on a donor swatch
+     */
+    EffectPanel(SwatchClick onSwatch) {
         super(0, 0, 0, 0, Component.translatable(TITLE_KEY));
+        this.onSwatch = Objects.requireNonNull(onSwatch, "onSwatch");
         this.visible = false;
     }
 
@@ -206,6 +228,39 @@ final class EffectPanel extends AbstractWidget {
             }
         }
         return ROLLED_COLOURS;
+    }
+
+    /**
+     * Returns the swatch colours of each donor of a model's mix ({@link
+     * ColourRules#swatchColours}).
+     *
+     * @param model the page's model
+     * @return the colours by donor; immutable
+     */
+    static Map<EntityType<?>, List<Integer>> swatchesOf(EditModel model) {
+        Map<EntityType<?>, List<Integer>> swatches = new HashMap<>();
+        for (EditModel.MixRow row : model.mixRows()) {
+            if (!row.base()) {
+                swatches.put(
+                        row.animal(),
+                        ColourRules.swatchColours(model.sources().table().of(row.animal())));
+            }
+        }
+        return Map.copyOf(swatches);
+    }
+
+    /**
+     * Returns the left edge of a swatch of a donor's part: the swatches sit at the end of the part,
+     * or from its start when the part is narrower than they are.
+     *
+     * @param partLeft the left edge of the part
+     * @param partWidth the width of the part
+     * @param count how many swatches the donor has
+     * @param swatch the swatch, 0 for the first
+     */
+    static int swatchX(int partLeft, int partWidth, int count, int swatch) {
+        int room = count * SWATCH_SIZE + (count - 1) * SWATCH_GAP;
+        return partLeft + Math.max(0, partWidth - room) + swatch * (SWATCH_SIZE + SWATCH_GAP);
     }
 
     /**
@@ -320,6 +375,15 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
+     * Shows the donor swatches of a new model ({@link #swatchesOf}).
+     *
+     * @param colours the swatch colours by donor
+     */
+    void showSwatches(Map<EntityType<?>, List<Integer>> colours) {
+        this.swatches = Map.copyOf(colours);
+    }
+
+    /**
      * Shows the rows of a new model. Each row shows its new value at once; a gene's row that stays
      * moves its parts to their new widths, and a new row's parts grow from 0. The panel stays at
      * its scroll place, or moves back when it is now scrolled past its end.
@@ -426,10 +490,54 @@ final class EffectPanel extends AbstractWidget {
         return true;
     }
 
-    /** Takes no click: the panel only shows values, and a click passes to nothing. */
+    /** Takes a click on a donor swatch; any other click passes to nothing. */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!this.visible || !isMouseOver(event.x(), event.y())) {
+            return false;
+        }
+        int end = Math.min(this.views.size(), this.firstShown + SHOWN_ROWS);
+        for (int i = this.firstShown; i < end; i++) {
+            int place = i - this.firstShown;
+            int x = getX() + INSET_X + place / ROWS_PER_COLUMN * this.columnPitch;
+            int y = getY() + INSET_Y + place % ROWS_PER_COLUMN * ROW_PITCH;
+            if (clickSwatch(this.views.get(i), x, y + BAR_DOWN, event)) {
+                playButtonClickSound(Minecraft.getInstance().getSoundManager());
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** Hands the colour of the swatch under a click on a row's bar to the page. */
+    private boolean clickSwatch(RowView view, int x, int barY, MouseButtonEvent event) {
+        if (event.y() < barY - 1 || event.y() >= barY - 1 + SWATCH_SIZE) {
+            return false;
+        }
+        view.layOut(this.columnWidth);
+        int left = 0;
+        for (int j = 0; j < view.parts.length; j++) {
+            int width = view.widths[j];
+            List<Integer> colours = swatchColoursOf(view.row.parts().get(j));
+            for (int k = 0; k < colours.size() && width > 0; k++) {
+                int swatchLeft = swatchX(x + left, width, colours.size(), k);
+                if (event.x() >= swatchLeft && event.x() < swatchLeft + SWATCH_SIZE) {
+                    this.onSwatch.click(colours.get(k), k);
+                    return true;
+                }
+            }
+            if (width > 0) {
+                left += width + PART_GAP;
+            }
+        }
+        return false;
+    }
+
+    /** The swatch colours of a bar part: a donor's, else none. */
+    private List<Integer> swatchColoursOf(BarPart part) {
+        return part.key() instanceof EntityType<?> donor
+                ? this.swatches.getOrDefault(donor, List.of())
+                : List.of();
     }
 
     /** Keeps the panel out of the Tab order: it has no control. */
@@ -506,14 +614,27 @@ final class EffectPanel extends AbstractWidget {
         int left = 0;
         for (int j = 0; j < view.parts.length; j++) {
             int width = view.widths[j];
-            view.row
-                    .parts()
-                    .get(j)
-                    .colours()
-                    .extractSlices(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
+            BarPart part = view.row.parts().get(j);
+            part.colours().extractSlices(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
             if (width > 0) {
+                extractSwatches(graphics, swatchColoursOf(part), x + left, barY, width);
                 left += width + PART_GAP;
             }
+        }
+    }
+
+    /** Draws a donor part's swatches at its end, over the bar. */
+    private static void extractSwatches(
+            GuiGraphicsExtractor graphics, List<Integer> colours, int x, int barY, int width) {
+        for (int k = 0; k < colours.size(); k++) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    SequencerWidgetLooks.SWATCH_BAND,
+                    swatchX(x, width, colours.size(), k),
+                    barY - 1,
+                    SWATCH_SIZE,
+                    SWATCH_SIZE,
+                    ARGB.opaque(colours.get(k)));
         }
     }
 
@@ -609,6 +730,18 @@ final class EffectPanel extends AbstractWidget {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(colours, "colours");
         }
+    }
+
+    /** What the page does with a click on a donor swatch. */
+    @FunctionalInterface
+    interface SwatchClick {
+        /**
+         * Takes a click on a donor swatch.
+         *
+         * @param rgb the swatch's colour, {@code 0xRRGGBB}
+         * @param swatch 0 for the donor's first swatch, 1 for its second
+         */
+        void click(int rgb, int swatch);
     }
 
     /** A row with its value text, its moving parts, its highlight and its fitted name. */

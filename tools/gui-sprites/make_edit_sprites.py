@@ -25,6 +25,9 @@ box and the variant dot. The add row is two white masks, row_add (the cut-corner
 row_add_edge (its edge), so the screen draws drawEB's three layers: the fill tinted P.dark at 0.88,
 the fill tinted the state colour at 0.2, then the edge tinted the state colour.
 
+Task 20 adds colour_frame (picture C5 B: the 1 px P.bd frame round the wheel's backdrop and the
+brightness strip, "Edit tab: layer controls"); the window's other parts reuse the Task 13 sprites.
+
 Copied, not drawn (D811, judged on m1/fossil-to-egg 3ad66f4e): colour_wheel_blip(_highlighted) and
 brightness_marker(_highlighted). The script reads them from git (COPIED).
 
@@ -104,9 +107,10 @@ NINE_SLICES = {
     "centre_track": {"left": 3, "top": 1, "right": 3, "bottom": 1},
     "row_lift_shadow": 2,
     "inspect_frame": 1,
+    "colour_frame": 1,
 }
 CONTRAST_SLICES = ("share_track", "panel_raised", "chip_button", "value_box", "centre_track",
-                   "inspect_frame")
+                   "inspect_frame", "colour_frame")
 
 
 def cut_box(width, height, cut, fill, edge=None):
@@ -286,7 +290,14 @@ def contrast_sprites():
         sprites["value_box" + level] = cut_box(16, 13, 0, DARK, bd)
         sprites["panel_raised" + level] = panel_raised(bd)
         sprites["inspect_frame" + level] = inspect_frame(level)
+        sprites["colour_frame" + level] = colour_frame(bd)
     return sprites
+
+
+def colour_frame(edge):
+    """Task 20, picture C5 B: the 1 px P.bd frame round the wheel's backdrop and the brightness
+    strip, clear inside."""
+    return cut_box(16, 16, 0, CLEAR, edge)
 
 
 def panel_raised(edge):

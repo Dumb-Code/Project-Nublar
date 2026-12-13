@@ -17,10 +17,10 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * The agent-made sprites of the Sequencer's Edit tab (F1.5 Task 13, D310, D811): every file of the
- * task list is in the mod, every nine-slice has a {@code .png.mcmeta} that fits its image, the
- * sizes are the ones the approved mock-ups set, no sprite keeps a magenta stand-in pixel, the page
- * without its trapezoid equals the Edit page everywhere else, and the censor static holds four
+ * The agent-made sprites of the Sequencer's Edit tab (F1.5 Tasks 13 and 20, D310, D811): every file
+ * of the task lists is in the mod, every nine-slice has a {@code .png.mcmeta} that fits its image,
+ * the sizes are the ones the approved mock-ups set, no sprite keeps a magenta stand-in pixel, the
+ * page without its trapezoid equals the Edit page everywhere else, and the censor static holds four
  * frames. A missing GUI sprite draws the purple-black "missing" texture without a crash, so only
  * this test catches it.
  */
@@ -136,7 +136,10 @@ class EditSpriteFilesTest {
                     "row_lift_shadow",
                     "inspect_frame",
                     "inspect_frame_medium",
-                    "inspect_frame_high");
+                    "inspect_frame_high",
+                    "colour_frame",
+                    "colour_frame_medium",
+                    "colour_frame_high");
 
     /** A width of {@link #ANY} marks a sprite that the game stretches across its width. */
     private static final int ANY = 0;
@@ -199,7 +202,7 @@ class EditSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(65, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(68, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : allSprites()) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

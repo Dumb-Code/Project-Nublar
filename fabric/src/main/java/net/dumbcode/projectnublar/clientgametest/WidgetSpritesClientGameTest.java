@@ -192,6 +192,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkViewSwitch(fixture);
             checkDonorRows(fixture);
             checkAdvanced(fixture);
+            checkColour(fixture);
             checkPreview(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
@@ -602,6 +603,71 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 editSprite("gene_bar_selected"), editSprite("centre_track"),
                 editSprite("centre_mark"), editSprite("value_box"), editSprite("edit_pip_filled")));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+    }
+
+    /**
+     * The colour window (F1.5 Task 20; the successor of the colour editor case that Task 15
+     * removed): the colour bar opens it over the grid, a click on the wheel is a try that only
+     * Apply sends, "Save preset" puts the colours on the drive, and a click on a preset loads it.
+     */
+    private static void checkColour(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Advanced")));
+        context.waitTicks(2 * SETTLE_TICKS);
+        rigColour(fixture);
+        capture(fixture, "f15_t20_grid_closed", AWAY, List.of(editSprite("gene_bar_open")));
+        click(fixture, atPanel(fixture, 21, 137));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(showsText(client, "Layers")
+                        && shows(client, editSprite("colour_wheel"))
+                        && !shows(client, editSprite("effect_track")),
+                "The colour bar did not open the colour window over the effect panel"));
+        capture(fixture, "f15_t20_colour_window", AWAY, List.of(PANEL_RAISED,
+                editSprite("colour_wheel"), editSprite("colour_frame"),
+                editSprite("brightness_strip"), editSprite("chip_button")));
+        // The wheel's right edge: red on the selected Base layer, a try only.
+        click(fixture, atPanel(fixture, 88, 80));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(storedGenome(client).layerColours().isEmpty(),
+                "A colour try reached the server before Apply"));
+        capture(fixture, "f15_t20_unapplied", AWAY, List.of(editSprite("row_add_edge")));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> !storedGenome(client).layerColours().isEmpty()
+                && !showsText(client, "Unapplied changes"));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
+        context.waitFor(client -> showsText(client, "Preset 1"));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Reset")));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Preset 1")));
+        context.waitFor(client -> !showsText(client, "Unapplied changes"));
+        capture(fixture, "f15_t20_preset_loaded", AWAY,
+                List.of(Constants.modLoc("sequencer/row_selected")));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /** A Brachiosaurus at 100 % on a drive with every fish colour: the colour gene is isolated. */
+    private static void rigColour(Fixture fixture) {
+        changeSequencer(fixture, machine -> {
+            var base = EntityInit.BRACHIOSAURUS.get();
+            DriveData storage = DriveData.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                            "{\"fish_colours\": [\"white\", \"orange\", \"magenta\","
+                                    + " \"light_blue\", \"yellow\", \"lime\", \"pink\","
+                                    + " \"gray\", \"light_gray\", \"cyan\", \"purple\","
+                                    + " \"blue\", \"brown\", \"green\", \"red\"]}"))
+                    .getOrThrow()
+                    .withId(UUID.randomUUID())
+                    .withSample(sample(base, null, 1.0))
+                    .withHatch(base);
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive(storage));
+            DinoData genome = new DinoData();
+            genome.setBaseDino(base);
+            genome.setBasePercentage(100);
+            machine.setDinoData(genome);
+        });
+        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
     }
 
     /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */

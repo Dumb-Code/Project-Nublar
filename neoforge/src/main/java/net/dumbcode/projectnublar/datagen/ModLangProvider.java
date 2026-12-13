@@ -505,5 +505,32 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "own", "Default");
         add(advanced + "id.base", "Base");
         add(advanced + "id.belly", "Belly");
+        String colour = "gui." + Constants.MODID + ".sequencer.edit.colour.";
+        add(colour + "title", "Color");
+        add(colour + "layers", "Layers");
+        add(colour + "presets", "Presets");
+        add(colour + "saturation", "Saturation");
+        add(colour + "opacity", "Opacity");
+        add(colour + "tint", "Tint strength");
+        add(colour + "hidden_none", "Hidden: none");
+        add(colour + "natural", "Natural");
+        add(colour + "random", "Random");
+        add(colour + "reset", "Reset");
+        add(colour + "apply", "Apply");
+        add(colour + "unapplied", "Unapplied changes");
+        add(colour + "save", "Save preset");
+        add(colour + "saved", "Preset saved");
+        add(colour + "preset", "Preset %s");
+        add(colour + "tagged", "%s · %s");
+        add(colour + "wheel", "Color wheel");
+        add(colour + "hue", "Hue");
+        add(colour + "wheel_usage", "Click or drag on the wheel to pick a color");
+        add(colour + "brightness", "Brightness");
+        add(colour + "swap", "\u21C4");
+        add(colour + "swap.narration", "Swap the layers of the donor swatches");
+        add(colour + "locked", "The color gene is locked");
+        add(colour + "refused", "The edit check refuses these colors");
+        add(colour + "refused.locked", "Only donor swatch colors while the color gene is locked");
+        add(colour + "refused.layer", "A color is on a layer that this animal does not have");
     }
 }

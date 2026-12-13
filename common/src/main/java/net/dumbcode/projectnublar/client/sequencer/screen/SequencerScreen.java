@@ -923,8 +923,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
     }
 
-    /** Takes the server's colour try; the colour control uses it from F1.5 Task 20. */
-    public static void acceptColourTrial(ColourTrialPayload trial) {}
+    /** Hands the server's colour try to the Edit page of the open Sequencer screen (Task 20). */
+    public static void acceptColourTrial(ColourTrialPayload trial) {
+        if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
+            screen.editPage.acceptColourTrial(trial);
+        }
+    }
 
     /** Returns the left edge of the 351 px screen, where the pages draw. */
     public int leftPos() {

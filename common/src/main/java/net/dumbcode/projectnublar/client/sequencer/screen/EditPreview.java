@@ -132,6 +132,7 @@ final class EditPreview {
 
     private final LegacyEntityPreview previews = new LegacyEntityPreview();
     private final BooleanSupplier panelOpen;
+    private final BooleanSupplier colourOpen;
     private final PreviewView view = new PreviewView();
     private final ExactSpring room = new ExactSpring(ExactSpring.MARKER, 0);
     private final Quaternionf animalTurn = new Quaternionf();
@@ -160,6 +161,9 @@ final class EditPreview {
     /** The box on its spring toward a panel: 0 wide, 1 narrow ({@link PreviewFit#boxPart}). */
     private float boxPart;
 
+    /** The box that the spring moves toward: the narrow box, or the colour window's box. */
+    private ScreenRectangle sideBox = PreviewFit.NARROW_BOX;
+
     /** The window of this frame in page pixels, and the fit in it ({@link #layOut}). */
     private int windowLeft;
 
@@ -178,9 +182,15 @@ final class EditPreview {
     /** The width that the texts fit ({@link PreviewFit#textRoom}). */
     private int textRoom;
 
-    /** Makes a preview with no animal; {@code panelOpen} tells when a panel of the page is open. */
-    EditPreview(BooleanSupplier panelOpen) {
+    /**
+     * Makes a preview with no animal.
+     *
+     * @param panelOpen tells when a picker or a gene control of the page is open
+     * @param colourOpen tells when the colour window is open: the box moves right (Task 20)
+     */
+    EditPreview(BooleanSupplier panelOpen, BooleanSupplier colourOpen) {
         this.panelOpen = panelOpen;
+        this.colourOpen = colourOpen;
         this.backLink =
                 new BackLink(
                         Component.translatable(KEY + "back"),
@@ -229,7 +239,7 @@ final class EditPreview {
         this.chipButton = this.contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
         ScreenRectangle inspectBox = PreviewFit.INSPECT_BOX;
         this.backLink.place(left + inspectBox.left(), top + inspectBox.top(), font);
-        this.narrowRoom = this.panelOpen.getAsBoolean();
+        this.narrowRoom = followSide();
         this.room.snap(this.narrowRoom ? 1 : 0);
         this.boxPart = PreviewFit.boxPart(this.room.value());
         layOut();
@@ -341,10 +351,12 @@ final class EditPreview {
             stage = PreviewFit.Stage.INSPECT;
         } else {
             ScreenRectangle box = PreviewFit.WIDE_BOX;
-            this.windowLeft = box.left();
-            this.windowTop = box.top();
-            this.windowRight = PreviewFit.boxRight(this.boxPart);
-            this.windowBottom = box.bottom();
+            ScreenRectangle side = this.sideBox;
+            float part = this.boxPart;
+            this.windowLeft = PreviewFit.edge(part, box.left(), side.left());
+            this.windowTop = PreviewFit.edge(part, box.top(), side.top());
+            this.windowRight = PreviewFit.edge(part, box.right(), side.right());
+            this.windowBottom = PreviewFit.edge(part, box.bottom(), side.bottom());
             this.ringRadiusX = Mth.lerp(this.boxPart, RING_RADIUS_X_WIDE, RING_RADIUS_X_NARROW);
             stage = PreviewFit.Stage.PREVIEW;
         }
@@ -468,7 +480,7 @@ final class EditPreview {
         if (turnsByItself(reducedMotion, this.area.held)) {
             this.view.turn(stepSeconds);
         }
-        boolean narrow = this.panelOpen.getAsBoolean();
+        boolean narrow = followSide();
         this.narrowRoom = narrow;
         this.room.set(narrow ? 1 : 0);
         if (reducedMotion) {
@@ -565,7 +577,7 @@ final class EditPreview {
                         EntityTypes.PLAYER.getDimensions().height() * scale,
                         mouseX,
                         mouseY);
-        ScreenRectangle picture = this.inspecting ? PreviewFit.INSPECT_BOX : PreviewFit.WIDE_BOX;
+        ScreenRectangle picture = pictureBox();
         this.previews.extractEntityGroup(
                 new GuiEntityGroupRenderState(
                         playerEntry == null
@@ -584,7 +596,9 @@ final class EditPreview {
      * window is the whole picture. Allocates only while the box is narrower than the wide box.
      */
     private @Nullable ScreenRectangle pictureCut(ScreenRectangle picture, int originX) {
-        if (this.windowRight == picture.right()) {
+        if (this.windowLeft == picture.left()
+                && this.windowRight == picture.right()
+                && this.windowBottom == picture.bottom()) {
             return null;
         }
         return new ScreenRectangle(
@@ -592,6 +606,39 @@ final class EditPreview {
                 this.top + this.windowTop + 1,
                 this.windowRight - this.windowLeft - 2,
                 this.windowBottom - this.windowTop - 2);
+    }
+
+    /** Returns where the picture may draw: the Inspect view, or the wide box and its side box. */
+    private ScreenRectangle pictureBox() {
+        if (this.inspecting) {
+            return PreviewFit.INSPECT_BOX;
+        }
+        return this.sideBox == PreviewFit.COLOUR_BOX && this.boxPart > 0
+                ? PreviewFit.COLOUR_PICTURE
+                : PreviewFit.WIDE_BOX;
+    }
+
+    /**
+     * Takes the box that an open panel leaves: the colour window's box while it is open, the narrow
+     * box while a picker or a gene control is open. With neither, the box springs back to the wide
+     * box from the last one. A change of the side box lays the window out again.
+     *
+     * @return true while a panel or the colour window is open
+     */
+    private boolean followSide() {
+        boolean colour = this.colourOpen.getAsBoolean();
+        boolean panel = this.panelOpen.getAsBoolean();
+        ScreenRectangle side = this.sideBox;
+        if (colour) {
+            side = PreviewFit.COLOUR_BOX;
+        } else if (panel) {
+            side = PreviewFit.NARROW_BOX;
+        }
+        if (side != this.sideBox) {
+            this.sideBox = side;
+            layOut();
+        }
+        return colour || panel;
     }
 
     /**

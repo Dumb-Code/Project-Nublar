@@ -81,4 +81,20 @@ final class EditLayout {
     static ScreenRectangle riskStrip() {
         return new ScreenRectangle(RIGHT_SIDE_X, 186, RIGHT_SIDE_WIDTH, 9);
     }
+
+    /**
+     * Returns the raised colour window over the gene grid side (picture C5 option B, D583: about
+     * 198 x 173).
+     */
+    static ScreenRectangle colourWindow() {
+        return new ScreenRectangle(4, 23, 198, 173);
+    }
+
+    /**
+     * Returns the preview's box while the colour window is open: moved right and narrowed, down
+     * over the hidden effect panel (picture C5 option B: about 135 x 157).
+     */
+    static ScreenRectangle colourPreviewBox() {
+        return new ScreenRectangle(206, PREVIEW_Y, 135, 157);
+    }
 }

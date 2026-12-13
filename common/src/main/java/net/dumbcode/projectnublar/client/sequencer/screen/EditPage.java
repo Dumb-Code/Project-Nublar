@@ -1,13 +1,18 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -21,6 +26,7 @@ import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
+import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -47,6 +53,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Both views show the candidate's animal in the {@link EditPreview}; its Inspect view covers the
  * page and hides the rows.
+ *
+ * <p>The colour gene opens the {@link ColourControl} window. A colour try ({@link ColourTry}) lives
+ * beside the candidate until Apply: the preview shows the candidate with the try, every other
+ * control sends the candidate without it, and closing the screen drops it (F1.5 Task 20).
  *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
  * in the form that the page writes ({@link EditModel#toNewForm}), which the controls change. It
@@ -83,11 +93,19 @@ final class EditPage implements SequencerPage {
     private final DonorRows donorRows = new DonorRows(new Controls());
     private final AnimalPicker picker = new AnimalPicker(this::pick, this::letGo);
     private final NextInputGlow glow = new NextInputGlow();
-    private final EditPreview preview = new EditPreview(this::isPanelOpen);
-    private final EffectPanel effects = new EffectPanel();
+    private final EditPreview preview = new EditPreview(this::isPanelOpen, this::isColourOpen);
+    private final EffectPanel effects = new EffectPanel(this::putSwatch);
     private final GeneGrid grid = new GeneGrid(this::openGene);
     private GeneControl geneControl;
     private final RiskStrip riskStrip = new RiskStrip();
+    private final ColourTry colourTry = new ColourTry();
+    private ColourControl colour;
+
+    /** The model of the candidate with the colour try, and what it was built from. */
+    private @Nullable EditModel triedModel;
+
+    private @Nullable EditModel triedFrom;
+    private int triedVersion = -1;
     private @Nullable EditModel shownModel;
     private boolean shown;
 
@@ -140,6 +158,8 @@ final class EditPage implements SequencerPage {
         this.screen.addPageWidget(this.grid);
         this.geneControl =
                 new GeneControl(this, this.screen, onPage(EditLayout.panelBox()), this.contrast);
+        this.colour =
+                new ColourControl(this, this.screen, this.colourTry, left, top, this.contrast);
         // Before the rows and the picker: the Inspect view takes the clicks over them.
         this.preview.place(left, top, this.screen.getFont());
         for (AbstractWidget control : this.preview.widgets()) {
@@ -195,6 +215,9 @@ final class EditPage implements SequencerPage {
     private void openGene(GeneGridLayout.Bar bar) {
         this.geneControl.open(bar, this.candidate.model(), this.nowSeconds);
         this.effects.setPicked(bar.gene());
+        if (this.colour != null && ColourRules.opensWindow(bar)) {
+            this.colour.open(this.nowSeconds);
+        }
     }
 
     /** Dismisses the picked control without committing a held change. */
@@ -203,6 +226,9 @@ final class EditPage implements SequencerPage {
         this.geneControl.close();
         this.grid.clearPick();
         this.effects.setPicked(null);
+        if (this.colour != null) {
+            this.colour.close();
+        }
     }
 
     @Override
@@ -235,6 +261,11 @@ final class EditPage implements SequencerPage {
         discardLook();
     }
 
+    /** Returns true while the colour window is open: the preview moves right (Task 20). */
+    boolean isColourOpen() {
+        return this.colour != null && this.colour.isOpen();
+    }
+
     /** Returns true while a right-hand panel takes part of the preview's room. */
     boolean isPanelOpen() {
         return this.picker.isOpen() || this.geneControl != null && this.geneControl.isPanelOpen();
@@ -264,6 +295,9 @@ final class EditPage implements SequencerPage {
         this.shownTable = table;
         DinoData server = serverGenome();
         boolean followed = server != null && this.candidate.follow(server, gates());
+        if (server != null) {
+            this.colourTry.follow(server);
+        }
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild();
         }
@@ -340,6 +374,7 @@ final class EditPage implements SequencerPage {
                 AnimalPicker.choices(new AnimalPicker.ForNewDonor(), shownCandidate, pool).size();
         this.donorRows.show(model, donorChoices, pool.gates());
         this.effects.show(EffectPanel.rowsOf(model, EditPage::isRandomGeneDonor));
+        this.effects.showSwatches(EffectPanel.swatchesOf(model));
         this.riskStrip.show(model.risk());
         this.grid.show(model);
         var picked = this.grid.picked();
@@ -467,7 +502,8 @@ final class EditPage implements SequencerPage {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
-        if (this.geneControl.mouseClicked(event, this.nowSeconds)) {
+        if (this.colour.mouseClicked(event, this.nowSeconds)
+                || this.geneControl.mouseClicked(event, this.nowSeconds)) {
             return true;
         }
         if (!this.picker.isOpen()) {
@@ -585,6 +621,9 @@ final class EditPage implements SequencerPage {
         this.viewSwitch.step(this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
         this.viewSwitch.extract(graphics, font, this.contrast.dimText());
         followModel();
+        if (this.candidate.hasModel()) {
+            this.colour.follow(shownModel(), this.candidate.model());
+        }
         boolean inspecting = this.preview.isInspecting();
         showAdvanced(inspecting);
         if (!inspecting) {
@@ -603,11 +642,18 @@ final class EditPage implements SequencerPage {
         }
         // The Inspect view covers the effect panel: it hides too, with no hover text and no wheel.
         // The risk strip lies below the Inspect view and stays.
-        this.effects.visible = this.shown && !inspecting;
+        // The colour window's preview takes the room of the effect panel and the risk strip.
+        boolean bottomParts = ColourRules.showsBottomParts(this.colour.isOpen());
+        this.effects.visible = this.shown && !inspecting && bottomParts;
         this.effects.step(this.stepSeconds);
         this.effects.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.riskStrip.visible = this.shown && bottomParts;
         this.riskStrip.step(this.stepSeconds);
         this.riskStrip.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        boolean wholeRoom = this.shown && !inspecting && bottomParts && !isPanelOpen();
+        this.colour.showOutside(wholeRoom, this.effects.visible);
+        this.colour.extractOutside(
+                graphics, mouseX, mouseY, this.stepSeconds, this.screen.isLastInputKeyboard());
         showGlow(basic);
         this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
@@ -624,7 +670,9 @@ final class EditPage implements SequencerPage {
             closeGene();
         }
         this.geneControl.setShown(advanced && !inspecting);
-        this.grid.visible = advanced && !inspecting && !this.geneControl.isPhenotype();
+        this.colour.setShown(advanced && !inspecting);
+        this.grid.visible =
+                advanced && !inspecting && !this.geneControl.isPhenotype() && !this.colour.isOpen();
     }
 
     private void extractAdvanced(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
@@ -632,6 +680,7 @@ final class EditPage implements SequencerPage {
         this.grid.extract(graphics, font, mouseX, mouseY, keyboard);
         this.geneControl.extract(
                 graphics, mouseX, mouseY, this.nowSeconds, this.stepSeconds, keyboard);
+        this.colour.extract(graphics, mouseX, mouseY, this.nowSeconds, this.stepSeconds, keyboard);
     }
 
     /**
@@ -642,7 +691,7 @@ final class EditPage implements SequencerPage {
         if (this.candidate.hasModel()) {
             // The one value of the editing file that the preview reads: no list copy per frame.
             int censorBelow = NublarConfig.editing().previewCensorBelow();
-            this.preview.follow(this.candidate.model(), this.shownDrive, censorBelow);
+            this.preview.follow(shownModel(), this.shownDrive, censorBelow);
         }
         this.preview.extract(
                 graphics,
@@ -682,6 +731,9 @@ final class EditPage implements SequencerPage {
         }
         Component label = this.viewSwitch.tooltip(mouseX, mouseY);
         if (label == null) {
+            label = this.colour.tooltip(mouseX, mouseY);
+        }
+        if (label == null) {
             label = this.grid.tooltip(mouseX, mouseY);
         }
         if (label == null) {
@@ -710,6 +762,94 @@ final class EditPage implements SequencerPage {
             return event;
         }
         return this.picker.isOpen() ? this.picker.title() : Component.empty();
+    }
+
+    /**
+     * Returns the model that the preview and the colour window show: the candidate with the colour
+     * try. Built again only when the candidate's model or the try changed.
+     */
+    EditModel shownModel() {
+        EditModel model = this.candidate.model();
+        if (!this.colourTry.isActive()) {
+            return model;
+        }
+        EditModel tried = this.triedModel;
+        boolean stale = model != this.triedFrom || this.colourTry.version() != this.triedVersion;
+        if (tried == null || stale) {
+            tried = modelOf(this.colourTry.applyTo(model.candidate()));
+            this.triedModel = tried;
+            this.triedFrom = model;
+            this.triedVersion = this.colourTry.version();
+        }
+        return tried;
+    }
+
+    /**
+     * Sets new layer colours as the colour try: the preview shows them at once, the server gets
+     * them only with Apply.
+     *
+     * @param colours the colour of each layer
+     */
+    void changeColourTry(Map<VariantLayer, LayerColour> colours) {
+        if (this.candidate.hasModel()) {
+            this.colourTry.set(colours, this.candidate.model().candidate());
+        }
+    }
+
+    /**
+     * Apply: sends the candidate with the colour try in the checked edit packet when the server's
+     * check passes it, and the try ends. A refusal shows its reason and keeps the try.
+     */
+    void applyColours() {
+        if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
+            return;
+        }
+        EditModel tried = shownModel();
+        Component refusal = ColourRules.refusal(tried.verdict());
+        if (refusal != null) {
+            showEvent(refusal, SequencerSprites.MESSAGE_ACCENT);
+            return;
+        }
+        this.candidate.change(this.colourTry, tried.candidate());
+        this.candidate.release(this.colourTry);
+        this.colourTry.drop();
+    }
+
+    /**
+     * Puts the colour of a donor swatch on a layer as a try: the first swatch on the first swatch
+     * layer of the server's rule ({@link EditRules#donorSwatchLayers}), the second on the second;
+     * the swap changes the two. It works with the colour gene locked.
+     */
+    private void putSwatch(int rgb, int swatch) {
+        if (!this.candidate.hasModel()) {
+            return;
+        }
+        EditModel model = this.candidate.model();
+        DinoData genome = model.candidate();
+        List<VariantLayer> targets =
+                EditRules.donorSwatchLayers(this.colourTry.applyTo(genome), model.sources().base());
+        boolean toFirst = (swatch == 0) != this.colourTry.isSwapped();
+        changeColourTry(
+                ColourRules.swatchTry(this.colourTry.colours(genome), targets, rgb, toFirst));
+    }
+
+    /**
+     * Takes the server's answer to Natural, Random or Reset as a try; a roll with the colour gene
+     * locked shows why.
+     *
+     * @param trial the server's colour try
+     */
+    void acceptColourTrial(ColourTrialPayload trial) {
+        if (trial.containerId() != this.menu.containerId) {
+            return;
+        }
+        if (trial.result() == ColourTrialResult.LOCKED) {
+            showEvent(
+                    Component.translatable(ColourControl.KEY + "locked"),
+                    SequencerSprites.MESSAGE_ACCENT);
+            return;
+        }
+        changeColourTry(trial.colours());
     }
 
     /** The page's side of the donor rows: the candidate and the picker. */

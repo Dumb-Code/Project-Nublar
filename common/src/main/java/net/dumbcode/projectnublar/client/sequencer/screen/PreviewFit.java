@@ -19,6 +19,17 @@ final class PreviewFit {
 
     static final ScreenRectangle NARROW_BOX = EditLayout.previewBox(true);
 
+    /** The box while the colour window is open: moved right and down over the effect panel. */
+    static final ScreenRectangle COLOUR_BOX = EditLayout.colourPreviewBox();
+
+    /** Where the picture may draw on the colour box's way: the wide box and the colour box. */
+    static final ScreenRectangle COLOUR_PICTURE =
+            new ScreenRectangle(
+                    WIDE_BOX.left(),
+                    WIDE_BOX.top(),
+                    WIDE_BOX.width(),
+                    COLOUR_BOX.bottom() - WIDE_BOX.top());
+
     /** The Inspect view over the page (D811 mock-up, picture 5, measured at 2.4x). */
     static final ScreenRectangle INSPECT_BOX = new ScreenRectangle(8, 20, 335, 160);
 
@@ -153,6 +164,18 @@ final class PreviewFit {
      */
     static int boxRight(float part) {
         return WIDE_BOX.left() + Math.round(Mth.lerp(part, WIDE_BOX.width(), NARROW_BOX.width()));
+    }
+
+    /**
+     * Returns an edge of the box on its way from the wide box toward a panel's box, in whole page
+     * pixels (F1.5 Task 20: the colour window's box moves its left, right and bottom edges).
+     *
+     * @param part 0 for the wide box, 1 for the panel's box ({@link #boxPart})
+     * @param wideEdge the edge of the wide box
+     * @param sideEdge the same edge of the panel's box
+     */
+    static int edge(float part, int wideEdge, int sideEdge) {
+        return Math.round(Mth.lerp(part, wideEdge, sideEdge));
     }
 
     /**
