@@ -41,7 +41,8 @@ public final class LineLossSplit {
         this.split.setConsumer(index, draw, room);
         this.split.setOther(index, 0);
         this.losses[index] = loss;
-        this.targets[index] = Math.max(draw, room);
+        // Another network may already have filled this running consumer before the last FE.
+        this.targets[index] = room;
     }
 
     /**

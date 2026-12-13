@@ -375,6 +375,12 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "aloweredlossstartsatrippednetworkagain",
                 () -> PowerOverloadGameTests::aLoweredLossStartsATrippedNetworkAgain);
+        TEST_FUNCTIONS.register(
+                "afargeneratorrestartsatrippedline",
+                () -> PowerOverloadGameTests::aFarGeneratorRestartsATrippedLine);
+        TEST_FUNCTIONS.register(
+                "replacingaconduitkeepsanoverloadedlinetripped",
+                () -> PowerOverloadGameTests::replacingAConduitKeepsAnOverloadedLineTripped);
     }
 
     private PowerTestInit() {

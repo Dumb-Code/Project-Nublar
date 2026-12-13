@@ -99,6 +99,23 @@ class LineLossSplitTest {
     }
 
     @Test
+    void theLastFeSkipsAFullRunningConsumer() {
+        LineLossSplit split = new LineLossSplit(3);
+        split.setConsumer(0, 10, 10, 25);
+        split.setConsumer(1, 10, 0, 0);
+        split.setConsumer(2, 10, 10, 0);
+        split.split(1);
+        assertEquals(0, split.amount(0));
+        assertEquals(0, split.amount(1));
+        assertEquals(1, split.amount(2));
+        assertFalse(split.isUnpayable());
+
+        // The ordinary split still gives the running consumer its rated draw.
+        split.split(31);
+        assertEquals(10, split.amount(1));
+    }
+
+    @Test
     void aCheaperReceiverOfALaterStepGetsTheLastFe() {
         LineLossSplit split = new LineLossSplit(2);
         split.setConsumer(0, 10, 10, 25);

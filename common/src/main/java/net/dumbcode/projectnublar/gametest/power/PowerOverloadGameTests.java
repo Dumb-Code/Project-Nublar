@@ -89,6 +89,7 @@ public final class PowerOverloadGameTests {
 
     private static final int SHORT_LINE = 4;
     private static final int LINE_DRAW = 190;
+    private static final int NEAR_DRAW = 195;
 
     private PowerOverloadGameTests() {
         throw new AssertionError("No instances");
@@ -131,8 +132,86 @@ public final class PowerOverloadGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The two draws cost 407 FE through the first generator alone. The second generator brings the
+     * far line down to one copper conduit and the load to 386 FE, within their 400 FE.
+     */
+    public static void aFarGeneratorRestartsATrippedLine(GameTestHelper helper) {
+        BlockPos end = placeLine(helper, BlockInit.POWER_CONDUIT.get(), LONG_LINE);
+        GeneratorBlockEntity first = loadedLine(helper, end);
+        placeConsumer(helper, LINE_START.south()).setRatedDrawFePerTick(NEAR_DRAW);
+        BlockPos far = helper.absolutePos(end.south());
+        GeneratorBlockEntity[] second = new GeneratorBlockEntity[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertTripped(helper, first, true, "before the second generator");
+                            helper.assertValueEqual(
+                                    networkAt(helper, LINE_START).lineLossOf(far),
+                                    LONG_LINE * NublarConfig.copperConduitLoss(),
+                                    "loss through the whole line");
+                            second[0] = placeGenerator(helper, end.east());
+                            second[0].setItem(0, new ItemStack(Items.COAL));
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () ->
+                                helper.assertValueEqual(
+                                        networkAt(helper, LINE_START).supplyFePerTick(),
+                                        2 * NublarConfig.basicOutputFePerTick(),
+                                        "supply after the second generator joined"))
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            PowerNetwork network = networkAt(helper, LINE_START);
+                            assertTripped(helper, first, false, "after the second joined");
+                            assertTripped(helper, second[0], false, "at the far end");
+                            helper.assertTrue(network.isPowered(), "the line did not stay powered");
+                            helper.assertValueEqual(
+                                    network.lineLossOf(far),
+                                    NublarConfig.copperConduitLoss(),
+                                    "loss through one conduit");
+                        })
+                .thenSucceed();
+    }
+
+    /** Rebuilding a 212 FE line must not give it one tick at the loss-free price of 190 FE. */
+    public static void replacingAConduitKeepsAnOverloadedLineTripped(GameTestHelper helper) {
+        GeneratorBlockEntity generator = loadedLine(helper, BlockInit.POWER_CONDUIT.get());
+        BlockPos conduit = LINE_START.east();
+        PowerNetwork[] original = new PowerNetwork[1];
+        int[] held = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertTripped(helper, generator, true, "before replacing a conduit");
+                            original[0] = networkAt(helper, LINE_START);
+                            held[0] = generator.getEnergyStorage().getEnergy();
+                            helper.setBlock(conduit, Blocks.AIR);
+                            helper.setBlock(conduit, BlockInit.POWER_CONDUIT.get());
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            PowerNetwork rebuilt = networkAt(helper, LINE_START);
+                            helper.assertTrue(rebuilt != original[0], "the line did not rebuild");
+                            assertTripped(helper, generator, true, "on the first rebuilt tick");
+                            helper.assertFalse(rebuilt.isPowered(), "the rebuilt line lit up");
+                            helper.assertValueEqual(
+                                    generator.getEnergyStorage().getEnergy(),
+                                    held[0],
+                                    "FE held through the rebuild");
+                        })
+                .thenSucceed();
+    }
+
     private static GeneratorBlockEntity loadedLine(GameTestHelper helper, Block conduit) {
-        BlockPos end = placeLine(helper, conduit, LONG_LINE);
+        return loadedLine(helper, placeLine(helper, conduit, LONG_LINE));
+    }
+
+    private static GeneratorBlockEntity loadedLine(GameTestHelper helper, BlockPos end) {
         GeneratorBlockEntity generator = placeGenerator(helper, LINE_START);
         generator.setItem(0, new ItemStack(Items.COAL));
         placeConsumer(helper, end.south()).setRatedDrawFePerTick(LINE_DRAW);

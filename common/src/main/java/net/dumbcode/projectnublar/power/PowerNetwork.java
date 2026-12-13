@@ -52,9 +52,9 @@ import org.jetbrains.annotations.Nullable;
  * or a path pass ({@link #needsSums()}). A quiet feed allocates nothing.
  *
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
- * {@link ConduitPaths} once before the split. Each endpoint keeps the loss of its cheapest line. If
- * nobody offers energy, the last starts stand. Before the first pass the supply sources stand in
- * for them. The next tick computes the sums again.
+ * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
+ * first sums and restart checks price paths from sources with supply or stored charge. Otherwise a
+ * feed with no offers keeps the previous starts, and new paths change the next tick's sums.
  *
  * <p><b>Overload.</b> Each time the network computes its sums, it applies {@link OverloadRule}
  * ({@code power.overload_trips}): a load including loss above supply trips every source that can
@@ -137,6 +137,9 @@ public final class PowerNetwork {
      * ticks: it does not trip (plan decision 29).
      */
     private boolean partlyAway;
+
+    /** Whether any loaded source was tripped before this tick's sums and feed. */
+    private boolean trippedAtTickStart;
 
     /** Holds the network unpowered after too many flips of {@link #powered}. */
     private final FlickerGuard flickerGuard = new FlickerGuard();
@@ -423,11 +426,11 @@ public final class PowerNetwork {
      * true while the network is open or a generator of it is away, and none of its generators
      * ticks. A source is away while its chunk is not loaded, or while its last tick is older than
      * the level's game time; a loaded chunk with no source block entity at the position (a broken
-     * generator that the manager has not handled yet) counts as neither. It also notes whether the
-     * network is open or partly away, which stops a trip (plan decision 29). A network that leaves
-     * grid memory, or whose partly-away state changes, computes its sums again, so the overload
-     * rule sees the generators as they are now. It reads each source through the chunk that holds
-     * it now.
+     * generator that the manager has not handled yet) counts as neither. This scan also records
+     * trips for the restart check and whether the network is open or partly away, which stops a new
+     * trip (plan decision 29). A network that leaves grid memory, or whose partly-away state
+     * changes, computes its sums again so the overload rule sees the generators as they are now. It
+     * reads each source through the chunk that holds it now.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
@@ -437,12 +440,14 @@ public final class PowerNetwork {
         long gameTime = level.getGameTime();
         boolean away = false;
         boolean ticking = false;
+        this.trippedAtTickStart = false;
         for (int i = 0; i < this.sources.size(); i++) {
             long pos = this.sources.getLong(i);
             LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
             if (chunk == null) {
                 away = true;
             } else if (chunk.getBlockEntity(cursor.set(pos)) instanceof PowerSource source) {
+                this.trippedAtTickStart |= source.isTripped();
                 if (source.lastTickGameTime() >= gameTime) {
                     ticking = true;
                 } else {
@@ -466,13 +471,35 @@ public final class PowerNetwork {
      * overload rule (see the class note). An endpoint or a source whose block entity is not in a
      * loaded chunk counts 0 and is not tripped.
      *
-     * <p>Before the first path pass, marks each source counted in the supply as a start in case no
-     * source offers energy on the first feed.
+     * <p>A new network has no losses yet and a tripped source cannot offer. In both cases, price
+     * the lines from the generators that could supply the network if it ran now.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
      */
     void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        boolean seedPaths = this.pathsComputed == 0 || this.trippedAtTickStart;
+        long supply = 0;
+        for (int i = 0; i < this.sources.size(); i++) {
+            boolean start = false;
+            if (blockEntityAt(level, this.sources.getLong(i), cursor)
+                    instanceof PowerSource source) {
+                if (source.isSwitchedOn() && source.hasFuel()) {
+                    supply += Math.max(0, source.ratedOutputFePerTick());
+                    start = true;
+                } else if (seedPaths) {
+                    start = source.energyOnOfferFe() > 0;
+                }
+            }
+            if (seedPaths && this.starts.getBoolean(i) != start) {
+                this.starts.set(i, start);
+                this.pathsDirty = true;
+            }
+        }
+        if (seedPaths) {
+            updatePaths();
+        }
+
         long demand = 0;
         long price = 0;
         for (int i = 0; i < this.endpoints.size(); i++) {
@@ -483,28 +510,15 @@ public final class PowerNetwork {
                 price += ConduitLoss.price(draw, this.lineLosses.get(pos));
             }
         }
-        long supply = 0;
-        boolean tripped = false;
-        for (int i = 0; i < this.sources.size(); i++) {
-            if (blockEntityAt(level, this.sources.getLong(i), cursor)
-                    instanceof PowerSource source) {
-                tripped |= source.isTripped();
-                if (source.isSwitchedOn() && source.hasFuel()) {
-                    supply += Math.max(0, source.ratedOutputFePerTick());
-                    if (this.pathsComputed == 0) {
-                        this.starts.set(i, true);
-                    }
-                }
-            }
-        }
         this.demandFePerTick = demand;
         this.loadFePerTick = ConduitLoss.wholeFe(price);
         this.lineLossPercent = ConduitLoss.percent(demand, price);
         this.supplyFePerTick = supply;
         this.sumsDirty = false;
         this.sumsComputed++;
-        tripSources(
-                level, cursor, isOverloaded(tripped, this.loadFePerTick, supply, !this.partlyAway));
+        boolean overloaded =
+                isOverloaded(this.trippedAtTickStart, this.loadFePerTick, supply, !this.partlyAway);
+        tripSources(level, cursor, overloaded);
     }
 
     /**
@@ -617,8 +631,7 @@ public final class PowerNetwork {
 
     /**
      * Reads each source's offer this tick and resets the amount sent to zero. Tripped and unloaded
-     * sources offer nothing. A tick with no offers keeps the previous starts. Otherwise, a change
-     * in the set of offering sources updates the start flags and marks the paths dirty.
+     * sources offer nothing. Outside a restart, a nonzero offer sets the starts for this feed.
      */
     private long readOffers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         int count = this.sources.size();
@@ -645,8 +658,8 @@ public final class PowerNetwork {
             offer += given;
             startsChanged |= (given > 0) != this.starts.getBoolean(i);
         }
-        // A silent tick (including a trip) keeps the previous starts for the next sums.
-        if (offer > 0 && startsChanged) {
+        // A newly restarted generator cannot fill its empty buffer until its next burn.
+        if (!this.trippedAtTickStart && offer > 0 && startsChanged) {
             for (int i = 0; i < count; i++) {
                 this.starts.set(i, this.offers[i] > 0);
             }
@@ -677,16 +690,16 @@ public final class PowerNetwork {
     }
 
     /**
-     * Computes the losses from the last feed's inputs into a map keyed by this network's endpoints.
+     * Computes losses from the current path inputs into a map keyed by this network's endpoints.
      * This method is public as a test hook so the GameTest can time a pass with a separate result
      * map without changing the network's cached losses or pass count.
      *
      * @param results the packed endpoint positions with their previous values
-     * @throws IllegalStateException before the first feed
+     * @throws IllegalStateException before the first path pass
      */
     public void computeLineLosses(Long2IntMap results) {
         if (this.lastRates == null) {
-            throw new IllegalStateException("No feed yet on network " + this.id);
+            throw new IllegalStateException("No path pass yet on network " + this.id);
         }
         ConduitPaths.compute(
                 this.conductors,
