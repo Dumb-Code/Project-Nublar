@@ -323,19 +323,20 @@ public final class EditCheckGameTests {
     private static DinoData startingEdits(GameTestHelper helper, int slots) {
         DinoData wish = slots == 0 ? rexWish() : speedEdit(speedPercent());
         if (wish.editCount() < slots) {
-            wish = wish.withGenderChoice(GenderChoice.MALE, true);
+            wish = wish.withGenderChoice(GenderChoice.MALE, false);
         }
         for (Genes.Gene gene : GeneInit.getList()) {
-            if (wish.editCount() == slots) {
+            if (atFullDna(wish).editCount() == slots) {
                 break;
             }
             if (gene.kind() == GeneKind.NUMBER
+                    && !wish.getAdvancedGenes().containsKey(gene)
                     && !gene.equals(GeneInit.JUMP.get())
                     && !GeneTable.current().donors(gene).isEmpty()) {
                 wish.setGeneValue(gene, 1D);
             }
         }
-        helper.assertValueEqual(wish.editCount(), slots, "filled starting slots");
+        helper.assertValueEqual(atFullDna(wish).editCount(), slots, "filled starting slots");
         return wish;
     }
 

@@ -83,6 +83,9 @@ import net.minecraft.world.phys.Vec3;
  * ({@link SpeciesRecordSwap}).
  */
 public final class GenomeGameTests {
+    /** The speed increase in percent shared by the genome and Sequencer edit tests. */
+    public static final int SPEED_EDIT = 30;
+
     /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
 
@@ -102,7 +105,6 @@ public final class GenomeGameTests {
      */
     private static final double WRITE_TOLERANCE = 1.0E-9D;
 
-    public static final int SPEED_EDIT = 30;
     private static final double HEALTH_EDIT = 20D;
     private static final double SIZE_EDIT = 20D;
     private static final double TEN_PERCENT = 10D;
