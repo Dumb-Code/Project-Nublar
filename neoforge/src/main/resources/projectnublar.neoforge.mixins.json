@@ -2,7 +2,7 @@
     "required": true,
     "package": "net.dumbcode.projectnublar.mixin",
     "compatibilityLevel": "JAVA_25",
-    "client": ["ClientLanguageMixin"],
+    "client": ["ClientLanguageMixin", "HudMixin"],
     "injectors": {
         "defaultRequire": 1
     }

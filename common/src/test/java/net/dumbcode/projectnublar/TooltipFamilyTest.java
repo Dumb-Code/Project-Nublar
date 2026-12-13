@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -205,6 +206,41 @@ final class TooltipFamilyTest {
         stick.set(DataComponents.TOOLTIP_STYLE, Identifier.withDefaultNamespace("fossils"));
         assertNull(TooltipFamily.ofStack(stick));
         assertSame(name, TooltipFamily.colourName(stick, name));
+    }
+
+    @Test
+    void theHotbarNameTakesTheFamilyColour() {
+        for (TooltipFamily family : TooltipFamily.values()) {
+            ItemStack stack = stick(family);
+            Component name = hotbarName(stack);
+            Component coloured = TooltipFamily.colourName(stack, name);
+            assertEquals(name.getString(), coloured.getString());
+            assertEquals(family.nameColour(), visibleColour(coloured));
+        }
+    }
+
+    @Test
+    void theHotbarNameOfAnIdentifiedFossilKeepsItsQualityColour() {
+        ItemStack stack = stick(TooltipFamily.FOSSILS);
+        for (Quality quality : Quality.values()) {
+            stack.set(
+                    DataComponents.ITEM_NAME,
+                    Component.literal("Skull").withStyle(quality.getColor()));
+            Component coloured = TooltipFamily.colourName(stack, hotbarName(stack));
+            assertEquals(TooltipFamily.FOSSILS.nameColour(), coloured.getStyle().getColor());
+            assertEquals(TextColor.fromLegacyFormat(quality.getColor()), visibleColour(coloured));
+        }
+    }
+
+    @Test
+    void aVanillaHotbarNameStays() {
+        var stack = new ItemStack(Items.STICK);
+        Component name = hotbarName(stack);
+        assertSame(name, TooltipFamily.colourName(stack, name));
+    }
+
+    private static Component hotbarName(ItemStack stack) {
+        return Component.empty().append(stack.getHoverName()).withStyle(stack.getRarity().color());
     }
 
     private static ItemStack stick(TooltipFamily family) {
