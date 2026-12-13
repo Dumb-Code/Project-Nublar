@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -105,6 +106,9 @@ final class SyringeItemFilesTest {
                         FILL.contains(pixel)
                                 ? SHADES.get(original)
                                 : new Shades(original, original, original);
+                assertNotNull(
+                        expected,
+                        () -> "Unknown fill colour 0x%08X at %s".formatted(original, pixel));
                 assertEquals(expected.blue(), blue.getRGB(x, y), "blue " + pixel);
                 assertEquals(expected.glow(), glow.getRGB(x, y), "glow " + pixel);
                 assertEquals(expected.yellow(), yellow.getRGB(x, y), "yellow " + pixel);
