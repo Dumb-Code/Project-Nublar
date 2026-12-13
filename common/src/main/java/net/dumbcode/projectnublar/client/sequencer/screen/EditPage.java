@@ -257,6 +257,10 @@ final class EditPage implements SequencerPage {
         this.donorRows.setShown(false);
         this.grid.visible = false;
         closeGene();
+        if (this.colour != null) {
+            // The badge's Apply and the swap mark are page widgets: no click on another page.
+            this.colour.hideOutside();
+        }
         discardPick();
         discardLook();
     }
@@ -295,8 +299,8 @@ final class EditPage implements SequencerPage {
         this.shownTable = table;
         DinoData server = serverGenome();
         boolean followed = server != null && this.candidate.follow(server, gates());
-        if (server != null) {
-            this.colourTry.follow(server);
+        if (server != null && this.colourTry.follow(server) == ColourTry.Answer.REFUSED) {
+            showEvent(ColourRules.SERVER_REFUSED, SequencerSprites.MESSAGE_ACCENT);
         }
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild();
@@ -538,7 +542,7 @@ final class EditPage implements SequencerPage {
         if (this.preview.keyPressed(event)) {
             return true;
         }
-        if (event.isEscape() && this.grid.picked() != null) {
+        if (ColourRules.closesOnKey(event, this.grid.picked())) {
             closeGene();
             return true;
         }
@@ -650,18 +654,35 @@ final class EditPage implements SequencerPage {
         this.riskStrip.visible = this.shown && bottomParts;
         this.riskStrip.step(this.stepSeconds);
         this.riskStrip.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        boolean wholeRoom = this.shown && !inspecting && bottomParts && !isPanelOpen();
-        this.colour.showOutside(wholeRoom, this.effects.visible);
-        this.colour.extractOutside(
-                graphics, mouseX, mouseY, this.stepSeconds, this.screen.isLastInputKeyboard());
+        boolean keyboard = this.screen.isLastInputKeyboard();
+        this.colour.showOutside(outsideRoom(inspecting, bottomParts), this.effects.visible);
+        if (!inspecting) {
+            this.colour.extractOutside(graphics, mouseX, mouseY, this.stepSeconds, keyboard);
+        }
         showGlow(basic);
         this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
         extractAdvanced(graphics, font, mouseX, mouseY);
         if (inspecting) {
             extractPreview(graphics, mouseX, mouseY);
+            this.colour.extractOutside(graphics, mouseX, mouseY, this.stepSeconds, keyboard);
         }
         this.message.extract(graphics, font, this.nowSeconds);
+    }
+
+    /**
+     * Returns the preview's room that the colour badge and Apply sit in while the colour window is
+     * closed: the Inspect view, the box beside an open panel, or the wide box; null while the
+     * window is open or the page hides.
+     */
+    private @Nullable ScreenRectangle outsideRoom(boolean inspecting, boolean windowClosed) {
+        if (!this.shown || !windowClosed) {
+            return null;
+        }
+        if (inspecting) {
+            return PreviewFit.INSPECT_BOX;
+        }
+        return isPanelOpen() ? PreviewFit.NARROW_BOX : PreviewFit.WIDE_BOX;
     }
 
     private void showAdvanced(boolean inspecting) {
@@ -798,21 +819,18 @@ final class EditPage implements SequencerPage {
 
     /**
      * Apply: sends the candidate with the colour try in the checked edit packet when the server's
-     * check passes it, and the try ends. A refusal shows its reason and keeps the try.
+     * check passes it ({@link ColourRules#apply}). The try ends when the server's genome holds its
+     * colours; a refusal, here or by the server, shows its reason and keeps the try.
      */
     void applyColours() {
         if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
             return;
         }
-        EditModel tried = shownModel();
-        Component refusal = ColourRules.refusal(tried.verdict());
+        Component refusal =
+                ColourRules.apply(this.candidate, this.colourTry, shownModel(), serverGenome());
         if (refusal != null) {
             showEvent(refusal, SequencerSprites.MESSAGE_ACCENT);
-            return;
         }
-        this.candidate.change(this.colourTry, tried.candidate());
-        this.candidate.release(this.colourTry);
-        this.colourTry.drop();
     }
 
     /**

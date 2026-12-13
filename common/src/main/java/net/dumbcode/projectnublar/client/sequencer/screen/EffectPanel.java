@@ -116,7 +116,13 @@ final class EffectPanel extends AbstractWidget {
     /** A donor swatch on its bar: 4 x 4 px, 1 px apart, at the end of the donor's part. */
     static final int SWATCH_SIZE = 4;
 
+    /** The left edge of swatches that do not fit on their bar: they hide. */
+    static final int NO_ROOM = Integer.MIN_VALUE;
+
     private static final int SWATCH_GAP = 1;
+
+    /** The room between the swatches of two donors on the same bar. */
+    private static final int DONOR_GAP = 2;
 
     /** The largest effect first; equal effects keep the order of the gene registry. */
     private static final Comparator<Row> LARGEST_FIRST =
@@ -250,17 +256,26 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
-     * Returns the left edge of a swatch of a donor's part: the swatches sit at the end of the part,
-     * or from its start when the part is narrower than they are.
+     * Returns the left edge of a donor's swatches on its bar: at the end of its part, or from the
+     * part's start when the part is narrower than they are, but never over the swatches of the
+     * donor before; {@link #NO_ROOM} when they then pass the bar's end. So each donor's swatches
+     * have their own place to draw and to click, also on a part of 1 px.
      *
      * @param partLeft the left edge of the part
      * @param partWidth the width of the part
-     * @param count how many swatches the donor has
-     * @param swatch the swatch, 0 for the first
+     * @param count how many swatches the donor has, 1 or more
+     * @param previousEnd the right edge of the swatches before on the bar, or the bar's left edge
+     * @param barRight the right edge of the bar
      */
-    static int swatchX(int partLeft, int partWidth, int count, int swatch) {
-        int room = count * SWATCH_SIZE + (count - 1) * SWATCH_GAP;
-        return partLeft + Math.max(0, partWidth - room) + swatch * (SWATCH_SIZE + SWATCH_GAP);
+    static int swatchesLeft(int partLeft, int partWidth, int count, int previousEnd, int barRight) {
+        int room = swatchesWidth(count);
+        int left = Math.max(partLeft + Math.max(0, partWidth - room), previousEnd + DONOR_GAP);
+        return left + room <= barRight ? left : NO_ROOM;
+    }
+
+    /** Returns the width of a donor's swatches side by side. */
+    static int swatchesWidth(int count) {
+        return count * SWATCH_SIZE + (count - 1) * SWATCH_GAP;
     }
 
     /**
@@ -516,15 +531,23 @@ final class EffectPanel extends AbstractWidget {
         }
         view.layOut(this.columnWidth);
         int left = 0;
+        int previousEnd = x - DONOR_GAP;
         for (int j = 0; j < view.parts.length; j++) {
             int width = view.widths[j];
             List<Integer> colours = swatchColoursOf(view.row.parts().get(j));
-            for (int k = 0; k < colours.size() && width > 0; k++) {
-                int swatchLeft = swatchX(x + left, width, colours.size(), k);
-                if (event.x() >= swatchLeft && event.x() < swatchLeft + SWATCH_SIZE) {
-                    this.onSwatch.click(colours.get(k), k);
+            if (width > 0 && !colours.isEmpty()) {
+                int count = colours.size();
+                int start = swatchesLeft(x + left, width, count, previousEnd, x + this.columnWidth);
+                if (start == NO_ROOM) {
+                    return false;
+                }
+                int swatch = (int) Math.floor((event.x() - start) / (SWATCH_SIZE + SWATCH_GAP));
+                double inSwatch = event.x() - start - swatch * (SWATCH_SIZE + SWATCH_GAP);
+                if (swatch >= 0 && swatch < count && inSwatch < SWATCH_SIZE) {
+                    this.onSwatch.click(colours.get(swatch), swatch);
                     return true;
                 }
+                previousEnd = start + swatchesWidth(count);
             }
             if (width > 0) {
                 left += width + PART_GAP;
@@ -617,24 +640,40 @@ final class EffectPanel extends AbstractWidget {
             BarPart part = view.row.parts().get(j);
             part.colours().extractSlices(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
             if (width > 0) {
-                extractSwatches(graphics, swatchColoursOf(part), x + left, barY, width);
                 left += width + PART_GAP;
             }
         }
+        extractSwatches(graphics, view, x, barY);
     }
 
-    /** Draws a donor part's swatches at its end, over the bar. */
-    private static void extractSwatches(
-            GuiGraphicsExtractor graphics, List<Integer> colours, int x, int barY, int width) {
-        for (int k = 0; k < colours.size(); k++) {
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    SequencerWidgetLooks.SWATCH_BAND,
-                    swatchX(x, width, colours.size(), k),
-                    barY - 1,
-                    SWATCH_SIZE,
-                    SWATCH_SIZE,
-                    ARGB.opaque(colours.get(k)));
+    /** Draws each donor's swatches over its bar, after all parts, at their own places. */
+    private void extractSwatches(GuiGraphicsExtractor graphics, RowView view, int x, int barY) {
+        int left = 0;
+        int previousEnd = x - DONOR_GAP;
+        for (int j = 0; j < view.parts.length; j++) {
+            int width = view.widths[j];
+            List<Integer> colours = swatchColoursOf(view.row.parts().get(j));
+            if (width > 0 && !colours.isEmpty()) {
+                int count = colours.size();
+                int start = swatchesLeft(x + left, width, count, previousEnd, x + this.columnWidth);
+                if (start == NO_ROOM) {
+                    return;
+                }
+                for (int k = 0; k < count; k++) {
+                    graphics.blitSprite(
+                            RenderPipelines.GUI_TEXTURED,
+                            SequencerWidgetLooks.SWATCH_BAND,
+                            start + k * (SWATCH_SIZE + SWATCH_GAP),
+                            barY - 1,
+                            SWATCH_SIZE,
+                            SWATCH_SIZE,
+                            ARGB.opaque(colours.get(k)));
+                }
+                previousEnd = start + swatchesWidth(count);
+            }
+            if (width > 0) {
+                left += width + PART_GAP;
+            }
         }
     }
 

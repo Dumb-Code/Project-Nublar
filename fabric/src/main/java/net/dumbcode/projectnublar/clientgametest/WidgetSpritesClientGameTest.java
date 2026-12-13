@@ -18,7 +18,9 @@ import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -625,27 +627,52 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f15_t20_colour_window", AWAY, List.of(PANEL_RAISED,
                 editSprite("colour_wheel"), editSprite("colour_frame"),
                 editSprite("brightness_strip"), editSprite("chip_button")));
-        // The wheel's right edge: red on the selected Base layer, a try only.
-        click(fixture, atPanel(fixture, 88, 80));
+        // Right of the wheel's middle: red on the selected Base layer, a try only.
+        click(fixture, atPanel(fixture, 70, 80));
         context.waitFor(client -> showsText(client, "Unapplied changes"));
         context.runOnClient(client -> require(storedGenome(client).layerColours().isEmpty(),
                 "A colour try reached the server before Apply"));
         capture(fixture, "f15_t20_unapplied", AWAY, List.of(editSprite("row_add_edge")));
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
-        context.waitFor(client -> !storedGenome(client).layerColours().isEmpty()
-                && !showsText(client, "Unapplied changes"));
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
-        context.waitFor(client -> showsText(client, "Preset 1"));
-        click(fixture, context.computeOnClient(client -> textCentre(client, "Reset")));
+        var first = applyAndSaveColour(fixture, "Preset 1");
+        // Above the wheel's middle: a second colour, applied and saved as Preset 2.
+        click(fixture, atPanel(fixture, 50, 60));
         context.waitFor(client -> showsText(client, "Unapplied changes"));
+        var second = applyAndSaveColour(fixture, "Preset 2");
+        require(!first.equals(second), "The two presets hold the same colours");
+        // Preset 1 is not the genome's colours: it loads as a try that only Apply would send.
         click(fixture, context.computeOnClient(client -> textCentre(client, "Preset 1")));
-        context.waitFor(client -> !showsText(client, "Unapplied changes"));
+        context.waitFor(client -> showsText(client, "Unapplied changes"));
+        context.runOnClient(client -> require(
+                storedGenome(client).layerColours().equals(second),
+                "Loading Preset 1 changed the Sequencer's genome before Apply"));
         capture(fixture, "f15_t20_preset_loaded", AWAY,
-                List.of(Constants.modLoc("sequencer/row_selected")));
+                List.of(Constants.modLoc("sequencer/row_selected"), editSprite("row_add_edge")));
+        // Preset 2 holds the genome's colours: loading it ends the try.
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Preset 2")));
+        context.waitFor(client -> !showsText(client, "Unapplied changes"));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
         context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /**
+     * Applies the colour try, waits until the Sequencer's genome holds it, saves it as a preset
+     * and waits for the preset's row and "Preset saved".
+     *
+     * @return the applied colours
+     */
+    private static Map<VariantLayer, LayerColour> applyAndSaveColour(
+            Fixture fixture, String preset) {
+        ClientGameTestContext context = fixture.context;
+        var before = context.computeOnClient(client -> storedGenome(client).layerColours());
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Apply")));
+        context.waitFor(client -> !storedGenome(client).layerColours().isEmpty()
+                && !storedGenome(client).layerColours().equals(before)
+                && !showsText(client, "Unapplied changes"));
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Save preset")));
+        context.waitFor(client -> showsText(client, preset) && showsText(client, "Preset saved"));
+        return context.computeOnClient(client -> storedGenome(client).layerColours());
     }
 
     /** A Brachiosaurus at 100 % on a drive with every fish colour: the colour gene is isolated. */

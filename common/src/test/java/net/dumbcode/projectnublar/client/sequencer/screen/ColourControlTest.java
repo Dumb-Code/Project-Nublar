@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -19,6 +20,8 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -32,7 +35,10 @@ import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -154,7 +160,11 @@ class ColourControlTest {
         assertFalse(ColourRules.closesAt(panel, window.left() + 40, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() + 4, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() - 9, window.top() + 6, rested));
-        assertTrue(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0).isEscape());
+        // The page's key rule: Esc closes the picked colour bar's window, other keys do not.
+        KeyEvent esc = new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+        assertTrue(ColourRules.closesOnKey(esc, colourBar()));
+        assertFalse(ColourRules.closesOnKey(esc, null));
+        assertFalse(ColourRules.closesOnKey(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0), colourBar()));
     }
 
     @Test
@@ -244,74 +254,129 @@ class ColourControlTest {
 
     @Test
     void theWheelAndTheSlidersActOnTheSelectedLayerOnly() {
-        Map<VariantLayer, LayerColour> start = Map.of(BELLY, LayerColour.of(TURTLE_OLIVE));
+        Map<VariantLayer, LayerColour> start =
+                Map.of(BASE, LayerColour.of(RED), BELLY, LayerColour.of(TURTLE_OLIVE));
+        List<Map<VariantLayer, LayerColour>> tries = new ArrayList<>();
+        // The window puts each colour of the tools on the selected layer, Base here.
+        ColourTools tools =
+                new ColourTools(
+                        ContrastLevel.STANDARD,
+                        colour -> tries.add(ColourRules.withLayer(start, BASE, colour)));
+        tools.place(0, 0, 90, 0, 100);
+        tools.show(true, true);
+        tools.follow(start.get(BASE));
+        KeyEvent left = new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0);
 
-        LayerColour red = ColourRules.pick(LayerColour.UNSET, 0, 1, 1);
-        Map<VariantLayer, LayerColour> picked = ColourRules.withLayer(start, BASE, red);
-        LayerColour faded = ColourRules.withPercent(red, ColourRules.Setting.OPACITY, 40);
-        Map<VariantLayer, LayerColour> slid = ColourRules.withLayer(picked, BASE, faded);
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            assertTrue(tools.slider(i).keyPressed(left));
+            LayerColour slid = tries.getLast().get(BASE);
+            int[] percents = {
+                slid.saturationPercent(), slid.opacityPercent(), slid.tintStrengthPercent()
+            };
+            for (int j = 0; j < percents.length; j++) {
+                assertEquals(i == j ? 99 : 100, percents[j], "slider " + i + ", percent " + j);
+            }
+            assertEquals(RED, slid.rgb());
+            assertEquals("99%", tools.value(i).getString());
+            assertEquals(LayerColour.of(TURTLE_OLIVE), tries.getLast().get(BELLY));
+        }
+        tools.wheel().onClick(new MouseButtonEvent(41, 70, new MouseButtonInfo(0, 0)), false);
+        LayerColour picked = tries.getLast().get(BASE);
+        assertNotEquals(RED, picked.rgb());
+        assertEquals(LayerColour.of(TURTLE_OLIVE), tries.getLast().get(BELLY));
+        double hue = tools.wheel().hue();
 
-        assertEquals(LayerColour.of(RED), red);
-        assertEquals(LayerColour.of(TURTLE_OLIVE), slid.get(BELLY));
-        assertEquals(new LayerColour(RED, 100, 40, 100), slid.get(BASE));
-        LayerColour darker = ColourRules.pick(faded, 0, 1, 0.5);
-        assertEquals(40, darker.opacityPercent());
-        assertNotEquals(RED, darker.rgb());
-        ColourRules.Hsv hsv = ColourRules.hsv(RED);
-        assertEquals(0, hsv.hue(), 1e-9);
-        assertEquals(1, hsv.saturation(), 1e-9);
-        assertEquals(1, hsv.value(), 1e-9);
-        assertEquals(1 / 3.0, ColourRules.hsv(0x00FF00).hue(), 1e-9);
+        // The window follows the try: the wheel stays where the click put it, the fill follows.
+        tools.follow(picked);
+
+        assertEquals(hue, tools.wheel().hue(), 1e-9);
+        assertEquals(ARGB.opaque(picked.rgb()), tools.fill().top());
+        tools.reselect();
+        tools.follow(LayerColour.of(TURTLE_OLIVE));
+        assertEquals(ColourRules.hsv(TURTLE_OLIVE).hue(), tools.wheel().hue(), 1e-6);
+        assertEquals(ARGB.opaque(TURTLE_OLIVE), tools.fill().top());
+        assertEquals(LayerColour.of(RED), ColourRules.pick(LayerColour.UNSET, 0, 1, 1));
     }
 
     @Test
     void aTryMarksUnappliedAndApplyClearsIt() {
+        List<DinoData> sent = new ArrayList<>();
+        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        DinoData server = genome();
+        candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
-        DinoData genome = genome();
         assertFalse(colourTry.isActive());
 
-        colourTry.set(Map.of(BASE, LayerColour.of(RED)), genome);
-
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
         assertTrue(colourTry.isActive());
-        assertTrue(genome.layerColours().isEmpty());
-        DinoData applied = colourTry.applyTo(genome);
-        assertEquals(LayerColour.of(RED), applied.layerColour(BASE));
-        colourTry.follow(applied);
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, tried, server));
+
+        assertEquals(1, sent.size());
+        assertEquals(LayerColour.of(TURTLE_GREEN), sent.getFirst().layerColour(BASE));
+        // The try waits for the server's answer, then ends when the genome holds its colours.
+        assertTrue(colourTry.isActive());
+        DinoData accepted = sent.getFirst().copy();
+        candidate.follow(accepted, EditGates.DEFAULTS);
+        assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(accepted));
         assertFalse(colourTry.isActive());
-        colourTry.set(Map.of(BASE, LayerColour.of(RED)), applied);
+        colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), accepted);
         assertFalse(colourTry.isActive());
     }
 
     @Test
     void closingDropsATry() {
+        RaisedPanel panel =
+                new RaisedPanel(SequencerWidgetLooks.raisedPanel(ContrastLevel.STANDARD));
+        panel.place(EditLayout.colourWindow());
+        panel.open(Component.empty(), -1, 0);
         ColourTry colourTry = new ColourTry();
-        DinoData genome = genome();
-        colourTry.set(Map.of(BASE, LayerColour.of(RED)), genome);
-        int version = colourTry.version();
+        DinoData server = genome();
+        colourTry.set(Map.of(BASE, LayerColour.of(RED)), server);
 
-        colourTry.drop();
+        // Closing the window and a sync of the server keep the try: the page holds it.
+        panel.close();
+        assertEquals(ColourTry.Answer.NONE, colourTry.follow(server.copy()));
+        assertTrue(colourTry.isActive());
+        assertTrue(server.layerColours().isEmpty());
 
-        assertFalse(colourTry.isActive());
-        assertNotEquals(version, colourTry.version());
-        assertTrue(genome.layerColours().isEmpty());
+        // Closing the screen drops the page, and a new screen's page starts with no try.
         assertFalse(new ColourTry().isActive());
     }
 
     @Test
     void aRefusedApplyKeepsTheTryAndGivesItsReason() {
+        List<DinoData> sent = new ArrayList<>();
+        EditCandidate candidate = new EditCandidate(wish -> model(wish, SPECIES), sent::add);
+        DinoData server = genome();
+        candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
-        DinoData genome = genome();
-        colourTry.set(Map.of(BASE, LayerColour.of(RED)), genome);
 
-        EditModel tried = model(colourTry.applyTo(genome), SPECIES);
-
-        assertEquals(EditVerdict.COLOUR_LOCKED, tried.verdict());
+        // The screen's check refuses red while the colour gene is locked: nothing is sent.
+        colourTry.set(Map.of(BASE, LayerColour.of(RED)), candidate.model().candidate());
+        EditModel red = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertEquals(EditVerdict.COLOUR_LOCKED, red.verdict());
         assertEquals(
                 Component.translatable(ColourControl.KEY + "refused.locked"),
-                ColourRules.refusal(tried.verdict()));
+                ColourRules.apply(candidate, colourTry, red, server));
+        assertTrue(sent.isEmpty());
         assertTrue(colourTry.isActive());
+
+        // The server refuses a sent try: it syncs its old genome again, and the try stays.
+        Map<VariantLayer, LayerColour> green = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
+        colourTry.set(green, candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
+        assertNull(ColourRules.apply(candidate, colourTry, tried, server));
+        assertEquals(1, sent.size());
+        DinoData again = server.copy();
+        candidate.follow(again, EditGates.DEFAULTS);
+
+        assertEquals(ColourTry.Answer.REFUSED, colourTry.follow(again));
+        assertTrue(colourTry.isActive());
+        assertEquals(green, colourTry.colours(candidate.model().candidate()));
+        assertTrue(candidate.model().candidate().layerColours().isEmpty());
+        assertEquals(ColourTry.Answer.NONE, colourTry.follow(again));
         assertEquals(ColourRules.NO_SLOT, ColourRules.refusal(EditVerdict.TOO_MANY_EDITS));
-        assertNull(ColourRules.refusal(EditVerdict.OK));
     }
 
     @Test
@@ -351,13 +416,15 @@ class ColourControlTest {
         EditModel model = model(genome(), SPECIES, saved);
         ColourTry colourTry = new ColourTry();
 
-        List<Map<VariantLayer, LayerColour>> presets =
-                model.sources().drive().colourPresets(EntityTypes.HORSE);
-        colourTry.set(presets.getFirst(), model.candidate());
+        Map<VariantLayer, LayerColour> loaded = ColourRules.preset(model, false, 0);
+        colourTry.set(loaded, model.candidate());
 
+        assertEquals(preset, loaded);
         assertTrue(colourTry.isActive());
         assertEquals(preset, colourTry.colours(model.candidate()));
         assertTrue(model.candidate().layerColours().isEmpty());
+        assertNull(ColourRules.preset(model, true, 0));
+        assertNull(ColourRules.preset(model, false, 1));
     }
 
     @Test
@@ -370,10 +437,56 @@ class ColourControlTest {
         }
         ColourRows.PresetList list = new ColourRows.PresetList(index -> {});
 
-        list.show(rows.subList(0, 2));
+        list.show(rows.subList(0, 2), String::length);
         assertFalse(list.scroll().canScroll());
-        list.show(rows);
+        list.show(rows, String::length);
         assertTrue(list.scroll().canScroll());
+    }
+
+    @Test
+    void eachDonorsSwatchesHaveTheirOwnPlace() {
+        int pair = EffectPanel.swatchesWidth(2);
+        assertEquals(9, pair);
+        // Two donor parts of 1 px each, 3 px apart, on a 60 px bar.
+        int first = EffectPanel.swatchesLeft(0, 1, 2, -2, 60);
+        int second = EffectPanel.swatchesLeft(3, 1, 2, first + pair, 60);
+
+        assertEquals(0, first);
+        assertTrue(second >= first + pair + 1, "the second donor's swatches overlap the first");
+        assertEquals(EffectPanel.NO_ROOM, EffectPanel.swatchesLeft(50, 1, 2, 55, 60));
+        // A wide part keeps its swatches at its end.
+        assertEquals(30 - pair, EffectPanel.swatchesLeft(10, 20, 2, -2, 60));
+    }
+
+    @Test
+    void theDonorSwatchesFollowTheListOrderWithTheFixedBaseVariant() {
+        VariantLayer sornaBase = new VariantLayer("sorna", "base");
+        VariantLayer nublarSpots = new VariantLayer("nublar", "spots");
+        BaseSpecies twoSets =
+                new BaseSpecies(
+                        true,
+                        false,
+                        false,
+                        List.of("sorna", "nublar"),
+                        List.of(
+                                new BaseSpecies.ColourLayer(sornaBase, null),
+                                new BaseSpecies.ColourLayer(
+                                        new VariantLayer("nublar", "base"), null),
+                                new BaseSpecies.ColourLayer(nublarSpots, null)));
+        Phenotype look =
+                new Phenotype(
+                        Optional.of("nublar"),
+                        Optional.empty(),
+                        Optional.of(new LayerPicks(Map.of("base", "sorna"), List.of(nublarSpots))));
+        EditModel model = model(ChoiceList.phenotype(genome(), look), twoSets);
+
+        List<VariantLayer> listed = ColourRules.layers(model);
+
+        assertEquals(List.of(sornaBase, nublarSpots), listed);
+        assertEquals(listed, EditRules.donorSwatchLayers(model.candidate(), twoSets));
+        assertEquals(
+                ColourRules.layers(model(genome(), SPECIES)).subList(0, 2),
+                EditRules.donorSwatchLayers(genome(), SPECIES));
     }
 
     @Test

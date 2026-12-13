@@ -88,10 +88,13 @@ final class ColourRows {
 
     /** A row of the preset list: "Preset 1" and the colours of its first three layers. */
     static final class PresetRow implements ScrollingRows.Row {
+        private static final int NAME_WIDTH = 55;
         private final int index;
         private final Component name;
         private final ColourSwatch swatch;
         private final boolean chosen;
+        private Component shown;
+        private @Nullable Component cut;
 
         /**
          * Makes a row.
@@ -106,6 +109,7 @@ final class ColourRows {
             this.name = name;
             this.swatch = swatch;
             this.chosen = chosen;
+            this.shown = name;
         }
 
         int index() {
@@ -123,12 +127,15 @@ final class ColourRows {
 
         @Override
         public @Nullable Component cutText() {
-            return null;
+            return this.cut;
         }
 
         @Override
         public void fit(ToIntFunction<String> textWidth) {
-            // "Preset 123" fits the row.
+            String full = this.name.getString();
+            String fitted = TextFit.fit(full, NAME_WIDTH, textWidth);
+            this.shown = Component.literal(fitted);
+            this.cut = fitted.equals(full) ? null : this.name;
         }
     }
 
@@ -228,8 +235,9 @@ final class ColourRows {
             this.visible = false;
         }
 
-        void show(List<PresetRow> rows) {
+        void show(List<PresetRow> rows, ToIntFunction<String> width) {
             setRows(rows);
+            fitRows(width);
         }
 
         @Override
@@ -260,7 +268,7 @@ final class ColourRows {
             extractBand(graphics, row.swatch.top(), 3);
             extractBand(graphics, row.swatch.middle(), 9);
             extractBand(graphics, row.swatch.bottom(), 15);
-            graphics.text(font, row.name, 24, 2, -1, true);
+            graphics.text(font, row.shown, 24, 2, -1, true);
         }
 
         /** Draws one 6 x 6 colour of a preset's swatch. */

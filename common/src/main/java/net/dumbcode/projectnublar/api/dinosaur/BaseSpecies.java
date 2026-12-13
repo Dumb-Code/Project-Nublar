@@ -179,27 +179,6 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns the first colour layer of {@code variant} for {@code sex} in the order of the species
-     * file that is not the base: the second layer of the donor swatches when the genome has no
-     * layer picks ({@link EditRules#donorSwatchLayers}).
-     *
-     * @param variant the variant id
-     * @param sex the sex
-     * @return the layer, or null when the variant has no colour layer but the base for that sex
-     */
-    public @Nullable VariantLayer firstLayerAfterBase(String variant, Gender sex) {
-        for (ColourLayer layer : this.colourLayers) {
-            VariantLayer key = layer.key();
-            if (key.variant().equals(variant)
-                    && !BASE_LAYER.equals(key.layer())
-                    && (layer.sex() == null || layer.sex() == sex)) {
-                return key;
-            }
-        }
-        return null;
-    }
-
-    /**
      * One colour layer of the species.
      *
      * @param key the variant and layer

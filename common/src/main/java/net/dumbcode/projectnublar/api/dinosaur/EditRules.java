@@ -27,6 +27,19 @@ import net.minecraft.world.item.DyeColor;
  * may be null unless it is marked {@code @Nullable}.
  */
 public final class EditRules {
+    /**
+     * The detail layers that take no colour of their own: the colour window does not list them, and
+     * no donor swatch goes on them (D811).
+     */
+    public static final Set<String> FIXED_COLOUR_LAYERS =
+            Set.of("claws", "teeth", "nostrils", "eyes", "eyelids", "mouth");
+
+    /** How many layers the donor swatches colour: the first two of the window's list. */
+    private static final int DONOR_SWATCH_LAYERS = 2;
+
+    /** The belly layer, first after the base in the window's list when there are no layer picks. */
+    private static final String BELLY_LAYER = "belly";
+
     private static final double FULL_PERCENT = 100.0;
     private static final double HALF = 0.5;
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
@@ -386,44 +399,75 @@ public final class EditRules {
 
     /**
      * Returns the layers that a donor swatch may colour while the colour gene is locked (the donor
-     * swatches of the colour control): the base of the variant that the animal draws ({@link
-     * Phenotype#modelVariant()}), then the first layer of the Phenotype order; none after the base
-     * when the order is empty, as Belly and every pattern layer are off. With no layer picks, the
-     * second is the first colour layer after the base of that variant for the genome's sex ({@link
-     * BaseSpecies#firstLayerAfterBase}); while the gender choice is Random, that of each sex.
+     * swatches of the colour control): the first two layers of the colour window's list ({@link
+     * #colourLayers}), so the first swatch goes on the first listed layer and the second on the
+     * second. Only the base when the list has no other layer, as with an empty Phenotype order.
      *
      * @param genome the genome
      * @param species the facts of its base species
      * @return the layers, the base first; immutable
      */
     public static List<VariantLayer> donorSwatchLayers(DinoData genome, BaseSpecies species) {
+        List<VariantLayer> layers = colourLayers(genome, species);
+        return layers.size() <= DONOR_SWATCH_LAYERS
+                ? layers
+                : List.copyOf(layers.subList(0, DONOR_SWATCH_LAYERS));
+    }
+
+    /**
+     * Returns the colour layers of a genome in the order of the colour window's list (D811), the
+     * one order of the window and of the donor swatches: the base of the base variant (the layer
+     * picks' fixed base, else the variant that the animal draws, {@link Phenotype#modelVariant()}),
+     * then the Phenotype order of the layer picks; with no layer picks, Belly and then the other
+     * layers of the drawn variant for the genome's gender choice ({@link
+     * BaseSpecies#isColourLayer}), in the order of the species file. No detail layer ({@link
+     * #FIXED_COLOUR_LAYERS}) and no layer twice.
+     *
+     * @param genome the genome
+     * @param species the facts of its base species
+     * @return the layers, the base first; immutable
+     */
+    public static List<VariantLayer> colourLayers(DinoData genome, BaseSpecies species) {
         Phenotype phenotype = genome.lookChoices().phenotype();
         String variant = phenotype.modelVariant();
-        List<VariantLayer> layers = new ArrayList<>();
-        layers.add(new VariantLayer(variant, BaseSpecies.BASE_LAYER));
         LayerPicks picks = phenotype.layers().orElse(null);
+        String baseVariant =
+                picks == null
+                        ? variant
+                        : picks.fixedLayers().getOrDefault(BaseSpecies.BASE_LAYER, variant);
+        List<VariantLayer> layers = new ArrayList<>();
+        layers.add(new VariantLayer(baseVariant, BaseSpecies.BASE_LAYER));
         if (picks != null) {
-            if (!picks.order().isEmpty()) {
-                layers.add(picks.order().get(0));
+            for (VariantLayer key : picks.order()) {
+                addListed(layers, key);
             }
             return List.copyOf(layers);
         }
-        for (Gender sex : sexesOf(genome.genderChoice())) {
-            VariantLayer second = species.firstLayerAfterBase(variant, sex);
-            if (second != null && !layers.contains(second)) {
-                layers.add(second);
+        GenderChoice choice = genome.genderChoice();
+        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
+            VariantLayer key = layer.key();
+            if (key.variant().equals(variant)
+                    && BELLY_LAYER.equals(key.layer())
+                    && species.isColourLayer(key, choice)) {
+                addListed(layers, key);
+            }
+        }
+        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
+            VariantLayer key = layer.key();
+            if (key.variant().equals(variant)
+                    && !BaseSpecies.BASE_LAYER.equals(key.layer())
+                    && species.isColourLayer(key, choice)) {
+                addListed(layers, key);
             }
         }
         return List.copyOf(layers);
     }
 
-    /** The sexes that a gender choice may hatch as. */
-    private static List<Gender> sexesOf(GenderChoice choice) {
-        return switch (choice) {
-            case MALE -> List.of(Gender.MALE);
-            case FEMALE -> List.of(Gender.FEMALE);
-            case RANDOM -> List.of(Gender.MALE, Gender.FEMALE);
-        };
+    /** Adds a layer to the colour window's list unless it is a detail layer or already in it. */
+    private static void addListed(List<VariantLayer> layers, VariantLayer key) {
+        if (!FIXED_COLOUR_LAYERS.contains(key.layer()) && !layers.contains(key)) {
+            layers.add(key);
+        }
     }
 
     /** The base dinosaur's DNA percent on the drive, the sum of its variants; 0 with no base. */

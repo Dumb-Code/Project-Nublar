@@ -7,14 +7,15 @@ import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
-import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -28,14 +29,16 @@ import org.jetbrains.annotations.Nullable;
  */
 final class ColourRules {
     /** The detail layers, which the window never lists (backlog: "Fixed layers ... not listed"). */
-    static final Set<String> FIXED_LAYERS =
-            Set.of("claws", "teeth", "nostrils", "eyes", "eyelids", "mouth");
+    static final Set<String> FIXED_LAYERS = EditRules.FIXED_COLOUR_LAYERS;
 
     /** The donor swatches on a bar: the donor's first two gene-data colours. */
     static final int SWATCHES = 2;
 
     /** The hover text of a locked colour control: "No free edit slot". */
     static final Component NO_SLOT = Component.translatable(GeneGrid.KEY + "full");
+
+    /** The event after the server refused an Apply that the screen's check passed. */
+    static final Component SERVER_REFUSED = Component.translatable(ColourControl.KEY + "refused");
 
     private static final int BYTE = 255;
 
@@ -65,6 +68,17 @@ final class ColourRules {
     }
 
     /**
+     * Returns true when a key closes the open colour window, as it closes every gene control: Esc
+     * while a bar of the grid is picked.
+     *
+     * @param event the key
+     * @param picked the picked bar, or null
+     */
+    static boolean closesOnKey(KeyEvent event, GeneGridLayout.@Nullable Bar picked) {
+        return event.isEscape() && picked != null;
+    }
+
+    /**
      * Returns true when the effect panel and the risk strip show: never while the window is open,
      * because the moved preview takes their place (picture C5 B).
      *
@@ -75,33 +89,16 @@ final class ColourRules {
     }
 
     /**
-     * Returns the colour layers that the window lists, in Phenotype order (D811): Base, then Belly
-     * and the pattern layers that are on ({@link ChoiceList#order}), each once. The detail layers
-     * ({@link #FIXED_LAYERS}) are never listed. While the gender choice is Random, the layers of
-     * both sexes show.
+     * Returns the colour layers that the window lists, in the one order of the window and of the
+     * donor swatches ({@link EditRules#colourLayers}, D811): Base, then Belly and the pattern
+     * layers that are on, each once, never a detail layer ({@link #FIXED_LAYERS}). While the gender
+     * choice is Random, the layers of both sexes show.
      *
-     * @param model the page's model
+     * @param model the model of the candidate with the try
      * @return the layers; immutable
      */
     static List<VariantLayer> layers(EditModel model) {
-        BaseSpecies species = model.sources().base();
-        DinoData genome = model.candidate();
-        Phenotype look = genome.lookChoices().phenotype();
-        String baseVariant =
-                look.layers()
-                        .map(picks -> picks.fixedLayers().get(BaseSpecies.BASE_LAYER))
-                        .orElse(look.modelVariant());
-        List<VariantLayer> keys = new ArrayList<>();
-        VariantLayer base = new VariantLayer(baseVariant, BaseSpecies.BASE_LAYER);
-        if (species.isColourLayer(base, genome.genderChoice())) {
-            keys.add(base);
-        }
-        for (VariantLayer key : ChoiceList.order(model)) {
-            if (!FIXED_LAYERS.contains(key.layer()) && !keys.contains(key)) {
-                keys.add(key);
-            }
-        }
-        return List.copyOf(keys);
+        return EditRules.colourLayers(model.candidate(), model.sources().base());
     }
 
     /**
@@ -227,9 +224,8 @@ final class ColourRules {
     }
 
     /**
-     * Returns the colours after a click on a donor swatch: the plain colour on the first swatch
-     * layer, or on each later one ({@link
-     * net.dumbcode.projectnublar.api.dinosaur.EditRules#donorSwatchLayers}).
+     * Returns the colours after a click on a donor swatch: the plain colour on the first listed
+     * layer, or on the second ({@link EditRules#donorSwatchLayers}).
      *
      * @param colours the colours before; not changed
      * @param targets the swatch layers, the first one first
@@ -250,8 +246,8 @@ final class ColourRules {
             }
             return next;
         }
-        for (int i = 1; i < targets.size(); i++) {
-            next.put(targets.get(i), colour);
+        if (targets.size() > 1) {
+            next.put(targets.get(1), colour);
         }
         return next;
     }
@@ -275,6 +271,54 @@ final class ColourRules {
             return Component.translatable(ColourControl.KEY + "refused.layer");
         }
         return Component.translatable(ColourControl.KEY + "refused");
+    }
+
+    /**
+     * Apply: sends the candidate with the try in the checked edit packet when the screen's check
+     * passes it. The try stays until the server's genome holds its colours ({@link
+     * ColourTry#follow}), so a refusal of the server keeps it too.
+     *
+     * @param candidate the page's candidate
+     * @param colourTry the page's try; the control that holds the candidate for the send
+     * @param tried the model of the candidate with the try
+     * @param server the Sequencer's genome as the client has it now, or null
+     * @return why the screen's check refuses the try, or null when it was sent
+     */
+    static @Nullable Component apply(
+            EditCandidate candidate,
+            ColourTry colourTry,
+            EditModel tried,
+            @Nullable DinoData server) {
+        Component refusal = refusal(tried.verdict());
+        if (refusal != null) {
+            return refusal;
+        }
+        DinoData wish = tried.candidate();
+        candidate.change(colourTry, wish);
+        candidate.release(colourTry);
+        // The release keeps a sent candidate and puts back any other.
+        if (server != null && candidate.model().candidate().equals(wish)) {
+            colourTry.sent(server);
+        }
+        return null;
+    }
+
+    /**
+     * Returns the colours of a saved preset to load as a try, or null when there is none to load:
+     * no base, a locked window or no such preset.
+     *
+     * @param shown the model of the candidate with the try
+     * @param locked true while the window's tools are locked ({@link #isLocked})
+     * @param index the preset's place on the drive, oldest first
+     */
+    static @Nullable Map<VariantLayer, LayerColour> preset(
+            EditModel shown, boolean locked, int index) {
+        var base = shown.candidate().getBaseDino();
+        if (base == null || locked) {
+            return null;
+        }
+        List<Map<VariantLayer, LayerColour>> saved = shown.sources().drive().colourPresets(base);
+        return index >= 0 && index < saved.size() ? saved.get(index) : null;
     }
 
     /**
