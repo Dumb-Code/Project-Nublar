@@ -2,7 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "texture": "projectnublar:block/basic_generator",
-    "particle": "projectnublar:block/basic_generator"
+    "particle": "minecraft:block/iron_block"
   },
   "elements": [
     {

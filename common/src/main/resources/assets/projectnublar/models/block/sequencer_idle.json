@@ -3,7 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "texture": "projectnublar:block/sequencer",
-    "particle": "projectnublar:block/sequencer",
+    "particle": "minecraft:block/iron_block",
     "glow": "projectnublar:block/sequencer_glow",
     "dye": {
       "sprite": "projectnublar:block/sequencer_dye_mask",

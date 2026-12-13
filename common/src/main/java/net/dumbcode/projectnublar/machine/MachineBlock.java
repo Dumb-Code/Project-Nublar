@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
+import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -375,6 +376,13 @@ public class MachineBlock extends BaseEntityBlock {
     protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
             boolean includeData) {
         return new ItemStack(registration().assembledItem().get());
+    }
+
+    /** Limits the break effect to the master cell even when the outline spans the machine. */
+    @Override
+    protected void spawnDestroyParticles(Level level, Player player, BlockPos pos,
+            BlockState state) {
+        BlockBreakBurst.spawn(level, player, pos, state);
     }
 
     /**

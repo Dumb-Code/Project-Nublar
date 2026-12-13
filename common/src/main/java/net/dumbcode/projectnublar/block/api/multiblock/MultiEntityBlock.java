@@ -4,6 +4,7 @@ import com.mojang.datafixers.util.Function4;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.dumbcode.projectnublar.client.ModShapes;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
@@ -182,6 +183,13 @@ public abstract class MultiEntityBlock extends BaseEntityBlock implements MultiB
         }
     }
 
+    /** Plays one break effect for the block the player hit in the multiblock. */
+    @Override
+    protected void spawnDestroyParticles(Level level, Player player, BlockPos pos,
+            BlockState state) {
+        BlockBreakBurst.spawn(level, player, pos, state);
+    }
+
     /**
      * Runs on the server after this block is replaced by a different block: refreshes the loader's
      * capability caches at {@code pPos} (see {@link #onPlace}), so no cable keeps the energy of a
@@ -204,7 +212,7 @@ public abstract class MultiEntityBlock extends BaseEntityBlock implements MultiB
                 for (int d = 0; d < depth; d++) {
                     BlockPos blockPos = corePos.relative(direction.getOpposite(), d).relative(direction.getCounterClockWise(), c).relative(Direction.UP, r);
                     if (!pLevel.getBlockState(blockPos).isAir() && pLevel.getBlockState(blockPos).is(this)) {
-                        pLevel.destroyBlock(blockPos, false);
+                        pLevel.removeBlock(blockPos, false);
                     }
                 }
             }

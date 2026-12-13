@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
+import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -267,6 +268,13 @@ public class MachinePartBlock extends BaseEntityBlock {
         return master == null
                 ? ItemStack.EMPTY
                 : master.getCloneItemStack(level, masterPos(state, pos), includeData);
+    }
+
+    /** Centres the break effect on the part cell the player hit. */
+    @Override
+    protected void spawnDestroyParticles(Level level, Player player, BlockPos pos,
+            BlockState state) {
+        BlockBreakBurst.spawn(level, player, pos, state);
     }
 
     /**

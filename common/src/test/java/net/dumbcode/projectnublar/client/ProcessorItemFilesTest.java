@@ -230,7 +230,8 @@ final class ProcessorItemFilesTest {
         JsonObject particleModel = read("models/block/processor");
         assertFalse(particleModel.has("elements"));
         assertEquals(
-                PROCESSOR, particleModel.getAsJsonObject("textures").get("particle").getAsString());
+                "minecraft:block/iron_block",
+                particleModel.getAsJsonObject("textures").get("particle").getAsString());
     }
 
     private static JsonObject model(String part) throws IOException {

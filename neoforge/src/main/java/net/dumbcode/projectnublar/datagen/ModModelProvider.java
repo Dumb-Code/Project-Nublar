@@ -91,6 +91,8 @@ public class ModModelProvider extends ModelProvider {
     /** A block that its block entity renderer draws: the model gives only the particle texture. */
     private static final ModelTemplate PARTICLE_ONLY =
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
+    private static final Identifier MACHINE_PARTICLE =
+            Identifier.withDefaultNamespace("block/iron_block");
     /** The Power Conduit's placeholder texture (lead, 2026-12-02): the vanilla copper block. */
     private static final String CONDUIT_TEXTURE = "minecraft:block/copper_block";
     /** The low edge of the conduit's cross-section, in pixels; the block's shape uses the same. */
@@ -126,10 +128,10 @@ public class ModModelProvider extends ModelProvider {
 
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
-        particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
+        particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), MACHINE_PARTICLE);
         processor(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
-        particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
+        particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), MACHINE_PARTICLE);
+        particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
         powerConduit(blockModels, itemModels);
@@ -651,7 +653,7 @@ public class ModModelProvider extends ModelProvider {
     private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
         var machine = BlockInit.PROCESSOR_MACHINE;
         Block master = machine.block().get();
-        particleOnlyBlock(blocks, master, "block/processor");
+        particleOnlyBlock(blocks, master, MACHINE_PARTICLE);
         blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
                 machine.partBlock().get(),
                 BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
@@ -685,8 +687,9 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /** One block state for every state, pointing at a model with only a particle texture. */
-    private static void particleOnlyBlock(BlockModelGenerators blockModels, Block block, String particleTexture) {
-        TextureMapping textures = TextureMapping.particle(new Material(Constants.modLoc(particleTexture)));
+    private static void particleOnlyBlock(BlockModelGenerators blockModels, Block block,
+            Identifier particleTexture) {
+        TextureMapping textures = TextureMapping.particle(new Material(particleTexture));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(PARTICLE_ONLY.create(block, textures, blockModels.modelOutput))));
     }

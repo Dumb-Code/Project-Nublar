@@ -77,7 +77,7 @@ final class BasicGeneratorFilesTest {
     void theModelHasTheTenCubesOnTheTextureWithUvsInRange() throws IOException {
         JsonObject model = read(ASSETS.resolve("models/block/basic_generator.json"));
         JsonObject textures = model.getAsJsonObject("textures");
-        assertEquals(TEXTURE, textures.get("particle").getAsString());
+        assertEquals("minecraft:block/iron_block", textures.get("particle").getAsString());
         var elements = model.getAsJsonArray("elements");
         assertEquals(CUBES, elements.size());
         for (JsonElement element : elements) {
