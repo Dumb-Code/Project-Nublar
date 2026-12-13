@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -164,21 +165,16 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     }
 
     /**
-     * Returns the dinosaur that a genome with no dinosaur base starts from: the first of the base
-     * row's list ({@link #choices}, by name) that the server takes as a base, else the first of the
-     * list, which the page shows with too little DNA to edit; null when the drive has no dinosaur
-     * DNA.
+     * Returns the dinosaur that a genome with no dinosaur base starts from ({@link DefaultBase#of},
+     * the server's rule): the one that the Sequence tab selects when it has DNA at the clone
+     * threshold, else the drive's first dinosaur by id that has, else its first dinosaur by id;
+     * null when the drive has no dinosaur DNA.
      *
      * @param pool the drive and the rules that pick the animals
+     * @param selected the species that the Sequence tab selects, or null
      */
-    static @Nullable EntityType<?> firstBase(Pool pool) {
-        List<Choice> dinosaurs = choices(new ForBase(null), new DinoData(), pool);
-        for (Choice dinosaur : dinosaurs) {
-            if (!dinosaur.needsDna()) {
-                return dinosaur.animal().type();
-            }
-        }
-        return dinosaurs.isEmpty() ? null : dinosaurs.getFirst().animal().type();
+    static @Nullable EntityType<?> firstBase(Pool pool, @Nullable EntityType<?> selected) {
+        return DefaultBase.of(pool.drive(), pool.isDinosaur(), pool.gates(), selected);
     }
 
     /** The sequenced dinosaurs, one row per species with the DNA of all its variants. */

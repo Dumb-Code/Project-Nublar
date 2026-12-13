@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -46,22 +47,23 @@ import net.minecraft.world.level.BlockGetter;
  * anywhere on the page.
  *
  * <p>{@code f15_base_lead_drive}: the lead's state, Brachiosaurus and Tyrannosaurus at 100 %. The
- * base row reads "Brachiosaurus Base 100%" (the first dinosaur of the base picker), the next row is
- * the amber "+ Add donor (0)" button and no row is locked. The preview shows the Brachiosaurus.
+ * base row reads "Tyrannosaurus Base 100%" (the dinosaur selected on the Sequence tab), the next
+ * row is the amber "+ Add donor (0)" button and no row is locked. The preview shows the
+ * Tyrannosaurus.
  *
  * <p>{@code f15_base_picker}: the base picker open after a click on the middle of the base row: the
- * raised panel "Swap Brachiosaurus" right of the rows, with Brachiosaurus as the solid blue chosen
- * row and Tyrannosaurus under it, both at 100%.
+ * raised panel "Swap Tyrannosaurus" right of the rows, with Brachiosaurus at the top and
+ * Tyrannosaurus under it as the solid blue chosen row, both at 100%.
  *
- * <p>{@code f15_base_changed}: after the pick, the base row reads "Tyrannosaurus Base 100%" and the
- * preview shows the Tyrannosaurus.
+ * <p>{@code f15_base_changed}: after the pick, the base row reads "Brachiosaurus Base 100%" and the
+ * preview shows the Brachiosaurus.
  *
  * <p>{@code f15_base_grid_tooltip}: the Advanced view with the pointer on the Immunity bar, which
  * has a white outline, and its tooltip "Immunity · …" in the hover frame beside the pointer, whole
  * and inside the window.
  *
  * <p>{@code f15_base_donor_added}: after a Turtle sample went onto the drive and the "+ Add donor"
- * row's pick, the rows read "Tyrannosaurus Base 90%" and "Turtle 10%", with a two-part DNA mix bar.
+ * row's pick, the rows read "Brachiosaurus Base 90%" and "Turtle 10%", with a two-part DNA mix bar.
  */
 public final class EditBasePickClientGameTest implements FabricClientGameTest {
     private static final int SSD = 0;
@@ -248,20 +250,21 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The lead's state on the Edit tab: the first dinosaur of the base picker is the base at 100 %,
-     * "+ Add donor" opens the donor picker, and the Sequencer's genome is still the untouched one.
+     * The lead's state on the Edit tab: the dinosaur selected on the Sequence tab is the base at
+     * 100 %, the tab sent its clean genome to the server, and "+ Add donor" opens the donor picker.
      */
     private static void checkLeadsState(Playtest test) {
+        require(
+                !DefaultBase.isDinosaur(test.serverGenome().getBaseDino()),
+                "The test is not on a Sequencer that no edit has touched");
         openEditRows(test);
         test.check(frame -> {
             requireNoPig(frame);
             require(!frame.hasText("Locked"), "A donor row is locked at 100% DNA");
         });
-        requireRow(test, 0, "Brachiosaurus. Base. 100%", "The base row is not Brachiosaurus");
+        requireRow(test, 0, "Tyrannosaurus. Base. 100%", "The base row is not the selected one");
         requireRow(test, 1, "Add donor (0)", "There is no + Add donor row at 100% DNA");
-        require(
-                test.serverGenome().getBaseDino() == null,
-                "The test is not on a Sequencer that no edit has touched");
+        test.syncGenome(genome -> isClean(genome, EntityInit.TYRANNOSAURUS_REX.get()));
         test.capture("f15_base_lead_drive");
         test.addDonor(1);
         test.check(frame -> require(frame.hasText("Pick a donor"), "+ Add donor opened no picker"));
@@ -283,30 +286,30 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
         ScreenRectangle base = baseRow(test);
         test.click(base.left() + base.width() / 2, base.top() + NAME_LINE);
         requireBasePicker(test, "the base dinosaur's name");
-        // The picker lists by name: Brachiosaurus (chosen), then Tyrannosaurus.
-        test.clickPickerRow(1);
-        test.syncGenome(EditBasePickClientGameTest::isCleanRex);
+        // The picker lists by name: Brachiosaurus, then Tyrannosaurus (chosen).
+        test.clickPickerRow(0);
+        test.syncGenome(genome -> isClean(genome, EntityInit.BRACHIOSAURUS.get()));
         test.check(EditBasePickClientGameTest::requireNoPig);
-        requireRow(test, 0, "Tyrannosaurus. Base", "The base row does not show the Tyrannosaurus");
+        requireRow(test, 0, "Brachiosaurus. Base", "The base row does not show the Brachiosaurus");
         test.capture("f15_base_changed");
     }
 
-    private static boolean isCleanRex(DinoData genome) {
-        return genome.getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get()
+    private static boolean isClean(DinoData genome, EntityType<?> base) {
+        return genome.getBaseDino() == base
                 && genome.getBasePercentage() == 100
                 && genome.getEntityPercentages().isEmpty();
     }
 
     /**
-     * The base picker is open: its title is "Swap Brachiosaurus", cut to its room. The pick of its
-     * second row, which reaches the server as Tyrannosaurus, shows that it lists both dinosaurs.
+     * The base picker is open: its title is "Swap Tyrannosaurus", cut to its room. The pick of its
+     * first row, which reaches the server as Brachiosaurus, shows that it lists both dinosaurs.
      */
     private static void requireBasePicker(Playtest test, String clicked) {
         test.check(frame ->
                 require(
                         showsPicker(frame.client())
                                 && frame.texts().stream()
-                                        .anyMatch(text -> text.value().startsWith("Swap Brach")),
+                                        .anyMatch(text -> text.value().startsWith("Swap Tyran")),
                         "A click on " + clicked + " opened no base picker"));
     }
 
@@ -349,7 +352,7 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
 
     /**
      * Sequences a Turtle sample, then picks it on the "+ Add donor" row: the donor lands on the
-     * server beside the Tyrannosaurus base.
+     * server beside the Brachiosaurus base.
      */
     private static void addTurtle(Playtest test) {
         sequence(test, EntityTypes.TURTLE, TURTLE_TUBE);
@@ -366,7 +369,7 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean hasTurtleDonor(DinoData genome) {
-        return genome.getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get()
+        return genome.getBaseDino() == EntityInit.BRACHIOSAURUS.get()
                 && genome.getBasePercentage() == 100 - DONOR_SHARE
                 && genome.getEntityPercentage(new DinoData.EntityInfo(EntityTypes.TURTLE, null))
                         == DONOR_SHARE;

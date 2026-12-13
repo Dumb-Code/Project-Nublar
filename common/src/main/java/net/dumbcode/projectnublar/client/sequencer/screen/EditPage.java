@@ -143,7 +143,8 @@ final class EditPage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         var send = this.colourTry.sending(screen::sendUpdate);
-        Supplier<@Nullable EntityType<?>> first = () -> AnimalPicker.firstBase(pool());
+        Supplier<@Nullable EntityType<?>> first =
+                () -> AnimalPicker.firstBase(pool(), SpeciesList.selectedIn(screen.children()));
         this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first);
     }
 
@@ -251,7 +252,7 @@ final class EditPage implements SequencerPage {
     @Override
     public void onShown() {
         this.shown = true;
-        this.candidate.pageShown();
+        this.candidate.pageShown(gates());
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
         this.effects.visible = true;
@@ -266,6 +267,7 @@ final class EditPage implements SequencerPage {
     @Override
     public void onHidden() {
         this.shown = false;
+        this.candidate.pageHidden();
         this.viewSwitch.setShown(false);
         this.viewSwitch.snapTo(ViewSwitch.View.BASIC);
         this.preview.setShown(false);

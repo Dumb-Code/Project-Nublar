@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -305,18 +306,15 @@ final class EditModel {
 
     /**
      * Returns a clean genome of a base dinosaur (D840): the base at 100 %, with no donor, edit,
-     * colour, gender pick or look pick.
+     * colour, gender pick or look pick. The server stores the same form ({@link
+     * DefaultBase#cleanGenome}).
      *
      * @param base the base dinosaur
      * @return a new genome
      * @throws NullPointerException if {@code base} is null
      */
     static DinoData cleanGenome(EntityType<?> base) {
-        Objects.requireNonNull(base, "base");
-        DinoData genome = new DinoData();
-        genome.setBaseDino(base);
-        genome.setBasePercentage(FULL_PERCENT);
-        return genome;
+        return DefaultBase.cleanGenome(base);
     }
 
     /**

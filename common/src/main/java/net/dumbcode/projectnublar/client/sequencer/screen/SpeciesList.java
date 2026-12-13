@@ -12,10 +12,12 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -44,6 +46,24 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
      */
     SpeciesList(Runnable openCard) {
         super(TITLE, openCard);
+    }
+
+    /**
+     * Returns the species of the row that the Sequence tab's list selects among a screen's widgets:
+     * the row that the player clicked, else the first row, which the list selects by itself; null
+     * with no list or no row. The Edit tab takes it as the base of a genome with none ({@code
+     * DefaultBase}).
+     *
+     * @param widgets the screen's widgets
+     */
+    static @Nullable EntityType<?> selectedIn(List<? extends GuiEventListener> widgets) {
+        for (GuiEventListener widget : widgets) {
+            SpeciesRow row = widget instanceof SpeciesList list ? list.selected() : null;
+            if (row != null) {
+                return row.species();
+            }
+        }
+        return null;
     }
 
     /**

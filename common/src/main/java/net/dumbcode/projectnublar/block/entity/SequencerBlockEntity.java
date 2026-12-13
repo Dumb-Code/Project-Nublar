@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -36,6 +38,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -436,11 +439,15 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Begin: switches synthesis on when it is off and {@link #canSynth} holds, and off when it is
      * on. When {@code canSynth} does not hold, it switches synthesis off and sets the synthesis
      * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
-     * way keeps its progress, as every framework task does.
+     * way keeps its progress, as every framework task does. A run that starts takes the drive's
+     * default base first when the Edit data has no dinosaur base ({@link #takeDefaultBase}).
      */
     public void toggleSynth() {
         boolean canStart = canSynth();
         boolean on = canStart && !this.synthesizing;
+        if (on) {
+            takeDefaultBase();
+        }
         if (on != this.synthesizing) {
             this.synthesizing = on;
             markSyncDirty();
@@ -450,6 +457,27 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             synthesis.restartRun();
         }
         setChanged();
+    }
+
+    /**
+     * Gives Edit data with no dinosaur base, such as that of a Sequencer that no edit has touched
+     * (its save gives it the Pig, P131), the drive's default base ({@link DefaultBase#of}): the
+     * server checks and stores a clean genome of it as it does the Edit tab's first pick ({@link
+     * #applyEdit}), so the printed tube has the base that the Edit tab shows. The Sequence tab's
+     * selection lives on the client, so the server takes the drive's first dinosaur by id with DNA
+     * at the clone threshold. The check refuses a dinosaur below the threshold, and then, as with no
+     * drive or no dinosaur DNA, the Edit data stays.
+     */
+    private void takeDefaultBase() {
+        DriveData drive = driveInSlot();
+        if (drive == null || DefaultBase.isDinosaur(this.dinoData.getBaseDino())) {
+            return;
+        }
+        EntityType<?> base =
+                DefaultBase.of(drive, DefaultBase::isDinosaur, NublarConfig.editing().gates(), null);
+        if (base != null) {
+            applyEdit(DefaultBase.cleanGenome(base), BaseSpecies.of(base, SpeciesRegistry::get));
+        }
     }
 
     /**

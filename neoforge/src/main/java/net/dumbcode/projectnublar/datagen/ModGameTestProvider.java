@@ -740,7 +740,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // F1.5 final review F12: a hatch's stamina, registered by GameTestInit.
             speciesTest("ahatchlingstartswithfullstaminaatitseditedmaximum"),
             // F1.5 final review F8: the sure flag from the drive, registered by GameTestInit.
-            speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"));
+            speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"),
+            // The default base of an untouched Sequencer, registered by GeneTestInit.
+            machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

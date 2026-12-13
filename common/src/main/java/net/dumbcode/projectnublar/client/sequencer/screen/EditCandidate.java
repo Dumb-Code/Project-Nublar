@@ -29,8 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * stays in view with the slot reason: the player frees a slot or picks Random. A genome whose base
  * is no dinosaur, such as that of a Sequencer that no edit has touched, which its save and sync
  * give the entity registry's default base, the pig ({@code DinoData.CODEC}, P131), starts from a
- * clean genome of the drive's first dinosaur, or from no base when the drive has no dinosaur DNA:
- * the page never shows a base that is not a dinosaur. Not thread-safe: the client thread only.
+ * clean genome of the default base ({@code DefaultBase}): the dinosaur that the Sequence tab
+ * selects, else the drive's first one, or no base when the drive has no dinosaur DNA. The page
+ * never shows a base that is not a dinosaur, and when it shows, it sends that start, so the server
+ * holds the base that the page shows ({@link #claimBase}). Not thread-safe: the client thread only.
  */
 final class EditCandidate {
     private final Function<DinoData, EditModel> modelOf;
@@ -62,6 +64,15 @@ final class EditCandidate {
     /** True while the start is over the edit slots only by its sure gender pick. */
     private boolean overSlots;
 
+    /** True while the start is of a Sequencer's genome with no dinosaur base. */
+    private boolean withoutBase;
+
+    /** True while the Edit page shows: only then does a start with no base go to the server. */
+    private boolean shown;
+
+    /** The start with no base that the page last sent ({@link #claimBase}); null for none. */
+    private @Nullable DinoData claimed;
+
     /**
      * Makes the candidate of a page, an empty genome until the first {@link #follow}.
      *
@@ -70,8 +81,8 @@ final class EditCandidate {
      * @param refused takes the reason when the server's check refuses a released candidate, which
      *     then goes back, or a Sequencer's genome that only its sure gender pick takes over the
      *     edit slots
-     * @param firstBase gives the base of a start whose genome has no dinosaur base: the drive's
-     *     first dinosaur ({@link AnimalPicker#firstBase}), or null when it has none
+     * @param firstBase gives the base of a start whose genome has no dinosaur base ({@link
+     *     AnimalPicker#firstBase}), or null when the drive has no dinosaur DNA
      * @throws NullPointerException if an argument is null
      */
     EditCandidate(
@@ -120,13 +131,14 @@ final class EditCandidate {
      * the page shows the genome that the server holds. A form that only its sure gender pick takes
      * over the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page
      * shows the slot reason, so the player knows to free a slot or pick Random. A form whose base
-     * is no dinosaur becomes a clean genome of the drive's first dinosaur first ({@link
-     * #startWithoutBase}).
+     * is no dinosaur becomes a clean genome of the default base first ({@link #startWithoutBase}),
+     * which goes to the server while the page shows ({@link #claimBase}).
      */
     private void startFrom(DinoData server, EditGates gates) {
         this.restartGates = null;
         EditModel start = this.modelOf.apply(EditModel.toNewForm(server, gates));
-        if (!start.sources().base().dinosaur()) {
+        this.withoutBase = !start.sources().base().dinosaur();
+        if (this.withoutBase) {
             start = this.modelOf.apply(startWithoutBase());
         }
         EntityType<?> base = start.candidate().getBaseDino();
@@ -141,13 +153,15 @@ final class EditCandidate {
         this.candidate = this.unchanged;
         this.model = start;
         this.overSlots = overBySurePick;
-        pageShown();
+        giveSlotReason();
+        if (this.withoutBase && this.shown) {
+            claimBase(server);
+        }
     }
 
     /**
      * Returns the start of a Sequencer's genome with no dinosaur base: a clean genome of the
-     * drive's first dinosaur (D840), or a genome with no base when the drive has no dinosaur DNA.
-     * The server keeps its genome until the player's first edit sends one.
+     * default base (D840), or a genome with no base when the drive has no dinosaur DNA.
      */
     private DinoData startWithoutBase() {
         EntityType<?> first = this.firstBase.get();
@@ -155,11 +169,53 @@ final class EditCandidate {
     }
 
     /**
-     * Gives the slot reason of a start that only its sure gender pick takes over the edit slots
-     * ({@link #startFrom}): at the start, and again when the page shows, as a reason given while
-     * another tab showed has gone.
+     * Sends the start of a Sequencer's genome with no dinosaur base, the Edit tab's first pick, so
+     * the server holds the base that the page shows and synthesis prints it. Only a start that the
+     * server's check passes goes, so never a base below the clone threshold; and each start goes
+     * once, so the same genome synced again after a refusal sends nothing.
      */
-    void pageShown() {
+    private void claimBase(DinoData server) {
+        if (this.unchanged.equals(this.claimed) || !model().isSendable(server)) {
+            return;
+        }
+        this.claimed = this.unchanged;
+        this.awaited = this.unchanged;
+        this.send.accept(this.unchanged);
+    }
+
+    /**
+     * Tells the candidate that the Edit page shows. A start of a Sequencer's genome with no
+     * dinosaur base starts again, so its base is the dinosaur that the Sequence tab selects now,
+     * and goes to the server ({@link #claimBase}). Any other start gives its slot reason again, as
+     * a reason given while another tab showed has gone.
+     *
+     * @param gates the editing values
+     */
+    void pageShown(EditGates gates) {
+        this.shown = true;
+        DinoData server = this.followed;
+        if (this.withoutBase
+                && server != null
+                && this.heldControl == null
+                && this.awaited == null) {
+            startFrom(server, gates);
+        } else {
+            giveSlotReason();
+        }
+    }
+
+    /**
+     * Tells the candidate that the Edit page is hidden: no start goes to the server until it shows.
+     */
+    void pageHidden() {
+        this.shown = false;
+    }
+
+    /**
+     * Gives the slot reason of a start that only its sure gender pick takes over the edit slots
+     * ({@link #startFrom}): at the start, and again when the page shows.
+     */
+    private void giveSlotReason() {
         if (this.overSlots) {
             this.refused.accept(EditVerdict.TOO_MANY_EDITS);
         }

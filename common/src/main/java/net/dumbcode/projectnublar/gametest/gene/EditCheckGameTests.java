@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -38,6 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -64,6 +66,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *   <li>{@code arefusededitkeepsthelastacceptedgenome}
  *   <li>{@code thehatchcountopensaneditslot}
  *   <li>{@code aphenotypepickreachesthesavedhatchling}
+ *   <li>{@code begingivesanuntouchedsequenceritsfirstdinosaur}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -420,6 +423,52 @@ public final class EditCheckGameTests {
                                 GenomeGameTests.savedGenome(helper, animal).lookChoices(),
                                 look,
                                 "saved look"));
+    }
+
+    /**
+     * The lead's bug of 2026-12-13 on the server: a Sequencer that no edit has touched holds Edit
+     * data with no base, which its save gives the Pig. The drive holds all the DNA of Brachiosaurus
+     * and Tyrannosaurus, and no Edit tab sent a pick: Begin stores a clean genome of the first
+     * dinosaur by id, the Brachiosaurus, as an accepted edit, and synthesis prints that genome.
+     */
+    public static void beginGivesAnUntouchedSequencerItsFirstDinosaur(GameTestHelper helper) {
+        EntityType<?> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
+                        .withSample(fullSample(brachiosaurus))
+                        .withId(UUID.randomUUID());
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        insertDrive(sequencer, drive);
+        sequencer.setDinoData(untouchedGenome());
+        helper.assertFalse(
+                DefaultBase.isDinosaur(sequencer.getDinoData().getBaseDino()),
+                "the untouched genome has a dinosaur base");
+        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> {
+                    sequencer.toggleSynth();
+                    DinoData clean = DefaultBase.cleanGenome(brachiosaurus);
+                    assertAccepted(helper, sequencer, drive, clean);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                sequencer.getItem(output).is(ItemInit.TEST_TUBE_ITEM.get()),
+                                "synthesis produced no tube"))
+                .thenExecute(() ->
+                        helper.assertValueEqual(
+                                DinoData.fromStack(sequencer.getItem(output)),
+                                sequencer.getDinoData(),
+                                "the printed genome"))
+                .thenSucceed();
+    }
+
+    /** The Edit data of a Sequencer that no edit has touched, as its save and load give it. */
+    private static DinoData untouchedGenome() {
+        Tag saved = DinoData.CODEC.encodeStart(NbtOps.INSTANCE, new DinoData()).getOrThrow();
+        return DinoData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
     /** The server supplies the drive id and makes a non-random choice sure at full DNA. */
