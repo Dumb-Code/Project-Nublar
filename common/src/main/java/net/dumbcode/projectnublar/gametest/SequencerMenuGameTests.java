@@ -26,6 +26,8 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -36,9 +38,12 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 
 /**
  * GameTests of what the Sequencer's menu tells its screen (F1.4 final fixes): every value reaches
@@ -81,6 +86,9 @@ public final class SequencerMenuGameTests {
 
     /** A matter stack larger than any tank's matter limit. */
     private static final int FULL_STACK = 64;
+
+    /** Three slots on Sequence and six on Synthesis. */
+    private static final int PAGE_SLOT_COUNT = 9;
 
     private SequencerMenuGameTests() {
         throw new AssertionError("No instances");
@@ -271,6 +279,57 @@ public final class SequencerMenuGameTests {
                 data.get(SequencerBlockEntity.DATA_PLANT_MATTER_LEVEL),
                 matter,
                 "plant matter" + with);
+    }
+
+    /** Checks that each page slot needs its machine slot to shift-click a stack out. */
+    public static void eachPageSlotMapsToItsMachineSlot(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var inventory = player.getInventory();
+        var menu = new SequencerMenu(1, inventory, sequencer);
+        menu.storageSlot.set(new ItemStack(ItemInit.HARD_DRIVE.get()));
+        menu.dnaInputSlot.set(rexTube());
+        menu.emptyVialOutputSlot.set(new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        menu.waterInputSlot.set(new ItemStack(Items.WATER_BUCKET));
+        // The tanks take their share immediately. Leave a stack in each matter slot.
+        menu.boneMatterInputSlot.set(new ItemStack(Items.BONE_MEAL, FULL_STACK));
+        menu.sugarInputSlot.set(new ItemStack(Items.SUGAR, FULL_STACK));
+        menu.plantMatterInputSlot.set(new ItemStack(Items.OAK_LEAVES, FULL_STACK));
+        menu.emptyVialInputSlot.set(new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        menu.dnaTestTubeOutputSlot.set(rexTube());
+
+        int checked = 0;
+        for (Slot pageSlot : menu.slots) {
+            if (!(pageSlot instanceof CloneDisplaySlot)) {
+                continue;
+            }
+            String label = "page slot " + pageSlot.index;
+            Slot machineSlot = menu.getSlot(pageSlot.getContainerSlot());
+            helper.assertTrue(
+                    machineSlot.index < SequencerMachine.SLOT_COUNT
+                            && machineSlot.container == pageSlot.container,
+                    label + " does not point to a machine slot");
+            helper.assertValueEqual(
+                    machineSlot.getContainerSlot(), pageSlot.getContainerSlot(), label);
+
+            inventory.clearContent();
+            ItemStack stack = pageSlot.getItem().copy();
+            helper.assertTrue(!stack.isEmpty(), label + " started empty");
+            menu.clicked(pageSlot.index, 0, ContainerInput.QUICK_MOVE, player);
+            helper.assertTrue(
+                    inventory.isEmpty() && ItemStack.matches(stack, machineSlot.getItem()),
+                    label + " moved the stack directly");
+
+            menu.clicked(machineSlot.index, 0, ContainerInput.QUICK_MOVE, player);
+            helper.assertTrue(!pageSlot.hasItem(), label + " still holds an item");
+            helper.assertTrue(
+                    menu.inventorySlots.stream()
+                            .anyMatch(slot -> ItemStack.matches(stack, slot.getItem())),
+                    label + " did not send " + stack + " to the inventory");
+            checked++;
+        }
+        helper.assertValueEqual(checked, PAGE_SLOT_COUNT, "page slots checked");
+        helper.succeed();
     }
 
     private static ItemStack driveWith(EntityType<?> species, double fraction) {

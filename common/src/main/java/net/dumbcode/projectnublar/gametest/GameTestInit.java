@@ -794,6 +794,8 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
         TEST_FUNCTIONS.register("thesyringetabholdsanembryosyringeofeachembryodonor",
                 () -> SyringeGameTests::theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor);
+        TEST_FUNCTIONS.register("eachpageslotmapstoitsmachineslot",
+                () -> SequencerMenuGameTests::eachPageSlotMapsToItsMachineSlot);
     }
 
     private GameTestInit() {

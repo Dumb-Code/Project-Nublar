@@ -675,6 +675,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     protected void slotClicked(
             @Nullable Slot clickedSlot, int slotId, int mouseButton, ContainerInput clickType) {
         SequencerMenu menu = this.menu;
+        if (clickType == ContainerInput.QUICK_MOVE
+                && clickedSlot instanceof net.dumbcode.projectnublar.container.CloneDisplaySlot) {
+            Slot machineSlot = menu.getSlot(clickedSlot.getContainerSlot());
+            super.slotClicked(machineSlot, machineSlot.index, mouseButton, clickType);
+            return;
+        }
         if (clickedSlot == menu.storageDisplaySlot) {
             toggleSlotExclusive(menu.storageSlot, menu.dnaInputSlot, menu.emptyVialOutputSlot);
         } else if (clickedSlot == menu.dnaInputDisplaySlot) {

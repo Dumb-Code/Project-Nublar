@@ -753,7 +753,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("agoldlineofthesamelengthdoesnottrip", 40),
             machineTest("arestthatnoreceivercanbepaidfromislostinthattick", 40),
             machineTest("alastfeisdeliveredwhileareceivercanbepaid", 40),
-            configuredMachineTest("aloweredlossstartsatrippednetworkagain", 60));
+            configuredMachineTest("aloweredlossstartsatrippednetworkagain", 60),
+            machineTest("eachpageslotmapstoitsmachineslot", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

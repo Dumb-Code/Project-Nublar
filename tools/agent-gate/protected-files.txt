@@ -352,6 +352,7 @@ common/src/generated/resources/data/projectnublar/test_instance/eachbyproductind
 common/src/generated/resources/data/projectnublar/test_instance/eachchiptiersetstheruntime.json
 common/src/generated/resources/data/projectnublar/test_instance/eachendpointhasthelossofitsline.json
 common/src/generated/resources/data/projectnublar/test_instance/eachgeneratorstateplaysitsownsoundevent.json
+common/src/generated/resources/data/projectnublar/test_instance/eachpageslotmapstoitsmachineslot.json
 common/src/generated/resources/data/projectnublar/test_instance/eachprocessorstateplaysitsownsoundevent.json
 common/src/generated/resources/data/projectnublar/test_instance/eachsequencerstateplaysitsownevent.json
 common/src/generated/resources/data/projectnublar/test_instance/eachtanktiersetsthecapacity.json
