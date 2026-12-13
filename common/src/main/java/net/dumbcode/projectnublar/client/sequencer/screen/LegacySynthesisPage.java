@@ -67,14 +67,7 @@ final class LegacySynthesisPage implements SequencerPage {
                         BorderedButton.builder(
                                         Component.literal("Begin"),
                                         Component.literal("Cancel"),
-                                        button -> {
-                                            Minecraft.getInstance()
-                                                    .gameMode
-                                                    .handleInventoryButtonClick(
-                                                            menu.containerId,
-                                                            SequencerMenu.MenuButton.TOGGLE_SYNTH
-                                                                    .getId());
-                                        })
+                                        button -> pressBegin())
                                 .width(100)
                                 .pos(left + (WIDTH / 2) - 50, top + 20)
                                 .build());
@@ -82,6 +75,15 @@ final class LegacySynthesisPage implements SequencerPage {
             return ((SequencerBlockEntity) Minecraft.getInstance().level.getBlockEntity(menu.pos()))
                     .isSynthesizing();
         });
+    }
+
+    /**
+     * Sends Begin with the species that the Sequence tab selects ({@code BasePickPayload}): Edit
+     * data with no dinosaur base takes it when the drive holds it at the clone threshold, so the
+     * dinosaur that the player looked at is the one printed.
+     */
+    private void pressBegin() {
+        this.screen.sendBasePick(SpeciesList.selectedIn(this.screen.children()), true);
     }
 
     /** Shows in the chip why Begin is refused now, when the reason changed. */

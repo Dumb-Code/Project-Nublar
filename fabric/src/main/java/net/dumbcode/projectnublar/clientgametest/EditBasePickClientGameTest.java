@@ -165,7 +165,9 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
     /**
      * Opens a machine slot's pop-up with a click on its display slot, carries a stack of the hotbar
      * into the machine slot, and closes the pop-up with a click outside the inventory, as the lead
-     * did. Before the fix, the page widgets stayed off after that close.
+     * did. Before the fix, the page widgets stayed off after that close; after the first fix, the
+     * hidden Synthesis tab's Begin button came on with them, and a click on its empty place on the
+     * Sequence tab toggled synthesis.
      */
     private static void insertThroughPopup(
             Playtest test,
@@ -189,6 +191,17 @@ public final class EditBasePickClientGameTest implements FabricClientGameTest {
         require(
                 test.context.computeOnClient(client -> !machineSlot.apply(menu(client)).isActive()),
                 "The click outside left the pop-up open");
+        require(
+                !test.context.computeOnClient(EditBasePickClientGameTest::takesBegin),
+                "Closing the pop-up switched the hidden Synthesis tab's Begin button on");
+    }
+
+    /** True when the Synthesis tab's Begin (or Cancel) button takes clicks. */
+    private static boolean takesBegin(Minecraft client) {
+        return Playtest.widgets(client, AbstractWidget.class).stream()
+                .filter(AbstractWidget::isActive)
+                .map(widget -> widget.getMessage().getString())
+                .anyMatch(text -> text.equals("Begin") || text.equals("Cancel"));
     }
 
     /** Clicks the middle of a slot of the open Sequencer, as the mouse does. */

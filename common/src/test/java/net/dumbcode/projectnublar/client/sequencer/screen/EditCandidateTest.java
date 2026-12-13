@@ -62,6 +62,10 @@ class EditCandidateTest {
     private final Object wolfSlider = new Object();
     private final List<DinoData> sent = new ArrayList<>();
     private final List<EditVerdict> refusals = new ArrayList<>();
+
+    /** The bases that the candidate claimed in the base pick packet. */
+    private final List<EntityType<?>> claims = new ArrayList<>();
+
     private DriveData drive = drive(100);
 
     /** The dinosaur that the Sequence tab selects, or null for none. */
@@ -508,8 +512,8 @@ class EditCandidateTest {
     /**
      * The lead's flow: the Edit page started while the Sequence tab selected its first row, then
      * the player selected the other dinosaur and opened the Edit tab. The page starts again from
-     * the selected dinosaur and sends its clean genome, so the server holds the base that the page
-     * shows; nothing goes while the page is hidden.
+     * the selected dinosaur and claims it in the base pick packet, never as an edit, so the server
+     * stores it only while its genome has no dinosaur base; nothing goes while the page is hidden.
      */
     @Test
     void theSequenceTabsDinosaurIsTheBaseAndGoesToTheServerWhenThePageShows() {
@@ -517,19 +521,19 @@ class EditCandidateTest {
         this.selected = EntityTypes.DONKEY;
         EditCandidate candidate = following(synced(new DinoData()));
         assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
-        assertTrue(this.sent.isEmpty(), "a hidden page sent its start");
+        assertTrue(this.claims.isEmpty(), "a hidden page claimed its start");
 
         this.selected = EntityTypes.HORSE;
         candidate.pageShown(GATES);
 
-        DinoData horse = EditModel.cleanGenome(EntityTypes.HORSE);
-        assertEquals(horse, candidate.model().candidate());
-        assertEquals(List.of(horse), this.sent);
+        assertEquals(EditModel.cleanGenome(EntityTypes.HORSE), candidate.model().candidate());
+        assertEquals(List.of(EntityTypes.HORSE), this.claims);
+        assertTrue(this.sent.isEmpty(), "the claim went as an edit: " + this.sent);
     }
 
     /**
      * A selected dinosaur below the clone threshold leaves the base to the rule by id: the Donkey
-     * at 100 % goes, not the selected Horse at 40 %.
+     * at 100 % is claimed, not the selected Horse at 40 %.
      */
     @Test
     void aSelectedDinosaurBelowTheThresholdLeavesTheBaseToTheFirstById() {
@@ -542,7 +546,7 @@ class EditCandidateTest {
 
         candidate.pageShown(GATES);
 
-        assertEquals(List.of(EditModel.cleanGenome(EntityTypes.DONKEY)), this.sent);
+        assertEquals(List.of(EntityTypes.DONKEY), this.claims);
     }
 
     /** A start below the clone threshold shows, but never goes: the server refuses it as a base. */
@@ -557,12 +561,12 @@ class EditCandidateTest {
         candidate.pageShown(GATES);
 
         assertSame(EntityTypes.HORSE, candidate.model().candidate().getBaseDino());
-        assertTrue(this.sent.isEmpty(), "a base below the threshold was sent: " + this.sent);
+        assertTrue(this.claims.isEmpty(), "a base below the threshold was claimed: " + this.claims);
     }
 
     /**
-     * The server refused the start and synced its genome again: the page shows the start again but
-     * does not send it again, so no loop of sends starts.
+     * The server refused the claim and synced its genome again: the page shows the start again but
+     * does not claim it again, so no loop of sends starts.
      */
     @Test
     void aRefusedBaseStartIsNotSentAgain() {
@@ -570,18 +574,40 @@ class EditCandidateTest {
         DinoData untouched = synced(new DinoData());
         EditCandidate candidate = following(untouched);
         candidate.pageShown(GATES);
-        assertEquals(1, this.sent.size());
+        assertEquals(1, this.claims.size());
 
         candidate.follow(untouched.copy(), GATES);
         candidate.pageShown(GATES);
 
         assertEquals(EditModel.cleanGenome(EntityTypes.DONKEY), candidate.model().candidate());
-        assertEquals(1, this.sent.size(), "the refused start was sent again: " + this.sent);
+        assertEquals(1, this.claims.size(), "the refused claim went again: " + this.claims);
     }
 
     /**
-     * A page that another tab hid again sends no start when the first dinosaur reaches the drive;
-     * it sends the start when it shows.
+     * A refused claim goes again after the drive was taken out and put back: the drive change opens
+     * the claim, while the same drive synced again keeps it closed.
+     */
+    @Test
+    void aRefusedClaimGoesAgainAfterTheDriveCameBack() {
+        this.drive = leadsDrive();
+        DinoData untouched = synced(new DinoData());
+        EditCandidate candidate = following(untouched);
+        candidate.pageShown(GATES);
+        candidate.follow(untouched.copy(), GATES);
+        candidate.rebuild(GATES);
+        assertEquals(1, this.claims.size(), "the same drive claimed again: " + this.claims);
+
+        this.drive = DriveData.EMPTY;
+        candidate.rebuild(GATES);
+        this.drive = leadsDrive();
+        candidate.rebuild(GATES);
+
+        assertEquals(List.of(EntityTypes.DONKEY, EntityTypes.DONKEY), this.claims);
+    }
+
+    /**
+     * A page that another tab hid again claims no start when the first dinosaur reaches the drive;
+     * it claims the start when it shows.
      */
     @Test
     void aHiddenPageSendsItsStartOnlyWhenItShows() {
@@ -592,10 +618,10 @@ class EditCandidateTest {
 
         this.drive = leadsDrive();
         candidate.rebuild(GATES);
-        assertTrue(this.sent.isEmpty(), "a hidden page sent its start: " + this.sent);
+        assertTrue(this.claims.isEmpty(), "a hidden page claimed its start: " + this.claims);
 
         candidate.pageShown(GATES);
-        assertEquals(List.of(EditModel.cleanGenome(EntityTypes.DONKEY)), this.sent);
+        assertEquals(List.of(EntityTypes.DONKEY), this.claims);
     }
 
     // Fixtures.
@@ -607,7 +633,8 @@ class EditCandidateTest {
                         this::model,
                         this.sent::add,
                         this.refusals::add,
-                        () -> AnimalPicker.firstBase(pool(), this.selected));
+                        () -> AnimalPicker.firstBase(pool(), this.selected),
+                        this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
     }

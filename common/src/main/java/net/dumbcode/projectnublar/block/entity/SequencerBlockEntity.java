@@ -442,11 +442,23 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
      * way keeps its progress, as every framework task does. Edit data with no dinosaur base takes
      * the drive's default base first, and Begin refuses it when the drive gives none at the clone
-     * threshold ({@link #takeDinosaurBase}): synthesis stays off and prints nothing.
+     * threshold ({@link #takeDinosaurBase}): synthesis stays off and prints nothing. This is Begin
+     * with no pick, as a menu button press and the GameTests send it.
      */
     public void toggleSynth() {
+        toggleSynth(null);
+    }
+
+    /**
+     * Begin with the dinosaur that the Synthesis tab sends from the Sequence tab's selection
+     * ({@code BasePickPayload}): as {@link #toggleSynth()}, where Edit data with no dinosaur base
+     * takes the picked dinosaur when the drive holds it at the clone threshold.
+     *
+     * @param picked the picked dinosaur, or null for none
+     */
+    public void toggleSynth(@Nullable EntityType<?> picked) {
         boolean canStart = canSynth();
-        boolean on = canStart && !this.synthesizing && takeDinosaurBase();
+        boolean on = canStart && !this.synthesizing && takeDinosaurBase(picked);
         if (on != this.synthesizing) {
             this.synthesizing = on;
             markSyncDirty();
@@ -463,15 +475,19 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * as that of a Sequencer that no edit has touched (its save gives it the Pig, P131), takes the
      * drive's default base first ({@link DefaultBase#of}): the server checks and stores a clean
      * genome of it as it does an edit ({@link #applyEdit}), so the printed tube has the base that
-     * the Edit tab shows. The Sequence tab's selection lives on the client, so the server takes
-     * the drive's first dinosaur by id with DNA at the clone threshold. With no drive, no dinosaur
-     * DNA, or no dinosaur at the threshold ({@link DefaultBase#missing}), the Edit data stays and
-     * this returns false. A clean genome has no look, variant or colour pick, the only picks that
-     * read the species record, so the facts come from the ids and tags alone ({@code
-     * BaseSpecies.of} with no projection): this package names no class of the data package (no
-     * package cycle).
+     * the Edit tab shows: the picked dinosaur when the drive holds it at the clone threshold, else
+     * the drive's first dinosaur by id at the threshold. Edit data with a dinosaur base stays, so
+     * a late pick never replaces a genome that a player's edit stored ({@code BasePickPayload}).
+     * With no drive, no dinosaur DNA, or no dinosaur at the threshold ({@link
+     * DefaultBase#missing}), the Edit data stays and this returns false. A clean genome has no
+     * look, variant or colour pick, the only picks that read the species record, so the facts come
+     * from the ids and tags alone ({@code BaseSpecies.of} with no projection): this package names
+     * no class of the data package (no package cycle).
+     *
+     * @param picked the dinosaur that the client picks, or null for none
+     * @return true when the Edit data has a dinosaur base now
      */
-    private boolean takeDinosaurBase() {
+    public boolean takeDinosaurBase(@Nullable EntityType<?> picked) {
         if (DefaultBase.isDinosaur(this.dinoData.getBaseDino())) {
             return true;
         }
@@ -482,7 +498,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                         != DefaultBase.Missing.NONE) {
             return false;
         }
-        EntityType<?> base = DefaultBase.of(drive, DefaultBase::isDinosaur, gates, null);
+        EntityType<?> base = DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
         if (base == null) {
             return false;
         }
@@ -583,7 +599,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         if (!this.synthesizing || !hasSynthesisInputs()) {
             return;
         }
-        if (!takeDinosaurBase()) {
+        if (!takeDinosaurBase(null)) {
             // Edit data with no dinosaur base, such as a run saved before Begin checked it, and
             // the drive gives none now: nothing is printed and nothing is paid.
             this.synthesizing = false;

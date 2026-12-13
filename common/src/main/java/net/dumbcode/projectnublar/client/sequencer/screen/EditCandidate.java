@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.world.entity.EntityType;
@@ -39,6 +40,7 @@ final class EditCandidate {
     private final Consumer<DinoData> send;
     private final Consumer<EditVerdict> refused;
     private final Supplier<@Nullable EntityType<?>> firstBase;
+    private final Consumer<EntityType<?>> claim;
 
     /** The Sequencer's genome that the candidate last followed, by identity; null before any. */
     private @Nullable DinoData followed;
@@ -73,6 +75,9 @@ final class EditCandidate {
     /** The start with no base that the page last sent ({@link #claimBase}); null for none. */
     private @Nullable DinoData claimed;
 
+    /** The drive of the start that the page last sent; another drive opens the claim again. */
+    private @Nullable DriveData claimDrive;
+
     /**
      * Makes the candidate of a page, an empty genome until the first {@link #follow}.
      *
@@ -83,17 +88,21 @@ final class EditCandidate {
      *     edit slots
      * @param firstBase gives the base of a start whose genome has no dinosaur base ({@link
      *     AnimalPicker#firstBase}), or null when the drive has no dinosaur DNA
+     * @param claim sends the base of such a start to the server in the base pick packet, which
+     *     stores it only while the Sequencer's genome has no dinosaur base ({@link #claimBase})
      * @throws NullPointerException if an argument is null
      */
     EditCandidate(
             Function<DinoData, EditModel> modelOf,
             Consumer<DinoData> send,
             Consumer<EditVerdict> refused,
-            Supplier<@Nullable EntityType<?>> firstBase) {
+            Supplier<@Nullable EntityType<?>> firstBase,
+            Consumer<EntityType<?>> claim) {
         this.modelOf = Objects.requireNonNull(modelOf, "modelOf");
         this.send = Objects.requireNonNull(send, "send");
         this.refused = Objects.requireNonNull(refused, "refused");
         this.firstBase = Objects.requireNonNull(firstBase, "firstBase");
+        this.claim = Objects.requireNonNull(claim, "claim");
     }
 
     /**
@@ -154,6 +163,11 @@ final class EditCandidate {
         this.model = start;
         this.overSlots = overBySurePick;
         giveSlotReason();
+        if (!start.sources().drive().equals(this.claimDrive)) {
+            // A drive taken out or swapped opens the claim again; the same drive synced again
+            // keeps a refused claim from being sent in a loop.
+            this.claimed = null;
+        }
         if (this.withoutBase && this.shown) {
             claimBase(server);
         }
@@ -169,18 +183,23 @@ final class EditCandidate {
     }
 
     /**
-     * Sends the start of a Sequencer's genome with no dinosaur base, the Edit tab's first pick, so
-     * the server holds the base that the page shows and synthesis prints it. Only a start that the
-     * server's check passes goes, so never a base below the clone threshold; and each start goes
-     * once, so the same genome synced again after a refusal sends nothing.
+     * Sends the base of the start of a Sequencer's genome with no dinosaur base, the Edit tab's
+     * first pick, so the server holds the base that the page shows and synthesis prints it. It goes
+     * in the base pick packet, not as an edit: the server stores a clean genome of it only while
+     * its genome still has no dinosaur base, so a late claim never replaces a genome that another
+     * player's edit stored. Only a start that the server's check passes goes, so never a base below
+     * the clone threshold; and each start goes once per drive, so the same genome synced again
+     * after a refusal sends nothing. The page does not wait for an answer: the server's next genome
+     * takes the place of the start as any sync does.
      */
     private void claimBase(DinoData server) {
-        if (this.unchanged.equals(this.claimed) || !model().isSendable(server)) {
+        EntityType<?> base = this.unchanged.getBaseDino();
+        if (base == null || this.unchanged.equals(this.claimed) || !model().isSendable(server)) {
             return;
         }
         this.claimed = this.unchanged;
-        this.awaited = this.unchanged;
-        this.send.accept(this.unchanged);
+        this.claimDrive = model().sources().drive();
+        this.claim.accept(base);
     }
 
     /**

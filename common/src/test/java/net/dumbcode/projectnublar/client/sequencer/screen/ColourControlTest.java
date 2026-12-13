@@ -332,7 +332,11 @@ class ColourControlTest {
         List<DinoData> sent = new ArrayList<>();
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES), sent::add, refused -> {}, () -> null);
+                        wish -> model(wish, SPECIES),
+                        sent::add,
+                        refused -> {},
+                        () -> null,
+                        base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -393,7 +397,11 @@ class ColourControlTest {
         List<DinoData> sent = new ArrayList<>();
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES), sent::add, refused -> {}, () -> null);
+                        wish -> model(wish, SPECIES),
+                        sent::add,
+                        refused -> {},
+                        () -> null,
+                        base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -440,7 +448,11 @@ class ColourControlTest {
         List<DinoData> sent = new ArrayList<>();
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES), sent::add, refused -> {}, () -> null);
+                        wish -> model(wish, SPECIES),
+                        sent::add,
+                        refused -> {},
+                        () -> null,
+                        base -> {});
         Map<VariantLayer, LayerColour> stored = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         DinoData server = genome().withLayerColours(stored);
         candidate.follow(server, EditGates.DEFAULTS);
@@ -706,7 +718,8 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(sent::add),
                         refused -> {},
-                        () -> null);
+                        () -> null,
+                        base -> {});
         candidate.follow(genome(), EditGates.DEFAULTS);
         colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
@@ -746,7 +759,8 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(sent::add),
                         refused -> {},
-                        () -> null);
+                        () -> null,
+                        base -> {});
         candidate.follow(genome(), EditGates.DEFAULTS);
         colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
         EditModel tried = model(colourTry.applyTo(candidate.model().candidate()), SPECIES);
@@ -793,7 +807,11 @@ class ColourControlTest {
                         .withHatch(EntityTypes.HORSE);
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES, clones), wish -> {}, reason -> {}, () -> null);
+                        wish -> model(wish, SPECIES, clones),
+                        wish -> {},
+                        reason -> {},
+                        () -> null,
+                        base -> {});
         DinoData applied = genome().withGenderChoice(GenderChoice.MALE, true);
         applied.setGeneValue(Genes.byName("speed"), 5);
         applied = applied.withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_GREEN)));
@@ -823,7 +841,8 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES, DriveData.EMPTY, 0.6),
                         sent::add,
                         refused -> {},
-                        () -> null);
+                        () -> null,
+                        base -> {});
         candidate.follow(genome().withGenderChoice(GenderChoice.MALE, false), EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
         colourTry.set(Map.of(BASE, LayerColour.of(TURTLE_GREEN)), candidate.model().candidate());
@@ -935,7 +954,11 @@ class ColourControlTest {
         List<DinoData> sent = new ArrayList<>();
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES), sent::add, refused -> {}, () -> null);
+                        wish -> model(wish, SPECIES),
+                        sent::add,
+                        refused -> {},
+                        () -> null,
+                        base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -963,7 +986,11 @@ class ColourControlTest {
         List<DinoData> sent = new ArrayList<>();
         EditCandidate candidate =
                 new EditCandidate(
-                        wish -> model(wish, SPECIES), sent::add, refused -> {}, () -> null);
+                        wish -> model(wish, SPECIES),
+                        sent::add,
+                        refused -> {},
+                        () -> null,
+                        base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();

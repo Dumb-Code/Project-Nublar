@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gametest.GenomeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -68,6 +69,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *   <li>{@code aphenotypepickreachesthesavedhatchling}
  *   <li>{@code begingivesanuntouchedsequenceritsfirstdinosaur}
  *   <li>{@code beginrefusesagenomewithnodinosaurbase}
+ *   <li>{@code abasepicktakestheselectiononlywhilethegenomehasnone}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -526,6 +528,38 @@ public final class EditCheckGameTests {
         sequencer.toggleSynth();
         helper.assertFalse(sequencer.isSynthesizing(), "Begin started synthesis with " + with);
         helper.assertValueEqual(sequencer.getDinoData(), untouched, "the genome with " + with);
+    }
+
+    /**
+     * Begin with the Sequence tab's Tyrannosaurus picked ({@link BasePickPayload}) stores a clean
+     * Tyrannosaurus, not the first dinosaur by id, and starts synthesis. A late pick of the other
+     * dinosaur, as a delayed claim of an Edit tab, leaves the stored genome as it is.
+     */
+    public static void aBasePickTakesTheSelectionOnlyWhileTheGenomeHasNone(GameTestHelper helper) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        EntityType<?> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(fullSample(rex))
+                        .withSample(fullSample(brachiosaurus))
+                        .withId(UUID.randomUUID());
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        insertDrive(sequencer, drive);
+        sequencer.setDinoData(untouchedGenome());
+        ServerPlayer player = openScreen(helper, sequencer);
+        BlockPos pos = sequencer.getBlockPos();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> {
+                    new BasePickPayload(pos, Optional.of(rex), true).handle(player);
+                    helper.assertTrue(
+                            sequencer.isSynthesizing(), "Begin with a pick did not start");
+                    assertAccepted(helper, sequencer, drive, DefaultBase.cleanGenome(rex));
+                    new BasePickPayload(pos, Optional.of(brachiosaurus), false).handle(player);
+                    assertAccepted(helper, sequencer, drive, DefaultBase.cleanGenome(rex));
+                })
+                .thenSucceed();
     }
 
     /** The Edit data of a Sequencer that no edit has touched, as its save and load give it. */

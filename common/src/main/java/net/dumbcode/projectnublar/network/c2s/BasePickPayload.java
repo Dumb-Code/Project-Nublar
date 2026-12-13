@@ -1,0 +1,88 @@
+package net.dumbcode.projectnublar.network.c2s;
+
+import java.util.Objects;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+
+/**
+ * Client-to-server: the dinosaur that the client picks as the base of Edit data that has none, and
+ * for Begin, the press of Begin. The Edit tab sends the base that it shows for such data; the
+ * Synthesis tab's Begin sends the species that the Sequence tab selects. Field order on the wire:
+ * the BlockPos, the pick (optional entity type), then the Begin flag.
+ *
+ * <p>The server checks that the sender has this Sequencer's menu open and that the block is a
+ * Sequencer. It never takes the pick as it is: the Sequencer resolves the base by its own rule
+ * ({@link DefaultBase#of}), where a pick counts only as a dinosaur on the drive with DNA at the
+ * clone threshold, and checks the clean genome as an edit. Edit data that has a dinosaur base
+ * already stays, so a late pick never replaces a genome that a player's edit stored ({@link
+ * SequencerBlockEntity#takeDinosaurBase}).
+ *
+ * @param pos the Sequencer's master position
+ * @param picked the picked dinosaur, or empty for none
+ * @param begin true for a press of Begin, which switches synthesis on or off after the pick
+ */
+public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, boolean begin)
+        implements CustomPacketPayload {
+    /** The payload id's path, for the log. */
+    private static final String ID = "base_pick";
+
+    /** The payload id, {@code projectnublar:base_pick}. */
+    public static final Type<BasePickPayload> TYPE = new Type<>(Constants.modLoc(ID));
+
+    /** The position, the pick, then the Begin flag. */
+    public static final StreamCodec<RegistryFriendlyByteBuf, BasePickPayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    BlockPos.STREAM_CODEC,
+                    BasePickPayload::pos,
+                    ByteBufCodecs.optional(EntityType.STREAM_CODEC),
+                    BasePickPayload::picked,
+                    ByteBufCodecs.BOOL,
+                    BasePickPayload::begin,
+                    BasePickPayload::new);
+
+    /**
+     * Checks that no component is null.
+     *
+     * @throws NullPointerException if the position or the pick is null
+     */
+    public BasePickPayload {
+        Objects.requireNonNull(pos, "pos");
+        Objects.requireNonNull(picked, "picked");
+    }
+
+    @Override
+    public Type<BasePickPayload> type() {
+        return TYPE;
+    }
+
+    /**
+     * Applies the pick on the server thread (the loader adapter enqueues it), then Begin when it is
+     * one. Does nothing and logs one debug line when the sender has no menu of this Sequencer open
+     * or the block is no Sequencer ({@link SequencerPayloadChecks#openSequencer}).
+     *
+     * @param sender the player who sent the payload
+     */
+    public void handle(ServerPlayer sender) {
+        SequencerBlockEntity sequencer =
+                SequencerPayloadChecks.openSequencer(
+                        sender, ID, pos, menu -> pos.equals(menu.pos()));
+        if (sequencer == null) {
+            return;
+        }
+        EntityType<?> pick = picked.orElse(null);
+        if (begin) {
+            sequencer.toggleSynth(pick);
+        } else {
+            sequencer.takeDinosaurBase(pick);
+        }
+    }
+}

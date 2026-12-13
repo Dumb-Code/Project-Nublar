@@ -2,11 +2,13 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -145,7 +147,8 @@ final class EditPage implements SequencerPage {
         var send = this.colourTry.sending(screen::sendUpdate);
         Supplier<@Nullable EntityType<?>> first =
                 () -> AnimalPicker.firstBase(pool(), SpeciesList.selectedIn(screen.children()));
-        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first);
+        Consumer<EntityType<?>> claim = base -> screen.sendBasePick(base, false);
+        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first, claim);
     }
 
     @Override
@@ -422,14 +425,9 @@ final class EditPage implements SequencerPage {
         return new AnimalPicker.Pool(
                 this.shownDrive,
                 GeneTable.current(),
-                EditPage::isDinosaur,
+                DefaultBase::isDinosaur,
                 gates(),
                 this::coloursOf);
-    }
-
-    /** Returns true for a dinosaur of the mod, which only the base row's picker lists. */
-    private static boolean isDinosaur(EntityType<?> type) {
-        return baseSpecies(type).dinosaur();
     }
 
     /**

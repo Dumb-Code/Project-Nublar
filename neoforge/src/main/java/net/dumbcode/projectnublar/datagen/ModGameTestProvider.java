@@ -743,7 +743,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"),
             // The default base of an untouched Sequencer, registered by GeneTestInit.
             machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
-            machineTest("beginrefusesagenomewithnodinosaurbase", 100));
+            machineTest("beginrefusesagenomewithnodinosaurbase", 100),
+            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
