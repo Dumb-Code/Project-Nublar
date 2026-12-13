@@ -220,10 +220,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns {@code NO_INPUT} while a job is asked for and one of its inputs is missing: a drive
-     * with no sample or a sample with no drive, or synthesis switched on with an input missing;
-     * and {@code OUTPUT_FULL} while a sequencing run holds at its end for room in the leftover
-     * slot.
+     * Returns {@code NO_INPUT} while a sample waits for a drive or synthesis is switched on
+     * with an input missing. Returns {@code OUTPUT_FULL} while a sequencing run holds at its
+     * end for room in the leftover slot.
      */
     @Override
     protected int findIssues() {
@@ -231,7 +230,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem;
         boolean hasSample = SequencerMachine.isSample(getItem(SequencerMachine.SLOT_DNA_INPUT));
         boolean synthesisWaits = this.synthesizing && !hasSynthesisInputs();
-        int issues = hasDrive != hasSample || synthesisWaits
+        int issues = (hasSample && !hasDrive) || synthesisWaits
                 ? 1 << MachineIssue.NO_INPUT.bit()
                 : 0;
         if (this.sequence.waitsForRoom()) {

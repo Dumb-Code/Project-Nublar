@@ -60,6 +60,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             new ItemStack(Items.GRAVEL), new ItemStack(Items.IRON_NUGGET),
             new ItemStack(Items.GOLD_NUGGET), new ItemStack(Items.DIAMOND));
     private final WaterTank tank = new WaterTank();
+    // The progress belongs to this fossil or amber, regardless of its stack size.
+    private ItemStack runInput = ItemStack.EMPTY;
     // Only an update tag supplies a level. A chunk save always restores the actual tank.
     private int syncedWaterLevel = -1;
     // In a tight grid, remember which stacks match the fossil in every component except yield.
@@ -162,6 +164,12 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     public void setChanged() {
         super.setChanged();
         if (this.level != null && !this.level.isClientSide()) {
+            ItemStack stack = getItem(SLOT_INPUT);
+            if ((stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, this.runInput))
+                    && tasks().getFirst() instanceof Extraction extraction) {
+                this.runInput = stack.copy();
+                extraction.restartRun();
+            }
             refreshCompatibleOutputs();
         }
     }
@@ -330,7 +338,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     @Override
     protected int findIssues() {
         int issues = usableFilter() ? 0 : 1 << MachineIssue.NO_FILTER.bit();
-        if (!hasInputs(ProcessorInput.matching(getItem(SLOT_INPUT)))) {
+        ProcessorInput input = ProcessorInput.matching(getItem(SLOT_INPUT));
+        if (input != null && !hasInputs(input)) {
             issues |= 1 << MachineIssue.NO_INPUT.bit();
         }
         if (!hasOutputRoom()) {
@@ -342,6 +351,10 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     private final class Extraction extends MachineTask {
         Extraction() {
             super("task.projectnublar.processor.extract");
+        }
+
+        private void restartRun() {
+            restart();
         }
 
         @Override
@@ -415,6 +428,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void loadMachine(ValueInput input) {
+        this.runInput = getItem(SLOT_INPUT).copy();
         this.tank.deserialize(input.childOrEmpty(TANK_TAG));
         refreshCompatibleOutputs();
     }

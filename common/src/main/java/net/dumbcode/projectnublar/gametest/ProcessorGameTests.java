@@ -700,19 +700,92 @@ public final class ProcessorGameTests {
                 helper.assertTrue(ProcessorFixtures.wrongFilter(machine), "missing filter fault"));
     }
 
-    /** Raises the input fault for each missing run ingredient. */
-    public static void aMissingFossilWaterOrTubeRaisesNoInput(GameTestHelper helper) {
+    /** Clears the synced clock and menu bar when the player takes every fossil halfway through. */
+    public static void emptyingTheFossilSlotClearsTheProgress(GameTestHelper helper) {
+        var machine = readyForRuns(helper, FossilPiece.NECK, 2);
+        int halfway = machine.ticksLeft() / 2;
+        var menu = machine.menuData();
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                ProcessorFixtures.progress(machine), halfway, "run"))
+                .thenExecute(() -> {
+                    helper.assertTrue(machine.clock(0).running(), "clock never started");
+                    helper.assertTrue(menu.get(ProcessorMenu.DATA_FIRST_TASK) > 0, "empty bar");
+                    machine.removeItem(SLOT_INPUT, machine.getItem(SLOT_INPUT).getCount());
+                    helper.assertValueEqual(ProcessorFixtures.progress(machine), 0, "progress");
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    var clock = machine.clock(0);
+                    helper.assertFalse(clock.running(), "clock still running");
+                    helper.assertValueEqual(clock.ticksAtEdge(), 0, "stopped clock");
+                    ProcessorFixtures.roundTrip(helper, machine);
+                    helper.assertValueEqual(menu.get(ProcessorMenu.DATA_FIRST_TASK), 0, "menu bar");
+                    machine.setItem(SLOT_INPUT, fossil(FossilPiece.NECK));
+                    helper.assertValueEqual(ProcessorFixtures.progress(machine), 0, "new run");
+                })
+                .thenIdle(1)
+                .thenExecute(() ->
+                        helper.assertValueEqual(
+                                ProcessorFixtures.progress(machine), 1, "first tick"))
+                .thenSucceed();
+    }
+
+    /** Keeps the run when only the number of fossils changes. */
+    public static void takingOneFossilOfAStackKeepsTheProgress(GameTestHelper helper) {
+        var machine = readyForRuns(helper, FossilPiece.NECK, 2);
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    int progress = ProcessorFixtures.progress(machine);
+                    helper.assertTrue(progress > 0, "run never started");
+                    machine.removeItem(SLOT_INPUT, 1);
+                    helper.assertValueEqual(machine.getItem(SLOT_INPUT).getCount(), 1, "fossils");
+                    helper.assertValueEqual(ProcessorFixtures.progress(machine), progress, "run");
+                })
+                .thenSucceed();
+    }
+
+    /** Starts a fresh run for another piece of the same species, even without an empty slot. */
+    public static void anotherFossilClearsTheProgress(GameTestHelper helper) {
+        var machine = ready(helper);
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertTrue(ProcessorFixtures.progress(machine) > 0, "run never started");
+                    machine.setItem(SLOT_INPUT, fossil(FossilPiece.TYRANNOSAURUS_SKULL));
+                    helper.assertValueEqual(ProcessorFixtures.progress(machine), 0, "swapped run");
+                })
+                .thenSucceed();
+    }
+
+    /** Leaves an idle Processor clear of input faults, with or without a filter. */
+    public static void anEmptyFossilSlotRaisesNoInputIssue(GameTestHelper helper) {
+        var machine = ready(helper);
+        machine.removeItem(SLOT_INPUT, 1);
+        var unfiltered = ready(helper, MASTER.east(4), NublarConfig.processorWaterPerRunMb());
+        unfiltered.removeItem(SLOT_INPUT, 1);
+        unfiltered.removeItem(SLOT_FILTER, 1);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ProcessorFixtures.wrongFilter(unfiltered), "missing filter");
+            helper.assertFalse(ProcessorFixtures.noInput(unfiltered), "no waiting fossil");
+            helper.assertValueEqual(machine.issueMask(), 0, "idle issues");
+        });
+    }
+
+    /** Raises the input fault only when a fossil waits for water or a tube. */
+    public static void aMissingWaterOrTubeRaisesNoInput(GameTestHelper helper) {
         var water = ready(helper, MASTER, 0);
         var fossil = ready(helper, MASTER.east(4), 250);
         fossil.removeItem(SLOT_INPUT, 1);
         var tube = ready(helper, MASTER.east(8), 250);
         tube.removeItem(SLOT_TEST_TUBE, 1);
-        helper.succeedWhen(() ->
-                helper.assertTrue(
-                        ProcessorFixtures.noInput(water)
-                                && ProcessorFixtures.noInput(fossil)
-                                && ProcessorFixtures.noInput(tube),
-                        "missing ingredient fault"));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ProcessorFixtures.noInput(water), "missing water");
+            helper.assertFalse(ProcessorFixtures.noInput(fossil), "no waiting fossil");
+            helper.assertTrue(ProcessorFixtures.noInput(tube), "missing tube");
+        });
     }
 
     /** Transfers one full bucket to the tank. */
@@ -782,9 +855,10 @@ public final class ProcessorGameTests {
                 .thenSucceed();
     }
 
-    /** Restores charged water and partial progress from a chunk save. */
+    /** Restores water and progress, holds the run for a tube and clears it for a lost fossil. */
     public static void theTankAndTheProgressSurviveSaveAndLoad(GameTestHelper helper) {
         var machine = ready(helper);
+        int[] saved = new int[1];
         helper.startSequence()
                 .thenIdle(2)
                 .thenExecute(() -> {
@@ -802,6 +876,25 @@ public final class ProcessorGameTests {
                                     && copy.ticksLeft() < 4800
                                     && copy.ticksLeft() == machine.ticksLeft(),
                             "loaded water and progress");
+                    saved[0] = ProcessorFixtures.progress(machine);
+                    helper.getLevel().setBlockEntity(copy);
+                    copy.removeItem(SLOT_TEST_TUBE, 1);
+                    helper.assertValueEqual(ProcessorFixtures.progress(copy), saved[0], "no tube");
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    var loaded = helper.getBlockEntity(MASTER, ProcessorBlockEntity.class);
+                    helper.assertValueEqual(
+                            ProcessorFixtures.progress(loaded), saved[0], "paused progress");
+                    loaded.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    var loaded = helper.getBlockEntity(MASTER, ProcessorBlockEntity.class);
+                    helper.assertValueEqual(
+                            ProcessorFixtures.progress(loaded), saved[0] + 1, "resumed progress");
+                    loaded.removeItem(SLOT_INPUT, 1);
+                    helper.assertValueEqual(ProcessorFixtures.progress(loaded), 0, "no fossil");
                 })
                 .thenSucceed();
     }

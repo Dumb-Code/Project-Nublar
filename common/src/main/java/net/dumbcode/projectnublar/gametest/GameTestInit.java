@@ -189,8 +189,8 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::noPowerPausesTheRunAndKeepsItsProgress);
         TEST_FUNCTIONS.register("nofilterraiseswrongfilter",
                 () -> ProcessorGameTests::noFilterRaisesWrongFilter);
-        TEST_FUNCTIONS.register("amissingfossilwaterortuberaisesnoinput",
-                () -> ProcessorGameTests::aMissingFossilWaterOrTubeRaisesNoInput);
+        TEST_FUNCTIONS.register("amissingwaterortuberaisesnoinput",
+                () -> ProcessorGameTests::aMissingWaterOrTubeRaisesNoInput);
         TEST_FUNCTIONS.register("awaterbucketfillsthetankandcomesbackempty",
                 () -> ProcessorGameTests::aWaterBucketFillsTheTankAndComesBackEmpty);
         TEST_FUNCTIONS.register("abucketthatdoesnotfitwaits",
@@ -762,6 +762,18 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::aRightClickInstallsANetheriteTank);
         TEST_FUNCTIONS.register("themaxupgradedprocessorholdsanetheritetank",
                 () -> ProcessorGameTests::theMaxUpgradedProcessorHoldsANetheriteTank);
+        TEST_FUNCTIONS.register("emptyingthefossilslotclearstheprogress",
+                () -> ProcessorGameTests::emptyingTheFossilSlotClearsTheProgress);
+        TEST_FUNCTIONS.register("takingonefossilofastackkeepstheprogress",
+                () -> ProcessorGameTests::takingOneFossilOfAStackKeepsTheProgress);
+        TEST_FUNCTIONS.register("anotherfossilclearstheprogress",
+                () -> ProcessorGameTests::anotherFossilClearsTheProgress);
+        TEST_FUNCTIONS.register("anemptyfossilslotraisesnoinputissue",
+                () -> ProcessorGameTests::anEmptyFossilSlotRaisesNoInputIssue);
+        TEST_FUNCTIONS.register("synthesiswithadriveneedsnosample",
+                () -> SequencingGameTests::synthesisWithADriveNeedsNoSample);
+        TEST_FUNCTIONS.register("synthesisthatlosesaninputsaysnoinputuntilitisback",
+                () -> SequencerGameTests::synthesisThatLosesAnInputSaysNoInputUntilItIsBack);
     }
 
     private GameTestInit() {

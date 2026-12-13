@@ -68,6 +68,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -597,9 +598,8 @@ public final class SequencingGameTests {
     }
 
     /**
-     * {@code NO_INPUT} is set with a drive and no sample, and with a sample and no drive; an empty
-     * Sequencer raises nothing and draws 0, and one with both inputs raises no {@code NO_INPUT} and
-     * works.
+     * Raises {@code NO_INPUT} only for a sample waiting for a drive. A drive can stay in the
+     * Sequencer between samples without raising an issue.
      */
     public static void noDriveOrNoSampleRaisesNoInput(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
@@ -618,7 +618,7 @@ public final class SequencingGameTests {
                 .thenExecuteAfter(
                         RULES_TICKS,
                         () -> {
-                            assertNoInput(helper, sequencer, true, "a drive and no sample");
+                            helper.assertValueEqual(sequencer.issueMask(), 0, "drive alone");
                             sequencer.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
                             sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
                         })
@@ -637,6 +637,31 @@ public final class SequencingGameTests {
                             helper.assertTrue(sequencer.isActive(), "both inputs: not working");
                         })
                 .thenSucceed();
+    }
+
+    /** Runs synthesis with a drive and no sequencing sample without raising an input fault. */
+    public static void synthesisWithADriveNeedsNoSample(GameTestHelper helper) {
+        var sequencer = placeWithSsd(helper, MASTER);
+        int count = SequencerMachine.RIG_INGREDIENT_COUNT;
+        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, count));
+        sequencer.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, count));
+        sequencer.setItem(
+                SequencerMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, count));
+        sequencer.setItem(
+                SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
+                new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        sequencer.toggleSynth();
+
+        helper.runAfterDelay(
+                RULES_TICKS,
+                () -> {
+                    helper.assertTrue(
+                            sequencer.sequencerData().get(SequencerBlockEntity.DATA_SYNTH_TIME) > 0,
+                            "synthesis never started");
+                    assertNoInput(helper, sequencer, false, "synthesis and no sample");
+                    helper.succeed();
+                });
     }
 
     /**

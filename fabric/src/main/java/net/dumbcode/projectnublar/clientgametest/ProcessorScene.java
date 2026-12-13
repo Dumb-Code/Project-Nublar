@@ -24,7 +24,6 @@ import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
-import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -197,7 +196,7 @@ final class ProcessorScene {
             ProcessorMenu menu = screen.getMenu();
             return menu.getSlot(tubeSlot).hasItem()
                     && (menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) == 0
-                    && menu.data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_INPUT.bit();
+                    && menu.data(MachineMenu.DATA_ISSUES) == 0;
         });
     }
 

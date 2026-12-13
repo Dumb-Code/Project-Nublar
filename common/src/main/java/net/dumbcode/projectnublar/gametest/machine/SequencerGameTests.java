@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -749,6 +750,37 @@ public final class SequencerGameTests {
                     assertSynthesisProgress(helper, data, START_TICKS + " ticks after that Begin");
                     helper.succeed();
                 });
+    }
+
+    /** Keeps synthesis switched on and reports the missing tube until the player replaces it. */
+    public static void synthesisThatLosesAnInputSaysNoInputUntilItIsBack(GameTestHelper helper) {
+        var sequencer = placeAssembled(helper, MASTER);
+        fillSynthInputs(sequencer);
+        sequencer.toggleSynth();
+        ContainerData data = sequencer.sequencerData();
+        int tube = SequencerMachine.SLOT_EMPTY_TUBE_INPUT;
+        int noInput = 1 << MachineIssue.NO_INPUT.bit();
+        helper.startSequence()
+                .thenIdle(START_TICKS)
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            data.get(SequencerBlockEntity.DATA_SYNTH_TIME) > 0,
+                            "synthesis never started");
+                    helper.assertValueEqual(sequencer.issueMask() & noInput, 0, "before removal");
+                    sequencer.removeItem(tube, 1);
+                })
+                .thenIdle(START_TICKS)
+                .thenExecute(() -> {
+                    helper.assertTrue(sequencer.isSynthesizing(), "synthesis switched off");
+                    helper.assertValueEqual(sequencer.issueMask() & noInput, noInput, "no tube");
+                    sequencer.setItem(tube, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+                })
+                .thenIdle(START_TICKS)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(sequencer.issueMask() & noInput, 0, "tube replaced");
+                    helper.assertTrue(sequencer.isActive(), "synthesis did not resume");
+                })
+                .thenSucceed();
     }
 
     private static void assertSynthesisProgress(

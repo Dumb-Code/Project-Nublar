@@ -376,7 +376,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("theprocessordrawspoweronlywhileitruns", 20),
             machineTest("nopowerpausestherunandkeepsitsprogress", 200),
             machineTest("nofilterraiseswrongfilter", 20),
-            machineTest("amissingfossilwaterortuberaisesnoinput", 20),
+            machineTest("amissingwaterortuberaisesnoinput", 20),
             machineTest("awaterbucketfillsthetankandcomesbackempty", 20),
             new TestEntry("abucketthatdoesnotfitwaits", HerdGameTests.ARENA, 40,
                     environment("abucketthatdoesnotfitwaits"), true),
@@ -689,7 +689,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             caveTest("anamberveinatthechancezeronevermoves"),
             machineTest("asilverfishdrawgivessilverfishdna", 40),
             machineTest("arightclickinstallsanetheritetank", 20),
-            machineTest("themaxupgradedprocessorholdsanetheritetank", 20));
+            machineTest("themaxupgradedprocessorholdsanetheritetank", 20),
+            // Share the single-run Processor's turbo batch to reach half a run in ten ticks.
+            new TestEntry("emptyingthefossilslotclearstheprogress", HerdGameTests.ARENA, 40,
+                    environment("arunmakesonetube"), true),
+            machineTest("takingonefossilofastackkeepstheprogress", 20),
+            machineTest("anotherfossilclearstheprogress", 20),
+            machineTest("anemptyfossilslotraisesnoinputissue", 20),
+            machineTest("synthesiswithadriveneedsnosample", 40),
+            machineTest("synthesisthatlosesaninputsaysnoinputuntilitisback", 40));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
