@@ -159,6 +159,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final int SPECIES_TEST_TICKS = 100;
 
+    private static final TestEntry OPEN_SKY_CAVE_TEST =
+            caveTest("aveinignoresopenskystoneandtakesthecave");
+
     private static final List<TestEntry> TESTS = List.of(
             herdTest("fivegallimimusformoneherdledbythestrongest", HerdGameTests.ARENA, 600),
             herdTest("twentygallimimusformoneherdoftwenty", HerdGameTests.ARENA, 1200),
@@ -670,12 +673,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aprocessorsyncsitspowerflipimmediately", 40),
             fossilTest("everymoditemhasatooltipfamily", 20),
             fossilTest("afamilyitemcarriesitstooltipstyle", 20),
-            fossilTest("aveinmovestoacaveatthefarsideofitschunk", 20),
-            fossilTest("aveinwithnocaveinitschunkstaysburied", 20),
-            fossilTest("aveinignoresopenskystoneandtakesthecave", 20),
-            fossilTest("amovedveinkeepsitsblockcount", 20),
-            fossilTest("amovedveinnevertakesitsownrolledplaces", 20),
-            fossilTest("aplacethespeciescannotuseisnevertaken", 20));
+            caveTest("aveinmovestoacaveatthefarsideofitschunk"),
+            caveTest("aveinwithnocaveinitschunkstaysburied"),
+            OPEN_SKY_CAVE_TEST,
+            caveTest("amovedveinkeepsitsblockcount"),
+            caveTest("amovedveinnevertakesitsownrolledplaces"),
+            caveTest("aplacethespeciescannotuseisnevertaken"));
+
+    private static TestEntry caveTest(String id) {
+        return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
+    }
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
@@ -755,6 +762,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environments.getOrThrow(test.environment()), Constants.modLoc(test.template()),
                     test.maxTicks(), SETUP_TICKS, test.required());
+            if (test.equals(OPEN_SKY_CAVE_TEST)) {
+                // Vanilla's barrier ceiling would turn the bare column into a roofed cave.
+                data = new TestData<>(data.environment(), data.structure(), data.maxTicks(),
+                        data.setupTicks(), data.required(), data.rotation(), data.manualOnly(),
+                        data.maxAttempts(), data.requiredSuccesses(), true, data.padding());
+            }
             ResourceKey<GameTestInstance> instance =
                     ResourceKey.create(Registries.TEST_INSTANCE, Constants.modLoc(test.id()));
             context.register(instance, new FunctionGameTestInstance(function, data));

@@ -3,5 +3,6 @@
   "environment": "minecraft:default",
   "function": "projectnublar:aveinignoresopenskystoneandtakesthecave",
   "max_ticks": 20,
-  "structure": "projectnublar:herd_arena"
+  "sky_access": true,
+  "structure": "projectnublar:herd_forest"
 }

@@ -1046,9 +1046,13 @@ public final class FossilGameTests {
             this(helper, Biomes.DESERT);
         }
 
-        Slab(GameTestHelper helper, ResourceKey<Biome> biome) {
+        Slab(GameTestHelper helper, BlockPos start) {
             this.helper = helper;
-            start = helper.absolutePos(new BlockPos(2, 2, 2));
+            this.start = start;
+        }
+
+        Slab(GameTestHelper helper, ResourceKey<Biome> biome) {
+            this(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
             // The block biome lookup can sample a neighboring four-block biome cell.
             int pad = QuartPos.SIZE;
             fillBiome(start.offset(-pad, -pad, -pad), start.offset(15 + pad, 7 + pad, 15 + pad),
@@ -1414,7 +1418,7 @@ public final class FossilGameTests {
         return false;
     }
 
-    /** A one-layer band at the top of the slab, above the arena's barrier ceiling. */
+    /** A one-layer band across the middle of the 64 by 11 by 24 forest structure. */
     private static final class CaveTrial {
         private final Slab slab;
         private final ServerLevel level;
@@ -1423,18 +1427,23 @@ public final class FossilGameTests {
         private final FossilTable table;
 
         CaveTrial(GameTestHelper helper) {
-            slab = new Slab(helper);
             level = helper.getLevel();
-            var center = slab.center().above(3);
-            int y = center.getY();
-            area = AirSeek.area(center, y, y);
-            origin = new BlockPos(area.minX() + 2, y, area.minZ() + 8);
+            var bounds = helper.getBounds();
+            var center = BlockPos.containing(bounds.getCenter());
+            // Two complete biome cells fit vertically, even when the floor is off the grid.
+            int floor = QuartPos.toBlock(QuartPos.fromBlock((int) bounds.minY + QuartPos.MASK));
+            int y = floor + QuartPos.SIZE;
+            var chunk = AirSeek.area(center, y, y);
+            slab = new Slab(helper, new BlockPos(chunk.minX(), floor, center.getZ() - 8));
+            // The chunk can cross the short sides of the arena. Only the five middle rows
+            // and their one-block shell need sealing. Keep them inside both boundaries.
+            int z = Math.clamp(center.getZ(), chunk.minZ() + 3, chunk.maxZ() - 3);
+            area = new BoundingBox(chunk.minX(), y, z - 2, chunk.maxX(), y, z + 2);
+            origin = new BlockPos(area.minX() + 2, y, z);
             var rex = slab.entry("tyrannosaurus_rex", 100, new Band(y, y));
             table = new FossilTable(List.of(rex), Map.of(), 1);
 
-            int pad = QuartPos.SIZE;
-            slab.fillBiome(new BlockPos(area.minX() - pad, y - pad, area.minZ() - pad),
-                    new BlockPos(area.maxX() + pad, y + pad, area.maxZ() + pad), Biomes.DESERT);
+            fillBiome(area.minX() - QuartPos.SIZE, Biomes.DESERT);
             // Seal the floor, roof and border. Only the stone we add can hold a fossil.
             var shell = area.inflatedBy(1);
             fill(new BlockPos(shell.minX(), shell.minY(), shell.minZ()),
@@ -1442,7 +1451,26 @@ public final class FossilGameTests {
             fill(origin.offset(-2, 0, -2), origin.offset(2, 0, 2), Blocks.STONE);
         }
 
+        void fillBiome(int minX, ResourceKey<Biome> biome) {
+            // FillBiomeCommand rounds both ends down. Check the full four-block cells,
+            // including the neighbours that a biome lookup at the edge can sample.
+            int cellZ = QuartPos.toBlock(QuartPos.fromBlock(origin.getZ()));
+            var from = new BlockPos(minX, slab.start.getY(), cellZ - QuartPos.SIZE);
+            var to = new BlockPos(area.maxX() + QuartPos.SIZE, origin.getY() + QuartPos.MASK,
+                    cellZ + QuartPos.SIZE + QuartPos.MASK);
+            checkInside(from);
+            checkInside(to);
+            slab.fillBiome(from, to, biome);
+        }
+
+        private void checkInside(BlockPos pos) {
+            slab.helper.assertTrue(slab.helper.getBounds().contains(pos.getX(), pos.getY(),
+                    pos.getZ()), "Cave trial outside its structure at " + pos);
+        }
+
         void fill(BlockPos from, BlockPos to, Block block) {
+            checkInside(from);
+            checkInside(to);
             for (var pos : BlockPos.betweenClosed(from, to)) {
                 level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
@@ -1497,7 +1525,7 @@ public final class FossilGameTests {
     public static void aVeinIgnoresOpenSkyStoneAndTakesTheCave(GameTestHelper helper) {
         var trial = new CaveTrial(helper);
         var bare = trial.origin.east(2);
-        trial.fill(bare.above(), bare.above(), Blocks.AIR);
+        trial.fill(bare.above(), bare.atY((int) helper.getBounds().maxY - 1), Blocks.AIR);
         helper.assertTrue(trial.level.getHeight(Heightmap.Types.WORLD_SURFACE, bare)
                 == bare.getY() + 1, "Expected open sky above " + bare);
         var room = trial.origin.east(12);
@@ -1570,14 +1598,11 @@ public final class FossilGameTests {
     /** Checks that growth stops before an unlisted part of the same cave wall. */
     public static void aPlaceTheSpeciesCannotUseIsNeverTaken(GameTestHelper helper) {
         var trial = new CaveTrial(helper);
-        int pad = QuartPos.SIZE;
         var area = trial.area;
-        trial.slab.fillBiome(new BlockPos(area.minX() + 8, area.minY() - pad, area.minZ() - pad),
-                new BlockPos(area.maxX() + pad, area.maxY() + pad, area.maxZ() + pad),
-                Biomes.BADLANDS);
+        trial.fillBiome(area.maxX() - QuartPos.MASK, Biomes.BADLANDS);
 
         // Biome lookup blurs the border. Find the actual pair of adjacent wall blocks.
-        var desert = trial.origin.north(5);
+        var desert = trial.origin;
         while (desert.getX() < area.maxX()
                 && BiomeGroup.of(trial.level.getBiome(desert.east())) == BiomeGroup.DESERT) {
             desert = desert.east();

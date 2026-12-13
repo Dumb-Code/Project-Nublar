@@ -3,5 +3,5 @@
   "environment": "minecraft:default",
   "function": "projectnublar:aveinmovestoacaveatthefarsideofitschunk",
   "max_ticks": 20,
-  "structure": "projectnublar:herd_arena"
+  "structure": "projectnublar:herd_forest"
 }

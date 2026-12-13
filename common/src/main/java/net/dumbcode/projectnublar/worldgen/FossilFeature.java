@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.worldgen;
 
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.HashCommon;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -262,12 +261,15 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             return List.of();
         }
 
-        var rolled = new LongOpenHashSet(rolls.size());
+        var positions = new long[rolls.size()];
+        for (int i = 0; i < rolls.size(); i++) {
+            positions[i] = rolls.get(i).pos().asLong();
+        }
+        var rolled = LongSet.of(positions);
         var ground = new LevelGround(level, site.group(), rolled);
         var faces = Direction.values();
         var neighbor = new BlockPos.MutableBlockPos();
         for (var roll : rolls) {
-            rolled.add(roll.pos().asLong());
             for (var face : faces) {
                 if (ground.isCaveAir(neighbor.setWithOffset(roll.pos(), face))) {
                     return List.of();
