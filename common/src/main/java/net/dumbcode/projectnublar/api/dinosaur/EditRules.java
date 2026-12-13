@@ -440,18 +440,25 @@ public final class EditRules {
      * Returns a stored genome with the sure flag that a drive gives it now ({@link #isGenderSure},
      * decision 10): the server calls it when the DNA of the drive in the slot changes, so a Male
      * stored at 75 % turns sure at 80 %, as the Edit tab reads it, and synthesis and the hatch read
-     * the same flag. The gender choice never changes, so a stored Male or Female stays below the
-     * edit threshold too.
+     * the same flag. A sure pick uses an edit slot (D576): with no slot free for it, the pick stays
+     * not sure, and the player's next gender edit decides. The gender choice never changes, so a
+     * stored Male or Female stays below the edit threshold too.
      *
      * @param genome the stored genome; not changed
      * @param drive the drive in the slot
      * @param gates the editing values
-     * @return {@code genome} itself when its flag is the drive's, else a copy with that flag
+     * @return {@code genome} itself when its flag stays, else a copy with the drive's flag
      */
     public static DinoData withSureFromDrive(DinoData genome, DriveData drive, EditGates gates) {
         GenderChoice choice = genome.genderChoice();
         boolean sure = isGenderSure(choice, baseDnaPercent(genome, drive), gates);
-        return sure == genome.genderSure() ? genome : genome.withGenderChoice(choice, sure);
+        if (sure == genome.genderSure()) {
+            return genome;
+        }
+        DinoData next = genome.withGenderChoice(choice, sure);
+        EntityType<?> base = genome.getBaseDino();
+        boolean fits = base != null && next.editCount() <= editSlots(drive.cloneCount(base), gates);
+        return sure && !fits ? genome : next;
     }
 
     /**

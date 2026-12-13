@@ -794,6 +794,9 @@ public final class GameTestInit {
         // F1.5 final review F12: the hatch starts stamina at the edited maximum.
         TEST_FUNCTIONS.register("ahatchlingstartswithfullstaminaatitseditedmaximum",
                 () -> GenomeHatchGameTests::aHatchlingStartsWithFullStaminaAtItsEditedMaximum);
+        // F1.5 final review F8: the drive in the slot sets the stored pick's sure flag.
+        TEST_FUNCTIONS.register("astoredpickturnssurewhenitsdrivereacheseightypercent",
+                () -> GenomeHatchGameTests::aStoredPickTurnsSureWhenItsDriveReachesEightyPercent);
     }
 
     private GameTestInit() {

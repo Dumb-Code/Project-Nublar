@@ -940,6 +940,23 @@ class EditRulesCheckTest {
         assertSame(random, EditRules.withSureFromDrive(random, drive(100), GATES));
     }
 
+    /**
+     * A sure pick uses an edit slot (D576). A Male stored at 75 % beside two edits has no slot free
+     * at 80 %, so it stays not sure; a clone that opens a third slot makes it sure.
+     */
+    @Test
+    void theStoredPickStaysUnsureWhileNoEditSlotIsFreeForIt() {
+        DinoData full =
+                withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0))
+                        .withGenderChoice(GenderChoice.MALE, false);
+        DriveData threeClones = drive(80).withHatch(base).withHatch(base).withFailedEgg(base);
+
+        assertSame(full, EditRules.withSureFromDrive(full, drive(80), GATES));
+        DinoData sure = EditRules.withSureFromDrive(full, threeClones, GATES);
+        assertTrue(sure.genderSure());
+        assertEquals(3, sure.editCount());
+    }
+
     // Colours.
 
     @Test

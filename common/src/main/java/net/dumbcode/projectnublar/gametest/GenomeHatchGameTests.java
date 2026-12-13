@@ -5,12 +5,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.DebugStick;
@@ -43,6 +47,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code aneggitemcarriesnorolledvalue}
  *   <li>{@code abredyoungrollsitsownvalues}
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
+ *   <li>{@code astoredpickturnssurewhenitsdrivereacheseightypercent}
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
@@ -64,6 +69,12 @@ public final class GenomeHatchGameTests {
      * is at least 1.104 times the species' energy, so a bar at the species' energy is below it.
      */
     private static final double ENERGY_EDIT = 20D;
+
+    /** The Tyrannosaurus DNA on the drive of the sure-flag test before its last sample. */
+    private static final double DNA_BEFORE = 0.75D;
+
+    /** The last sample of the sure-flag test: it takes the drive to 80 %, the sure threshold. */
+    private static final double LAST_SAMPLE = 0.05D;
 
     private GenomeHatchGameTests() {
         throw new AssertionError("No GenomeHatchGameTests instances");
@@ -246,6 +257,42 @@ public final class GenomeHatchGameTests {
                                     "the hatchling's stamina");
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * A Male picked while the drive in the slot holds 75 % Tyrannosaurus DNA is not sure. A sample
+     * that takes the drive to 80 %, the gender sure threshold, makes the stored pick sure, as the
+     * end of a sequencing run does: the drive in the slot changes in place, then the slot change is
+     * marked (F1.5 final review F8). Synthesis puts the sure genome in the tube, and the egg
+     * hatches a Male.
+     */
+    public static void aStoredPickTurnsSureWhenItsDriveReachesEightyPercent(GameTestHelper helper) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        // No sample: no run adds DNA to the drive while the test adds its own.
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY
+                .withSample(SequencingFixtures.dna(rex, DNA_BEFORE))
+                .withId(UUID.randomUUID())
+                .saveTo(drive);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        sequencer.setDinoData(sequencer.getDinoData().withGenderChoice(GenderChoice.MALE, false));
+        helper.assertTrue(!sequencer.getDinoData().genderSure(), "the Male pick is sure at 75 %");
+
+        ItemStack inSlot = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+        DriveData.fromStack(inSlot)
+                .withSample(SequencingFixtures.dna(rex, LAST_SAMPLE))
+                .saveTo(inSlot);
+        sequencer.setChanged();
+
+        DinoData stored = sequencer.getDinoData();
+        helper.assertValueEqual(stored.genderChoice(), GenderChoice.MALE, "the stored pick");
+        helper.assertTrue(stored.genderSure(), "the Male pick is not sure at 80 %");
+        GenomeGameTests.synthesizeAndHatchRex(
+                helper,
+                sequencer,
+                animal -> helper.assertTrue(animal.isMale(), "the hatchling is not a Male"));
     }
 
     /** A rolled value with the given gender and risk behaviour, and no other change. */

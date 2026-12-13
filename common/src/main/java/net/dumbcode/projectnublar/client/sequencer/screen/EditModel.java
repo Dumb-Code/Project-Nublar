@@ -17,11 +17,13 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -230,15 +232,16 @@ final class EditModel {
      * form keeps at most as many donors as the most donor slots ({@link
      * EditGates#donorSlotThresholds()}), the largest shares, and their share goes to the base, so
      * every donor shows in a row and the server's check can pass. Each share is rounded on its own
-     * and the donors are ranked before the 100 % is shared out, the largest first. A genome of the
-     * new form comes back equal.
+     * and the donors are ranked before the 100 % is shared out, the largest first. The gene values
+     * keep only the edits of number genes ({@link #withNumberEdits}). A genome of the new form
+     * comes back equal.
      *
      * @param genome the genome; not changed
      * @param gates the editing values
      * @return a new genome
      */
     static DinoData toNewForm(DinoData genome, EditGates gates) {
-        DinoData candidate = genome.copy();
+        DinoData candidate = withNumberEdits(genome);
         EntityType<?> base = candidate.getBaseDino();
         Map<DinoData.EntityInfo, Double> mix = candidate.getEntityPercentages();
         List<Map.Entry<DinoData.EntityInfo, Integer>> ranked = new ArrayList<>();
@@ -267,6 +270,38 @@ final class EditModel {
         }
         candidate.setBasePercentage(left);
         return candidate;
+    }
+
+    /**
+     * Returns a copy of the genome whose gene values are only edits of number genes: a value of 0
+     * or one that is not a number is no edit (D576), and the server's check refuses a value of any
+     * other gene. The legacy page's gene button wrote 0 for each bar that the player clicked, the
+     * colour and gender bars too. A genome with no gender pick takes the meaning of the old gender
+     * gene as its pick, as the hatch reads it today (decision 10): 2.0 is Male, any other value
+     * Female. The pick is not sure; the server sets the sure flag.
+     */
+    private static DinoData withNumberEdits(DinoData genome) {
+        DinoData copy = genome.copy();
+        boolean oldGender = false;
+        for (Map.Entry<Genes.Gene, Double> value : genome.getAdvancedGenes().entrySet()) {
+            Genes.Gene gene = value.getKey();
+            oldGender |= gene != null && gene.kind() == GeneKind.GENDER;
+            if (!isNumberEdit(value)) {
+                copy.removeGeneValue(gene);
+            }
+        }
+        if (!oldGender || genome.genderChoice() != GenderChoice.RANDOM) {
+            return copy;
+        }
+        GenderChoice pick =
+                genome.gender() == Gender.MALE ? GenderChoice.MALE : GenderChoice.FEMALE;
+        return copy.withGenderChoice(pick, false);
+    }
+
+    private static boolean isNumberEdit(Map.Entry<Genes.Gene, Double> value) {
+        Genes.Gene gene = value.getKey();
+        double edit = value.getValue();
+        return gene != null && gene.kind() == GeneKind.NUMBER && Double.isFinite(edit) && edit != 0;
     }
 
     /**

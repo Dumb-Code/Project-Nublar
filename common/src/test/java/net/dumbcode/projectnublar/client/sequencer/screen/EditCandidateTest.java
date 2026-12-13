@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -245,23 +246,29 @@ class EditCandidateTest {
 
     /**
      * A Sequencer saved by the legacy page holds 0 for each gene bar that the player clicked, the
-     * colour and gender bars too, and the server's check refuses a value of those genes. The page
-     * starts from a clean genome of the base, so the next edit is sent (F2).
+     * colour bar too, beside its real edits and the old gender gene. The page shows the number edit
+     * and the old Male as the gender pick, and both go with the next send (F2).
      */
     @Test
-    void aGenomeOfTheLegacyGeneButtonCanBeEdited() {
+    void aGenomeOfTheLegacyGeneButtonKeepsItsEditsThroughTheNextSend() {
+        Genes.Gene immunity = Genes.byName("immunity");
         DinoData server = baseOnly();
         server.setGeneValue(Genes.byName("color"), 0);
-        server.setGeneValue(Genes.byName("gender"), 0);
-        server.setGeneValue(Genes.byName("immunity"), 5);
+        server.setGeneValue(Genes.byName("speed"), 0);
+        server.setGeneValue(immunity, 5);
+        server.setGeneValue(Genes.byName("gender"), 2.0);
         EditCandidate candidate = following(server);
-        assertEquals(baseOnly(), candidate.model().candidate());
-        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        DinoData shown = candidate.model().candidate();
+        assertEquals(Map.of(immunity, 5.0), shown.getAdvancedGenes());
+        assertEquals(GenderChoice.MALE, shown.genderChoice());
+        DinoData turtle = withShare(shown, EntityTypes.TURTLE, 10);
         candidate.change(this.turtleSlider, turtle);
 
         candidate.release(this.turtleSlider);
 
         assertEquals(List.of(turtle), this.sent);
+        assertEquals(Map.of(immunity, 5.0), this.sent.get(0).getAdvancedGenes());
+        assertEquals(GenderChoice.MALE, this.sent.get(0).genderChoice());
     }
 
     /**

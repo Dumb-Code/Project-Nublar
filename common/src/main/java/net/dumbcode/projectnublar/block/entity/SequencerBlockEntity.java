@@ -619,9 +619,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Sets the sure flag of the Edit data from the drive in the slot (decision 10, {@link
      * EditRules#withSureFromDrive}): a slot change can change the drive's DNA, and the Edit tab,
      * synthesis and the hatch read one flag. A Male stored at 75 % turns sure when a sample takes
-     * the drive to 80 %. The gender choice stays. With no drive in the slot, or a Random pick that
-     * is not sure, nothing changes, so a drive taken out leaves the genome as it was. The caller
-     * marks the change.
+     * the drive to 80 %, if an edit slot is free for it. The gender choice stays. With no drive in
+     * the slot, or a Random pick that is not sure, nothing changes, so a drive taken out leaves the
+     * genome as it was. The caller marks the change.
      *
      * @return true when the Edit data changed
      */

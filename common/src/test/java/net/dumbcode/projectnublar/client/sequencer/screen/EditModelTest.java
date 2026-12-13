@@ -249,6 +249,52 @@ class EditModelTest {
     }
 
     /**
+     * The legacy page's gene button wrote 0 for each bar that the player clicked, the colour and
+     * gender bars too, and the check refuses a value of a gene that is not a number gene. The new
+     * form keeps only the edits of number genes, so the genome can be edited again (F2).
+     */
+    @Test
+    void theNewFormKeepsOnlyTheEditsOfNumberGenes() {
+        DinoData legacy = baseOnly();
+        legacy.setGeneValue(Genes.byName("color"), 0);
+        legacy.setGeneValue(speed, 0);
+        legacy.setGeneValue(immunity, 5);
+        assertEquals(EditVerdict.GENE_NOT_EDITABLE, model(legacy, drive(100)).verdict());
+
+        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+
+        assertEquals(Map.of(immunity, 5.0), candidate.getAdvancedGenes());
+        assertEquals(GenderChoice.RANDOM, candidate.genderChoice());
+        assertEquals(EditVerdict.OK, model(candidate, drive(100)).verdict());
+        assertEquals(3, legacy.getAdvancedGenes().size(), "the server's genome changed");
+    }
+
+    /**
+     * The old gender gene becomes the gender pick of a genome with none, with the meaning that the
+     * hatch reads today (decision 10): 2.0 is Male, any other value Female, a 0 that a click wrote
+     * too. The pick is not sure, and a pick of the genome stays (F2).
+     */
+    @Test
+    void theOldGenderGeneBecomesTheGenderPick() {
+        Genes.Gene gender = Genes.byName("gender");
+        DinoData male = baseOnly();
+        male.setGeneValue(gender, 2.0);
+        DinoData clicked = baseOnly();
+        clicked.setGeneValue(gender, 0);
+        DinoData picked = baseOnly().withGenderChoice(GenderChoice.FEMALE, false);
+        picked.setGeneValue(gender, 2.0);
+
+        DinoData maleForm = EditModel.toNewForm(male, GATES);
+
+        assertEquals(GenderChoice.MALE, maleForm.genderChoice());
+        assertFalse(maleForm.genderSure());
+        assertTrue(maleForm.getAdvancedGenes().isEmpty());
+        assertEquals(GenderChoice.FEMALE, EditModel.toNewForm(clicked, GATES).genderChoice());
+        assertEquals(GenderChoice.FEMALE, EditModel.toNewForm(picked, GATES).genderChoice());
+        assertTrue(EditModel.toNewForm(picked, GATES).getAdvancedGenes().isEmpty());
+    }
+
+    /**
      * Another base dinosaur starts a clean genome: base 100 %, no donor, edit, colour, gender pick
      * or look pick (D840). The same base changes nothing (F3).
      */

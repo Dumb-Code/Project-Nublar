@@ -560,6 +560,17 @@ public class DinoData {
         advancedGenes.put(gene, value);
     }
 
+    /**
+     * Removes the value of a gene, so the genome holds no entry for it. The Edit tab's form
+     * ({@code EditModel.toNewForm}) drops with it the entries of the legacy Edit page that are no
+     * edit: a 0, and a value of the colour or the gender gene.
+     *
+     * @param gene the gene
+     */
+    public void removeGeneValue(Genes.Gene gene) {
+        advancedGenes.remove(gene);
+    }
+
     public void addGeneValue(Genes.Gene gene, double value) {
         if (!advancedGenes.containsKey(gene)) {
             advancedGenes.put(gene, value);
