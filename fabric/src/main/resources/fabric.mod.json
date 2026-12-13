@@ -71,7 +71,13 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditDonorPickClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditRoundTripClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditToHatchClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditPreviewClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditNarrowClientGameTest"
         ]
     },
     "depends": {
