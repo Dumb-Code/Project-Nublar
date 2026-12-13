@@ -13,7 +13,7 @@
     "F1.4": {"all": "Done", "note": "21 of 21 tasks done; verify and final reviews done; agent playtest skipped by the lead (2026-12-07); merged into m1/fossil-to-egg 2026-12-07 (merge bc048672); played in the 0.0.31 jars; marked done by the lead 2026-12-10; playtest feedback and the three known bugs are in F1.4b (D537); working glow, start and finished sounds move to F1.2 (D517); not pushed"},
     "F1.2": {"all": "Done", "note": "Built on m1/f1.2 (docs/superpowers/plans/2026-12-09-f1.2-dna-from-animals.md); handed back with the 0.0.32 jars and played; marked done by the lead 2026-12-12; playtest findings are in F1.4c (D594); merged into m1/fossil-to-egg 2026-12-12 (the lead's go); not pushed"},
     "F1.4b": {"all": "Done", "note": "21 of 21 tasks done and three bugs found during the build fixed (entity type tag folder, machine screen opened before the client has the machine, amber 0 % tube); verify, final reviews with one fix pass and the agent playtest (14 lines, 6 runs, both judges, 43 golden crops) done; handed back 2026-12-11 (docs/superpowers/handoffs/2026-12-11-f1.4b-hand-back.md); merged into m1/fossil-to-egg 2026-12-11 (merge of the base 2b2ee36e, then a fast-forward; lead's go); marked done by the lead 2026-12-11; the Sequencer screen with motion moves to F2.2 (D311); not pushed"},
-    "F1.4c": {"note": "New 2026-12-12 (D594): the 0.0.32 playtest fixes, runs beside F1.5; task plan written 2026-12-12 (docs/superpowers/plans/2026-12-12-f1.4c-playtest-fixes.md, 11 tasks); build started 2026-12-12 (the lead's go, after F1.2 was merged); 11 of 23 tasks done (1 to 11); Tasks 12 to 23 added by the lead's go of 2026-12-12; the lead's second and third 0.0.32 batches are being added to the plan, waiting for the lead's go"},
+    "F1.4c": {"note": "New 2026-12-12 (D594): the 0.0.32 playtest fixes, runs beside F1.5; task plan written 2026-12-12 (docs/superpowers/plans/2026-12-12-f1.4c-playtest-fixes.md, 11 tasks); build started 2026-12-12 (the lead's go, after F1.2 was merged); 12 of 23 tasks done (1 to 12); Tasks 12 to 23 added by the lead's go of 2026-12-12; the lead's second and third 0.0.32 batches are being added to the plan, waiting for the lead's go"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
@@ -39,7 +39,7 @@
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F1.2", "label": "T", "path": "docs/superpowers/plans/2026-12-09-f1.2-dna-from-animals.md", "default": "To do",
      "ranges": [{"from": 1, "to": 15, "status": "Done"}]},
-    {"package": "F1.4c", "label": "T", "path": "docs/superpowers/plans/2026-12-12-f1.4c-playtest-fixes.md", "default": "To do", "ranges": [{"from": 1, "to": 11, "status": "Done"}, {"from": 12, "to": 12, "status": "In progress"}]},
+    {"package": "F1.4c", "label": "T", "path": "docs/superpowers/plans/2026-12-12-f1.4c-playtest-fixes.md", "default": "To do", "ranges": [{"from": 1, "to": 12, "status": "Done"}, {"from": 13, "to": 13, "status": "In progress"}]},
     {"package": "F1.4b", "label": "T", "path": "docs/superpowers/plans/2026-12-10-f1.4b-playtest-fixes.md", "default": "To do",
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
