@@ -52,10 +52,13 @@ public final class StatusDisplay {
 
     /** The size of one panel pixel at full size, in blocks: vanilla's name tag scale. */
     private static final float BLOCKS_PER_PIXEL = 0.025F;
-    // F1.4c G5: starting values for the distance fade and close-up scale.
+    /** The fraction of the display range at which the panel starts to fade (G5). */
     private static final double FADE_START_FRACTION = 0.75;
+    /** The distance from the camera, in blocks, at which the panel reaches full size (G5). */
     private static final double FULL_SIZE_DISTANCE_BLOCKS = 6.0;
+    /** The exponent applied to the fraction of the full-size distance to scale the panel (G5). */
     private static final double SIZE_EXPONENT = 1.5;
+    /** The distance from the camera, in blocks, below which the panel stops shrinking (G5). */
     private static final double MIN_SIZE_DISTANCE_BLOCKS = 1.5;
     /** How far above the machine's top the panel's bottom edge floats, in blocks. */
     private static final double LIFT_BLOCKS = 0.5;
@@ -78,6 +81,8 @@ public final class StatusDisplay {
     private static final int BAR_WIDTH_PIXELS = 40;
     /** The depth between two layers of the panel, in panel pixels: vanilla's text effect step. */
     private static final float LAYER_STEP = 0.01F;
+    /** Text must follow the order 0 frame because glyphs write depth even while fading. */
+    private static final int TEXT_ORDER = 1;
     /** The percent of a full run. */
     private static final int FULL_PERCENT = 100;
     /** The game time of a panel that has not taken the machine's fields yet. */
@@ -335,8 +340,8 @@ public final class StatusDisplay {
 
     private void submitLine(PoseStack poseStack, SubmitNodeCollector collector,
             FormattedCharSequence line, int y, int colour) {
-        collector.submitText(poseStack, TEXT_X, y, line, false, Font.DisplayMode.NORMAL,
-                LightCoordsUtil.FULL_BRIGHT, colour, 0, 0);
+        collector.order(TEXT_ORDER).submitText(poseStack, TEXT_X, y, line, false,
+                Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, colour, 0, 0);
     }
 
     private void drawFrame(PoseStack.Pose pose, VertexConsumer consumer) {
