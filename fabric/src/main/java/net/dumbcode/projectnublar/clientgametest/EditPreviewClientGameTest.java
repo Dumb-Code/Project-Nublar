@@ -21,7 +21,18 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.lwjgl.glfw.GLFW;
 
-/** F1.5 P10. Adult preview fit through a turn and the exact DNA censor boundary. */
+/**
+ * F1.5 P10. Adult preview fit through a turn and the exact DNA censor boundary.
+ *
+ * <p>{@code f15_p10_brachiosaurus_angle_1} shows the whole adult Brachiosaurus beside the player.
+ * {@code f15_p10_brachiosaurus_angle_2} shows both still in frame after a 60-degree turn.
+ *
+ * <p>{@code f15_p10_tyrannosaurus_angle_1} shows the whole adult Tyrannosaurus beside the player.
+ * {@code f15_p10_tyrannosaurus_angle_2} shows both still in frame after a 60-degree turn.
+ *
+ * <p>{@code f15_p10_censored_29} shows a black Brachiosaurus silhouette under the static, with the
+ * 29% DNA label.
+ */
 public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static final int TURN_DEGREES = 60;
     private static final int CENSORED_TINT = 0xFF000000;
@@ -74,8 +85,9 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 test.context.computeOnClient(
                         client -> checkFit(Playtest.frame(client), type, bounds));
         test.capture("f15_p10_" + name + "_angle_1");
-        var area = test.box("Area");
-        int x = area.left() + area.width() / 3;
+        var area = test.context.computeOnClient(client -> preview(Playtest.frame(client)).bounds());
+        require(area != null, "The preview has no picture bounds");
+        int x = area.left() + area.width() / 2;
         int y = area.top() + area.height() / 2;
         var input = test.context.getInput();
         test.fixture.pointAtGui(x, y);

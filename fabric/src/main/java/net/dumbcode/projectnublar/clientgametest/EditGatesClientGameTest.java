@@ -41,7 +41,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import org.lwjgl.glfw.GLFW;
 
-/** F1.5 P1. A donor share moves at 60% DNA while the Advanced grid stays locked. */
+/**
+ * F1.5 P1. A donor share moves at 60% DNA while the Advanced grid stays locked.
+ *
+ * <p>{@code f15_p1_basic} shows Brachiosaurus and Turtle at 50% each, with the next donor row
+ * marked "Locked" and "75% DNA".
+ *
+ * <p>{@code f15_p1_advanced} shows every gene bar dim and the preview unobstructed.
+ */
 public final class EditGatesClientGameTest implements FabricClientGameTest {
     private static final double BASE_DNA = 0.60;
     private static final int MAX_DONOR_SHARE = 50;
@@ -84,7 +91,14 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkLocked(Playtest test) {
-        test.gene(GeneInit.IMMUNITY.get());
+        ScreenRectangle cell = test.geneCell(GeneInit.IMMUNITY.get());
+        int x = cell.left() + cell.width() / 2;
+        int y = cell.top() + cell.height() / 2;
+        test.context.runOnClient(client ->
+                require(
+                        Playtest.frame(client, x, y).hasText("Immunity · needs 70% DNA"),
+                        "The pointer must be on the locked Immunity cell before clicking"));
+        test.click(x, y);
         test.check(frame -> {
             require(
                     frame.count("gene_bar") == GRID_CELLS
@@ -105,12 +119,15 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
 
     /** Shared Sequencer rig and live widget input for these playtests. */
     static final class Playtest {
-        static final WindowSize WIDE = new WindowSize(1080, 660, 3);
+        static final WindowSize WIDE = new WindowSize(1080, 720, 3);
         private static final int PRIMARY = GLFW.GLFW_MOUSE_BUTTON_LEFT;
         private static final int AWAY = 2;
         private static final int PICKER_ROW_PITCH = 13;
         private static final int GENE_COLUMNS = 4;
         private static final int GENES_PER_GROUP = 16;
+        private static final int GENE_COLUMN_PITCH = 21;
+        private static final int GENE_ROW_PITCH = 6;
+        private static final int DONOR_NAME_OFFSET = 4;
 
         final ClientGameTestContext context;
         final TestSingleplayerContext world;
@@ -256,12 +273,16 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
         }
 
         void gene(Genes.Gene gene) {
+            click(geneCell(gene));
+        }
+
+        ScreenRectangle geneCell(Genes.Gene gene) {
             List<Genes.Gene> group =
                     GeneInit.getList().stream()
                             .filter(entry -> entry.group() == gene.group())
                             .toList();
             require(group.contains(gene), "Missing gene in the grid: " + gene);
-            gridCell(gene.group().ordinal() * GENES_PER_GROUP + group.indexOf(gene));
+            return gridCell(gene.group().ordinal() * GENES_PER_GROUP + group.indexOf(gene));
         }
 
         void look(LookChoice choice) {
@@ -270,18 +291,24 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
                             GeneInit.getList().stream()
                                     .filter(gene -> gene.group() == GeneGroup.LOOK)
                                     .count();
-            gridCell(GeneGroup.LOOK.ordinal() * GENES_PER_GROUP + genesInLook + choice.ordinal());
+            click(
+                    gridCell(
+                            GeneGroup.LOOK.ordinal() * GENES_PER_GROUP
+                                    + genesInLook
+                                    + choice.ordinal()));
         }
 
-        private void gridCell(int index) {
+        private ScreenRectangle gridCell(int index) {
             ScreenRectangle grid = box("GeneGrid");
-            click(
-                    grid.left() + 12 + index % GENE_COLUMNS * 21,
-                    grid.top() + 15 + index / GENE_COLUMNS * 6);
+            return new ScreenRectangle(
+                    grid.left() + 2 + index % GENE_COLUMNS * GENE_COLUMN_PITCH,
+                    grid.top() + 12 + index / GENE_COLUMNS * GENE_ROW_PITCH,
+                    GENE_COLUMN_PITCH - 1,
+                    GENE_ROW_PITCH);
         }
 
         void addDonor(int row) {
-            click(
+            ScreenRectangle box =
                     this.context.computeOnClient(client -> {
                         List<AbstractWidget> rows =
                                 widgets(client, AbstractWidget.class).stream()
@@ -291,7 +318,8 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
                                                         .equals("DonorRowWidget"))
                                         .toList();
                         return rows.get(row).getRectangle();
-                    }));
+                    });
+            click(box.left() + box.width() / 2, box.top() + DONOR_NAME_OFFSET);
         }
 
         void pointAtPickerRow(int index) {
@@ -372,7 +400,11 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
         }
 
         static Frame frame(Minecraft client) {
-            return new Frame(client, GuiProbe.screen(client, screen(client), AWAY, AWAY));
+            return frame(client, AWAY, AWAY);
+        }
+
+        static Frame frame(Minecraft client, int mouseX, int mouseY) {
+            return new Frame(client, GuiProbe.screen(client, screen(client), mouseX, mouseY));
         }
 
         record Frame(Minecraft client, GuiRenderState state) {

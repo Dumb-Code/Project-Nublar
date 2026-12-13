@@ -30,7 +30,15 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
-/** F1.5 P6. Three checked genome edits reach a dinosaur hatched from an incubated egg. */
+/**
+ * F1.5 P6. Three checked genome edits reach a dinosaur hatched from an incubated egg.
+ *
+ * <p>{@code f15_p6_tinted_preview} shows a Brachiosaurus with the applied Base tint in the Edit
+ * preview.
+ *
+ * <p>{@code f15_p6_hatched} shows the hatched Brachiosaurus in the world with its male crest and
+ * the same Base tint.
+ */
 public final class EditToHatchClientGameTest implements FabricClientGameTest {
     static final VariantLayer BASE_LAYER = VariantLayer.ownSet("base");
     private static final int CLONES = 3;

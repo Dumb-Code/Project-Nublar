@@ -16,13 +16,23 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.world.entity.EntityTypes;
 import org.lwjgl.glfw.GLFW;
 
-/** F1.5 P3. Picking Wolf updates every Basic view projection before mouse release. */
+/**
+ * F1.5 P3. Picking Wolf updates the Basic view before mouse release.
+ *
+ * <p>{@code f15_p3_picker} shows the amber glow around the donor picker, with Wolf available and
+ * Turtle dimmed and marked "In mix".
+ *
+ * <p>{@code f15_p3_wolf_added} shows Wolf at 10%, the 80/10/10 DNA mix, the updated effects and
+ * risk, and the "Wolf added as a donor" message.
+ */
 public final class EditDonorPickClientGameTest implements FabricClientGameTest {
     private static final int TURTLE_SHARE = 10;
     private static final int WOLF_SHARE = 10;
+    private static final float SPRITE_U_TOLERANCE = 1.0e-5F;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -43,7 +53,7 @@ public final class EditDonorPickClientGameTest implements FabricClientGameTest {
                 test.openEdit();
                 test.check(frame -> {
                     require(
-                            frame.count("mix_part") == 6 && !frame.hasText("Tamability"),
+                            mixPartStarts(frame).size() == 2 && !frame.hasText("Tamability"),
                             "Wolf effects or mix part already present before its pick");
                     checkRisk(frame, "1%");
                 });
@@ -64,13 +74,15 @@ public final class EditDonorPickClientGameTest implements FabricClientGameTest {
 
     private static void pickWolf(Playtest test) {
         var input = test.context.getInput();
+        var before = test.serverGenome();
         test.pointAtPickerRow(1);
         input.holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         try {
             // Extract the first frame from the live candidate with the mouse still held.
             test.check(EditDonorPickClientGameTest::checkPickedFrame);
+            test.fixture.sync();
             require(
-                    test.serverGenome().donorSharePercent() == TURTLE_SHARE,
+                    before.equals(test.serverGenome()),
                     "A held pick reached the server before release");
         } finally {
             input.releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
@@ -122,18 +134,28 @@ public final class EditDonorPickClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkMix(Playtest.Frame frame) {
-        List<BlitRenderState> slices =
-                GuiProbe.blits(
-                        frame.client(), frame.state(), Constants.modLoc("sequencer/edit/mix_part"));
-        require(slices.size() == 9, "Expected three colour slices for each of three mix parts");
-        List<Integer> starts =
-                slices.stream().map(BlitRenderState::x0).distinct().sorted().toList();
+        List<Integer> starts = mixPartStarts(frame);
         require(starts.size() == 3, "Expected three separate parts in the mix bar");
         int first = starts.getFirst();
         require(
                 Math.abs(starts.get(1) - first - 70) <= 1
                         && Math.abs(starts.get(2) - first - 78) <= 1,
                 "Mix parts did not move to 80/10/10 before mouse release: " + starts);
+    }
+
+    private static List<Integer> mixPartStarts(Playtest.Frame frame) {
+        var id = Constants.modLoc("sequencer/edit/mix_part");
+        var atlas = frame.client().getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        float leftU = atlas.getSprite(id).getU0();
+        // Each part's three scissored colours share the same nine-slice left cap.
+        return GuiProbe.blits(frame.client(), frame.state(), id).stream()
+                .filter(blit ->
+                        blit.x1() - blit.x0() == 1
+                                && Math.abs(blit.u0() - leftU) <= SPRITE_U_TOLERANCE)
+                .map(BlitRenderState::x0)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private static void checkRisk(Playtest.Frame frame, String expected) {

@@ -13,7 +13,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureManager;
 
-/** F1.5 P7. Reopening Edit and changing the wheel's brightness keep the texture count stable. */
+/**
+ * F1.5 P7. Reopening Edit and changing the wheel's brightness keep the texture count stable.
+ *
+ * <p>This test records texture counts and takes no screenshots.
+ */
 public final class ColourWheelTextureClientGameTest implements FabricClientGameTest {
     private static final int REOPENS = 10;
     private static final double BRIGHTNESS_TOLERANCE = 0.02;

@@ -21,7 +21,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.world.entity.EntityTypes;
 
-/** F1.5 P5. Reopening the real menu restores the edited genome and its widget values. */
+/**
+ * F1.5 P5. Reopening the real menu restores the edited genome and its widget values.
+ *
+ * <p>{@code f15_p5_before} shows the edited Basic view with Brachiosaurus and Turtle at 50% each, a
+ * two-part DNA mix bar and the tinted preview.
+ *
+ * <p>{@code f15_p5_reopened} shows the same shares, mix and tint after opening a new screen.
+ */
 public final class EditRoundTripClientGameTest implements FabricClientGameTest {
     private static final DinoData.EntityInfo TURTLE =
             new DinoData.EntityInfo(EntityTypes.TURTLE, null);
@@ -64,7 +71,12 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
         var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
         var drive = Playtest.sample(EditToHatchClientGameTest.colourDrive(), rex, 1.0);
-        drive = Playtest.sample(drive, brachiosaurus, 1.0).withHatch(brachiosaurus);
+        // Three clones earn the third slot for Immunity, gender and colour.
+        drive =
+                Playtest.sample(drive, brachiosaurus, 1.0)
+                        .withHatch(brachiosaurus)
+                        .withHatch(brachiosaurus)
+                        .withHatch(brachiosaurus);
         for (var source : GeneTable.current().donors(GeneInit.IMMUNITY.get())) {
             drive = Playtest.sample(drive, source, 1.0);
         }

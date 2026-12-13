@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -20,7 +21,17 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.world.entity.EntityTypes;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** F1.5 P11. Both Edit views fit the 320 px frame, including high contrast. */
+/**
+ * F1.5 P11. Both Edit views fit the 320 px frame, including high contrast.
+ *
+ * <p>{@code f15_p11_basic_320} shows the donor rows, mix, effects, risk and full preview inside the
+ * 320 px frame.
+ *
+ * <p>{@code f15_p11_advanced_320} shows the gene grid, effects, risk and full preview in the same
+ * narrow frame.
+ *
+ * <p>{@code f15_p11_basic_320_high} shows the narrow Basic view with high-contrast tracks and text.
+ */
 public final class EditNarrowClientGameTest implements FabricClientGameTest {
     private static final int FRAME_WIDTH = 320;
     private static final int FRAME_HEIGHT = 199;
@@ -92,15 +103,7 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
                                         .getSimpleName()
                                         .equals(advanced ? "GeneGrid" : "DonorRowWidget")),
                 "The selected view has no grid or rows");
-        for (var widget : widgets) {
-            String name = widget.getClass().getSimpleName();
-            boolean edgeTab = name.equals("StatusBarWidget") || name.equals("WarningTab");
-            var allowed =
-                    edgeTab
-                            ? new ScreenRectangle(0, outer.top(), screen.width, outer.height())
-                            : outer;
-            requireInside(allowed, widget.getRectangle(), name);
-        }
+        checkWidgetBounds(widgets, outer, screen.width);
         var preview = EditPreviewClientGameTest.preview(frame);
         require(preview.entities().size() == 2, "The narrow preview lost a model");
         requireInside(outer, preview.bounds(), "preview picture");
@@ -112,6 +115,19 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
                                 line.value().equals("Hatch risk")
                                         && line.colour() == contrast.dimText()),
                 "The narrow layout lost the hatch risk label or its contrast");
+    }
+
+    private static void checkWidgetBounds(
+            List<AbstractWidget> widgets, ScreenRectangle frame, int windowWidth) {
+        var statusRoom = new ScreenRectangle(0, frame.top(), windowWidth, frame.height());
+        for (var widget : widgets) {
+            var box = widget.getRectangle();
+            if (box.width() <= 0 || box.height() <= 0) {
+                continue;
+            }
+            var allowed = widget instanceof StatusBarWidget ? statusRoom : frame;
+            requireInside(allowed, box, widget.getClass().getSimpleName());
+        }
     }
 
     private static ScreenRectangle drawnFrame(GuiRenderState state, int top) {

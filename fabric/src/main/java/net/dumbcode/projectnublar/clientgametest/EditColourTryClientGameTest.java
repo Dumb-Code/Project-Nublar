@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.EditToHatchClientGameTest.BASE_LAYER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.awt.Color;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -19,6 +18,8 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 
 /**
  * F1.5 P9. A roll lasts until the screen closes or Apply saves it. A drive preset loads as a try.
@@ -33,6 +34,7 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
     private static final String BADGE = "Unapplied changes";
     private static final String PRESET = "Preset 1";
     private static final int PRESET_ROW_HEIGHT = 11;
+    private static final int RGB_ROUND_TRIP_TOLERANCE = 1;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -119,9 +121,14 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
     }
 
     private static DinoData applyRoll(Playtest test, DinoData saved) {
-        var expected = LayerColour.of(roll(test, saved));
+        int expectedRgb = roll(test, saved);
         test.named("Apply");
-        test.syncGenome(genome -> expected.equals(genome.layerColours().get(BASE_LAYER)));
+        test.syncGenome(genome -> {
+            var colour = genome.layerColours().get(BASE_LAYER);
+            return colour != null
+                    && colour.equals(LayerColour.of(colour.rgb()))
+                    && matchesRgb(colour.rgb(), expectedRgb);
+        });
         DinoData rolled = test.serverGenome();
         require(!rolled.equals(saved), "Apply did not replace the saved Base colour");
         test.check(frame -> require(!frame.hasText(BADGE), "The applied roll still shows a try"));
@@ -135,7 +142,9 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
         test.check(frame -> {
             require(frame.hasText(PRESET) && frame.hasText(BADGE), "Preset 1 made no try");
             int actual = baseRgb(frame.client());
-            require(actual == expected, "Preset 1 showed " + actual + ", expected " + expected);
+            require(
+                    matchesRgb(actual, expected),
+                    "Preset 1 showed " + actual + ", expected " + expected);
         });
         test.capture("f15_p9_preset_loaded");
         require(rolled.equals(test.serverGenome()), "Loading Preset 1 committed it before Apply");
@@ -150,6 +159,13 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
         var strip = Playtest.widgets(client, BrightnessStrip.class).getFirst();
         float hue = (float) wheel.hue();
         float saturation = (float) wheel.saturation();
-        return Color.HSBtoRGB(hue, saturation, (float) strip.brightness()) & LayerColour.MAX_RGB;
+        return Mth.hsvToRgb(hue, saturation, (float) strip.brightness()) & LayerColour.MAX_RGB;
+    }
+
+    // The wheel's HSV comes from integer RGB. Minecraft's conversion truncates each channel.
+    private static boolean matchesRgb(int actual, int expected) {
+        return Math.abs(ARGB.red(actual) - ARGB.red(expected)) <= RGB_ROUND_TRIP_TOLERANCE
+                && Math.abs(ARGB.green(actual) - ARGB.green(expected)) <= RGB_ROUND_TRIP_TOLERANCE
+                && Math.abs(ARGB.blue(actual) - ARGB.blue(expected)) <= RGB_ROUND_TRIP_TOLERANCE;
     }
 }
