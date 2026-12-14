@@ -641,7 +641,9 @@ public final class SequencingGameTests {
 
     /** Runs synthesis with a drive and no sequencing sample without raising an input fault. */
     public static void synthesisWithADriveNeedsNoSample(GameTestHelper helper) {
-        var sequencer = placeWithSsd(helper, MASTER);
+        ItemStack ssd = new ItemStack(ItemInit.SSD.get());
+        DriveData.EMPTY.withSample(dna(EntityInit.TYRANNOSAURUS_REX.get(), 1)).saveTo(ssd);
+        var sequencer = placePowered(helper, MASTER, ssd);
         int count = SequencerMachine.RIG_INGREDIENT_COUNT;
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, count));
