@@ -829,7 +829,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // F1.5 final review F8: the sure flag from the drive, registered by GameTestInit.
             speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"),
             machineTest("afargeneratorrestartsatrippedline", 40),
-            machineTest("replacingaconduitkeepsanoverloadedlinetripped", 40));
+            machineTest("replacingaconduitkeepsanoverloadedlinetripped", 40),
+            // The default base of an untouched Sequencer, registered by GeneTestInit.
+            machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
+            machineTest("beginrefusesagenomewithnodinosaurbase", 100),
+            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

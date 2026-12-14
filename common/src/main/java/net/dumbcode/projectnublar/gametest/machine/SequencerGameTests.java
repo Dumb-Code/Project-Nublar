@@ -926,9 +926,12 @@ public final class SequencerGameTests {
 
     /**
      * Fills the synthesis inputs: a water bucket, {@link #MATTER_STACK} bone meal, sugar and oak
-     * leaves, and one empty test tube.
+     * leaves, and one empty test tube, and gives the Edit data the rig's dinosaur base ({@link
+     * SequencerMachine#rigEditData}): Begin refuses Edit data with no dinosaur base when the drive
+     * gives none.
      */
     private static void fillSynthInputs(SequencerBlockEntity sequencer) {
+        SequencerMachine.rigEditData(sequencer);
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         sequencer.setItem(
                 SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, MATTER_STACK));

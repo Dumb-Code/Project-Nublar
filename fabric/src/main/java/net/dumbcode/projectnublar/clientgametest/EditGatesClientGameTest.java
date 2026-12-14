@@ -127,7 +127,6 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
         private static final int GENES_PER_GROUP = 16;
         private static final int GENE_COLUMN_PITCH = 21;
         private static final int GENE_ROW_PITCH = 6;
-        private static final int DONOR_NAME_OFFSET = 4;
 
         final ClientGameTestContext context;
         final TestSingleplayerContext world;
@@ -319,7 +318,9 @@ public final class EditGatesClientGameTest implements FabricClientGameTest {
                                         .toList();
                         return rows.get(row).getRectangle();
                     });
-            click(box.left() + box.width() / 2, box.top() + DONOR_NAME_OFFSET);
+            // The row's middle, as a player clicks it: on the base row it is the slider, which
+            // leaves the click to the row while it cannot move (lead's bug, 2026-12-13).
+            click(box);
         }
 
         void pointAtPickerRow(int index) {

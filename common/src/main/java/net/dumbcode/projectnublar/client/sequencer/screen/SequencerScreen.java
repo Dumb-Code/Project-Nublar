@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
+import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
@@ -37,6 +38,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -100,6 +102,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     private final List<SequencerPage> pages;
     private final EditPage editPage;
+    private final CoveredWidgets covered = new CoveredWidgets();
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
 
@@ -190,6 +193,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     protected void init() {
         super.init();
         this.pageWidgets.clear();
+        this.covered.uncover();
         this.narrow = SequencerFrameLayout.isNarrow(this.width);
         this.frameX = frameLeft();
         this.dimNameColour = MotionSettings.contrast().dimText();
@@ -274,7 +278,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             this.popup.close(this.frameSeconds);
         } else {
             hideDisplaySlots();
-            this.pageWidgets.forEach(widget -> widget.active = false);
+            this.covered.cover(this.pageWidgets);
         }
     }
 
@@ -597,9 +601,15 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** Switches every machine slot and the player inventory off and closes the pop-up. */
+    /**
+     * Switches every machine slot and the player inventory off and closes the pop-up. When a slot
+     * was open, the page widgets that its pop-up switched off take their own flags back, as when
+     * its display slot closes it ({@link #toggleSlotExclusive}): the shown page takes input again
+     * (lead, 2026-12-13) and a hidden page's widget stays off.
+     */
     private void closePopup() {
         SequencerMenu menu = this.menu;
+        this.covered.uncover();
         menu.inventorySlots.forEach(slot -> menu.setActive(slot, false));
         menu.setActive(menu.storageSlot, false);
         menu.setActive(menu.dnaInputSlot, false);
@@ -873,7 +883,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             menu.setActive(other, false);
         }
         menu.inventorySlots.forEach(slot -> menu.setActive(slot, toggled.isActive()));
-        this.pageWidgets.forEach(widget -> widget.active = !toggled.isActive());
+        if (toggled.isActive()) {
+            this.covered.cover(this.pageWidgets);
+        } else {
+            this.covered.uncover();
+        }
     }
 
     /** Updates every page once per client tick. */
@@ -925,6 +939,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     public void sendUpdate(DinoData data) {
         Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
+    }
+
+    /** Sends a base pick, or Begin with one, to this Sequencer ({@link BasePickPayload}). */
+    void sendBasePick(@Nullable EntityType<?> picked, boolean begin) {
+        var pick = new BasePickPayload(this.menu.pos(), Optional.ofNullable(picked), begin);
+        Services.NETWORK.sendToServer(pick);
     }
 
     /** Hands the server's colour try to the Edit page of the open Sequencer screen (Task 20). */

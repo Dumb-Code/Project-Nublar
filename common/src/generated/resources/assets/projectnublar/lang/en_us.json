@@ -269,6 +269,7 @@
   "gui.projectnublar.sequencer.edit.gender.random": "Random",
   "gui.projectnublar.sequencer.edit.locked": "Locked",
   "gui.projectnublar.sequencer.edit.mix": "DNA mix",
+  "gui.projectnublar.sequencer.edit.no_dinosaur": "Sequence a dinosaur",
   "gui.projectnublar.sequencer.edit.opens_at": "%s%% DNA",
   "gui.projectnublar.sequencer.edit.pick_base": "Pick a base",
   "gui.projectnublar.sequencer.edit.pick_one": "Pick one →",

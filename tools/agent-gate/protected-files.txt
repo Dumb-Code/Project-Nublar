@@ -120,6 +120,7 @@ common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachine
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnofluid.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoitems.json
+common/src/generated/resources/data/projectnublar/test_instance/abasepicktakestheselectiononlywhilethegenomehasnone.json
 common/src/generated/resources/data/projectnublar/test_instance/abranchdoesnotcostthenearconsumer.json
 common/src/generated/resources/data/projectnublar/test_instance/abredyoungrollsitsownvalues.json
 common/src/generated/resources/data/projectnublar/test_instance/abrokengeneratordropsitsfuel.json
@@ -403,6 +404,8 @@ common/src/generated/resources/data/projectnublar/test_instance/awaterbucketfill
 common/src/generated/resources/data/projectnublar/test_instance/aworkingsequencersyncsitspowerflipimmediately.json
 common/src/generated/resources/data/projectnublar/test_instance/azerogeneratorbufferstoresandoffersnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/azeroweightbyproductneedsnoroom.json
+common/src/generated/resources/data/projectnublar/test_instance/begingivesanuntouchedsequenceritsfirstdinosaur.json
+common/src/generated/resources/data/projectnublar/test_instance/beginrefusesagenomewithnodinosaurbase.json
 common/src/generated/resources/data/projectnublar/test_instance/beginwithaninputmissingrestartssynthesis.json
 common/src/generated/resources/data/projectnublar/test_instance/breakinganypartdropseveryslotonceandtheparts.json
 common/src/generated/resources/data/projectnublar/test_instance/breakinganypartdropsslotsonceandparts.json

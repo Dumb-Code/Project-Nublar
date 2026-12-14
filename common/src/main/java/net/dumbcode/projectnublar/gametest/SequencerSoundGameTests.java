@@ -342,7 +342,13 @@ public final class SequencerSoundGameTests {
         loadedFrom(helper, sequencer, saved(helper, sequencer));
     }
 
+    /**
+     * Fills the synthesis inputs with the dev chip and presses Begin. The Edit data gets the rig's
+     * dinosaur base first ({@link SequencerMachine#rigEditData}): the drive holds 40 %, below the
+     * clone threshold, so Begin would refuse Edit data with no dinosaur base.
+     */
     private static void startSynthesis(SequencerBlockEntity sequencer) {
+        SequencerMachine.rigEditData(sequencer);
         sequencer.setItem(
                 SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));

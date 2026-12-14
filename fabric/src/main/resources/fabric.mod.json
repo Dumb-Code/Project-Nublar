@@ -103,7 +103,8 @@
             "net.dumbcode.projectnublar.clientgametest.EggPrinterChipClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.IncubatorShiftClickClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerShiftClickClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.ConduitTiersClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.ConduitTiersClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EditBasePickClientGameTest"
         ]
     },
     "depends": {

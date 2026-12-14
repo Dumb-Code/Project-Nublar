@@ -604,5 +604,6 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "refused.colour_layer_unknown",
                 "A color is on a layer that this animal does not have");
         add(colour + "refused.preset_empty", "A preset needs at least one colored layer");
+        add("gui." + Constants.MODID + ".sequencer.edit.no_dinosaur", "Sequence a dinosaur");
     }
 }

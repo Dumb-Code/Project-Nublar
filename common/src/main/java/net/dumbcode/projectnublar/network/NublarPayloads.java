@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
@@ -71,7 +72,9 @@ public final class NublarPayloads {
             new Entry<>(SwitchMachineTabPayload.TYPE, SwitchMachineTabPayload.STREAM_CODEC,
                     SwitchMachineTabPayload::handle),
             new Entry<>(SaveColourPresetPacket.TYPE, SaveColourPresetPacket.STREAM_CODEC,
-                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)));
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
+            new Entry<>(BasePickPayload.TYPE, BasePickPayload.STREAM_CODEC,
+                    BasePickPayload::handle));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
