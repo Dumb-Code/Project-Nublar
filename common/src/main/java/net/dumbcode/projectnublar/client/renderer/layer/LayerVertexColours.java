@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer.layer;
 
 import java.util.Arrays;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -74,6 +75,23 @@ public final class LayerVertexColours {
      */
     public @Nullable Integer packColour(int index) {
         return this.packColours[index];
+    }
+
+    /**
+     * Returns the vertex colour of a base pass that has no recolour: the red, green and blue of the
+     * base layer's colour, and the alpha of GeckoLib's colour, which is opaque, or faint for an
+     * invisible animal that the player still sees. The layer colour's own alpha is its opacity,
+     * which no pass draws yet ({@code DinoColourLayer} draws each tint opaque), and a layer with no
+     * colour has the alpha 0. The world shows no alpha of an opaque pass, but a screen draws its
+     * animal into a picture whose alpha it blends over the screen, so a base pass with the alpha 0
+     * left the animal see-through wherever no colour layer covered it (lead, 2026-12-13).
+     *
+     * @param layerColour the base layer's colour ({@code Dinosaur.layerColor})
+     * @param geckoLibColour GeckoLib's colour of the animal ({@code GeoEntityRenderer})
+     * @return the ARGB colour
+     */
+    public static int baseColour(int layerColour, int geckoLibColour) {
+        return ARGB.color(ARGB.alpha(geckoLibColour), layerColour);
     }
 
     /** Returns the number of indices: the layers plus 1. */

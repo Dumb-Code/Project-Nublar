@@ -10,19 +10,23 @@ import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtes
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * F1.5 P10. Adult preview fit through a turn and the exact DNA censor boundary.
+ * F1.5 P10. Adult preview fit through a turn, the exact DNA censor boundary, and the whole animal
+ * with every layer in the preview and on the Sequence tab's card.
  *
  * <p>{@code f15_p10_brachiosaurus_angle_1} shows the whole adult Brachiosaurus beside the player.
  * {@code f15_p10_brachiosaurus_angle_2} shows both still in frame after a 60-degree turn.
@@ -32,9 +36,18 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>{@code f15_p10_censored_29} shows a black Brachiosaurus silhouette under the static, with the
  * 29% DNA label.
+ *
+ * <p>{@code f15_p10_layers_brachiosaurus}, {@code f15_p10_layers_triceratops} and {@code
+ * f15_p10_layers_dilophosaurus} show each animal side-on in the preview, whole: its skin and every
+ * pattern, with no hole through which the box shows (lead, 2026-12-13). {@code
+ * f15_p10_card_brachiosaurus}, {@code f15_p10_card_triceratops} and {@code
+ * f15_p10_card_dilophosaurus} show the same animals whole on the Sequence tab's card. The code
+ * check of both reads the game's own draw of the animal into the picture: each pass draws opaque
+ * vertices ({@link DinosaurPasses}).
  */
 public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static final int TURN_DEGREES = 60;
+    private static final int SIDE_ON_DEGREES = 90;
     private static final int CENSORED_TINT = 0xFF000000;
     private static final float SCALE_TOLERANCE = 0.01F;
     private static final int WIDE_ROOM_WIDTH = 236;
@@ -60,9 +73,20 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 checkTurns(test, brachiosaurus, "brachiosaurus");
                 test.load(drive, Playtest.genome(tyrannosaurus));
                 checkTurns(test, tyrannosaurus, "tyrannosaurus");
+                var triceratops = EntityInit.TRICERATOPS.get();
+                var dilophosaurus = EntityInit.DILOPHOSAURUS.get();
+                checkPreviewLayers(test, brachiosaurus);
+                checkPreviewLayers(test, triceratops);
+                checkPreviewLayers(test, dilophosaurus);
                 checkCensor(test, brachiosaurus, 0.30, false);
                 checkCensor(test, brachiosaurus, 0.29, true);
                 test.capture("f15_p10_censored_29");
+                test.named("Sequence");
+                test.context.waitFor(client -> Playtest.frame(client).hasSprite("card_panel"));
+                // The card shows the Brachiosaurus of the last drive: each card below is new.
+                checkCardLayers(test, triceratops);
+                checkCardLayers(test, dilophosaurus);
+                checkCardLayers(test, brachiosaurus);
             }
         }
     }
@@ -85,6 +109,18 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 test.context.computeOnClient(
                         client -> checkFit(Playtest.frame(client), type, bounds));
         test.capture("f15_p10_" + name + "_angle_1");
+        drag(test, TURN_DEGREES);
+        test.check(frame -> {
+            double turned = checkFit(frame, type, bounds);
+            require(
+                    Math.abs(Math.IEEEremainder(turned - angle - TURN_DEGREES, 360)) < 1,
+                    "The preview did not change by 60 degrees");
+        });
+        test.capture("f15_p10_" + name + "_angle_2");
+    }
+
+    /** Drags the preview's animal from the middle of its picture, a degree per GUI pixel. */
+    private static void drag(Playtest test, int pixels) {
         var area = test.context.computeOnClient(client -> preview(Playtest.frame(client)).bounds());
         require(area != null, "The preview has no picture bounds");
         int x = area.left() + area.width() / 2;
@@ -94,16 +130,63 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         test.context.waitTick();
         input.holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         test.context.waitTick();
-        test.fixture.pointAtGui(x + TURN_DEGREES, y);
+        test.fixture.pointAtGui(x + pixels, y);
         test.context.waitTick();
         input.releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+    }
+
+    /**
+     * Shows a species alone on the drive and turns it side-on, then checks the game's own next draw
+     * of it into the preview's picture: its skin and every colour layer with opaque vertices.
+     */
+    private static void checkPreviewLayers(Playtest test, EntityType<? extends Dinosaur> type) {
+        String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+        test.load(Playtest.sample(Playtest.driveWith(), type, 1.0), Playtest.genome(type));
+        test.context.waitFor(client -> shownType(Playtest.frame(client)) == type);
+        double degrees =
+                test.context.computeOnClient(client -> degrees(preview(Playtest.frame(client))));
+        drag(test, (int) Math.round(Math.IEEEremainder(SIDE_ON_DEGREES - degrees, 360)));
         test.check(frame -> {
-            double turned = checkFit(frame, type, bounds);
+            var group = preview(frame);
+            double off = Math.IEEEremainder(degrees(group) - SIDE_ON_DEGREES, 360);
             require(
-                    Math.abs(Math.IEEEremainder(turned - angle - TURN_DEGREES, 360)) < 1,
-                    "The preview did not change by 60 degrees");
+                    group.entities().size() == 2 && Math.abs(off) < 1,
+                    "The preview of " + name + " does not show it side-on beside the player");
         });
-        test.capture("f15_p10_" + name + "_angle_2");
+        DinosaurPasses passes =
+                test.context.computeOnClient(client -> DinosaurPasses.arm(client, type));
+        test.context.waitFor(client -> passes.hasDrawn());
+        String where = "The preview of " + name;
+        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
+        test.capture("f15_p10_layers_" + name);
+    }
+
+    /**
+     * Shows a species alone on the drive while the Sequence tab shows, then checks the game's own
+     * draw of the card's new picture: one animal of the species alone in the card, its skin and
+     * every colour layer with opaque vertices.
+     */
+    private static void checkCardLayers(Playtest test, EntityType<? extends Dinosaur> type) {
+        String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+        DinosaurPasses passes =
+                test.context.computeOnClient(client -> DinosaurPasses.arm(client, type));
+        test.load(Playtest.sample(Playtest.driveWith(), type, 1.0), Playtest.genome(type));
+        test.context.waitFor(client -> passes.hasDrawn());
+        test.check(frame -> {
+            require(
+                    frame.hasSprite("card_panel")
+                            && Playtest.widgets(frame.client(), ShareSlider.class).isEmpty(),
+                    "The Sequence tab does not show for the card of " + name);
+            List<GuiEntityGroupRenderState> groups = groups(frame);
+            require(
+                    groups.size() == 1
+                            && groups.getFirst().entities().size() == 1
+                            && shownType(frame) == type,
+                    "The card does not draw one " + name + " alone: " + groups.size() + " groups");
+        });
+        String where = "The card of " + name;
+        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
+        test.capture("f15_p10_card_" + name);
     }
 
     private static double checkFit(
@@ -130,7 +213,12 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                         && animal.y() - scale * bounds.height() >= group.y0()
                         && animal.y() < group.y1(),
                 "The adult turning bounds overflow the preview picture");
-        var turn = animal.rotation();
+        return degrees(group);
+    }
+
+    /** Returns the animal's turn in degrees: its rotation is rotationZ(PI), then rotateY. */
+    private static double degrees(GuiEntityGroupRenderState group) {
+        var turn = group.entities().getFirst().rotation();
         return Math.toDegrees(2 * Math.atan2(-turn.x(), turn.z()));
     }
 
@@ -149,6 +237,21 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     static GuiEntityGroupRenderState preview(Playtest.Frame frame) {
+        List<GuiEntityGroupRenderState> groups = groups(frame);
+        require(!groups.isEmpty(), "Missing the preview's entity group");
+        return groups.getLast();
+    }
+
+    /** Returns the type of the animal that the frame's last entity group draws first, or null. */
+    private static @Nullable EntityType<?> shownType(Playtest.Frame frame) {
+        List<GuiEntityGroupRenderState> groups = groups(frame);
+        if (groups.isEmpty() || groups.getLast().entities().isEmpty()) {
+            return null;
+        }
+        return groups.getLast().entities().getFirst().renderState().entityType;
+    }
+
+    private static List<GuiEntityGroupRenderState> groups(Playtest.Frame frame) {
         List<GuiEntityGroupRenderState> groups = new ArrayList<>();
         frame.client()
                 .gameRenderer
@@ -159,8 +262,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                         groups.add(group);
                     }
                 });
-        require(!groups.isEmpty(), "Missing the preview's entity group");
-        return groups.getLast();
+        return groups;
     }
 
     static Integer tint(Playtest.Frame frame) {

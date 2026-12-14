@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
@@ -15,6 +16,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -23,11 +25,14 @@ import org.jetbrains.annotations.Nullable;
  * base or donor row draws the swatch, the name, the dim "Base" mark of the base and the share; its
  * {@link net.dumbcode.projectnublar.gui.widget.ShareSlider} is a widget of its own. The add row is
  * the cut-corner "+ Add donor" button in amber, which reads "Pick one →" in cyan while its picker
- * is open. The locked row shows the lock, "Locked" and the DNA percent that opens it.
+ * is open. The locked row shows the lock, "Locked" and the DNA percent that opens it; the row in
+ * the place of the base while the drive has no dinosaur DNA shows the lock and "Sequence a
+ * dinosaur".
  *
  * <p>A click or Enter on a base, donor or add row opens the animal picker for it; the locked row
- * takes no input. {@link DonorRows} gives the row its line when the page's model changes; a name
- * that does not fit ends in "…" and gives its whole text on hover (D353). Client thread only.
+ * and the no-base row take no input. {@link DonorRows} gives the row its line when the page's model
+ * changes; a name that does not fit ends in "…" and gives its whole text on hover (D353). Client
+ * thread only.
  */
 final class DonorRowWidget extends AbstractButton {
     private static final Identifier ROW_ADD = Constants.modLoc("sequencer/edit/row_add");
@@ -48,6 +53,11 @@ final class DonorRowWidget extends AbstractButton {
     private static final int BUTTON_WIDTH = 88;
     private static final int BUTTON_HEIGHT = 16;
     private static final int LOCKED_HEIGHT = 24;
+
+    /** The lines of the no-base row's text beside the lock, and the step from one to the next. */
+    private static final int WRAPPED_LINES = 2;
+
+    private static final int LINE_STEP = 11;
     private static final int SWATCH_X = 12;
     private static final int NAME_X = 21;
     private static final int RIGHT_EDGE = 98;
@@ -73,6 +83,7 @@ final class DonorRowWidget extends AbstractButton {
     private int rowY;
     private int dimText = ContrastLevel.STANDARD.dimText();
     private Component shownLabel = Component.empty();
+    private List<FormattedCharSequence> wrappedLabel = List.of();
     private Component shownDetail = Component.empty();
     private Component shownBaseMark = this.baseMark;
     private Component shownPickOne = this.pickOne;
@@ -136,7 +147,7 @@ final class DonorRowWidget extends AbstractButton {
             case DonorRows.BaseLine _ -> box(ROW_WIDTH, ROW_HEIGHT, 2);
             case DonorRows.DonorLine _ -> box(ROW_WIDTH, ROW_HEIGHT, 2);
             case DonorRows.AddLine _ -> box(BUTTON_WIDTH, BUTTON_HEIGHT, 2);
-            case DonorRows.NoBaseLine _ -> box(BUTTON_WIDTH, BUTTON_HEIGHT, 2);
+            case DonorRows.NoBaseLine _ -> box(BUTTON_WIDTH, LOCKED_HEIGHT, GAP);
             case DonorRows.LockedLine _ -> box(BUTTON_WIDTH, LOCKED_HEIGHT, GAP);
         }
         Component label = shown.label();
@@ -149,6 +160,12 @@ final class DonorRowWidget extends AbstractButton {
         setMessage(whole);
         Font placed = this.font;
         if (placed == null) {
+            return;
+        }
+        if (shown instanceof DonorRows.NoBaseLine) {
+            // Wider than one line: two lines beside the lock, in the locked row's plate.
+            this.wrappedLabel = placed.split(label, labelRoom(placed, shown));
+            this.cutText = this.wrappedLabel.size() > WRAPPED_LINES ? label : null;
             return;
         }
         this.shownLabel = fitted(placed, label, labelRoom(placed, shown));
@@ -201,7 +218,10 @@ final class DonorRowWidget extends AbstractButton {
         return this.cutText;
     }
 
-    /** Opens the animal picker for the row. The locked row and a closed add row take no input. */
+    /**
+     * Opens the animal picker for the row. The locked row, the no-base row and a closed add row
+     * take no input.
+     */
     @Override
     public void onPress(InputWithModifiers input) {
         DonorRows.Line shown = this.line;
@@ -209,7 +229,7 @@ final class DonorRowWidget extends AbstractButton {
                 switch (shown) {
                     case null -> null;
                     case DonorRows.BaseLine base -> new AnimalPicker.ForBase(base.row().animal());
-                    case DonorRows.NoBaseLine _ -> new AnimalPicker.ForBase(null);
+                    case DonorRows.NoBaseLine _ -> null;
                     case DonorRows.DonorLine donor -> new AnimalPicker.ForSwap(donor.donor());
                     case DonorRows.AddLine add ->
                             add.canAdd() ? new AnimalPicker.ForNewDonor() : null;
@@ -234,7 +254,7 @@ final class DonorRowWidget extends AbstractButton {
             case DonorRows.BaseLine base -> extractAnimal(graphics, placed, base.row(), true);
             case DonorRows.DonorLine donor -> extractAnimal(graphics, placed, donor.row(), false);
             case DonorRows.AddLine _ -> extractButton(graphics, placed);
-            case DonorRows.NoBaseLine _ -> extractButton(graphics, placed);
+            case DonorRows.NoBaseLine _ -> extractNoBase(graphics, placed);
             case DonorRows.LockedLine locked -> extractLocked(graphics, placed, locked);
         }
     }
@@ -275,10 +295,7 @@ final class DonorRowWidget extends AbstractButton {
      */
     private void extractButton(GuiGraphicsExtractor graphics, Font font) {
         boolean closed = this.line instanceof DonorRows.AddLine add && !add.canAdd();
-        boolean open =
-                this.line instanceof DonorRows.AddLine
-                        ? this.picking instanceof AnimalPicker.ForNewDonor
-                        : this.picking instanceof AnimalPicker.ForBase;
+        boolean open = this.picking instanceof AnimalPicker.ForNewDonor;
         int state =
                 closed
                         ? this.dimText
@@ -290,7 +307,7 @@ final class DonorRowWidget extends AbstractButton {
             blit(graphics, ROW_ADD, ADD_LIGHT);
         }
         int middle = this.left + BUTTON_MIDDLE;
-        if (open && this.line instanceof DonorRows.AddLine) {
+        if (open) {
             int x = middle - this.pickOneWidth / 2;
             graphics.text(font, this.shownPickOne, x, this.rowY + 2, state, true);
             return;
@@ -305,6 +322,28 @@ final class DonorRowWidget extends AbstractButton {
                 ICON_SIZE,
                 state);
         graphics.text(font, this.shownLabel, x + ICON_ROOM, this.rowY + 2, state, true);
+    }
+
+    /**
+     * Draws the no-base row as the locked row: its faint plate, then the lock and "Sequence a
+     * dinosaur" in two lines at 70 %, so the colour is not the only cue (D354).
+     */
+    private void extractNoBase(GuiGraphicsExtractor graphics, Font font) {
+        blit(graphics, ROW_LOCKED, TEXT_COLOUR);
+        int dim = ARGB.multiplyAlpha(this.dimText, LOCKED_ALPHA);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.ICON_LOCK,
+                this.left + SWATCH_X + 2,
+                this.rowY,
+                ICON_SIZE,
+                ICON_SIZE,
+                dim);
+        int lines = Math.min(WRAPPED_LINES, this.wrappedLabel.size());
+        for (int i = 0; i < lines; i++) {
+            int y = this.rowY - 1 + i * LINE_STEP;
+            graphics.text(font, this.wrappedLabel.get(i), this.left + NAME_X + 1, y, dim, true);
+        }
     }
 
     /** Draws the locked row: its faint plate, then the lock and the texts at 70 %. */

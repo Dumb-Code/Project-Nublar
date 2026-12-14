@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -23,8 +26,10 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +39,7 @@ import org.junit.jupiter.api.Test;
  * The candidate genome of the Edit page through one edit (F1.5 Task 15, fix round 1): a control
  * changes it and the model at once, the release of that control sends it, and the server's next
  * genome, or the same genome synced again after a refusal, takes its place. A unit test has no
- * dinosaur of the mod, so the horse stands in as the base species.
+ * dinosaur of the mod, so the horse and the donkey stand in as the dinosaurs.
  */
 class EditCandidateTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
@@ -57,7 +62,15 @@ class EditCandidateTest {
     private final Object wolfSlider = new Object();
     private final List<DinoData> sent = new ArrayList<>();
     private final List<EditVerdict> refusals = new ArrayList<>();
+
+    /** The bases that the candidate claimed in the base pick packet. */
+    private final List<EntityType<?>> claims = new ArrayList<>();
+
     private DriveData drive = drive(100);
+
+    /** The dinosaur that the Sequence tab selects, or null for none. */
+    private @Nullable EntityType<?> selected;
+
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
     @BeforeAll
@@ -333,13 +346,13 @@ class EditCandidateTest {
     void theSlotReasonShowsAgainWhenThePageShows() {
         this.drive = drive(80);
         EditCandidate over = following(twoEdits().withGenderChoice(GenderChoice.MALE, false));
-        over.pageShown();
+        over.pageShown(GATES);
         assertEquals(
                 List.of(EditVerdict.TOO_MANY_EDITS, EditVerdict.TOO_MANY_EDITS), this.refusals);
 
         this.refusals.clear();
         EditCandidate inSlots = following(twoEdits());
-        inSlots.pageShown();
+        inSlots.pageShown(GATES);
         assertTrue(this.refusals.isEmpty(), "a genome in its slots gave the slot reason");
     }
 
@@ -397,17 +410,238 @@ class EditCandidateTest {
         assertEquals(server, candidate.model().candidate());
     }
 
+    // The lead's bug of 2026-12-13: a Sequencer that no edit has touched.
+
+    /**
+     * The lead's state: two dinosaurs sequenced to 100 % by the Sequence run ({@code
+     * DriveData#withSample}), no sample in the slot, and the genome of a Sequencer that no edit
+     * touched as its sync gives it to the client: base Pig at 0 % DNA, with the donor row locked at
+     * 50 %. The page starts from the first dinosaur by id at 100 % with "+ Add donor", and sends
+     * nothing while it is hidden.
+     */
+    @Test
+    void anUntouchedSequencerStartsFromTheFirstDinosaurOnTheDrive() {
+        this.drive = leadsDrive();
+        DinoData synced = synced(new DinoData());
+        assertSame(EntityTypes.PIG, synced.getBaseDino(), "the lead's state has a Pig base");
+
+        EditCandidate candidate = following(synced);
+
+        EditModel model = candidate.model();
+        assertEquals(EditModel.cleanGenome(EntityTypes.DONKEY), model.candidate());
+        assertTrue(model.slidersMove(), "the base at 100 % DNA moves no slider");
+        List<DonorRows.Line> lines = DonorRows.linesOf(model, 0, GATES);
+        assertEquals(2, lines.size(), "a locked row shows at 100 %: " + lines);
+        DonorRows.BaseLine base = assertInstanceOf(DonorRows.BaseLine.class, lines.get(0));
+        assertSame(EntityTypes.DONKEY, base.row().animal());
+        assertTrue(assertInstanceOf(DonorRows.AddLine.class, lines.get(1)).canAdd());
+        assertTrue(this.sent.isEmpty(), "the start was sent");
+    }
+
+    /** From the lead's state a donor pick sends the first dinosaur with the donor at 10 %. */
+    @Test
+    void fromTheLeadsStateADonorPickReachesTheServer() {
+        this.drive = leadsDrive().withSample(dna(EntityTypes.TURTLE, 1.0));
+        EditCandidate candidate = following(synced(new DinoData()));
+
+        DinoData picked = pick(candidate, new AnimalPicker.ForNewDonor(), EntityTypes.TURTLE);
+
+        DinoData expected =
+                withShare(EditModel.cleanGenome(EntityTypes.DONKEY), EntityTypes.TURTLE, 10);
+        assertEquals(expected, picked);
+        assertEquals(List.of(expected), this.sent);
+    }
+
+    /**
+     * From the lead's state a pick of the other dinosaur on the base row sends a clean genome of it
+     * (D840): the donor of the first base does not carry over.
+     */
+    @Test
+    void fromTheLeadsStateABasePickSendsACleanGenomeOfTheOtherDinosaur() {
+        this.drive = leadsDrive().withSample(dna(EntityTypes.TURTLE, 1.0));
+        EditCandidate candidate = following(synced(new DinoData()));
+        assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
+        DinoData withTurtle = pick(candidate, new AnimalPicker.ForNewDonor(), EntityTypes.TURTLE);
+        candidate.follow(withTurtle.copy(), GATES);
+
+        DinoData horse =
+                pick(candidate, new AnimalPicker.ForBase(EntityTypes.DONKEY), EntityTypes.HORSE);
+
+        assertEquals(EditModel.cleanGenome(EntityTypes.HORSE), horse);
+        assertEquals(List.of(withTurtle, horse), this.sent);
+    }
+
+    /**
+     * A dinosaur at 30 % beside pig DNA: the dinosaur is the base, too short of DNA to move a
+     * slider, with the first donor row locked at 50 %; the pig is never the base.
+     */
+    @Test
+    void aDinosaurAtThirtyPercentBesidePigDnaIsTheBase() {
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.HORSE, 0.3))
+                        .withSample(dna(EntityTypes.PIG, 1.0));
+
+        EditCandidate candidate = following(synced(new DinoData()));
+
+        EditModel model = candidate.model();
+        assertSame(EntityTypes.HORSE, model.candidate().getBaseDino());
+        assertFalse(model.slidersMove());
+        List<DonorRows.Line> lines = DonorRows.linesOf(model, 0, GATES);
+        assertFalse(assertInstanceOf(DonorRows.BaseLine.class, lines.get(0)).moves());
+        assertEquals(
+                50, assertInstanceOf(DonorRows.LockedLine.class, lines.get(1)).opensAtPercent());
+    }
+
+    /** A drive with no dinosaur DNA gives no base and the row that says to sequence one. */
+    @Test
+    void aDriveWithNoDinosaurDnaShowsNoBaseAndNeverThePig() {
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.PIG, 1.0))
+                        .withSample(dna(EntityTypes.TURTLE, 1.0));
+
+        EditCandidate candidate = following(synced(new DinoData()));
+
+        EditModel model = candidate.model();
+        assertNull(model.candidate().getBaseDino());
+        assertTrue(model.mixRows().isEmpty(), "a row shows with no base: " + model.mixRows());
+        assertInstanceOf(DonorRows.NoBaseLine.class, DonorRows.linesOf(model, 1, GATES).getFirst());
+    }
+
+    /**
+     * The lead's flow: the Edit page started while the Sequence tab selected its first row, then
+     * the player selected the other dinosaur and opened the Edit tab. The page starts again from
+     * the selected dinosaur and claims it in the base pick packet, never as an edit, so the server
+     * stores it only while its genome has no dinosaur base; nothing goes while the page is hidden.
+     */
+    @Test
+    void theSequenceTabsDinosaurIsTheBaseAndGoesToTheServerWhenThePageShows() {
+        this.drive = leadsDrive();
+        this.selected = EntityTypes.DONKEY;
+        EditCandidate candidate = following(synced(new DinoData()));
+        assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
+        assertTrue(this.claims.isEmpty(), "a hidden page claimed its start");
+
+        this.selected = EntityTypes.HORSE;
+        candidate.pageShown(GATES);
+
+        assertEquals(EditModel.cleanGenome(EntityTypes.HORSE), candidate.model().candidate());
+        assertEquals(List.of(EntityTypes.HORSE), this.claims);
+        assertTrue(this.sent.isEmpty(), "the claim went as an edit: " + this.sent);
+    }
+
+    /**
+     * A selected dinosaur below the clone threshold leaves the base to the rule by id: the Donkey
+     * at 100 % is claimed, not the selected Horse at 40 %.
+     */
+    @Test
+    void aSelectedDinosaurBelowTheThresholdLeavesTheBaseToTheFirstById() {
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.HORSE, 0.4));
+        this.selected = EntityTypes.HORSE;
+        EditCandidate candidate = following(synced(new DinoData()));
+
+        candidate.pageShown(GATES);
+
+        assertEquals(List.of(EntityTypes.DONKEY), this.claims);
+    }
+
+    /** A start below the clone threshold shows, but never goes: the server refuses it as a base. */
+    @Test
+    void aBaseStartBelowTheThresholdIsNeverSent() {
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.HORSE, 0.3))
+                        .withSample(dna(EntityTypes.PIG, 1.0));
+        EditCandidate candidate = following(synced(new DinoData()));
+
+        candidate.pageShown(GATES);
+
+        assertSame(EntityTypes.HORSE, candidate.model().candidate().getBaseDino());
+        assertTrue(this.claims.isEmpty(), "a base below the threshold was claimed: " + this.claims);
+    }
+
+    /**
+     * The server refused the claim and synced its genome again: the page shows the start again but
+     * does not claim it again, so no loop of sends starts.
+     */
+    @Test
+    void aRefusedBaseStartIsNotSentAgain() {
+        this.drive = leadsDrive();
+        DinoData untouched = synced(new DinoData());
+        EditCandidate candidate = following(untouched);
+        candidate.pageShown(GATES);
+        assertEquals(1, this.claims.size());
+
+        candidate.follow(untouched.copy(), GATES);
+        candidate.pageShown(GATES);
+
+        assertEquals(EditModel.cleanGenome(EntityTypes.DONKEY), candidate.model().candidate());
+        assertEquals(1, this.claims.size(), "the refused claim went again: " + this.claims);
+    }
+
+    /**
+     * A refused claim goes again after the drive was taken out and put back: the drive change opens
+     * the claim, while the same drive synced again keeps it closed.
+     */
+    @Test
+    void aRefusedClaimGoesAgainAfterTheDriveCameBack() {
+        this.drive = leadsDrive();
+        DinoData untouched = synced(new DinoData());
+        EditCandidate candidate = following(untouched);
+        candidate.pageShown(GATES);
+        candidate.follow(untouched.copy(), GATES);
+        candidate.rebuild(GATES);
+        assertEquals(1, this.claims.size(), "the same drive claimed again: " + this.claims);
+
+        this.drive = DriveData.EMPTY;
+        candidate.rebuild(GATES);
+        this.drive = leadsDrive();
+        candidate.rebuild(GATES);
+
+        assertEquals(List.of(EntityTypes.DONKEY, EntityTypes.DONKEY), this.claims);
+    }
+
+    /**
+     * A page that another tab hid again claims no start when the first dinosaur reaches the drive;
+     * it claims the start when it shows.
+     */
+    @Test
+    void aHiddenPageSendsItsStartOnlyWhenItShows() {
+        this.drive = DriveData.EMPTY.withSample(dna(EntityTypes.PIG, 1.0));
+        EditCandidate candidate = following(synced(new DinoData()));
+        candidate.pageShown(GATES);
+        candidate.pageHidden();
+
+        this.drive = leadsDrive();
+        candidate.rebuild(GATES);
+        assertTrue(this.claims.isEmpty(), "a hidden page claimed its start: " + this.claims);
+
+        candidate.pageShown(GATES);
+        assertEquals(List.of(EntityTypes.DONKEY), this.claims);
+    }
+
     // Fixtures.
 
     /** A candidate that follows {@code server}, with models of the test's drive. */
     private EditCandidate following(DinoData server) {
         EditCandidate candidate =
-                new EditCandidate(this::model, this.sent::add, this.refusals::add);
+                new EditCandidate(
+                        this::model,
+                        this.sent::add,
+                        this.refusals::add,
+                        () -> AnimalPicker.firstBase(pool(), this.selected),
+                        this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
     }
 
+    /** The models of the test's drive, where the horse and the donkey stand in for dinosaurs. */
     private EditModel model(DinoData candidate) {
+        EntityType<?> species = candidate.getBaseDino();
         return EditModel.of(
                 candidate,
                 new EditModel.Sources(
@@ -415,8 +649,52 @@ class EditCandidateTest {
                         GeneTable.current(),
                         GATES,
                         RiskCoefficients.DEFAULTS,
-                        DINOSAUR,
+                        isDinosaur(species) ? DINOSAUR : BaseSpecies.NOT_A_DINOSAUR,
                         type -> DIM));
+    }
+
+    private static boolean isDinosaur(@Nullable EntityType<?> type) {
+        return type == EntityTypes.HORSE || type == EntityTypes.DONKEY;
+    }
+
+    /** The picker's pool of the test's drive. */
+    private AnimalPicker.Pool pool() {
+        return new AnimalPicker.Pool(
+                this.drive, GeneTable.current(), EditCandidateTest::isDinosaur, GATES, type -> DIM);
+    }
+
+    /**
+     * Picks an animal in the picker of a row, as the page does: the pick changes the candidate, and
+     * the let-go of the mouse releases it. Returns the picked candidate.
+     */
+    private DinoData pick(EditCandidate candidate, AnimalPicker.Target target, EntityType<?> type) {
+        DinoData current = candidate.model().candidate();
+        for (AnimalPicker.Choice choice : AnimalPicker.choices(target, current, pool())) {
+            if (choice.animal().type() == type) {
+                Object picker = new Object();
+                DinoData next = AnimalPicker.pick(target, current, choice, GATES);
+                candidate.change(picker, next);
+                candidate.release(picker);
+                return next;
+            }
+        }
+        throw new AssertionError("the picker lists no " + type);
+    }
+
+    /**
+     * A genome as the client gets it from the Sequencer's sync ({@code DinoData.CODEC}, which
+     * {@code SequencerBlockEntity#writeSync} and {@code #readSync} use).
+     */
+    private static DinoData synced(DinoData genome) {
+        var tag = DinoData.CODEC.encodeStart(NbtOps.INSTANCE, genome).getOrThrow();
+        return DinoData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+    }
+
+    /** The lead's drive: two dinosaurs at 100 %, as two Sequence runs of full samples leave it. */
+    private static DriveData leadsDrive() {
+        return DriveData.EMPTY
+                .withSample(dna(EntityTypes.HORSE, 1.0))
+                .withSample(dna(EntityTypes.DONKEY, 1.0));
     }
 
     private static DinoData withShare(DinoData candidate, EntityType<?> donor, int share) {

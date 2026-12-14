@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -16,7 +17,9 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
@@ -36,6 +39,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -436,11 +440,25 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Begin: switches synthesis on when it is off and {@link #canSynth} holds, and off when it is
      * on. When {@code canSynth} does not hold, it switches synthesis off and sets the synthesis
      * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
-     * way keeps its progress, as every framework task does.
+     * way keeps its progress, as every framework task does. Edit data with no dinosaur base takes
+     * the drive's default base first, and Begin refuses it when the drive gives none at the clone
+     * threshold ({@link #takeDinosaurBase}): synthesis stays off and prints nothing. This is Begin
+     * with no pick, as a menu button press and the GameTests send it.
      */
     public void toggleSynth() {
+        toggleSynth(null);
+    }
+
+    /**
+     * Begin with the dinosaur that the Synthesis tab sends from the Sequence tab's selection
+     * ({@code BasePickPayload}): as {@link #toggleSynth()}, where Edit data with no dinosaur base
+     * takes the picked dinosaur when the drive holds it at the clone threshold.
+     *
+     * @param picked the picked dinosaur, or null for none
+     */
+    public void toggleSynth(@Nullable EntityType<?> picked) {
         boolean canStart = canSynth();
-        boolean on = canStart && !this.synthesizing;
+        boolean on = canStart && !this.synthesizing && takeDinosaurBase(picked);
         if (on != this.synthesizing) {
             this.synthesizing = on;
             markSyncDirty();
@@ -450,6 +468,42 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             synthesis.restartRun();
         }
         setChanged();
+    }
+
+    /**
+     * Returns true when the Edit data has a dinosaur base for synthesis. Edit data with none, such
+     * as that of a Sequencer that no edit has touched (its save gives it the Pig, P131), takes the
+     * drive's default base first ({@link DefaultBase#of}): the server checks and stores a clean
+     * genome of it as it does an edit ({@link #applyEdit}), so the printed tube has the base that
+     * the Edit tab shows: the picked dinosaur when the drive holds it at the clone threshold, else
+     * the drive's first dinosaur by id at the threshold. Edit data with a dinosaur base stays, so
+     * a late pick never replaces a genome that a player's edit stored ({@code BasePickPayload}).
+     * With no drive, no dinosaur DNA, or no dinosaur at the threshold ({@link
+     * DefaultBase#missing}), the Edit data stays and this returns false. A clean genome has no
+     * look, variant or colour pick, the only picks that read the species record, so the facts come
+     * from the ids and tags alone ({@code BaseSpecies.of} with no projection): this package names
+     * no class of the data package (no package cycle).
+     *
+     * @param picked the dinosaur that the client picks, or null for none
+     * @return true when the Edit data has a dinosaur base now
+     */
+    public boolean takeDinosaurBase(@Nullable EntityType<?> picked) {
+        if (DefaultBase.isDinosaur(this.dinoData.getBaseDino())) {
+            return true;
+        }
+        DriveData drive = driveInSlot();
+        EditGates gates = NublarConfig.editing().gates();
+        if (drive == null
+                || DefaultBase.missing(drive, DefaultBase::isDinosaur, gates)
+                        != DefaultBase.Missing.NONE) {
+            return false;
+        }
+        EntityType<?> base = DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
+        if (base == null) {
+            return false;
+        }
+        BaseSpecies facts = BaseSpecies.of(base, (SpeciesProjection) null);
+        return applyEdit(DefaultBase.cleanGenome(base), facts) == EditVerdict.OK;
     }
 
     /**
@@ -538,10 +592,18 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Ends one synthesis run: the levels pay its cost, a new test tube with the Edit data goes to
      * the output slot (in place of what is there, the rule before the framework), the empty tube
      * input loses one tube and synthesis switches off. Does nothing when the rules no longer
-     * hold.
+     * hold. Edit data that has no dinosaur base at the end, and that the drive in the slot cannot
+     * give one ({@link #takeDinosaurBase}), switches synthesis off with nothing printed or paid.
      */
     void finishSynthesis() {
         if (!this.synthesizing || !hasSynthesisInputs()) {
+            return;
+        }
+        if (!takeDinosaurBase(null)) {
+            // Edit data with no dinosaur base, such as a run saved before Begin checked it, and
+            // the drive gives none now: nothing is printed and nothing is paid.
+            this.synthesizing = false;
+            markSyncDirty();
             return;
         }
         this.waterLevel -= SYNTH_WATER_COST;

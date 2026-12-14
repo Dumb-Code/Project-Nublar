@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -161,6 +162,19 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                         .thenComparing(
                                 choice -> EntityType.getKey(choice.animal().type()).toString()));
         return List.copyOf(choices);
+    }
+
+    /**
+     * Returns the dinosaur that a genome with no dinosaur base starts from ({@link DefaultBase#of},
+     * the server's rule): the one that the Sequence tab selects when it has DNA at the clone
+     * threshold, else the drive's first dinosaur by id that has, else its first dinosaur by id;
+     * null when the drive has no dinosaur DNA.
+     *
+     * @param pool the drive and the rules that pick the animals
+     * @param selected the species that the Sequence tab selects, or null
+     */
+    static @Nullable EntityType<?> firstBase(Pool pool, @Nullable EntityType<?> selected) {
+        return DefaultBase.of(pool.drive(), pool.isDinosaur(), pool.gates(), selected);
     }
 
     /** The sequenced dinosaurs, one row per species with the DNA of all its variants. */

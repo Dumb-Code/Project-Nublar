@@ -279,12 +279,15 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * The base pass colour: the animal's layer 0 colour, as on 1.20.1. When the base pass draws recoloured (F1.5
-     * Task 8c), {@link #addRenderData} replaces it with the packed recolour.
+     * The base pass colour: the animal's layer 0 colour, as on 1.20.1, with GeckoLib's alpha
+     * ({@link LayerVertexColours#baseColour}): a screen shows the alpha of the base pass. When the
+     * base pass draws recoloured (F1.5 Task 8c), {@link #addRenderData} replaces it with the packed
+     * recolour.
      */
     @Override
     public int getRenderColor(Dinosaur animatable, Void relatedObject, float partialTick) {
-        return animatable.layerColor(0, null);
+        int geckoLibColour = super.getRenderColor(animatable, relatedObject, partialTick);
+        return LayerVertexColours.baseColour(animatable.layerColor(0, null), geckoLibColour);
     }
 
     /**

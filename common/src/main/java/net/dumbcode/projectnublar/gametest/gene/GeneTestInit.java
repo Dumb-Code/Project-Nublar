@@ -83,6 +83,17 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "aphenotypepickreachesthesavedhatchling",
                 () -> EditCheckGameTests::aPhenotypePickReachesTheSavedHatchling);
+        // The default base of an untouched Sequencer (the lead's bug of 2026-12-13).
+        TEST_FUNCTIONS.register(
+                "begingivesanuntouchedsequenceritsfirstdinosaur",
+                () -> EditCheckGameTests::beginGivesAnUntouchedSequencerItsFirstDinosaur);
+        // Begin refuses Edit data with no dinosaur base; the base pick (review of 0d89ed8c).
+        TEST_FUNCTIONS.register(
+                "beginrefusesagenomewithnodinosaurbase",
+                () -> EditCheckGameTests::beginRefusesAGenomeWithNoDinosaurBase);
+        TEST_FUNCTIONS.register(
+                "abasepicktakestheselectiononlywhilethegenomehasnone",
+                () -> EditCheckGameTests::aBasePickTakesTheSelectionOnlyWhileTheGenomeHasNone);
     }
 
     private GeneTestInit() {
