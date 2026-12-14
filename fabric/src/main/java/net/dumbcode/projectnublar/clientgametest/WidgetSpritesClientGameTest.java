@@ -1157,10 +1157,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> requireSequenceTab(client, after + ", back"));
     }
 
-    /** Returns a name for each visible and active widget of the screen. */
+    /** Returns a name for each visible and active control of the screen. */
     private static Set<String> activeWidgets(SequencerScreen screen) {
         Set<String> found = new HashSet<>();
         for (var child : screen.children()) {
+            // The status bar takes no clicks. Its initially empty narration changes on draw,
+            // so its message cannot identify a page control across the pop-up's resize.
+            if (child instanceof StatusBarWidget) {
+                continue;
+            }
             if (child instanceof AbstractWidget widget && widget.isActive()) {
                 found.add(describe(widget));
             }
@@ -1170,6 +1175,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** Requires that each widget of {@code before} shows and is active again. */
     private static void requireActive(SequencerScreen screen, Set<String> before, String when) {
+        requireFramePartsInWindow(screen, when);
         Set<String> off = new HashSet<>(before);
         off.removeAll(activeWidgets(screen));
         require(off.isEmpty(), when + ": these widgets are off or gone: " + off);
