@@ -10,9 +10,11 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.mixin.client.gametest.input.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -316,11 +318,25 @@ final class PlayerInput {
         pointAtSlot(menuSlot);
         this.context.getInput().holdShift();
         try {
-            this.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            // Fabric's pressMouse always sends modifiers = 0. Vanilla checks the mouse event
+            // for Shift, so send both edges through the same mouse handler with Shift set.
+            this.context.runOnClient(client -> {
+                var mouse = (MouseHandlerAccessor) client.mouseHandler;
+                var button = new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_MOD_SHIFT);
+                long window = client.getWindow().handle();
+                mouse.invokeOnButton(window, button, GLFW.GLFW_PRESS);
+                mouse.invokeOnButton(window, button, GLFW.GLFW_RELEASE);
+            });
         } finally {
             this.context.getInput().releaseShift();
         }
         sync();
+        this.context.runOnClient(client -> {
+            ItemStack carried = client.player.containerMenu.getCarried();
+            require(
+                    carried.isEmpty(),
+                    "Shift-click on slot " + menuSlot + " left " + carried + " on the cursor");
+        });
     }
 
     /** Returns the middle of a slot of the open container screen in GUI pixels. Client thread. */
