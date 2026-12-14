@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -84,27 +85,25 @@ public final class IncubatorShiftClickClientGameTest implements FabricClientGame
             context.waitForScreen(IncubatorScreen.class);
             input.parkMouse();
 
-            input.shiftClickSlot(input.inventorySlot(LEAVES_SLOT));
-            requirePlantMatter(input, LEAVES);
-            require(
-                    input.stack(LEAVES_SLOT).isEmpty(),
-                    "The leaves stayed in the inventory: " + input.stack(LEAVES_SLOT));
-            input.parkMouse();
-            context.waitTicks(2);
-            ClientGameTestScreenshots.capture(context, "f14c_p15_incubator_plant_matter");
+            // Intake consumes one leaf per world tick. Keep all 16 available for the return
+            // click while the player, menu and network continue to run.
+            try (Restore _ = new ProcessorScene(context, world).frozenTicks()) {
+                input.shiftClickSlot(input.inventorySlot(LEAVES_SLOT));
+                requirePlantMatter(input, LEAVES);
+                require(
+                        input.stack(LEAVES_SLOT).isEmpty(),
+                        "The leaves stayed in the inventory: " + input.stack(LEAVES_SLOT));
+                input.parkMouse();
+                context.waitTicks(2);
+                ClientGameTestScreenshots.capture(context, "f14c_p15_incubator_plant_matter");
 
-            input.shiftClickSlot(PLANT_MATTER_SLOT);
-            requirePlantMatter(input, 0);
-            int back = input.count(stack -> stack.is(Items.OAK_LEAVES));
-            require(back == LEAVES, "The inventory holds " + back + " leaves after the move back");
-            context.runOnClient(client ->
-                    require(
-                            client.player.containerMenu.getCarried().isEmpty()
-                                    && !client.player
-                                            .containerMenu
-                                            .getSlot(PLANT_MATTER_SLOT)
-                                            .hasItem(),
-                            "The client menu still shows plant matter or a carried stack"));
+                input.shiftClickSlot(PLANT_MATTER_SLOT);
+                requirePlantMatter(input, 0);
+                int back = input.count(stack -> stack.is(Items.OAK_LEAVES));
+                require(
+                        back == LEAVES,
+                        "The inventory holds " + back + " leaves after the move back");
+            }
             input.closeScreen();
         }
     }
@@ -122,6 +121,16 @@ public final class IncubatorShiftClickClientGameTest implements FabricClientGame
     }
 
     private static void requirePlantMatter(PlayerInput input, int count) {
+        input.context.runOnClient(client -> {
+            var menu = client.player.containerMenu;
+            ItemStack plant = menu.getSlot(PLANT_MATTER_SLOT).getItem();
+            require(
+                    menu.getCarried().isEmpty()
+                            && (count == 0
+                                    ? plant.isEmpty()
+                                    : plant.is(Items.OAK_LEAVES) && plant.getCount() == count),
+                    "The client shows " + plant + " with " + menu.getCarried() + " carried");
+        });
         input.world
                 .getServer()
                 .runOnServer(server -> {
