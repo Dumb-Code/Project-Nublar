@@ -154,13 +154,12 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
         Int2ObjectAVLTreeMap<SubmitNodeCollection> orders = storage.getSubmitsPerOrder();
         for (int order = 0; order <= lastOrder; order++) {
             SubmitNodeCollection collection = orders.get(order);
-            if (collection instanceof Forwarding) {
-                continue;
-            }
             if (collection != null && !isEmpty(collection)) {
                 this.blocked = "order " + order + " of the picture held another draw";
                 return;
             }
+            // The picture keeps used orders between draws. Even an empty Forwarding can
+            // still send the base pass at order 0 to the previous species' recorder.
             orders.put(order, new Forwarding(this));
         }
         this.recording = new ArrayList<>();
