@@ -60,6 +60,8 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
     /** Ticks for the panel's bar to ease to the run's progress. */
     private static final int PANEL_SETTLE_TICKS = 10;
 
+    private static final int FACE_FOV_DEGREES = 48;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -86,10 +88,14 @@ public final class ProcessorInputClearedClientGameTest implements FabricClientGa
             checkCleared(input, scene);
             ClientGameTestScreenshots.capture(context, "f14c_p09_screen");
             input.closeScreen();
+            // The usual close-up floats above the ground. A survival player falls out of it.
             try (Restore _ = scene.hideReadouts();
                     Restore _ =
-                            ProcessorScreensClientGameTest.closeUp(
-                                    ProcessorScreensClientGameTest.frames(scene))) {
+                            ProcessorScreensClientGameTest.frames(scene)
+                                    .closeUp(
+                                            new Vec3(5.3, -60, -3.4),
+                                            new Vec3(4.0, -58.5, 1.0),
+                                            FACE_FOV_DEGREES)) {
                 scene.captureMachine("f14c_p09_face");
             }
             standAtPanelView(input);
