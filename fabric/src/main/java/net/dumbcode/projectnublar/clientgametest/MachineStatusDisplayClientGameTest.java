@@ -5,7 +5,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.fossil.Quality;
@@ -13,7 +12,6 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -26,16 +24,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
@@ -166,7 +159,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             var dispatcher = client.getBlockEntityRenderDispatcher();
             var state = dispatcher.tryExtractRenderState(machine, 0F, null, true);
             require(state != null, "The working Processor did not extract a render state");
-            PanelDraw draws = new PanelDraw();
+            PanelProbe draws = new PanelProbe();
             var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
             dispatcher.submit(state, new PoseStack(), draws, camera);
             require(draws.has(MachineSprites.STATUS_PANEL_TEXTURE)
@@ -189,8 +182,11 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         Sight fading;
         Sight faint;
         Sight gone;
-        // The screens hold still, so the bare pictures differ from the others only by the panel.
-        try (ProcessorScene.Restore _ = new ProcessorScene(context, world).reducedMotion()) {
+        // Reduced motion alone still lets the Processor advance between the two pictures.
+        // Hold the same work tick so only the panel changes, even outside its range.
+        ProcessorScene scene = new ProcessorScene(context, world);
+        try (ProcessorScene.Restore _ = scene.reducedMotion();
+                ProcessorScene.Restore _ = scene.frozenTicks()) {
             near = sight(view, 2.0, "f14c_p11_status_2");
             full = sight(view, 6.0, "f14c_p11_status_6");
             fading = sight(view, 10.0, "f14c_p11_status_10");
@@ -379,7 +375,7 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
     /** Returns null when the panel is right, else the first missing part. */
     private static String panelProblem(Minecraft client, boolean powered) {
-        PanelDraw draws = extract(client);
+        PanelProbe draws = extract(client);
         Identifier dot = powered
                 ? MachineSprites.POWER_ON_TEXTURE : MachineSprites.POWER_OFF_TEXTURE;
         Identifier other = powered
@@ -405,49 +401,26 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     }
 
     private static void checkHidden(Minecraft client) {
-        PanelDraw draws = extract(client);
+        PanelProbe draws = extract(client);
         require(!draws.has(MachineSprites.STATUS_PANEL_TEXTURE)
                         && !draws.has(MachineSprites.POWER_ON_TEXTURE)
                         && !draws.has(MachineSprites.POWER_OFF_TEXTURE) && draws.lines.isEmpty(),
                 "The renderer submitted a status panel out of range or switched off");
     }
 
-    private static PanelDraw extract(Minecraft client) {
+    private static PanelProbe extract(Minecraft client) {
         var machine = Fixture.machine(client.level, Fixture.MASTER);
         var renderer = client.getBlockEntityRenderDispatcher().getRenderer(machine);
         require(renderer instanceof TestMachineRenderer, "The fixture renderer is missing");
         TestMachineRenderer testRenderer = (TestMachineRenderer) renderer;
         CameraRenderState camera = new CameraRenderState();
         camera.pos = client.player.getEyePosition();
-        PanelDraw draws = new PanelDraw();
+        PanelProbe draws = new PanelProbe();
         if (testRenderer.shouldRender(machine, camera.pos)) {
             var state = testRenderer.createRenderState();
             testRenderer.extractRenderState(machine, state, 0F, camera.pos, null);
             testRenderer.submit(state, new PoseStack(), draws, camera);
         }
         return draws;
-    }
-
-    /** Captures panel submissions on the client thread. Model submissions use vanilla storage. */
-    private static final class PanelDraw extends SubmitNodeStorage {
-        private final List<RenderType> types = new ArrayList<>();
-        private final List<String> lines = new ArrayList<>();
-
-        @Override
-        public void submitCustomGeometry(PoseStack pose, RenderType type,
-                CustomGeometryRenderer renderer) {
-            this.types.add(type);
-        }
-
-        @Override
-        public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text,
-                boolean shadow, Font.DisplayMode mode, int light, int color, int background,
-                int outlineColor) {
-            this.lines.add(GuiProbe.string(text));
-        }
-
-        private boolean has(Identifier texture) {
-            return this.types.contains(RenderTypes.text(texture));
-        }
     }
 }

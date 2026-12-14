@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,13 +25,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -255,14 +251,7 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             problems.add("client machine has not resumed");
         }
         String noPower = Component.translatable(MachineIssue.NO_POWER.translationKey()).getString();
-        var dispatcher = client.getBlockEntityRenderDispatcher();
-        // MachineRenderer is registered for the off-screen block entity pass.
-        var state = dispatcher.tryExtractRenderState(machine, 0F, null, true);
-        PanelText panel = new PanelText();
-        if (state != null) {
-            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
-            dispatcher.submit(state, new PoseStack(), panel, camera);
-        }
+        PanelProbe panel = PanelProbe.of(client, Fixture.MASTER);
         checkReadout(problems, "status panel", panel.lines, noPower);
 
         GuiRenderState hud = new GuiRenderState();
@@ -279,17 +268,6 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             problems.add(name + " drew no text");
         } else if (lines.stream().anyMatch(line -> line.contains(noPower))) {
             problems.add(name + " still shows " + noPower);
-        }
-    }
-
-    private static final class PanelText extends SubmitNodeStorage {
-        private final List<String> lines = new ArrayList<>();
-
-        @Override
-        public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text,
-                boolean shadow, Font.DisplayMode mode, int light, int color, int background,
-                int outlineColor) {
-            this.lines.add(GuiProbe.string(text));
         }
     }
 }

@@ -12,11 +12,13 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 final class PanelProbe extends SubmitNodeStorage {
     private static final RenderType FRAME = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
     private static final RenderType FILL = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
+    private static final int TEXT_ORDER = 1;
 
     /** The ticks for which an issue line must stay as it is: about one second. */
     private static final int ISSUE_HOLD_TICKS = 20;
@@ -42,7 +45,15 @@ final class PanelProbe extends SubmitNodeStorage {
     /** The vertices of the bar fills. */
     final List<Vertex> fill = new ArrayList<>();
 
-    private PanelProbe() {}
+    private final List<RenderType> types = new ArrayList<>();
+    private final SubmitNodeCollection textLayer = new PanelText();
+
+    PanelProbe() {}
+
+    /** Returns whether the renderer submitted geometry with this panel texture. */
+    boolean has(Identifier texture) {
+        return this.types.contains(RenderTypes.text(texture));
+    }
 
     /** Extracts and submits the machine at the master as the frame does now. */
     static PanelProbe of(Minecraft client, BlockPos master) {
@@ -103,18 +114,14 @@ final class PanelProbe extends SubmitNodeStorage {
             require(
                     server == mask,
                     picture + ": the server's issue mask is " + server + ", not " + mask);
-            List<String> lines = input.context.computeOnClient(client -> of(client, master).lines);
-            List<String> shown =
-                    input.context.computeOnClient(client -> of(client, master).issueLines());
-            require(
-                    shown.equals(issues),
-                    picture
-                            + ": at tick "
-                            + tick
-                            + " the panel reads "
-                            + lines
-                            + ", not "
-                            + issues);
+            String when = picture + ": at tick " + tick;
+            input.context.runOnClient(client -> {
+                PanelProbe panel = of(client, master);
+                require(!panel.lines.isEmpty(), when + " the panel drew no text");
+                require(
+                        panel.issueLines().equals(issues),
+                        when + " the panel reads " + panel.lines + ", not " + issues);
+            });
             input.context.waitTick();
         }
     }
@@ -166,6 +173,7 @@ final class PanelProbe extends SubmitNodeStorage {
     @Override
     public void submitCustomGeometry(
             PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
+        this.types.add(type);
         if (type.equals(FRAME)) {
             renderer.render(pose.last(), new Recorder(this.frame));
         } else if (type.equals(FILL)) {
@@ -174,18 +182,26 @@ final class PanelProbe extends SubmitNodeStorage {
     }
 
     @Override
-    public void submitText(
-            PoseStack pose,
-            float x,
-            float y,
-            FormattedCharSequence text,
-            boolean shadow,
-            Font.DisplayMode mode,
-            int light,
-            int color,
-            int background,
-            int outlineColor) {
-        this.lines.add(GuiProbe.string(text));
+    public SubmitNodeCollection order(int order) {
+        // StatusDisplay submits to the collection above the frame, bypassing storage.submitText.
+        return order == TEXT_ORDER ? this.textLayer : super.order(order);
+    }
+
+    private final class PanelText extends SubmitNodeCollection {
+        @Override
+        public void submitText(
+                PoseStack pose,
+                float x,
+                float y,
+                FormattedCharSequence text,
+                boolean shadow,
+                Font.DisplayMode mode,
+                int light,
+                int color,
+                int background,
+                int outlineColor) {
+            lines.add(GuiProbe.string(text));
+        }
     }
 
     /**
