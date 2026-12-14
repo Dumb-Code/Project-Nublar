@@ -169,9 +169,9 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
                             return List.copyOf(found);
                         });
         require(cells.size() == 2, "The Egg Printer at " + core + " has the blocks " + cells);
-        BlockPos target = core.above();
+        // The printer is two columns wide and only one row high. The cell above it is air.
         Vec3 feet = Vec3.atBottomCenterOf(core).add(0, 0, -STAND_OFF_BLOCKS);
-        breakAndWatch(input, feet, target, state -> state.is(printer), cells, picture);
+        breakAndWatch(input, feet, core, state -> state.is(printer), cells, picture);
     }
 
     /**
