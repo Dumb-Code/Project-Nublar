@@ -54,10 +54,10 @@ import net.minecraft.world.phys.Vec3;
  *       f14c_p10_sequencer_drive_idle}: the panel above the Sequencer with no red issue line.
  *   <li>The drive taken out, a cow's filled syringe in as the sample: the panel says "No input".
  *       {@code f14c_p10_sequencer_sample_no_drive}: the panel with the red line "No input".
- *   <li>The sample taken out, the drive back in, the synthesis inputs (water, bone meal, sugar,
+ *   <li>The sample taken out, a sequenced drive in, the synthesis inputs (water, bone meal, sugar,
  *       leaves, an empty tube) put in and Begin clicked: synthesis runs on the server and the panel
  *       has no issue line. {@code f14c_p10_sequencer_synthesis}: the panel of the running synthesis
- *       with no red issue line. Begin needs no genome, so the test sets none.
+ *       with no red issue line. Begin picks the Tyrannosaurus from the drive.
  * </ul>
  */
 public final class SequencerFaultChipClientGameTest implements FabricClientGameTest {
@@ -73,6 +73,7 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     private static final int SUGAR_INDEX = 24;
     private static final int LEAVES_INDEX = 25;
     private static final int TUBE_INDEX = 26;
+    private static final int SYNTHESIS_DRIVE_INDEX = 27;
     private static final int INGREDIENTS = 16;
     private static final Vec3 STAND = new Vec3(4.5, -60, -3.5);
 
@@ -125,6 +126,7 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         input.give(
                 Map.of(
                         DRIVE_INDEX, new ItemStack(ItemInit.HARD_DRIVE.get()),
+                        SYNTHESIS_DRIVE_INDEX, SequencerPlayer.synthesisDrive(),
                         SAMPLE_INDEX, cowSyringe(),
                         WATER_INDEX, new ItemStack(Items.WATER_BUCKET),
                         BONE_INDEX, new ItemStack(Items.BONE_MEAL, INGREDIENTS),
@@ -135,6 +137,14 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         try (Restore _ = scene.reducedMotion()) {
             player.open(MASTER, STAND);
             player.insert(menu -> menu.storageDisplaySlot, DRIVE_INDEX);
+            context.runOnClient(client ->
+                    require(
+                            SequencerPlayer.screen(client)
+                                    .getMenu()
+                                    .storageSlot
+                                    .getItem()
+                                    .is(ItemInit.HARD_DRIVE.get()),
+                            "The idle Sequencer has no drive"));
             input.closeScreen();
             requirePanelIssues(input, List.of(), "f14c_p10_sequencer_drive_idle");
 
@@ -162,14 +172,15 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     }
 
     /**
-     * Takes the sample out, puts the drive back, puts the synthesis inputs in through their pop-ups
-     * and clicks Begin. Closes the screen once synthesis runs.
+     * Takes the sample out, puts in a sequenced drive and the inputs through their pop-ups and
+     * clicks Begin. Closes the screen once synthesis runs.
      */
     private static void runSynthesis(
             TestSingleplayerContext world, PlayerInput input, SequencerPlayer player) {
         player.open(MASTER, STAND);
         player.remove(menu -> menu.dnaInputDisplaySlot, menu -> menu.dnaInputSlot, SAMPLE_INDEX);
-        player.insert(menu -> menu.storageDisplaySlot, DRIVE_INDEX);
+        require(input.stack(SAMPLE_INDEX).is(ItemInit.SYRINGE.get()), "The syringe did not return");
+        player.insert(menu -> menu.storageDisplaySlot, SYNTHESIS_DRIVE_INDEX);
         player.tab(SequencerPlayer.SYNTHESIS_TAB_X);
         player.insert(menu -> menu.waterInputDisplaySlot, WATER_INDEX);
         player.insert(menu -> menu.boneMatterInputDisplaySlot, BONE_INDEX);

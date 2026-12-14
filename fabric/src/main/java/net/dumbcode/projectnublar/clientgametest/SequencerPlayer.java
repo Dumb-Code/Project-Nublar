@@ -4,16 +4,21 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
@@ -34,6 +39,16 @@ final class SequencerPlayer {
 
     SequencerPlayer(PlayerInput input) {
         this.input = input;
+    }
+
+    /** A Hard Drive with a dinosaur that Begin can pick on a fresh Sequencer. */
+    static ItemStack synthesisDrive() {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
+        sample.setDnaPercentage(1.0);
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY.withSample(sample).saveTo(drive);
+        return drive;
     }
 
     /** Right-clicks the Sequencer's front from {@code feet} and waits for its screen. */

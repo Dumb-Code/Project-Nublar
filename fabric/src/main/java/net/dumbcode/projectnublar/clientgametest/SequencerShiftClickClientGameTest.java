@@ -35,9 +35,9 @@ import org.lwjgl.glfw.GLFW;
  * F1.4c P15, the Sequencer (Task 22). A survival player opens a placed Sequencer, clicks its drive
  * slot on the Sequence tab, shift-clicks a Hard Drive from the inventory into the pop-up and closes
  * the pop-up with a click outside the frame. Then the player shift-clicks the drive's slot on the
- * page. The player then clicks the Synthesis tab, moves water, bone meal, sugar, leaves and an
- * empty test tube into their slots through the pop-ups and clicks Begin; with the tester's turbo
- * switch on the run ends in {@value MachineTurbo#RUN_TIME_TICKS} ticks and puts its test tube in
+ * page. The player puts the sequenced drive back, clicks the Synthesis tab and moves water, bone
+ * meal, sugar, leaves and an empty test tube into their slots through the pop-ups. With turbo on,
+ * clicking Begin runs synthesis for {@value MachineTurbo#RUN_TIME_TICKS} ticks and puts the tube in
  * the output slot. The player shift-clicks the slot of that output tube.
  *
  * <p>Code checks: the click on the Synthesis tab shows that tab. After the shift-click on the
@@ -81,7 +81,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
                                     server.overworld(), Fixture.MASTER));
             Fixture.waitForMachine(context, Fixture.MASTER, BlockInit.SEQUENCER.block().get());
             input.gameMode(GameType.SURVIVAL);
-            input.give(Map.of(DRIVE_SLOT, new ItemStack(ItemInit.HARD_DRIVE.get())));
+            input.give(Map.of(DRIVE_SLOT, SequencerPlayer.synthesisDrive()));
             try (Restore _ = scene.reducedMotion()) {
                 input.select(0);
                 input.useAt(
@@ -110,6 +110,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
                         GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()),
                         SLOT_DIALOG));
         input.shiftClickSlot(input.inventorySlot(DRIVE_SLOT));
+        require(input.stack(DRIVE_SLOT).isEmpty(), "The drive stayed in the inventory");
         input.pointAtGui(AWAY.x(), AWAY.y());
         input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         input.sync();
@@ -157,6 +158,8 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
      */
     private static void tubeOut(PlayerInput input) {
         SequencerPlayer player = new SequencerPlayer(input);
+        int drive = input.slots(stack -> stack.is(ItemInit.HARD_DRIVE.get())).getFirst();
+        player.insert(menu -> menu.storageDisplaySlot, drive);
         player.tab(SequencerPlayer.SYNTHESIS_TAB_X);
         input.context.runOnClient(client -> {
             var menu = screen(client).getMenu();
