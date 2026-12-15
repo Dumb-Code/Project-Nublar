@@ -2462,7 +2462,7 @@ Milestone: Park.
 - Models (2): Voltage sign hanging on a wire; Fence switch block.
 - Skins (1): Fence switch texture.
 - Sounds (6): Shock zap; Wire snap; Power-up hum; Power-down click; Gate door slides; Airlock door and bolt.
-- Sprites (2): Fence switch item; Gate items: modern, JP basic, airlock.
+- Sprites (2): Fence switch item; Gate part items: modern, JP basic, airlock.
 
 **To import (8)**
 
@@ -2524,7 +2524,7 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Fence switch item | Inventory | Missing | F3.1 | None |
-| Gate items: modern, JP basic, airlock | Inventory | Missing | F3.5 | None |
+| Gate part items: modern, JP basic, airlock | Inventory | Missing | F3.5 | None |
 | Wire spool fill stages 1 to 10 and empty | The spool icon shows 10 fill stages | Ready to import | F3.1 | REPO sprites/cables/spool.png, Spool1.png, spool2..10.png, spoolempty.png |
 | Fence remover (survival) | Survival recipe | Ready to import | F3.1 | REPO sprites/fence_removers/fence_remover.png |
 | Fence remover (creative) | Creative tool | Ready to import | F3.1 | REPO sprites/fence_removers/creative_fence_remover.png |

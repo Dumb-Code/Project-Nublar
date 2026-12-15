@@ -7331,13 +7331,13 @@ F3.5 adds gates that let players, animals and vehicles through an electric fence
 - **Specs:** section F3.5
 - **Touches:** new gate blocks on `J/block/api/multiblock/MultiEntityBlock`, a gate block entity, `J/block/api/fence/*` (a wire end on a gate), the Wire Spool, the F1.11 `PowerNetwork`, `FenceAwareNodeEvaluator`.
 
-**In game:** the player places a gate in a powered fence line and strings the fence's own wires to it. A click or a redstone signal opens the door, and it opens by itself for a Jeep. In a power cut the door stays as it is, and a Tyrannosaurus can break the gate.
+**In game:** the player builds a gate from parts in a powered fence line and strings the fence's own wires to it. A click or a redstone signal opens the door, and it opens by itself for a Jeep. In a power cut the door stays as it is, and a Tyrannosaurus can break the gate.
 
 #### At a glance
 
 - **Two sliding gates.** The JWE modern gate and the JP basic gate each come in five sizes.
 - **Airlock Gate.** A roofed cage with a door set at each end. A Ford Explorer fits inside with both door sets shut.
-- **Three items.** Modern gate, JP basic gate, Airlock Gate. The player picks the size before placing.
+- **Built from parts.** The player crafts and fits each gate part by part, like a lab machine. The modern gate and the JP basic gate start from two normal fence posts. The player picks the size on the panels.
 - **Wires.** The gate's end posts carry connectors at the wire heights of the fence beside it. The cables over the gate's panels line up with the fence wires.
 - **Vehicles.** The Jeep passes every gate. The Explorer passes every gate but the two small ones.
 
@@ -7361,9 +7361,12 @@ The models are in `research_notes/Fence and gate references/build3/`. The size s
 
 - Sizes A to C exist for the modern gate and for the JP basic gate. The vehicle column compares the models at their own size, with no collision box.
 - [ ] Export the 11 models to the mod's model format. The size A gates and the Airlock Gate hold both connector sets, and the fence beside the gate decides which set shows.
-- [ ] Three gate items: modern, JP basic, Airlock Gate. Every size of a gate costs the same (D842).
-  - For the two sliding gates, the player picks A, B or C on the item before placing: sneak + right-click in the air steps to the next size and names it on screen.
-  - For B and C, the gate takes the low or the high version from the fence post that it is placed beside. With no post beside it, it takes the low version.
+- [ ] The player crafts and assembles each gate part by part, with the assembly rules of the lab machines (F1.10, D842).
+  - The modern gate and the JP basic gate start from two existing fence posts, with the recipe that the posts have. The posts take the look of the gate when the first gate part goes on.
+  - The player picks A, B or C on the panels item: sneak + right-click in the air steps to the next size and names it on screen.
+  - For B and C, Low Security posts give the low version and High Security posts give the high version.
+  - If the second post is missing or at the wrong distance, a message says how many blocks away it must stand.
+  - This package decides the parts of each gate and their recipes. A draft is in `research_notes/Fence and gate references/build3/gate_parts_draft.png`.
 
 #### Scope: Block and door
 
@@ -7392,7 +7395,7 @@ The models are in `research_notes/Fence and gate references/build3/`. The size s
 #### Scope: Animals and vehicles
 
 - [ ] An animal with `fence_break` = `all` (Tyrannosaurus, Triceratops, Brachiosaurus) breaks a gate whose fence has no power, by the check of F29. No other animal breaks a gate, and no animal breaks a powered one (D847).
-  - The whole gate breaks and drops its item. The wires beside it follow F29.
+  - The whole gate breaks and drops its parts. The wires beside it follow F29.
 - [ ] A closed gate is a blocked path node. An open gate joins the tag `projectnublar:aligned_passages` of F2.1, so an animal that fits walks straight through.
 - [ ] No animal opens a gate.
 - [ ] F4.2 checks the Jeep and the Explorer against every gate when the collision boxes of the vehicles exist.
@@ -7403,7 +7406,7 @@ None.
 
 #### Recipe rows
 
-- Three rows: modern gate, JP basic gate, Airlock Gate. No grid is drafted yet. F3.4 adds the rows after the lead approves the grids.
+- One row for each gate part. This package decides the parts and the grids (D842). The fence posts keep their recipe. F3.4 adds the rows after the lead approves the grids.
 
 #### Art
 
@@ -7417,7 +7420,8 @@ See Art list → Fences (gate models, gate sounds, gate items). Not done until t
 - A gate on a fence with no power does not move on a click or a redstone signal.
 - A Tyrannosaurus breaks an unpowered closed gate within 10 blocks and ignores a powered one. A Velociraptor breaks neither.
 - The gate's cables do ½ ♥ (1 HP) to a player while powered. The door does none.
-- A size B gate placed beside a High Security post is 8 blocks tall. Beside a Low Security post it is 3 blocks tall.
+- A size B gate between two High Security posts is 8 blocks tall. Between two Low Security posts it is 3 blocks tall.
+- Two fence posts take the look of the gate when its first part goes on. A gate with a part missing does not open.
 - The Airlock Gate follows each of its three modes, and the mode stays after a reload.
 - Two High Security posts on both sides of a size A gate link with a spool, and only the top 2 wires run over the gate.
 - The door stays open while a player stands in the opening.
@@ -9870,7 +9874,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 ### D840: base switch in the Edit tab, of 2026-12-12
 | D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
 | D841 | F3.5, F3.1, F3.4 | Do fence gates come into Beta, and in which package? | Answered 2026-12-15 (lead): yes, in M3. They get their own package, F3.5, after F3.1. All saved models ship: the modern gate and the JP basic gate in five sizes each, and the enlarged Airlock Gate | Answered |
-| D842 | F3.5, F3.4 | How does the player get a gate of a certain size? | Answered 2026-12-15 (lead): one item per gate, so three items. The player picks the size before placing, and the low or high version follows the fence post beside it | Answered |
+| D842 | F3.5, F3.4 | How does the player craft and build a gate, and pick its size? | Answered 2026-12-15 (lead): part by part, like the lab machines. The posts are the existing fence posts with their recipe, and they take the look of the gate during assembly. The player picks the size on the panels. F3.5 decides the parts and recipes | Answered |
 | D843 | F3.5, F4.2 | How does a gate door open? | Answered 2026-12-15 (lead): an empty-hand click, a redstone signal, and by itself for a driven vehicle. The door moves only while its fence has power | Answered |
 | D844 | F3.5 | How do the two door sets of the Airlock Gate work together? | Answered 2026-12-15 (lead): three modes that the player switches: one set at a time (start mode), the other set shuts itself, each set on its own | Answered |
 | D845 | F3.5, F3.1 | What happens to the High Security wires above a shorter gate? | Answered 2026-12-15 (lead): both ways work: they stop at the last fence post, or they run over the gate to the fence post on its other side | Answered |
