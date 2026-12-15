@@ -7382,6 +7382,8 @@ The models are in `research_notes/Fence and gate references/build3/`. The size s
 - [ ] The door does not close on a player, an animal or a vehicle that stands in the opening.
 - [ ] A dye colours the door of the modern gate and of the JP basic gate, with the dye rules of the machines (F1.10, D856). A wet sponge clears the colour. A dye or a sponge never opens the door.
   - The colour goes on the painted sheet of the door. Signs, lettering and stripes keep their colours.
+  - On a white or a yellow door of the modern gate, the lettering and the stripes turn dark navy (`#071F3A`), so they stay readable. The red sign does not change.
+  - Look: `docs/mockups/2026-12-15-dyes-modern-gate.png` and `docs/mockups/2026-12-15-dyes-jp-basic-gate.png`.
   - The posts, the panels and the Airlock Gate take no dye.
 - [ ] Airlock Gate: each gate has a mode, saved with the world (D844). Sneak + empty-hand click on the bolt housing steps to the next mode and names it on screen.
   - **One set at a time** (start mode): a door set opens only while the other one is shut.
@@ -7430,6 +7432,7 @@ See Art list → Fences (gate models, gate sounds, gate items). Not done until t
 - Two High Security posts on both sides of a size A gate link with a spool, and only the top 2 wires run over the gate.
 - The door stays open while a player stands in the opening.
 - Each of the 16 dyes colours the door of a modern gate and of a JP basic gate, and the colour stays after a reload. A dye does nothing on an Airlock Gate.
+- The lettering of the modern gate is dark on a white and on a yellow door, and white on the other 14 dyes and with no dye.
 - A gate, its door state and its wires are the same after a reload.
 - When the gate breaks, all of its cells go, and its wires follow F19.
 
@@ -9893,7 +9896,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages | Answered |
 | D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
 | D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
-| D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye | Answered |
+| D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye. The lettering and the stripes of the modern gate turn dark on a white and on a yellow door ("Yes, dark lettering") | Answered |
 
 ## Change log
 
