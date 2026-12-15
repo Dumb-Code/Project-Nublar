@@ -8,7 +8,7 @@ This page is the only place where asset status lives. The roadmap, the feature s
 
 - **Per thing:** each thing has a short "To make / to import / to fix" block, then tables by art type. One row is one asset.
 - **Used for:** the game reason.
-- **Feature:** the feature that needs the asset (F1.1 to F4.3, plus F2.0 for dinosaur behaviour, the same ids as the specs).
+- **Feature:** the feature that needs the asset (F1.1 to F4.4, plus F2.0 for dinosaur behaviour, the same ids as the specs).
 - **Where / reference:** the file or link.
 - **MOD** = `common/src/main/resources/assets/projectnublar` in the mod.
 - **REPO** = the asset repo `Dumb-Code/ProjectNublar-Assets`, branch master, folder `assets`.
@@ -127,13 +127,14 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **168** | **74** | **458** | **33** | **1** |
-| Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
+| Dinosaur cages | 0 | 0 | 5 | 9 | 6 | 0 | 0 |
+| **Total (without guns)** | **252** | **68** | **173** | **83** | **464** | **33** | **1** |
+| Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
 
-- **Counted rows:** 1053 (guns not included).
-- **Work left:** 768 rows (458 to make, 74 to export or convert, 168 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1073 (guns not included).
+- **Work left:** 788 rows (464 to make, 83 to export or convert, 173 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
-- **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -1171,7 +1172,7 @@ Clip file: MOD/animations/entity/brachiosaurus.animation.json. REPO file: models
 | Death | Death | Placeholder | F2.3 | Stand-in: `dead` is a copy of the sleep clip. No death clip anywhere |
 | Rest (lie down) | Rest need. One lying pose cannot serve rest, sit and sleep | Placeholder | F2.3 | Stand-in: `rest2` (REPO `rest`) |
 | Sit | Sit in the idle pool. Release 1: tame stay (R04). It needs its own clip | Placeholder | F2.3 | Stand-in: `rest2` (REPO `rest`) |
-| Sleep | Sleep need. It needs its own clip | Placeholder | F2.3 | Stand-in: `rest` (8.25 s, REPO `sleep`). It ends in almost the same lying pose as `rest2` |
+| Sleep | Sleep need, and the ride in the cargo cage (F4.4). It needs its own clip: change this lying pose or make a new one, with the legs tucked in. Today the adult lies 5.8 blocks wide, 3.4 high and 12.6 long. The cargo cage is 5.0 blocks wide outside, so the pose must be narrower than that (D852) | Placeholder | F2.3, F4.4 | Stand-in: `rest` (8.25 s, REPO `sleep`). It ends in almost the same lying pose as `rest2` |
 | Swim | Water | To check in game | F2.3 | `swim` has no length set: check that it loops |
 | Eat (second clip) | Hunger variety | To check in game | F2.3 | `eat1` (REPO `eatingtall`, 12 bones) |
 | JP3 model clip set | All clips for the JP3 model | Needs export | F2.3 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips). Check the bone names match |
@@ -2764,7 +2765,7 @@ Milestone: World and vehicles.
 | Ford Explorer wheels | Tour car wheels. Each of the 4 wheels shows when the player places it | Needs export | F4.2 | REPO vehicles/explorer_ford_XLT/…/Wheels.bbmodel |
 | Jeep without wheels (3 variations) | Assembly stage: the Jeep before its wheels show | Needs export | F4.2 | REPO vehicles/wrangler_jeep/Wrangles Jeep's (Without wheels)/…/Jurassic Wrangles JY (1..3 Variation).bbmodel |
 | Ford Explorer without wheels (4 variations) | Assembly stage: the Explorer before its wheels show | Needs export | F4.2 | REPO vehicles/explorer_ford_XLT/Ford Explorer (Without wheels)/…/Ford Explorer 1933 JP (1v..4v).bbmodel |
-| Gyrosphere, monorail, aircraft, boats, helicopters, FMTV truck and trailer | Not selected for Beta | Not in Beta | F4.2 | REPO vehicles/ |
+| Gyrosphere, monorail, aircraft, boats, helicopters, closed truck with trailer | Not selected for Beta | Not in Beta | F4.2 | REPO vehicles/ |
 
 ### Skins and textures
 
@@ -2827,6 +2828,80 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 
 ---
 
+## Dinosaur cages
+
+Seven transport cages, the dart gun that puts a dinosaur to sleep, and the flatbeds that the Jeep and the FMTV truck tow (F4.4). A dinosaur rides in a cage lying down, in its sleep or rest pose.
+Milestone: World and vehicles.
+
+**To make (6)**
+
+- Models (1): Cage flatbed, three deck lengths.
+- Sounds (2): Cage door opens and shuts; Dart shot and dart hit.
+- Sprites (3): Cage items (7); Flatbed item; FMTV truck body item.
+
+**To import (5)**
+
+- Models (1): Jeep tow hitch.
+- Skins (3): Cage textures (7); Jeep tow hitch texture; FMTV truck texture.
+- Sprites (1): Dart.
+
+**To fix (9)**
+
+- Models (9): Baby stego cage (export); Raptor cage (export); Para cage (export); Trike cage (export); Stego cage (export); Large cage (export); Cargo cage (export); DAN-Inject JM dart gun (export); FMTV truck (export).
+
+**Clips for the cages** (counted under each species)
+
+- Brachiosaurus: a lying pose that fits the cargo cage. Today it lies 5.8 blocks wide, and the cage is 5.0 blocks wide outside.
+- Gallimimus and Dilophosaurus: a lying clip. They cannot ride in a cage until it exists.
+
+### Models
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Cage flatbed, three deck lengths | The Jeep or the FMTV truck tows a cage on it. A version of the mobile generator's trailer with a longer, wider deck and no generator | Missing | F4.4 | REPO machines/mobile_generator/models/mobile_generator_01.bbmodel (chassis, axle, wheels, towbar, lights) |
+| Baby stego cage | Hatchlings | Needs export | F4.4 | REPO cages/cage_stego_baby/Small_Cage.bbmodel |
+| Raptor cage | Velociraptor | Needs export | F4.4 | REPO cages/cage_raptor/…/Raptor_Cage.bbmodel |
+| Para cage | Gallimimus | Needs export | F4.4 | REPO cages/cage_para/…/Blue-Green_Para_Cage.bbmodel |
+| Trike cage | Triceratops | Needs export | F4.4 | REPO cages/cage_trike/…/Red_Big_Cage.bbmodel |
+| Stego cage | Dilophosaurus | Needs export | F4.4 | REPO cages/cage_stego/…/Light_Blue_Stego_Cage.bbmodel |
+| Large cage | Tyrannosaurus | Needs export | F4.4 | REPO cages/cage_large/…/Medium Dino Cage.bbmodel |
+| Cargo cage | Brachiosaurus | Needs export | F4.4 | REPO cages/cage_cargo/…/Large Cage (JWFK Concept).bbmodel |
+| DAN-Inject JM dart gun | Puts a dinosaur to sleep | Needs export | F4.4 | REPO weapons/daninjectjm |
+| Jeep tow hitch | Joins the Jeep and the flatbed | Ready to import | F4.4 | REPO vehicles/jeep_tow_hitch/models |
+| FMTV truck | Tows the longest flatbed, for the large and the cargo cage | Needs export | F4.4 | REPO vehicles/truck_fmtv_camoflauge_cargo |
+
+### Skins and textures
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Cage textures (7) | Cage look | Ready to import | F4.4 | One PNG in each REPO cages/ folder |
+| Jeep tow hitch texture | Hitch look | Ready to import | F4.4 | REPO vehicles/jeep_tow_hitch/textures |
+| FMTV truck texture | Truck look | Ready to import | F4.4 | REPO vehicles/truck_fmtv_camoflauge_cargo |
+
+### Animations
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Cage door swing, trailer wheel spin | Open a cage, tow a flatbed | No art needed | F4.4 | Code moves the door and wheel groups. A developer splits the door cubes into a group |
+
+### Sounds
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Cage door opens and shuts | Every cage | Missing | F4.4 | None |
+| Dart shot and dart hit | Dart gun | Missing | F4.4 | None |
+
+### Sprites
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Cage items (7) | Inventory | Missing | F4.4 | None |
+| Flatbed item | Inventory | Missing | F4.4 | None |
+| FMTV truck body item | The body that makes the vehicle an FMTV truck | Missing | F4.4 | None |
+| Dart | Ammo of the dart gun | Ready to import | F4.4 | REPO sprites/guns_ammo_items/ |
+
+---
+
 ## Release 1 (listed only, not counted)
 
 The things that Release 1 adds (backlog R01 to R04). Each row of the first table is a group of assets, not one asset. The R04 tables list single assets (D804). The rows get their own tables, with one row per asset, when Beta ships. Until then they count as "Not in Beta".
@@ -2871,23 +2946,23 @@ Owner tools for tamed dinosaurs (R04).
 
 ## Guns (blocked, list only)
 
-Some guns are in Beta, but the kinds are not decided (blocked on D08). Work is blocked. Not counted in the total.
+Some guns are in Beta, but the kinds are not decided (blocked on D08). Work is blocked. Not counted in the total. The dart gun is under Dinosaur cages (F4.4).
 Milestone: World and vehicles.
 
 **To make (3)**
 
 - Models (1): CODA Net Gun, SIG SG 552, 25mm Olin Flare Gun, M16A2.
 - Animations (1): Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
-- Sounds (1): Shot, reload, dart, taser.
+- Sounds (1): Shot, reload, taser.
 
 **To import (2)**
 
 - Skins (1): Shared gun textures (metal, details, reticles).
-- Sprites (1): Ammo: dart, taser cartridge, shotgun shell.
+- Sprites (1): Ammo: taser cartridge, shotgun shell.
 
-**To fix (11)**
+**To fix (10)**
 
-- Models (11): Ingen ACU Taser Rifle (export); Franchi SPAS-12 (export); GE M134 Minigun (export); DAN-Inject JM (tranquilizer) (export); DRD Tactical Paratus (export); Saab Bofors AT4 (export); Park Staff Electric Rod (export); LAR Grizzly Big Boar (export); Marlin Model 1895SBL (export); UTAS UTS-15 (export); Lindstradt Air Rifle (export).
+- Models (10): Ingen ACU Taser Rifle (export); Franchi SPAS-12 (export); GE M134 Minigun (export); DRD Tactical Paratus (export); Saab Bofors AT4 (export); Park Staff Electric Rod (export); LAR Grizzly Big Boar (export); Marlin Model 1895SBL (export); UTAS UTS-15 (export); Lindstradt Air Rifle (export).
 
 ### Models
 
@@ -2897,7 +2972,6 @@ Milestone: World and vehicles.
 | Ingen ACU Taser Rifle | Guns List (finished) | Needs export | F4.3 | REPO weapons/acutaserrifle |
 | Franchi SPAS-12 | Guns List | Needs export | F4.3 | REPO weapons/spas12 |
 | GE M134 Minigun | Guns List | Needs export | F4.3 | REPO weapons/m134minigun |
-| DAN-Inject JM (tranquilizer) | Guns List | Needs export | F4.3 | REPO weapons/daninjectjm |
 | DRD Tactical Paratus | Guns List | Needs export | F4.3 | REPO weapons/tactical paratus |
 | Saab Bofors AT4 | Guns List | Needs export | F4.3 | REPO weapons/at4 |
 | Park Staff Electric Rod | Guns List | Needs export | F4.3 | REPO weapons/electricrod |
@@ -2916,16 +2990,16 @@ Milestone: World and vehicles.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus | Tranquilizer guns, if they ship | Missing | F4.3 | Only the T. rex has one (REPO rex file `tranqed`, listed under Tyrannosaurus) |
+| Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus | An own clip for a tranquilised animal. F4.4 uses the sleep and rest clips | Missing | F4.3 | Only the T. rex has one (REPO rex file `tranqed`, listed under Tyrannosaurus) |
 
 ### Sounds
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Shot, reload, dart, taser | Guns | Missing | F4.3 | None in REPO |
+| Shot, reload, taser | Guns | Missing | F4.3 | None in REPO |
 
 ### Sprites
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Ammo: dart, taser cartridge, shotgun shell | Ammo | Ready to import | F4.3 | REPO sprites/guns_ammo_items/ |
+| Ammo: taser cartridge, shotgun shell | Ammo | Ready to import | F4.3 | REPO sprites/guns_ammo_items/ |

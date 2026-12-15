@@ -267,7 +267,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b and F1.4c | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
-| M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
+| M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.4, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 (cleanup and performance), BH.3 (other-mod compatibility), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
 | Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01, R02, R03, R04 | Each R package passes its acceptance |
 
@@ -7821,24 +7821,122 @@ F4.3 will add guns. It is blocked on D08.
 
 Do not start. Do not re-ask unprompted. When the lead decides, write this package's scope here, then the task plan.
 
+The dart gun (DAN-Inject JM) is not blocked. It is in F4.4 (D852).
+
 #### Known inputs
 
 - The design document's three kinds: tranquilizer, stun and capture, lethal.
 - Art list → Guns lists the gun models and the ammo sprites (dart, taser cartridge, shotgun shell).
-- A tranquilised state implies a `tranqed` clip per species (F2.3).
-- A dart gun with a fixed sedation of 650 to 699 ticks.
 
 #### Design direction (only after D08, not scope)
 
-- A dart is a server projectile.
-- Tranquilizer points scale down by body mass.
-- Above the species threshold, a `TRANQUILISED` timer stops movement and behaviours.
-- Capture stores the dinosaur in an item through vanilla entity save.
 - Ammunition sits in a server-written data component.
 
 #### Art
 
 See Art list → Guns.
+
+---
+### F4.4: Dinosaur cages
+
+F4.4 adds seven transport cages, a dart gun that puts a dinosaur to sleep, flatbed trailers, and the FMTV truck that tows the long ones.
+
+- **Size:** XL
+- **Depends on:** F4.2, F3.5, F2.1, F2.3, F2.6
+- **Specs:** section F4.4
+- **Touches:** new `J/entity/vehicle/cage/*` (the cage and the flatbed entities), the dart gun, the dart item and the dart projectile, a tranquilised state on `Dinosaur`, the F4.2 vehicle base (towing), client renderers.
+
+**In game:** the player darts a dinosaur, loads it into a cage, and tows the cage to another paddock behind the Jeep or the FMTV truck. The dinosaur lies asleep in the cage until the player opens the door.
+
+#### At a glance
+
+- **Seven cages.** Any dinosaur goes into any cage that it fits, lying down.
+- **Two ways in.** A click loads a dinosaur that sleeps beside an open cage. An awake dinosaur can also walk in on a lead or after food, and the player darts it inside.
+- **Flatbed.** The cage rides on a trailer made from the trailer of the mobile generator.
+- **Same animal.** The dinosaur that comes out is the one that went in.
+
+#### Not in this package
+
+- The other guns. They stay blocked on D08 (F4.3).
+- A cage with a dinosaur inside as an inventory item (D851).
+- The closed truck with trailer of the asset repo, aircraft and boats.
+
+#### Scope: Cages
+
+Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults in the last pose of the mod's lying clip, at the game's adult scale.
+
+| Cage | Outside, W × H × L (blocks) | Adult that fits | Lying size, W × H × L (blocks) |
+| --- | --- | --- | --- |
+| Baby stego | 2.2 × 2.3 × 4.0 | None. It is for hatchlings | Not measured |
+| Raptor | 3.5 × 3.1 × 5.1 | Velociraptor | 1.6 × 1.6 × 4.5 |
+| Para | 4.4 × 5.2 × 7.0 | Gallimimus | No lying clip yet |
+| Trike | 4.0 × 4.0 × 9.0 | Triceratops | 3.3 × 2.4 × 7.1 |
+| Stego | 4.6 × 6.0 × 9.0 | Dilophosaurus | No lying clip yet |
+| Large | 5.1 × 5.1 × 13.1 | Tyrannosaurus | 2.1 × 2.8 × 10.8 |
+| Cargo | 5.0 × 7.6 × 17.3 | Brachiosaurus, with a narrower lying pose | 5.8 × 3.4 × 12.6 |
+
+- [ ] Export the seven models. A developer splits the door cubes into a group of their own where the model has none (no art change). Only the trike cage has a door group today.
+- [ ] The cage is an entity and the dinosaur is its passenger, as a mob in a vanilla boat (`AbstractBoat.tick`). Vanilla saves a passenger with its vehicle, so the cage needs no store of its own.
+- [ ] One cage holds one dinosaur. The fit test compares the lying size at the animal's growth with the inside of the cage. The task plan measures the inside of each cage.
+- [ ] A species with no lying clip does not go into a cage until its clip is in the mod (Gallimimus, Dilophosaurus).
+- [ ] An empty-hand click opens and shuts the door. Code swings it, with no clip. It does not shut on an animal or a player in the doorway (D854).
+- [ ] An empty cage can be picked up as an item (D854). A cage that holds a dinosaur cannot.
+
+#### Scope: Dart gun and sleep
+
+- [ ] The DAN-Inject JM is the one gun of this package (D852). It shoots a dart, which is a server projectile.
+- [ ] Tranquilizer points scale down by body mass. Above the species threshold, the tranquilised state stops movement and behaviours. The threshold of each species is open.
+- [ ] A tranquilised dinosaur plays its sleep clip, or its rest clip where the sleep clip is missing. No `tranqed` clip is needed for a cage.
+- [ ] The sleep time in the open: value open. The earlier input of 650 to 699 ticks (about 33 s) may be too short to bring a cage.
+- [ ] In a shut cage the dinosaur stays asleep until the door opens.
+
+#### Scope: Loading and release
+
+- [ ] **Asleep:** the player clicks a tranquilised dinosaur beside an open, empty cage. The dinosaur moves into the cage.
+- [ ] **Awake:** a dinosaur that walks into an open cage boards it. The player leads it (D788) or holds food that it accepts (D730), shuts the door and darts it through the bars.
+- [ ] A dinosaur never boards a cage by itself with no lead and no held food. `projectnublar:vehicle_may_autoboard` stays empty for the other vehicles.
+- [ ] **Release:** the player opens the door. The dinosaur wakes and walks out on the door side. With no free space there, the door stays shut and a message says so.
+- [ ] The dinosaur keeps its UUID, genes, growth, name, herd, needs and keeper rows (D700).
+
+#### Scope: Flatbed and towing
+
+- [ ] The flatbed is a new version of the trailer part of `mobile_generator_01` (D851): chassis, axle, wheels, towbar and lights, without the generator body, doors, screen and power ports. Its deck is 2.0 × 3.4 blocks today, so each cage needs a longer and wider deck with more axles.
+  - Three deck lengths, for cages up to 5.1, 9.0 and 17.3 blocks (D855).
+- [ ] The Jeep tows it with the `jeep_tow_hitch` model. `jeep_coupling.json` gives the coupler, the axle and the swivel points.
+- [ ] A click moves a cage between the ground and the flatbed beside it (D854).
+- [ ] The trailer follows the hitch by the axle distance. The speed of a vehicle with a load: value open.
+- [ ] The load makes drifts and air tricks extremely hard, but not impossible (D855). The F4.2 arcade moves stay on while a vehicle tows. A heavier load raises the speed and the time that a drift needs, and slows the air pitch and the trick. The values are open and come from a playtest.
+- [ ] A gate with a 5-block opening is too narrow for the large and the cargo cage. They pass the C high gate (7.2 blocks).
+- [ ] The FMTV truck tows the longest flatbed, for the large and the cargo cage. The Jeep tows the five smaller cages (D853).
+  - The truck uses the F4.2 vehicle base and is built from parts: a truck body, 6 wheels and seats (D855). Its model has a group for each wheel and each door.
+  - The task plan fits a tow hitch to the truck. `jeep_tow_hitch` is made for the Jeep.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `cages.tranquilised_ticks` | Open |
+| `cages.towing_speed_factor` | Open |
+| `cages.towing_drift_factor`, `.towing_trick_factor` (D855) | Open |
+
+#### Recipe rows
+
+- The seven cages, the flatbeds, the truck body, the dart gun and the dart. No grid is drafted yet. This package adds the rows after the lead approves the grids.
+
+#### Art
+
+See Art list → Dinosaur cages, and the lying clips of the Brachiosaurus, the Gallimimus and the Dilophosaurus. Not done until those rows are Done (no Placeholder, no To check).
+
+#### Acceptance (both loaders)
+
+- A darted Triceratops beside an open trike cage goes in with one click and lies down inside it.
+- A Velociraptor on a lead walks into an open raptor cage. The player shuts the door and darts it, and it lies down.
+- A Tyrannosaurus does not go into a raptor cage, and a message says that the cage is too small.
+- A Jeep tows a loaded raptor cage on its flatbed through a size A gate. The FMTV truck tows a large cage, which does not fit that gate and passes a C high gate. The Jeep does not hitch to the longest flatbed.
+- A Jeep that tows a loaded cage fails a drift and a trick that it completes with no trailer. A driver who holds a longer drift at full speed still gets the boost.
+- A caged dinosaur stays asleep for 24,000 ticks. It wakes when the door opens.
+- A dinosaur that leaves its cage has the UUID, genes, growth and name that it had before.
+- A loaded cage on a flatbed is the same after a reload, with one dinosaur and no copy.
 
 ---
 ## Beta hardening
@@ -8448,7 +8546,7 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - Turf wars, movement-based vision.
 - The "Dino Feed" item, coprolites. The Fish Feeder moved to R03.
 - The mod's own frog and goat and other non-dinosaur animals.
-- Aircraft (with the helicopters), boats, gyrosphere, monorail, the FMTV truck and trailer.
+- Aircraft (with the helicopters), boats, gyrosphere, monorail, the closed truck with trailer. The FMTV truck is F4.4.
 - Vehicle health, wrecks and repair (D206).
 - The enclosure marker and park signs.
 - Control-room alarms, security cameras and the status board (D28).
@@ -9779,6 +9877,13 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D846 | F3.5 | What does fence power do at a gate? | Answered 2026-12-15 (lead): it passes through the gate, and the cables above the panels shock. The door does not shock | Answered |
 | D847 | F3.5, F3.1 | Can dinosaurs break a gate? | Answered 2026-12-15 (lead): only the big fence breakers (Tyrannosaurus, Triceratops, Brachiosaurus), and only while the fence has no power | Answered |
 | D848 | F3.5 | Who makes the door motion? | Answered 2026-12-15 (lead): code moves the door, as on the Sequencer. The artist makes no clip | Answered |
+| D849 | F4.4 | Do the transport cages come into Beta, and which ones? | Answered 2026-12-15 (lead): yes, all seven models of the asset repo. They get their own M4 package, F4.4, after F4.2 | Answered |
+| D850 | F4.4 | How does a dinosaur get into a cage? | Answered 2026-12-15 (lead): both ways. A click loads a tranquilised dinosaur beside the cage. An awake one can walk in and be darted inside | Answered |
+| D851 | F4.4, F4.2 | How does the player move a cage with a dinosaur inside? | Answered 2026-12-15 (lead): towed behind the Jeep, not as an item. The cage rides on a flatbed: "we already have a flatbed for the advanced generator, make a version of that works for the cages". The file is the trailer of `mobile_generator_01` | Answered |
+| D852 | F4.4, F4.3, F2.3 | In which pose does a dinosaur ride in a cage? | Answered 2026-12-15 (lead): "they'd be tranquilized and in their sleeping or rest poses". So a dart gun, the DAN-Inject JM, comes into Beta with F4.4 (lead, 2026-12-15). The other guns stay on D08. The Brachiosaurus gets a changed or new lying pose that fits the cargo cage (Art list) | Answered |
+| D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages | Answered |
+| D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
+| D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
 
 ## Change log
 
@@ -9938,3 +10043,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
 - **2026-12-15 (lead: fence gates in M3):** D841 to D848. Gates leave the Unassigned list for the new M3 package F3.5.
+- **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun, flatbeds and the FMTV truck are the new M4 package F4.4.

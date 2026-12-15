@@ -2717,7 +2717,7 @@ The species sections below list what each species needs. The Art list gives the 
 - **2020 board list:** walk, run, swim, drink, eat 1, eat 2, attack (bite), attack 2, call 1, call 2, rest, sleep, look left and right, roar 1, roar 2, roar 3, injured, sniff air, sniff ground, shake head, limp, death.
 - **Added by a Beta behaviour:** idle, jump/fall, turn left and right, rest idle, get up, sit, stalk, flinch, nesting, yawn, sneeze, startled, shake body, scratch, speak.
   - Limp uses the injured clip until its own limp clip exists.
-- **Blocked or not in Beta:** tranquilised (blocked with guns, D08, see F4.3). Baby model clips.
+- **Blocked or not in Beta:** an own tranquilised clip (D08, see F4.3). A tranquilised animal uses its sleep or rest clip (F4.4). Baby model clips.
 
 **Sounds**
 
@@ -3966,11 +3966,12 @@ M4 fills the world beyond the park and the roads inside it.
 
 - Digsites, paleontologists and Paleo-Illager camps show the player where to dig and give fossils, maps and trades.
 - A driven Jeep Wrangler and a self-driving Ford Explorer tour carry players through the park.
-- Guns are in Beta, but the lead has not picked the kinds, so that feature is blocked.
+- A dart gun, transport cages and a flatbed behind the Jeep or the FMTV truck move a sleeping dinosaur to another paddock.
+- Other guns are in Beta, but the lead has not picked the kinds, so that feature is blocked.
 
 The milestone ends with a playtest: find a digsite by map, clear an illager site and run a tour loop.
 
-The features: F4.1 Digsites, F4.2 Vehicles, F4.3 Guns.
+The features: F4.1 Digsites, F4.2 Vehicles, F4.3 Guns, F4.4 Dinosaur cages.
 
 ### F4.1 Digsites, paleontologists, Paleo-Illager sites, maps
 
@@ -4106,7 +4107,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 #### Not in Beta
 
 - Gyrosphere, monorail, aircraft and boats.
-- The helicopters, the FMTV truck and the truck trailer of the asset repo.
+- The helicopters and the closed truck with trailer of the asset repo. The FMTV truck is F4.4.
 - Vehicle damage, wrecks and repair. They come in a later release (D206, Unassigned backlog). The hit rules below stay.
 - A Tour Station. The player starts each tour by hand.
 - Fuel.
@@ -4241,6 +4242,7 @@ F4.3 puts some guns in Beta. The lead has not picked the kinds, so this feature 
 
 - **Not decided.** The design doc names three kinds: tranquilizer, stun and capture, and lethal.
 - **Blocked.** Do not start until the lead decides D08.
+- **Not blocked:** the dart gun. It comes with the cages (F4.4).
 
 #### What is known
 
@@ -4248,24 +4250,74 @@ F4.3 puts some guns in Beta. The lead has not picked the kinds, so this feature 
 - Items: the Guns List names 15 finished guns. The lead picks which ship (D08).
 - Models: one model for each gun that ships.
 - Ammo: one ammo for each gun kind that ships, for example a dart, a taser cartridge or a shotgun shell (proposal, lead decides).
-- Animation: a tranquilised clip per species, if tranquilizers ship.
 - Sounds: shot and reload for each gun that ships. Dart and taser hits (proposal, lead decides).
 
 #### Open questions
 
 - D08: which kinds, and which models ship?
-- Tranquilizer: does every species need a tranquilised clip?
-- Capture: what happens to a captured dinosaur?
 
 #### Art needed
 
-See Art list → Guns (blocked, list only), each species (Animations: tranquilised).
+See Art list → Guns (blocked, list only).
 
 #### Today in the code
 
 - Nothing exists.
 
 **Engineering:** backlog F4.3.
+
+---
+
+### F4.4 Dinosaur cages: dart gun, seven cages, flatbeds, FMTV truck
+
+F4.4 lets the player put a dinosaur to sleep, load it into a cage and tow it to another paddock.
+
+#### At a glance
+
+- **Dart.** A dart gun puts a dinosaur to sleep. A heavier animal needs more.
+- **Load a dinosaur.** The player clicks a sleeping dinosaur beside an open cage, and it moves inside. An awake dinosaur can also walk in on a lead or after food, and the player darts it through the bars.
+- **Ride.** The dinosaur lies in the cage in its sleep or rest pose. The player sees it through the bars. It stays asleep while the door is shut.
+- **Handle a cage.** An empty-hand click opens and shuts the door. An empty cage can be picked up as an item. A click moves a cage between the ground and the flatbed beside it.
+- **Tow.** The cage rides on a flatbed trailer. The Jeep tows the five smaller cages. The FMTV truck tows the large and the cargo cage.
+- **Towing feel.** A loaded trailer makes drifts and air tricks extremely hard, but not impossible.
+- **Truck.** The player builds the FMTV truck from parts, like the Jeep: a truck body, 6 wheels and seats.
+- **Release.** The player opens the door, and the dinosaur wakes and walks out. It is the same animal, with its genes, growth, name and memory of players.
+
+#### Cages
+
+One cage holds one dinosaur. Any dinosaur goes into any cage that it fits, lying down.
+
+| Cage | Outside, W × H × L (blocks) | Made to fit |
+| --- | --- | --- |
+| Baby stego | 2.2 × 2.3 × 4.0 | Hatchlings |
+| Raptor | 3.5 × 3.1 × 5.1 | Velociraptor |
+| Para | 4.4 × 5.2 × 7.0 | Gallimimus, when its lying clip exists |
+| Trike | 4.0 × 4.0 × 9.0 | Triceratops |
+| Stego | 4.6 × 6.0 × 9.0 | Dilophosaurus, when its lying clip exists |
+| Large | 5.1 × 5.1 × 13.1 | Tyrannosaurus |
+| Cargo | 5.0 × 7.6 × 17.3 | Brachiosaurus, when its narrower lying pose exists |
+
+- An adult Brachiosaurus lies 5.8 blocks wide today, which is wider than the cargo cage.
+- The large and the cargo cage are too wide for a gate with a 5-block opening. They pass the C high gate (F3.5).
+
+#### Open questions
+
+- How long does a darted dinosaur sleep in the open?
+- How much slower does a vehicle drive with a loaded cage?
+
+#### Not in Beta
+
+- A cage with a dinosaur inside as an inventory item.
+
+#### Art needed
+
+See Art list → Dinosaur cages, and the lying clips of the Brachiosaurus, the Gallimimus and the Dilophosaurus.
+
+**Engineering:** backlog F4.4.
+
+**Changed since last review:** New feature.
+
+---
 
 ## Release 1
 
