@@ -4146,6 +4146,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Rewrite the part that writes the bones (D334). GeckoLib 5 bones are read-only, so the CHAOS bone class and its forced world matrices cannot port. The solve adds rotation deltas to the bone snapshots in a bone updater.
   - Leave out the CHAOS tail part and `ServerLimb` (D334). The server bend above covers tails, and nothing reads `ServerLimb`.
   - The foot targets come from the ground sampler. It reads block shapes directly and creates no entity.
+  - The solve changes each foot target from world space to model space through the full body transform: position, lift, yaw, pitch, roll and render scale. Part B builds all of it. Lift, pitch and roll stay 0 until part C gives them.
   - Each joint stops at its bend budget (F2.3). A foot target out of reach moves the target, never stretches the leg.
   - [ ] Soft reach (D426): as the foot target nears the leg's full length, the foot eases toward it and does not clamp, so the knee never snaps straight. One ratio per species and one unit test.
   - The foot target keeps the clip's lift (D403, AzureLib review AZ6). Target height = the sampled ground under the foot + the height at which the clip holds that foot above the model's ground plane. A foot that the clip lifts mid-step stays lifted. The gait weight above still applies.
@@ -4282,6 +4283,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - A T. rex on a slab path keeps both feet on the slabs.
 - A Gallimimus that walks up a slab step lifts each foot over the step as high as its walk clip lifts it on flat ground (a clip in the PR) (D403).
 - Unit test: a leg IK target past full reach, and a leg that is straight at rest, give finite joint angles with the knee on the species' knee side (D403).
+- Unit test: the foot target is a fixed world point inside the soft reach. The body then lifts, yaws, pitches and rolls, each alone and all together, up to the part C caps. The solved foot stays within 0.01 blocks of the point.
 - 20 Gallimimus within 32 blocks, all with full leg IK, keep the F2.3 frame gate: within 10 % of the F2.2 baseline frame time on the reference setup.
 - Parts appear for a `NoAI` animal on the first tick.
 - Melee and arrows on every part resolve on a dedicated server.
