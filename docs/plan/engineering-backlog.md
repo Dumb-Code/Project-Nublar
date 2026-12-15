@@ -1986,7 +1986,7 @@ The rows come from the lead's talk on 2026-12-15 about two science documents. Al
 - [ ] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
   - `TradeOff` gets a weight, 1.0 for every other pair. Key: `editing.risk.intelligence_stress_weight` 0.5.
   - Only a gain from donors or edits costs. The hyper intelligence that every Velociraptor has from hatch costs nothing.
-  - The lead's held feedback of 2026-12-13 merges Fertility and Egg clutch into one gene. After that merge, the cost lowers the merged gene. The package built second makes the change.
+  - The lead's held feedback of 2026-12-13 merges Fertility and Egg clutch into one gene. After that merge, the cost lowers the merged gene, so a clever animal also breeds less often, not only lays fewer eggs. The package built second makes the change.
 - [ ] Chicken and parrot DNA, every variant, counts at half its share in s of the risk model (D868). This changes D570 for these two donors. All other donors still count in full, together.
   - s = (share of the other donors + 0.5 × share of chicken and parrot) ÷ 50 %. It enters all three risk values.
   - The gene effect of a donor still reads its full share.
