@@ -179,7 +179,7 @@ This section is for a human developer and an AI agent. Follow the steps in seque
 ### 1. Pick work by milestone, then by work package
 
 - Milestones run in this order: M0, M1, M2, M3, M4, Beta hardening, Release 1.
-- Each milestone ends with a playtest gate. The next milestone starts when the lead accepts the gate.
+- Each milestone ends with a playtest gate. The next milestone starts when the lead accepts the gate. One exception: F2.1 starts before the M1 gate (D875).
 - Agents play each gate first. They write a Fabric client GameTest for every gate line that a script can check, run them, judge the screenshots and fix what fails. The tester then plays only what agents cannot judge (motion, sound, feel, the NeoForge client, multiplayer) and what the agents left open. The same applies to each work package's checks in game.
 - Inside a milestone, take work packages. A work package starts when every item in its `Depends on` is merged.
 - Inside a milestone, the work packages finish together: the gate tests them as one.
@@ -1594,7 +1594,7 @@ F1.4c holds the findings of the lead's 0.0.32 playtest of the F1.4b and F1.2 bui
 
 - **Size:** M
 - **Depends on:** F1.2 merged into `m1/fossil-to-egg` (the filled syringe and its texts are F1.2's), F1.4b
-- **Runs beside:** F1.5. No package waits for it. The M1 exit gate does.
+- **Runs beside:** F1.5. F2.1 and the M1 exit gate wait for it (D875).
 - **Lane:** 2 (Astra builds), so it does not share a builder pool with F1.5 (lane 1).
 - **Touches:** the syringe item definition, sprites and language line (`J/item/SyringeItem`, `ModModelProvider`, `ModLangProvider`, `SyringeGameTests`), the fossil and amber placement (`J/worldgen/FossilFeature`, `AirSeek`, `AmberOreFeature`, `fossils.exposed_vein_chance` in `J/config/NublarConfig`), the tooltip sprites under `textures/gui/sprites/tooltip/` and an item-to-family rule. F1.5 also changes the language file: keep these changes small.
 
@@ -1974,7 +1974,7 @@ F1.5b changes three balance rules of the built gene editing: what intelligence c
 
 - **Size:** S
 - **Depends on:** F1.5
-- **Runs beside:** F1.6. No package waits for it. The M1 exit gate does.
+- **Runs beside:** F1.6. F2.1 and the M1 exit gate wait for it (D875).
 - **Touches:** `J/api/dinosaur/TradeOffPairs`, `GenomeRisk`, `DinoData.donorSharePercent`, `J/config/RiskCoefficients` and `EditingConfig`, `RiskStrip` and the effect rows of the Edit tab, their unit tests, `docs/config-reference.md`.
 
 **In game:** a clever dinosaur lays fewer eggs and gets stressed sooner. Chicken and parrot DNA is the safe filler for a first dinosaur. A fast dinosaur tires sooner, and keeps its health.
@@ -3877,7 +3877,7 @@ See Art list → each species. Shared with F2.3.
 F2.1 gives each species its own stats, smooth growth, a carcass at death, baby behaviour, and section hitboxes with IK.
 
 - **Size:** XL (part A) + XL (part B) + M to L (part C)
-- **Depends on:** M1. Part B also needs F2.2 and F2.5 part A. Part C needs part B.
+- **Depends on:** F1.5, F1.4c, F1.5b and F1.9. It does not wait for the rest of M1 or the M1 exit gate (D875). Part B also needs F2.2 and F2.5 part A. Part C needs part B.
 - **Specs:** part B follows `docs/dinosaur-hitboxes-and-movement-design.md` ("Hitboxes", "Anti-clipping and IK", "Cross-loader implementation").
 - **Research designs:** a pointer `BD-<n>` names design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from that design.
 - **Touches:** `J/entity/dinosaur/Dinosaur`, `CarnivoreDinosaur`, `HerbivoreDinosaur`, the six species classes, `J/entity/dinosaur/PartEntity`, both `DinosaurPart` classes (removed), `J/registry/EntityInit`, `MemoryModuleTypeInit`, `AttributesInit`, `J/util/DinoNeedsUtils`, `FenceAwareNodeEvaluator`, `J/init/DataSerializerInit`, the species renderers, new `CarcassEntity`, `RemainsItem`, part, pose-state and bake classes, a Gradle bake task, both loader modules.
@@ -10050,6 +10050,8 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D872 | F2.7 | Can a lone female lay a fertile egg? | Answered 2026-12-15 (lead): yes, but only with frog DNA and only when she is completely alone: rare, one weak young | Answered |
 | D873 | F2.3, Art list | Does a pair scrape the ground before mating? | Answered 2026-12-15 (lead): the clip gets an Art list row for the Tyrannosaurus and the Dilophosaurus. It waits until the lead schedules it. The pair walks together meanwhile (D861) | Answered |
 | D874 | F1.5b, F2.4, F2.7 | Which ideas of the review stay out? | Answered 2026-12-15 (lead): more risk for clones of clones, strength from cow DNA and the lab screen lines. Also not taken: a fixed cost per donor, dust baths, boredom of clever animals | Answered |
+### D875: what F2.1 waits for, of 2026-12-15
+| D875 | F2.1 | Which M1 packages does F2.1 wait for? | Answered 2026-12-15 (lead): only F1.5, F1.4c, F1.5b and F1.9, not all of M1 and not the M1 exit gate. F1.9 needs F1.6, so F1.6 also comes first. Parts B and C keep their M2 dependencies | Answered |
 
 ## Change log
 
@@ -10211,3 +10213,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: fence gates in M3):** D841 to D848 and D856. Gates leave the Unassigned list for the new M3 package F3.5.
 - **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun and flatbeds are the new M4 package F4.4. The FMTV truck that tows the long flatbed is in F4.2.
 - **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.
+- **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.

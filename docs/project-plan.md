@@ -16,7 +16,7 @@ flowchart LR
 
 - Work runs left to right.
 - Each milestone finishes all of its features together: screens, animations, sounds, recipes and art.
-- A gate follows each step. The port must build and run on both loaders. Each milestone ends with a playtest that decides whether the next one starts. Agents play it first with scripted client tests and fix what they find; the tester then plays what only a person can judge.
+- A gate follows each step. The port must build and run on both loaders. Each milestone ends with a playtest that decides whether the next one starts. Agents play it first with scripted client tests and fix what they find; the tester then plays what only a person can judge. One exception: the species core (F2.1) starts before the M1 playtest, once F1.5, F1.4c, F1.5b and F1.9 are done.
 
 ## Milestones
 
