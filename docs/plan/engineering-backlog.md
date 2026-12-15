@@ -742,10 +742,10 @@ flowchart LR
   G2 --> F14c
   G2 --> F15b["F1.5b"]
   F111 --> F111b["F1.11b"]
-  G2 --> F111b
+  G3 --> F111b
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs beside F1.6 in lane 2, and F1.9 follows it.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.9 runs beside F1.6 in lane 2, and F1.11b (the Large Generator) follows it there.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -2639,7 +2639,7 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 F1.9 delivers the egg models and textures for each species, the egg wobble in the Incubator, the egg tooltip, and the placed egg that hatches a baby.
 
 - **Size:** L
-- **Depends on:** F1.6, F1.10. The egg items and models do not need the printer. The wobble lands with F1.8.
+- **Depends on:** F1.5, F1.10. It does not need F1.6, so it runs beside F1.6 in lane 2, after F1.4c (D876). The egg items and models do not need the printer. The wobble lands with F1.8.
 - **Spec sections:** 11.7
 - **Touches:** `J/item/IncubatedEggItem`, `UnincubatedEggItem`, a new placed-egg entity, egg models and textures, sound events, particles.
 - **Designs:** `BD-<n>` is design n in `reports/Book of Dragons and FAUNA Engine designs.md`.
@@ -3244,7 +3244,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 
 - **Size:** M
 - **Depends on:** F1.10, F1.11 (both done)
-- **Runs beside:** F1.6, in lane 2: it starts when F1.6 starts, after F1.4c, and F1.9 follows it in lane 2 (D830). It needs no lab package, so no package waits for it. The M1 exit gate does.
+- **Lane:** 2, after F1.9 (D876). It needs no lab package, so no package waits for it. The M1 exit gate does.
 - **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
 
 **In game:** a Large Generator burns fuel 2 times longer and gives 4 times the power of a Basic Generator. A pump handle switches it, its rear door shows the stored energy, the output and the fuel, and on overload it runs on its buffer and then trips.
@@ -10011,7 +10011,7 @@ These rows come from the lead's test of 2026-12-10: the Brachiosaurus Sorna skin
 This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three colours, opacity and patterned glow).
 | D812 | F2.2 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.2 | Answered |
 ### D830: the Large Generator in M1, of 2026-12-12
-| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6, and F1.9 follows it in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6. Changed by D876 on 2026-12-15: it follows F1.9 in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
 ### D840: base switch in the Edit tab, of 2026-12-12
 | D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
 | D841 | F3.5, F3.1, F3.4 | Do fence gates come into Beta, and in which package? | Answered 2026-12-15 (lead): yes, in M3. They get their own package, F3.5, after F3.1. All saved models ship: the modern gate and the JP basic gate in five sizes each, and the enlarged Airlock Gate | Answered |
@@ -10051,7 +10051,9 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D873 | F2.3, Art list | Does a pair scrape the ground before mating? | Answered 2026-12-15 (lead): the clip gets an Art list row for the Tyrannosaurus and the Dilophosaurus. It waits until the lead schedules it. The pair walks together meanwhile (D861) | Answered |
 | D874 | F1.5b, F2.4, F2.7 | Which ideas of the review stay out? | Answered 2026-12-15 (lead): more risk for clones of clones, strength from cow DNA and the lab screen lines. Also not taken: a fixed cost per donor, dust baths, boredom of clever animals | Answered |
 ### D875: what F2.1 waits for, of 2026-12-15
-| D875 | F2.1 | Which M1 packages does F2.1 wait for? | Answered 2026-12-15 (lead): only F1.5, F1.4c, F1.5b and F1.9, not all of M1 and not the M1 exit gate. F1.9 needs F1.6, so F1.6 also comes first. Parts B and C keep their M2 dependencies | Answered |
+| D875 | F2.1 | Which M1 packages does F2.1 wait for? | Answered 2026-12-15 (lead): only F1.5, F1.4c, F1.5b and F1.9, not all of M1 and not the M1 exit gate. F1.9 does not need F1.6 (D876), so F2.1 does not wait for F1.6. Parts B and C keep their M2 dependencies | Answered |
+### D876: F1.9 beside F1.6, of 2026-12-15
+| D876 | F1.9, F1.11b | Does F1.9 wait for F1.6, and which goes first in lane 2, F1.9 or F1.11b? | Answered 2026-12-15 (lead): "Move F1.9 first", then "Drop the dependency". Nothing in F1.9 uses the synthesis output; the Egg Printer (F1.7) does. F1.9 runs beside F1.6 in lane 2, after F1.4c, and F1.11b follows it | Answered |
 
 ## Change log
 
@@ -10214,3 +10216,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun and flatbeds are the new M4 package F4.4. The FMTV truck that tows the long flatbed is in F4.2.
 - **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.
 - **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
+- **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
