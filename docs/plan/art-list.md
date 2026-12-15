@@ -127,12 +127,12 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| Dinosaur cages | 0 | 0 | 5 | 9 | 6 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **173** | **83** | **465** | **33** | **1** |
+| Dinosaur cages | 0 | 0 | 6 | 10 | 5 | 0 | 0 |
+| **Total (without guns)** | **252** | **68** | **174** | **84** | **464** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
 
-- **Counted rows:** 1074 (guns not included).
-- **Work left:** 789 rows (465 to make, 83 to export or convert, 173 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1075 (guns not included).
+- **Work left:** 790 rows (464 to make, 84 to export or convert, 174 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2834,21 +2834,20 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 Seven transport cages, the dart gun that puts a dinosaur to sleep, and the flatbeds that the Jeep and the FMTV truck tow (F4.4). A dinosaur rides in a cage lying down, in its sleep or rest pose.
 Milestone: World and vehicles.
 
-**To make (6)**
+**To make (5)**
 
-- Models (1): Cage flatbed, three deck lengths.
 - Sounds (2): Cage door opens and shuts; Dart shot and dart hit.
 - Sprites (3): Cage items (7); Flatbed item; FMTV truck body item.
 
-**To import (5)**
+**To import (6)**
 
 - Models (1): Jeep tow hitch.
-- Skins (3): Cage textures (7); Jeep tow hitch texture; FMTV truck texture.
+- Skins (4): Cage textures (7); Cage flatbed texture; Jeep tow hitch texture; FMTV truck texture.
 - Sprites (1): Dart.
 
-**To fix (9)**
+**To fix (10)**
 
-- Models (9): Baby stego cage (export); Raptor cage (export); Para cage (export); Trike cage (export); Stego cage (export); Large cage (export); Cargo cage (export); DAN-Inject JM dart gun (export); FMTV truck (export).
+- Models (10): Cage flatbed, three deck lengths (export); Baby stego cage (export); Raptor cage (export); Para cage (export); Trike cage (export); Stego cage (export); Large cage (export); Cargo cage (export); DAN-Inject JM dart gun (export); FMTV truck (export).
 
 **Clips for the cages** (counted under each species)
 
@@ -2859,7 +2858,7 @@ Milestone: World and vehicles.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Cage flatbed, three deck lengths | The Jeep or the FMTV truck tows a cage on it. A version of the mobile generator's trailer with a longer, wider deck and no generator | Missing | F4.4 | REPO machines/mobile_generator/models/mobile_generator_01.bbmodel (chassis, axle, wheels, towbar, lights) |
+| Cage flatbed, three deck lengths | The Jeep or the FMTV truck tows a cage on it. A version of the mobile generator's trailer with a longer, wider deck and no generator | Needs export | F4.4 | REPO vehicles/cage_flatbed/models/cage_flatbed_short, _medium, _long.bbmodel |
 | Baby stego cage | Hatchlings | Needs export | F4.4 | REPO cages/cage_stego_baby/Small_Cage.bbmodel |
 | Raptor cage | Velociraptor | Needs export | F4.4 | REPO cages/cage_raptor/…/Raptor_Cage.bbmodel |
 | Para cage | Gallimimus | Needs export | F4.4 | REPO cages/cage_para/…/Blue-Green_Para_Cage.bbmodel |
@@ -2876,6 +2875,7 @@ Milestone: World and vehicles.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Cage textures (7) | Cage look | Ready to import | F4.4 | One PNG in each REPO cages/ folder |
+| Cage flatbed texture | Flatbed look, one texture for the three lengths | Ready to import | F4.4 | REPO vehicles/cage_flatbed/textures/cage_flatbed.png |
 | Jeep tow hitch texture | Hitch look | Ready to import | F4.4 | REPO vehicles/jeep_tow_hitch/textures |
 | FMTV truck texture | Truck look | Ready to import | F4.4 | REPO vehicles/truck_fmtv_camoflauge_cargo |
 

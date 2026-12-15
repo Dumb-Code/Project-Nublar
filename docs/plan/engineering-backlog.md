@@ -7912,8 +7912,9 @@ Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults
 
 #### Scope: Flatbed and towing
 
-- [ ] The flatbed is a new version of the trailer part of `mobile_generator_01` (D851): chassis, axle, wheels, towbar and lights, without the generator body, doors, screen and power ports. Its deck is 2.0 × 3.4 blocks today, so each cage needs a longer and wider deck with more axles.
-  - Three deck lengths, for cages up to 5.1, 9.0 and 17.3 blocks (D855).
+- [ ] The flatbed is a new version of the trailer part of `mobile_generator_01` (D851): chassis, axle, wheels, towbar and lights, without the generator body, doors, screen and power ports. The three models are in REPO `vehicles/cage_flatbed/` (approved by the lead 2026-12-15). Each wheel is a bone of its own.
+  - Three deck lengths (D855). Short: deck 3.5 × 5.1 blocks, 1 axle. Medium: 4.6 × 9.0, 2 axles. Long: 5.1 × 17.3, 3 axles.
+  - Over the wheels they are 3.75, 4.9 and 5.4 blocks wide. The medium one passes a 5-block gate with about 0.06 blocks on each side.
 - [ ] The Jeep tows it with the `jeep_tow_hitch` model. `jeep_coupling.json` gives the coupler, the axle and the swivel points.
 - [ ] A click moves a cage between the ground and the flatbed beside it (D854).
 - [ ] The trailer follows the hitch by the axle distance. The speed of a vehicle with a load: value open.
