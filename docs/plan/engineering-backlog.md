@@ -264,7 +264,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b and F1.4c | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b, F1.4c and F1.5b | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.4, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
@@ -726,6 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
+- F1.5b: gene balance after the science review (D867 to D869).
 - F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
 - F1.8: Incubator.
@@ -739,6 +740,7 @@ flowchart LR
   M0 --> F11["F1.1"] --> G1
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
+  G2 --> F15b["F1.5b"]
   F111 --> F111b["F1.11b"]
   G2 --> F111b
 ```
@@ -1703,16 +1705,18 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - [ ] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
   - The values: incubation failure chance, a stat trade-off list, an abnormal-behaviour chance.
   - s = donor share ÷ 50 %. The donor share is the total share of all donors. Each donor has at most 50 %. The numbers are config values, tuned in playtest.
+  - F1.5b halves the share of chicken and parrot DNA in s (D868).
   - incubation failure = 25 % × s² + 2 % per edit
   - abnormal behaviour = 10 % × s² + 1 % per edit
   - trade-off strength = min(100 %, 20 % + 60 % × s² + 5 % per edit). It is the share of a stat gain that its paired stat loses.
   - Example: a 40 % bee donor with no edits gives 16 %, 6 % and 58 %.
 - [ ] Stat trade-offs: five pairs in data. The trade-off strength above grows with donor share and edit count.
-  - speed up lowers health
+  - speed up lowers health. F1.5b changes the cost to `energy`, the stamina maximum (D869)
   - strength up raises hunger
   - size up lowers speed and raises hunger
   - defense up lowers speed
   - health up lowers regen
+  - F1.5b adds a sixth gain: intelligence up lowers egg clutch and stress tolerance (D867)
 - [ ] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
   - Every risk behaviour keeps the warning before an attack. The Debug Stick names it.
   - The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %).
@@ -1963,6 +1967,40 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - The preview cuts off large animals and does not turn. The player model beside it looks up in one fixed pose (lead playtest 2026-10-24).
 
 **Changed since last review:** Phenotype gene: at 100 % DNA, once every variant is hatched on the drive, the player mixes variants layer by layer (model, base, belly, detail colours, any number of pattern layers in a drag-and-drop order), with no edit slot and no risk; the Colour gene keeps the C5 B window with variant tags; the preview zooms and has an Inspect view (D811). Gene sliders unlock at 70 %, donor sliders at 50 %. Attack and defense edits need 90 %. Clone count unlocks edit slots. Jump can clear the low post. Risk curve and slider range set. Donor pick by click. Risk panel position set. Preview fits, turns by itself and by drag, and shows black under censor static below 30 % DNA. Player model looks toward the mouse. Triceratops horn set and horn colour lists. Basic and Advanced switch, donor rows with colour sets, "+ Add donor" and locked rows, DNA mix bar, gene control layout (D300 to D303). The animal picker and the gene control show only on demand (D314). Agility gene (D757). Clone variation ± 8 % (D725). Colour families, a lightness step, no two layers in the same shade with a nudge, and linked layers (D718, D796 to D798). Named variants at 100 % DNA (D800). Size roll from the skin set (D795). Colours save by layer name.
+
+### F1.5b: Gene balance after the science review
+
+F1.5b changes three balance rules of the built gene editing: what intelligence costs, how risky bird DNA is, and what speed costs.
+
+- **Size:** S
+- **Depends on:** F1.5
+- **Runs beside:** F1.6. No package waits for it. The M1 exit gate does.
+- **Touches:** `J/api/dinosaur/TradeOffPairs`, `GenomeRisk`, `DinoData.donorSharePercent`, `J/config/RiskCoefficients` and `EditingConfig`, `RiskStrip` and the effect rows of the Edit tab, their unit tests, `docs/config-reference.md`.
+
+**In game:** a clever dinosaur lays fewer eggs and gets stressed sooner. Chicken and parrot DNA is the safe filler for a first dinosaur. A fast dinosaur tires sooner, and keeps its health.
+
+The rows come from the lead's talk on 2026-12-15 about two science documents. All numbers are start values, tuned in playtest.
+
+#### Steps
+
+- [ ] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
+  - `TradeOff` gets a weight, 1.0 for every other pair. Key: `editing.risk.intelligence_stress_weight` 0.5.
+  - Only a gain from donors or edits costs. The hyper intelligence that every Velociraptor has from hatch costs nothing.
+  - The lead's held feedback of 2026-12-13 merges Fertility and Egg clutch into one gene. After that merge, the cost lowers the merged gene. The package built second makes the change.
+- [ ] Chicken and parrot DNA, every variant, counts at half its share in s of the risk model (D868). This changes D570 for these two donors. All other donors still count in full, together.
+  - s = (share of the other donors + 0.5 × share of chicken and parrot) ÷ 50 %. It enters all three risk values.
+  - The gene effect of a donor still reads its full share.
+  - The donors are data: an entity type tag `projectnublar:low_risk_donors`. Key: `editing.risk.low_risk_share_factor` 0.5.
+  - Example: 50 % chicken with no edits gives 6.25 % failure, 2.5 % abnormal behaviour and 35 % trade-off. Any other donor at 50 % gives 25 %, 10 % and 80 %.
+- [ ] Speed up lowers `energy`, the stamina maximum, and no longer lowers `health` (D869). This changes one of the five D45 pairs. The other four stay.
+- [ ] The risk strip and the effect rows show the new costs in the frame of the change.
+
+#### Acceptance
+
+- Unit tests: the two examples above; a mix of 25 % chicken and 25 % wolf gives s = 0.75; a genome with no gain in intelligence or speed keeps its values.
+- A raptor with a speed edit has the health of an unedited one and a lower stamina maximum.
+- An unedited Velociraptor has no egg or stress cost.
+- The Edit tab, the egg and the hatched animal read the same values.
 
 ### F1.6: Sequencer: synthesis
 
@@ -2676,6 +2714,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
   - On chunk load, an egg hatches at once if its hatch time is in the past.
   - The baby's UUID comes from the egg's UUID. The egg is removed in the same tick, and only after the baby is added. A failed add keeps the egg for the 100-tick retry. So a save holds the egg or the baby, never both and never neither (BD-35, row G154a).
 - [ ] A player who breaks a placed egg gets an egg item with its `DinoData`.
+- [ ] **Chirps (D862).** A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail chirps too.
 - [ ] Space check: before the hatch, test free space for the baby box.
   - If blocked, retry after 100 ticks (5 s).
   - Show an action-bar message to players within 8 blocks.
@@ -4560,6 +4599,7 @@ Research designs cited as BD-<n> are in `reports/Book of Dragons and FAUNA Engin
 - Animation speed that follows body size (D14).
 - The `tranqed` clip (F4.3).
 - The crouch before a pounce (D53). In Beta, raptors leap with the `pounce` clip. The Art list row "Crouch-then-leap" is the only place this waits. No code until that clip exists.
+- The scrape of the ground before mating (D873). The Art list rows "Mating scrape" (Tyrannosaurus, Dilophosaurus) are the only place this waits. No code until a clip exists. In Beta the pair walks together (F2.5, D861).
 - A play clip. Play uses the run clip and the Velociraptor pounce.
 - Turn lean (D337): a damped spring rolls the body by turn rate times speed, before the leg IK. It can come after Beta, once the leg IK works on its own (Unassigned backlog).
 - Moving pupils (D745): they wait for a model with a movable pupil.
@@ -4835,6 +4875,10 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 - [ ] Soft calls: a young animal that invites a mate to play plays its species' contact call sound, at most once per 40 ticks. An animal that sets out to check a noise plays it with the chance `behaviour.investigate_call_chance` (0.5), at most once per 100 ticks. The sound has no clip and no game event, so no animal hears it as a noise. A species stays silent until its contact call sound is Done (BD-36, row B122b).
 - [ ] Every call plays (D349). No dinosaur sound shorter than about 10 s has `"stream": true`. Vanilla 26.2 plays at most 8 streamed sounds at once, music included. Today all 37 T. rex entries stream.
 - [ ] Variation (D351): every dinosaur sound plays through the voice pitch of `Dinosaur.getVoicePitch` (up to ±0.2 at random, 1.5 for a hatchling) and a small random volume. Roars, calls, footsteps and keyframe sounds included. Today the `ThreatDisplay` roar plays at pitch 1. The volume range is a config value, set in playtest.
+- [ ] Size sets the voice pitch (D860). The largest adults of a species sound about 15 % deeper than its middle size, and the smallest about 10 % higher. Between them the pitch follows the size in a line.
+  - The random part of an adult voice falls from ±0.2 to ±0.05, so the size can be heard. Keys: `sounds.size_pitch_low` 0.85, `sounds.size_pitch_high` 1.10, `sounds.voice_pitch_jitter` 0.05.
+  - It compares animals of one species only. The size gene and the size roll both count. A hatchling keeps its own sounds and pitch.
+  - Before the numbers are fixed, the lead hears one roar at several pitches on a local listening page.
 - [ ] Levels (D350): the sound files follow the Global constraints "Sound files" rule: one loudness target per sound class, true peak at or below -1 dBFS, mono.
 - [ ] Hearing range per sound: roars, warnings, calls, alarms, broadcasts, bellows, nest calls and mating calls carry 48 blocks, every other dinosaur sound 20. One code table sets both the server send range and the `attenuation_distance` in `sounds.json`. Every dinosaur sound plays at volume 1 or less, so both edges match. A unit test fails a sound event with no table entry. AI hearing (BD-10) does not read this table (BD-36, row G89b).
 - [ ] Subtitles (D352): roars, calls, threat sounds, hurt and death of every species have a subtitle translation key `subtitles.projectnublar.<event>` with an `en_us.json` line, for example "Tyrannosaurus roars". Footsteps, eating and breathing have none. Today 7 T. rex events carry plain-text subtitles such as "t.rex roar".
@@ -5238,6 +5282,19 @@ Stress start values for playtest (proposal, lead decides):
 - A sleeper does not move, and its need recovers.
 - Damage wakes it and sets `WAKE_LOCK` for 200 ticks and `SLEEP_COOLDOWN` for 6,000 to 8,000 ticks (`sleep.damage_cooldown_ticks`). Only damage sets the cooldown (D272).
 - In REST, each animal makes one drowsy roll per second inside its own rest window, at a base chance of 1/30 that the next bullet modifies, and one rouse roll at 1/240 per second, so a herd settles one at a time. A rouse ends the current sleep with no cooldown, and the animal may lie down again at once.
+  - In a group with 3 or more adults, the watch (D858) replaces the rouse roll.
+- [ ] **Watch (D858):** a resting group with 3 or more adults takes turns on watch, in every sleep window of its species.
+  - One adult at the outer edge of the group gets up, faces outward and looks around for 600 ticks (30 s). Then it lies down and sleeps at once, with no drowsy roll.
+  - After a gap of 300 ticks (15 s) with nobody on watch, the next adult starts. It is the adult at the edge that has waited longest, so the side changes.
+  - On watch at one time: 1 of 3 to 6 adults, 2 of 7 to 12, 3 above that. Two on watch stand on different sides.
+  - Clips: the Gallimimus uses its sentry clip. The others stand and use their look clips. No new clip.
+  - Young, hurt and starving animals take no turn. A lone animal and a pair have no watch.
+  - Watch time counts as sleep in the full-sleep test, so no animal loses a night to its turns.
+  - A player can pass behind an animal on watch only when the species has a view cone (F2.6 `view_cone_degrees`).
+- [ ] **Midnight graze (D863):** near tick 18,000 a sleeping Triceratops or Brachiosaurus herd gets up, grazes within 8 blocks of its beds for 1,200 to 2,400 ticks, and lies down again.
+  - It starts on the leader's offset. It starts no journey. With no food in reach, the animals stand and look around, then lie down.
+  - The time counts as sleep in the full-sleep test. The species stay diurnal. A threat in the box or a live danger place stops it.
+  - An animal that the nocturnal gene moved to other sleep windows has none.
   - The drowsy chance is 1/30 × the Stress Tolerance factor (D722) × f. f = 1 + the stamina spent in the last 24,000 ticks ÷ 2 full bars, at most 2 (D770). Spends are kept in 24 saved hourly slots. Drowsy rolls run only inside the animal's own window (BD-24 rule 2).
 - **Full sleep:** sleep that adds up to `sleep.full_share` (0.6, tuned in playtest) of the animal's own window. A rouse does not reset the count. A window with no full sleep counts as lost sleep.
   - Examples: 4,800 ticks of an 8,000-tick window, 1,200 ticks of a 2,000-tick nap.
@@ -5281,6 +5338,7 @@ Stress start values for playtest (proposal, lead decides):
   - The search starts near the group's food position. It skips blocks in the F2.0 `FoodClaims` map and stand points inside a mate's spacing.
   - A found block is claimed with an expiry. No two animals target one block.
   - Brachiosaurus takes the high leaves, smaller animals the low plants. F2.0 owns the claim map and the rule.
+- [ ] **Stand and strip (D866):** a Brachiosaurus eats every leaf block that it can reach from its stand point before it walks to the next one. It claims one block at a time, so mates still find food.
 - **Idle grazing:** a herbivore that is content or idle grazes a grass or plant block in its reach with its eat clip.
   - The F2.0 idle pool starts it. This search finds the block, and F2.0 `FoodClaims` claims it.
   - Each idle graze adds `needs.idle_graze_hunger`: 0.01 of the hunger maximum (proposal, lead decides).
@@ -5460,6 +5518,9 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `needs.exertion.sprint_cost_per_block`, `.strike_cost`, `.spit_cost` | 0.00025, 0.00025, 0.005 of the hunger maximum (D772) |
 | `needs.stamina.regen_pause_ticks` | 40 |
 | `sleep.moved_rouse_share`, `.moved_rouse_min_blocks` | 0.25, 0.25 |
+| `sleep.watch.min_adults`, `.turn_ticks`, `.gap_ticks` (D858) | 3, 600, 300 |
+| `sleep.watch.two_from`, `.three_from` (D858) | 7, 13 |
+| `sleep.midnight_graze.start_tick`, `.min_ticks`, `.max_ticks`, `.radius` (D863) | 18,000, 1,200, 2,400, 8 |
 | `danger.max_places`, `.merge_radius`, `.range`, `.life_ticks`, `.path_cost` | 8, 3, 6, 24,000, 8 (D734) |
 | `danger.own_gap_ticks`, `.witness_gap_ticks` | 20, 100 |
 | `bed.roof_reach`, `.solo_radius`, `.young_radius`, `.max_walk` | 10, 12, 8, 48 (D738) |
@@ -5509,6 +5570,9 @@ GameTests on both loaders.
 - A Brachiosaurus eats leaves at height 8, and a Triceratops does not.
 - An animal eats only from a stand point where its head touches the food, water or feeder.
 - Herd members in REST fall asleep and wake on different ticks.
+- A sleeping herd of 5 Triceratops has at most 1 adult on watch, at the edge and facing outward, and gaps with none. Over one night at least 3 different adults take a turn, and every adult reads a full sleep. A herd of 10 Gallimimus has at most 2. A pair of T. rex has none (D858).
+- A Triceratops herd with grass at its beds gets up once near midnight, eats and sleeps again, and reads a full sleep. A Gallimimus herd does not get up (D863).
+- A Brachiosaurus with 6 leaf blocks in reach of one stand point eats all 6 before it walks (D866).
 - A starving dinosaur does not sleep in its window. A dinosaur with a monster in its box does not sleep.
 - A raptor with dropped meat and a stocked feeder in range eats the meat first.
 - A thirsty Dilophosaurus whose only water is 48 blocks away, at a pond it drank from before, treks there and drinks.
@@ -5585,7 +5649,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - **Leaders.** Each herd and pack has one leader. A rival challenges the leader with a display, and no animal gets hurt.
 - **Calls.** Dinosaurs call to warn, gather and threaten.
 - **Pack hunts.** A Velociraptor pack picks one prey, surrounds it and attacks together.
-- **Nests.** A calm pair builds a nest from local blocks and lays eggs. Adults guard the nest and the young.
+- **Nests.** A calm pair builds a nest from local blocks and lays eggs. Adults guard the nest and the young. A Brachiosaurus leaves its eggs and guards only its young (D864).
 
 - **Today in the code:** a herd's capacity is set when the herd forms. A `/reload` that changes `group_size_max` does not reach existing herds. This package corrects it.
 
@@ -5820,6 +5884,16 @@ Build in this order.
   - A row only widens reactions: the 12-block stalker line below, and the F2.6 flee and display distances. It never makes a prey or attack target and never changes the D438 lists or the prey score.
   - `threat_memory.effect` (0 to 1) scales the effect in playtest (BD-1).
 
+- [ ] **Bunching (D859):** a Triceratops or Brachiosaurus herd closes up when it is in danger.
+  - It starts when a member sees a hunter, when the herd hears a herd alarm, or when a member is hurt.
+  - A player starts it only as a real threat: after a hit on a member, at a warning display toward that player, or when a member that sees the player has a fear of 50 or more. A trusted keeper never starts it.
+  - The members stop grazing and walk in around the place where the leader stands at the start, at the tight slot spacing (personal space + 1). The place stays fixed, so a leader that charges does not pull the herd along. It reuses the close-up on arrival (D478).
+  - The young go to the side away from the threat. The adults nearest the threat face it. The others fill in behind.
+  - The F2.6 warning and attack rules do not change: the nearest adult warns and fights, and the others hold their places.
+  - It ends 200 ticks after the last sign of danger. Then the herd spreads out and grazes.
+  - A member with no free place stops at the nearest one. A bunched member is not a stray for the D520 prey score.
+  - The Gallimimus never bunches: it runs.
+
 ##### Dominance and leaders
 
 - Dominance comes from size, age and the aggression gene. It picks the leader. The leader chooses where the group goes.
@@ -5877,6 +5951,10 @@ Build in this order.
 - **T. rex pair hunt:** one chases, and the second circles to cut off the target from the far side (180°), with no wait.
 - **Dilophosaurus:** a group hunts together, on the pack hunt rules.
   - It may open a hunt with one spit, then bites. A pack member spits only after the attack call, an ambusher only after it leaves the ambush (F2.6, D792).
+- [ ] **Dilophosaurus drive and ambush (D865):** two or more hunters split. One hides at a hidden spot (see "Ambush" below) and stays still. The others come at the prey from the far side and drive it toward the hidden one, which springs out at 6 blocks.
+  - Only for prey that flees: a flee species, a vanilla animal, a player. Against a standing species they use the pack hunt rules.
+  - When the prey breaks off to the side, or after 600 ticks, the hidden hunter joins the chase.
+  - With no hidden spot within 24 blocks of the prey, or with one hunter, the hunt runs as before.
 - **Hunt end:** a member at 0 stamina leaves, takes its cooldown and rests. The pack hunt ends when the leader's chase ends, the target is lost, or under half the starting members still chase.
 - **Target change:** after a herd alarm, the leader may change target once per hunt. The new target is a baby or a member outside its herd area within 8 blocks of the old target.
 - **Lost target (D712, BD-3):** a pack leader never switches prey by score; its one change after a herd alarm stays (row I2). The pack hunt's target is lost (D55) at the first of: the target is dead, removed, unloaded or in another dimension; it enters the failed ring; or the leader's look at the empty last seen spot reaches 40 ticks. Then every member whose target carries this hunt's episode drops it once. A member that left the hunt keeps its own target.
@@ -5923,6 +6001,11 @@ Build in this order.
   - She picks the nearest eligible same-species animal of the other sex within 16 blocks with no target.
   - She tests paths for at most 6 candidates, and approaches for at most 300 ticks.
   - Mating starts when both boxes, inflated by 3 blocks, touch. Use SBL `BreedWithPartner`.
+- [ ] **Walk together (D861):** after the pair meets and before it mates, the two walk side by side for 1,200 ticks (1 minute).
+  - They walk slowly near the place where they met, stop together, look at each other and answer each other's mating calls. Existing clips only.
+  - Stress above the threshold, damage or a threat ends the walk with no mating. The female searches again at her next poll.
+  - In tight ground they walk one behind the other. With no free path they mate at once, so the walk never blocks breeding.
+  - The gates and the fertility roll do not change. The Breeding Wand skips the walk.
 - Fix the `isMate` UUID comparison and the `nextInt(1,2)` clutch. Give each young its own genome copy.
 - **Creative wands:** Breeding Wand and Birthing Wand, creative only, with the creative-only recipe mark.
   - The Breeding Wand pairs two animals of one species and other sexes. It skips age, health and cooldown, never the species test.
@@ -5936,6 +6019,10 @@ Build in this order.
 - The nest size follows the egg class. The nest blocks stay after the hatch, and the pair uses the nest again.
 - With `mobGriefing` off, or with no room, she lays the eggs on the ground, on a floor block from a tag.
 - **Hatch:** a nest egg waits 3 in-game days (72,000 ticks), then shakes 60 s and hatches at `hatch_success`. Lab eggs keep their own rules (F1.9).
+- [ ] **Chirps (D862):** in the last 6,000 ticks (5 minutes) before the shake, the eggs of a nest chirp, and more often as the hatch comes near. At most 2 eggs of a nest chirp at a time.
+  - The sound is the hatchling sound of the species at low volume. No new sound file.
+  - The parents hear it, walk back and stay within 8 blocks of the nest until the hatch. An urgent need still comes first. Brachiosaurus parents do not come (D864).
+  - Eggs that will fail chirp too, so the sound does not tell which eggs hatch.
 - Nest eggs use the natural egg texture (F1.9).
 - A nest egg's young carry no `sourceDrive`: clear it in `DinoData.toBredYoung`, or record no hatch for a bred egg, so that a lab drive's hatch ledger (F1.5) counts only its own clones. Today bred young keep the mother's `sourceDrive`, which is harmless only while no bred egg hatches through `IncubatedEggItem`.
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
@@ -5955,7 +6042,8 @@ Clutch size and nest hatch rate:
 ##### Young and guarding
 
 - Adults guard nests and young.
-- Eggs count as young. Parents that see a player near their eggs warn and attack, as for young.
+- [ ] **Brachiosaurus eggs (D864):** a Brachiosaurus lays its eggs and walks away. It does not guard the nest, and a player near the eggs or a broken egg provokes nothing. The herd guards the hatched young as every species does.
+- Eggs count as young, except Brachiosaurus eggs. Parents that see a player near their eggs warn and attack, as for young.
 - A player who breaks a nest block or an egg becomes the target of the guarding parents at once (D498).
 - A player who breaks a feeder, a nest block or a tree that an animal eats from, inside that animal's personal space, raises its stress (D498). The F2.0 stress rules decide what follows.
 - A bred young is male or female at 50/50.
@@ -6009,6 +6097,11 @@ One pure function with tests.
 | `breeding.gestation_ticks` | 24,000 |
 | `breeding.nest_egg_wait_ticks` | 72,000 |
 | `breeding.nest_needs_mob_griefing` | true, else the eggs lie on the ground |
+| `breeding.walk_ticks` (D861) | 1,200 |
+| `breeding.chirp_ticks`, `.chirp_max_eggs`, `.chirp_parent_radius` (D862) | 6,000, 2, 8 |
+| species `behaviour.guards_eggs` (D864) | true, false for the Brachiosaurus |
+| `herd.bunch.calm_ticks`, `.player_fear` (D859) | 200, 50 |
+| `ai.hunt.drive.max_ticks`, `.spot_radius` (D865) | 600, 24 |
 | `ai.flee.herd_heading` (D710) | true |
 | `ai.flee.heading_spread_deg` (D710) | 30 (0 to 90) |
 | `ai.flee.heading_step_ticks`, `.max_turn_degrees`, `.front_cone_degrees`, `.lookahead_blocks`, `.mover_speed` (D710) | 20, 45, 60, 8, 0.05 |
@@ -6129,12 +6222,17 @@ Both loaders.
 - A hoglin-DNA raptor runs at once at a sheep that faces away 14 blocks off. A wolf-DNA raptor whose sheep faces it passes within 2 blocks of a point behind the sheep, then pounces within 6.5 blocks (D709).
 - A Velociraptor ambush at a trough with a 2-high hedge 6 blocks north: it waits behind the hedge, and the line from the trough's stand point to its eyes hits the hedge. In open ground it takes the cover choice as before (BD-37, row B58b).
 - A T. rex closing on a no-AI Triceratops stops with the two boxes apart and lands its strike (BD-37, row M111a).
+- Three Dilophosaurus hunt a sheep near a pond with a hedge: one waits still behind the hedge, two come from the far side, and the hidden one springs out when the sheep is 6 blocks away. The same three against a Triceratops use the pack places (D865).
+- Five grazing Triceratops, one of them 15 blocks away, see a raptor pack: they close up round the leader's place, a young one stands on the far side, and they graze again 200 ticks after the pack is gone. A keeper with familiarity 60 and fear 0 walks through the herd and no member moves in. After that player hits one, the herd closes up (D859).
 
 **Breeding, nests and young**
 
 - A T. rex pair builds a nest from local blocks. Its eggs follow the clutch and hatch rates over 20 trials (accelerated time). The eggs hatch after 3 in-game days.
 - In a desert the nest is sand. With `mobGriefing` off, the eggs lie on the ground and no block changes.
 - A player near the eggs gets a warning, then an attack from a parent that sees the player.
+- A player who stands at a Brachiosaurus nest and breaks an egg gets no warning and no attack for the egg. A player near a Brachiosaurus hatchling gets the warning (D864).
+- A T. rex pair walks together for 1,200 ticks and then mates. A hit on one ends the walk with no mating. In a pen with no room to walk, the pair still mates (D861).
+- The eggs of a Velociraptor nest chirp in the last 6,000 ticks, never more than 2 at once, and both parents come within 8 blocks (D862).
 - A Velociraptor pack of 3 adults with 2 young counts as 3 for its group size.
 - A stressed pair does not breed. A hurt pair does not breed. A pair with its own young under half grown within 16 blocks does not breed.
 - A laid egg holds the parents' mix: a GameTest reads the genome the egg stores. F2.7 adds the syringe sample of the egg and tests it.
@@ -6200,12 +6298,17 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 - Build each channel from vanilla pieces:
   - **Sight:** a 20-tick sensor over players in follow range. The sensor lists the players inside the largest sight range the animal can have, then tests each one against its own gene-scaled range (D724, BD-5). Each species has a view cone and a cached line of sight.
   - **Sight score (D723):** score = 1 − distance ÷ sight range − angle penalty − up to 0.3 for a small target − 0.35 in water − darkness. Darkness = 0.8 × (1 − light ÷ 15) at the target's position for a diurnal species, 0.4 × (1 − light ÷ 15) for a cathemeral one (the three carnivores). The Nocturnal gene shrinks the darkness term: +50 % halves it, +100 % removes it, a negative value adds nothing. A score of 0 or less is no notice.
+    - A glowing (bioluminescent) target has no darkness term: prey sees a glowing hunter at night as by day, and a hunter sees glowing prey (D871).
     - Notice chance = D162 activity level × score, + the D112 intelligence points, + 15 points for hyper intelligence, held to 0 to 100 %. Intelligence is read once, from the one rating reader.
     - Sneaking keeps the 25 % level and the small-target term. There is no sneak range factor.
     - Animal targets (D723): the score and its chance also decide when an animal first notices another animal: prey a predator, a predator its prey. Once noticed, plain line of sight keeps the target, with no new roll per check, as for players. At most 8 first-notice rolls per animal per scan (`detection.animal_notice_rolls`, 1 to 64, default 8). Its own group, its parents and its young are known and are never rolled. The score runs only over the entities that the sensor already found.
     - The F2.6 task plan sets `view_cone_degrees`, `follow_range` and `hearing` per species. Until then: no angle penalty, sight range = the follow-range attribute, hearing 1.0 (BD-10).
   - **Sound:** a `VibrationSystem` listener with a species event tag, a radius and a 40-tick cooldown.
   - **Hearing range (D716):** by sound type, in blocks: eat 6; step and swim 12; block place and break 18; voice 20; fight 24; roar 64; long call 128. Each range × the species `behaviour.hearing` (0 to 2, default 1.0). A moving listener hears × (1 − 0.6 × min(1, speed ÷ 0.25)), down to 40 % at 0.25 blocks per tick. Alarm calls are never reduced. Vanilla game events stop at 16 blocks after these factors. Nublar's own events register with radius 40 (voice) and 128 (roar, call, alarm call) (BD-10).
+  - **Asleep (D857):** a sleeping animal makes no sight roll. It hears at a third of its ranges: a walking step at 4 blocks, a placed or broken block at 6, a voice at 7, a fight at 8, a roar at 21. A sprinting step reaches 8 blocks. A sneaking player makes no step sound, so a player can sneak right up to it.
+    - A sound in range wakes it as a rouse, with no `WAKE_LOCK` and no `SLEEP_COOLDOWN`. It lifts its head, looks toward the sound for 60 ticks and makes its normal notice rolls. With no notice it goes back to sleep.
+    - One woken animal does not wake the others. A herd alarm wakes the whole group at any distance, and herbivores of another group within 8 blocks.
+    - The F2.4 wake rules stay: damage, a threat in the box, a danger place, a moved sleeper.
   - **Rolls:** one roll per awareness episode, kept in a memory with an expiry. One roll every 200 ticks (10 s) for each player in range, `detection.episode_ticks`. Inside twice the personal space, the roll runs every 20 ticks, so a walking player is noticed before the personal space.
   - **Observation log (BD-6 parts F and G, row I4):** each actual awareness roll writes the player's slot: sight with its reason, base and final chance; sound; thermal. The D1 sight queries write nothing. 8 slots per animal (`debug.observation_slots`); a new player takes the oldest. The F2.1 Debug Stick page reads it.
 - Every "is a player near" radius is 128 blocks or less.
@@ -6224,8 +6327,10 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 
 `DetectionService` builds three F2.7 gene effects:
 
-- **Camouflage:** a still animal is hard to see beyond a range.
+- **Camouflage:** a still animal is hard to see beyond a range. It costs stamina (F2.7, D871).
 - **Thermal detection:** it detects players through walls within a range.
+- [ ] **Hidden by heat (D870):** a player within 3 blocks of fire, soul fire, lava or a lit campfire is not found by heat. Sight and hearing still work. No biome changes it.
+- [ ] **A sleeper's hearing (D857):** the rules are under "Detection", "Asleep".
 - **Hyper intelligence:** +15 points on the notice chance, added once (D723).
 
 #### Threat display
@@ -6265,7 +6370,7 @@ Connect `ThreatDisplay`:
 - A standing animal retreats from an attacker with more than the retreat ratio × its threat. The ratio is gene-scaled: `genes.retreat_threat_ratio` + `genes.stress_tolerance.retreat_ratio_spread` × u, so 1.5 to 2.5 at the start values (F2.0, D722, BD-5). The D523 re-check uses the same ratio. The low-health override and the never-retreat cases stay.
 - **Re-check in a fight (D523):** every 20 ticks of a fight, each fighter runs the stand-or-retreat test again. The threat reads current health, so the ratio moves as the fight goes on.
   - A fighter also retreats when it is below the limp line (30 % health) and its opponent is not.
-  - These never retreat: the Brachiosaurus, a parent that guards young or eggs, and an animal with no flee path.
+  - These never retreat: the Brachiosaurus, a parent that guards young or eggs (a Brachiosaurus guards only its young, D864), and an animal with no flee path.
   - No flee path: 3 failed escape attempts against one opponent inside 200 ticks. An attempt fails with no flee point, no path, a path that gains less than 4 blocks, or a walk that ends stuck; a refused path search neither counts nor resets. The animal then keeps the opponent as its target. Every 60 ticks it tests one flee path; when one opens, it retreats at the next re-check that still calls for a retreat (BD-2, row I1). In a closed pen, attempts count only after the F2.5 far-point walk (D739).
   - A retreat uses the avoid memory of "Lost sight and fleeing". A defender does not follow past its personal space. A hunter follows by the hunt rules.
   - A retreat writes the fight result that F2.5 reads (D524). Start values, a proposal for playtest.
@@ -6319,7 +6424,7 @@ Connect `ThreatDisplay`:
 - **Reaction distance per player (D702):** r = personal space × clamp(1 + 0.5 × fear ÷ 100 − 0.5 × known ÷ 100, 0.5, 1.5); known = familiarity. Warning start, warning cancel, the attack and the flee start read r.
   - No warning: a keeper with known 60 or more, fear below 10 and stress below 20; the D287 sneaking player with its food.
   - The D102 aggressive mood still warns at its notice range. The D492 hungry factor applies after this rule. Example, a Velociraptor: keeper 3 blocks, stranger 6, feared player 9 (BD-1).
-- **Young provoke always:** a player noticed near a baby provokes its parents at any distance they can see. Eggs count as young.
+- **Young provoke always:** a player noticed near a baby provokes its parents at any distance they can see. Eggs count as young, except Brachiosaurus eggs (D864).
 - **Startle by surprise (D704):** when a player crosses 6 blocks: a player the animal sees now never startles it. A player noticed earlier in this awareness episode, now out of sight, startles it if familiarity is 40 or less. An unnoticed player startles it if familiarity is 70 or less. A startle adds fear 10 × (1 − knew) × (1 − familiarity ÷ 100); knew = 0.5 for a player noticed earlier, else 0. The `startled` clip plays only where the Art list marks it Done; else the flee or the warning starts at once (BD-1).
 - Toward an animal of another herd or species, personal space works by the F2.5 rule "Crowding" (D766). Toward players it stays as above.
 
@@ -6421,6 +6526,8 @@ Connect `ThreatDisplay`:
 | `detection.hearing_range.eat`, `.step`, `.block`, `.voice`, `.fight`, `.roar`, `.long_call` (D716) | 6, 12, 18, 20, 24, 64, 128 |
 | `detection.vanilla_event_max_blocks`, `.hearing_move_floor`, `.hearing_move_speed` (D716) | 16, 0.4, 0.25 |
 | `behaviour.hearing` (species data, D716) | 1.0 |
+| `detection.asleep_hearing_factor`, `.asleep_sprint_blocks`, `.asleep_look_ticks` (D857) | 0.33, 8, 60 |
+| `detection.heat_cover_blocks` (D870) | 3 |
 | `behaviour.blind_spot_degrees` (species data, D717) | 0 for all six |
 | `detection.glance_max_ticks`, `.glance_min_ticks` (D731) | 40, 6 |
 | `detection.noise_place_radius`, `.noise_forget_ticks`, `.noise_count_cap` (D713) | 4, 200, 20 |
@@ -6455,6 +6562,9 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A sneaking player at 30 blocks is detected less often than a sprinting player at 10 blocks (100 samples).
 - Unit test: one roll per player per episode.
 - A still animal with camouflage is detected less often. An animal with thermal detection finds a player behind a wall within range.
+- A player sneaks to 1 block from a sleeping Triceratops and it sleeps on. A walking player wakes it at 4 blocks and not at 5, a sprinting one at 8 and not at 9. It looks around, and its mates sleep on. A herd alarm wakes them all (D857).
+- An animal with thermal detection finds a player behind a wall, and does not find the same player beside a lit campfire (D870).
+- At night with no light, a Gallimimus notices a glowing T. rex as often as by day (D871).
 - A dinosaur plays its threat display before the first hit. A player who leaves its reaction distance (D702) during it takes no hit.
 - Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
@@ -6536,17 +6646,24 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 
 - **Poison:** a bite applies Poison. The F2.6 spit reads it.
 - **Gender swapping:** only in a one-gender group, with no animal of the other gender. One animal changes gender over `editing.gender_swap_days` (default 10). The skin stays.
+- [ ] **Lone female (D872):** a female with the gender-swapping gene that is completely alone can lay one fertile egg with no male.
+  - Alone: an adult with no group and no animal of her species within 64 blocks for 3 in-game days. A lone animal does not change gender, because it has no group.
+  - One roll per in-game day at 1 %, at full health. One egg, and no second egg in her life.
+  - The egg hatches as a nest egg does, and it never fails. The young is a female with her mother's genes and 25 % less health.
 - **Lysine contingency:**
   - A full lysine reserve lasts 3 in-game days.
   - When it is empty, the animal falls into a coma and dies 1 in-game day later (config).
   - Lysine-rich food (chicken, eggs) tops up the reserve.
 - **Camouflage:** players cannot easily see the animal beyond a range while it stands still. A data list names compatible species. An ambusher with camouflage waits as long as one without it.
+- [ ] **Camouflage cost (D871):** hiding costs stamina while the animal is awake, from full to half in 1,200 ticks. At half stamina the animal shows itself, and it hides again from 75 %. So it always has stamina for a strike.
 - **Bioluminescence:** an emissive layer only, never a moving light source. Dynamic-light mods rebuild up to 8 sections per 0.1-block move.
+  - Darkness does not hide a glowing animal from other animals (F2.6, D871).
 - **Hyper intelligence:**
   - It takes items from chests and detects unpowered fences (the `FENCE_IS_LIVE` memory of F3.1). Whether it opens doors is decided with the fences (F3.1, D759). It adds 15 points to the notice chance after the activity and sight terms, once, beside the D112 intelligence points (F2.6, D723).
   - F2.7 gives the gene and the reader of the `FENCE_IS_LIVE` memory. The climb-out itself (walk to the dead section, climb over the wire, F26) lands with F3.1, which depends on M2. It is an approved exception to fence parity.
   - Every Velociraptor carries it from hatch.
 - **Thermal detection:** it detects players through walls within a range. A data list names compatible species.
+  - Fire, lava and lit campfires hide a player from it (F2.6, D870).
 
 This package registers camouflage, thermal detection and hyper intelligence. F2.6 builds their detection effects.
 
@@ -6555,11 +6672,11 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Gene | Compatible species | Donors |
 | --- | --- | --- |
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
-| Gender swapping | n/a | Vanilla frog |
+| Gender swapping (and the lone female, D872) | n/a | Vanilla frog |
 | Bioluminescence | All six | Glow squid |
 | Lysine contingency | All six | Chicken. Soy does not exist in Beta |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
-| Thermal detection | T. rex, Velociraptor, Dilophosaurus | Salmon, squid, glow squid, frog |
+| Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
 
 - One glow mask per species serves all its skin sets.
@@ -6595,6 +6712,8 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Key | Default |
 | --- | --- |
 | `editing.gender_swap_days` | 10 |
+| `special.lone_female.alone_days`, `.daily_chance`, `.radius`, `.health_factor` (D872) | 3, 0.01, 64, 0.75 |
+| `special.camouflage.drain_ticks`, `.stop_share`, `.resume_share` (D871) | 1,200, 0.5, 0.75 |
 | `sequencer.dino_syringe_min/max` | 25, 50 % |
 | `processor.remains_yield` | 50 % |
 | `lysine.reserve_days`, `lysine.coma_days` | 3, 1 |
@@ -6616,6 +6735,9 @@ See Art list → each species (bioluminescence glow masks, quirk sounds where th
 
 - Each special gene has a GameTest or a scripted manual check in the PR. F2.6 tests the detection effects.
 - The command grants a gene that a survival player cannot otherwise get.
+- A hidden T. rex at full stamina shows itself at half stamina after 1,200 ticks (D871).
+- With the daily chance set to 1, a female with frog DNA that is alone for 3 in-game days lays exactly one egg, and it hatches a weaker female. A female without the gene, and one with a mate 60 blocks away, lay none (D872).
+- Bat DNA gives thermal detection to a T. rex (D870).
 - A bioluminescent animal that walks in view causes no chunk-section rebuilds.
 - Each living source makes DNA that the Sequencer accepts.
 - A syringe sample of a laid nest egg reads the parents' mix before the hatch, and the egg still hatches (D03, D71).
@@ -8935,7 +9057,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D42 | F2.7 | Which Beta species can take camouflage and thermal detection? (reconciliation, Q3) | Answered in part 2026-10-12 (lead): thermal detection for T. rex, Velociraptor and Dilophosaurus. Bioluminescence for all six. Follow-up pass: camouflage for T. rex, Velociraptor and Dilophosaurus | Answered |
 | D43 | M0.B00, F2.7 | Do Velociraptor and Dilophosaurus carry hyper intelligence and poison from hatch? (reconciliation, Q4) | Answered 2026-10-12 (lead): every Velociraptor carries hyper intelligence from hatch. Special Genes wins over the plan default. Every Dilophosaurus carries poison from hatch (D181) | Answered |
 | D44 | F1.5 | What is "abnormal behaviour"? Does it reuse the F2.7 quirks? (reconciliation, Q5) | Answered 2026-10-12 (lead, follow-up pass): a separate list (M0.B00 `risk_behaviours`). A risky genome may roll one at hatch. The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %, still warns) | Answered |
-| D45 | F1.5 | Which stats trade off? (reconciliation, Q6) | Answered 2026-10-12 (lead, follow-up pass): all five pairs. Speed up lowers maximum health, strength up raises hunger, size up lowers speed and raises hunger, defense up lowers speed, health up lowers regeneration. They grow with donor share and edit count | Answered |
+| D45 | F1.5 | Which stats trade off? (reconciliation, Q6) | Answered 2026-10-12 (lead, follow-up pass): all five pairs. Speed up lowers maximum health, strength up raises hunger, size up lowers speed and raises hunger, defense up lowers speed, health up lowers regeneration. They grow with donor share and edit count. Speed costs stamina since 2026-12-15 (D869), and intelligence has a cost (D867) | Answered |
 | D46 | F2.7, F3.1 | What does a hyper-intelligent animal do when it notices an unpowered section? (reconciliation, Q7) | Answered 2026-10-12 (lead): it walks to the dead section and climbs out over the wire (F26). This is a lead-approved exception to fence parity F27. Other animals keep away from fences. The Velociraptor and the Gallimimus also jump an unpowered fence whose top is within their jump rise (D754). RC23 resolved | Answered |
 | D47 | F1.5 | Can a jump edit clear a low fence? (reconciliation, Q8) | Answered 2026-10-12 (lead, follow-up pass): yes, reversed. A strong jump edit can clear the 3-block low-security fence. High fences still hold. The jump cap stays below the high-fence height | Answered |
 | D48 | F1.5 | Add a `scent` gene for the table's scent effects? (reconciliation, Q9) | Moot 2026-10-12 (lead): scent is not in Beta, so Beta needs no `scent` gene. RC9 is moot | Answered |
@@ -8944,7 +9066,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D51 | F2.7 | Special-gene slots: one, or 1-3 by sequence percent? (reconciliation, Q12) | Answered 2026-10-12 (lead): 1 slot at 50 %, 2 at 75 %, 3 at 100 % DNA, as the design doc says | Answered |
 | D52 | F2.4 | Is the social need the same as the company input? (reconciliation, Q13) | Answered 2026-10-13 (lead, final pass): no. Loneliness is part of stress, with no bar of its own. Below the group minimum, stress rises over time. The hover box shows "lonely" when it is the main cause. The company part of contentment reads the group size. "Alone" becomes urgent after 3 in-game days (D106). This supersedes section 11.10 "the social need is a need of its own" | Answered |
 | D53 | F2.5 | Velociraptor leap with the existing `pounce` clip, without a crouch? (reconciliation, Q14) | Answered 2026-10-12 (lead, follow-up pass): both. Raptors leap now with the existing pounce clip. A crouch-then-leap clip goes on the Art list for later | Answered |
-| D54 | F2.5 | Do T. rex pairs and Dilophosaurus groups hunt together? (reconciliation, Q15) | Answered 2026-10-12 (lead, follow-up pass): T. rex pairs hunt as a team: one chases, one circles to cut off. Dilophosaurus groups hunt together. This reverses the default "Dilophosaurus hunts alone" | Answered |
+| D54 | F2.5 | Do T. rex pairs and Dilophosaurus groups hunt together? (reconciliation, Q15) | Answered 2026-10-12 (lead, follow-up pass): T. rex pairs hunt as a team: one chases, one circles to cut off. Dilophosaurus groups hunt together. This reverses the default "Dilophosaurus hunts alone". Since 2026-12-15 a Dilophosaurus group drives prey into an ambush (D865) | Answered |
 | D55 | F2.4, F2.5 | When does a pack give up? (reconciliation, Q16) | Answered 2026-10-12 (lead, follow-up pass): accepted. When the leader stops, the target is lost, or under half the members still chase. No flight from a lost hunt in Beta | Answered |
 | D56 | F2.6, F2.5 | Do packs make herd journeys? (reconciliation, Q17) | Answered 2026-10-12 (lead, follow-up pass): only when hungry, to find prey. Otherwise they wander their home area. This replaces the default "no journeys" | Answered |
 | D57 | F2.0, F2.1, F2.5, F3.3 | Does dominance set the feeding order? (reconciliation, Q18) | Answered 2026-10-12 (lead): yes, for every species and every source (feeders, carcasses, plants). Within a group the higher dominance eats first, then the longest wait. The fixed "at most 3" goes: the source's size and the eaters' body widths set how many eat at once (F2.0). Values: D111 | Answered |
@@ -9721,7 +9843,7 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D543 | F1.4b, F1.1 | Are there enough fossils in forest, taiga and swamp, and enough that touch air? | Answered 2026-12-09 (lead): "Double them": forest 60, taiga 60, swamp 15 → 30. Fossils that touch air: measured again in a default world after D541, D542 and the new shares, then the lead sets the target | Answered |
 | D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
 | D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
-| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest | Answered |
+| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest. Chicken and parrot count for half since 2026-12-15 (D868) | Answered |
 | D571 | F1.5 | At which DNA share do the Triceratops horn set and horn colour lists open? | Answered 2026-12-10 (lead): 75 % Triceratops DNA | Answered |
 | D572 | F1.5 | Who makes the colour palettes (about 6 per colour layer per species)? | Answered 2026-12-10 (lead): an agent drafts them from each species' skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship | Answered |
 | D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Replaced by D725 (lead, 2026-12-09, confirmed again when shown this conflict): 8, so each stat within ±8 %. Tuned in playtest | Answered |
@@ -9908,6 +10030,26 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
 | D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
 | D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye. The lettering and the stripes of the modern gate turn dark on a white and on a yellow door ("Yes, dark lettering") | Answered |
+### D857 to D874: behaviour and gene ideas from the science review, of 2026-12-15
+These rows come from the lead's talk of 2026-12-15 about two research documents: "Real science for dinosaur behaviour" and "Real biology for the dinosaur DNA system". The numbers in the packages are start values, tuned in playtest.
+| D857 | F2.6, F2.4 | What wakes a sleeping dinosaur? | Answered 2026-12-15 (lead): a sleeping animal hears at about a third of its normal range, and sneaking is silent. A woken animal looks first. Only an alarm wakes the rest of the group | Answered |
+| D858 | F2.4 | Does a sleeping group keep watch? | Answered 2026-12-15 (lead): yes, "Take turns on watch": groups of 3 or more, one animal at the outer edge at a time, with short gaps. Bigger herds have more on watch | Answered |
+| D859 | F2.5 | Does a standing herd close up under threat? | Answered 2026-12-15 (lead): yes, the Triceratops and the Brachiosaurus, with the young on the safe side. A player starts it only as a real threat | Answered |
+| D860 | F2.3 | Does body size change the voice? | Answered 2026-12-15 (lead): yes, size sets the pitch, and the random part gets smaller. The lead hears samples before the numbers are fixed | Answered |
+| D861 | F2.5 | Can the player see that a pair will breed? | Answered 2026-12-15 (lead): yes, the pair walks together for about a minute before it mates | Answered |
+| D862 | F2.5, F1.9 | Do eggs make a sound before they hatch? | Answered 2026-12-15 (lead): yes, they chirp for the last 5 minutes, and the parents come back. They use the hatchling sounds | Answered |
+| D863 | F2.4 | Do the big herbivores feed at night? | Answered 2026-12-15 (lead): yes, a short midnight graze for the Triceratops and the Brachiosaurus. They stay day animals | Answered |
+| D864 | F2.5, F2.6 | Does the Brachiosaurus guard its eggs? | Answered 2026-12-15 (lead): no, the "Middle way": it leaves its eggs, and the herd protects the hatched young | Answered |
+| D865 | F2.5 | How does a Dilophosaurus group hunt? | Answered 2026-12-15 (lead): it drives prey toward a hidden partner. Against prey that stands, the pack rules apply (D54) | Answered |
+| D866 | F2.4 | Does a Brachiosaurus move after each leaf block? | Answered 2026-12-15 (lead): no, it eats all the leaves in its reach before it walks on | Answered |
+| D867 | F1.5b | Does higher intelligence have a cost? | Answered 2026-12-15 (lead): yes, both costs: fewer eggs, and a smaller drop in stress tolerance | Answered |
+| D868 | F1.5b | Do bird donors count less for risk? | Answered 2026-12-15 (lead): yes, chicken and parrot count for half. This changes D570 for these two | Answered |
+| D869 | F1.5b | What does speed cost? | Answered 2026-12-15 (lead): stamina, not health. This changes one of the five D45 pairs. The other four stay | Answered |
+| D870 | F2.7, F2.6 | Which donor gives thermal detection, and can a player hide from it? | Answered 2026-12-15 (lead): the bat joins the donors. Fire, lava and campfires hide a player. The frog stays the donor for gender swapping | Answered |
+| D871 | F2.7, F2.6 | Do camouflage and bioluminescence have a drawback? | Answered 2026-12-15 (lead): yes, both: camouflage costs stamina and stops at about half, and darkness does not hide a glowing animal | Answered |
+| D872 | F2.7 | Can a lone female lay a fertile egg? | Answered 2026-12-15 (lead): yes, but only with frog DNA and only when she is completely alone: rare, one weak young | Answered |
+| D873 | F2.3, Art list | Does a pair scrape the ground before mating? | Answered 2026-12-15 (lead): the clip gets an Art list row for the Tyrannosaurus and the Dilophosaurus. It waits until the lead schedules it. The pair walks together meanwhile (D861) | Answered |
+| D874 | F1.5b, F2.4, F2.7 | Which ideas of the review stay out? | Answered 2026-12-15 (lead): more risk for clones of clones, strength from cow DNA and the lab screen lines. Also not taken: a fixed cost per donor, dust baths, boredom of clever animals | Answered |
 
 ## Change log
 
@@ -10068,3 +10210,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
 - **2026-12-15 (lead: fence gates in M3):** D841 to D848 and D856. Gates leave the Unassigned list for the new M3 package F3.5.
 - **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun and flatbeds are the new M4 package F4.4. The FMTV truck that tows the long flatbed is in F4.2.
+- **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.

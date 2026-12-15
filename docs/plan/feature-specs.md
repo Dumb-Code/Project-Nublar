@@ -707,16 +707,18 @@ Risk curves are config values that playtests tune.
 - **Abnormal behaviour** = 10 % × (donor share ÷ 50 %)² + 1 % per edit.
 - **Trade-off strength** is the share of a stat gain that its paired stat loses. It is 20 % + 60 % × (donor share ÷ 50 %)² + 5 % per edit, at most 100 %.
 - Example: a 40 % bee donor with no edits gives 16 % failure, 6 % abnormal behaviour and 58 % trade-off.
+- **Bird DNA is the safe filler.** Chicken and parrot count at half their share in these three values. 50 % chicken gives about 6 % failure, and any other donor at 50 % gives 25 % (D868).
 
-**Stat trade-offs** come in five pairs. They grow with donor share and edit count.
+**Stat trade-offs** come in six rows. They grow with donor share and edit count.
 
 | Gain | Cost |
 | --- | --- |
-| Speed up | Lower maximum health |
+| Speed up | Lower stamina maximum (D869) |
 | Strength up | Higher hunger |
 | Size up | Lower speed, higher hunger |
 | Defense up | Lower speed |
 | Health up | Lower regeneration |
+| Intelligence up | Fewer eggs, and half as strong, lower stress tolerance (D867) |
 
 **Abnormal behaviour** is a separate list. A risky genome can roll one entry at hatch:
 
@@ -748,7 +750,7 @@ See Art list → Sequencer (Edit tab: base page, donor rows, effect panel, chrom
 - The game does not check edits and does not save layer colours.
 - Only gender and size change the animal.
 
-**Engineering:** backlog F1.5.
+**Engineering:** backlog F1.5. F1.5b holds the changes of D867 to D869.
 
 **Changed since last review:** Donor pick by row click then animal click. A strong jump edit can clear the low-security fence. Gene slider range and risk curves set. Clone-count edit slots added. Mob variants change colour only. Edit-tab preview fits its box, turns by itself and by drag, and shows a black animal under censor static below 30 % DNA. Steve looks toward the mouse. Triceratops horn set and horn colour are choice lists. Basic and Advanced switch with a sliding trapezoid. Donor rows with a three-colour set per animal, an "+ Add donor" button and a locked row. DNA mix bar. A donor pick fills its row in the same frame. Gene control with "From" chips, edit-slot marks and a centred slider. Locked gene bars take their group colour. The animal picker and the gene control show only on demand, and the preview uses their space. Agility gene. Named variants at 100 % DNA. A colour too close to another layer shifts a little.
 
@@ -1154,6 +1156,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 - **Wobble while incubating.** Each egg rocks gently side to side (about 4°) at a random moment every 30 to 90 s. The egg in the claw does not rock.
 - **Lab egg.** 60 s from placing to hatching. The shake starts at once, with no wait before it.
 - **Natural (nest) egg.** It waits 3 in-game days (72,000 ticks) after laying. Then the 60 s shake starts.
+- **Chirps.** A nest egg chirps for the last 5 minutes before it shakes, and a placed lab egg chirps while it shakes. It is the quiet sound of its hatchling (D862).
 - **Before hatch.** The placed egg shakes, then cracks, in 3 stages of 20 s. Each stage rocks harder.
 
 | Stage | Seconds | Rock interval | Look |
@@ -1602,7 +1605,7 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 | Brachiosaurus | Herbivore, high leaves | Diurnal: 22:00 to 06:00 | 3, herd of 3 to 5 | 10 blocks | Defends: bellow, then tail whip and stomp. Never flees |
 | Gallimimus | Omnivore | Diurnal: 22:00 to 06:00 | 6, herd of 6 to 12 | 5 blocks (startles at 6 by surprise, D704) | Flees. The herd bolts as one |
 
-- A player near an animal's young or eggs provokes it at any distance it can see. Herbivores also guard their herd area.
+- A player near an animal's young or eggs provokes it at any distance it can see. The Brachiosaurus does not guard its eggs, only its young (D864). Herbivores also guard their herd area.
 - A player who breaks a nest block or an egg is attacked by the guarding parents at once. A player who breaks a feeder, a nest block or a tree that an animal eats from, close to that animal, raises its stress (D498).
 - "Stands or retreats": a carnivore adds its group's threat to its own. It retreats from an attacker whose threat is more than 2 × its own. Its Stress Tolerance gene moves this line from 1.5 × to 2.5 × (D722).
 - The personal-space radii are config start values by body size. Playtests tune them.
@@ -1737,7 +1740,7 @@ Rules that cut across the ladder:
 
 - **Journeys.** When the leader's thirst falls below 75 %, the herd's next journey goes to water, and all drink together (F2.5, Herd travel). A herd member leaves the journey line only for an urgent need: hunger or thirst below 25 %. It eats or drinks, then rejoins. Fight chases are the other exception.
 - **Rest on a journey.** A follower rests on a roaming journey only at critical stamina. On an urgent trip it rests whenever tired.
-- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. A threat in reach stops sleep and wakes a sleeper.
+- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. A threat in reach stops sleep and wakes a sleeper. A noise close by wakes it too (F2.6, D857). Groups of 3 or more take turns on watch (F2.4, D858).
 - **Lost target.** A lone predator first checks where its lost target was heading, then searches the last seen spot. A pack and a pair search the last seen spot (D712).
 - **Alarms.** A startled herd member writes a herd alarm, so the herd flees as one. Alarm calls cross species: any herbivore that hears one becomes alert and reacts by its own rule. Groups never mix.
 
@@ -1860,7 +1863,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Active hours | Cathemeral. Naps 02:00 to 05:00 (20,000 to 23,000 ticks) and 12:00 to 14:30 (6,000 to 8,500 ticks). Config default |
 | Daytime | The pack roams behind the leader in a wedge and naps together. Members sniff, look around and keep a few blocks apart |
 | Feeding | The pack shares one feeder or carcass. The leader eats first, then the others by rank and wait time, as many as the source has spots |
-| Night | Pack members lie down near each other and nap together, on the leader's offset. Zzz and bubbles |
+| Night | Pack members lie down near each other and nap together, on the leader's offset. One at the edge keeps watch in turns (D858). Zzz and bubbles |
 | Alone or in its group | Needs 3 or more. A lone raptor calls often, paces and gets stressed. It joins any raptor pack in range |
 | Idle behaviours | Idle 1, idle 2, look left and right, look around, sniff air, sniff ground, shake head, shake body, scratch, speak, sit, sneeze, yawn, startled |
 | Calls | Chatty. A soft contact call between mates about every minute. Screech only as a warning, with its own clip and sounds |
@@ -1877,7 +1880,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Active hours | Cathemeral. Naps 08:00 to 11:00 (2,000 to 5,000 ticks) and 14:00 to 16:00 (8,000 to 10,000 ticks). Config default |
 | Daytime | Naps in a quiet spot. Between the naps it drinks and waits still |
 | Night | Walks its paddock, sniffs, waits still near water or a feeder. Eats at the feeder or a carcass |
-| Ambush | A hungry Dilophosaurus hides in cover by a path and springs out at prey |
+| Ambush | A hungry Dilophosaurus hides in cover by a path and springs out at prey. In a group, one hides and the others drive the prey toward it (D865) |
 | Alone or in its group | Alone is normal. Up to 3 share a paddock and hunt together |
 | Idle behaviours | Idle 1, idle 2, curious, speak, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, call 2, sit, yawn, sneeze |
 | Calls | Hoots and soft calls about every 2 to 3 minutes |
@@ -1893,14 +1896,14 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Daytime | Grazes low plants in its herd area. Holds a spot for 30 to 90 s, then moves a short way. Drinks with the herd on a herd water trip |
 | Feeding | The herd gathers at one plant patch or feeder. Each animal eats its own block or spot |
 | Travel | Travels behind the leader every 2 to 5 minutes |
-| Night | No journeys from sunset. Members spread out, lie down one by one and sleep |
+| Night | No journeys from sunset. Members spread out, lie down one by one and sleep. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 4 or more. Below that it calls, wanders to find a herd and gets stressed |
 | Idle behaviours | Idle 1, idle 2, graze, eat 2, drink 2, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, sit (own clip), snort, yawn, sneeze |
 | Idle grazing | A content Triceratops grazes a low plant or grass block in reach with its graze clip. A little hunger gain, and the block stays |
 | Calls | A call or snort about every 2 to 3 minutes. Calls at a journey start |
 | Pace | Slow, heavy (speed 0.35). Graze walk 0.6, journey 0.8, catch-up 1.2 of base |
 | Player near | Turns its head to a still player within 8 blocks. Personal space 8 blocks |
-| Threat | A player who threatens it, its young or its herd, or comes inside its warning distance (D702), gets a roar, a ram wind-up and a charge |
+| Threat | A player who threatens it, its young or its herd, or comes inside its warning distance (D702), gets a roar, a ram wind-up and a charge. Against a hunter or a real threat the herd closes up around its leader, with the young on the safe side (D859) |
 
 ##### Brachiosaurus (healthy routine)
 
@@ -1908,15 +1911,16 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | --- | --- |
 | Active hours | Diurnal. Sleeps 22:00 to 06:00 |
 | Daytime | Browses high leaves or the tall feeder, and rears on its hind legs to reach. Stays in open ground. Travels slowly with its herd |
-| Feeding | The herd spreads around one tall tree. Each animal takes its own high leaf blocks |
-| Night | Rests in open ground and sleeps |
+| Feeding | The herd spreads around one tall tree. Each animal takes its own high leaf blocks, and eats all it can reach before it walks on (D866) |
+| Night | Rests in open ground and sleeps. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 3 or more. A lone animal broadcasts calls and gets stressed |
 | Idle behaviours | Idle 1, idle 2, look left and right, low look left and right, sniff air, sniff ground, shake head, shake body, scratch, startled, speak, drink 2, sit (own clip), yawn, sneeze |
 | Idle grazing | A content Brachiosaurus browses a high leaf block in reach with its eat clip. A little hunger gain, and the block stays |
 | Calls | Deep broadcast calls about every 2 to 3 minutes, which carry far |
 | Pace | Very slow (speed 0.25). Ripples in water and screen shake nearby |
 | Player near | Mostly ignores players: aggression 1 to 2. Looks at a still player within 8 blocks. Personal space 10 blocks |
-| Threat | A roar warning (its bellow), then a tail whip and a stomp. It does not flee |
+| Threat | The herd closes up around its leader, with the young on the safe side (D859). A roar warning (its bellow), then a tail whip and a stomp. It does not flee |
+| Eggs | Lays its eggs and walks away. The herd protects the hatched young (D864) |
 
 ##### Gallimimus (healthy routine)
 
@@ -1927,7 +1931,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Leader | Moves every 20 to 40 s. Starts a journey every 2 to 5 minutes with a call. Stands sentry while the herd grazes |
 | Feeding | At a feeder or plant patch the herd gathers. Each animal takes a different spot or block |
 | Omnivore | Eats dropped meat and eggs that it finds. Uses both feeder kinds. Gets the blood effects after meat |
-| Night | No journeys from sunset. Members leave their slots, spread out and lie down. They settle one at a time (proposal, lead decides) |
+| Night | No journeys from sunset. Members leave their slots, spread out and lie down. They settle one at a time (proposal, lead decides). One or two at the edge keep watch in turns with the sentry clip (D858) |
 | Alone or in its group | Needs 6 or more. A small herd calls often and is easily startled (proposal, lead decides) |
 | Idle behaviours | Idle 1, idle 2, ground peck, look left and right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, sit, sentry (leader), burp, yawn, sneeze |
 | Idle grazing | A content Gallimimus pecks a grass or plant block in reach with its ground peck clip. A little hunger gain, and the block stays |
@@ -2304,15 +2308,16 @@ Section 11.6: all seven are in Beta.
 | Gene | What it changes in behaviour | Range or limit |
 | --- | --- | --- |
 | Hyper intelligence | Takes items from chests, notices when an electric fence is off. +15 % to intelligence and to food and water detection | Slots: 1 at 50 %, 2 at 75 %, 3 at 100 % DNA. Every Velociraptor carries it from hatch |
-| Camouflage | Players find it hard to see while it stands still. That is its only effect: a camouflaged ambusher waits no longer | T. rex, Velociraptor, Dilophosaurus |
-| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.6 task plan |
+| Camouflage | Players find it hard to see while it stands still. A camouflaged ambusher waits no longer. Hiding costs stamina, and at about half stamina the animal shows itself (D871) | T. rex, Velociraptor, Dilophosaurus |
+| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned. A player close to fire, lava or a lit campfire is hidden from it (D870) | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.6 task plan |
 | Poison | Its bite, and the Dilophosaurus spit, poisons. Its choices do not change | Found in the Dilophosaurus. Every Dilophosaurus carries it from hatch |
 | Gender swapping | Changes gender only in a one-gender group (bullets below). Its skin stays | 10 in-game days |
 | Lysine contingency | It needs lysine from food, or it falls into a coma and dies (bullets below) | Any species |
-| Bioluminescence | None: "Purely Aesthetic with no functional AI changes" | All six species. One glow mask per species, shared by all its skin sets |
+| Bioluminescence | Its own choices do not change. Darkness does not hide it, so prey and hunters see it at night as by day (D871) | All six species. One glow mask per species, shared by all its skin sets |
 
 - **Hyper intelligence.** After it notices an unpowered fence, it walks to the dead section and climbs out. This is an approved exception to fence parity.
 - **Gender swapping.** It starts only when no animal of the other gender is in the group. It commits on day 8 if no animal of the other gender came, and finishes on day 10.
+- **Lone female.** A female with this gene that is completely alone can, very rarely, lay one fertile egg with no male. The young is a weaker copy of its mother (D872).
 - **Lysine contingency.** Lysine comes from lysine-rich plants, chicken or eggs. A carnivore eats lysine plants only when no other lysine is near.
   - A full reserve lasts 3 in-game days. Lysine-rich food (chicken, eggs) tops it up.
   - When the reserve is empty, the animal falls into a coma (sleep) and dies 1 in-game day later (config). Playtests tune it.
@@ -2674,6 +2679,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - **Action sounds, T. rex first.** Breathing and low growls follow what the animal does. A walking T. rex breathes every few strides and growls now and then. A running T. rex breathes hard. A resting T. rex growls low now and then. A feeding T. rex growls over its food. Other species get these rows when their sounds are reviewed (D394).
 - **Every call plays.** Short sounds play from memory, so ten dinosaurs can call at once while music plays, and no call drops (D349).
 - **No two the same.** Every dinosaur sound plays at a slightly random pitch and volume, so two roars in a row differ. A hatchling sounds higher (D351).
+- **Bigger is deeper.** The size of an adult sets its pitch. A big T. rex sounds deeper than a small one, so a player can judge its size by ear (D860).
 - **Clean levels.** Each kind of sound has one loudness, so a roar is always louder than a footstep. No sound crackles. Sounds from an animal fade and pan with distance (D350).
 - **Subtitles.** Roars, calls, threat sounds, hurt and death show a subtitle, for example "Tyrannosaurus roars" (D352).
 - Hatchlings have their own sounds per species. A pitched adult voice does not count.
@@ -2704,7 +2710,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 | Limp | Low-health walk below 30 % health |
 | Death | Death and carcass pose |
 | Nesting | Female builds a nest and lays eggs (T. rex and Velociraptor only) |
-| Startled, sentry | Herd alarm and herd watch |
+| Startled, sentry | Herd alarm, herd watch and the night watch of the Gallimimus |
 | Startled, shake body, scratch, speak | Idle acts on every species (the T. rex card extras) |
 | Yawn, sneeze | The yawn and sneeze effects (the effect needs the motion) |
 
@@ -2982,6 +2988,9 @@ Rules that F2.0 holds in full:
 - **Bed.** At rest time an animal checks a few spots it can reach, once, and prefers a covered one: under a roof or a tree crown. It goes back to that bed each night while it can reach it. A young rests beside its companion, and uses its own bed on nights apart. A bed it cannot reach for three nights is forgotten (D738).
 - **Danger places.** An animal does not sleep within 6 blocks of a place it remembers as dangerous. If every spot is that near, it lies down awake, and the night counts as lost sleep (D734).
 - **Drowsy.** An animal that spent much stamina that day falls asleep sooner in its window, up to twice as fast. It never sleeps outside its window (D770).
+- **Turns on watch.** In a group of 3 or more, one adult at the outer edge gets up, looks outward for 30 s and lies down again. After a short gap another takes a turn, often on another side. Bigger herds have 2 or 3 on watch. A player waits for the gap or comes from behind (D858).
+- **Midnight graze.** A Triceratops or Brachiosaurus herd gets up near midnight, grazes close to its beds for a minute or two and sleeps again (D863).
+- Watch and midnight graze do not count as lost sleep.
 - Lost sleep (contentment cap 50, slower stamina regeneration, no stress, D756): see F2.0, When needs fail, Stamina and sleep.
 
 #### When needs fail
@@ -3059,7 +3068,7 @@ Herds travel together, packs hunt together, a leader rules each group, and calm 
 - **Leaders.** A rival challenges the leader with a threat display, and nobody gets hurt.
 - **Packs.** A Velociraptor pack picks one prey, spreads around it and strikes together.
 - **Breeding.** A calm, fed male and female mate. The female builds a nest from the blocks around her and lays a clutch.
-- **Guarding.** Both adults guard the eggs and the young.
+- **Guarding.** Both adults guard the eggs and the young. A Brachiosaurus guards only its young.
 
 #### Not in Beta
 
@@ -3103,9 +3112,17 @@ Rules that F2.0 holds in full:
   - A standing species plays its warning display at a remembered attacker and does not attack (D706).
 - **Play turns.** Young at play take turns: a touch swaps chaser and chased, and the two must part before the next catch counts.
 
+#### Closing up under threat
+
+- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member closes up around its leader. The young go to the safe side. The nearest adults face the threat (D859).
+- Raptors look for young and stray animals, so a closed herd is hard to hunt. The danger is the animal that stands far away.
+- A player starts it only as a real threat: after a hit, at a warning, or when the herd fears that player. A trusted keeper walks through a grazing herd.
+- About 10 s after the last sign of danger the herd spreads out and grazes.
+
 #### Hunting together
 
 - **Who hunts in groups.** Velociraptors hunt in packs. A T. rex hunts alone or as a pair. A Dilophosaurus group hunts together.
+- **Drive and ambush.** One Dilophosaurus hides and stays still. The others drive the prey toward it, and it springs out. Prey that stands its ground gets the normal pack hunt (D865).
 - **Starting a hunt.** The leader starts the hunt when it is hungry. It also starts one when a member is very hungry (below 25 %) or when half the adults want food. A member never starts or leads a hunt (D522).
 - **Seen while stalking.** The stalk ends at once when the prey or an animal of its group notices a hunter. The hunters sprint, and a Velociraptor in range pounces (D521).
 - **T. rex pair.** One chases, and one circles to cut off the prey.
@@ -3142,6 +3159,7 @@ Group feeding, turn order and herd meals: see F2.0, Feeding together. Group mate
 #### Breeding and nests
 
 - **Mating.** A male and a female mate. Breeding gates (calm pair, nest or free laying spot, fertility roll, full health, no own young under half grown within 16 blocks): see F2.0, Social life and breeding.
+- **Walk together.** Before it mates, a pair walks side by side for about a minute and calls to each other. Stress or a hit ends it. It tells the player to leave the pair in peace (D861).
 - **Gestation.** 1 in-game day (24,000 ticks) from mating to laying. Playtests tune it.
 - **Young.** A bred young is male or female at 50/50. Breeding has no cap per area.
 - **Nest.** The female builds a nest from vanilla blocks of her surroundings.
@@ -3150,7 +3168,9 @@ Group feeding, turn order and herd meals: see F2.0, Feeding together. Group mate
   - The nest size follows the egg class.
 - **No nest.** With mobGriefing off, or with no room for a nest, she lays the eggs on the ground.
 - **Reuse.** The nest blocks stay after the hatch, and the pair uses the nest again.
+- **Chirps.** In the last 5 minutes before the shake, the eggs chirp, and the parents come back and stay at the nest (D862).
 - **Guarding.** Eggs count as young. Parents that see a player near their eggs warn and attack. Adults guard nests and young.
+- **Brachiosaurus nests.** A Brachiosaurus leaves its eggs, so its nest is the easiest to take eggs from. The herd protects the hatched young (D864).
 - **Heredity.** Gene mix, egg sample and hatch variation: see F2.0, How genes change behaviour, Heredity of behaviour genes.
 - **Hidden colours.** Each colour layer can carry a hidden second colour. A young takes one colour per layer from each parent: the more common colour shows, and the rarer one hides. So a young can show a colour that neither parent shows. The shown colour blends a little (0 to 25 %) toward the other parent's copy, but the copies the young passes on stay unblended, so colours never drift to one shade. The Sequencer shows the hidden colours (D799).
 
@@ -3256,6 +3276,8 @@ Rules that F2.0 holds in full:
 - The detection range stays apart from the personal space.
 - Animals see players and other animals through electric fence wires, fences, fence gates, iron bars and glass panes. They cannot walk, bite or spit through them. Through such a block an animal watches and may warn, and it starts a hunt only when it has a way round. Fence posts and glass blocks stop sight (D729).
 - Animals hear by sound type. Base ranges: eating 6 blocks, steps and swimming 12, a placed or broken block 18, a voice 20, fighting 24, a roar 64, a long call 128. The species' hearing scales them. A running animal hears less far, down to 40 %; running does not shorten an alarm call. Then eating, steps, swimming, blocks and fighting stop at 16 blocks, and every sound at 128 (D716).
+- **Sleeping animals** hear at about a third of that: a walking player at 4 blocks, a sprinting one at 8, a broken block at 6. A sneaking player makes no sound and can walk right up (D857).
+- A woken animal lifts its head and looks toward the noise. If it notices nothing, it goes back to sleep. Its mates sleep on, unless it calls an alarm.
 - A noise that an awake animal cannot explain makes it glance toward it (D731). After a second noise from the same place, one calm animal of the group walks there, looks around and walks back. It never does this while it flees, fights, hunts or sleeps (D713).
 
 #### Hand-feeding and keepers
@@ -3332,13 +3354,13 @@ All seven special genes are in Beta. Donors that do not exist give their gene by
 
 | Gene | Donors | Effect | Compatible Beta species |
 | --- | --- | --- | --- |
-| Camouflage | Cuttlefish (by command until it exists) | Hard to see while still | T. rex, Velociraptor, Dilophosaurus |
-| Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group | All |
-| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Looks only | All six |
+| Camouflage | Cuttlefish (by command until it exists) | Hard to see while still. Costs stamina | T. rex, Velociraptor, Dilophosaurus |
+| Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group. A female that is completely alone can, very rarely, lay one fertile egg (D872) | All |
+| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Darkness does not hide the animal | All six |
 | Lysine contingency | Chicken. Soy does not exist in Beta | Needs lysine from food, or coma and death | All |
 | Poison | Cave spider, bee | Bite or spit poisons the victim | Dilophosaurus, every one from hatch |
 | Hyper intelligence 1.0 and 2.0 | Camel, parrot, wolf, fox, mule | Raids chests, detects dead fence sections, +15 % intelligence and food and water detection | 1.0: Velociraptor, Dilophosaurus, Gallimimus. 2.0: Velociraptor. Every Velociraptor from hatch |
-| Thermal detection | Tree frog, squid, glow squid, salmon, pit viper | Senses players through walls | T. rex, Velociraptor, Dilophosaurus |
+| Thermal detection | Bat, tree frog, squid, glow squid, salmon, pit viper | Senses players through walls. Fire, lava and campfires hide a player | T. rex, Velociraptor, Dilophosaurus |
 
 Rules that F2.0 holds in full (see F2.0, How genes change behaviour, Special genes):
 

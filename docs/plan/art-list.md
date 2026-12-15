@@ -105,9 +105,9 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 38 | 3 | 3 | 9 | 34 | 2 | 0 |
+| Tyrannosaurus | 38 | 3 | 3 | 9 | 34 | 2 | 1 |
 | Velociraptor | 31 | 2 | 31 | 24 | 37 | 1 | 1 |
-| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 0 |
+| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 1 |
 | Triceratops | 35 | 4 | 33 | 6 | 29 | 2 | 0 |
 | Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
 | Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
@@ -128,13 +128,13 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **174** | **84** | **464** | **33** | **1** |
+| **Total (without guns)** | **252** | **68** | **174** | **84** | **464** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
 
 - **Counted rows:** 1075 (guns not included).
 - **Work left:** 790 rows (464 to make, 84 to export or convert, 174 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
-- **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -223,6 +223,8 @@ Milestone: Dinosaurs.
   - Export: Call; Roar 2; Sleep; Sit; Stalk (extra); Snarl (extra).
   - Convert: Attack 2; Injured; Turn left and right.
 
+**Waits on the lead, not counted:** Mating scrape.
+
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `tyrannosaurus` model; Natural egg.
@@ -310,6 +312,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Shake head | Idle | Done | F2.3 | `shakehead` |
 | Flinch | Hit reaction | Done | F2.3 | `flinch` |
 | Death | Death and carcass | Done | F2.3 | `dead` |
+| Mating scrape | A pair ready to breed scrapes the ground with the feet, before mating | Missing, only if the lead schedules it | F2.3 | None. The `scratch` clip is a body scratch, not a ground scrape. Motion reference: research_notes/Animation clip references/library/proposal-nest_scrape.md |
 | Lay eggs (nesting) | Female lays eggs | Done | F2.3 | `nesting` |
 | Jump and fall (extra) | Jump gene | Done | F2.3 | `jump/fall` |
 | Shake body, scratch, speak (extra) | Idle variety | Done | F2.3 | `shakebody`, `scratch`, `speak` |
@@ -628,6 +631,8 @@ Milestone: Dinosaurs.
 - Animations (5): Threat display (intimidate, open frill) (convert); Fold frill (convert); Roar (older) (convert); Roar (young) (convert); Sit (rest) (convert).
 - Sprites (1): Species icon (egg and DNA) (check in game).
 
+**Waits on the lead, not counted:** Mating scrape.
+
 **Elsewhere for this species:**
 
 - Bloody mouth overlay: Dilophosaurus (Missing, Dinosaur effects)
@@ -793,6 +798,7 @@ Clip file: MOD/animations/entity/dilophosaurus.animation.json. The REPO model ho
 | Look left and right | Detection | Done | F2.3 | `lookleft`, `lookright` (4 bones, head only) |
 | Head shake | Idle | Done | F2.3 | `head_shake` |
 | Scratch (extra) | Idle variety | Done | F2.3 | `scratch` |
+| Mating scrape | A pair ready to breed scrapes the ground with the feet, before mating | Missing, only if the lead schedules it | F2.3 | None. The `scratch` clip is a body scratch, not a ground scrape. Motion reference: research_notes/Animation clip references/library/proposal-nest_scrape.md |
 | Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.3 | Uses an idle clip |
 
 ### Sounds
