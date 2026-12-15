@@ -126,8 +126,8 @@ Status words:
 | Fences | 6 | 0 | 8 | 3 | 12 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
-| Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| Dinosaur cages | 0 | 0 | 6 | 10 | 5 | 0 | 0 |
+| Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
+| Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
 | **Total (without guns)** | **252** | **68** | **174** | **84** | **464** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
 
@@ -2713,7 +2713,7 @@ Milestone: World and vehicles.
 
 ## Vehicles
 
-The Jeep Wrangler the player drives, and the 1992 Ford Explorer tour car that follows a track with stops.
+The Jeep Wrangler and the FMTV truck that the player drives, and the 1992 Ford Explorer tour car that follows a track with stops.
 Milestone: World and vehicles.
 
 #### At a glance
@@ -2721,38 +2721,38 @@ Milestone: World and vehicles.
 - **Variations:** every variation ships. Dye tints the colours of a vehicle. A new Wrench item moves a vehicle to its next variation.
 - **No clips:** code drives the wheels and the doors.
 - **Tour track:** the track is a visible road-marker block. A chime plays at each stop. The stop marker lamp lights while an Explorer stands at the stop.
-- **Assembly:** the player assembles each vehicle from parts, like a lab machine. There is no Jeep item and no Explorer item.
+- **Assembly:** the player assembles each vehicle from parts, like a lab machine. There is no item for a finished vehicle.
 
 #### Assembly order
 
 1. Body (sets the vehicle).
-2. 4 wheels, one by one.
+2. 4 wheels, one by one. The FMTV truck takes 6.
 3. Seats.
 4. For the Explorer only: Tour Computer.
 
-- Wheels and seats serve both vehicles. There is no chassis part and no engine part.
-- The body and each wheel show on the model. The Explorer seats show the `Salon` group. The Jeep seats and the Tour Computer have no model part.
-- Asset basis: the REPO "without wheels" models and the Explorer `Wheels.bbmodel`. A developer splits each wheel into a group of its own. No new art.
+- Wheels and seats serve every vehicle. There is no chassis part and no engine part.
+- The body and each wheel show on the model. The Explorer seats show the `Salon` group, and the truck seats show the `Salone` group. The Jeep seats and the Tour Computer have no model part.
+- Asset basis: the REPO "without wheels" models and the Explorer `Wheels.bbmodel`. A developer splits each wheel into a group of its own. The truck model has a group for each wheel and each door. No new art.
 
 #### Not in Beta
 
 - Vehicle damage, wrecks and repair. They wait for a later release (D206, Unassigned backlog).
 
-**To make (26)**
+**To make (27)**
 
 - Models (2): Tour track piece; Tour stop marker.
 - Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Jeep and Explorer.
 - Sounds (10): Engine idle; Engine drive loop; Horn; Door open and close; Crash hit; Tour stop chime; Tyre skid; Boost burst; Slipstream wind; Landing thud.
 - Effects (3): Tyre smoke; Exhaust puff on a boost; Slipstream wind lines.
-- Sprites (8): Wheel item; Seats item; Jeep body item; Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wrench item.
+- Sprites (9): Wheel item; Seats item; Jeep body item; Explorer body item; FMTV truck body item; Tour Computer item; Tour track item; Stop marker item; Wrench item.
 
-**To import (2)**
+**To import (3)**
 
-- Skins (2): Jeep textures (3); Ford Explorer textures (4).
+- Skins (3): Jeep textures (3); Ford Explorer textures (4); FMTV truck texture.
 
-**To fix (5)**
+**To fix (6)**
 
-- Models (5): Jeep Wrangler (3 variations, wheels as separate groups) (export); Ford Explorer (4 variations, doors, seats, steering wheel, wheels) (export); Ford Explorer wheels (export); Jeep without wheels, 3 variations (export); Ford Explorer without wheels, 4 variations (export).
+- Models (6): Jeep Wrangler (3 variations, wheels as separate groups) (export); Ford Explorer (4 variations, doors, seats, steering wheel, wheels) (export); Ford Explorer wheels (export); Jeep without wheels, 3 variations (export); Ford Explorer without wheels, 4 variations (export); FMTV truck (export).
 
 ### Models
 
@@ -2766,6 +2766,7 @@ Milestone: World and vehicles.
 | Ford Explorer wheels | Tour car wheels. Each of the 4 wheels shows when the player places it | Needs export | F4.2 | REPO vehicles/explorer_ford_XLT/…/Wheels.bbmodel |
 | Jeep without wheels (3 variations) | Assembly stage: the Jeep before its wheels show | Needs export | F4.2 | REPO vehicles/wrangler_jeep/Wrangles Jeep's (Without wheels)/…/Jurassic Wrangles JY (1..3 Variation).bbmodel |
 | Ford Explorer without wheels (4 variations) | Assembly stage: the Explorer before its wheels show | Needs export | F4.2 | REPO vehicles/explorer_ford_XLT/Ford Explorer (Without wheels)/…/Ford Explorer 1933 JP (1v..4v).bbmodel |
+| FMTV truck | Player vehicle, one variation. It tows the longest flatbed (F4.4) | Needs export | F4.2 | REPO vehicles/truck_fmtv_camoflauge_cargo |
 | Gyrosphere, monorail, aircraft, boats, helicopters, closed truck with trailer | Not selected for Beta | Not in Beta | F4.2 | REPO vehicles/ |
 
 ### Skins and textures
@@ -2777,6 +2778,7 @@ Milestone: World and vehicles.
 | Dye tint mask: Jeep and Explorer | Dye tints the colours of a vehicle | Missing | F4.2 | None. Ask: which parts take the tint (question 20) |
 | Jeep textures (3) | Jeep look | Ready to import | F4.2 | One PNG in each REPO variation folder |
 | Ford Explorer textures (4) | Tour car look | Ready to import | F4.2 | One PNG in each REPO variation folder |
+| FMTV truck texture | Truck look | Ready to import | F4.2 | REPO vehicles/truck_fmtv_camoflauge_cargo |
 
 ### Animations
 
@@ -2816,10 +2818,11 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Wheel item | Assembly part of both vehicles. 4 per vehicle, placed one by one | Missing | F4.2 | None |
-| Seats item | Assembly part of both vehicles | Missing | F4.2 | None |
+| Wheel item | Assembly part of every vehicle, placed one by one. 4 per Jeep or Explorer, 6 per FMTV truck | Missing | F4.2 | None |
+| Seats item | Assembly part of every vehicle | Missing | F4.2 | None |
 | Jeep body item | The body that makes the vehicle a Jeep | Missing | F4.2 | None |
 | Explorer body item | The body that makes the vehicle a Ford Explorer | Missing | F4.2 | None |
+| FMTV truck body item | The body that makes the vehicle an FMTV truck | Missing | F4.2 | None |
 | Tour Computer item | Last assembly part of the Explorer | Missing | F4.2 | None |
 | Tour track item | Lay track. 16 per craft | Missing | F4.2 | None |
 | Stop marker item | Set stops | Missing | F4.2 | None |
@@ -2834,20 +2837,20 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 Seven transport cages, the dart gun that puts a dinosaur to sleep, and the flatbeds that the Jeep and the FMTV truck tow (F4.4). A dinosaur rides in a cage lying down, in its sleep or rest pose.
 Milestone: World and vehicles.
 
-**To make (5)**
+**To make (4)**
 
 - Sounds (2): Cage door opens and shuts; Dart shot and dart hit.
-- Sprites (3): Cage items (7); Flatbed item; FMTV truck body item.
+- Sprites (2): Cage items (7); Flatbed item.
 
-**To import (6)**
+**To import (5)**
 
 - Models (1): Jeep tow hitch.
-- Skins (4): Cage textures (7); Cage flatbed texture; Jeep tow hitch texture; FMTV truck texture.
+- Skins (3): Cage textures (7); Cage flatbed texture; Jeep tow hitch texture.
 - Sprites (1): Dart.
 
-**To fix (10)**
+**To fix (9)**
 
-- Models (10): Cage flatbed, three deck lengths (export); Baby stego cage (export); Raptor cage (export); Para cage (export); Trike cage (export); Stego cage (export); Large cage (export); Cargo cage (export); DAN-Inject JM dart gun (export); FMTV truck (export).
+- Models (9): Cage flatbed, three deck lengths (export); Baby stego cage (export); Raptor cage (export); Para cage (export); Trike cage (export); Stego cage (export); Large cage (export); Cargo cage (export); DAN-Inject JM dart gun (export).
 
 **Clips for the cages** (counted under each species)
 
@@ -2868,7 +2871,6 @@ Milestone: World and vehicles.
 | Cargo cage | Brachiosaurus | Needs export | F4.4 | REPO cages/cage_cargo/…/Large Cage (JWFK Concept).bbmodel |
 | DAN-Inject JM dart gun | Puts a dinosaur to sleep | Needs export | F4.4 | REPO weapons/daninjectjm |
 | Jeep tow hitch | Joins the Jeep and the flatbed | Ready to import | F4.4 | REPO vehicles/jeep_tow_hitch/models |
-| FMTV truck | Tows the longest flatbed, for the large and the cargo cage | Needs export | F4.4 | REPO vehicles/truck_fmtv_camoflauge_cargo |
 
 ### Skins and textures
 
@@ -2877,7 +2879,6 @@ Milestone: World and vehicles.
 | Cage textures (7) | Cage look | Ready to import | F4.4 | One PNG in each REPO cages/ folder |
 | Cage flatbed texture | Flatbed look, one texture for the three lengths | Ready to import | F4.4 | REPO vehicles/cage_flatbed/textures/cage_flatbed.png |
 | Jeep tow hitch texture | Hitch look | Ready to import | F4.4 | REPO vehicles/jeep_tow_hitch/textures |
-| FMTV truck texture | Truck look | Ready to import | F4.4 | REPO vehicles/truck_fmtv_camoflauge_cargo |
 
 ### Animations
 
@@ -2898,7 +2899,6 @@ Milestone: World and vehicles.
 | --- | --- | --- | --- | --- |
 | Cage items (7) | Inventory | Missing | F4.4 | None |
 | Flatbed item | Inventory | Missing | F4.4 | None |
-| FMTV truck body item | The body that makes the vehicle an FMTV truck | Missing | F4.4 | None |
 | Dart | Ammo of the dart gun | Ready to import | F4.4 | REPO sprites/guns_ammo_items/ |
 
 ---

@@ -18,7 +18,7 @@
     "F1.11b": {"note": "New 2026-12-12 (D830): the Large Generator, moved from F3.2; runs beside F1.6 in lane 2 (starts when F1.6 starts, after F1.4c), and F1.9 follows it; task plan not written yet; 0 tasks done"},
     "F3.5": {"note": "New 2026-12-15 (D841): fence gates, after F3.1. The 11 models are in the asset repo, assets/blocks/modern_gate, jp_basic_gate and airlock_gate (efbd218); rules D842 to D848 and D856 answered; the package decides parts and recipes; task plan not written yet; 0 tasks done"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
-    "F4.4": {"note": "New 2026-12-15 (D849): dinosaur cages, after F4.2. Seven cages, a dart gun, flatbeds and the FMTV truck; D849 to D855 answered; flatbed models made and approved; recipes open; task plan not written yet; 0 tasks done"},
+    "F4.4": {"note": "New 2026-12-15 (D849): dinosaur cages, after F4.2. Seven cages, a dart gun and flatbeds (the FMTV truck is F4.2); D849 to D855 answered; flatbed models made and approved; recipes open; task plan not written yet; 0 tasks done"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
   "plans": [

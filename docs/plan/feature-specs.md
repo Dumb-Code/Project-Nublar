@@ -3966,7 +3966,7 @@ See Art list → Fences (gate models, gate sounds, gate items).
 M4 fills the world beyond the park and the roads inside it.
 
 - Digsites, paleontologists and Paleo-Illager camps show the player where to dig and give fossils, maps and trades.
-- A driven Jeep Wrangler and a self-driving Ford Explorer tour carry players through the park.
+- A driven Jeep Wrangler, an FMTV truck and a self-driving Ford Explorer tour carry players through the park.
 - A dart gun, transport cages and a flatbed behind the Jeep or the FMTV truck move a sleeping dinosaur to another paddock.
 - Other guns are in Beta, but the lead has not picked the kinds, so that feature is blocked.
 
@@ -4090,16 +4090,16 @@ See Art list → Digsites and villagers.
 
 **Engineering:** backlog F4.1.
 
-### F4.2 Vehicles: Jeep Wrangler, Ford Explorer tours
+### F4.2 Vehicles: Jeep Wrangler, FMTV truck, Ford Explorer tours
 
-F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park tours on a track that the player lays.
+F4.2 lets the player drive a Jeep Wrangler and an FMTV truck, and a 1992 Ford Explorer runs park tours on a track that the player lays.
 
 #### At a glance
 
 - **Assembly.** The player builds a vehicle part by part, like a lab machine. Each part shows on the model as it goes on.
-- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer.
-- **Driving.** The player drives the Jeep around the park. A vehicle needs no fuel.
-- **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3 and the Explorer 4.
+- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer. A truck body makes an FMTV truck.
+- **Driving.** The player drives the Jeep or the FMTV truck around the park. A vehicle needs no fuel.
+- **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3, the Explorer 4 and the FMTV truck only 1.
 - **Motion.** The wheels turn with the speed, the front wheels steer, and the doors swing open when a player gets in or out.
 - **Handling.** Arcade handling makes driving fun. The driver can drift for a boost, ride the slipstream of another vehicle, tilt the vehicle in the air and do air tricks. The Jeep has it, and so does the Explorer when the player drives it by hand.
 - **Hits.** At low speed a vehicle pushes mobs and players aside. At high speed it hurts what it hits.
@@ -4108,23 +4108,24 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 #### Not in Beta
 
 - Gyrosphere, monorail, aircraft and boats.
-- The helicopters and the closed truck with trailer of the asset repo. The FMTV truck is F4.4.
+- The helicopters and the closed truck with trailer of the asset repo.
 - Vehicle damage, wrecks and repair. They come in a later release (D206, Unassigned backlog). The hit rules below stay.
 - A Tour Station. The player starts each tour by hand.
 - Fuel.
 
 #### Assembly
 
-- Two vehicles in Beta: the Jeep Wrangler (driven) and the 1992 Ford Explorer (tour).
-- Order: body, 4 wheels placed one by one, seats. The Explorer adds a Tour Computer last.
-- The Jeep body and the Explorer body set the vehicle. Wheels and seats serve both vehicles. Only the Explorer takes a Tour Computer.
-- The body and each wheel show on the model when placed. The Explorer seats show its cabin. The Jeep seats and the Tour Computer have no model part and show in the tooltip. The finished vehicle becomes the driveable vehicle.
+- Three vehicles in Beta: the Jeep Wrangler and the FMTV truck (driven), and the 1992 Ford Explorer (tour).
+- Order: body, 4 wheels placed one by one, seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer last.
+- The body sets the vehicle: Jeep, Explorer or FMTV truck. Wheels and seats serve all three. Only the Explorer takes a Tour Computer.
+- The body and each wheel show on the model when placed. The Explorer and the FMTV truck seats show the cabin. The Jeep seats and the Tour Computer have no model part and show in the tooltip. The finished vehicle becomes the driveable vehicle.
 
 #### Variations and colour
 
 - Every variation ships. A Wrench used on an assembled vehicle moves it to its next variation.
 - Jeep: 1 roll bar, 2 soft top, 3 open.
 - Explorer: 1v roof rack, 2v, 3v, 4v.
+- FMTV truck: one variation.
 - Dye on a vehicle tints its colours. The vehicle uses up the dye.
 
 #### Collisions
@@ -4136,7 +4137,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 
 #### Handling
 
-The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. On the tour track the Explorer has none.
+The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. The FMTV truck has them too (proposal, lead decides). On the tour track the Explorer has none.
 
 | Move | How the driver does it | What happens |
 | --- | --- | --- |
@@ -4167,6 +4168,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | --- | --- |
 | Explorer seats | 4 |
 | Jeep seats | 2 (proposal, lead decides) |
+| FMTV truck seats | 2 (proposal, lead decides) |
 | Track speed | 0.25 blocks per tick (estimate, proposal, lead decides) |
 | Stop time, top speeds, hit speed threshold | Not set (config) |
 | Drift speed | 60 % of top speed or more (proposal, lead decides) |
@@ -4202,6 +4204,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | --- | --- | --- |
 | Jeep | 3, each with and without wheels | 2.12 × 2.03 × 4.21 |
 | Explorer | 4, with and without wheels, plus `Wheels.bbmodel` | About 3.32 × 2.7 to 3.1 × 6.13 |
+| FMTV truck | 1, with a group for each wheel and each door | 3.99 × 3.81 × 11.67 |
 
 - The "without wheels" models and the wheels are the basis of the assembly stages.
 - The repo models have no chassis, engine or Tour Computer group of their own, so the assembly stages use the body, the wheels and the Explorer cabin only. A developer splits each wheel into a group of its own, with no art change.
@@ -4217,6 +4220,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | Seats | 5 leather |
 | Jeep body | About 10 iron and 1 glass pane |
 | Explorer body | About 20 iron, with a block of iron, and 3 glass panes |
+| FMTV truck body | Not drafted yet |
 | Tour Computer | A comparator, 2 redstone and 1 gold |
 | Tour track | 6 iron, 1 redstone and 2 smooth stone. 16 per craft, like a powered rail |
 | Tour stop marker | A tour track and a redstone lamp |
@@ -4269,7 +4273,7 @@ See Art list → Guns (blocked, list only).
 
 ---
 
-### F4.4 Dinosaur cages: dart gun, seven cages, flatbeds, FMTV truck
+### F4.4 Dinosaur cages: dart gun, seven cages, flatbeds
 
 F4.4 lets the player put a dinosaur to sleep, load it into a cage and tow it to another paddock.
 
@@ -4279,9 +4283,8 @@ F4.4 lets the player put a dinosaur to sleep, load it into a cage and tow it to 
 - **Load a dinosaur.** The player clicks a sleeping dinosaur beside an open cage, and it moves inside. An awake dinosaur can also walk in on a lead or after food, and the player darts it through the bars.
 - **Ride.** The dinosaur lies in the cage in its sleep or rest pose. The player sees it through the bars. It stays asleep while the door is shut.
 - **Handle a cage.** An empty-hand click opens and shuts the door. An empty cage can be picked up as an item. A click moves a cage between the ground and the flatbed beside it.
-- **Tow.** The cage rides on a flatbed trailer. The Jeep tows the five smaller cages. The FMTV truck tows the large and the cargo cage.
+- **Tow.** The cage rides on a flatbed trailer. The Jeep tows the five smaller cages. The FMTV truck (F4.2) tows the large and the cargo cage.
 - **Towing feel.** A loaded trailer makes drifts and air tricks extremely hard, but not impossible.
-- **Truck.** The player builds the FMTV truck from parts, like the Jeep: a truck body, 6 wheels and seats.
 - **Release.** The player opens the door, and the dinosaur wakes and walks out. It is the same animal, with its genes, growth, name and memory of players.
 
 #### Cages

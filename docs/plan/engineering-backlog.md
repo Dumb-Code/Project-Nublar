@@ -7404,7 +7404,7 @@ The models and their textures are in the asset repo: `REPO/assets/blocks/modern_
   - The whole gate breaks and drops its parts. The wires beside it follow F29.
 - [ ] A closed gate is a blocked path node. An open gate joins the tag `projectnublar:aligned_passages` of F2.1, so an animal that fits walks straight through.
 - [ ] No animal opens a gate.
-- [ ] F4.2 checks the Jeep and the Explorer against every gate when the collision boxes of the vehicles exist.
+- [ ] F4.2 checks the Jeep, the Explorer and the FMTV truck against every gate when the collision boxes of the vehicles exist.
 
 #### Config (defaults)
 
@@ -7608,18 +7608,18 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 
 ### F4.2: Vehicles
 
-F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and driverless Explorer tours on a road-marker track.
+F4.2 adds the Jeep Wrangler, the FMTV truck and the Ford Explorer, built part by part, and driverless Explorer tours on a road-marker track.
 
 - **Size:** XL
 - **Depends on:** M3
 - **Touches:** new `J/entity/vehicle/*`, the vehicle part items and the assembly state, `J/block/TrackBlock`, `J/block/TourStopBlock`, the stop-name screen, client renderers, the input packet.
 
-**In game:** the player builds a vehicle part by part, like a lab machine, and drives the Jeep around the park. A 1992 Ford Explorer runs driverless tours in a loop on a road-marker track and stops at named stops.
+**In game:** the player builds a vehicle part by part, like a lab machine, and drives the Jeep or the FMTV truck around the park. A 1992 Ford Explorer runs driverless tours in a loop on a road-marker track and stops at named stops.
 
 #### At a glance
 
-- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The Explorer adds a Tour Computer. The body and each wheel show on the model.
-- **Body decides.** A Jeep body gives a Jeep Wrangler. An Explorer body gives a Ford Explorer, which also takes a Tour Computer.
+- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer. The body and each wheel show on the model.
+- **Body decides.** A Jeep body gives a Jeep Wrangler. An Explorer body gives a Ford Explorer, which also takes a Tour Computer. A truck body gives an FMTV truck.
 - **Drive.** When the last part is on, the vehicle becomes a driveable entity. The player drives the Jeep around the park.
 - **Handling.** Drift boost, slipstream, air pitch and air tricks on the Jeep and the hand-driven Explorer (D288).
 - **Customise.** Dye on a vehicle tints its colours, and a Wrench cycles its variation.
@@ -7639,11 +7639,11 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 #### Scope: Assembly
 
 - [ ] The player assembles each vehicle with right-clicks of part items, in a set order, like the F1.10 lab machines. The stages use only the groups that the REPO models have (D267):
-  1. Body: a Jeep body or an Explorer body. The player places it on the ground. The body sets the vehicle type and its box, so the placement check runs here.
-  2. Wheels, one at a time, 4 in total. A developer splits each wheel into a group of its own (no art change), so each wheel shows when placed.
-  3. Seats. The Explorer shows its `Salon` group with the seats and the steering wheel. The Jeep has no seat group, so its seats item shows nothing and only unlocks riding.
+  1. Body: a Jeep body, an Explorer body or a truck body. The player places it on the ground. The body sets the vehicle type and its box, so the placement check runs here.
+  2. Wheels, one at a time: 4 on the Jeep and the Explorer, 6 on the FMTV truck. A developer splits each wheel into a group of its own (no art change), so each wheel shows when placed.
+  3. Seats. The Explorer shows its `Salon` group with the seats and the steering wheel. The FMTV truck shows its `Salone` group. The Jeep has no seat group, so its seats item shows nothing and only unlocks riding.
   4. Explorer only: the Tour Computer. It has no model part. It shows only in the tooltip and unlocks tours.
-- [ ] Every part except the body serves both vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
+- [ ] Every part except the body serves all three vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
 - [ ] A part placed out of order does nothing, and the player keeps the item.
 - [ ] Each placed part that has a model group shows on the model.
   - The Jeep seats and the Tour Computer have no group. A test reads their saved state and the function they unlock.
@@ -7658,6 +7658,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 - [ ] Variations: a synced variation index picks the model.
   - Jeep: 1 roll bar, 2 soft top, 3 open.
   - Explorer: 1v roof rack, 2v, 3v, 4v.
+  - FMTV truck: one variation, so a Wrench changes nothing on it.
   - A Wrench (new item) used on an assembled vehicle moves it to the next index.
 - [ ] Dye tints the colours of the vehicle, and the vehicle uses up the dye. The artist marks the parts that take the tint (Art list question 20).
 - [ ] Vehicles have no health. No damage, wrecks or repair in Beta.
@@ -7687,7 +7688,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - The sender must be the controlling passenger in seat 0 and not a spectator, one packet per tick at most.
   - Dismount clears the input.
 - [ ] One handling record per vehicle: top speed, acceleration time, turn rate, reverse at a third of top speed, a collision speed cap, half speed in tight turns.
-- [ ] The Jeep and the Explorer share one class. Boat-style controls: A and D turn, the mouse looks.
+- [ ] The Jeep, the Explorer and the FMTV truck share one class. Boat-style controls: A and D turn, the mouse looks.
 - [ ] Seats sit at model locators. A development command computes offsets.
 - [ ] Animation-only values stay on the client.
 - [ ] Vanilla tracking sends position. Extra state (wheel angle source, lights, horn) goes only on change, and a stopped vehicle sends one final state.
@@ -7709,9 +7710,16 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - Probes run when moved or turned, at most every 20 ticks, offset by id.
   - Each height moves at 0.15 blocks per tick.
 
+#### Scope: FMTV truck
+
+- [ ] Driven, 2 seats (proposal, lead decides). Size 3.99 × 3.81 × 11.67 blocks, so it passes a 5-block gate.
+- [ ] The player builds it from a truck body, 6 wheels and seats (D855). REPO `vehicles/truck_fmtv_camoflauge_cargo` has a group for each wheel and each door. The spare wheel belongs to the body.
+- [ ] It has a handling record of its own. The values are open and come from a playtest.
+- [ ] The player can drive it with no trailer. F4.4 adds the tow hitch and the towing.
+
 #### Scope: Arcade handling
 
-- [ ] The four moves live in the shared vehicle class, so the Jeep and the hand-driven Explorer get them. An Explorer on its track, or in driverless mode, skips them.
+- [ ] The four moves live in the shared vehicle class, so the Jeep and the hand-driven Explorer get them. The FMTV truck gets them too (proposal, lead decides). An Explorer on its track, or in driverless mode, skips them.
 - [ ] **Drift:** on the ground, jump held, steering held, and speed at least `vehicles.drift_min_speed` × top speed.
   - The yaw rate rises by a drift factor, and the velocity keeps part of its old heading, so the rear slides.
   - The charge counts ticks: small at 20, full at 40. Releasing jump fires the boost.
@@ -7781,11 +7789,12 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 #### Open questions
 
 - Update interval: the tech survey proposes 3 ticks, the entity survey 1 tick, and JC3 ships 1. The task plan picks one.
+- Does the FMTV truck take a dye?
 
 #### Produces, recipes and art
 
 - **Produces:** the vehicle entity, the vehicle part items and the assembly state, `TrackBlock`, `TourStopBlock`.
-- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body, Explorer body, Tour Computer, tour track (16 per craft), tour stop marker. This package adds them to the recipe provider from "Recipes and progression gates".
+- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body, Explorer body, Tour Computer, tour track (16 per craft), tour stop marker. This package adds them to the recipe provider from "Recipes and progression gates". The truck body has no grid yet. This package adds its row after the lead approves the grid.
 - **Art:** see Art list → Vehicles (models and textures for every variation, track and stop marker blocks, item sprites, vehicle sounds). Seat positions are code values per vehicle, not art.
   - The assembly stages use existing groups. A developer splits each wheel into its own group, with no art change.
   - Code drives the motion, so no clips.
@@ -7795,7 +7804,8 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 
 - A player assembles a Jeep from a Jeep body, 4 wheels and seats, in that order. Then the player drives it around a paddock. The body and each wheel show on the model when the player places them.
 - An Explorer needs the Tour Computer after its seats. Before that part, it is not a vehicle that a player can drive.
-- A fifth wheel used on a body does nothing, and the player keeps the item.
+- A player assembles an FMTV truck from a truck body, 6 wheels and seats, and drives it through a gate with a 5-block opening. With 5 wheels the seats do not go on.
+- A fifth wheel used on a Jeep or Explorer body does nothing, and the player keeps the item.
 - A Jeep driven at speed into a jungle breaks the leaves and vines in its path and stops at the first log. Player-placed leaves stay. A break event that a listener cancels, as a claim mod does, breaks nothing (GameTest). An Explorer on its track breaks nothing (D485).
 - The Explorer completes a laid loop with two stops unattended and carries a passenger.
 - A Jeep at full speed drifts through a turn with jump held, with tyre smoke. After a 2 s drift and release, it goes faster than its top speed for 2 s.
@@ -7851,7 +7861,7 @@ See Art list → Guns.
 ---
 ### F4.4: Dinosaur cages
 
-F4.4 adds seven transport cages, a dart gun that puts a dinosaur to sleep, flatbed trailers, and the FMTV truck that tows the long ones.
+F4.4 adds seven transport cages, a dart gun that puts a dinosaur to sleep, and flatbed trailers. The Jeep and the FMTV truck of F4.2 tow them.
 
 - **Size:** XL
 - **Depends on:** F4.2, F3.5, F2.1, F2.3, F2.6
@@ -7921,7 +7931,7 @@ Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults
 - [ ] The load makes drifts and air tricks extremely hard, but not impossible (D855). The F4.2 arcade moves stay on while a vehicle tows. A heavier load raises the speed and the time that a drift needs, and slows the air pitch and the trick. The values are open and come from a playtest.
 - [ ] A gate with a 5-block opening is too narrow for the large and the cargo cage. They pass the C high gate (7.2 blocks).
 - [ ] The FMTV truck tows the longest flatbed, for the large and the cargo cage. The Jeep tows the five smaller cages (D853).
-  - The truck uses the F4.2 vehicle base and is built from parts: a truck body, 6 wheels and seats (D855). Its model has a group for each wheel and each door.
+  - F4.2 builds the truck. This package adds its towing.
   - The task plan fits a tow hitch to the truck. `jeep_tow_hitch` is made for the Jeep.
 
 #### Config (defaults)
@@ -7934,7 +7944,7 @@ Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults
 
 #### Recipe rows
 
-- The seven cages, the flatbeds, the truck body, the dart gun and the dart. No grid is drafted yet. This package adds the rows after the lead approves the grids.
+- The seven cages, the flatbeds, the dart gun and the dart. No grid is drafted yet. This package adds the rows after the lead approves the grids.
 
 #### Art
 
@@ -8559,7 +8569,7 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - Turf wars, movement-based vision.
 - The "Dino Feed" item, coprolites. The Fish Feeder moved to R03.
 - The mod's own frog and goat and other non-dinosaur animals.
-- Aircraft (with the helicopters), boats, gyrosphere, monorail, the closed truck with trailer. The FMTV truck is F4.4.
+- Aircraft (with the helicopters), boats, gyrosphere, monorail, the closed truck with trailer. The FMTV truck is F4.2.
 - Vehicle health, wrecks and repair (D206).
 - The enclosure marker and park signs.
 - Control-room alarms, security cameras and the status board (D28).
@@ -8825,7 +8835,7 @@ Each vehicle part except the body serves both vehicles.
   - The five `dev_*` items.
   - Fossils and amber (world drops).
   - Machine outputs: DNA tube, the Embryo Syringe and the dinosaur-embryo syringe, eggs, the cracked artificial egg.
-- The assembled Jeep and Explorer have no recipe. The player builds them from parts (F4.2).
+- The assembled Jeep, Explorer and FMTV truck have no recipe. The player builds them from parts (F4.2).
 
 #### Related rules
 
@@ -9894,7 +9904,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D850 | F4.4 | How does a dinosaur get into a cage? | Answered 2026-12-15 (lead): both ways. A click loads a tranquilised dinosaur beside the cage. An awake one can walk in and be darted inside | Answered |
 | D851 | F4.4, F4.2 | How does the player move a cage with a dinosaur inside? | Answered 2026-12-15 (lead): towed behind the Jeep, not as an item. The cage rides on a flatbed: "we already have a flatbed for the advanced generator, make a version of that works for the cages". The file is the trailer of `mobile_generator_01` | Answered |
 | D852 | F4.4, F4.3, F2.3 | In which pose does a dinosaur ride in a cage? | Answered 2026-12-15 (lead): "they'd be tranquilized and in their sleeping or rest poses". So a dart gun, the DAN-Inject JM, comes into Beta with F4.4 (lead, 2026-12-15). The other guns stay on D08. The Brachiosaurus gets a changed or new lying pose that fits the cargo cage (Art list) | Answered |
-| D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages | Answered |
+| D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages. The truck is a vehicle of F4.2, and F4.4 adds its towing | Answered |
 | D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
 | D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
 | D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye. The lettering and the stripes of the modern gate turn dark on a white and on a yellow door ("Yes, dark lettering") | Answered |
@@ -10057,4 +10067,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
 - **2026-12-15 (lead: fence gates in M3):** D841 to D848 and D856. Gates leave the Unassigned list for the new M3 package F3.5.
-- **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun, flatbeds and the FMTV truck are the new M4 package F4.4.
+- **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun and flatbeds are the new M4 package F4.4. The FMTV truck that tows the long flatbed is in F4.2.
