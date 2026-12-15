@@ -7349,7 +7349,7 @@ F3.5 adds gates that let players, animals and vehicles through an electric fence
 
 #### Scope: Models
 
-The models are in `research_notes/Fence and gate references/build3/`. The size sheets there show each gate beside both fences.
+The models and their textures are in the asset repo: `REPO/assets/blocks/modern_gate`, `jp_basic_gate` and `airlock_gate`. The size sheets in `research_notes/Fence and gate references/build3/` show each gate beside both fences.
 
 | Size | Fence beside it | Height | Length | Opening | Wires that meet the gate | Explorer |
 | --- | --- | --- | --- | --- | --- | --- |

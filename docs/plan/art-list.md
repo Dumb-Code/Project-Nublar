@@ -2486,9 +2486,9 @@ Milestone: Park.
 | Lamp parts on posts | Lamps light along the fence | Done | F3.1 | Bones `PoleLight` (low), `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high) |
 | Decorative fence variants | Beta has no decorative fences | Not in Beta | F3.1 | None |
 | Wire, straight, sagging and broken | Wire between posts. Cut ends hang bent | No art needed | F3.1 | Drawn in code. Today cut wires are invisible: a code task in F3.1 |
-| JWE modern gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | research_notes/Fence and gate references/build3/modern_gate |
-| JP basic gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | research_notes/Fence and gate references/build3/classic_gate |
-| Airlock Gate | Roofed cage with a door set at each end | Needs export | F3.5 | research_notes/Fence and gate references/build3/airlockgate_classic/sizes |
+| JWE modern gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/modern_gate |
+| JP basic gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/jp_basic_gate |
+| Airlock Gate | Roofed cage with a door set at each end | Needs export | F3.5 | REPO blocks/airlock_gate |
 | Big fence gate, perimeter and overhanging fence | Not selected for Beta | Not in Beta | F3.1 | REPO blocks/big_fence_gate, perimiter_fence |
 
 ### Skins and textures
