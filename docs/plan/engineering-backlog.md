@@ -5283,6 +5283,7 @@ Stress start values for playtest (proposal, lead decides):
 - Damage wakes it and sets `WAKE_LOCK` for 200 ticks and `SLEEP_COOLDOWN` for 6,000 to 8,000 ticks (`sleep.damage_cooldown_ticks`). Only damage sets the cooldown (D272).
 - In REST, each animal makes one drowsy roll per second inside its own rest window, at a base chance of 1/30 that the next bullet modifies, and one rouse roll at 1/240 per second, so a herd settles one at a time. A rouse ends the current sleep with no cooldown, and the animal may lie down again at once.
   - In a group with 3 or more adults, the watch (D858) replaces the rouse roll.
+  - The drowsy chance is 1/30 × the Stress Tolerance factor (D722) × f. f = 1 + the stamina spent in the last 24,000 ticks ÷ 2 full bars, at most 2 (D770). Spends are kept in 24 saved hourly slots. Drowsy rolls run only inside the animal's own window (BD-24 rule 2).
 - [ ] **Watch (D858):** a resting group with 3 or more adults takes turns on watch, in every sleep window of its species.
   - One adult at the outer edge of the group gets up, faces outward and looks around for 600 ticks (30 s). Then it lies down and sleeps at once, with no drowsy roll.
   - After a gap of 300 ticks (15 s) with nobody on watch, the next adult starts. It is the adult at the edge that has waited longest, so the side changes.
@@ -5295,7 +5296,6 @@ Stress start values for playtest (proposal, lead decides):
   - It starts on the leader's offset. It starts no journey. With no food in reach, the animals stand and look around, then lie down.
   - The time counts as sleep in the full-sleep test. The species stay diurnal. A threat in the box or a live danger place stops it.
   - An animal that the nocturnal gene moved to other sleep windows has none.
-  - The drowsy chance is 1/30 × the Stress Tolerance factor (D722) × f. f = 1 + the stamina spent in the last 24,000 ticks ÷ 2 full bars, at most 2 (D770). Spends are kept in 24 saved hourly slots. Drowsy rolls run only inside the animal's own window (BD-24 rule 2).
 - **Full sleep:** sleep that adds up to `sleep.full_share` (0.6, tuned in playtest) of the animal's own window. A rouse does not reset the count. A window with no full sleep counts as lost sleep.
   - Examples: 4,800 ticks of an 8,000-tick window, 1,200 ticks of a 2,000-tick nap.
   - Test a full window, a window with rouses, and a window cut short by damage, for a long window and a short one.
