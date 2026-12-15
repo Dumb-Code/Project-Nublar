@@ -266,7 +266,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b and F1.4c | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
-| M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
+| M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 (cleanup and performance), BH.3 (other-mod compatibility), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
 | Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01, R02, R03, R04 | Each R package passes its acceptance |
@@ -6632,7 +6632,7 @@ See Art list → each species (bioluminescence glow masks, quirk sounds where th
 
 M3 lets the player keep animals behind powered fences that play like the original 1.12.2 fence, run a power grid with pylons, and feed animals from outside the paddock.
 
-- **Order inside M3:** F3.2, F3.1, F3.3, F3.4.
+- **Order inside M3:** F3.2, F3.1, F3.5, F3.3, F3.4.
 
 **Exit gate (playtest), on each loader:**
 
@@ -6674,7 +6674,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 
 #### Not in Beta
 
-- Gates and the overhanging fence.
+- The overhanging fence. Gates are F3.5.
 - Decorative fences.
 - The film's four fence kinds and wire spacings. Parity picks two heights.
 - Shock that follows the grid (T3).
@@ -7281,7 +7281,7 @@ The clips are the ones in each model file.
 F3.4 adds the survival recipes and advancements for every park block and tool.
 
 - **Size:** S
-- **Depends on:** F3.1, F3.2, F3.3, the approved recipe table
+- **Depends on:** F3.1, F3.2, F3.3, F3.5, the approved recipe table
 - **Touches:** datagen `ModRecipeProvider`, the advancement provider, creative tabs.
 
 **In game:** the player crafts every park block and tool in survival from vanilla materials. Advancements mark the first paddock, the first feeder fill, the first live-bait hunt and the first Large Generator.
@@ -7321,6 +7321,108 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
 - The pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
+
+### F3.5: Fence gates
+
+F3.5 adds gates that let players, animals and vehicles through an electric fence: the JWE modern gate, the JP basic gate and the Airlock Gate.
+
+- **Size:** L
+- **Depends on:** F3.1, F3.2
+- **Specs:** section F3.5
+- **Touches:** new gate blocks on `J/block/api/multiblock/MultiEntityBlock`, a gate block entity, `J/block/api/fence/*` (a wire end on a gate), the Wire Spool, the F1.11 `PowerNetwork`, `FenceAwareNodeEvaluator`.
+
+**In game:** the player places a gate in a powered fence line and strings the fence's own wires to it. A click or a redstone signal opens the door, and it opens by itself for a Jeep. In a power cut the door stays as it is, and a Tyrannosaurus can break the gate.
+
+#### At a glance
+
+- **Two sliding gates.** The JWE modern gate and the JP basic gate each come in five sizes.
+- **Airlock Gate.** A roofed cage with a door set at each end. A Ford Explorer fits inside with both door sets shut.
+- **Three items.** Modern gate, JP basic gate, Airlock Gate. The player picks the size before placing.
+- **Wires.** The gate's end posts carry connectors at the wire heights of the fence beside it. The cables over the gate's panels line up with the fence wires.
+- **Vehicles.** The Jeep passes every gate. The Explorer passes every gate but the two small ones.
+
+#### Not in this package
+
+- The other fence and gate designs of the games. See the Unassigned backlog.
+- The overhanging fence and decorative fences.
+
+#### Scope: Models
+
+The models are in `research_notes/Fence and gate references/build3/`. The size sheets there show each gate beside both fences.
+
+| Size | Fence beside it | Height | Length | Opening | Wires that meet the gate | Explorer |
+| --- | --- | --- | --- | --- | --- | --- |
+| A, real size | Low or high | 5.6 blocks | 11.1 blocks | 5 blocks | Low 6 of 6. High 6 of 8 | Passes |
+| B low | Low | 3 blocks | 11.1 blocks | 5 blocks | 6 of 6 | Passes |
+| B high | High | 8 blocks | 11.1 blocks | 5 blocks | 8 of 8 | Passes |
+| C low | Low | 3 blocks | 5.9 blocks | 2.7 blocks | 6 of 6 | Too wide |
+| C high | High | 8 blocks | 15.8 blocks | 7.2 blocks | 8 of 8 | Passes |
+| Airlock Gate | Low or high | 3.4 blocks | 4.1 wide, 6.7 deep | 3.6 blocks, 3.25 high | Low 6 of 6. High 3 of 8 | Passes, 0.15 block spare on each side |
+
+- Sizes A to C exist for the modern gate and for the JP basic gate. The vehicle column compares the models at their own size, with no collision box.
+- [ ] Export the 11 models to the mod's model format. The size A gates and the Airlock Gate hold both connector sets, and the fence beside the gate decides which set shows.
+- [ ] Three gate items: modern, JP basic, Airlock Gate. Every size of a gate costs the same (D842).
+  - For the two sliding gates, the player picks A, B or C on the item before placing: sneak + right-click in the air steps to the next size and names it on screen.
+  - For B and C, the gate takes the low or the high version from the fence post that it is placed beside. With no post beside it, it takes the low version.
+
+#### Scope: Block and door
+
+- [ ] Each gate is a multi-cell block on `MultiEntityBlock`. The footprint is the model's length in whole blocks, and the task plan fixes the cells. Placing needs every cell free, as for a fence post (F2).
+- [ ] Closed, the gate is solid. Open, the opening has no collision. The posts and the fixed panel stay solid.
+- [ ] Opening (D843):
+  - An empty-hand click opens and closes the door.
+  - A redstone signal opens the door, as for a vanilla iron door.
+  - The door opens by itself for a vehicle with a driver and closes behind it. F4.2 builds the vehicle side.
+  - The door moves only while its fence has power. Without power it stays as it is, open or closed, for every way of opening.
+- [ ] The door of a sliding gate slides into the fixed panel. The airlock doors swing out 90°. Code moves the door bone at a steady speed, as `DoorSwing` does for the Sequencer. No clip (D848).
+- [ ] The door does not close on a player, an animal or a vehicle that stands in the opening.
+- [ ] Airlock Gate: each gate has a mode, saved with the world (D844). Sneak + empty-hand click on the bolt housing steps to the next mode and names it on screen.
+  - **One set at a time** (start mode): a door set opens only while the other one is shut.
+  - **Other set shuts itself:** opening one door set closes the other. If something stands in that door, nothing moves.
+  - **Each set on its own:** both door sets can be open.
+
+#### Scope: Wires and power
+
+- [ ] The Wire Spool links a fence post to a gate end and a gate end to a fence post, with the span and cost rules of F4 and F5. Today only two posts of the same type link (F3).
+- [ ] A gate end takes the wires that have a connector on it. Above a size A gate or an Airlock Gate, the player decides about the higher wires of a High Security fence (D845): they stop at the last fence post, or the player links the two fence posts on both sides of the gate and they run over it. Such a link takes only the wires that clear the gate, and the span rule F4 holds.
+- [ ] A gate passes fence power from one end to the other, so a fence loop with a gate is closed (D846).
+- [ ] While powered, the cables above the gate's panels shock like a live wire (F25). The door, the panels and the posts do not. The Airlock Gate has no such cables (D846).
+- [ ] A broken gate clears its wires by the rule of a broken end post (F19).
+
+#### Scope: Animals and vehicles
+
+- [ ] An animal with `fence_break` = `all` (Tyrannosaurus, Triceratops, Brachiosaurus) breaks a gate whose fence has no power, by the check of F29. No other animal breaks a gate, and no animal breaks a powered one (D847).
+  - The whole gate breaks and drops its item. The wires beside it follow F29.
+- [ ] A closed gate is a blocked path node. An open gate joins the tag `projectnublar:aligned_passages` of F2.1, so an animal that fits walks straight through.
+- [ ] No animal opens a gate.
+- [ ] F4.2 checks the Jeep and the Explorer against every gate when the collision boxes of the vehicles exist.
+
+#### Config (defaults)
+
+None.
+
+#### Recipe rows
+
+- Three rows: modern gate, JP basic gate, Airlock Gate. No grid is drafted yet. F3.4 adds the rows after the lead approves the grids.
+
+#### Art
+
+See Art list → Fences (gate models, gate sounds, gate items). Not done until those rows are Done (no Placeholder, no To check).
+
+#### Acceptance (both loaders)
+
+- A spool strings 6 wires from a Low Security post to a B low gate and 8 wires from a High Security post to a B high gate. Each wire meets its connector.
+- A fence loop with one gate, fed at one post, lights every post on both sides of the gate.
+- A closed, powered gate stops a player and a Tyrannosaurus. After a click, a Velociraptor walks through the opening.
+- A gate on a fence with no power does not move on a click or a redstone signal.
+- A Tyrannosaurus breaks an unpowered closed gate within 10 blocks and ignores a powered one. A Velociraptor breaks neither.
+- The gate's cables do ½ ♥ (1 HP) to a player while powered. The door does none.
+- A size B gate placed beside a High Security post is 8 blocks tall. Beside a Low Security post it is 3 blocks tall.
+- The Airlock Gate follows each of its three modes, and the mode stays after a reload.
+- Two High Security posts on both sides of a size A gate link with a spool, and only the top 2 wires run over the gate.
+- The door stays open while a player stands in the opening.
+- A gate, its door state and its wires are the same after a reload.
+- When the gate breaks, all of its cells go, and its wires follow F19.
 
 ---
 
@@ -7554,6 +7656,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - Before each break, code checks `ServerPlayer.mayInteract(level, pos)` (spawn protection, world border) and the adventure-mode rule. It then fires the loader's player break event (NeoForge `BlockEvent.BreakEvent`, Fabric `PlayerBlockBreakEvents.BEFORE`), so claim mods apply. A cancelled event skips the block. Then `level.destroyBlock(pos, true, driver)` runs, which drops as an empty-hand break.
   - An Explorer on its track or in driverless mode breaks nothing, with or without a player in seat 0.
 - [ ] A vehicle stops at an electric fence like at a wall. A live fence also shocks the driver once.
+- [ ] A powered gate of F3.5 opens by itself for a vehicle with a driver and closes behind it (D843). An Airlock Gate follows its mode.
 - [ ] Dinosaurs never board. `projectnublar:vehicle_may_autoboard` is empty.
   - Do not override `canCollideWith`. Override `canBeCollidedWith` only on the tour vehicle.
 - [ ] A rider who leaves and joins again sits in the same seat: one synced integer per seat, a saved map from player UUID to seat.
@@ -8326,7 +8429,17 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
   - Variant page (D802): one page per species lists the skin sets and morphs that the player has seen. No separate nature page (BD-32, part B).
   - A client option `tablet.readable_font` (default false) shows the tablet text in the uniform font. A species page shows an unread mark while it holds a fact that the player has not opened (BD-39, row G81a).
   - Research pointer: `reports/Book of Dragons and FAUNA Engine systems.md`, section 5 "Later items, by package", lists 26 items for the tablet and the tracking beacon.
-- Gates, the overhanging fence, backup generators.
+- The overhanging fence, backup generators.
+- The other era fences and gates (the JP and JW designs). The modern gate, the JP basic gate and the Airlock Gate are F3.5. The other gate designs have no model.
+  - Fences: no model. The JP small and JP large fences are the Low Security and High Security fences that the mod has. The other designs of the games are the JW small, medium, large and heavy fences and the JP heavy fence.
+    - The wire run of some designs is more than wires. Each of these needs a rule and a renderer before its design ships:
+      - netting below the lowest wire (JW small, JW medium, JP heavy);
+      - thick rails in place of wires (JP heavy: 6 rails);
+      - low rails on both sides of the fence line (JP heavy: 4 rails);
+      - a solid wall with wires above it (JW heavy);
+      - wires of two thicknesses in one run (JW medium).
+    - No kerbs. The concrete kerbs of the game fences are not built.
+    - Posts in the game stand 4.28 or 5.72 blocks apart. The mod keeps its 15-block span rule (F4).
 - Trace and generic fossils (trackways included), terracotta host stone, the drill extractor. Nest-site sediment and nest fossils.
 - Petrified logs in the ground and a petrified forest. R01 has only the petrified tree blocks.
 - Amber that drops a plant sample. It needs the R01 plants.
@@ -9658,6 +9771,14 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6, and F1.9 follows it in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
 ### D840: base switch in the Edit tab, of 2026-12-12
 | D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
+| D841 | F3.5, F3.1, F3.4 | Do fence gates come into Beta, and in which package? | Answered 2026-12-15 (lead): yes, in M3. They get their own package, F3.5, after F3.1. All saved models ship: the modern gate and the JP basic gate in five sizes each, and the enlarged Airlock Gate | Answered |
+| D842 | F3.5, F3.4 | How does the player get a gate of a certain size? | Answered 2026-12-15 (lead): one item per gate, so three items. The player picks the size before placing, and the low or high version follows the fence post beside it | Answered |
+| D843 | F3.5, F4.2 | How does a gate door open? | Answered 2026-12-15 (lead): an empty-hand click, a redstone signal, and by itself for a driven vehicle. The door moves only while its fence has power | Answered |
+| D844 | F3.5 | How do the two door sets of the Airlock Gate work together? | Answered 2026-12-15 (lead): three modes that the player switches: one set at a time (start mode), the other set shuts itself, each set on its own | Answered |
+| D845 | F3.5, F3.1 | What happens to the High Security wires above a shorter gate? | Answered 2026-12-15 (lead): both ways work: they stop at the last fence post, or they run over the gate to the fence post on its other side | Answered |
+| D846 | F3.5 | What does fence power do at a gate? | Answered 2026-12-15 (lead): it passes through the gate, and the cables above the panels shock. The door does not shock | Answered |
+| D847 | F3.5, F3.1 | Can dinosaurs break a gate? | Answered 2026-12-15 (lead): only the big fence breakers (Tyrannosaurus, Triceratops, Brachiosaurus), and only while the fence has no power | Answered |
+| D848 | F3.5 | Who makes the door motion? | Answered 2026-12-15 (lead): code moves the door, as on the Sequencer. The artist makes no clip | Answered |
 
 ## Change log
 
@@ -9816,3 +9937,4 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
 - **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
+- **2026-12-15 (lead: fence gates in M3):** D841 to D848. Gates leave the Unassigned list for the new M3 package F3.5.

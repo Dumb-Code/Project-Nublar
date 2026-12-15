@@ -3398,7 +3398,7 @@ M3 turns a working lab into a working park.
 
 The milestone ends with a playtest of a powered, fed paddock.
 
-The features: F3.1 Fences, F3.2 Power grid, F3.3 Feeders, F3.4 Park recipes.
+The features: F3.1 Fences, F3.2 Power grid, F3.3 Feeders, F3.4 Park recipes, F3.5 Fence gates.
 
 ### F3.1 Fences: 1:1 with the 1.12.2 fence
 
@@ -3416,7 +3416,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 
 #### Not in Beta
 
-- Gates and the overhanging fence.
+- The overhanging fence. Gates are F3.5.
 - Decorative fences.
 - The film's four fence kinds.
 
@@ -3883,7 +3883,7 @@ F3.4 lets the player craft every fence, power and feeder block of the park in su
 
 | Group | Items |
 | --- | --- |
-| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch |
+| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch, the gates of F3.5 |
 | Power | Large Generator, pylon head |
 | Feeders | The seven feeders of F3.3 |
 | Creative only | Creative Fence Remover |
@@ -3914,6 +3914,49 @@ See Art list → Fences, Power, Feeders (item sprites).
 **Engineering:** backlog F3.4 (park items).
 
 **Changed since last review:** Park recipes approved with changes. Bigger feeders use the smaller feeder as an ingredient. Copper is the wiring metal. Carnivore feeder ids renamed. No voltage sign item.
+
+---
+
+### F3.5 Fence gates: modern, JP basic, airlock
+
+F3.5 is three gates that let the player, animals and vehicles through an electric fence.
+
+#### At a glance
+
+- **JWE modern gate and JP basic gate.** One wide door slides into the panel beside it. Each gate comes in five sizes.
+- **Airlock Gate.** A roofed cage with a door set at each end, long enough for a Ford Explorer.
+- **Build.** The player places the gate in the fence line and strings wires to it with a Wire Spool. The gate's cables line up with the fence wires.
+- **Pick a size.** There are three gate items. The player picks the size before placing, and the gate becomes low or high by the fence post beside it.
+- **Open.** An empty-hand click or a redstone signal opens the door. It opens by itself for a driven vehicle.
+- **Power.** The door moves only while its fence has power. Power passes through the gate, and the cables above its panels shock.
+- **Airlock modes.** One door set at a time, the other set shuts itself, or each set on its own. A sneak-click on the bolt housing switches the mode.
+- **Animals.** A powered gate holds every dinosaur. Without power, a Tyrannosaurus, a Triceratops or a Brachiosaurus can break it. No animal opens a gate.
+
+#### Sizes
+
+| Size | For | Height | Opening |
+| --- | --- | --- | --- |
+| A, real size | Both fences | 5.6 blocks | 5 blocks |
+| B low | Low Security fence | 3 blocks | 5 blocks |
+| B high | High Security fence | 8 blocks | 5 blocks |
+| C low | Low Security fence, small | 3 blocks | 2.7 blocks |
+| C high | High Security fence, large | 8 blocks | 7.2 blocks |
+| Airlock Gate | Both fences | 3.4 blocks | 3.6 blocks |
+
+- The Jeep fits through every gate. The Ford Explorer is too wide for C low.
+- Beside a High Security fence, the top 2 wires pass above a size A gate, and the top 5 pass above the Airlock Gate. They stop at the last fence post, or the player strings them over the gate to the next post.
+
+#### Not in Beta
+
+- The other fence and gate designs of the games.
+
+#### Art needed
+
+See Art list → Fences (gate models, gate sounds, gate items).
+
+**Engineering:** backlog F3.5.
+
+**Changed since last review:** New feature.
 
 ---
 

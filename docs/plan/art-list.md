@@ -123,15 +123,15 @@ Status words:
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
-| Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
+| Fences | 6 | 0 | 8 | 3 | 11 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **168** | **71** | **455** | **33** | **1** |
+| **Total (without guns)** | **252** | **68** | **168** | **74** | **458** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1047 (guns not included).
-- **Work left:** 762 rows (455 to make, 71 to export or convert, 168 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1053 (guns not included).
+- **Work left:** 768 rows (458 to make, 74 to export or convert, 168 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2453,15 +2453,15 @@ Milestone: Park.
 
 ## Fences
 
-The electric fences that keep dinosaurs in paddocks. 1:1 with the 1.12.2 fence: a low post 3 blocks high with 6 wires, a high post 8 blocks high with 8 wires. A switch cuts a section.
+The electric fences that keep dinosaurs in paddocks. 1:1 with the 1.12.2 fence: a low post 3 blocks high with 6 wires, a high post 8 blocks high with 8 wires. A switch cuts a section. Three gate designs open the fence line (F3.5).
 Milestone: Park.
 
-**To make (8)**
+**To make (11)**
 
 - Models (2): Voltage sign hanging on a wire; Fence switch block.
 - Skins (1): Fence switch texture.
-- Sounds (4): Shock zap; Wire snap; Power-up hum; Power-down click.
-- Sprites (1): Fence switch item.
+- Sounds (6): Shock zap; Wire snap; Power-up hum; Power-down click; Gate door slides; Airlock door and bolt.
+- Sprites (2): Fence switch item; Gate items: modern, JP basic, airlock.
 
 **To import (8)**
 
@@ -2470,9 +2470,9 @@ Milestone: Park.
 - Effects (1): Spark particle.
 - Sprites (4): Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
 
-**To fix (0)**
+**To fix (3)**
 
-- Nothing.
+- Models (3): JWE modern gate, five sizes; JP basic gate, five sizes; Airlock Gate.
 
 ### Models
 
@@ -2485,7 +2485,10 @@ Milestone: Park.
 | Lamp parts on posts | Lamps light along the fence | Done | F3.1 | Bones `PoleLight` (low), `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high) |
 | Decorative fence variants | Beta has no decorative fences | Not in Beta | F3.1 | None |
 | Wire, straight, sagging and broken | Wire between posts. Cut ends hang bent | No art needed | F3.1 | Drawn in code. Today cut wires are invisible: a code task in F3.1 |
-| Gates, perimeter and overhanging fence | Not selected for Beta | Not in Beta | F3.1 | REPO blocks/big_fence_gate, perimiter_fence |
+| JWE modern gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | research_notes/Fence and gate references/build3/modern_gate |
+| JP basic gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | research_notes/Fence and gate references/build3/classic_gate |
+| Airlock Gate | Roofed cage with a door set at each end | Needs export | F3.5 | research_notes/Fence and gate references/build3/airlockgate_classic/sizes |
+| Big fence gate, perimeter and overhanging fence | Not selected for Beta | Not in Beta | F3.1 | REPO blocks/big_fence_gate, perimiter_fence |
 
 ### Skins and textures
 
@@ -2497,7 +2500,7 @@ Milestone: Park.
 
 ### Sounds
 
-The fence keeps the repair place sound of the 1.12.2 fence. It also gets the five sounds below.
+The fence keeps the repair place sound of the 1.12.2 fence. It also gets the five fence sounds and the two gate sounds below.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
@@ -2506,6 +2509,8 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 | Wire snap | A T. rex breaks a wire | Missing | F3.1 | None |
 | Power-up hum | Plays when the fence gets power | Missing | F3.1 | None |
 | Power-down click | Plays when the fence loses power | Missing | F3.1 | None |
+| Gate door slides | The modern and the JP basic gate open and close | Missing | F3.5 | None |
+| Airlock door and bolt | An airlock door set opens and closes | Missing | F3.5 | None |
 
 ### Effects
 
@@ -2518,6 +2523,7 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Fence switch item | Inventory | Missing | F3.1 | None |
+| Gate items: modern, JP basic, airlock | Inventory | Missing | F3.5 | None |
 | Wire spool fill stages 1 to 10 and empty | The spool icon shows 10 fill stages | Ready to import | F3.1 | REPO sprites/cables/spool.png, Spool1.png, spool2..10.png, spoolempty.png |
 | Fence remover (survival) | Survival recipe | Ready to import | F3.1 | REPO sprites/fence_removers/fence_remover.png |
 | Fence remover (creative) | Creative tool | Ready to import | F3.1 | REPO sprites/fence_removers/creative_fence_remover.png |
