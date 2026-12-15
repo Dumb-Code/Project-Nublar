@@ -7338,6 +7338,7 @@ F3.5 adds gates that let players, animals and vehicles through an electric fence
 - **Two sliding gates.** The JWE modern gate and the JP basic gate each come in five sizes.
 - **Airlock Gate.** A roofed cage with a door set at each end. A Ford Explorer fits inside with both door sets shut.
 - **Built from parts.** The player crafts and fits each gate part by part, like a lab machine. The modern gate and the JP basic gate start from two normal fence posts. The player picks the size on the panels.
+- **Dye.** A dye colours the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye.
 - **Wires.** The gate's end posts carry connectors at the wire heights of the fence beside it. The cables over the gate's panels line up with the fence wires.
 - **Vehicles.** The Jeep passes every gate. The Explorer passes every gate but the two small ones.
 
@@ -7379,6 +7380,9 @@ The models are in `research_notes/Fence and gate references/build3/`. The size s
   - The door moves only while its fence has power. Without power it stays as it is, open or closed, for every way of opening.
 - [ ] The door of a sliding gate slides into the fixed panel. The airlock doors swing out 90°. Code moves the door bone at a steady speed, as `DoorSwing` does for the Sequencer. No clip (D848).
 - [ ] The door does not close on a player, an animal or a vehicle that stands in the opening.
+- [ ] A dye colours the door of the modern gate and of the JP basic gate, with the dye rules of the machines (F1.10, D856). A wet sponge clears the colour. A dye or a sponge never opens the door.
+  - The colour goes on the painted sheet of the door. Signs, lettering and stripes keep their colours.
+  - The posts, the panels and the Airlock Gate take no dye.
 - [ ] Airlock Gate: each gate has a mode, saved with the world (D844). Sneak + empty-hand click on the bolt housing steps to the next mode and names it on screen.
   - **One set at a time** (start mode): a door set opens only while the other one is shut.
   - **Other set shuts itself:** opening one door set closes the other. If something stands in that door, nothing moves.
@@ -7425,6 +7429,7 @@ See Art list → Fences (gate models, gate sounds, gate items). Not done until t
 - The Airlock Gate follows each of its three modes, and the mode stays after a reload.
 - Two High Security posts on both sides of a size A gate link with a spool, and only the top 2 wires run over the gate.
 - The door stays open while a player stands in the opening.
+- Each of the 16 dyes colours the door of a modern gate and of a JP basic gate, and the colour stays after a reload. A dye does nothing on an Airlock Gate.
 - A gate, its door state and its wires are the same after a reload.
 - When the gate breaks, all of its cells go, and its wires follow F19.
 
@@ -9888,6 +9893,7 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages | Answered |
 | D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
 | D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
+| D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye | Answered |
 
 ## Change log
 
@@ -10046,5 +10052,5 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
 - **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
-- **2026-12-15 (lead: fence gates in M3):** D841 to D848. Gates leave the Unassigned list for the new M3 package F3.5.
+- **2026-12-15 (lead: fence gates in M3):** D841 to D848 and D856. Gates leave the Unassigned list for the new M3 package F3.5.
 - **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun, flatbeds and the FMTV truck are the new M4 package F4.4.

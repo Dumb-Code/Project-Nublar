@@ -123,16 +123,16 @@ Status words:
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
-| Fences | 6 | 0 | 8 | 3 | 11 | 0 | 0 |
+| Fences | 6 | 0 | 8 | 3 | 12 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 6 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **173** | **83** | **464** | **33** | **1** |
+| **Total (without guns)** | **252** | **68** | **173** | **83** | **465** | **33** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
 
-- **Counted rows:** 1073 (guns not included).
-- **Work left:** 788 rows (464 to make, 83 to export or convert, 173 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1074 (guns not included).
+- **Work left:** 789 rows (465 to make, 83 to export or convert, 173 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2457,10 +2457,10 @@ Milestone: Park.
 The electric fences that keep dinosaurs in paddocks. 1:1 with the 1.12.2 fence: a low post 3 blocks high with 6 wires, a high post 8 blocks high with 8 wires. A switch cuts a section. Three gate designs open the fence line (F3.5).
 Milestone: Park.
 
-**To make (11)**
+**To make (12)**
 
 - Models (2): Voltage sign hanging on a wire; Fence switch block.
-- Skins (1): Fence switch texture.
+- Skins (2): Fence switch texture; Dye masks of the gate doors: modern, JP basic.
 - Sounds (6): Shock zap; Wire snap; Power-up hum; Power-down click; Gate door slides; Airlock door and bolt.
 - Sprites (2): Fence switch item; Gate part items: modern, JP basic, airlock.
 
@@ -2496,6 +2496,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Fence switch texture | Lever and metal post plate | Missing | F3.1 | None |
+| Dye masks of the gate doors: modern, JP basic | The painted sheet of the door takes the dye colour. No sign, lettering or stripe | Missing | F3.5 | Agent makes it: a mask by code from the gate texture, as for the machines (D534, D856). No pixel of the texture changes |
 | Low post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO electric_light_fence_lit.png, _unlit.png. The mod has one texture |
 | High post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO high_security_fence_lit.png, _off.png. The mod has one texture |
 

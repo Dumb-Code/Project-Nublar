@@ -3927,6 +3927,7 @@ F3.5 is three gates that let the player, animals and vehicles through an electri
 - **Airlock Gate.** A roofed cage with a door set at each end, long enough for a Ford Explorer.
 - **Build.** The player crafts and fits each gate part by part, like a lab machine. The two sliding gates start from two normal fence posts, which take the look of the gate during assembly. A Wire Spool strings the fence wires to the gate, and the gate's cables line up with them.
 - **Pick a size.** The player picks the size on the panels. Low or High Security posts make the gate low or high.
+- **Dye.** A dye colours the door of the modern gate and of the JP basic gate, and a wet sponge clears it. The Airlock Gate takes no dye.
 - **Open.** An empty-hand click or a redstone signal opens the door. It opens by itself for a driven vehicle.
 - **Power.** The door moves only while its fence has power. Power passes through the gate, and the cables above its panels shock.
 - **Airlock modes.** One door set at a time, the other set shuts itself, or each set on its own. A sneak-click on the bolt housing switches the mode.
