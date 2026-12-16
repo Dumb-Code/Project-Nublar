@@ -1962,7 +1962,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 
 F1.5b finishes the Edit tab: it builds the gene editing lines that F1.5 left open, and changes three balance rules. It also finishes the ore rule of F1.4c.
 
-- **Size:** XL
+- **Size:** L
 - **Depends on:** F1.5, F1.4c
 - **Runs beside:** F1.6. Both change `SequencerScreen`: F1.5b only the Edit tab, F1.6 only the Synthesis tab. F2.1 and the M1 exit gate wait for F1.5b (D875).
 - **Touches:**
