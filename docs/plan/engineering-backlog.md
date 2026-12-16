@@ -1251,7 +1251,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - **Recipe rows:** Fossil Processor base, body, lid and tanks (assembly part). Iron, gold and diamond filters. Test tube (3 per craft).
   - This package adds the rows from the approved recipe table.
   - Chips and tank upgrades are shared items of F1.10.
-- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon), each species (Species icon (egg and DNA), D471). Not done until those rows are Done (no Placeholder, no To check).
+- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon), each species (DNA species icon (test tube, syringe, egg), D471). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance
 

@@ -40,7 +40,7 @@ Status words:
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
 **Rows the lead gives to an agent**
-- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures and the glow masks of the four machines (D474, D483). In F1.2 these are the readout frames, the start sound and the done sound of the Sequencer (D517).
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures and the glow masks of the four machines (D474, D483). In F1.2 these are the readout frames, the start sound and the done sound of the Sequencer (D517).
 - These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
 
 **No stand-ins**
@@ -115,26 +115,26 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 6 | 2 | 0 |
-| Sequencer | 8 | 22 | 0 | 0 | 9 | 1 | 0 |
+| Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
-| Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
+| Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
-| Fences | 6 | 0 | 8 | 3 | 12 | 0 | 0 |
+| Fences | 6 | 0 | 10 | 4 | 12 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **252** | **68** | **174** | **84** | **464** | **33** | **3** |
-| Guns (blocked) | 0 | 0 | 2 | 10 | 3 | 0 | 0 |
+| **Total (without guns)** | **253** | **72** | **176** | **85** | **455** | **33** | **3** |
+| Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1075 (guns not included).
-- **Work left:** 790 rows (464 to make, 84 to export or convert, 174 to import, 68 to check in game), plus 33 shared files for the artist to confirm.
-- **Done:** 252.
-- **Not counted:** 3 rows that wait on the lead, 32 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Counted rows:** 1074 (guns not included).
+- **Work left:** 788 rows (455 to make, 85 to export or convert, 176 to import, 72 to check in game), plus 33 shared files for the artist to confirm.
+- **Done:** 253.
+- **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -228,7 +228,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `tyrannosaurus` model; Natural egg.
-- Fossils and amber (Missing): Special piece, Tyrannosaurus tooth; Tyrannosaurus tooth fossil item; Tyrannosaurus tooth fresh drop.
+- Fossils and amber (Missing): Special piece, Tyrannosaurus tooth; Tyrannosaurus tooth fresh drop.
 
 ### Models
 
@@ -356,7 +356,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop from a dead animal | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/ (T. rex file) |
+| DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/ (T. rex file) |
 
 **Changed since last review:** Sleep is in Beta, so both genders need eyelids. Each species needs its own limp clip, below 30 % health. Startled is wanted for every species. JW-look, Big Eatie and Little Eatie sets are not in Beta.
 
@@ -376,7 +376,7 @@ Milestone: Dinosaurs.
 - Animations (11): Call 2; Call 3; Idle 2; Limp; Injured or flinch; Guard nest; Hatch; Yawn; Shake body (extra); Idle 1 (placeholder); Threat display (screech) (placeholder).
 - Animations: Sorna model (JP3) (5): Call 2; Call 3; Idle 1; Idle 2; Limp.
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
-- Sprites (1): Species icon (egg and DNA).
+- Sprites (1): DNA species icon (test tube, syringe, egg).
 
 **To import (31)**
 
@@ -403,7 +403,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `velociraptor` model; Natural egg.
-- Fossils and amber: Skull (Ready to import); Generic pelvis (Placeholder: T. rex pelvis art); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fossil item (Missing); Velociraptor toe claw fresh drop (Missing).
+- Fossils and amber: Skull (Ready to import); Generic pelvis (Placeholder: T. rex pelvis art); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fresh drop (Missing).
 - Guns (blocked, list only): Tranquilised clip for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing).
 
 ### Models
@@ -597,7 +597,7 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.3 | None in the mod or REPO dna_icons |
+| DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 
@@ -629,7 +629,7 @@ Milestone: Dinosaurs.
 
 - Skins, JP set (3): Male: mouth (confirm shared), teeth (confirm shared), nostrils (confirm shared).
 - Animations (5): Threat display (intimidate, open frill) (convert); Fold frill (convert); Roar (older) (convert); Roar (young) (convert); Sit (rest) (convert).
-- Sprites (1): Species icon (egg and DNA) (check in game).
+- Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
 **Waits on the lead, not counted:** Mating scrape.
 
@@ -840,7 +840,7 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/dilophosaurus.png, from REPO sprites/dna_icons/dilophosaurus_dna_icon.png. The tube shows it |
+| DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/dilophosaurus.png, from REPO sprites/dna_icons/dilophosaurus_dna_icon.png. The tube shows it |
 
 ---
 
@@ -875,7 +875,6 @@ Milestone: Dinosaurs.
 - Skull: Triceratops (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
 - Special piece: Triceratops horn (Missing, Fossils and amber)
-- Triceratops horn: fossil item (Missing, Fossils and amber)
 - Triceratops horn: fresh drop (Missing, Fossils and amber)
 - Triceratops teeth: fresh drop (Missing, Fossils and amber)
 - Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
@@ -1035,7 +1034,7 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
+| DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
 
 ---
 
@@ -1064,7 +1063,7 @@ Milestone: Dinosaurs.
 - Skins, JP and JP3 sets (5): JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
 - Skins, JW set (2): JW male: mouth (confirm shared), toes (confirm shared).
 - Animations (3): Swim (check in game); Eat (second clip) (check in game); JP3 model clip set (export).
-- Sprites (1): Species icon (egg and DNA) (check in game).
+- Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
 **Elsewhere for this species:**
 
@@ -1231,7 +1230,7 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/brachiosaurus.png, the Nublar icon of REPO sprites/dna_icons (the lead's pick). The tube shows it |
+| DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/brachiosaurus.png, the Nublar icon of REPO sprites/dna_icons (the lead's pick). The tube shows it |
 
 ---
 
@@ -1246,7 +1245,7 @@ Milestone: Dinosaurs.
 - Skins, JW set (1): Male: belly.
 - Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
-- Sprites (1): Species icon (egg and DNA).
+- Sprites (1): DNA species icon (test tube, syringe, egg).
 
 **To import (23)**
 
@@ -1404,7 +1403,7 @@ None is in the mod. REPO folder: dinosaurs/gallimimus/sounds/ (30 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.3 | None in the mod or REPO dna_icons |
+| DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
 
@@ -1756,20 +1755,20 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (7)**
+**To make (6)**
 
 - Skins (1): Tank texture swap per tank tier.
-- Sounds (2): Done; Door open and close.
+- Sounds (1): Door open and close.
 - GUI (4): Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
-**To import (1)**
+**To import (0)**
 
-- Sounds (1): Start.
+- Nothing.
 
-**To fix (23)**
+**To fix (26)**
 
 - Skins (4): Lit monitor while powered (check in game); Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
-- Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
+- Sounds (5): Sequencing complete (check in game); Synthesis complete (check in game); Start (check in game); Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
 - GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch, Phenotype list, preview zoom and Inspect, layer controls (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
 
@@ -2261,19 +2260,19 @@ The pouch has 27 slots.
 Fossil ore in stone, sandstone and deepslate, amber ore, and the items they drop. The ore shows the bone piece and its quality before the player mines it. Fresh pieces from a dead dinosaur are here too.
 Milestone: Fossil to egg (fresh drops and soft tissue: Dinosaurs, F2.1).
 
-**To make (18)**
+**To make (12)**
 
-- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis (placeholder: T. rex pelvis art); Generic foot; Generic spine; Quality looks: the Poor look (placeholder: agent makes it, the artist replaces it); Amber ore (placeholder; agent makes the layer).
-- Sprites: items (10): Fourth quality look for each piece (agent makes it); Generic pelvis item, 3 looks (placeholder: T. rex pelvis art); Tyrannosaurus tooth: fossil item; Velociraptor toe claw: fossil item; Triceratops horn: fossil item; Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
+- Skins, ore overlays (7): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis (placeholder: T. rex pelvis art); Generic tail (placeholder: old T. rex tail art); Generic foot; Generic spine.
+- Sprites: items (5): Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
 
 **To import (8)**
 
 - Skins, ore overlays (5): Skull: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
 - Sprites: items (3): Skull items, 6 species; Amber; Fresh bone items.
 
-**To fix (0)**
+**To fix (1)**
 
-- Nothing.
+- Skins, ore overlays (1): Amber ore (check in game).
 
 ### Skins and textures: ore overlays
 
@@ -2287,8 +2286,8 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Generic pelvis | Pelvis piece of every species except the T. rex | Placeholder | F1.1 | Stand-in by the lead's order (D446): the T. rex pelvis art, three looks, copied to `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/pelvis.png` (F1.1 makes the copies). An artist's generic pelvis replaces the three files |
 | Generic foot | Foot piece. No species other than the T. rex has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
 | Generic spine | Spine piece. No species has a spine block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common |
-| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Placeholder | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450, D480): a Poor overlay for every bone file, made by code in datagen from its Common file: the Common bone broken in two: a break across the bone at its centre, about 20° off square to its long axis, shows the host stone, and one piece moves 1 px where it has room (break angle, gap and move are start values). Path `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks it in game. An artist's Poor file replaces it (D473). Placeholder: the agent-made look stands in until the artist draws the real file. |
-| Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Agent makes it (D452): the 77 amber pixels of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16); every pixel with r = g = b is transparent. `MOD/textures/block/fossil_overlay/amber/amber_ore_layer.png`, one layer for stone, deepslate and sandstone. It replaces `amber/amber.png` |
+| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Done | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450, D480): a Poor overlay for every bone file, made by code in datagen from its Common file: the Common bone broken in two: a break across the bone at its centre, about 20° off square to its long axis, shows the host stone, and one piece moves 1 px where it has room (break angle, gap and move are start values). Path `fossil_overlay/<folder>/poor/` in the generated resources. An artist's Poor file replaces it (D473). Done (lead, 2026-12-16). |
+| Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | To check in game | F1.1 | In the mod (f13f0164): `MOD/textures/block/fossil_overlay/amber/amber_ore_layer.png`, the amber pixels of REPO blocks/amber_ore/textures/amber_ore.png (D452), one layer for stone, deepslate and sandstone |
 | Skull: Velociraptor | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/velociraptor/ |
 | Skull: Dilophosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/dilophosaurus/ |
 | Skull: Triceratops | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/triceratops/. The mod triceratops/ files are T. rex copies |
@@ -2298,7 +2297,7 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Generic arm | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal arm), byte-equal to REPO sprites/fossils_bones/_common |
 | Generic leg | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal leg, sickle-claw leg) and `common/quadruped/`, byte-equal to REPO _common |
 | Generic ribcage | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (ribcage), byte-equal to REPO _common |
-| Generic tail | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (tail). In the mod only |
+| Generic tail | Tail piece of every species | Placeholder | F1.1 | Stand-in: the old T. rex tail, one file in all three looks (`MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/tail.png`, byte-equal to REPO sprites/fossils_bones/tyranosaurus/tyrannosaurus_tail.png). The artist draws a generic tail in three looks |
 | Generic neck | Every species has a neck piece | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (neck) and `common/sauropod/`, byte-equal to REPO _common |
 | Generic, trace and terracotta fossils | Not selected for Beta | Not in Beta | F1.1 | REPO blocks/fossils/textures/ |
 
@@ -2306,16 +2305,16 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Placeholder | F1.1 | Agent makes it (D450): the fossil item draws the overlay file, so the Poor overlay of the "Quality looks" row is the Poor item sprite. Placeholder: the agent-made look stands in until the artist draws the real file. |
-| Tyrannosaurus tooth: fossil item | Special piece item | Missing | F1.1 | None |
-| Velociraptor toe claw: fossil item | Special piece item | Missing | F1.1 | None |
-| Triceratops horn: fossil item | Special piece item | Missing | F1.1 | None |
+| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Done | F1.1 | Agent makes it (D450): the fossil item draws the overlay file, so the Poor overlay of the "Quality looks" row is the Poor item sprite. Done (lead, 2026-12-16). |
+| Tyrannosaurus tooth: fossil item | Special piece item | No art needed | F1.1 | The fossil item draws the ore overlay file: see "Special piece: Tyrannosaurus tooth" |
+| Velociraptor toe claw: fossil item | Special piece item | No art needed | F1.1 | The fossil item draws the ore overlay file: see "Special piece: Velociraptor toe claw" |
+| Triceratops horn: fossil item | Special piece item | No art needed | F1.1 | The fossil item draws the ore overlay file: see "Special piece: Triceratops horn" |
 | Tyrannosaurus tooth: fresh drop | Special drop | Missing | F2.1 | None |
 | Velociraptor toe claw: fresh drop | Special drop | Missing | F2.1 | REPO _common has a sickle-claw leg, not a claw item |
 | Triceratops horn: fresh drop | Special drop | Missing | F2.1 | None |
 | Triceratops teeth: fresh drop | Special drop | Missing | F2.1 | None |
 | Soft tissue | Remains give DNA | Missing | F2.1 | None |
-| Generic pelvis item, 3 looks (fresh, fossilized, fragmented) | Pelvis item of every species except the T. rex | Placeholder | F1.1 | The item draws the overlay file: the T. rex pelvis stand-in of the "Generic pelvis" row (D446). The artist draws one generic set |
+| Generic pelvis item, 3 looks (fresh, fossilized, fragmented) | Pelvis item of every species except the T. rex | No art needed | F1.1 | The item draws the overlay file: the T. rex pelvis stand-in of the "Generic pelvis" row (D446). The artist draws one set for both |
 | Skull items, 6 species | Special piece items | Ready to import | F1.1 | REPO sprites/fossils_bones/<species>/ |
 | Amber | Amber item | Ready to import | F1.1 | REPO sprites/amber/amber.png |
 | Fresh bone items | Drop from a dead dinosaur | Ready to import | F2.1 | Fresh sprites in REPO sprites/fossils_bones/ |
@@ -2470,16 +2469,16 @@ Milestone: Park.
 - Sounds (6): Shock zap; Wire snap; Power-up hum; Power-down click; Gate door slides; Airlock door and bolt.
 - Sprites (2): Fence switch item; Gate part items: modern, JP basic, airlock.
 
-**To import (8)**
+**To import (10)**
 
-- Skins (2): Low post: lit and off; High post: lit and off.
+- Skins (3): Paddock sign textures (6); Low post: lit and off; High post: lit and off.
 - Sounds (1): Hum loop.
 - Effects (1): Spark particle.
-- Sprites (4): Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
+- Sprites (5): Paddock sign item; Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
 
-**To fix (3)**
+**To fix (4)**
 
-- Models (3): JWE modern gate, five sizes; JP basic gate, five sizes; Airlock Gate.
+- Models (4): Paddock sign block (convert); JWE modern gate, five sizes; JP basic gate, five sizes; Airlock Gate.
 
 ### Models
 
@@ -2492,6 +2491,7 @@ Milestone: Park.
 | Lamp parts on posts | Lamps light along the fence | Done | F3.1 | Bones `PoleLight` (low), `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high) |
 | Decorative fence variants | Beta has no decorative fences | Not in Beta | F3.1 | None |
 | Wire, straight, sagging and broken | Wire between posts. Cut ends hang bent | No art needed | F3.1 | Drawn in code. Today cut wires are invisible: a code task in F3.1 |
+| Paddock sign block | Shows which species a paddock holds | Needs conversion | F3.1 | REPO blocks/paddock_sign/models/tbl/PaddockSignBlock.tbl |
 | JWE modern gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/modern_gate |
 | JP basic gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/jp_basic_gate |
 | Airlock Gate | Roofed cage with a door set at each end | Needs export | F3.5 | REPO blocks/airlock_gate |
@@ -2503,6 +2503,7 @@ Milestone: Park.
 | --- | --- | --- | --- | --- |
 | Fence switch texture | Lever and metal post plate | Missing | F3.1 | None |
 | Dye masks of the gate doors: modern, JP basic | The painted sheet of the door takes the dye colour. No sign, lettering or stripe. The modern gate also needs its lettering and stripes in dark navy, for a white and a yellow door | Missing | F3.5 | Agent makes it: a mask by code from the gate texture, as for the machines (D534, D856). No pixel of the texture changes. Look: docs/mockups/2026-12-15-dyes-modern-gate.png, 2026-12-15-dyes-jp-basic-gate.png |
+| Paddock sign textures (6): one for each Beta species | The sign face: a coloured disc with the silhouette of the species | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/<species>/<species>_paddock_sign_64x.png, with the silhouette as <species>_icon.png. Blank discs in six colours and arrow signs are in _common/ |
 | Low post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO electric_light_fence_lit.png, _unlit.png. The mod has one texture |
 | High post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO high_security_fence_lit.png, _off.png. The mod has one texture |
 
@@ -2539,7 +2540,8 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 | Low post item | Inventory | Done | F3.1 | MOD/textures/item/low_security_electric_fence_post.png |
 | High post item | Inventory | Done | F3.1 | MOD/textures/item/high_security_electric_fence_post.png |
 | Wire spool | Repair uses 1 spool | Done | F3.1 | MOD/textures/item/wire_spool.png |
-| Paddock signs and enclosure markers | Not selected for Beta | Not in Beta | F3.1 | REPO blocks/paddock_sign |
+| Paddock sign item | Inventory | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common/colour/paddock_sign_item.png |
+| Enclosure markers | Not selected for Beta | Not in Beta | F3.1 | None |
 
 **Changed since last review:** Five fence sounds added: hum, zap, snap, power-up hum, power-down click. Spool shows 10 stages. Signs hang on wires with no sign item. Switch looks like a lever on a post plate. No decorative fences.
 
@@ -2956,9 +2958,8 @@ Owner tools for tamed dinosaurs (R04).
 Some guns are in Beta, but the kinds are not decided (blocked on D08). Work is blocked. Not counted in the total. The dart gun is under Dinosaur cages (F4.4).
 Milestone: World and vehicles.
 
-**To make (3)**
+**To make (2)**
 
-- Models (1): CODA Net Gun, SIG SG 552, 25mm Olin Flare Gun, M16A2.
 - Animations (1): Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
 - Sounds (1): Shot, reload, taser.
 
@@ -2967,15 +2968,16 @@ Milestone: World and vehicles.
 - Skins (1): Shared gun textures (metal, details, reticles).
 - Sprites (1): Ammo: taser cartridge, shotgun shell.
 
-**To fix (10)**
+**To fix (12)**
 
-- Models (10): Ingen ACU Taser Rifle (export); Franchi SPAS-12 (export); GE M134 Minigun (export); DRD Tactical Paratus (export); Saab Bofors AT4 (export); Park Staff Electric Rod (export); LAR Grizzly Big Boar (export); Marlin Model 1895SBL (export); UTAS UTS-15 (export); Lindstradt Air Rifle (export).
+- Models (12): CODA Net Gun, SIG SG 552, 25mm Olin Flare Gun (export); M16A2 (export); Ingen ACU Taser Rifle (export); Franchi SPAS-12 (export); GE M134 Minigun (export); DRD Tactical Paratus (export); Saab Bofors AT4 (export); Park Staff Electric Rod (export); LAR Grizzly Big Boar (export); Marlin Model 1895SBL (export); UTAS UTS-15 (export); Lindstradt Air Rifle (export).
 
 ### Models
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| CODA Net Gun, SIG SG 552, 25mm Olin Flare Gun, M16A2 | Guns List (marked finished) | Missing | F4.3 | No file in REPO |
+| CODA Net Gun, SIG SG 552, 25mm Olin Flare Gun | Guns List (finished) | Needs export | F4.3 | The models are finished (Guns List). Their files are not in REPO yet |
+| M16A2 | Guns List (finished) | Needs export | F4.3 | REPO weapons/marlin1895/m16a2.bbmodel |
 | Ingen ACU Taser Rifle | Guns List (finished) | Needs export | F4.3 | REPO weapons/acutaserrifle |
 | Franchi SPAS-12 | Guns List | Needs export | F4.3 | REPO weapons/spas12 |
 | GE M134 Minigun | Guns List | Needs export | F4.3 | REPO weapons/m134minigun |
