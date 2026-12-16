@@ -726,7 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
-- F1.5b: gene balance after the science review (D867 to D869).
+- F1.5b: gene balance after the science review (D867 to D869), and the open lines of F1.5 and F1.4c (D877).
 - F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
 - F1.8: Incubator.
@@ -741,6 +741,7 @@ flowchart LR
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
   G2 --> F15b["F1.5b"]
+  F14c --> F15b
   F111 --> F111b["F1.11b"]
   G3 --> F111b
 ```
@@ -1640,6 +1641,8 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - **Touches:** `J/api/DinoData`, `J/api/GeneData`, `J/api/Genes`, `J/registry/GeneInit`, `J/network/c2s/UpdateEditInfoPacket`, `J/client/widget/GeneButton`, `J/client/widget/ColorWheelWidget`, `F/datagen/GeneDataProvider` (now `neoforge`), `J/client/screen/SequencerScreen`, `nublar-gui` widgets, `J/menutypes/SequencerMenu`. New: `J/api/gene/GenomeEffects`, `GenomeRisk`, `EditRules`.
 - **Designs:** `BD-<n>` is design n in `reports/Book of Dragons and FAUNA Engine designs.md`.
 
+The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
+
 **In game:** the Edit tab matches the 2022 layout (video 4:50-10:25), with the section 11.6 thresholds and controls. An edit changes the animal in all four gene groups, and the server checks every edit and saves it in the genome.
 
 #### At a glance
@@ -1671,7 +1674,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - [x] `DinoData` saves `layerColors`, the base species, the rolled variation (after hatch), the overrides and the named variant (D800).
   - Colours save by layer name (`layer_colours`, set layers only). A name that the species data no longer lists is kept and written back, so a data pack that adds, removes or reorders layers changes no colour. A layer with no saved colour is unset. Only the clone roll, a laying or an Apply sets it (BD-35, row G7a).
   - `toNBT`, `fromNBT` and `copy` carry them. The genome sync carries them.
-- [ ] The server checks `UpdateEditInfoPacket`, and rejects and logs a bad packet. The checks:
+- [x] The server checks `UpdateEditInfoPacket`, and rejects and logs a bad packet. The checks:
   - the menu is open
   - the percentages add up to 100
   - the base is at 50 % or more for a clone, 70 % or more for an edit, 90 % or more for an attack or defense edit
@@ -1679,15 +1682,17 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - only an isolated gene takes an override, inside its range
   - a gender choice below 80 % keeps the 30 % random rule
   - a special-gene choice uses one slot at most
+  - The rest is in F1.5b: the server refuses a mix with the base below 50 %.
 
 #### In scope: genes and their effects
 
 - [x] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
-- [ ] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
+- [x] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size, agility (turn rate: the F2.0 effect, read by F2.1 steering, D757)
   - needs: stomach, eat rate, thirst, energy
   - behaviour: aggression, intelligence, herd/pack size, tamability, nocturnal
   - breeding and survival: fertility, clutch, gestation, immunity, underwater, heat, jump
+  - The rest is in F1.5b: the health regen gene.
 - [x] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
   - The F2.0 `BehaviourGenes` reader maps each gene to its behaviour parameter (spec F2.0 "How genes change behaviour").
 - [x] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
@@ -1723,26 +1728,18 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: per-clone variation and colour rolls
 
-- [ ] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
+- [x] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
   - Stats within ± `editing.variation_percent` (8 %) (D725). The draw is saved and multiplies the effective stats. It never changes a gene value, so the F2.0 gene effects and breeding read the unvaried genes, and two unedited clones get equal gene effects (BD-5).
   - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The hatch saves `SizeRollFactor` (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
   - Layer colours.
   - Albino or melanistic at `editing.morph_chance` (0.05).
-- [ ] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
+  - The rest is in F1.5b: the size roll inside the species' height range.
+- [x] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
   - A palette has hue, saturation and lightness ranges and a weight (default 10).
   - Each species lists about 6 palettes per colour layer, as a species key. An agent drafts them from the skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship.
   - A palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less, or an empty list, fails the species file (D436). Saved colours never change (BD-35, row G2b).
   - A morph replaces the roll.
-- [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
-  - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
-  - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
-  - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).
-- [ ] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
-  - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
-  - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
-  - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
-  - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
-- [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
+  - The rest is in F1.5b: the checks for a repeated palette and a weight of 0, and the Brachiosaurus palettes.
 - [x] An outline layer may carry an HSL offset from another layer.
 - [x] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
 
@@ -1753,8 +1750,9 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Fix 15 values, add 16 missing effects, fill 4 empty entries. Delete the allay entry.
   - Villager DNA rolls every number gene at hatch: −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random".
   - Add frog, camel, sniffer, armadillo, nautilus and villager.
-- [ ] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
+- [x] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
   - Add the eight wolf variant palettes.
+  - The rest is in F1.5b: the Edit tab uses the palette of the variant.
 - [x] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
   - Cosmetic extras stay: a greener skin from turtle DNA (F2.7); rabbit DNA adds 0.05 × min(1, share ÷ 50 %) to the albino chance.
   - Stat numbers come only from the new table.
@@ -1770,32 +1768,37 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 Matches video 4:50-7:00, with the section 11.6 changes.
 
-- [ ] "Basic" and "Advanced" labels at the top left, with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click.
-- [ ] A base row and donor rows. Each row has the animal's colour swatch, name, percent and a slider with a thin handle.
+- [x] "Basic" and "Advanced" labels at the top left, with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click.
+  - The rest is in F1.5b: the new look of the switch.
+- [x] A base row and donor rows. Each row has the animal's colour swatch, name, percent and a slider with a thin handle.
   - To pick a donor, the player clicks an empty donor row, then clicks an animal in the animal picker on the right.
   - The open donor row is a "+ Add donor" button with a soft amber glow. While the player picks, the picker glows instead.
   - A click on a filled donor row opens the picker to swap that donor.
   - The pick fills the row, the DNA mix, the effects and the risk in the same frame.
   - The next unopened donor row shows "Locked" and the DNA percent that opens it.
   - The player drags the slider of the row to set its share. The total stays 100 %.
+  - The rest is in F1.5b: the floor of the base, removing a donor, and full names.
 - [x] A DNA mix bar under the rows, with one part for each animal.
-- [ ] Each animal has a data entry with a set of three colours for its swatch, slider, mix part and effect bars.
+- [x] Each animal has a data entry with a set of three colours for its swatch, slider, mix part and effect bars.
   - A donor's set follows its in-game look. The base dinosaur uses the screen's cyan-to-blue set, never its skin colours.
-- [ ] A turning preview of the animal with a player for scale.
+  - The rest is in F1.5b: nine missing colour sets, and gradients.
+- [x] A turning preview of the animal with a player for scale.
   - The client makes the preview with vanilla `EntityType.create`, with no server entity.
   - The whole animal fits inside the preview frame at every size and growth stage. The preview scales the animal to the frame, so nothing is cut off.
   - The preview turns slowly on its own. The player drags it to turn it.
   - Zoom (D811, lead 2026-12-10): the mouse wheel zooms toward the pointer, from 1× to 4×. A drag still turns, and a double-click resets. A small chip shows the zoom ("Zoom 3x"). Each wheel step shows in the same frame.
   - Inspect (D811): a corner button opens the preview over the whole Edit page, with the same controls. "‹ Back" or Esc closes it.
   - The player model beside it looks toward the mouse, like the player model in the vanilla inventory.
+  - The rest is in F1.5b: the slower turn with a pause button.
 - [x] Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
 - [x] An animal picker: a raised list of sequenced animals that scrolls. Animals that are not in the mix are dim (D314).
   - It shows only after a click on a donor row. A pick or a click outside closes it at once.
   - While it is open, the preview moves left to stay in view. At other times the preview uses its space.
 - [x] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
   - The bar shows each donor's part of the effect, in that donor's colours.
-- [ ] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
+- [x] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
   - By default the first colour is primary and the second secondary. The swatch swap stays.
+  - The rest is in F1.5b: the missing swatches, and donors that change the animal's colours.
 
 ##### Advanced view
 
@@ -1810,24 +1813,20 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - The slider is centred on 0 and shows its range at each end. Its handle gets thinner while the player drags it.
   - The range grows with the DNA %: ±10 % of the species base at 70 %, growing in a line to ±30 % at 100 %.
   - Example: ±17 % at 80 %.
-- [ ] Choice genes (gender, special gene, Triceratops horn set, Triceratops horn colour) from a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
+- [x] Choice genes (gender, special gene, Triceratops horn set, Triceratops horn colour) from a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
   - Gender is a button that cycles Male, Female, Random, with a "Reset Gene" button.
-- [ ] Colour: a colour wheel with a brightness strip and a tinted backdrop.
+  - The rest is in F1.5b: the entries of the two horn lists.
+- [x] Colour: a colour wheel with a brightness strip and a tinted backdrop.
   - Per layer: saturation, opacity and tint strength.
   - While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
   - The window holds a large colour wheel (about 82 GUI px) with a brightness strip, a list of every editable colour layer (it scrolls when needed), saturation, opacity and tint strength for the selected layer, the presets with "Save preset", and Natural, Random, Reset and Apply.
   - Fixed layers (claws, teeth, nostrils, eyes, eyelids, mouth) are not listed.
-- [ ] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
-  - Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
-  - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
-- [ ] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
-- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), each −100 to +100. The six species ship none.
-  - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
-  - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
-  - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
-  - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
-  - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
-- [ ] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
+  - The rest is in F1.5b: opacity, tint strength and the missing layers.
+- [x] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
+  - The rest is in F1.5b: the entries of the two lists.
+- [x] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
+  - The rest is in F1.5b: the biome-decided variant below 100 %.
+- [x] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
   - The Phenotype gene is a choice gene in the gene grid. It takes the place of the skin variant list. A click on its bar puts its list in the left column, in place of the grid ("‹" goes back). With the list open, the preview uses the whole right side.
   - Rows, top to bottom: "Variant ‹Nublar›" (the model the animal draws), "Layers", "Detail colour".
   - Layers: Base first, then Belly and every pattern layer of every variant of the animal's sex, in paint order. A lower row draws on top.
@@ -1845,13 +1844,15 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - `DinoData` saves the variant (model), the variant of each body and detail layer, the pattern layers that are on, and the layer order. A pattern layer's colour saves under its variant and layer name, so two layers with the same name keep their own colours.
   - The server checks the picks on Apply: 100 % DNA read on the server, every variant hatched on this drive, every pick a variant and layer of this species and sex, and an order with each layer once, Base first and the detail layers last.
   - Bred young of a mixed-look animal follow F2.2, Mixed looks of two skin sets (D810): the pattern layers that are on, and their order, come whole from one parent.
-- [ ] Colour gene (D811): the Colour gene (isolated with the 15 tropical-fish colours) opens the approved colour window (D583 and D584, register rows on the F1.5 branch until it merges; picture C5 option B, `build/concept/f1.5/c5-b-popout.png`), with these changes:
+  - The rest is in F1.5b: named variants in the Variant row.
+- [x] Colour gene (D811): the Colour gene (isolated with the 15 tropical-fish colours) opens the approved colour window (D583 and D584, register rows on the F1.5 branch until it merges; picture C5 option B, `build/concept/f1.5/c5-b-popout.png`), with these changes:
   - The layer list shows Base, Belly and the pattern layers that are on, in the Phenotype order. Each pattern row shows its variant tag ("Stripes · Sorna"). Two variants' layers with the same name are two rows.
   - Detail layers (eyes, mouth, nostrils, teeth, claws or toes) are not listed. They take the colour of their variant (Phenotype gene).
   - The wheel is the smooth disc. The blip and the brightness marker are the new sprites `sequencer/edit/colour_wheel_blip.png` and `brightness_marker.png`, each with a `_highlighted` file for dragging (D354: the dragged blip adds corner ticks).
   - Under the sliders: "Hidden: none" or the hidden colour (D799).
   - The window keeps C5 B's parts: wheel and brightness strip, saturation, opacity and tint strength, the presets list and "Save preset" (D584), Natural, Random, Reset, the "Unapplied changes" badge and Apply.
   - No natural-colour swatches, no saved-and-new swatch and no hex value.
+  - The rest is in F1.5b: hidden colours, opacity and the missing layers.
 - Mock-up of the Phenotype screens: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`. Render of stacked patterns: `docs/mockups/2026-12-10-brachiosaurus-stacked-patterns.png`.
 
 ##### Risk panel
@@ -1866,9 +1867,10 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - Button presses use the vanilla menu button route, checked on the server.
   - Natural and random rolls use the server random. Reset returns the species default.
   - Only Apply changes the genome, through the checked edit packet.
-- [ ] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
+- [x] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
   - No cap: the preset list scrolls. A click loads a preset as a try, and Apply keeps it.
   - Apply never refuses a colour for closeness. A pick closer than the minimum is nudged, and the new view shows the saved colour. Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead. "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
+  - The rest is in F1.5b: the nudge, "Linked to" and "Too close".
 - [x] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
 - [x] Build the colour-wheel texture once and share it.
 
@@ -1897,11 +1899,6 @@ None. The Edit tab adds no item.
 | `editing.morph_chance` | 0.05 |
 | `editing.rabbit_albino_chance` | 0.05 × min(1, rabbit share ÷ 50 %) added to the albino chance (D579, tuned in playtest) |
 | `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
-| `colors.family_chance` | 0.5 |
-| `colors.family_hue_span` | 30 (degrees each side) |
-| `colors.lightness_step` | 4 (HSL lightness points) |
-| `colors.min_difference` | 3.5 (ΔE00, range 1 to 10) |
-| `colors.max_draws` | 16 |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
 | `editing.risk.failure` | 25 % × s² + 2 % per edit |
 | `editing.risk.abnormal` | 10 % × s² + 1 % per edit |
@@ -1929,11 +1926,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Horse or frog DNA adds no jump to the three large species.
 - 1,000 natural rolls stay inside the palette ranges. A morph replaces the palette result.
 - Two unedited clones of one species have equal gene values. Each rolled stat stays within ± 8 % (D725).
-- Colour rules (BD-31): a pair at ΔE00 3.49 on the drawn tint is nudged to 3.5 or more, a pair at 3.51 is kept bit for bit. An Apply pick within 3.4 of another layer is saved nudged, never refused. A follower edited alone is refused ("Linked to"). A family member 3.9 lightness points from its lead is accepted, 4.1 refused. With family chance 1, every family hue lies within the lead's hue ± 30°. A bred young never runs the family draw.
 - The gene list holds `agility`. Its donors are exactly ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %. No trade-off pair names it. An old genome reads 0 (BD-16).
-- A palette list [a 10, b 5, a 10] loads as [a 10, b 5] with one warning. An empty list or a weight of 0 fails the file (BD-35, row G2b).
-- Colours stay on their named layers when the species data adds, removes or reorders layers. A removed layer's colour comes back when the data brings the layer back (BD-35, row G7a).
-- A named variant with aggression 40 applies 30 at the ± 30 % range and logs one line (BD-35, row G4a).
 
 **Unit test and GameTest**
 
@@ -1943,8 +1936,6 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
   - The screen and the server read the same slot table.
 - It also rejects an attack or defense edit below 90 % and an edit beyond the drive's edit slots.
 - A GameTest per gene group: an edit changes the value that the gene's reader uses (behaviour group lands with F2.4 to F2.6).
-- Named variants (BD-32): a 3-gene variant with its genes isolated applies on a drive with 0 free edit slots. The edit count and the three `GenomeRisk` values are equal before and after. A gene not isolated, a 99 % drive and a stale view are refused, and the genome does not change.
-- `/projectnublar debug preset` changes no `DinoData` and no inventory. A player at level 0 is refused (BD-35, row G83a).
 
 **In game**
 
@@ -1952,7 +1943,6 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - On both loaders: a +30 % speed edit changes the movement speed attribute.
 - A herd size edit changes the group memory, and a fertility edit changes the clutch roll (lands with F2.5).
 - An animal with the maximum jump edit clears the 3-block low-security post and does not clear the 8-block high-security post.
-- The Edit tab matches the video at 4:50-10:25 except the section 11.6 changes and the F1.4 screen style (screenshots in the PR).
 - A donor pick shows the new row, slider, DNA mix, effects and risk in the frame of the click (screen recording in the PR).
 - Every control round-trips to the server and back after the screen opens again.
 - A reviewer edits speed, gender and a layer colour. The hatched animal shows all three (colour lands with F2.2).
@@ -1968,20 +1958,23 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 
 **Changed since last review:** Phenotype gene: at 100 % DNA, once every variant is hatched on the drive, the player mixes variants layer by layer (model, base, belly, detail colours, any number of pattern layers in a drag-and-drop order), with no edit slot and no risk; the Colour gene keeps the C5 B window with variant tags; the preview zooms and has an Inspect view (D811). Gene sliders unlock at 70 %, donor sliders at 50 %. Attack and defense edits need 90 %. Clone count unlocks edit slots. Jump can clear the low post. Risk curve and slider range set. Donor pick by click. Risk panel position set. Preview fits, turns by itself and by drag, and shows black under censor static below 30 % DNA. Player model looks toward the mouse. Triceratops horn set and horn colour lists. Basic and Advanced switch, donor rows with colour sets, "+ Add donor" and locked rows, DNA mix bar, gene control layout (D300 to D303). The animal picker and the gene control show only on demand (D314). Agility gene (D757). Clone variation ± 8 % (D725). Colour families, a lightness step, no two layers in the same shade with a nudge, and linked layers (D718, D796 to D798). Named variants at 100 % DNA (D800). Size roll from the skin set (D795). Colours save by layer name.
 
-### F1.5b: Gene balance after the science review
+### F1.5b: Gene balance and the rest of gene editing
 
-F1.5b changes three balance rules of the built gene editing: what intelligence costs, how risky bird DNA is, and what speed costs.
+F1.5b finishes the Edit tab: it builds the gene editing lines that F1.5 left open, and changes three balance rules. It also finishes the ore rule of F1.4c.
 
-- **Size:** S
-- **Depends on:** F1.5
-- **Runs beside:** F1.6. F2.1 and the M1 exit gate wait for it (D875).
-- **Touches:** `J/api/dinosaur/TradeOffPairs`, `GenomeRisk`, `DinoData.donorSharePercent`, `J/config/RiskCoefficients` and `EditingConfig`, `RiskStrip` and the effect rows of the Edit tab, their unit tests, `docs/config-reference.md`.
+- **Size:** XL
+- **Depends on:** F1.5, F1.4c
+- **Runs beside:** F1.6. Both change `SequencerScreen`: F1.5b only the Edit tab, F1.6 only the Synthesis tab. F2.1 and the M1 exit gate wait for F1.5b (D875).
+- **Touches:**
+  - Balance: `J/api/dinosaur/TradeOffPairs`, `GenomeRisk`, `DinoData.donorSharePercent`, `J/config/RiskCoefficients` and `EditingConfig`, `RiskStrip` and the effect rows of the Edit tab, `docs/config-reference.md`.
+  - Gene editing: `DinoData`, `GenomeEffects`, `EditRules`, the hatch roll, the species files (`look.*`), the donor colour data (`animal_card/*.json`), the Edit tab widgets in `nublar-gui`.
+  - Ores: `AmberOreFeature`, `FossilBase`, `fossils.exposed_vein_chance`.
 
-**In game:** a clever dinosaur lays fewer eggs and gets stressed sooner. Chicken and parrot DNA is the safe filler for a first dinosaur. A fast dinosaur tires sooner, and keeps its health.
+**In game:** the player always keeps at least half dinosaur DNA, removes a donor with one click, and sees donors change the animal's colours. The Triceratops horns can be picked. Clones get matching colours that never look the same shade twice. A clever dinosaur lays fewer eggs and gets stressed sooner. Chicken and parrot DNA is the safe filler for a first dinosaur. A fast dinosaur tires sooner, and keeps its health.
 
-The rows come from the lead's talk on 2026-12-15 about two science documents. All numbers are start values, tuned in playtest.
+The balance rows come from the lead's talk on 2026-12-15 about two science documents. The other rows are the open lines of F1.5 and F1.4c from the check against the code of 2026-12-15 (D877). All numbers are start values, tuned in playtest. The lead's other playtest feedback stays in `docs/superpowers/handoffs/2026-12-13-f1.5-lead-feedback-held.md`.
 
-#### Steps
+#### Balance rules
 
 - [ ] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
   - `TradeOff` gets a weight, 1.0 for every other pair. Key: `editing.risk.intelligence_stress_weight` 0.5.
@@ -1995,12 +1988,104 @@ The rows come from the lead's talk on 2026-12-15 about two science documents. Al
 - [ ] Speed up lowers `energy`, the stamina maximum, and no longer lowers `health` (D869). This changes one of the five D45 pairs. The other four stay.
 - [ ] The risk strip and the effect rows show the new costs in the frame of the change.
 
+#### Colour rules
+
+- [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
+  - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
+  - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
+  - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).
+- [ ] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
+  - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
+  - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
+  - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
+  - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
+- [ ] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.2 bake calls the same function later. F1.5b makes it, because it does not exist yet.
+- [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
+- [ ] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
+  - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
+  - The colour window shows it under the sliders: "Hidden: none" or the hidden colour.
+- [ ] Apply and presets follow the colour rules. Apply never refuses a colour for closeness: it nudges the pick, and the new view shows the saved colour.
+  - Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead.
+  - "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
+- [ ] The species file check holds the palette rules: a palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less fails the file (D436; BD-35, row G2b).
+- [ ] The Brachiosaurus no longer rolls too red. Its palettes stay near its skin colours.
+
+#### Named variants
+
+- [ ] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
+- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), each −100 to +100. The six species ship none.
+  - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
+  - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
+  - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
+  - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
+  - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
+
+#### Genes and the hatch roll
+
+- [ ] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
+- [ ] The health regen gene changes how fast the animal heals. Today it changes nothing in game.
+- [ ] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
+
+#### Basic view
+
+- [ ] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
+- [ ] Each donor row has an × button, shown on hover. One click removes the donor and gives its share back to the base (lead, 2026-12-13).
+- [ ] The species name gets the room in a base or donor row before the "Base" and "Donor" labels, so it is not cut.
+- [ ] The "Basic" and "Advanced" switch gets a new look: today the chosen tab covers the first letter of the other label. Codex draws 2 or 3 mock-ups from the real screen art, and the lead picks before the build.
+- [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
+- [ ] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
+- [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
+- [ ] Every donor has two colour swatches, and donors change the animal's colours. Today eleven donors have no swatch, and many have one.
+- [ ] The preview turns slowly, about one turn in 12 s, with a pause and play button. A drag still turns it by hand (lead, 2026-12-13).
+
+#### Advanced view
+
+- [ ] The Triceratops horn set and horn colour lists hold their entries, so the player can pick them at 75 % Triceratops DNA. Today both lists are empty.
+  - Below that the look is rolled. The roll stays the same for a genome: a scroll through the list never rolls again.
+- [ ] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
+- [ ] The colour window lists every editable colour layer of the species. Check all six species against their layer textures. Today the Brachiosaurus shows only 3.
+- [ ] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
+
+#### Fossil and Amber Ore (from F1.4c)
+
+- [ ] No dinosaur fossil and no Amber Ore generates in a structure. The cave search skips the structure's air, and the ores skip its blocks as host stone, also for a vein that does not move.
+  - Today a desert temple's rooms count as a cave (`AmberOreFeature.LevelGround.isCaveAir`), and its sandstone counts as host (`FossilBase.hostOf`).
+  - Check the vanilla lookup first (`StructureManager.structureHasPieceAt`), with its cost and its safety during world generation.
+- [ ] About 30 of 100 chunks of a default world show a fossil or Amber Ore (lead, 2026-12-15). Today 53 do. This changes D591.
+  - The blocks per chunk stay. First lever: a lower `fossils.exposed_vein_chance`.
+  - Tune it after the structure rule, then count again with `FossilWorldCountClientGameTest`.
+- [ ] Three client tests pass again. They compare with old pictures: `DnaLabelClientGameTest`, `ConduitFarTabClientGameTest` and `ProcessorCreativeClientGameTest`.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `editing.risk.intelligence_stress_weight` | 0.5 |
+| `editing.risk.low_risk_share_factor` | 0.5 |
+| `colors.family_chance` | 0.5 |
+| `colors.family_hue_span` | 30 (degrees each side) |
+| `colors.lightness_step` | 4 (HSL lightness points) |
+| `colors.min_difference` | 3.5 (ΔE00, range 1 to 10) |
+| `colors.max_draws` | 16 |
+
 #### Acceptance
 
 - Unit tests: the two examples above; a mix of 25 % chicken and 25 % wolf gives s = 0.75; a genome with no gain in intelligence or speed keeps its values.
 - A raptor with a speed edit has the health of an unedited one and a lower stamina maximum.
 - An unedited Velociraptor has no egg or stress cost.
 - The Edit tab, the egg and the hatched animal read the same values.
+- Colour rules (BD-31): a pair at ΔE00 3.49 on the drawn tint is nudged to 3.5 or more, a pair at 3.51 is kept bit for bit. An Apply pick within 3.4 of another layer is saved nudged, never refused. A follower edited alone is refused ("Linked to"). A family member 3.9 lightness points from its lead is accepted, 4.1 refused. With family chance 1, every family hue lies within the lead's hue ± 30°. A bred young never runs the family draw.
+- A palette list [a 10, b 5, a 10] loads as [a 10, b 5] with one warning. An empty list or a weight of 0 fails the file (BD-35, row G2b).
+- Colours stay on their named layers when the species data adds, removes or reorders layers. A removed layer's colour comes back when the data brings the layer back (BD-35, row G7a).
+- A named variant with aggression 40 applies 30 at the ± 30 % range and logs one line (BD-35, row G4a).
+- Named variants (BD-32): a 3-gene variant with its genes isolated applies on a drive with 0 free edit slots. The edit count and the three `GenomeRisk` values are equal before and after. A gene not isolated, a 99 % drive and a stale view are refused, and the genome does not change.
+- `/projectnublar debug preset` changes no `DinoData` and no inventory. A player at level 0 is refused (BD-35, row G83a).
+- The Edit tab matches the video at 4:50-10:25 except the section 11.6 changes and the F1.4 screen style (screenshots in the PR).
+- A GameTest with a desert temple: no dinosaur fossil and no Amber Ore in it.
+- A forged edit with the base below 50 % is refused, and a donor slider at its end leaves the base at 50 %.
+- Every donor in the list has a colour set and two swatches. A test fails when one has none.
+- The player picks a Triceratops horn set and a horn colour, and the hatched animal has them.
+
 
 ### F1.6: Sequencer: synthesis
 
@@ -4361,10 +4446,10 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
 - Each entity selects its own layers. Fix `DinosaurRenderer.createLayers`, which builds the layers once from the first entity. Layers read the entity's `DinoData`.
 - Each species draws every layer of its set, the Velociraptor and Triceratops too. Exception: a Triceratops draws one horn set in one horn colour.
 - Layer colours come from `DinoData.layerColors` with saturation, opacity and tint strength. Fixed layers are never tinted.
-  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, then the 255 ÷ 195 lift. The bake and the F1.5 colour checks both call it, so "not the same shade" is measured on what the player sees (D796, BD-31).
+  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, then the 255 ÷ 195 lift. F1.5b makes it for its colour checks. The bake calls it too, so "not the same shade" is measured on what the player sees (D796, BD-31).
   - A layer with no saved colour draws its painted colour, untinted (BD-35, row G7a).
 - Gender textures for all six species.
-- Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). F1.5's edit check (Task 10) then also checks detail-layer names in a Phenotype's fixed layers and allows named variants (D800); until then it refuses named variants and checks colour layers against `look.palettes` only.
+- The server species layer table comes from F1.5b (D877).
 - Skin variants: a data list per species in `SpeciesData.variants` (id, biome group, texture set, optional `overrides`).
   - Overrides (D795) set size and movement only: `base_height_blocks`, `height_range_min`, `height_range_max`, `stats.speed`, the walk, run, walk-to-run switch and turn rate values, and the weight-class values `acceleration_ticks`, `wade_share` and `waterline`. Each is checked with the species key's type and range. A broken override leaves that variant at the species values with one error. The file still loads.
   - The animal's profile is its skin set's. Size, hitbox, hit parts, mass, step height, jump and movement read it. The client gets each variant's height and speeds in the join projection (BD-30).
@@ -10057,6 +10142,12 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 ### D876: F1.9 beside F1.6, of 2026-12-15
 | D876 | F1.9, F1.11b | Does F1.9 wait for F1.6, and which goes first in lane 2, F1.9 or F1.11b? | Answered 2026-12-15 (lead): "Move F1.9 first", then "Drop the dependency". Nothing in F1.9 uses the synthesis output; the Egg Printer (F1.7) does. F1.9 runs beside F1.6 in lane 2, after F1.4c, and F1.11b follows it | Answered |
 
+### D877: the open lines of F1.5 and F1.4c, of 2026-12-15
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D877 | F1.5, F1.4c, F1.5b | Where do the unfinished lines of F1.5 and F1.4c go? | Answered 2026-12-15 (lead): into F1.5b. It takes the 28 open lines of F1.5 and the ore rule of F1.4c (about 30 of 100 chunks, none in structures, which changes D591). It also makes `LayerTint.drawn` and the server species layer table, which F2.2 had. The other held playtest feedback waits for the next playtest-fix package | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10219,3 +10310,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.
 - **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
 - **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
+- **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too.

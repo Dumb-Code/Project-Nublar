@@ -750,7 +750,7 @@ See Art list → Sequencer (Edit tab: base page, donor rows, effect panel, chrom
 - The game does not check edits and does not save layer colours.
 - Only gender and size change the animal.
 
-**Engineering:** backlog F1.5. F1.5b holds the changes of D867 to D869.
+**Engineering:** backlog F1.5. F1.5b holds the changes of D867 to D869 and the lines that F1.5 left open (D877).
 
 **Changed since last review:** Donor pick by row click then animal click. A strong jump edit can clear the low-security fence. Gene slider range and risk curves set. Clone-count edit slots added. Mob variants change colour only. Edit-tab preview fits its box, turns by itself and by drag, and shows a black animal under censor static below 30 % DNA. Steve looks toward the mouse. Triceratops horn set and horn colour are choice lists. Basic and Advanced switch with a sliding trapezoid. Donor rows with a three-colour set per animal, an "+ Add donor" button and a locked row. DNA mix bar. A donor pick fills its row in the same frame. Gene control with "From" chips, edit-slot marks and a centred slider. Locked gene bars take their group colour. The animal picker and the gene control show only on demand, and the preview uses their space. Agility gene. Named variants at 100 % DNA. A colour too close to another layer shifts a little.
 
