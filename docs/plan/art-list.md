@@ -2547,15 +2547,15 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 | Paddock sign item | Inventory | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common/colour/paddock_sign_item.png |
 | Enclosure markers | Not selected for Beta | Not in Beta | F3.1 | None |
 
-**Changed since last review:** Five fence sounds added: hum, zap, snap, power-up hum, power-down click. Spool shows 10 stages. Signs hang on wires with no sign item. Switch looks like a lever on a post plate. No decorative fences.
-
----
-
 ### GUI
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Paddock sign screen | Panels, tabs, search bar, button groups, switch, list rows, buttons, and the amber nuggets behind the sign | Missing | F3.1 | Agent makes it (D310) from the approved mock-up `docs/mockups/2026-12-16-paddock-sign-screen.html` |
+
+**Changed since last review:** Five fence sounds added: hum, zap, snap, power-up hum, power-down click. Spool shows 10 stages. Signs hang on wires with no sign item. Switch looks like a lever on a post plate. No decorative fences.
+
+---
 
 ## Feeders
 
