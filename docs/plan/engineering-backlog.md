@@ -1659,16 +1659,16 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: thresholds and edit rules
 
-- [ ] Thresholds in TOML: clone at 50, edit at 70, gender sure at 80, with a 30 % random result below 80.
+- [x] Thresholds in TOML: clone at 50, edit at 70, gender sure at 80, with a 30 % random result below 80.
   - Donor slots open at 50, 75 and 100, maximum 3. These override the video's 3, 5 and 9 rows.
-- [ ] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
-- [ ] Attack and defense edits need 90 %.
-- [ ] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
+- [x] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
+- [x] Attack and defense edits need 90 %.
+- [x] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
   - Edit slots are used by: each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the horn set; the horn colour; each special gene (as well as its special slot). Random gender and the skin variant use none.
   - The hard drive stores the count, so a shared drive shares its unlocks.
   - A new drive starts with 2 edit slots.
   - The count rises the next time the drive is in a Sequencer.
-- [ ] `DinoData` saves `layerColors`, the base species, the rolled variation (after hatch), the overrides and the named variant (D800).
+- [x] `DinoData` saves `layerColors`, the base species, the rolled variation (after hatch), the overrides and the named variant (D800).
   - Colours save by layer name (`layer_colours`, set layers only). A name that the species data no longer lists is kept and written back, so a data pack that adds, removes or reorders layers changes no colour. A layer with no saved colour is unset. Only the clone roll, a laying or an Apply sets it (BD-35, row G7a).
   - `toNBT`, `fromNBT` and `copy` carry them. The genome sync carries them.
 - [ ] The server checks `UpdateEditInfoPacket`, and rejects and logs a bad packet. The checks:
@@ -1682,27 +1682,27 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: genes and their effects
 
-- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
+- [x] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
 - [ ] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size, agility (turn rate: the F2.0 effect, read by F2.1 steering, D757)
   - needs: stomach, eat rate, thirst, energy
   - behaviour: aggression, intelligence, herd/pack size, tamability, nocturnal
   - breeding and survival: fertility, clutch, gestation, immunity, underwater, heat, jump
-- [ ] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
+- [x] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
   - The F2.0 `BehaviourGenes` reader maps each gene to its behaviour parameter (spec F2.0 "How genes change behaviour").
-- [ ] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
+- [x] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
   - The growth factor is the F2.1 curve of that stat, from its hatchling value to 1. Only F2.1 sets the curve.
-- [ ] `GenomeEffects.apply` is the one rebuild function for derived stats.
+- [x] `GenomeEffects.apply` is the one rebuild function for derived stats.
   - It runs at spawn, on a genome change, on a data pack reload and on a growth step.
   - It has a "data not loaded" guard and a version stamp.
   - The growth-step call and the size scaling of the growth end point land with F2.1.
-- [ ] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
+- [x] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
   - The cap stays below the 8-block high-security post.
-- [ ] The `heat_resistance` gene cuts fire and lava damage by its percent.
+- [x] The `heat_resistance` gene cuts fire and lava damage by its percent.
 
 #### In scope: risk and trade-offs
 
-- [ ] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
+- [x] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
   - The values: incubation failure chance, a stat trade-off list, an abnormal-behaviour chance.
   - s = donor share ÷ 50 %. The donor share is the total share of all donors. Each donor has at most 50 %. The numbers are config values, tuned in playtest.
   - F1.5b halves the share of chicken and parrot DNA in s (D868).
@@ -1710,14 +1710,14 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - abnormal behaviour = 10 % × s² + 1 % per edit
   - trade-off strength = min(100 %, 20 % + 60 % × s² + 5 % per edit). It is the share of a stat gain that its paired stat loses.
   - Example: a 40 % bee donor with no edits gives 16 %, 6 % and 58 %.
-- [ ] Stat trade-offs: five pairs in data. The trade-off strength above grows with donor share and edit count.
+- [x] Stat trade-offs: five pairs in data. The trade-off strength above grows with donor share and edit count.
   - speed up lowers health. F1.5b changes the cost to `energy`, the stamina maximum (D869)
   - strength up raises hunger
   - size up lowers speed and raises hunger
   - defense up lowers speed
   - health up lowers regen
   - F1.5b adds a sixth gain: intelligence up lowers egg clutch and stress tolerance (D867)
-- [ ] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
+- [x] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
   - Every risk behaviour keeps the warning before an attack. The Debug Stick names it.
   - The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %).
 
@@ -1743,26 +1743,26 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
   - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
 - [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
-- [ ] An outline layer may carry an HSL offset from another layer.
-- [ ] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
+- [x] An outline layer may carry an HSL offset from another layer.
+- [x] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
 
 #### In scope: donor gene data
 
-- [ ] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
+- [x] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
   - Unsigned values count as plus.
   - Fix 15 values, add 16 missing effects, fill 4 empty entries. Delete the allay entry.
   - Villager DNA rolls every number gene at hatch: −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random".
   - Add frog, camel, sniffer, armadillo, nautilus and villager.
 - [ ] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
   - Add the eight wolf variant palettes.
-- [ ] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
+- [x] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
   - Cosmetic extras stay: a greener skin from turtle DNA (F2.7); rabbit DNA adds 0.05 × min(1, share ÷ 50 %) to the albino chance.
   - Stat numbers come only from the new table.
-- [ ] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
-- [ ] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
+- [x] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
+- [x] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
   - Fix the turtle, rabbit, spider, cat and chicken entries, which store multipliers.
-- [ ] Donor effect = table value × min(1, share ÷ 0.5).
-- [ ] Fix `GeneButton`, which writes 0 into `advancedGenes` on select.
+- [x] Donor effect = table value × min(1, share ÷ 0.5).
+- [x] Fix `GeneButton`, which writes 0 into `advancedGenes` on select.
 
 #### In scope: screen (with parity)
 
@@ -1778,7 +1778,7 @@ Matches video 4:50-7:00, with the section 11.6 changes.
   - The pick fills the row, the DNA mix, the effects and the risk in the same frame.
   - The next unopened donor row shows "Locked" and the DNA percent that opens it.
   - The player drags the slider of the row to set its share. The total stays 100 %.
-- [ ] A DNA mix bar under the rows, with one part for each animal.
+- [x] A DNA mix bar under the rows, with one part for each animal.
 - [ ] Each animal has a data entry with a set of three colours for its swatch, slider, mix part and effect bars.
   - A donor's set follows its in-game look. The base dinosaur uses the screen's cyan-to-blue set, never its skin colours.
 - [ ] A turning preview of the animal with a player for scale.
@@ -1788,11 +1788,11 @@ Matches video 4:50-7:00, with the section 11.6 changes.
   - Zoom (D811, lead 2026-12-10): the mouse wheel zooms toward the pointer, from 1× to 4×. A drag still turns, and a double-click resets. A small chip shows the zoom ("Zoom 3x"). Each wheel step shows in the same frame.
   - Inspect (D811): a corner button opens the preview over the whole Edit page, with the same controls. "‹ Back" or Esc closes it.
   - The player model beside it looks toward the mouse, like the player model in the vanilla inventory.
-- [ ] Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
-- [ ] An animal picker: a raised list of sequenced animals that scrolls. Animals that are not in the mix are dim (D314).
+- [x] Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
+- [x] An animal picker: a raised list of sequenced animals that scrolls. Animals that are not in the mix are dim (D314).
   - It shows only after a click on a donor row. A pick or a click outside closes it at once.
   - While it is open, the preview moves left to stay in view. At other times the preview uses its space.
-- [ ] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
+- [x] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
   - The bar shows each donor's part of the effect, in that donor's colours.
 - [ ] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
   - By default the first colour is primary and the second secondary. The swatch swap stays.
@@ -1801,12 +1801,12 @@ Matches video 4:50-7:00, with the section 11.6 changes.
 
 Matches video 6:35-10:25, with the section 11.6 changes.
 
-- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
+- [x] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
   - A locked bar is dim, in the colour of its gene group. A colour strip at the left marks each group.
-- [ ] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
-- [ ] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
+- [x] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
+- [x] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
   - Under the name: a chip for each animal that gives the gene.
-- [ ] Number genes: a box with the percent, a "Reset" button and a slider limited to the gene's range ("Immunity +40%").
+- [x] Number genes: a box with the percent, a "Reset" button and a slider limited to the gene's range ("Immunity +40%").
   - The slider is centred on 0 and shows its range at each end. Its handle gets thinner while the player drags it.
   - The range grows with the DNA %: ±10 % of the species base at 70 %, growing in a line to ±30 % at 100 %.
   - Example: ±17 % at 80 %.
@@ -1856,21 +1856,21 @@ Matches video 6:35-10:25, with the section 11.6 changes.
 
 ##### Risk panel
 
-- [ ] It shows incubation failure chance, stat trade-offs and abnormal-behaviour chance from `GenomeRisk`.
+- [x] It shows incubation failure chance, stat trade-offs and abnormal-behaviour chance from `GenomeRisk`.
   - It shows the chance only, never the behaviour.
   - Position: a strip under the effect panel in both views, plus a one-line summary on the Synthesis tab.
 
 ##### Apply, copy and widgets
 
-- [ ] The player tries colours on the preview and commits them with Apply. A badge shows "Unapplied changes" until then.
+- [x] The player tries colours on the preview and commits them with Apply. A badge shows "Unapplied changes" until then.
   - Button presses use the vanilla menu button route, checked on the server.
   - Natural and random rolls use the server random. Reset returns the species default.
   - Only Apply changes the genome, through the checked edit packet.
 - [ ] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
   - No cap: the preset list scrolls. A click loads a preset as a try, and Apply keeps it.
   - Apply never refuses a colour for closeness. A pick closer than the minimum is nudged, and the new view shows the saved colour. Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead. "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
-- [ ] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
-- [ ] Build the colour-wheel texture once and share it.
+- [x] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
+- [x] Build the colour-wheel texture once and share it.
 
 #### In scope: power, animation and sounds
 
