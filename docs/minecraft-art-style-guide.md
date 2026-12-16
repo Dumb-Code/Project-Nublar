@@ -239,7 +239,7 @@ These looks were rejected. Do not propose them again: [decision 2026-10-27 to 20
 - **Other machines:** take the colours and shapes from the machine's own texture and its approved mock-up.
 - Trapezoid buttons and slanted cyan bars are Sequencer shapes. They go only on the Sequencer, because only the Sequencer frame has those tabs. A shape is correct for a machine only if that machine's texture or approved mock-up shows it. [trial]
 - The shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) have one set for each machine screen, in the colours and shapes of that machine's texture. [decision D513]
-- No button, chip or message on any screen has round ends. [decision D301]
+- No button, chip or message on any screen has round ends. [decision D301] The one exception is the paddock sign screen, which follows Material Design 3. [decision D882]
 - The hover box and the status panel float in the world, not on a machine screen. They use a Nublar frame in the Sequencer style. [decision D459, D460]
 - A piece has no approved design: first use an element that the lead already approved for the same job (example: a warning uses the existing alert status chip). If no approved element fits, stop and ask the lead. Never fill the gap with your own idea. [trial]
 

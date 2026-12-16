@@ -3435,6 +3435,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - **Cut and repair.** A player cuts one wire at a time and repairs it with a spool.
 - **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when an animal tears it.
 - **Voltage sign.** An empty-hand click on a wire hangs a voltage sign, and more clicks change its look. A sneak-click removes it.
+- **Paddock sign.** A flat island sign on a wall, a post or a gate names what lives inside. The player designs it in its own screen.
 
 #### Not in Beta
 
@@ -3478,6 +3479,55 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - Empty-hand clicks on a post still flip the post.
 - No sign item and no recipe.
 
+#### Paddock sign
+
+The mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html`. It shows each view and the motion.
+
+- The sign is a flat cut-out of an island, about one block in size, with a disc and a logo on it. It hangs on a wall, a fence post or a gate, and faces the player who places it.
+- A new sign is a blank, shaded Isla Nublar.
+- An empty-hand click opens the sign screen. Done keeps the design, and Cancel drops the changes.
+- A broken sign drops as an item with its design. Sneak + click on a sign with a blank sign in the hand copies the design to that item.
+- The sign drops when the wall, post or gate behind it goes.
+- Survival recipe (F3.4): any wooden sign and one iron ingot.
+
+##### What the player picks
+
+| Tab | Choices |
+| --- | --- |
+| Logo | Animals, arrows, warnings, park logos, or a blank disc |
+| Shape | Eight islands and an octagon. Flat or shaded look. Name plank on or off |
+| Colour | Disc, outline, island, logo, wood and text, each in any colour |
+
+- **Logo tab.** A scrolling grid with a search box and five groups: All, Animals, Arrows, Warnings, Park. Two short rows on top show the animals within 32 blocks and the last three logos. A search gives a list with names.
+- **Usual colours.** A logo brings its own disc and outline colour, for example red for the Tyrannosaurus and green for the Triceratops. After the player picks a colour, a new logo leaves the colours alone. "Reset colours" brings the usual colours back.
+- **Colour tab.** A colour wheel, a brightness bar and eight ready colours. A click on a part of the big sign also picks that part. Warning signs and the Project Nublar logo keep their own colours.
+- **Name plank.** A wooden plank under the sign with the name of the logo. With the plank the sign is about 1.2 blocks wide, and on three islands and the octagon about 1.3 blocks high, so that the plank does not cover the logo.
+- **Lettering.** The outlined Jurassic Park style of the artist's old signs, with a tall first letter. The name fills the plank. It has the colour of the disc until the player changes it.
+
+##### Sign screen
+
+- Two see-through panels over the softly blurred world. The sign is large on the left, and the three tabs are on the right. Menu text keeps the game font.
+- The sign is the brightest thing on the screen. Behind it lies a dark, quiet amber nugget with a faint edge: no glint and no bright core.
+- Material Design 3 parts: search bar, tabs, connected button groups, switch, list, filled and text buttons. This is the one screen with round button ends (D882).
+- Each chosen item has a tick or a frame, not only a colour.
+- It fits the 320 × 240 window: the sign panel gets narrower and the grid shows fewer columns.
+
+##### Sign screen motion
+
+The rules of F1.4 "Screen motion" apply: a click shows its result in the same frame, text never fades, and reduced motion turns all of it off. The springs are the Material 3 Expressive values:
+
+| Spring | Stiffness | Damping | Used for |
+| --- | --- | --- | --- |
+| Fast | 800 | 0.6 | Buttons, logos under the mouse, the small jump of the sign after a change |
+| Default | 380 | 0.8 | The sign that flies between the wall and the screen, page slides, the amber that changes its shape |
+| Slow | 200 | 0.8 | The panels that slide in and out |
+| Effects | 1600 | 1 | Blur and scrolling, which never overshoot |
+
+- **Open and close.** The sign flies from its place on the wall into the screen, and back on Done or Cancel.
+- **A new logo or shape.** The sign jumps a little, and the amber turns into the next nugget.
+- **Button groups.** The pressed and the chosen button grow, and their neighbours give way.
+- **Tab line.** Its front edge leads and its back edge follows.
+
 #### Removal
 
 - Break one end post: its wires hang unpowered.
@@ -3504,6 +3554,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 #### Additions to the original
 
 - A switch or a redstone signal cuts a section. The switch is a lever like the vanilla lever, on a metal post plate.
+- A paddock sign with a logo and a name, which the player designs in its own screen (D879 to D885).
 - Posts, spool and Fence Remover get survival recipes (F3.4).
 - The fence gets five sounds (see Sounds).
 - Vanilla fences and walls hold dinosaurs with normal collision. Dinosaurs cannot break them.
@@ -3545,12 +3596,12 @@ The original fence had only the repair sound. The other sounds are additions.
 
 #### Models and items
 
-- Models: low and high posts with lit and unlit tops, wires, and a voltage sign hanging on a wire. The switch is a small new model: a lever on a metal post plate.
-- Items: low post, high post, Wire Spool, Fence Remover, Creative Fence Remover (creative only), switch.
+- Models: low and high posts with lit and unlit tops, wires, and a voltage sign hanging on a wire. The switch is a small new model: a lever on a metal post plate. The paddock sign is a flat picture in tinted layers and needs no model.
+- Items: low post, high post, Wire Spool, Fence Remover, Creative Fence Remover (creative only), switch, Paddock Sign.
 
 #### Art needed
 
-See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch lever and post plate, sounds, sparks, 10 spool stages, item sprites.
+See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch lever and post plate, paddock sign, sounds, sparks, 10 spool stages, item sprites.
 
 #### Today in the code
 
@@ -3562,7 +3613,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 **Engineering:** backlog F3.1.
 
-**Changed since last review:** More species break an unpowered fence: all but the Gallimimus, and the Velociraptor and the Dilophosaurus only the Low Security fence (D536). Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post.
+**Changed since last review:** More species break an unpowered fence: all but the Gallimimus, and the Velociraptor and the Dilophosaurus only the Low Security fence (D536). Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post. Paddock sign and its screen added (D879 to D885).
 
 ### F3.2 Power grid: Large Generator, pylons, fence power
 
@@ -3905,7 +3956,7 @@ F3.4 lets the player craft every fence, power and feeder block of the park in su
 
 | Group | Items |
 | --- | --- |
-| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch, the gates of F3.5 |
+| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch, Paddock Sign, the gates of F3.5 |
 | Power | Large Generator, pylon head |
 | Feeders | The seven feeders of F3.3 |
 | Creative only | Creative Fence Remover |

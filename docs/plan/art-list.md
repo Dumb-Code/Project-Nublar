@@ -123,18 +123,18 @@ Status words:
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
-| Fences | 6 | 0 | 10 | 4 | 12 | 0 | 0 |
+| Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **253** | **72** | **176** | **85** | **455** | **33** | **3** |
+| **Total (without guns)** | **253** | **72** | **178** | **84** | **457** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1074 (guns not included).
-- **Work left:** 788 rows (455 to make, 85 to export or convert, 176 to import, 72 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1077 (guns not included).
+- **Work left:** 791 rows (457 to make, 84 to export or convert, 178 to import, 72 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 253.
-- **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -2462,23 +2462,24 @@ Milestone: Park.
 The electric fences that keep dinosaurs in paddocks. 1:1 with the 1.12.2 fence: a low post 3 blocks high with 6 wires, a high post 8 blocks high with 8 wires. A switch cuts a section. Three gate designs open the fence line (F3.5).
 Milestone: Park.
 
-**To make (12)**
+**To make (14)**
 
 - Models (2): Voltage sign hanging on a wire; Fence switch block.
-- Skins (2): Fence switch texture; Dye masks of the gate doors: modern, JP basic.
+- GUI (1): Paddock sign screen.
+- Skins (3): Fence switch texture; Paddock sign lettering; Dye masks of the gate doors: modern, JP basic.
 - Sounds (6): Shock zap; Wire snap; Power-up hum; Power-down click; Gate door slides; Airlock door and bolt.
 - Sprites (2): Fence switch item; Gate part items: modern, JP basic, airlock.
 
-**To import (10)**
+**To import (12)**
 
-- Skins (3): Paddock sign textures (6); Low post: lit and off; High post: lit and off.
+- Skins (5): Paddock sign shapes (9); Paddock sign shaded look and name plank; Paddock sign logos (75); Low post: lit and off; High post: lit and off.
 - Sounds (1): Hum loop.
 - Effects (1): Spark particle.
 - Sprites (5): Paddock sign item; Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
 
-**To fix (4)**
+**To fix (3)**
 
-- Models (4): Paddock sign block (convert); JWE modern gate, five sizes; JP basic gate, five sizes; Airlock Gate.
+- Models (3): JWE modern gate, five sizes; JP basic gate, five sizes; Airlock Gate.
 
 ### Models
 
@@ -2491,7 +2492,7 @@ Milestone: Park.
 | Lamp parts on posts | Lamps light along the fence | Done | F3.1 | Bones `PoleLight` (low), `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high) |
 | Decorative fence variants | Beta has no decorative fences | Not in Beta | F3.1 | None |
 | Wire, straight, sagging and broken | Wire between posts. Cut ends hang bent | No art needed | F3.1 | Drawn in code. Today cut wires are invisible: a code task in F3.1 |
-| Paddock sign block | Shows which species a paddock holds | Needs conversion | F3.1 | REPO blocks/paddock_sign/models/tbl/PaddockSignBlock.tbl |
+| Stone paddock sign stand | Not used: the sign hangs flat on a wall, a post or a gate (D880) | Not in Beta | F3.1 | REPO blocks/paddock_sign/models/tbl/PaddockSignBlock.tbl |
 | JWE modern gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/modern_gate |
 | JP basic gate, five sizes | Gate in a fence line. The door slides into the panel | Needs export | F3.5 | REPO blocks/jp_basic_gate |
 | Airlock Gate | Roofed cage with a door set at each end | Needs export | F3.5 | REPO blocks/airlock_gate |
@@ -2502,8 +2503,11 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Fence switch texture | Lever and metal post plate | Missing | F3.1 | None |
+| Paddock sign lettering | The name on the plank, in the outlined Jurassic Park style (D884) | Missing | F3.1 | Agent makes it: drawn in the approved mock-up. Eight letters are the artist's, from _common/old/ in REPO blocks/paddock_sign/textures. The other letters, the digits and the tall first letters are drawn to match |
 | Dye masks of the gate doors: modern, JP basic | The painted sheet of the door takes the dye colour. No sign, lettering or stripe. The modern gate also needs its lettering and stripes in dark navy, for a white and a yellow door | Missing | F3.5 | Agent makes it: a mask by code from the gate texture, as for the machines (D534, D856). No pixel of the texture changes. Look: docs/mockups/2026-12-15-dyes-modern-gate.png, 2026-12-15-dyes-jp-basic-gate.png |
-| Paddock sign textures (6): one for each Beta species | The sign face: a coloured disc with the silhouette of the species | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/<species>/<species>_paddock_sign_64x.png, with the silhouette as <species>_icon.png. Blank discs in six colours and arrow signs are in _common/ |
+| Paddock sign shapes (9): eight islands and an octagon | The outline of the sign, which the player picks | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common: pdn_split/blank/red_paddock_sign_64x.png and its variants 1 to 7, arrow/arrow_sign_blank_64x.png. Code splits them into layers for the colours. The islands of variants 1 to 7 have no names yet |
+| Paddock sign shaded look and name plank | The shaded style, and the wooden plank under the sign | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common/colour, six colours with and without the plank. They show Isla Nublar only. An agent carries the shading to the other seven islands by code and widens the plank from 60 × 16 to 78 × 22 px. The artist can replace any of them |
+| Paddock sign logos (75) | The picture on the disc | Ready to import | F3.1 | REPO blocks/paddock_sign/textures: 66 animals (<species>/<species>_icon.png and _common/pdn_split/silhouettes), 5 arrow signs (_common/arrow), 3 voltage signs (sprites/fence_signs), the PN logo. 55 of the animals have no species name yet, and the search needs the names |
 | Low post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO electric_light_fence_lit.png, _unlit.png. The mod has one texture |
 | High post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO high_security_fence_lit.png, _off.png. The mod has one texture |
 
@@ -2546,6 +2550,12 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 **Changed since last review:** Five fence sounds added: hum, zap, snap, power-up hum, power-down click. Spool shows 10 stages. Signs hang on wires with no sign item. Switch looks like a lever on a post plate. No decorative fences.
 
 ---
+
+### GUI
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Paddock sign screen | Panels, tabs, search bar, button groups, switch, list rows, buttons, and the amber nuggets behind the sign | Missing | F3.1 | Agent makes it (D310) from the approved mock-up `docs/mockups/2026-12-16-paddock-sign-screen.html` |
 
 ## Feeders
 

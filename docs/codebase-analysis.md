@@ -1282,7 +1282,7 @@ The project lead answered these differences on 2026-10-05:
 - The frogs of the mod are not in Beta. In Beta, the vanilla frog is the donor for the gender swapping gene.
 - The goat of the mod is not in Beta. In Beta, the vanilla goat is live prey, as each vanilla animal is.
 - The skeletal builder and the skeletons stay after Beta.
-- The enclosure marker and the park signs stay after Beta.
+- The enclosure marker stays after Beta. Paddock signs are in Beta since 2026-12-16 (F3.1, D879).
 - The three voltage signs for fences are in Beta.
 - The petrified tree is in Release 1, with the plants. The board gives it a Beta milestone and it has no art.
 
@@ -2606,7 +2606,7 @@ Vehicles:
 - the "Dino Feed" item
 - animals that are not dinosaurs
 - aircraft and boats
-- the enclosure marker and the park signs
+- the enclosure marker, and park signs other than the paddock sign of F3.1
 - diseases and their treatment
 - riding, planned later for the Triceratops, the Gallimimus and the Brachiosaurus (D487)
 - a coloured light flash for a fence short circuit or a lab accident (D491)

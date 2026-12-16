@@ -6871,7 +6871,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
   - `J/block/api/BlockConnectableBase`, `J/block/api/Connection`, `J/block/api/MathUtils`
   - `client/renderer/ElectricWireRenderer`, `ElectricFenceRenderer`
   - the wire spool (becomes a block item), new Fence Remover and Creative Fence Remover, a `regenfence` subcommand
-  - damage type `projectnublar:electric_fence`, a new switch block, fence sound events
+  - damage type `projectnublar:electric_fence`, a new switch block, a new paddock sign block, fence sound events
   - `J/entity/dinosaur/ai/behavior/BreakFenceBehaviour`
 
 **In game:** strings of 6 or 8 wires follow any slope between posts, and a live wire shocks players and animals through armor for ½ ♥ (1 HP). A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence, a Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence, and any mob can climb an unpowered wire.
@@ -6884,6 +6884,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - **Power.** Lamps light post by post as power spreads. A switch or a redstone signal cuts a section.
 - **Escapes.** A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence. A Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence only. A Gallimimus breaks no fence (D536). Any mob can climb an unpowered wire.
 - **Sounds.** A live fence hums, a shock zaps, and a wire snaps when an animal breaks it.
+- **Paddock sign.** A flat island sign hangs on a wall, a fence post or a gate. The player picks its logo, its shape and the colour of each part in a screen.
 - **Performance.** A paddock of hundreds of posts draws like ordinary blocks.
 
 #### Not in Beta
@@ -7016,6 +7017,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - **Fence sounds:** a hum loop, a shock zap, a wire snap, a power-up hum and a power-down click.
 - **The hyper-intelligent climb-out** at a dead section, an exception to F27.
 - **More fence breakers (D536).** The original let only the Tyrannosaurus break a fence. The Triceratops and the Brachiosaurus break both fences, the Velociraptor and the Dilophosaurus break the Low Security fence, and the Gallimimus breaks none. The lead approved it. Only unpowered wires break, as before.
+- **The paddock sign and its screen** (D879 to D885). The original had none.
 - **10 spool stages, not 12,** a deviation from F22 for art reasons.
 - **Sneak-click removes a voltage sign.** The original removed it with a second click.
 
@@ -7056,6 +7058,22 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 
 - Three voltage-sign looks from the asset art hang on wires.
 - Empty-hand clicks on the wire cycle them 1, 2, 3, 1. Sneak + click removes the sign (F18).
+
+##### Paddock sign
+
+The approved mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html` (D879 to D885). The spec part is F3.1 "Paddock sign".
+
+- **Block.** One block item, the Paddock Sign, with a block entity. It has four directions and a thin outline like a vanilla wall sign. Entities walk through it. It takes no power and joins no wire.
+- **Support.** A solid block face, a fence post of this package, or a gate part of F3.5. Vanilla `WallSignBlock.canSurvive` takes only a solid block, so the sign widens that rule. It drops when its support goes (D885).
+- **What it stores.** Shape, style (flat or shaded), plank on or off, logo id, and one colour for each of the six parts. A part that the player never changed stores no colour, so it follows the logo's usual colour. The same data sits on the item as a data component, as a vanilla banner keeps its patterns.
+- **Logos and shapes are data.** Each logo is one picture and one small file: name, group, usual colour, and whether it takes a colour. Each shape is one layer picture and one small file: the place of the disc and of the plank. A reload listener reads them, as `SpeciesReloadListener` reads the species files. A new species or a data pack adds a logo with no code change. A logo id that is no longer there draws the blank disc and keeps its id.
+- **Drawing.** Grey layer pictures (disc, outline, island, logo, plank) with a tint for each, the way the vanilla `BannerRenderer` draws its patterns. No texture is made at run time. The layers go into the chunk mesh through the `FenceVisual` path, so a still sign costs nothing per frame. The name is text and draws only as near as vanilla sign text does.
+- **Lettering.** A bitmap font of the mod (`projectnublar:park_sign`, vanilla font provider `bitmap`). Letters that the font does not have fall back to the game font.
+- **Screen.** A client screen in `nublar-gui` widgets, as vanilla `AbstractSignEditScreen`: it opens on an empty-hand click, closes when the sign is gone or the player walks away, and sends one packet on Done. Cancel sends nothing.
+- **Server check.** The server takes the packet only from a player in reach who may build there, and only for a known shape. One player edits a sign at a time. All three are the vanilla sign rules.
+- **Reuse.** `ColourWheel`, `BrightnessStrip` and `EditBox` of `nublar-gui`, and the spring of the machine screens. New shared widgets: a connected button group and a switch.
+- **Nearby.** The screen lists the species of the animals within 32 blocks of the sign (D885), read on the client. Recent lists the last three logos of this player and stays on the client.
+- The species of Release 1 and later ship their logo with their species files.
 
 ##### Power and light
 
@@ -7128,14 +7146,14 @@ The `FenceVisual` record, the `FENCE_IS_LIVE` memory for F2.7.
 
 #### Recipe rows
 
-- Low-security post, high-security post, Wire Spool (iron and copper, 4 per craft), Fence Remover, fence switch.
+- Low-security post, high-security post, Wire Spool (iron and copper, 4 per craft), Fence Remover, fence switch, Paddock Sign.
 - The voltage sign has no item.
 - F3.4 adds the rows from the approved recipe table.
 - The Creative Fence Remover stays creative only.
 
 #### Art
 
-See Art list → Fences (posts, lamp states, spool stages, removers, voltage signs, switch, sparks, sounds). Not done until those rows are Done (no Placeholder, no To check).
+See Art list → Fences (posts, lamp states, spool stages, removers, voltage signs, switch, paddock sign, sparks, sounds). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance (both loaders)
 
@@ -7148,6 +7166,12 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - A player who walks up to a paddock sees every wire and every broken wire.
 - `grep -r "allNeedsAtZero" common/src` returns nothing. A starving Velociraptor with prey outside does not walk to the fence.
 - A GameTest places 20 posts in one tick, and the manager counts one rebuild.
+- A GameTest sets a Paddock Sign to each shape, both styles, with and without the plank. The data stays after a reload and on the dropped item, and a placed copy looks the same.
+- A packet from a player out of reach, or with an unknown shape, changes nothing.
+- A test data pack adds one logo, and the sign screen shows it and finds it by name.
+- The sign screen opens with 150 logos and scrolls at the frame rate of the machine screens. It fits the 320 × 240 window.
+- A wall of 60 still signs submits no block-entity render for its pictures.
+- With reduced motion on, the sign screen shows each change at once.
 
 ##### Parity tests
 
@@ -7174,7 +7198,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - Low and high security wires each do ½ ♥ (F25).
 - `/projectnublar regenfence` runs at operator level 2, or the PR says why it is not needed (F28).
 
-**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759).
+**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759). Paddock sign with its own screen added (D879 to D885).
 ### F3.2: Power grid
 
 F3.2 adds pylons, and it puts fence power on the F1.11 power network. The Large Generator is built earlier, in F1.11b (D830).
@@ -8785,7 +8809,7 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - The mod's own frog and goat and other non-dinosaur animals.
 - Aircraft (with the helicopters), boats, gyrosphere, monorail, the closed truck with trailer. The FMTV truck is F4.2.
 - Vehicle health, wrecks and repair (D206).
-- The enclosure marker and park signs.
+- The enclosure marker, and park signs other than the paddock sign of F3.1.
 - Control-room alarms, security cameras and the status board (D28).
 - Diseases and treatment.
 - The skeletal builder and skeleton exhibits.
@@ -8991,6 +9015,7 @@ Each vehicle part except the body serves both vehicles.
 | Wire Spool | F3.1 | Iron depth (iron, copper) | `CIC` / `CKC` / `CIC`. Out 4. See note | Approved |
 | Fence Remover | F3.1 | Iron | `I.I` / `.I.` / `K.K` | Approved |
 | Fence switch | F3.1 | Iron | `.E.` / `IRI`. E = lever | Approved |
+| Paddock Sign | F3.1 | Iron | Shapeless: any wooden sign (`#minecraft:signs`) + iron ingot (D885) | Approved |
 | Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
 | Pylon head | F3.2 | Iron depth (copper) | `CAC` / `.I.`. A = lightning rod. It sits on a fence pole | Approved |
 | Small Carnivore Feeder (`small_carnivore_feeder`) | F3.3 | Iron | `ITI` / `IZI` / `IPI` | Approved |
@@ -10154,6 +10179,18 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D877 | F1.5, F1.4c, F1.5b | Where do the unfinished lines of F1.5 and F1.4c go? | Answered 2026-12-15 (lead): into F1.5b. It takes the 28 open lines of F1.5 and the ore rule of F1.4c (about 30 of 100 chunks, none in structures, which changes D591). It also makes `LayerTint.drawn` and the server species layer table, which F2.2 had. The other held playtest feedback waits for the next playtest-fix package, F1.4d | Answered |
 | D878 | F1.5b | How does a donor change the animal's colours? | Answered 2026-12-15 (lead): by itself, stronger as its share grows. The player's own colour picks always win | Answered |
 
+### D879 to D885: paddock signs, of 2026-12-16
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D879 | F3.1, Art list | Are paddock signs in Beta, and which package builds them? | Answered 2026-12-16 (lead): yes, F3.1 builds them. The enclosure marker stays after Beta | Answered |
+| D880 | F3.1 | What is the sign? | Answered 2026-12-16 (lead): the sign itself, not the old stone stand. A flat cut-out: one of eight islands or an octagon, with a disc and a logo. Logos are not only species: arrows, warnings and park logos too | Answered |
+| D881 | F3.1 | How does the player choose from more than 100 logos? | Answered 2026-12-16 (lead): not by clicking through them. A screen with search and groups, in three tabs: Logo, Shape, Colour (`docs/mockups/2026-12-16-paddock-sign-screen.html`) | Answered |
+| D882 | F3.1 | What style does the sign screen have? | Answered 2026-12-16 (lead): Material Design 3 with its Expressive motion and shapes, on see-through panels. A quiet amber nugget sits behind the sign. This screen may have round button ends, which D301 bans on machine screens | Answered |
+| D883 | F3.1 | What can the player colour, and which looks does a sign have? | Answered 2026-12-16 (lead): each part: disc, outline, island, logo, wood and text. Flat and shaded looks, and a name plank that switches on and off | Answered |
+| D884 | F3.1 | Which lettering does the plank use? | Answered 2026-12-16 (lead): lettering that follows Jurassic Park and Jurassic World, large on the plank. It follows the artist's old signs. The menus keep the game font | Answered |
+| D885 | F3.1, F3.4 | Four details: the recipe, copying a design, the support and the nearby range | Answered 2026-12-16 (lead, "Approved as written"): any wooden sign + iron ingot, shapeless. Sneak + click on a sign with a blank sign in the hand copies the design. The sign drops when the wall, post or gate behind it goes. The nearby row shows animals within 32 blocks | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10317,3 +10354,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
 - **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
 - **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
+- **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen.
