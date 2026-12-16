@@ -2035,7 +2035,11 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
 - [ ] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
 - [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
-- [ ] Every donor has two colour swatches, and donors change the animal's colours. Today eleven donors have no swatch, and many have one.
+- [ ] Every donor has two colour swatches. Today eleven donors have no swatch, and many have one.
+- [ ] A donor tints the animal by itself (D878): its colours shift toward the donor's colours as its share grows. The shift is clear at 50 % and faint at 10 %.
+  - The preview shows it at once, and the hatched animal has it. With several donors, each one shifts by its own share.
+  - A colour that the player sets always wins. The tint goes only on layers with no colour of the player's.
+  - The strength is a config value, tuned in playtest. The colour rules above still hold after the tint.
 - [ ] The preview turns slowly, about one turn in 12 s, with a pause and play button. A drag still turns it by hand (lead, 2026-12-13).
 
 #### Advanced view
@@ -2085,6 +2089,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - A forged edit with the base below 50 % is refused, and a donor slider at its end leaves the base at 50 %.
 - Every donor in the list has a colour set and two swatches. A test fails when one has none.
 - The player picks a Triceratops horn set and a horn colour, and the hatched animal has them.
+- A 50 % donor shifts an unedited animal's colours more than a 10 % donor, and a layer that the player coloured keeps its colour.
 
 
 ### F1.6: Sequencer: synthesis
@@ -10146,7 +10151,8 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
-| D877 | F1.5, F1.4c, F1.5b | Where do the unfinished lines of F1.5 and F1.4c go? | Answered 2026-12-15 (lead): into F1.5b. It takes the 28 open lines of F1.5 and the ore rule of F1.4c (about 30 of 100 chunks, none in structures, which changes D591). It also makes `LayerTint.drawn` and the server species layer table, which F2.2 had. The other held playtest feedback waits for the next playtest-fix package | Answered |
+| D877 | F1.5, F1.4c, F1.5b | Where do the unfinished lines of F1.5 and F1.4c go? | Answered 2026-12-15 (lead): into F1.5b. It takes the 28 open lines of F1.5 and the ore rule of F1.4c (about 30 of 100 chunks, none in structures, which changes D591). It also makes `LayerTint.drawn` and the server species layer table, which F2.2 had. The other held playtest feedback waits for the next playtest-fix package, F1.4d | Answered |
+| D878 | F1.5b | How does a donor change the animal's colours? | Answered 2026-12-15 (lead): by itself, stronger as its share grows. The player's own colour picks always win | Answered |
 
 ## Change log
 
@@ -10310,4 +10316,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.
 - **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
 - **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
-- **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too.
+- **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
