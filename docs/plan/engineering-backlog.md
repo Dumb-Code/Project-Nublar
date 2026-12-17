@@ -1715,9 +1715,9 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 #### Sequencer
 
 - [ ] A click on a tab while a slot pop-up is open closes the pop-up and opens that tab. Today the first click only closes the pop-up: `SequencerScreen.mouseClicked` uses up every click inside the frame.
-- [ ] The Sequence tab preview has a male and female switch, and the same zoom, drag and full-screen controls as the Edit preview.
+- [ ] The Sequence tab preview has a male and female switch (D911), and the same zoom, drag and full-screen controls as the Edit preview.
 - [ ] Each animal fits the Sequence tab preview. Today some vanilla animals are too big, and fish lie flat.
-- [ ] The preview zooms toward the pointer in small steps and pans, so the player can look closely at any part of the animal.
+- [ ] The preview zooms toward the pointer in small steps and pans (D910), so the player can look closely at any part of the animal.
 - [ ] A click on the preview while a gene panel is open stays on that panel. Today it goes back to the gene grid.
 - [ ] Slider handles are easy to grab: a wider grab area, and a click on the track moves the handle.
 - [ ] The dots of the isolated genes line up.
@@ -1740,7 +1740,7 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 
 #### DNA from animals
 
-- [ ] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog and mooshroom: in the DNA of a sample, in the Phenotype gene and in the donor colours. Read each list from the 26.2 sources.
+- [ ] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog, mooshroom, sheep, horse and llama (D912): in the DNA of a sample, in the Phenotype gene and in the donor colours. Read each list from the 26.2 sources.
 - [ ] The creative inventory has one DNA tube for each animal with variants. It holds every variant of that animal, for example all colours and patterns of the tropical fish.
 - [ ] The needle of every syringe points to the top left corner of its slot.
 - [ ] The Glow Squid syringe has one blue in your hand. Today the glowing fill has only a front and a back, so the sides show the dark blue of the layer under it.
@@ -10428,6 +10428,10 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D889 | F1.4d | Which genes merge, and what are the short gene names? | Answered 2026-12-13 (lead): Fertility and Egg clutch become "Fertility", Herd size and Pack size become "Social". Short names: Appetite, Gestation, Regen, Heat, Stomach, Composure, Breath | Answered |
 | D890 | F1.4d | What is a DNA test tube called? | Answered 2026-12-13 (lead): "Tyrannosaurus DNA", "Pig DNA". The tooltip never repeats the name and has no "Identified" line | Answered |
 | D891 | F1.4d | Is it a conduit or a cable? | Answered 2026-12-13 (lead): a cable. The Power Conduit is renamed, and old worlds keep working | Answered |
+| D900 | F1.4d | What are the ids of the merged genes? | Technical default 2026-12-16: `fertility` stays, `social` is new. Saved genomes with `egg_clutch`, `herd_size` or `pack_size` load as these two. When two old genes give one, the value farther from 0 stays | Answered |
+| D910 | F1.4d | How does the player move a zoomed preview? | Answered 2026-12-16 (lead): a drag with the right button moves the picture. A left drag still turns the animal | Answered |
+| D911 | F1.4d | Where is the male and female switch of the Sequence tab preview? | Answered 2026-12-16 (lead): a small button with the male or female symbol, top right beside the name (`docs/mockups/2026-12-16-sequence-preview-sex-button.png`). The full-screen button is at the bottom right. No switch when both sexes look the same | Answered |
+| D912 | F1.4d | Which other animals have their variants in DNA? | Answered 2026-12-16 (lead): sheep (wool colours), horse (coats and markings) and llama (four plain coats). Chests and carpets are no variants. They get an all-variant DNA tube too | Answered |
 
 ## Change log
 
