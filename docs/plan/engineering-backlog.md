@@ -2341,6 +2341,7 @@ Matches video 7:00-7:45, with the section 11.7 changes.
   - Settle, 1.3 s: the light goes down to the real progress.
   - Each part eases in and out. Nothing overshoots, bounces, flashes white or pulses.
 - [ ] **While a run makes progress:** the embryo floats a little (D930): 1.25 px up and down from its place in 4.5 s, with 0.5 px of slow side drift. The fill moves with it.
+  - The float is smooth: the embryo glides between screen pixels and never snaps from one to the next. Its picture uses a smooth texture filter (the vanilla `blur` switch of a texture's `.mcmeta`) on a copy enlarged with hard pixels, so it stays sharp. No shader.
   - The rings stay cyan. From the outer ring to the inner ring, one turn takes 31, 24, 20, 16 and 13 s.
   - The embryo stays still before Begin, during the gather, with no power and after the run. It goes back to its place with no jump.
 - The text, the status chip and the Cancel button change in the same frame as the click. A click on Cancel during the start animation ends it.
@@ -2390,7 +2391,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - Cancel at 57 % returns the bird-embryo syringe and the unused ingredients. The drive keeps its DNA.
 - Each tank tier holds its buckets and matter.
 - Each chip and tank tier shows its approved look.
-- Begin plays the start animation of D930 once. The embryo floats only while the run makes progress, and it is still before Begin and with no power. Reduced motion shows neither.
+- Begin plays the start animation of D930 once. The embryo floats only while the run makes progress, with no visible steps at GUI scale 2, 3 and 4, and it is still before Begin and with no power. Reduced motion shows neither.
 - After the bone split, each of the 4 chips shows and hides on its own. The texture is unchanged.
 - A genome below the clone threshold cannot start, on both loaders.
 - The output syringe carries the edited genome and shows "Full".
@@ -10480,7 +10481,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D916 | F1.6, Art list | What does the dinosaur-embryo syringe look like until the artist makes its sprite? | Answered 2026-12-17 (lead): the Embryo Syringe with a pale yellow fill, as the embryo vials in the film | Answered |
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
-| D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress", then "reduce the float motion range". The layout of D915 stays | Answered |
+| D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress", then "reduce the float motion range" and "make the float smoother". The layout of D915 stays | Answered |
 
 ## Change log
 
