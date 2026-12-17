@@ -1,0 +1,258 @@
+﻿Phase,Art type,Thing,Set,Asset,Status,Used for,Feature,Notes / reference
+M1 Fossil to egg,Models,Eggs and hatching,,Broken placed egg (failed hatch),Missing,A failed hatch leaves a broken egg and remains,F1.9,None
+M1 Fossil to egg,Skins and textures,Eggs and hatching,,Printed egg: tall_3 model,Missing,"Egg from the printer (Triceratops). One texture per model, tinted per species in code",F1.9,None
+M1 Fossil to egg,Skins and textures,Eggs and hatching,,Printed egg: round model,Missing,Egg from the printer (Brachiosaurus),F1.9,None
+M1 Fossil to egg,Skins and textures,Eggs and hatching,,Printed egg: normal model,Missing,Egg from the printer (Gallimimus),F1.9,None
+M1 Fossil to egg,Skins and textures,Eggs and hatching,,Base egg texture for tall_3 (Triceratops),Missing,Triceratops egg model,F1.9,REPO eggs/tall_3 has a model and no texture. egg_normal.png fits the tall_3 UV exactly. Ask: is it the tall_3 texture (question 9)?
+M1 Fossil to egg,Skins and textures,Eggs and hatching,,Crack stages (2 or 3 overlays),Missing,Egg cracks before it hatches,F1.9,None
+M1 Fossil to egg,Skins and textures,Fossil Processor,,Chip texture swap per chip tier,Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone,F1.3,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Skins and textures,Sequencer,,Tank texture swap per tank tier,Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone,F1.6,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Skins and textures,Egg Printer,,Chip texture swap per chip tier,Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change,F1.7,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Skins and textures,Egg Printer,,Leveling Sensor texture swap,Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change,F1.7,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Skins and textures,Incubator,,Container upgrade texture swap (6 and 9 eggs),Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone,F1.8,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Skins and textures,Incubator,,Plant tank upgrade texture swap,Missing,Every upgrade changes the look. No new part: a texture swap on an existing bone,F1.8,None. The artist proposes the bone. Question 12
+M1 Fossil to egg,Sprites,Velociraptor,,"DNA species icon (test tube, syringe, egg)",Missing,"A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg",F1.3,"None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner"
+M1 Fossil to egg,Sprites,Gallimimus,,"DNA species icon (test tube, syringe, egg)",Missing,"A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg",F1.3,"None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner"
+M1 Fossil to egg,Sprites,Eggs and hatching,,Unincubated egg item,Placeholder,"Egg Printer output, egg before the incubator",F1.9,Stand-in: same bytes as artificial_egg.png
+M1 Fossil to egg,Sprites,Eggs and hatching,,Incubated egg item,Placeholder,Egg after the incubator,F1.9,Stand-in: same bytes as artificial_egg.png
+M1 Fossil to egg,Sprites,Fossil Processor,,Processor base,Missing,Build the processor,F1.3,None
+M1 Fossil to egg,Sprites,Fossil Processor,,Processor body,Missing,Build the processor,F1.3,None
+M1 Fossil to egg,Sprites,Fossil Processor,,Processor lid,Missing,Build the processor,F1.3,None
+M1 Fossil to egg,Sprites,Egg Printer,,Egg Printer base,Missing,Build the printer,F1.7,None
+M1 Fossil to egg,Sprites,Egg Printer,,Egg Printer needle,Missing,Build the printer,F1.7,None
+M1 Fossil to egg,Sprites,Egg Printer,,Egg Printer platform,Missing,Build the printer,F1.7,None
+M1 Fossil to egg,Sprites,Egg Printer,,Egg Printer body,Missing,Build the printer,F1.7,None
+M1 Fossil to egg,Sprites,Lab items,"syringes, tubes and labels",Syringe with dinosaur embryo,Missing,"Synthesis output. A look of its own, apart from the bird Embryo Syringe",F1.6,"None. No sprite in the mod, REPO or the 1.12 mod is this item: REPO _old/syringe_embryo.png is the 1.12 bird texture, and REPO syringe/SyringeEmbryo.png is a variant of the current bird sprite"
+M1 Fossil to egg,Sprites,Lab items,"syringes, tubes and labels",Test tube: Unidentified DNA look,Missing,DNA state of an amber tube,F1.1,None
+M1 Fossil to egg,Sprites,Lab items,"syringes, tubes and labels",Test tube: Identified DNA look,Missing,DNA state of a fossil tube,F1.1,None
+M1 Fossil to egg,Sprites,Lab items,"syringes, tubes and labels",Test tube: Full DNA look,Missing,DNA state after synthesis,F1.1,None
+M1 Fossil to egg,Sprites,Lab items,upgrades and drives,"Plant tank upgrades: iron, gold",Missing,Incubator plant tank,F1.8,"Items exist in code, no sprite"
+M1 Fossil to egg,Sprites,Lab items,,Fossil pouch item,Placeholder,Collect fossils,F1.1,"None. Agent makes it (D451): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. MOD/textures/item/fossil_pouch.png. The row stays open for the artist to replace it. Placeholder: the agent-made look stands in until the artist draws the real file."
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Tyrannosaurus tooth, 3 looks (fresh, fossilized, fragmented)",Missing,Special piece,F1.1,None
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Velociraptor toe claw, 3 looks (fresh, fossilized, fragmented)",Missing,Special piece,F1.1,None
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Triceratops horn, 3 looks (fresh, fossilized, fragmented)",Missing,Special piece,F1.1,None
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Generic pelvis, 3 looks (fresh, fossilized, fragmented)",Placeholder,Pelvis piece of every species except the T. rex,F1.1,"Stand-in by the lead's order (D446): the T. rex pelvis art, three looks, copied to MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/pelvis.png (F1.1 makes the copies). An artist's generic pelvis replaces the three files"
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Generic foot, 3 looks (fresh, fossilized, fragmented)",Missing,Foot piece. No species other than the T. rex has a foot block until it exists,F1.1,None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Generic spine, 3 looks (fresh, fossilized, fragmented)",Missing,Spine piece. No species has a spine block until it exists,F1.1,None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common
+M1 Fossil to egg,Sprites,Fossils and amber,Fossil sprites (ore and item),"Generic tail, 3 looks (fresh, fossilized, fragmented)",Placeholder,Tail piece of every species,F1.1,"Stand-in: the old T. rex tail, one file in all three looks (MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/tail.png, byte-equal to REPO sprites/fossils_bones/tyranosaurus/tyrannosaurus_tail.png). The artist draws a generic tail in three looks"
+M1 Fossil to egg,Sprites,Lab power,,Basic Generator item,Missing,Inventory,F1.11,None
+M1 Fossil to egg,Sprites,Park power,,Large Generator item,Missing,Inventory,F1.11b,None
+M1 Fossil to egg,GUI,Lab items,,Fossil pouch screen (27 slots),Placeholder,"View the contents, take fossils out and put fossils in",F1.1,"Agent makes it (D310, D481): a leather panel, about 188 × 178 GUI pixels (start value). The title ""Fossil Pouch"" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar. Reference mock-up: build/concept/m1-decisions/round3/ design 1. The lead checks it in game. Placeholder: the agent-made look stands in until the artist draws the real file."
+M1 Fossil to egg,GUI,Park power,,Large Generator screen,Missing,"A screen of its own: fuel slots, flame, energy bar, line status",F1.11b,None
+M2 Dinosaurs,Models,Eggs and hatching,,Play ball model,Missing,A ball that a lone juvenile plays with. The game adds the ball when this art exists (D737),F2.5,None
+M2 Dinosaurs,Skins and textures,Tyrannosaurus,"JP set (Rexy female, Buck male)",Female: eyelids (closed eyes),Missing,Sleep and blinks. Other T. rex sets have eyelids,F2.2,Possible gap. The REPO Big Eatie and Little Eatie sets have eyelid layers
+M2 Dinosaurs,Skins and textures,Tyrannosaurus,"JP set (Rexy female, Buck male)",Male: eyelids (closed eyes),Missing,Sleep and blinks,F2.2,"Possible gap, as for the female"
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Nublar female with Sorna crest: crest layer,Missing,Crest variant,F2.2,No crest file in any raptor folder
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Nublar male with Sorna crest: crest layer,Missing,Crest variant,F2.2,None
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Nublar male with quills: quill layer,Missing,Quill variant,F2.2,The Sorna male quills layer is for the Sorna set only
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Nublar male with arm quills: arm-quill layer,Missing,Arm-quill variant,F2.2,None anywhere
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Sorna female with Nublar crest: crest layer,Missing,Crest variant,F2.2,None
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Sorna male with Nublar crest: crest layer,Missing,Crest variant,F2.2,None
+M2 Dinosaurs,Skins and textures,Velociraptor,crest and quill variants,Sorna male with arm quills: arm-quill layer,Missing,Arm-quill variant,F2.2,None
+M2 Dinosaurs,Skins and textures,Velociraptor,Sorna set (JP3),Female: claws,Missing,Fixed layer,F2.2,"Possible gap: may sit inside ""small details"". Artist to check"
+M2 Dinosaurs,Skins and textures,Velociraptor,Sorna set (JP3),Female: mouth,Missing,Fixed layer,F2.2,"Possible gap: may sit inside ""small details"". Artist to check"
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: base,Placeholder,Body colour layer,F2.2,Stand-in: copy of female base. Start from REPO old/male/…male_JP_1_base.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: back,Placeholder,Colour layer,F2.2,Stand-in: female copy. REPO old/male …_2_back.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: belly,Placeholder,Colour layer,F2.2,Stand-in: female copy. REPO old/male …_3_belly.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: pattern,Placeholder,Colour layer,F2.2,Stand-in: female copy. REPO old/male …_5_pattern.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: red,Placeholder,Colour layer,F2.2,Stand-in: female copy. REPO old/male …_6_red.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: white outline,Placeholder,Colour layer,F2.2,Stand-in: female copy. REPO old/male …_7_whiteoutline.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: frills,Placeholder,Frill layer,F2.2,Stand-in: female copy. REPO old/male …_10_frill.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: frills green,Placeholder,Frill colour,F2.2,Stand-in: female copy. No male art anywhere
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: frills white,Placeholder,Frill colour,F2.2,Stand-in: female copy. No male art anywhere
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: frills red,Placeholder,Frill colour,F2.2,Stand-in: female copy. REPO old/male …_11_frillred.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: eyes,Placeholder,Fixed layer,F2.2,Stand-in: female copy. REPO old/male …_12_eyes.png is a male file
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: claws,Placeholder,Fixed layer,F2.2,Stand-in: female copy. REPO old/male …_9_claws.png
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JP set,Male: frill open look,Placeholder,Threat display,F2.2,Stand-in: copy of the female file
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JPTG set (JP3/Sorna group),JPTG: nostrils,Missing,Fixed layer,F2.2,Possible gap: the JP set has nostrils
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: base,Missing,JW skin,F2.2,REPO showcase/jwd previews only
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: back,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: belly,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: pattern,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: red,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: white outline,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: frills,Missing,Frill layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: frills green,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: frills white,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: frills red,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: mouth,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: teeth,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: eyes,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: nostrils,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD female: claws,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: base,Missing,JW skin,F2.2,REPO showcase/jwd previews only
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: back,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: belly,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: pattern,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: red,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: white outline,Missing,Colour layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: frills,Missing,Frill layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: frills green,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: frills white,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: frills red,Missing,Frill colour,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: mouth,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: teeth,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: eyes,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: nostrils,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Dilophosaurus,JWD set (JW),JWD male: claws,Missing,Fixed layer,F2.2,None
+M2 Dinosaurs,Skins and textures,Triceratops,Nublar set (JP),Female: eye sockets,Missing,Colour layer,F2.2,Possible gap: the male and the Sorna female have one
+M2 Dinosaurs,Skins and textures,Triceratops,Sorna set (JP3) and horns,Female: osteoderms,Missing,Colour layer,F2.2,Possible gap: the Nublar female and the Sorna male have one
+M2 Dinosaurs,Skins and textures,Triceratops,Sorna set (JP3) and horns,Male: eye sockets,Missing,Colour layer,F2.2,Possible gap: the Sorna female has one
+M2 Dinosaurs,Skins and textures,Brachiosaurus,JP and JP3 sets,JP3 female: back,Missing,Colour layer,F2.2,Possible gap: JP and JW sets have a back layer
+M2 Dinosaurs,Skins and textures,Brachiosaurus,JP and JP3 sets,JP3 male: back,Missing,Colour layer,F2.2,"Possible gap, as for the female"
+M2 Dinosaurs,Skins and textures,Gallimimus,JW set,Male: belly,Missing,Colour layer,F2.2,Possible gap: the female has one
+M2 Dinosaurs,Skins and textures,Eggs and hatching,,Natural egg: Dilophosaurus,Missing,Laid egg: Dilophosaurus colours on the velociraptor model,F2.5,None
+M2 Dinosaurs,Skins and textures,Eggs and hatching,,Natural egg: Triceratops,Missing,Laid egg: Triceratops colours on the tall_3 model,F2.5,None
+M2 Dinosaurs,Skins and textures,Eggs and hatching,,Natural egg: Brachiosaurus,Missing,Laid egg: Brachiosaurus colours on the round model,F2.5,None
+M2 Dinosaurs,Skins and textures,Eggs and hatching,,Natural egg: Gallimimus,Missing,Laid egg: Gallimimus colours on the normal model,F2.5,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Call 2,Missing,Second call,F2.3,None in any file
+M2 Dinosaurs,Animations,Tyrannosaurus,,Roar 3,Missing,Threat variety,F2.3,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Guard nest,Missing,Adult guards the nest and young,F2.3,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Sneeze,Missing,Sneeze effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Tyrannosaurus,,Startled (extra),Missing,"Stand-or-flee reaction. T. rex card extra, wanted for every species",F2.3,None in the mod or the rex file
+M2 Dinosaurs,Animations,Tyrannosaurus,,Limp,Placeholder,"Low-health walk. Replaces the walk below 30 % health, a config value",F2.3,Stand-in: the Injured clip. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Velociraptor,,Call 2,Missing,Second call,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Call 3,Missing,Third call,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Idle 2,Missing,Standing idle,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Limp,Missing,"Low-health walk. Replaces the walk below 30 % health, a config value",F2.3,None. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Velociraptor,,Injured or flinch,Missing,Hit reaction,F2.3,No flinch or injured clip in any raptor file
+M2 Dinosaurs,Animations,Velociraptor,,Guard nest,Missing,Adult guards nest and young,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,,Shake body (extra),Missing,"Idle variety. T. rex card extra, wanted for every species",F2.3,None. The mod shakebody is the head shake (see Head shake)
+M2 Dinosaurs,Animations,Velociraptor,,Idle 1,Placeholder,Standing idle,F2.3,Stand-in: misc.idle is a copy of the startled clip
+M2 Dinosaurs,Animations,Velociraptor,,Threat display (screech),Placeholder,"Warning before attack. Needs its own clip, apart from the pack call",F2.3,"Stand-in: roar, the pack call clip"
+M2 Dinosaurs,Animations,Velociraptor,Sorna model (JP3),Call 2,Missing,Second call,F2.3,None in the JP3 file
+M2 Dinosaurs,Animations,Velociraptor,Sorna model (JP3),Call 3,Missing,Third call,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,Sorna model (JP3),Idle 1,Missing,Standing idle,F2.3,None. The JP3 clip animation has a length of 0
+M2 Dinosaurs,Animations,Velociraptor,Sorna model (JP3),Idle 2,Missing,Standing idle,F2.3,None
+M2 Dinosaurs,Animations,Velociraptor,Sorna model (JP3),Limp,Missing,"Low-health walk. Replaces the walk below 30 % health, a config value",F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Get up,Missing,Stand after rest,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Jump,Missing,Jump gene,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Idle 2,Missing,Standing idle,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Limp,Missing,"Low-health walk. It replaces the walk below 30 % health, a config value",F2.3,None. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Dilophosaurus,,Curious,Missing,Head tilt toward something new,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Turn left and right,Missing,Turn in place,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Guard nest,Missing,Adult guards nest and young,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Sneeze,Missing,Sneeze effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Startled (extra),Missing,Stand-or-flee reaction. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Shake body (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Dilophosaurus,,Sleep,Placeholder,Sleep need,F2.3,Stand-in: sleep is an empty clip (0 bones)
+M2 Dinosaurs,Animations,Dilophosaurus,,Rest idle,Placeholder,Lying idle,F2.3,Stand-in: restidle is an empty clip
+M2 Dinosaurs,Animations,Dilophosaurus,,Idle 1,Placeholder,Standing idle,F2.3,Stand-in: misc.idle is an empty clip
+M2 Dinosaurs,Animations,Triceratops,,Jump,Missing,Jump gene,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Idle 2,Missing,Standing idle,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Turn left and right,Missing,Turn in place,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Guard nest,Missing,Adult guards nest and young,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Sneeze,Missing,Sneeze effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Startled (extra),Missing,Stand-or-flee reaction. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Shake body (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Scratch (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Triceratops,,Rest idle,Placeholder,"Lying idle. It holds the rest pose, the last pose of rest, for the whole rest",F2.3,"Stand-in: restidle is an empty clip, so the animal stands again after it lies down. It needs a restidle that holds the last pose of rest"
+M2 Dinosaurs,Animations,Triceratops,,Get up,Placeholder,"Stand after rest, from the rest pose",F2.3,Stand-in: getup is an empty clip. It needs its own getup clip
+M2 Dinosaurs,Animations,Triceratops,,Sleep,Placeholder,Sleep need,F2.3,Stand-in: the rest clip. No own sleep pose
+M2 Dinosaurs,Animations,Triceratops,,Sit,Placeholder,Sit in the idle pool. Release 1: tame stay (R04). The rest clip cannot serve it,F2.3,Stand-in: rest
+M2 Dinosaurs,Animations,Triceratops,,Limp,Placeholder,"Low-health walk. It replaces the walk below 30 % health, a config value",F2.3,Stand-in: injured. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Brachiosaurus,,Stand on hind legs to eat,Missing,Reach the highest leaves,F2.3,No clip has this name. Artist to check if eatingtall2 rears up
+M2 Dinosaurs,Animations,Brachiosaurus,,Call 2,Missing,Second call,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Jump,Missing,Jump gene,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Limp,Missing,"Low-health walk. It replaces the walk below 30 % health, a config value",F2.3,None. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Brachiosaurus,,Turn left and right,Missing,Large animal turns in place,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Guard nest,Missing,Adult guards nest and young,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Sneeze,Missing,Sneeze effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Startled (extra),Missing,Stand-or-flee reaction. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Shake body (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Scratch (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Brachiosaurus,,Rest idle,Placeholder,Lying idle,F2.3,Stand-in: restidle is a copy of the sleep clip
+M2 Dinosaurs,Animations,Brachiosaurus,,Death,Placeholder,Death,F2.3,Stand-in: dead is a copy of the sleep clip. No death clip anywhere
+M2 Dinosaurs,Animations,Brachiosaurus,,Rest (lie down),Placeholder,"Rest need. One lying pose cannot serve rest, sit and sleep",F2.3,Stand-in: rest2 (REPO rest)
+M2 Dinosaurs,Animations,Brachiosaurus,,Sit,Placeholder,Sit in the idle pool. Release 1: tame stay (R04). It needs its own clip,F2.3,Stand-in: rest2 (REPO rest)
+M2 Dinosaurs,Animations,Brachiosaurus,,Sleep,Placeholder,"Sleep need, and the ride in the cargo cage (F4.4). It needs its own clip: change this lying pose or make a new one, with the legs tucked in. Today the adult lies 5.8 blocks wide, 3.4 high and 12.6 long. The cargo cage is 5.0 blocks wide outside, so the pose must be narrower than that (D852)","F2.3, F4.4","Stand-in: rest (8.25 s, REPO sleep). It ends in almost the same lying pose as rest2"
+M2 Dinosaurs,Animations,Gallimimus,,Eat,Missing,Hunger. First in the art queue,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Ground peck (graze low),Missing,Omnivore feeding (GroundPeck),F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Call 2,Missing,Second call,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Sleep,Missing,Sleep need,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Get up,Missing,Stand after rest,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Jump,Missing,Jump gene,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Idle 2,Missing,Standing idle,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Limp,Missing,Low-health walk. It replaces the walk below 30 % health (config value),F2.3,None. Each species needs a new limp clip
+M2 Dinosaurs,Animations,Gallimimus,,Death,Missing,Death,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Sniff ground,Missing,Detection and idle. No scent trails in Beta,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Head shake,Missing,Idle,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Turn left and right,Missing,Turn in place,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Guard nest,Missing,Adult guards nest and young,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Hatch,Missing,Young comes out of the egg,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Yawn,Missing,Yawn effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Sneeze,Missing,Sneeze effect needs the motion,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Shake body (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Scratch (extra),Missing,Idle variety. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Speak (extra),Missing,Short vocal. Wanted for every species,F2.3,None
+M2 Dinosaurs,Animations,Gallimimus,,Sit (rest),Placeholder,Rest need,F2.3,"Stand-in: rest is a copy of the static idle pose, not a lying pose"
+M2 Dinosaurs,Animations,Gallimimus,,Rest idle,Placeholder,Lying idle,F2.3,Stand-in: restidle is the same static pose
+M2 Dinosaurs,Animations,Gallimimus,,Idle 1,Placeholder,Standing idle,F2.3,Stand-in: misc.idle is one static pose (8 bones)
+M2 Dinosaurs,Animations,Gallimimus,,Startled,Placeholder,Reaction before running,F2.3,Stand-in: startled is a copy of the Velociraptor startled clip
+M2 Dinosaurs,Sprites,Eggs and hatching,,Play ball sprite,Missing,The play ball as an item (D737),F2.5,None
+M2 Dinosaurs,Sprites,Fossils and amber,Fresh drops,Tyrannosaurus tooth: fresh drop,Missing,Special drop,F2.1,None
+M2 Dinosaurs,Sprites,Fossils and amber,Fresh drops,Velociraptor toe claw: fresh drop,Missing,Special drop,F2.1,"REPO _common has a sickle-claw leg, not a claw item"
+M2 Dinosaurs,Sprites,Fossils and amber,Fresh drops,Triceratops horn: fresh drop,Missing,Special drop,F2.1,None
+M2 Dinosaurs,Sprites,Fossils and amber,Fresh drops,Triceratops teeth: fresh drop,Missing,Special drop,F2.1,None
+M2 Dinosaurs,Sprites,Fossils and amber,Fresh drops,Soft tissue,Missing,Remains give DNA,F2.1,None
+M2 Dinosaurs,GUI,Dinosaur hover box,,"Mood faces (3): content, uneasy, distressed",Missing,A coloured face for the contentment band. No band words,F2.0,None
+M2 Dinosaurs,GUI,Dinosaur hover box,,"Need icons (7): hunger, thirst, tired, lonely, stressed, hurt, threatened",Missing,The icon of the worst need. Two icons when two needs are low,F2.0,None
+M3 Park,Models,Fences,,Voltage sign hanging on a wire,Missing,Three signs hang on wires. Empty-hand clicks cycle them. A sneak-click removes the sign,F3.1,None
+M3 Park,Models,Fences,,Fence switch block,Missing,A switch or a redstone signal cuts a section. A vanilla lever on a metal post plate,F3.1,None. A small new model
+M3 Park,Models,Feeders,,Live-Bait Feeder: model and texture,Missing,"Feeder 1 with a pole. Code draws the chain to the animal that is out, like a lead",F3.3,None. Adapt REPO Feeder 1/Feeder 1.bbmodel
+M3 Park,Skins and textures,Fences,,Fence switch texture,Missing,Lever and metal post plate,F3.1,None
+M3 Park,Skins and textures,Fences,,Paddock sign shapes (9): eight islands and an octagon,Ready to import,"The outline of the sign, which the player picks",F3.1,"REPO blocks/paddock_sign/textures/_common: pdn_split/blank/red_paddock_sign_64x.png and its variants 1 to 7, arrow/arrow_sign_blank_64x.png. Code splits them into layers for the colours. Names: Isla Sorna, Isla Nublar (Jurassic World), Isla Muerta, Isla Tacaño, Isla Pena, Isla Matanceros and Lockwood's Sanctuary for variants 1 to 7, in this order (D886)"
+M3 Park,Skins and textures,Fences,,Paddock sign shaded look and name plank,Ready to import,"The shaded style, and the wooden plank under the sign",F3.1,"REPO blocks/paddock_sign/textures/_common/colour, six colours with and without the plank. They show Isla Nublar only. An agent carries the shading to the other seven islands by code and widens the plank from 60 × 16 to 78 × 22 px. The artist can replace any of them"
+M3 Park,Skins and textures,Fences,,Paddock sign logos (74),Ready to import,The picture on the disc,F3.1,"REPO blocks/paddock_sign/textures: 65 animals (<species>/<species>_icon.png and _common/pdn_split/silhouettes), 5 arrow signs (_common/arrow), 3 voltage signs (sprites/fence_signs), the PN logo. The name of each picture: docs/mockups/2026-12-16-paddock-sign-names.png (D886)"
+M3 Park,Skins and textures,Feeders,,Feeder 2: empty and full,Missing,Meat level,F3.3,One texture in REPO
+M3 Park,Skins and textures,Feeders,,Feeder 3: empty and full,Missing,Plant level,F3.3,Check REPO Feeder 3/
+M3 Park,Skins and textures,Feeders,,Feeder 4: empty and full,Missing,Plant level,F3.3,Check REPO Feeder 4/
+M3 Park,Skins and textures,Feeders,,Feeder 5: empty and full,Missing,Plant level,F3.3,One texture in REPO
+M3 Park,Skins and textures,Feeders,,Feeder 6: empty and full,Missing,Plant level,F3.3,One texture in REPO
+M3 Park,Animations,Feeders,,Close clip for Feeders 1 to 6,Missing,The hatch closes after the feeding,F3.3,"None. Until it exists, code plays the open clip in reverse"
+M3 Park,Sprites,Park power,,Pylon head item,Missing,Inventory,F3.2,None
+M3 Park,Sprites,Fences,,Fence switch item,Missing,Inventory,F3.1,None
+M3 Park,Sprites,Fences,,"Gate part items: modern, JP basic, airlock",Missing,Inventory,F3.5,None
+M3 Park,Sprites,Fences,,Paddock sign item,Ready to import,Inventory,F3.1,REPO blocks/paddock_sign/textures/_common/colour/paddock_sign_item.png
+M3 Park,Sprites,Feeders,,Feeder 2 (Large Carnivore Feeder) item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Feeder 3 (Medium Herbivore Feeder) item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Feeder 4 (Tall Herbivore Feeder) item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Feeder 5 (Low Herbivore Feeder) item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Feeder 6 (Very Tall Herbivore Feeder) item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Live-Bait Feeder item,Missing,Inventory,F3.3,None
+M3 Park,Sprites,Feeders,,Feeder 1 (Small Carnivore Feeder) item,Placeholder,Inventory. One item per feeder,F3.3,Stand-in: MOD/textures/item/carnivore_feeder_one.png is the empty block texture
+M3 Park,GUI,Feeders,,Herbivore feeder screen,Missing,Shared by the four herbivore feeders,F3.3,None. Lab GUI style
+M3 Park,GUI,Feeders,,Carnivore feeder screen,Missing,Shared by the two carnivore feeders,F3.3,None. Lab GUI style
+M3 Park,GUI,Feeders,,Live-bait feeder screen,Missing,Live-Bait Feeder,F3.3,None. Lab GUI style
+M4 World and vehicles,Models,Digsites and villagers,,"Dig site buildings: exposed bones, quarries, sleeping tents, machine tents, trailers, storage boxes",Missing,Digsite structures,F4.1,A builder of the team makes them. The 2020 builds are not used
+M4 World and vehicles,Models,Digsites and villagers,,"Dig site sizes: empty, small, large with machines",Missing,Size range,F4.1,The team builder
+M4 World and vehicles,Models,Digsites and villagers,,"Paleontologist lab building (default, spruce, desert)",Missing,Trader house in villages,F4.1,No structure file. The team builder makes it
+M4 World and vehicles,Models,Digsites and villagers,,Paleo-Illager site,Missing,"Illager camp around a deposit, guarded by pillagers and vindicators",F4.1,The team builder
+M4 World and vehicles,Models,Vehicles,,Tour track piece,Missing,Player lays the track: a visible road-marker block,F4.2,None
+M4 World and vehicles,Models,Vehicles,,Tour stop marker,Missing,Player sets stops. Crafted from a tour track and a redstone lamp,F4.2,None
+M4 World and vehicles,Skins and textures,Digsites and villagers,,Paleo-Illager,Missing,Hostile illager. Its own skin on the vindicator model,F4.1,None. A retextured vindicator is a stand-in
+M4 World and vehicles,Skins and textures,Vehicles,,Track piece and stop marker textures,Missing,Track look,F4.2,None
+M4 World and vehicles,Skins and textures,Vehicles,,Stop marker lamp: lit and unlit,Missing,The lamp lights while an Explorer stands at the stop,F4.2,None. A vanilla redstone lamp look can serve. The artist decides
+M4 World and vehicles,Sprites,Digsites and villagers,,Digsite map item,Missing,A map leads to a digsite,F4.1,None
+M4 World and vehicles,Sprites,Digsites and villagers,,Digsite map marker,Missing,Icon on the map,F4.1,None
+M4 World and vehicles,Sprites,Vehicles,,Wheel item,Missing,"Assembly part of every vehicle, placed one by one. 4 per Jeep or Explorer, 6 per FMTV truck",F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Seats item,Missing,Assembly part of every vehicle,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Jeep body item,Missing,The body that makes the vehicle a Jeep,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Explorer body item,Missing,The body that makes the vehicle a Ford Explorer,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,FMTV truck body item,Missing,The body that makes the vehicle an FMTV truck,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Tour Computer item,Missing,Last assembly part of the Explorer,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Tour track item,Missing,Lay track. 16 per craft,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Stop marker item,Missing,Set stops,F4.2,None
+M4 World and vehicles,Sprites,Vehicles,,Wrench item,Missing,A Wrench moves a vehicle to its next variation,F4.2,None
+M4 World and vehicles,Sprites,Dinosaur cages,,Cage items (7),Missing,Inventory,F4.4,None
+M4 World and vehicles,Sprites,Dinosaur cages,,Flatbed item,Missing,Inventory,F4.4,None
