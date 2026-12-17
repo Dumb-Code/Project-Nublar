@@ -207,7 +207,7 @@ final class SequencerScreens {
         }
     }
 
-    private static final class Computer extends ScreenLayer.Picture {
+    static final class Computer extends ScreenLayer.Picture {
         private final SequencerScreenState state;
         private final CustomGeometryRenderer paper = this::paper;
         private final CustomGeometryRenderer content = this::content;

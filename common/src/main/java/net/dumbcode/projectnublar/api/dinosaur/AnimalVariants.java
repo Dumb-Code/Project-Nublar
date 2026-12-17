@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>A serialized name ({@code red_blue}): the parrot ({@code Parrot.Variant}), axolotl ({@code
  *       Axolotl.Variant}), rabbit ({@code Rabbit.Variant}), mooshroom ({@code
  *       MushroomCow.Variant}), llama ({@code Llama.Variant}) and sheep (the {@code DyeColor} of its
- *       wool).
+ *       wool, only for {@link #NATURAL_WOOL}).
  *   <li>A coat ({@code chestnut}), or a coat and a marking ({@code chestnut.white_dots}): the horse
  *       ({@code equine.Variant} and {@code equine.Markings}).
  * </ul>
@@ -50,6 +50,19 @@ import org.jetbrains.annotations.Nullable;
  * <p>A chest, a carpet, armour and a shorn coat are never part of a variant.
  */
 public final class AnimalVariants {
+    /**
+     * The wool colours that a sheep spawns with, in the game's order. Any other colour is a dye, so
+     * it is no variant. The game has them only as code, in {@code SheepColorSpawnRules}.
+     */
+    public static final List<DyeColor> NATURAL_WOOL =
+            List.of(
+                    DyeColor.WHITE,
+                    DyeColor.PINK,
+                    DyeColor.GRAY,
+                    DyeColor.LIGHT_GRAY,
+                    DyeColor.BROWN,
+                    DyeColor.BLACK);
+
     private static final char MARKING_SEPARATOR = '.';
 
     private static final Map<EntityType<?>, Source> SOURCES =
@@ -99,7 +112,7 @@ public final class AnimalVariants {
                                     DataComponents.LLAMA_VARIANT, List.of(Llama.Variant.values()))),
                     Map.entry(
                             EntityTypes.SHEEP,
-                            new Named<>(DataComponents.SHEEP_COLOR, List.of(DyeColor.values()))),
+                            new Named<>(DataComponents.SHEEP_COLOR, NATURAL_WOOL)),
                     Map.entry(EntityTypes.HORSE, new HorseCoats()));
 
     private AnimalVariants() {
@@ -107,8 +120,8 @@ public final class AnimalVariants {
     }
 
     /**
-     * Returns the variant id of the animal, or null for an animal with no variant. A trader llama
-     * has the coat of a llama.
+     * Returns the variant id of the animal, or null for an animal with no variant and for a sheep
+     * with dyed wool. A trader llama has the coat of a llama.
      */
     public static @Nullable String of(Entity animal) {
         Source source = sourceOf(animal);
@@ -195,13 +208,18 @@ public final class AnimalVariants {
         }
     }
 
-    /** Variants that the game's code lists: the id is the serialized name. */
+    /**
+     * Variants that the game's code lists: the id is the serialized name. A look outside the list
+     * is no variant.
+     */
     private record Named<T extends StringRepresentable>(
             DataComponentType<T> component, List<T> variants) implements Source {
         @Override
         public @Nullable String of(Entity animal) {
             T variant = animal.get(component);
-            return variant == null ? null : variant.getSerializedName();
+            return variant != null && variants.contains(variant)
+                    ? variant.getSerializedName()
+                    : null;
         }
 
         @Override

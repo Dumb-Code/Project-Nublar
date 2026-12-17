@@ -94,7 +94,8 @@ final class EditPage implements SequencerPage {
             new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
     private final EditCandidate candidate;
     private final DonorRows donorRows = new DonorRows(new Controls());
-    private final AnimalPicker picker = new AnimalPicker(this::pick, this::letGo);
+    private final AnimalPicker picker =
+            new AnimalPicker(this::pick, this::letGo, EditPage::playClick);
     private final NextInputGlow glow = new NextInputGlow();
     private final EditPreview preview = new EditPreview(this::isPanelOpen, this::isColourOpen);
     private final EffectPanel effects = new EffectPanel(this::putSwatch);
@@ -392,9 +393,8 @@ final class EditPage implements SequencerPage {
         this.shownModel = model;
         DinoData shownCandidate = model.candidate();
         AnimalPicker.Pool pool = pool();
-        int donorChoices =
-                AnimalPicker.choices(new AnimalPicker.ForNewDonor(), shownCandidate, pool).size();
-        this.donorRows.show(model, donorChoices, pool.gates());
+        DonorChoices donors = new DonorChoices(pool);
+        this.donorRows.show(model, donors.count(), pool.gates());
         this.effects.show(EffectPanel.rowsOf(model, EditPage::isRandomGeneDonor));
         this.effects.showSwatches(EffectPanel.swatchesOf(model));
         this.riskStrip.show(model.risk());
@@ -405,12 +405,7 @@ final class EditPage implements SequencerPage {
         } else {
             this.geneControl.show(model, this.nowSeconds);
         }
-        AnimalPicker.Target target = this.picker.target();
-        if (target != null) {
-            this.picker.show(
-                    AnimalPicker.choices(target, shownCandidate, pool),
-                    this.screen.getFont()::width);
-        }
+        this.picker.follow(shownCandidate, donors, this.screen.getFont());
     }
 
     /** Returns what picks the animals of the picker: the drive in the slot and the gene table. */
@@ -430,12 +425,12 @@ final class EditPage implements SequencerPage {
         return type.builtInRegistryHolder().is(DonorEffects.RANDOM_GENE_DONOR);
     }
 
-    /** Opens the animal picker for a row, with the animals that the target lists. */
+    /** Opens the animal picker for a row, with the animals or the coats that the target lists. */
     private void openPicker(AnimalPicker.Target target) {
-        EditModel model = this.candidate.model();
         this.picker.open(
                 target,
-                AnimalPicker.choices(target, model.candidate(), pool()),
+                this.candidate.model().candidate(),
+                new DonorChoices(pool()),
                 this.nowSeconds,
                 this.screen.getFont());
         this.screen.setFocused(this.picker);
@@ -444,20 +439,19 @@ final class EditPage implements SequencerPage {
     /**
      * Takes the picked animal on the press: the picker closes and the row fills in the same frame,
      * and the picker holds the candidate until the let-go ({@link #letGo}), which sends it
-     * (decision 7). A dinosaur below the clone threshold is only looked at (decision 23): the
-     * picker holds it and it is never sent; the next pick, a control of the page or the page's
-     * hiding drops it. A base that the page sends drops the colour try with the old one (D840).
+     * (decision 7). After a coat the picker stays open for its donor, so the next click swaps the
+     * coat (D904). A dinosaur below the clone threshold is only looked at (decision 23): the picker
+     * holds it and it is never sent; the next pick, a control of the page or the page's hiding
+     * drops it. A base that the page sends drops the colour try with the old one (D840).
      */
     private void pick(AnimalPicker.Choice choice) {
         AnimalPicker.Target target = this.picker.target();
-        this.picker.close();
         if (target == null) {
             return;
         }
         discardLook();
-        DinoData current = this.candidate.model().candidate();
-        DinoData next = AnimalPicker.pick(target, current, choice, gates());
-        if (next.equals(current)) {
+        DinoData next = this.picker.take(choice, this.candidate.model(), this::modelOf);
+        if (next == null) {
             return;
         }
         changeCandidate(this.picker, next);
@@ -470,7 +464,7 @@ final class EditPage implements SequencerPage {
             return;
         }
         this.pickPending = true;
-        this.pendingDonor = target instanceof AnimalPicker.ForBase ? null : choice.name();
+        this.pendingDonor = DonorChoices.addedName(target, choice);
     }
 
     /**
@@ -492,9 +486,13 @@ final class EditPage implements SequencerPage {
         }
     }
 
-    /** Shows why the check refuses a released candidate (F3) or the genome that the page shows. */
+    /** Shows why the check refuses a released candidate (F3). */
     private void showRefusal(EditVerdict verdict) {
         showEvent(ColourRules.refusal(verdict), SequencerSprites.MESSAGE_ACCENT);
+    }
+
+    private static void playClick() {
+        AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
     }
 
     /** Drops a pick whose mouse button is still down, and sends nothing. */
@@ -545,7 +543,10 @@ final class EditPage implements SequencerPage {
             this.picker.close();
             return true;
         }
-        this.pickButton = event.button();
+        if (!this.pickPending) {
+            // The coats stay open while a pick waits: another button must not take the pick over.
+            this.pickButton = event.button();
+        }
         if (this.picker.mouseClicked(event, false)) {
             // As the screen does for the child that takes a click, so a drag of the bar follows.
             this.screen.setFocused(this.picker);
@@ -556,14 +557,14 @@ final class EditPage implements SequencerPage {
 
     /**
      * Takes no key while a pick waits for the mouse to be let go, except Esc, which closes the
-     * screen and drops the pick. Closes the open picker on Esc, so Esc does not close the screen
-     * then, and gives the open picker its keys.
+     * screen and drops the pick when the picker is closed. Closes the open picker on Esc, so Esc
+     * does not close the screen then, and gives the open picker its keys.
      */
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (this.pickPending && !event.isEscape()) {
             // The pick holds the candidate until the mouse is let go: no key may reach a control
-            // that would take it. Esc still closes the screen, which drops the pick.
+            // that would take it. Esc still closes the open picker, else the screen.
             return true;
         }
         if (this.preview.keyPressed(event)) {
@@ -884,7 +885,8 @@ final class EditPage implements SequencerPage {
      */
     void changeColourTry(Map<VariantLayer, LayerColour> colours) {
         if (this.candidate.hasModel()) {
-            this.colourTry.set(colours, this.candidate.model().candidate());
+            this.colourTry.set(
+                    this.candidate.withoutLocked(colours), this.candidate.model().candidate());
         }
     }
 
@@ -977,7 +979,7 @@ final class EditPage implements SequencerPage {
         @Override
         public void release(Object control) {
             EditPage.this.releaseControl(control);
-            AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
+            playClick();
         }
 
         @Override

@@ -176,4 +176,13 @@ public class FabricPlatformHelper implements IPlatformHelper {
     public void registerEntityDataSerializer(Identifier id, EntityDataSerializer<?> serializer) {
         FabricEntityDataRegistry.register(id, serializer);
     }
+
+    /**
+     * Always false: Indigo, Fabric API's renderer, shades a vanilla block model's face by its
+     * nearest direction, as vanilla does.
+     */
+    @Override
+    public boolean blendsSlopedFaceShade() {
+        return false;
+    }
 }

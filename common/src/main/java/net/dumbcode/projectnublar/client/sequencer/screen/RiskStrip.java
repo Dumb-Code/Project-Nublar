@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
@@ -8,6 +9,8 @@ import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
@@ -25,6 +28,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,6 +61,9 @@ final class RiskStrip extends AbstractWidget {
 
     /** The key of the Synthesis tab's line: "Risk 14% · Male". */
     static final String SUMMARY_KEY = key("summary");
+
+    /** The key of the first of the Synthesis tab's two lines for an unsure pick: "Risk 14%". */
+    static final String SUMMARY_RISK_KEY = key("summary_risk");
 
     /** The start of the key of a gender choice's name: "…gender.male" is "Male". */
     static final String GENDER_KEY = "gui." + Constants.MODID + ".sequencer.edit.gender.";
@@ -161,16 +168,25 @@ final class RiskStrip extends AbstractWidget {
     }
 
     /**
-     * Returns the Synthesis tab's line: the hatch risk and the gender choice, "Risk 14% · Male".
+     * Returns the Synthesis tab's lines: the hatch risk and the gender choice, "Risk 14% · Male". A
+     * Male or Female that is not sure says so with the words of the gene control, on a line of its
+     * own: "Risk 14%" and "Male, 30% random" (D906).
      *
      * @param risk the genome's risk
-     * @param gender the genome's gender choice
+     * @param genome the genome that synthesis prints
+     * @param gates the editing values
+     * @return one line or two; immutable
      */
-    static Component summary(Risk risk, GenderChoice gender) {
-        return Component.translatable(
-                SUMMARY_KEY,
-                wholePercent(risk.failureChance()),
-                Component.translatable(GENDER_KEY + gender.name().toLowerCase(Locale.ROOT)));
+    static List<Component> summary(Risk risk, DinoData genome, EditGates gates) {
+        GenderChoice choice = genome.genderChoice();
+        int percent = wholePercent(risk.failureChance());
+        MutableComponent gender = Component.translatable(GENDER_KEY + choice.getSerializedName());
+        if (choice == GenderChoice.RANDOM || genome.genderSure()) {
+            return List.of(Component.translatable(SUMMARY_KEY, percent, gender));
+        }
+        return List.of(
+                Component.translatable(SUMMARY_RISK_KEY, percent),
+                gender.append(", ").append(GeneControl.unsureText(gates)));
     }
 
     /**
@@ -341,10 +357,11 @@ final class RiskStrip extends AbstractWidget {
     }
 
     /**
-     * The one line of the Synthesis tab at its top right: the hatch risk and the gender choice of
-     * the Sequencer's genome, "Risk 14% · Male" (decision 19). It fits between the Begin button and
-     * the page's right edge (D353) and makes the text again only when the server synced a new
-     * genome. F1.6 keeps it when it rebuilds the page. Client thread only.
+     * The line of the Synthesis tab at its top right: the hatch risk and the gender choice of the
+     * Sequencer's genome, "Risk 14% · Male" (decision 19), in two lines while the choice is not
+     * sure ({@link #summary}). It fits between the Begin button and the page's right edge (D353)
+     * and makes the text again only when the server synced a new genome. F1.6 keeps it when it
+     * rebuilds the page. Client thread only.
      */
     static final class SummaryLine {
         /** The right end of the line from the page's left edge: the mock-up's x 343. */
@@ -353,6 +370,12 @@ final class RiskStrip extends AbstractWidget {
         /** The top of the line from the page's top edge: the mock-up's y 22. */
         private static final int TOP = 22;
 
+        /** The top of the first of two lines: they end above the bone matter slot at y 36. */
+        private static final int TWO_LINES_TOP = 20;
+
+        /** The step to the second line: a line of letters and a 1 px gap. */
+        private static final int LINE_STEP = 8;
+
         /**
          * The room of the line: from 4 px right of the Begin button (x 125 to 225 of the page) to
          * its right end.
@@ -360,7 +383,7 @@ final class RiskStrip extends AbstractWidget {
         static final int MAX_WIDTH = RIGHT - 229;
 
         private @Nullable DinoData shownGenome;
-        private FittedText text = FittedText.EMPTY;
+        private final List<FittedText> lines = new ArrayList<>(2);
 
         /**
          * Draws the line of the Sequencer that a menu shows; nothing while its block is gone.
@@ -383,17 +406,24 @@ final class RiskStrip extends AbstractWidget {
             DinoData genome = sequencer.getDinoData();
             if (genome != this.shownGenome) {
                 this.shownGenome = genome;
-                Risk risk = GenomeRisk.evaluate(genome, NublarConfig.editing().risk());
-                this.text =
-                        FittedText.of(summary(risk, genome.genderChoice()), MAX_WIDTH, font, false);
+                EditingConfig editing = NublarConfig.editing();
+                Risk risk = GenomeRisk.evaluate(genome, editing.risk());
+                this.lines.clear();
+                for (Component line : summary(risk, genome, editing.gates())) {
+                    this.lines.add(FittedText.of(line, MAX_WIDTH, font, false));
+                }
             }
-            graphics.text(
-                    font,
-                    this.text.shown(),
-                    left + RIGHT - this.text.width(),
-                    top + TOP,
-                    MotionSettings.contrast().dimText(),
-                    true);
+            int y = top + (this.lines.size() > 1 ? TWO_LINES_TOP : TOP);
+            for (FittedText line : this.lines) {
+                graphics.text(
+                        font,
+                        line.shown(),
+                        left + RIGHT - line.width(),
+                        y,
+                        MotionSettings.contrast().dimText(),
+                        true);
+                y += LINE_STEP;
+            }
         }
     }
 }
