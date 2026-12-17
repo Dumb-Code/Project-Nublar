@@ -707,16 +707,18 @@ Risk curves are config values that playtests tune.
 - **Abnormal behaviour** = 10 % × (donor share ÷ 50 %)² + 1 % per edit.
 - **Trade-off strength** is the share of a stat gain that its paired stat loses. It is 20 % + 60 % × (donor share ÷ 50 %)² + 5 % per edit, at most 100 %.
 - Example: a 40 % bee donor with no edits gives 16 % failure, 6 % abnormal behaviour and 58 % trade-off.
+- **Bird DNA is the safe filler.** Chicken and parrot count at half their share in these three values. 50 % chicken gives about 6 % failure, and any other donor at 50 % gives 25 % (D868).
 
-**Stat trade-offs** come in five pairs. They grow with donor share and edit count.
+**Stat trade-offs** come in six rows. They grow with donor share and edit count.
 
 | Gain | Cost |
 | --- | --- |
-| Speed up | Lower maximum health |
+| Speed up | Lower stamina maximum (D869) |
 | Strength up | Higher hunger |
 | Size up | Lower speed, higher hunger |
 | Defense up | Lower speed |
 | Health up | Lower regeneration |
+| Intelligence up | Fewer eggs, and half as strong, lower stress tolerance (D867) |
 
 **Abnormal behaviour** is a separate list. A risky genome can roll one entry at hatch:
 
@@ -748,7 +750,7 @@ See Art list → Sequencer (Edit tab: base page, donor rows, effect panel, chrom
 - The game does not check edits and does not save layer colours.
 - Only gender and size change the animal.
 
-**Engineering:** backlog F1.5.
+**Engineering:** backlog F1.5. F1.5b holds the changes of D867 to D869 and the lines that F1.5 left open (D877).
 
 **Changed since last review:** Donor pick by row click then animal click. A strong jump edit can clear the low-security fence. Gene slider range and risk curves set. Clone-count edit slots added. Mob variants change colour only. Edit-tab preview fits its box, turns by itself and by drag, and shows a black animal under censor static below 30 % DNA. Steve looks toward the mouse. Triceratops horn set and horn colour are choice lists. Basic and Advanced switch with a sliding trapezoid. Donor rows with a three-colour set per animal, an "+ Add donor" button and a locked row. DNA mix bar. A donor pick fills its row in the same frame. Gene control with "From" chips, edit-slot marks and a centred slider. Locked gene bars take their group colour. The animal picker and the gene control show only on demand, and the preview uses their space. Agility gene. Named variants at 100 % DNA. A colour too close to another layer shifts a little.
 
@@ -1154,6 +1156,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 - **Wobble while incubating.** Each egg rocks gently side to side (about 4°) at a random moment every 30 to 90 s. The egg in the claw does not rock.
 - **Lab egg.** 60 s from placing to hatching. The shake starts at once, with no wait before it.
 - **Natural (nest) egg.** It waits 3 in-game days (72,000 ticks) after laying. Then the 60 s shake starts.
+- **Chirps.** A nest egg chirps for the last 5 minutes before it shakes, and a placed lab egg chirps while it shakes. It is the quiet sound of its hatchling (D862).
 - **Before hatch.** The placed egg shakes, then cracks, in 3 stages of 20 s. Each stage rocks harder.
 
 | Stage | Seconds | Rock interval | Look |
@@ -1602,7 +1605,7 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 | Brachiosaurus | Herbivore, high leaves | Diurnal: 22:00 to 06:00 | 3, herd of 3 to 5 | 10 blocks | Defends: bellow, then tail whip and stomp. Never flees |
 | Gallimimus | Omnivore | Diurnal: 22:00 to 06:00 | 6, herd of 6 to 12 | 5 blocks (startles at 6 by surprise, D704) | Flees. The herd bolts as one |
 
-- A player near an animal's young or eggs provokes it at any distance it can see. Herbivores also guard their herd area.
+- A player near an animal's young or eggs provokes it at any distance it can see. The Brachiosaurus does not guard its eggs, only its young (D864). Herbivores also guard their herd area.
 - A player who breaks a nest block or an egg is attacked by the guarding parents at once. A player who breaks a feeder, a nest block or a tree that an animal eats from, close to that animal, raises its stress (D498).
 - "Stands or retreats": a carnivore adds its group's threat to its own. It retreats from an attacker whose threat is more than 2 × its own. Its Stress Tolerance gene moves this line from 1.5 × to 2.5 × (D722).
 - The personal-space radii are config start values by body size. Playtests tune them.
@@ -1737,7 +1740,7 @@ Rules that cut across the ladder:
 
 - **Journeys.** When the leader's thirst falls below 75 %, the herd's next journey goes to water, and all drink together (F2.5, Herd travel). A herd member leaves the journey line only for an urgent need: hunger or thirst below 25 %. It eats or drinks, then rejoins. Fight chases are the other exception.
 - **Rest on a journey.** A follower rests on a roaming journey only at critical stamina. On an urgent trip it rests whenever tired.
-- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. A threat in reach stops sleep and wakes a sleeper.
+- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. A threat in reach stops sleep and wakes a sleeper. A noise close by wakes it too (F2.6, D857). Groups of 3 or more take turns on watch (F2.4, D858).
 - **Lost target.** A lone predator first checks where its lost target was heading, then searches the last seen spot. A pack and a pair search the last seen spot (D712).
 - **Alarms.** A startled herd member writes a herd alarm, so the herd flees as one. Alarm calls cross species: any herbivore that hears one becomes alert and reacts by its own rule. Groups never mix.
 
@@ -1860,7 +1863,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Active hours | Cathemeral. Naps 02:00 to 05:00 (20,000 to 23,000 ticks) and 12:00 to 14:30 (6,000 to 8,500 ticks). Config default |
 | Daytime | The pack roams behind the leader in a wedge and naps together. Members sniff, look around and keep a few blocks apart |
 | Feeding | The pack shares one feeder or carcass. The leader eats first, then the others by rank and wait time, as many as the source has spots |
-| Night | Pack members lie down near each other and nap together, on the leader's offset. Zzz and bubbles |
+| Night | Pack members lie down near each other and nap together, on the leader's offset. One at the edge keeps watch in turns (D858). Zzz and bubbles |
 | Alone or in its group | Needs 3 or more. A lone raptor calls often, paces and gets stressed. It joins any raptor pack in range |
 | Idle behaviours | Idle 1, idle 2, look left and right, look around, sniff air, sniff ground, shake head, shake body, scratch, speak, sit, sneeze, yawn, startled |
 | Calls | Chatty. A soft contact call between mates about every minute. Screech only as a warning, with its own clip and sounds |
@@ -1877,7 +1880,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Active hours | Cathemeral. Naps 08:00 to 11:00 (2,000 to 5,000 ticks) and 14:00 to 16:00 (8,000 to 10,000 ticks). Config default |
 | Daytime | Naps in a quiet spot. Between the naps it drinks and waits still |
 | Night | Walks its paddock, sniffs, waits still near water or a feeder. Eats at the feeder or a carcass |
-| Ambush | A hungry Dilophosaurus hides in cover by a path and springs out at prey |
+| Ambush | A hungry Dilophosaurus hides in cover by a path and springs out at prey. In a group, one hides and the others drive the prey toward it (D865) |
 | Alone or in its group | Alone is normal. Up to 3 share a paddock and hunt together |
 | Idle behaviours | Idle 1, idle 2, curious, speak, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, call 2, sit, yawn, sneeze |
 | Calls | Hoots and soft calls about every 2 to 3 minutes |
@@ -1893,14 +1896,14 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Daytime | Grazes low plants in its herd area. Holds a spot for 30 to 90 s, then moves a short way. Drinks with the herd on a herd water trip |
 | Feeding | The herd gathers at one plant patch or feeder. Each animal eats its own block or spot |
 | Travel | Travels behind the leader every 2 to 5 minutes |
-| Night | No journeys from sunset. Members spread out, lie down one by one and sleep |
+| Night | No journeys from sunset. Members spread out, lie down one by one and sleep. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 4 or more. Below that it calls, wanders to find a herd and gets stressed |
 | Idle behaviours | Idle 1, idle 2, graze, eat 2, drink 2, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, sit (own clip), snort, yawn, sneeze |
 | Idle grazing | A content Triceratops grazes a low plant or grass block in reach with its graze clip. A little hunger gain, and the block stays |
 | Calls | A call or snort about every 2 to 3 minutes. Calls at a journey start |
 | Pace | Slow, heavy (speed 0.35). Graze walk 0.6, journey 0.8, catch-up 1.2 of base |
 | Player near | Turns its head to a still player within 8 blocks. Personal space 8 blocks |
-| Threat | A player who threatens it, its young or its herd, or comes inside its warning distance (D702), gets a roar, a ram wind-up and a charge |
+| Threat | A player who threatens it, its young or its herd, or comes inside its warning distance (D702), gets a roar, a ram wind-up and a charge. Against a hunter or a real threat the herd closes up around its leader, with the young on the safe side (D859) |
 
 ##### Brachiosaurus (healthy routine)
 
@@ -1908,15 +1911,16 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | --- | --- |
 | Active hours | Diurnal. Sleeps 22:00 to 06:00 |
 | Daytime | Browses high leaves or the tall feeder, and rears on its hind legs to reach. Stays in open ground. Travels slowly with its herd |
-| Feeding | The herd spreads around one tall tree. Each animal takes its own high leaf blocks |
-| Night | Rests in open ground and sleeps |
+| Feeding | The herd spreads around one tall tree. Each animal takes its own high leaf blocks, and eats all it can reach before it walks on (D866) |
+| Night | Rests in open ground and sleeps. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 3 or more. A lone animal broadcasts calls and gets stressed |
 | Idle behaviours | Idle 1, idle 2, look left and right, low look left and right, sniff air, sniff ground, shake head, shake body, scratch, startled, speak, drink 2, sit (own clip), yawn, sneeze |
 | Idle grazing | A content Brachiosaurus browses a high leaf block in reach with its eat clip. A little hunger gain, and the block stays |
 | Calls | Deep broadcast calls about every 2 to 3 minutes, which carry far |
 | Pace | Very slow (speed 0.25). Ripples in water and screen shake nearby |
 | Player near | Mostly ignores players: aggression 1 to 2. Looks at a still player within 8 blocks. Personal space 10 blocks |
-| Threat | A roar warning (its bellow), then a tail whip and a stomp. It does not flee |
+| Threat | The herd closes up around its leader, with the young on the safe side (D859). A roar warning (its bellow), then a tail whip and a stomp. It does not flee |
+| Eggs | Lays its eggs and walks away. The herd protects the hatched young (D864) |
 
 ##### Gallimimus (healthy routine)
 
@@ -1927,7 +1931,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Leader | Moves every 20 to 40 s. Starts a journey every 2 to 5 minutes with a call. Stands sentry while the herd grazes |
 | Feeding | At a feeder or plant patch the herd gathers. Each animal takes a different spot or block |
 | Omnivore | Eats dropped meat and eggs that it finds. Uses both feeder kinds. Gets the blood effects after meat |
-| Night | No journeys from sunset. Members leave their slots, spread out and lie down. They settle one at a time (proposal, lead decides) |
+| Night | No journeys from sunset. Members leave their slots, spread out and lie down. They settle one at a time (proposal, lead decides). One or two at the edge keep watch in turns with the sentry clip (D858) |
 | Alone or in its group | Needs 6 or more. A small herd calls often and is easily startled (proposal, lead decides) |
 | Idle behaviours | Idle 1, idle 2, ground peck, look left and right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, sit, sentry (leader), burp, yawn, sneeze |
 | Idle grazing | A content Gallimimus pecks a grass or plant block in reach with its ground peck clip. A little hunger gain, and the block stays |
@@ -2304,15 +2308,16 @@ Section 11.6: all seven are in Beta.
 | Gene | What it changes in behaviour | Range or limit |
 | --- | --- | --- |
 | Hyper intelligence | Takes items from chests, notices when an electric fence is off. +15 % to intelligence and to food and water detection | Slots: 1 at 50 %, 2 at 75 %, 3 at 100 % DNA. Every Velociraptor carries it from hatch |
-| Camouflage | Players find it hard to see while it stands still. That is its only effect: a camouflaged ambusher waits no longer | T. rex, Velociraptor, Dilophosaurus |
-| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.6 task plan |
+| Camouflage | Players find it hard to see while it stands still. A camouflaged ambusher waits no longer. Hiding costs stamina, and at about half stamina the animal shows itself (D871) | T. rex, Velociraptor, Dilophosaurus |
+| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned. A player close to fire, lava or a lit campfire is hidden from it (D870) | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.6 task plan |
 | Poison | Its bite, and the Dilophosaurus spit, poisons. Its choices do not change | Found in the Dilophosaurus. Every Dilophosaurus carries it from hatch |
 | Gender swapping | Changes gender only in a one-gender group (bullets below). Its skin stays | 10 in-game days |
 | Lysine contingency | It needs lysine from food, or it falls into a coma and dies (bullets below) | Any species |
-| Bioluminescence | None: "Purely Aesthetic with no functional AI changes" | All six species. One glow mask per species, shared by all its skin sets |
+| Bioluminescence | Its own choices do not change. Darkness does not hide it, so prey and hunters see it at night as by day (D871) | All six species. One glow mask per species, shared by all its skin sets |
 
 - **Hyper intelligence.** After it notices an unpowered fence, it walks to the dead section and climbs out. This is an approved exception to fence parity.
 - **Gender swapping.** It starts only when no animal of the other gender is in the group. It commits on day 8 if no animal of the other gender came, and finishes on day 10.
+- **Lone female.** A female with this gene that is completely alone can, very rarely, lay one fertile egg with no male. The young is a weaker copy of its mother (D872).
 - **Lysine contingency.** Lysine comes from lysine-rich plants, chicken or eggs. A carnivore eats lysine plants only when no other lysine is near.
   - A full reserve lasts 3 in-game days. Lysine-rich food (chicken, eggs) tops it up.
   - When the reserve is empty, the animal falls into a coma (sleep) and dies 1 in-game day later (config). Playtests tune it.
@@ -2674,6 +2679,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - **Action sounds, T. rex first.** Breathing and low growls follow what the animal does. A walking T. rex breathes every few strides and growls now and then. A running T. rex breathes hard. A resting T. rex growls low now and then. A feeding T. rex growls over its food. Other species get these rows when their sounds are reviewed (D394).
 - **Every call plays.** Short sounds play from memory, so ten dinosaurs can call at once while music plays, and no call drops (D349).
 - **No two the same.** Every dinosaur sound plays at a slightly random pitch and volume, so two roars in a row differ. A hatchling sounds higher (D351).
+- **Bigger is deeper.** The size of an adult sets its pitch. A big T. rex sounds deeper than a small one, so a player can judge its size by ear (D860).
 - **Clean levels.** Each kind of sound has one loudness, so a roar is always louder than a footstep. No sound crackles. Sounds from an animal fade and pan with distance (D350).
 - **Subtitles.** Roars, calls, threat sounds, hurt and death show a subtitle, for example "Tyrannosaurus roars" (D352).
 - Hatchlings have their own sounds per species. A pitched adult voice does not count.
@@ -2704,7 +2710,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 | Limp | Low-health walk below 30 % health |
 | Death | Death and carcass pose |
 | Nesting | Female builds a nest and lays eggs (T. rex and Velociraptor only) |
-| Startled, sentry | Herd alarm and herd watch |
+| Startled, sentry | Herd alarm, herd watch and the night watch of the Gallimimus |
 | Startled, shake body, scratch, speak | Idle acts on every species (the T. rex card extras) |
 | Yawn, sneeze | The yawn and sneeze effects (the effect needs the motion) |
 
@@ -2717,7 +2723,7 @@ The species sections below list what each species needs. The Art list gives the 
 - **2020 board list:** walk, run, swim, drink, eat 1, eat 2, attack (bite), attack 2, call 1, call 2, rest, sleep, look left and right, roar 1, roar 2, roar 3, injured, sniff air, sniff ground, shake head, limp, death.
 - **Added by a Beta behaviour:** idle, jump/fall, turn left and right, rest idle, get up, sit, stalk, flinch, nesting, yawn, sneeze, startled, shake body, scratch, speak.
   - Limp uses the injured clip until its own limp clip exists.
-- **Blocked or not in Beta:** tranquilised (blocked with guns, D08, see F4.3). Baby model clips.
+- **Blocked or not in Beta:** an own tranquilised clip (D08, see F4.3). A tranquilised animal uses its sleep or rest clip (F4.4). Baby model clips.
 
 **Sounds**
 
@@ -2982,6 +2988,9 @@ Rules that F2.0 holds in full:
 - **Bed.** At rest time an animal checks a few spots it can reach, once, and prefers a covered one: under a roof or a tree crown. It goes back to that bed each night while it can reach it. A young rests beside its companion, and uses its own bed on nights apart. A bed it cannot reach for three nights is forgotten (D738).
 - **Danger places.** An animal does not sleep within 6 blocks of a place it remembers as dangerous. If every spot is that near, it lies down awake, and the night counts as lost sleep (D734).
 - **Drowsy.** An animal that spent much stamina that day falls asleep sooner in its window, up to twice as fast. It never sleeps outside its window (D770).
+- **Turns on watch.** In a group of 3 or more, one adult at the outer edge gets up, looks outward for 30 s and lies down again. After a short gap another takes a turn, often on another side. Bigger herds have 2 or 3 on watch. A player waits for the gap or comes from behind (D858).
+- **Midnight graze.** A Triceratops or Brachiosaurus herd gets up near midnight, grazes close to its beds for a minute or two and sleeps again (D863).
+- Watch and midnight graze do not count as lost sleep.
 - Lost sleep (contentment cap 50, slower stamina regeneration, no stress, D756): see F2.0, When needs fail, Stamina and sleep.
 
 #### When needs fail
@@ -3059,7 +3068,7 @@ Herds travel together, packs hunt together, a leader rules each group, and calm 
 - **Leaders.** A rival challenges the leader with a threat display, and nobody gets hurt.
 - **Packs.** A Velociraptor pack picks one prey, spreads around it and strikes together.
 - **Breeding.** A calm, fed male and female mate. The female builds a nest from the blocks around her and lays a clutch.
-- **Guarding.** Both adults guard the eggs and the young.
+- **Guarding.** Both adults guard the eggs and the young. A Brachiosaurus guards only its young.
 
 #### Not in Beta
 
@@ -3103,9 +3112,17 @@ Rules that F2.0 holds in full:
   - A standing species plays its warning display at a remembered attacker and does not attack (D706).
 - **Play turns.** Young at play take turns: a touch swaps chaser and chased, and the two must part before the next catch counts.
 
+#### Closing up under threat
+
+- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member closes up around its leader. The young go to the safe side. The nearest adults face the threat (D859).
+- Raptors look for young and stray animals, so a closed herd is hard to hunt. The danger is the animal that stands far away.
+- A player starts it only as a real threat: after a hit, at a warning, or when the herd fears that player. A trusted keeper walks through a grazing herd.
+- About 10 s after the last sign of danger the herd spreads out and grazes.
+
 #### Hunting together
 
 - **Who hunts in groups.** Velociraptors hunt in packs. A T. rex hunts alone or as a pair. A Dilophosaurus group hunts together.
+- **Drive and ambush.** One Dilophosaurus hides and stays still. The others drive the prey toward it, and it springs out. Prey that stands its ground gets the normal pack hunt (D865).
 - **Starting a hunt.** The leader starts the hunt when it is hungry. It also starts one when a member is very hungry (below 25 %) or when half the adults want food. A member never starts or leads a hunt (D522).
 - **Seen while stalking.** The stalk ends at once when the prey or an animal of its group notices a hunter. The hunters sprint, and a Velociraptor in range pounces (D521).
 - **T. rex pair.** One chases, and one circles to cut off the prey.
@@ -3142,6 +3159,7 @@ Group feeding, turn order and herd meals: see F2.0, Feeding together. Group mate
 #### Breeding and nests
 
 - **Mating.** A male and a female mate. Breeding gates (calm pair, nest or free laying spot, fertility roll, full health, no own young under half grown within 16 blocks): see F2.0, Social life and breeding.
+- **Walk together.** Before it mates, a pair walks side by side for about a minute and calls to each other. Stress or a hit ends it. It tells the player to leave the pair in peace (D861).
 - **Gestation.** 1 in-game day (24,000 ticks) from mating to laying. Playtests tune it.
 - **Young.** A bred young is male or female at 50/50. Breeding has no cap per area.
 - **Nest.** The female builds a nest from vanilla blocks of her surroundings.
@@ -3150,7 +3168,9 @@ Group feeding, turn order and herd meals: see F2.0, Feeding together. Group mate
   - The nest size follows the egg class.
 - **No nest.** With mobGriefing off, or with no room for a nest, she lays the eggs on the ground.
 - **Reuse.** The nest blocks stay after the hatch, and the pair uses the nest again.
+- **Chirps.** In the last 5 minutes before the shake, the eggs chirp, and the parents come back and stay at the nest (D862).
 - **Guarding.** Eggs count as young. Parents that see a player near their eggs warn and attack. Adults guard nests and young.
+- **Brachiosaurus nests.** A Brachiosaurus leaves its eggs, so its nest is the easiest to take eggs from. The herd protects the hatched young (D864).
 - **Heredity.** Gene mix, egg sample and hatch variation: see F2.0, How genes change behaviour, Heredity of behaviour genes.
 - **Hidden colours.** Each colour layer can carry a hidden second colour. A young takes one colour per layer from each parent: the more common colour shows, and the rarer one hides. So a young can show a colour that neither parent shows. The shown colour blends a little (0 to 25 %) toward the other parent's copy, but the copies the young passes on stay unblended, so colours never drift to one shade. The Sequencer shows the hidden colours (D799).
 
@@ -3256,6 +3276,8 @@ Rules that F2.0 holds in full:
 - The detection range stays apart from the personal space.
 - Animals see players and other animals through electric fence wires, fences, fence gates, iron bars and glass panes. They cannot walk, bite or spit through them. Through such a block an animal watches and may warn, and it starts a hunt only when it has a way round. Fence posts and glass blocks stop sight (D729).
 - Animals hear by sound type. Base ranges: eating 6 blocks, steps and swimming 12, a placed or broken block 18, a voice 20, fighting 24, a roar 64, a long call 128. The species' hearing scales them. A running animal hears less far, down to 40 %; running does not shorten an alarm call. Then eating, steps, swimming, blocks and fighting stop at 16 blocks, and every sound at 128 (D716).
+- **Sleeping animals** hear at about a third of that: a walking player at 4 blocks, a sprinting one at 8, a broken block at 6. A sneaking player makes no sound and can walk right up (D857).
+- A woken animal lifts its head and looks toward the noise. If it notices nothing, it goes back to sleep. Its mates sleep on, unless it calls an alarm.
 - A noise that an awake animal cannot explain makes it glance toward it (D731). After a second noise from the same place, one calm animal of the group walks there, looks around and walks back. It never does this while it flees, fights, hunts or sleeps (D713).
 
 #### Hand-feeding and keepers
@@ -3332,13 +3354,13 @@ All seven special genes are in Beta. Donors that do not exist give their gene by
 
 | Gene | Donors | Effect | Compatible Beta species |
 | --- | --- | --- | --- |
-| Camouflage | Cuttlefish (by command until it exists) | Hard to see while still | T. rex, Velociraptor, Dilophosaurus |
-| Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group | All |
-| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Looks only | All six |
+| Camouflage | Cuttlefish (by command until it exists) | Hard to see while still. Costs stamina | T. rex, Velociraptor, Dilophosaurus |
+| Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group. A female that is completely alone can, very rarely, lay one fertile egg (D872) | All |
+| Bioluminescence | Glow squid | Glow-in-the-dark patterns. Darkness does not hide the animal | All six |
 | Lysine contingency | Chicken. Soy does not exist in Beta | Needs lysine from food, or coma and death | All |
 | Poison | Cave spider, bee | Bite or spit poisons the victim | Dilophosaurus, every one from hatch |
 | Hyper intelligence 1.0 and 2.0 | Camel, parrot, wolf, fox, mule | Raids chests, detects dead fence sections, +15 % intelligence and food and water detection | 1.0: Velociraptor, Dilophosaurus, Gallimimus. 2.0: Velociraptor. Every Velociraptor from hatch |
-| Thermal detection | Tree frog, squid, glow squid, salmon, pit viper | Senses players through walls | T. rex, Velociraptor, Dilophosaurus |
+| Thermal detection | Bat, tree frog, squid, glow squid, salmon, pit viper | Senses players through walls. Fire, lava and campfires hide a player | T. rex, Velociraptor, Dilophosaurus |
 
 Rules that F2.0 holds in full (see F2.0, How genes change behaviour, Special genes):
 
@@ -3398,7 +3420,7 @@ M3 turns a working lab into a working park.
 
 The milestone ends with a playtest of a powered, fed paddock.
 
-The features: F3.1 Fences, F3.2 Power grid, F3.3 Feeders, F3.4 Park recipes.
+The features: F3.1 Fences, F3.2 Power grid, F3.3 Feeders, F3.4 Park recipes, F3.5 Fence gates.
 
 ### F3.1 Fences: 1:1 with the 1.12.2 fence
 
@@ -3413,10 +3435,11 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - **Cut and repair.** A player cuts one wire at a time and repairs it with a spool.
 - **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when an animal tears it.
 - **Voltage sign.** An empty-hand click on a wire hangs a voltage sign, and more clicks change its look. A sneak-click removes it.
+- **Paddock sign.** A flat island sign on a wall, a post or a gate names what lives inside. The player designs it in its own screen.
 
 #### Not in Beta
 
-- Gates and the overhanging fence.
+- The overhanging fence. Gates are F3.5.
 - Decorative fences.
 - The film's four fence kinds.
 
@@ -3456,6 +3479,57 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - Empty-hand clicks on a post still flip the post.
 - No sign item and no recipe.
 
+#### Paddock sign
+
+The mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html`. It shows each view and the motion.
+
+- The sign is a flat cut-out of an island, about one block in size, with a disc and a logo on it. It hangs on a wall, a fence post or a gate, and faces the player who places it.
+- A new sign is a blank, shaded Isla Nublar (1993).
+- An empty-hand click opens the sign screen. Done keeps the design, and Cancel drops the changes.
+- A broken sign drops as an item with its design. Sneak + click on a sign with a blank sign in the hand copies the design to that item.
+- The sign drops when the wall, post or gate behind it goes.
+- Survival recipe (F3.4): any wooden sign and one iron ingot.
+
+##### What the player picks
+
+| Tab | Choices |
+| --- | --- |
+| Logo | Animals, arrows, warnings, park logos, or a blank disc |
+| Shape | Eight islands and an octagon. Flat or shaded look. Name plank on or off |
+| Colour | Disc, outline, island, logo, wood and text, each in any colour |
+
+- **Logo tab.** A scrolling grid with a search box and five groups: All, Animals, Arrows, Warnings, Park. Two short rows on top show the animals within 32 blocks and the last three logos. A search gives a list with names.
+- **Islands.** Isla Nublar (1993), Isla Sorna, Isla Nublar (Jurassic World), Isla Muerta, Isla Tacaño, Isla Pena, Isla Matanceros and Lockwood's Sanctuary. The name shows when the mouse is over the shape.
+- **Names.** Some animals have more than one picture, for example a skull and a claw for the Baryonyx. All of them carry the plain name of the animal, so a search shows them together, and the plank shows only that name. The nearby row shows one picture for each animal.
+- **Usual colours.** A logo brings its own disc and outline colour, for example red for the Tyrannosaurus and green for the Triceratops. After the player picks a colour, a new logo leaves the colours alone. "Reset colours" brings the usual colours back.
+- **Colour tab.** A colour wheel, a brightness bar and eight ready colours. A click on a part of the big sign also picks that part. Warning signs and the Project Nublar logo keep their own colours.
+- **Name plank.** A wooden plank under the sign with the name of the logo. With the plank the sign is about 1.2 blocks wide, and on three islands and the octagon about 1.3 blocks high, so that the plank does not cover the logo.
+- **Lettering.** The outlined Jurassic Park style of the artist's old signs, with a tall first letter. The name fills the plank. It has the colour of the disc until the player changes it.
+
+##### Sign screen
+
+- Two see-through panels over the softly blurred world. The sign is large on the left, and the three tabs are on the right. Menu text keeps the game font.
+- The sign is the brightest thing on the screen. Behind it lies a dark, quiet amber nugget with a faint edge: no glint and no bright core.
+- Material Design 3 parts: search bar, tabs, connected button groups, switch, list, filled and text buttons. This is the one screen with round button ends (D882).
+- Each chosen item has a tick or a frame, not only a colour.
+- It fits the 320 × 240 window: the sign panel gets narrower and the grid shows fewer columns.
+
+##### Sign screen motion
+
+The rules of F1.4 "Screen motion" apply: a click shows its result in the same frame, text never fades, and reduced motion turns all of it off. The springs are the Material 3 Expressive values:
+
+| Spring | Stiffness | Damping | Used for |
+| --- | --- | --- | --- |
+| Fast | 800 | 0.6 | Buttons, logos under the mouse, the small jump of the sign after a change |
+| Default | 380 | 0.8 | The sign that flies between the wall and the screen, page slides, the amber that changes its shape |
+| Slow | 200 | 0.8 | The panels that slide in and out |
+| Effects | 1600 | 1 | Blur and scrolling, which never overshoot |
+
+- **Open and close.** The sign flies from its place on the wall into the screen, and back on Done or Cancel.
+- **A new logo or shape.** The sign jumps a little, and the amber turns into the next nugget.
+- **Button groups.** The pressed and the chosen button grow, and their neighbours give way.
+- **Tab line.** Its front edge leads and its back edge follows.
+
 #### Removal
 
 - Break one end post: its wires hang unpowered.
@@ -3482,6 +3556,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 #### Additions to the original
 
 - A switch or a redstone signal cuts a section. The switch is a lever like the vanilla lever, on a metal post plate.
+- A paddock sign with a logo and a name, which the player designs in its own screen (D879 to D885).
 - Posts, spool and Fence Remover get survival recipes (F3.4).
 - The fence gets five sounds (see Sounds).
 - Vanilla fences and walls hold dinosaurs with normal collision. Dinosaurs cannot break them.
@@ -3523,12 +3598,12 @@ The original fence had only the repair sound. The other sounds are additions.
 
 #### Models and items
 
-- Models: low and high posts with lit and unlit tops, wires, and a voltage sign hanging on a wire. The switch is a small new model: a lever on a metal post plate.
-- Items: low post, high post, Wire Spool, Fence Remover, Creative Fence Remover (creative only), switch.
+- Models: low and high posts with lit and unlit tops, wires, and a voltage sign hanging on a wire. The switch is a small new model: a lever on a metal post plate. The paddock sign is a flat picture in tinted layers and needs no model.
+- Items: low post, high post, Wire Spool, Fence Remover, Creative Fence Remover (creative only), switch, Paddock Sign.
 
 #### Art needed
 
-See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch lever and post plate, sounds, sparks, 10 spool stages, item sprites.
+See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch lever and post plate, paddock sign, sounds, sparks, 10 spool stages, item sprites.
 
 #### Today in the code
 
@@ -3540,7 +3615,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 **Engineering:** backlog F3.1.
 
-**Changed since last review:** More species break an unpowered fence: all but the Gallimimus, and the Velociraptor and the Dilophosaurus only the Low Security fence (D536). Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post.
+**Changed since last review:** More species break an unpowered fence: all but the Gallimimus, and the Velociraptor and the Dilophosaurus only the Low Security fence (D536). Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post. Paddock sign and its screen added (D879 to D885).
 
 ### F3.2 Power grid: Large Generator, pylons, fence power
 
@@ -3883,7 +3958,7 @@ F3.4 lets the player craft every fence, power and feeder block of the park in su
 
 | Group | Items |
 | --- | --- |
-| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch |
+| Fence | Low post, high post, Wire Spool, Fence Remover, fence switch, Paddock Sign, the gates of F3.5 |
 | Power | Large Generator, pylon head |
 | Feeders | The seven feeders of F3.3 |
 | Creative only | Creative Fence Remover |
@@ -3917,17 +3992,62 @@ See Art list → Fences, Power, Feeders (item sprites).
 
 ---
 
+### F3.5 Fence gates: modern, JP basic, airlock
+
+F3.5 is three gates that let the player, animals and vehicles through an electric fence.
+
+#### At a glance
+
+- **JWE modern gate and JP basic gate.** One wide door slides into the panel beside it. Each gate comes in five sizes.
+- **Airlock Gate.** A roofed cage with a door set at each end, long enough for a Ford Explorer.
+- **Build.** The player crafts and fits each gate part by part, like a lab machine. The two sliding gates start from two normal fence posts, which take the look of the gate during assembly. A Wire Spool strings the fence wires to the gate, and the gate's cables line up with them.
+- **Pick a size.** The player picks the size on the panels. Low or High Security posts make the gate low or high.
+- **Dye.** A dye colours the door of the modern gate and of the JP basic gate, and a wet sponge clears it. The Airlock Gate takes no dye.
+- **Open.** An empty-hand click or a redstone signal opens the door. It opens by itself for a driven vehicle.
+- **Power.** The door moves only while its fence has power. Power passes through the gate, and the cables above its panels shock.
+- **Airlock modes.** One door set at a time, the other set shuts itself, or each set on its own. A sneak-click on the bolt housing switches the mode.
+- **Animals.** A powered gate holds every dinosaur. Without power, a Tyrannosaurus, a Triceratops or a Brachiosaurus can break it. No animal opens a gate.
+
+#### Sizes
+
+| Size | For | Height | Opening |
+| --- | --- | --- | --- |
+| A, real size | Both fences | 5.6 blocks | 5 blocks |
+| B low | Low Security fence | 3 blocks | 5 blocks |
+| B high | High Security fence | 8 blocks | 5 blocks |
+| C low | Low Security fence, small | 3 blocks | 2.7 blocks |
+| C high | High Security fence, large | 8 blocks | 7.2 blocks |
+| Airlock Gate | Both fences | 3.4 blocks | 3.6 blocks |
+
+- The Jeep fits through every gate. The Ford Explorer is too wide for C low.
+- Beside a High Security fence, the top 2 wires pass above a size A gate, and the top 5 pass above the Airlock Gate. They stop at the last fence post, or the player strings them over the gate to the next post.
+
+#### Not in Beta
+
+- The other fence and gate designs of the games.
+
+#### Art needed
+
+See Art list → Fences (gate models, gate sounds, gate items).
+
+**Engineering:** backlog F3.5.
+
+**Changed since last review:** New feature.
+
+---
+
 ## M4. World and vehicles
 
 M4 fills the world beyond the park and the roads inside it.
 
 - Digsites, paleontologists and Paleo-Illager camps show the player where to dig and give fossils, maps and trades.
-- A driven Jeep Wrangler and a self-driving Ford Explorer tour carry players through the park.
-- Guns are in Beta, but the lead has not picked the kinds, so that feature is blocked.
+- A driven Jeep Wrangler, an FMTV truck and a self-driving Ford Explorer tour carry players through the park.
+- A dart gun, transport cages and a flatbed behind the Jeep or the FMTV truck move a sleeping dinosaur to another paddock.
+- Other guns are in Beta, but the lead has not picked the kinds, so that feature is blocked.
 
 The milestone ends with a playtest: find a digsite by map, clear an illager site and run a tour loop.
 
-The features: F4.1 Digsites, F4.2 Vehicles, F4.3 Guns.
+The features: F4.1 Digsites, F4.2 Vehicles, F4.3 Guns, F4.4 Dinosaur cages.
 
 ### F4.1 Digsites, paleontologists, Paleo-Illager sites, maps
 
@@ -4045,16 +4165,16 @@ See Art list → Digsites and villagers.
 
 **Engineering:** backlog F4.1.
 
-### F4.2 Vehicles: Jeep Wrangler, Ford Explorer tours
+### F4.2 Vehicles: Jeep Wrangler, FMTV truck, Ford Explorer tours
 
-F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park tours on a track that the player lays.
+F4.2 lets the player drive a Jeep Wrangler and an FMTV truck, and a 1992 Ford Explorer runs park tours on a track that the player lays.
 
 #### At a glance
 
 - **Assembly.** The player builds a vehicle part by part, like a lab machine. Each part shows on the model as it goes on.
-- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer.
-- **Driving.** The player drives the Jeep around the park. A vehicle needs no fuel.
-- **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3 and the Explorer 4.
+- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer. A truck body makes an FMTV truck.
+- **Driving.** The player drives the Jeep or the FMTV truck around the park. A vehicle needs no fuel.
+- **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3, the Explorer 4 and the FMTV truck only 1.
 - **Motion.** The wheels turn with the speed, the front wheels steer, and the doors swing open when a player gets in or out.
 - **Handling.** Arcade handling makes driving fun. The driver can drift for a boost, ride the slipstream of another vehicle, tilt the vehicle in the air and do air tricks. The Jeep has it, and so does the Explorer when the player drives it by hand.
 - **Hits.** At low speed a vehicle pushes mobs and players aside. At high speed it hurts what it hits.
@@ -4063,23 +4183,24 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 #### Not in Beta
 
 - Gyrosphere, monorail, aircraft and boats.
-- The helicopters, the FMTV truck and the truck trailer of the asset repo.
+- The helicopters and the closed truck with trailer of the asset repo.
 - Vehicle damage, wrecks and repair. They come in a later release (D206, Unassigned backlog). The hit rules below stay.
 - A Tour Station. The player starts each tour by hand.
 - Fuel.
 
 #### Assembly
 
-- Two vehicles in Beta: the Jeep Wrangler (driven) and the 1992 Ford Explorer (tour).
-- Order: body, 4 wheels placed one by one, seats. The Explorer adds a Tour Computer last.
-- The Jeep body and the Explorer body set the vehicle. Wheels and seats serve both vehicles. Only the Explorer takes a Tour Computer.
-- The body and each wheel show on the model when placed. The Explorer seats show its cabin. The Jeep seats and the Tour Computer have no model part and show in the tooltip. The finished vehicle becomes the driveable vehicle.
+- Three vehicles in Beta: the Jeep Wrangler and the FMTV truck (driven), and the 1992 Ford Explorer (tour).
+- Order: body, 4 wheels placed one by one, seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer last.
+- The body sets the vehicle: Jeep, Explorer or FMTV truck. Wheels and seats serve all three. Only the Explorer takes a Tour Computer.
+- The body and each wheel show on the model when placed. The Explorer and the FMTV truck seats show the cabin. The Jeep seats and the Tour Computer have no model part and show in the tooltip. The finished vehicle becomes the driveable vehicle.
 
 #### Variations and colour
 
 - Every variation ships. A Wrench used on an assembled vehicle moves it to its next variation.
 - Jeep: 1 roll bar, 2 soft top, 3 open.
 - Explorer: 1v roof rack, 2v, 3v, 4v.
+- FMTV truck: one variation.
 - Dye on a vehicle tints its colours. The vehicle uses up the dye.
 
 #### Collisions
@@ -4091,7 +4212,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 
 #### Handling
 
-The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. On the tour track the Explorer has none.
+The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. The FMTV truck has them too (proposal, lead decides). On the tour track the Explorer has none.
 
 | Move | How the driver does it | What happens |
 | --- | --- | --- |
@@ -4122,6 +4243,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | --- | --- |
 | Explorer seats | 4 |
 | Jeep seats | 2 (proposal, lead decides) |
+| FMTV truck seats | 2 (proposal, lead decides) |
 | Track speed | 0.25 blocks per tick (estimate, proposal, lead decides) |
 | Stop time, top speeds, hit speed threshold | Not set (config) |
 | Drift speed | 60 % of top speed or more (proposal, lead decides) |
@@ -4157,6 +4279,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | --- | --- | --- |
 | Jeep | 3, each with and without wheels | 2.12 × 2.03 × 4.21 |
 | Explorer | 4, with and without wheels, plus `Wheels.bbmodel` | About 3.32 × 2.7 to 3.1 × 6.13 |
+| FMTV truck | 1, with a group for each wheel and each door | 3.99 × 3.81 × 11.67 |
 
 - The "without wheels" models and the wheels are the basis of the assembly stages.
 - The repo models have no chassis, engine or Tour Computer group of their own, so the assembly stages use the body, the wheels and the Explorer cabin only. A developer splits each wheel into a group of its own, with no art change.
@@ -4172,6 +4295,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | Seats | 5 leather |
 | Jeep body | About 10 iron and 1 glass pane |
 | Explorer body | About 20 iron, with a block of iron, and 3 glass panes |
+| FMTV truck body | Not drafted yet |
 | Tour Computer | A comparator, 2 redstone and 1 gold |
 | Tour track | 6 iron, 1 redstone and 2 smooth stone. 16 per craft, like a powered rail |
 | Tour stop marker | A tour track and a redstone lamp |
@@ -4198,6 +4322,7 @@ F4.3 puts some guns in Beta. The lead has not picked the kinds, so this feature 
 
 - **Not decided.** The design doc names three kinds: tranquilizer, stun and capture, and lethal.
 - **Blocked.** Do not start until the lead decides D08.
+- **Not blocked:** the dart gun. It comes with the cages (F4.4).
 
 #### What is known
 
@@ -4205,24 +4330,73 @@ F4.3 puts some guns in Beta. The lead has not picked the kinds, so this feature 
 - Items: the Guns List names 15 finished guns. The lead picks which ship (D08).
 - Models: one model for each gun that ships.
 - Ammo: one ammo for each gun kind that ships, for example a dart, a taser cartridge or a shotgun shell (proposal, lead decides).
-- Animation: a tranquilised clip per species, if tranquilizers ship.
 - Sounds: shot and reload for each gun that ships. Dart and taser hits (proposal, lead decides).
 
 #### Open questions
 
 - D08: which kinds, and which models ship?
-- Tranquilizer: does every species need a tranquilised clip?
-- Capture: what happens to a captured dinosaur?
 
 #### Art needed
 
-See Art list → Guns (blocked, list only), each species (Animations: tranquilised).
+See Art list → Guns (blocked, list only).
 
 #### Today in the code
 
 - Nothing exists.
 
 **Engineering:** backlog F4.3.
+
+---
+
+### F4.4 Dinosaur cages: dart gun, seven cages, flatbeds
+
+F4.4 lets the player put a dinosaur to sleep, load it into a cage and tow it to another paddock.
+
+#### At a glance
+
+- **Dart.** A dart gun puts a dinosaur to sleep. A heavier animal needs more.
+- **Load a dinosaur.** The player clicks a sleeping dinosaur beside an open cage, and it moves inside. An awake dinosaur can also walk in on a lead or after food, and the player darts it through the bars.
+- **Ride.** The dinosaur lies in the cage in its sleep or rest pose. The player sees it through the bars. It stays asleep while the door is shut.
+- **Handle a cage.** An empty-hand click opens and shuts the door. An empty cage can be picked up as an item. A click moves a cage between the ground and the flatbed beside it.
+- **Tow.** The cage rides on a flatbed trailer. The Jeep tows the five smaller cages. The FMTV truck (F4.2) tows the large and the cargo cage.
+- **Towing feel.** A loaded trailer makes drifts and air tricks extremely hard, but not impossible.
+- **Release.** The player opens the door, and the dinosaur wakes and walks out. It is the same animal, with its genes, growth, name and memory of players.
+
+#### Cages
+
+One cage holds one dinosaur. Any dinosaur goes into any cage that it fits, lying down.
+
+| Cage | Outside, W × H × L (blocks) | Made to fit |
+| --- | --- | --- |
+| Baby stego | 2.2 × 2.3 × 4.0 | Hatchlings |
+| Raptor | 3.5 × 3.1 × 5.1 | Velociraptor |
+| Para | 4.4 × 5.2 × 7.0 | Gallimimus, when its lying clip exists |
+| Trike | 4.0 × 4.0 × 9.0 | Triceratops |
+| Stego | 4.6 × 6.0 × 9.0 | Dilophosaurus, when its lying clip exists |
+| Large | 5.1 × 5.1 × 13.1 | Tyrannosaurus |
+| Cargo | 5.0 × 7.6 × 17.3 | Brachiosaurus, when its narrower lying pose exists |
+
+- An adult Brachiosaurus lies 5.8 blocks wide today, which is wider than the cargo cage.
+- The large and the cargo cage are too wide for a gate with a 5-block opening. They pass the C high gate (F3.5).
+
+#### Open questions
+
+- How long does a darted dinosaur sleep in the open?
+- How much slower does a vehicle drive with a loaded cage?
+
+#### Not in Beta
+
+- A cage with a dinosaur inside as an inventory item.
+
+#### Art needed
+
+See Art list → Dinosaur cages, and the lying clips of the Brachiosaurus, the Gallimimus and the Dilophosaurus.
+
+**Engineering:** backlog F4.4.
+
+**Changed since last review:** New feature.
+
+---
 
 ## Release 1
 

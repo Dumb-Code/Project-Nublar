@@ -179,7 +179,7 @@ This section is for a human developer and an AI agent. Follow the steps in seque
 ### 1. Pick work by milestone, then by work package
 
 - Milestones run in this order: M0, M1, M2, M3, M4, Beta hardening, Release 1.
-- Each milestone ends with a playtest gate. The next milestone starts when the lead accepts the gate.
+- Each milestone ends with a playtest gate. The next milestone starts when the lead accepts the gate. One exception: F2.1 starts before the M1 gate (D875).
 - Agents play each gate first. They write a Fabric client GameTest for every gate line that a script can check, run them, judge the screenshots and fix what fails. The tester then plays only what agents cannot judge (motion, sound, feel, the NeoForge client, multiplayer) and what the agents left open. The same applies to each work package's checks in game.
 - Inside a milestone, take work packages. A work package starts when every item in its `Depends on` is merged.
 - Inside a milestone, the work packages finish together: the gate tests them as one.
@@ -264,10 +264,10 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b and F1.4c | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b, F1.4c and F1.5b | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
-| M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
-| M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
+| M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
+| M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.4, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 (cleanup and performance), BH.3 (other-mod compatibility), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
 | Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01, R02, R03, R04 | Each R package passes its acceptance |
 
@@ -726,6 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
+- F1.5b: gene balance after the science review (D867 to D869), and the open lines of F1.5 and F1.4c (D877).
 - F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
 - F1.8: Incubator.
@@ -739,11 +740,13 @@ flowchart LR
   M0 --> F11["F1.1"] --> G1
   G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
   G2 --> F14c
+  G2 --> F15b["F1.5b"]
+  F14c --> F15b
   F111 --> F111b["F1.11b"]
-  G2 --> F111b
+  G3 --> F111b
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.11b (the Large Generator) runs beside F1.6 in lane 2, and F1.9 follows it.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.9 runs beside F1.6 in lane 2, and F1.11b (the Large Generator) follows it there.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -1248,7 +1251,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - **Recipe rows:** Fossil Processor base, body, lid and tanks (assembly part). Iron, gold and diamond filters. Test tube (3 per craft).
   - This package adds the rows from the approved recipe table.
   - Chips and tank upgrades are shared items of F1.10.
-- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon), each species (Species icon (egg and DNA), D471). Not done until those rows are Done (no Placeholder, no To check).
+- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon), each species (DNA species icon (test tube, syringe, egg), D471). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance
 
@@ -1592,7 +1595,7 @@ F1.4c holds the findings of the lead's 0.0.32 playtest of the F1.4b and F1.2 bui
 
 - **Size:** L
 - **Depends on:** F1.2 merged into `m1/fossil-to-egg` (the filled syringe and its texts are F1.2's), F1.4b
-- **Runs beside:** F1.5. No package waits for it. The M1 exit gate does.
+- **Runs beside:** F1.5. F2.1 and the M1 exit gate wait for it (D875).
 - **Lane:** 2 (Astra builds), so it does not share a builder pool with F1.5 (lane 1).
 - **Touches:** the syringe item definition, sprites and language line (`J/item/SyringeItem`, `ModModelProvider`, `ModLangProvider`, `SyringeGameTests`), the fossil and amber placement (`J/worldgen/FossilFeature`, `AirSeek`, `AmberOreFeature`, `fossils.exposed_vein_chance` in `J/config/NublarConfig`), the tooltip sprites under `textures/gui/sprites/tooltip/` and an item-to-family rule. F1.5 also changes the language file: keep these changes small. The second and third batches also touch: the machine blocks' break hook and block models (`J/machine/MachineBlock`, `MachinePartBlock`, `J/block/api/multiblock/MultiEntityBlock`, a new `J/BlockBreakBurst`), the Processor (`J/block/entity/ProcessorMachine`, `ProcessorBlockEntity`, `J/client/processor/`), the status panel (`J/client/machine/StatusDisplay`), `SequencerBlockEntity.findIssues`, `J/block/EggPrinterBlock`, `J/menutypes/IncubatorMenu`, `J/registry/CreativeTabInit`, the conduit and the power network (`J/block/ConduitBlock`, `J/power/PowerNetwork`, `PowerNetworkManager`, `J/power/rule/OverloadRule`, new `J/power/ConduitPaths`, `J/power/rule/ConduitLoss` and `LineLossSplit`), and two hunks that are F1.5's ground: one guard in `SequencerScreen.slotClicked`, and the slot pop-up (`nublar-gui` `SlotPopup`), which is built only after F1.5 is merged.
 
@@ -1699,6 +1702,8 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - **Touches:** `J/api/DinoData`, `J/api/GeneData`, `J/api/Genes`, `J/registry/GeneInit`, `J/network/c2s/UpdateEditInfoPacket`, `J/client/widget/GeneButton`, `J/client/widget/ColorWheelWidget`, `F/datagen/GeneDataProvider` (now `neoforge`), `J/client/screen/SequencerScreen`, `nublar-gui` widgets, `J/menutypes/SequencerMenu`. New: `J/api/gene/GenomeEffects`, `GenomeRisk`, `EditRules`.
 - **Designs:** `BD-<n>` is design n in `reports/Book of Dragons and FAUNA Engine designs.md`.
 
+The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
+
 **In game:** the Edit tab matches the 2022 layout (video 4:50-10:25), with the section 11.6 thresholds and controls. An edit changes the animal in all four gene groups, and the server checks every edit and saves it in the genome.
 
 #### At a glance
@@ -1718,19 +1723,19 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: thresholds and edit rules
 
-- [ ] Thresholds in TOML: clone at 50, edit at 70, gender sure at 80, with a 30 % random result below 80.
+- [x] Thresholds in TOML: clone at 50, edit at 70, gender sure at 80, with a 30 % random result below 80.
   - Donor slots open at 50, 75 and 100, maximum 3. These override the video's 3, 5 and 9 rows.
-- [ ] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
-- [ ] Attack and defense edits need 90 %.
-- [ ] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
+- [x] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
+- [x] Attack and defense edits need 90 %.
+- [x] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
   - Edit slots are used by: each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the horn set; the horn colour; each special gene (as well as its special slot). Random gender and the skin variant use none.
   - The hard drive stores the count, so a shared drive shares its unlocks.
   - A new drive starts with 2 edit slots.
   - The count rises the next time the drive is in a Sequencer.
-- [ ] `DinoData` saves `layerColors`, the base species, the rolled variation (after hatch), the overrides and the named variant (D800).
+- [x] `DinoData` saves `layerColors`, the base species, the rolled variation (after hatch), the overrides and the named variant (D800).
   - Colours save by layer name (`layer_colours`, set layers only). A name that the species data no longer lists is kept and written back, so a data pack that adds, removes or reorders layers changes no colour. A layer with no saved colour is unset. Only the clone roll, a laying or an Apply sets it (BD-35, row G7a).
   - `toNBT`, `fromNBT` and `copy` carry them. The genome sync carries them.
-- [ ] The server checks `UpdateEditInfoPacket`, and rejects and logs a bad packet. The checks:
+- [x] The server checks `UpdateEditInfoPacket`, and rejects and logs a bad packet. The checks:
   - the menu is open
   - the percentages add up to 100
   - the base is at 50 % or more for a clone, 70 % or more for an edit, 90 % or more for an attack or defense edit
@@ -1738,88 +1743,85 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - only an isolated gene takes an override, inside its range
   - a gender choice below 80 % keeps the 30 % random rule
   - a special-gene choice uses one slot at most
+  - The rest is in F1.5b: the server refuses a mix with the base below 50 %.
 
 #### In scope: genes and their effects
 
-- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
-- [ ] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
+- [x] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share), `agility` (D757, basic number gene in core stats, donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %, no D45 trade-off pair; an old genome reads 0; BD-16). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
+- [x] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size, agility (turn rate: the F2.0 effect, read by F2.1 steering, D757)
   - needs: stomach, eat rate, thirst, energy
   - behaviour: aggression, intelligence, herd/pack size, tamability, nocturnal
   - breeding and survival: fertility, clutch, gestation, immunity, underwater, heat, jump
-- [ ] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
+  - The rest is in F1.5b: the health regen gene.
+- [x] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
   - The F2.0 `BehaviourGenes` reader maps each gene to its behaviour parameter (spec F2.0 "How genes change behaviour").
-- [ ] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
+- [x] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
   - The growth factor is the F2.1 curve of that stat, from its hatchling value to 1. Only F2.1 sets the curve.
-- [ ] `GenomeEffects.apply` is the one rebuild function for derived stats.
+- [x] `GenomeEffects.apply` is the one rebuild function for derived stats.
   - It runs at spawn, on a genome change, on a data pack reload and on a growth step.
   - It has a "data not loaded" guard and a version stamp.
   - The growth-step call and the size scaling of the growth end point land with F2.1.
-- [ ] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
+- [x] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
   - The cap stays below the 8-block high-security post.
-- [ ] The `heat_resistance` gene cuts fire and lava damage by its percent.
+- [x] The `heat_resistance` gene cuts fire and lava damage by its percent.
 
 #### In scope: risk and trade-offs
 
-- [ ] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
+- [x] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients. The genes of a named variant do not count as edits (D800).
   - The values: incubation failure chance, a stat trade-off list, an abnormal-behaviour chance.
   - s = donor share ÷ 50 %. The donor share is the total share of all donors. Each donor has at most 50 %. The numbers are config values, tuned in playtest.
+  - F1.5b halves the share of chicken and parrot DNA in s (D868).
   - incubation failure = 25 % × s² + 2 % per edit
   - abnormal behaviour = 10 % × s² + 1 % per edit
   - trade-off strength = min(100 %, 20 % + 60 % × s² + 5 % per edit). It is the share of a stat gain that its paired stat loses.
   - Example: a 40 % bee donor with no edits gives 16 %, 6 % and 58 %.
-- [ ] Stat trade-offs: five pairs in data. The trade-off strength above grows with donor share and edit count.
-  - speed up lowers health
+- [x] Stat trade-offs: five pairs in data. The trade-off strength above grows with donor share and edit count.
+  - speed up lowers health. F1.5b changes the cost to `energy`, the stamina maximum (D869)
   - strength up raises hunger
   - size up lowers speed and raises hunger
   - defense up lowers speed
   - health up lowers regen
-- [ ] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
+  - F1.5b adds a sixth gain: intelligence up lowers egg clutch and stress tolerance (D867)
+- [x] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
   - Every risk behaviour keeps the warning before an attack. The Debug Stick names it.
   - The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %).
 
 #### In scope: per-clone variation and colour rolls
 
-- [ ] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
+- [x] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
   - Stats within ± `editing.variation_percent` (8 %) (D725). The draw is saved and multiplies the effective stats. It never changes a gene value, so the F2.0 gene effects and breeding read the unvaried genes, and two unedited clones get equal gene effects (BD-5).
   - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The hatch saves `SizeRollFactor` (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
   - Layer colours.
   - Albino or melanistic at `editing.morph_chance` (0.05).
-- [ ] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
+  - The rest is in F1.5b: the size roll inside the species' height range.
+- [x] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
   - A palette has hue, saturation and lightness ranges and a weight (default 10).
   - Each species lists about 6 palettes per colour layer, as a species key. An agent drafts them from the skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship.
   - A palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less, or an empty list, fails the species file (D436). Saved colours never change (BD-35, row G2b).
   - A morph replaces the roll.
-- [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
-  - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
-  - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
-  - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).
-- [ ] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
-  - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
-  - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
-  - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
-  - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
-- [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
-- [ ] An outline layer may carry an HSL offset from another layer.
-- [ ] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
+  - The rest is in F1.5b: the checks for a repeated palette and a weight of 0, and the Brachiosaurus palettes.
+- [x] An outline layer may carry an HSL offset from another layer.
+- [x] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
 
 #### In scope: donor gene data
 
-- [ ] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
+- [x] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
   - Unsigned values count as plus.
   - Fix 15 values, add 16 missing effects, fill 4 empty entries. Delete the allay entry.
   - Villager DNA rolls every number gene at hatch: −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random".
   - Add frog, camel, sniffer, armadillo, nautilus and villager.
-- [ ] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
+- [x] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
   - Add the eight wolf variant palettes.
-- [ ] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
+  - The rest is in F1.5b: the Edit tab uses the palette of the variant.
+- [x] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
   - Cosmetic extras stay: a greener skin from turtle DNA (F2.7); rabbit DNA adds 0.05 × min(1, share ÷ 50 %) to the albino chance.
   - Stat numbers come only from the new table.
-- [ ] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
-- [ ] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
+- [x] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
+- [x] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
   - Fix the turtle, rabbit, spider, cat and chicken entries, which store multipliers.
-- [ ] Donor effect = table value × min(1, share ÷ 0.5).
-- [ ] Fix `GeneButton`, which writes 0 into `advancedGenes` on select.
+- [x] Donor effect = table value × min(1, share ÷ 0.5).
+- [x] Fix `GeneButton`, which writes 0 into `advancedGenes` on select.
 
 #### In scope: screen (with parity)
 
@@ -1827,64 +1829,65 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 Matches video 4:50-7:00, with the section 11.6 changes.
 
-- [ ] "Basic" and "Advanced" labels at the top left, with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click.
-- [ ] A base row and donor rows. Each row has the animal's colour swatch, name, percent and a slider with a thin handle.
+- [x] "Basic" and "Advanced" labels at the top left, with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click.
+  - The rest is in F1.5b: the new look of the switch.
+- [x] A base row and donor rows. Each row has the animal's colour swatch, name, percent and a slider with a thin handle.
   - To pick a donor, the player clicks an empty donor row, then clicks an animal in the animal picker on the right.
   - The open donor row is a "+ Add donor" button with a soft amber glow. While the player picks, the picker glows instead.
   - A click on a filled donor row opens the picker to swap that donor.
   - The pick fills the row, the DNA mix, the effects and the risk in the same frame.
   - The next unopened donor row shows "Locked" and the DNA percent that opens it.
   - The player drags the slider of the row to set its share. The total stays 100 %.
-- [ ] A DNA mix bar under the rows, with one part for each animal.
-- [ ] Each animal has a data entry with a set of three colours for its swatch, slider, mix part and effect bars.
+  - The rest is in F1.5b: the floor of the base, removing a donor, and full names.
+- [x] A DNA mix bar under the rows, with one part for each animal.
+- [x] Each animal has a data entry with a set of three colours for its swatch, slider, mix part and effect bars.
   - A donor's set follows its in-game look. The base dinosaur uses the screen's cyan-to-blue set, never its skin colours.
-- [ ] A turning preview of the animal with a player for scale.
+  - The rest is in F1.5b: nine missing colour sets, and gradients.
+- [x] A turning preview of the animal with a player for scale.
   - The client makes the preview with vanilla `EntityType.create`, with no server entity.
   - The whole animal fits inside the preview frame at every size and growth stage. The preview scales the animal to the frame, so nothing is cut off.
   - The preview turns slowly on its own. The player drags it to turn it.
   - Zoom (D811, lead 2026-12-10): the mouse wheel zooms toward the pointer, from 1× to 4×. A drag still turns, and a double-click resets. A small chip shows the zoom ("Zoom 3x"). Each wheel step shows in the same frame.
   - Inspect (D811): a corner button opens the preview over the whole Edit page, with the same controls. "‹ Back" or Esc closes it.
   - The player model beside it looks toward the mouse, like the player model in the vanilla inventory.
-- [ ] Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
-- [ ] An animal picker: a raised list of sequenced animals that scrolls. Animals that are not in the mix are dim (D314).
+  - The rest is in F1.5b: the slower turn with a pause button.
+- [x] Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
+- [x] An animal picker: a raised list of sequenced animals that scrolls. Animals that are not in the mix are dim (D314).
   - It shows only after a click on a donor row. A pick or a click outside closes it at once.
   - While it is open, the preview moves left to stay in view. At other times the preview uses its space.
-- [ ] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
+- [x] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
   - The bar shows each donor's part of the effect, in that donor's colours.
-- [ ] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
+- [x] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
   - By default the first colour is primary and the second secondary. The swatch swap stays.
+  - The rest is in F1.5b: the missing swatches, and donors that change the animal's colours.
 
 ##### Advanced view
 
 Matches video 6:35-10:25, with the section 11.6 changes.
 
-- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
+- [x] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
   - A locked bar is dim, in the colour of its gene group. A colour strip at the left marks each group.
-- [ ] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
-- [ ] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
+- [x] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
+- [x] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
   - Under the name: a chip for each animal that gives the gene.
-- [ ] Number genes: a box with the percent, a "Reset" button and a slider limited to the gene's range ("Immunity +40%").
+- [x] Number genes: a box with the percent, a "Reset" button and a slider limited to the gene's range ("Immunity +40%").
   - The slider is centred on 0 and shows its range at each end. Its handle gets thinner while the player drags it.
   - The range grows with the DNA %: ±10 % of the species base at 70 %, growing in a line to ±30 % at 100 %.
   - Example: ±17 % at 80 %.
-- [ ] Choice genes (gender, special gene, Triceratops horn set, Triceratops horn colour) from a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
+- [x] Choice genes (gender, special gene, Triceratops horn set, Triceratops horn colour) from a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
   - Gender is a button that cycles Male, Female, Random, with a "Reset Gene" button.
-- [ ] Colour: a colour wheel with a brightness strip and a tinted backdrop.
+  - The rest is in F1.5b: the entries of the two horn lists.
+- [x] Colour: a colour wheel with a brightness strip and a tinted backdrop.
   - Per layer: saturation, opacity and tint strength.
   - While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
   - The window holds a large colour wheel (about 82 GUI px) with a brightness strip, a list of every editable colour layer (it scrolls when needed), saturation, opacity and tint strength for the selected layer, the presets with "Save preset", and Natural, Random, Reset and Apply.
   - Fixed layers (claws, teeth, nostrils, eyes, eyelids, mouth) are not listed.
-- [ ] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
-  - Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
-  - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
-- [ ] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
-- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), each −100 to +100. The six species ship none.
-  - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
-  - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
-  - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
-  - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
-  - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
-- [ ] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
+  - The rest is in F1.5b: opacity, tint strength and the missing layers.
+- [x] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
+  - The rest is in F1.5b: the entries of the two lists.
+- [x] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
+  - The rest is in F1.5b: the biome-decided variant below 100 %.
+- [x] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
   - The Phenotype gene is a choice gene in the gene grid. It takes the place of the skin variant list. A click on its bar puts its list in the left column, in place of the grid ("‹" goes back). With the list open, the preview uses the whole right side.
   - Rows, top to bottom: "Variant ‹Nublar›" (the model the animal draws), "Layers", "Detail colour".
   - Layers: Base first, then Belly and every pattern layer of every variant of the animal's sex, in paint order. A lower row draws on top.
@@ -1902,32 +1905,35 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - `DinoData` saves the variant (model), the variant of each body and detail layer, the pattern layers that are on, and the layer order. A pattern layer's colour saves under its variant and layer name, so two layers with the same name keep their own colours.
   - The server checks the picks on Apply: 100 % DNA read on the server, every variant hatched on this drive, every pick a variant and layer of this species and sex, and an order with each layer once, Base first and the detail layers last.
   - Bred young of a mixed-look animal follow F2.2, Mixed looks of two skin sets (D810): the pattern layers that are on, and their order, come whole from one parent.
-- [ ] Colour gene (D811): the Colour gene (isolated with the 15 tropical-fish colours) opens the approved colour window (D583 and D584, register rows on the F1.5 branch until it merges; picture C5 option B, `build/concept/f1.5/c5-b-popout.png`), with these changes:
+  - The rest is in F1.5b: named variants in the Variant row.
+- [x] Colour gene (D811): the Colour gene (isolated with the 15 tropical-fish colours) opens the approved colour window (D583 and D584, register rows on the F1.5 branch until it merges; picture C5 option B, `build/concept/f1.5/c5-b-popout.png`), with these changes:
   - The layer list shows Base, Belly and the pattern layers that are on, in the Phenotype order. Each pattern row shows its variant tag ("Stripes · Sorna"). Two variants' layers with the same name are two rows.
   - Detail layers (eyes, mouth, nostrils, teeth, claws or toes) are not listed. They take the colour of their variant (Phenotype gene).
   - The wheel is the smooth disc. The blip and the brightness marker are the new sprites `sequencer/edit/colour_wheel_blip.png` and `brightness_marker.png`, each with a `_highlighted` file for dragging (D354: the dragged blip adds corner ticks).
   - Under the sliders: "Hidden: none" or the hidden colour (D799).
   - The window keeps C5 B's parts: wheel and brightness strip, saturation, opacity and tint strength, the presets list and "Save preset" (D584), Natural, Random, Reset, the "Unapplied changes" badge and Apply.
   - No natural-colour swatches, no saved-and-new swatch and no hex value.
+  - The rest is in F1.5b: hidden colours, opacity and the missing layers.
 - Mock-up of the Phenotype screens: `docs/mockups/2026-12-10-sequencer-phenotype-colour.png`. Render of stacked patterns: `docs/mockups/2026-12-10-brachiosaurus-stacked-patterns.png`.
 
 ##### Risk panel
 
-- [ ] It shows incubation failure chance, stat trade-offs and abnormal-behaviour chance from `GenomeRisk`.
+- [x] It shows incubation failure chance, stat trade-offs and abnormal-behaviour chance from `GenomeRisk`.
   - It shows the chance only, never the behaviour.
   - Position: a strip under the effect panel in both views, plus a one-line summary on the Synthesis tab.
 
 ##### Apply, copy and widgets
 
-- [ ] The player tries colours on the preview and commits them with Apply. A badge shows "Unapplied changes" until then.
+- [x] The player tries colours on the preview and commits them with Apply. A badge shows "Unapplied changes" until then.
   - Button presses use the vanilla menu button route, checked on the server.
   - Natural and random rolls use the server random. Reset returns the species default.
   - Only Apply changes the genome, through the checked edit packet.
-- [ ] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
+- [x] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
   - No cap: the preset list scrolls. A click loads a preset as a try, and Apply keeps it.
   - Apply never refuses a colour for closeness. A pick closer than the minimum is nudged, and the new view shows the saved colour. Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead. "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
-- [ ] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
-- [ ] Build the colour-wheel texture once and share it.
+  - The rest is in F1.5b: the nudge, "Linked to" and "Too close".
+- [x] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
+- [x] Build the colour-wheel texture once and share it.
 
 #### In scope: power, animation and sounds
 
@@ -1954,11 +1960,6 @@ None. The Edit tab adds no item.
 | `editing.morph_chance` | 0.05 |
 | `editing.rabbit_albino_chance` | 0.05 × min(1, rabbit share ÷ 50 %) added to the albino chance (D579, tuned in playtest) |
 | `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
-| `colors.family_chance` | 0.5 |
-| `colors.family_hue_span` | 30 (degrees each side) |
-| `colors.lightness_step` | 4 (HSL lightness points) |
-| `colors.min_difference` | 3.5 (ΔE00, range 1 to 10) |
-| `colors.max_draws` | 16 |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
 | `editing.risk.failure` | 25 % × s² + 2 % per edit |
 | `editing.risk.abnormal` | 10 % × s² + 1 % per edit |
@@ -1986,11 +1987,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Horse or frog DNA adds no jump to the three large species.
 - 1,000 natural rolls stay inside the palette ranges. A morph replaces the palette result.
 - Two unedited clones of one species have equal gene values. Each rolled stat stays within ± 8 % (D725).
-- Colour rules (BD-31): a pair at ΔE00 3.49 on the drawn tint is nudged to 3.5 or more, a pair at 3.51 is kept bit for bit. An Apply pick within 3.4 of another layer is saved nudged, never refused. A follower edited alone is refused ("Linked to"). A family member 3.9 lightness points from its lead is accepted, 4.1 refused. With family chance 1, every family hue lies within the lead's hue ± 30°. A bred young never runs the family draw.
 - The gene list holds `agility`. Its donors are exactly ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %. No trade-off pair names it. An old genome reads 0 (BD-16).
-- A palette list [a 10, b 5, a 10] loads as [a 10, b 5] with one warning. An empty list or a weight of 0 fails the file (BD-35, row G2b).
-- Colours stay on their named layers when the species data adds, removes or reorders layers. A removed layer's colour comes back when the data brings the layer back (BD-35, row G7a).
-- A named variant with aggression 40 applies 30 at the ± 30 % range and logs one line (BD-35, row G4a).
 
 **Unit test and GameTest**
 
@@ -2000,8 +1997,6 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
   - The screen and the server read the same slot table.
 - It also rejects an attack or defense edit below 90 % and an edit beyond the drive's edit slots.
 - A GameTest per gene group: an edit changes the value that the gene's reader uses (behaviour group lands with F2.4 to F2.6).
-- Named variants (BD-32): a 3-gene variant with its genes isolated applies on a drive with 0 free edit slots. The edit count and the three `GenomeRisk` values are equal before and after. A gene not isolated, a 99 % drive and a stale view are refused, and the genome does not change.
-- `/projectnublar debug preset` changes no `DinoData` and no inventory. A player at level 0 is refused (BD-35, row G83a).
 
 **In game**
 
@@ -2009,7 +2004,6 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - On both loaders: a +30 % speed edit changes the movement speed attribute.
 - A herd size edit changes the group memory, and a fertility edit changes the clutch roll (lands with F2.5).
 - An animal with the maximum jump edit clears the 3-block low-security post and does not clear the 8-block high-security post.
-- The Edit tab matches the video at 4:50-10:25 except the section 11.6 changes and the F1.4 screen style (screenshots in the PR).
 - A donor pick shows the new row, slider, DNA mix, effects and risk in the frame of the click (screen recording in the PR).
 - Every control round-trips to the server and back after the screen opens again.
 - A reviewer edits speed, gender and a layer colour. The hatched animal shows all three (colour lands with F2.2).
@@ -2024,6 +2018,140 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - The preview cuts off large animals and does not turn. The player model beside it looks up in one fixed pose (lead playtest 2026-10-24).
 
 **Changed since last review:** Phenotype gene: at 100 % DNA, once every variant is hatched on the drive, the player mixes variants layer by layer (model, base, belly, detail colours, any number of pattern layers in a drag-and-drop order), with no edit slot and no risk; the Colour gene keeps the C5 B window with variant tags; the preview zooms and has an Inspect view (D811). Gene sliders unlock at 70 %, donor sliders at 50 %. Attack and defense edits need 90 %. Clone count unlocks edit slots. Jump can clear the low post. Risk curve and slider range set. Donor pick by click. Risk panel position set. Preview fits, turns by itself and by drag, and shows black under censor static below 30 % DNA. Player model looks toward the mouse. Triceratops horn set and horn colour lists. Basic and Advanced switch, donor rows with colour sets, "+ Add donor" and locked rows, DNA mix bar, gene control layout (D300 to D303). The animal picker and the gene control show only on demand (D314). Agility gene (D757). Clone variation ± 8 % (D725). Colour families, a lightness step, no two layers in the same shade with a nudge, and linked layers (D718, D796 to D798). Named variants at 100 % DNA (D800). Size roll from the skin set (D795). Colours save by layer name.
+
+### F1.5b: Gene balance and the rest of gene editing
+
+F1.5b finishes the Edit tab: it builds the gene editing lines that F1.5 left open, and changes three balance rules. It also finishes the ore rule of F1.4c.
+
+- **Size:** L
+- **Depends on:** F1.5, F1.4c
+- **Runs beside:** F1.6. Both change `SequencerScreen`: F1.5b only the Edit tab, F1.6 only the Synthesis tab. F2.1 and the M1 exit gate wait for F1.5b (D875).
+- **Touches:**
+  - Balance: `J/api/dinosaur/TradeOffPairs`, `GenomeRisk`, `DinoData.donorSharePercent`, `J/config/RiskCoefficients` and `EditingConfig`, `RiskStrip` and the effect rows of the Edit tab, `docs/config-reference.md`.
+  - Gene editing: `DinoData`, `GenomeEffects`, `EditRules`, the hatch roll, the species files (`look.*`), the donor colour data (`animal_card/*.json`), the Edit tab widgets in `nublar-gui`.
+  - Ores: `AmberOreFeature`, `FossilBase`, `fossils.exposed_vein_chance`.
+
+**In game:** the player always keeps at least half dinosaur DNA, removes a donor with one click, and sees donors change the animal's colours. The Triceratops horns can be picked. Clones get matching colours that never look the same shade twice. A clever dinosaur lays fewer eggs and gets stressed sooner. Chicken and parrot DNA is the safe filler for a first dinosaur. A fast dinosaur tires sooner, and keeps its health.
+
+The balance rows come from the lead's talk on 2026-12-15 about two science documents. The other rows are the open lines of F1.5 and F1.4c from the check against the code of 2026-12-15 (D877). All numbers are start values, tuned in playtest. The lead's other playtest feedback stays in `docs/superpowers/handoffs/2026-12-13-f1.5-lead-feedback-held.md`.
+
+#### Balance rules
+
+- [ ] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
+  - `TradeOff` gets a weight, 1.0 for every other pair. Key: `editing.risk.intelligence_stress_weight` 0.5.
+  - Only a gain from donors or edits costs. The hyper intelligence that every Velociraptor has from hatch costs nothing.
+  - The lead's held feedback of 2026-12-13 merges Fertility and Egg clutch into one gene. After that merge, the cost lowers the merged gene, so a clever animal also breeds less often, not only lays fewer eggs. The package built second makes the change.
+- [ ] Chicken and parrot DNA, every variant, counts at half its share in s of the risk model (D868). This changes D570 for these two donors. All other donors still count in full, together.
+  - s = (share of the other donors + 0.5 × share of chicken and parrot) ÷ 50 %. It enters all three risk values.
+  - The gene effect of a donor still reads its full share.
+  - The donors are data: an entity type tag `projectnublar:low_risk_donors`. Key: `editing.risk.low_risk_share_factor` 0.5.
+  - Example: 50 % chicken with no edits gives 6.25 % failure, 2.5 % abnormal behaviour and 35 % trade-off. Any other donor at 50 % gives 25 %, 10 % and 80 %.
+- [ ] Speed up lowers `energy`, the stamina maximum, and no longer lowers `health` (D869). This changes one of the five D45 pairs. The other four stay.
+- [ ] The risk strip and the effect rows show the new costs in the frame of the change.
+
+#### Colour rules
+
+- [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
+  - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
+  - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
+  - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).
+- [ ] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
+  - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
+  - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
+  - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
+  - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
+- [ ] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.2 bake calls the same function later. F1.5b makes it, because it does not exist yet.
+- [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
+- [ ] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
+  - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
+  - The colour window shows it under the sliders: "Hidden: none" or the hidden colour.
+- [ ] Apply and presets follow the colour rules. Apply never refuses a colour for closeness: it nudges the pick, and the new view shows the saved colour.
+  - Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead.
+  - "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
+- [ ] The species file check holds the palette rules: a palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less fails the file (D436; BD-35, row G2b).
+- [ ] The Brachiosaurus no longer rolls too red. Its palettes stay near its skin colours.
+
+#### Named variants
+
+- [ ] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
+- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), each −100 to +100. The six species ship none.
+  - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
+  - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
+  - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
+  - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
+  - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
+
+#### Genes and the hatch roll
+
+- [ ] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
+- [ ] The health regen gene changes how fast the animal heals. Today it changes nothing in game.
+- [ ] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
+
+#### Basic view
+
+- [ ] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
+- [ ] Each donor row has an × button, shown on hover. One click removes the donor and gives its share back to the base (lead, 2026-12-13).
+- [ ] The species name gets the room in a base or donor row before the "Base" and "Donor" labels, so it is not cut.
+- [ ] The "Basic" and "Advanced" switch gets a new look: today the chosen tab covers the first letter of the other label. Codex draws 2 or 3 mock-ups from the real screen art, and the lead picks before the build.
+- [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
+- [ ] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
+- [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
+- [ ] Every donor has two colour swatches. Today eleven donors have no swatch, and many have one.
+- [ ] A donor tints the animal by itself (D878): its colours shift toward the donor's colours as its share grows. The shift is clear at 50 % and faint at 10 %.
+  - The preview shows it at once, and the hatched animal has it. With several donors, each one shifts by its own share.
+  - A colour that the player sets always wins. The tint goes only on layers with no colour of the player's.
+  - The strength is a config value, tuned in playtest. The colour rules above still hold after the tint.
+- [ ] The preview turns slowly, about one turn in 12 s, with a pause and play button. A drag still turns it by hand (lead, 2026-12-13).
+
+#### Advanced view
+
+- [ ] The Triceratops horn set and horn colour lists hold their entries, so the player can pick them at 75 % Triceratops DNA. Today both lists are empty.
+  - Below that the look is rolled. The roll stays the same for a genome: a scroll through the list never rolls again.
+- [ ] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
+- [ ] The colour window lists every editable colour layer of the species. Check all six species against their layer textures. Today the Brachiosaurus shows only 3.
+- [ ] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
+
+#### Fossil and Amber Ore (from F1.4c)
+
+- [ ] No dinosaur fossil and no Amber Ore generates in a structure. The cave search skips the structure's air, and the ores skip its blocks as host stone, also for a vein that does not move.
+  - Today a desert temple's rooms count as a cave (`AmberOreFeature.LevelGround.isCaveAir`), and its sandstone counts as host (`FossilBase.hostOf`).
+  - Check the vanilla lookup first (`StructureManager.structureHasPieceAt`), with its cost and its safety during world generation.
+- [ ] About 30 of 100 chunks of a default world show a fossil or Amber Ore (lead, 2026-12-15). Today 53 do. This changes D591.
+  - The blocks per chunk stay. First lever: a lower `fossils.exposed_vein_chance`.
+  - Tune it after the structure rule, then count again with `FossilWorldCountClientGameTest`.
+- [ ] Three client tests pass again. They compare with old pictures: `DnaLabelClientGameTest`, `ConduitFarTabClientGameTest` and `ProcessorCreativeClientGameTest`.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `editing.risk.intelligence_stress_weight` | 0.5 |
+| `editing.risk.low_risk_share_factor` | 0.5 |
+| `colors.family_chance` | 0.5 |
+| `colors.family_hue_span` | 30 (degrees each side) |
+| `colors.lightness_step` | 4 (HSL lightness points) |
+| `colors.min_difference` | 3.5 (ΔE00, range 1 to 10) |
+| `colors.max_draws` | 16 |
+
+#### Acceptance
+
+- Unit tests: the two examples above; a mix of 25 % chicken and 25 % wolf gives s = 0.75; a genome with no gain in intelligence or speed keeps its values.
+- A raptor with a speed edit has the health of an unedited one and a lower stamina maximum.
+- An unedited Velociraptor has no egg or stress cost.
+- The Edit tab, the egg and the hatched animal read the same values.
+- Colour rules (BD-31): a pair at ΔE00 3.49 on the drawn tint is nudged to 3.5 or more, a pair at 3.51 is kept bit for bit. An Apply pick within 3.4 of another layer is saved nudged, never refused. A follower edited alone is refused ("Linked to"). A family member 3.9 lightness points from its lead is accepted, 4.1 refused. With family chance 1, every family hue lies within the lead's hue ± 30°. A bred young never runs the family draw.
+- A palette list [a 10, b 5, a 10] loads as [a 10, b 5] with one warning. An empty list or a weight of 0 fails the file (BD-35, row G2b).
+- Colours stay on their named layers when the species data adds, removes or reorders layers. A removed layer's colour comes back when the data brings the layer back (BD-35, row G7a).
+- A named variant with aggression 40 applies 30 at the ± 30 % range and logs one line (BD-35, row G4a).
+- Named variants (BD-32): a 3-gene variant with its genes isolated applies on a drive with 0 free edit slots. The edit count and the three `GenomeRisk` values are equal before and after. A gene not isolated, a 99 % drive and a stale view are refused, and the genome does not change.
+- `/projectnublar debug preset` changes no `DinoData` and no inventory. A player at level 0 is refused (BD-35, row G83a).
+- The Edit tab matches the video at 4:50-10:25 except the section 11.6 changes and the F1.4 screen style (screenshots in the PR).
+- A GameTest with a desert temple: no dinosaur fossil and no Amber Ore in it.
+- A forged edit with the base below 50 % is refused, and a donor slider at its end leaves the base at 50 %.
+- Every donor in the list has a colour set and two swatches. A test fails when one has none.
+- The player picks a Triceratops horn set and a horn colour, and the hatched animal has them.
+- A 50 % donor shifts an unedited animal's colours more than a 10 % donor, and a layer that the player coloured keeps its colour.
+
 
 ### F1.6: Sequencer: synthesis
 
@@ -2662,7 +2790,7 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 F1.9 delivers the egg models and textures for each species, the egg wobble in the Incubator, the egg tooltip, and the placed egg that hatches a baby.
 
 - **Size:** L
-- **Depends on:** F1.6, F1.10. The egg items and models do not need the printer. The wobble lands with F1.8.
+- **Depends on:** F1.5, F1.10. It does not need F1.6, so it runs beside F1.6 in lane 2, after F1.4c (D876). The egg items and models do not need the printer. The wobble lands with F1.8.
 - **Spec sections:** 11.7
 - **Touches:** `J/item/IncubatedEggItem`, `UnincubatedEggItem`, a new placed-egg entity, egg models and textures, sound events, particles.
 - **Designs:** `BD-<n>` is design n in `reports/Book of Dragons and FAUNA Engine designs.md`.
@@ -2737,6 +2865,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
   - On chunk load, an egg hatches at once if its hatch time is in the past.
   - The baby's UUID comes from the egg's UUID. The egg is removed in the same tick, and only after the baby is added. A failed add keeps the egg for the 100-tick retry. So a save holds the egg or the baby, never both and never neither (BD-35, row G154a).
 - [ ] A player who breaks a placed egg gets an egg item with its `DinoData`.
+- [ ] **Chirps (D862).** A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail chirps too.
 - [ ] Space check: before the hatch, test free space for the baby box.
   - If blocked, retry after 100 ticks (5 s).
   - Show an action-bar message to players within 8 blocks.
@@ -3270,7 +3399,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 
 - **Size:** M
 - **Depends on:** F1.10, F1.11 (both done)
-- **Runs beside:** F1.6, in lane 2: it starts when F1.6 starts, after F1.4c, and F1.9 follows it in lane 2 (D830). It needs no lab package, so no package waits for it. The M1 exit gate does.
+- **Lane:** 2, after F1.9 (D876). It needs no lab package, so no package waits for it. The M1 exit gate does.
 - **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
 
 **In game:** a Large Generator burns fuel 2 times longer and gives 4 times the power of a Basic Generator. A pump handle switches it, its rear door shows the stored energy, the output and the fuel, and on overload it runs on its buffer and then trips.
@@ -3903,7 +4032,7 @@ See Art list → each species. Shared with F2.3.
 F2.1 gives each species its own stats, smooth growth, a carcass at death, baby behaviour, and section hitboxes with IK.
 
 - **Size:** XL (part A) + XL (part B) + M to L (part C)
-- **Depends on:** M1. Part B also needs F2.2 and F2.5 part A. Part C needs part B.
+- **Depends on:** F1.5, F1.4c, F1.5b and F1.9. It does not wait for the rest of M1 or the M1 exit gate (D875). Part B also needs F2.2 and F2.5 part A. Part C needs part B.
 - **Specs:** part B follows `docs/dinosaur-hitboxes-and-movement-design.md` ("Hitboxes", "Anti-clipping and IK", "Cross-loader implementation").
 - **Research designs:** a pointer `BD-<n>` names design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from that design.
 - **Touches:** `J/entity/dinosaur/Dinosaur`, `CarnivoreDinosaur`, `HerbivoreDinosaur`, the six species classes, `J/entity/dinosaur/PartEntity`, both `DinosaurPart` classes (removed), `J/registry/EntityInit`, `MemoryModuleTypeInit`, `AttributesInit`, `J/util/DinoNeedsUtils`, `FenceAwareNodeEvaluator`, `J/init/DataSerializerInit`, the species renderers, new `CarcassEntity`, `RemainsItem`, part, pose-state and bake classes, a Gradle bake task, both loader modules.
@@ -4172,6 +4301,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Rewrite the part that writes the bones (D334). GeckoLib 5 bones are read-only, so the CHAOS bone class and its forced world matrices cannot port. The solve adds rotation deltas to the bone snapshots in a bone updater.
   - Leave out the CHAOS tail part and `ServerLimb` (D334). The server bend above covers tails, and nothing reads `ServerLimb`.
   - The foot targets come from the ground sampler. It reads block shapes directly and creates no entity.
+  - The solve changes each foot target from world space to model space through the full body transform: position, lift, yaw, pitch, roll and render scale. Part B builds all of it. Lift, pitch and roll stay 0 until part C gives them.
   - Each joint stops at its bend budget (F2.3). A foot target out of reach moves the target, never stretches the leg.
   - [ ] Soft reach (D426): as the foot target nears the leg's full length, the foot eases toward it and does not clamp, so the knee never snaps straight. One ratio per species and one unit test.
   - The foot target keeps the clip's lift (D403, AzureLib review AZ6). Target height = the sampled ground under the foot + the height at which the clip holds that foot above the model's ground plane. A foot that the clip lifts mid-step stays lifted. The gait weight above still applies.
@@ -4308,6 +4438,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - A T. rex on a slab path keeps both feet on the slabs.
 - A Gallimimus that walks up a slab step lifts each foot over the step as high as its walk clip lifts it on flat ground (a clip in the PR) (D403).
 - Unit test: a leg IK target past full reach, and a leg that is straight at rest, give finite joint angles with the knee on the species' knee side (D403).
+- Unit test: the foot target is a fixed world point inside the soft reach. The body then lifts, yaws, pitches and rolls, each alone and all together, up to the part C caps. The solved foot stays within 0.01 blocks of the point.
 - 20 Gallimimus within 32 blocks, all with full leg IK, keep the F2.3 frame gate: within 10 % of the F2.2 baseline frame time on the reference setup.
 - Parts appear for a `NoAI` animal on the first tick.
 - Melee and arrows on every part resolve on a dedicated server.
@@ -4385,10 +4516,10 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
 - Each entity selects its own layers. Fix `DinosaurRenderer.createLayers`, which builds the layers once from the first entity. Layers read the entity's `DinoData`.
 - Each species draws every layer of its set, the Velociraptor and Triceratops too. Exception: a Triceratops draws one horn set in one horn colour.
 - Layer colours come from `DinoData.layerColors` with saturation, opacity and tint strength. Fixed layers are never tinted.
-  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, then the 255 ÷ 195 lift. The bake and the F1.5 colour checks both call it, so "not the same shade" is measured on what the player sees (D796, BD-31).
+  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, then the 255 ÷ 195 lift. F1.5b makes it for its colour checks. The bake calls it too, so "not the same shade" is measured on what the player sees (D796, BD-31).
   - A layer with no saved colour draws its painted colour, untinted (BD-35, row G7a).
 - Gender textures for all six species.
-- Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). F1.5's edit check (Task 10) then also checks detail-layer names in a Phenotype's fixed layers and allows named variants (D800); until then it refuses named variants and checks colour layers against `look.palettes` only.
+- The server species layer table comes from F1.5b (D877).
 - Skin variants: a data list per species in `SpeciesData.variants` (id, biome group, texture set, optional `overrides`).
   - Overrides (D795) set size and movement only: `base_height_blocks`, `height_range_min`, `height_range_max`, `stats.speed`, the walk, run, walk-to-run switch and turn rate values, and the weight-class values `acceleration_ticks`, `wade_share` and `waterline`. Each is checked with the species key's type and range. A broken override leaves that variant at the species values with one error. The file still loads.
   - The animal's profile is its skin set's. Size, hitbox, hit parts, mass, step height, jump and movement read it. The client gets each variant's height and speeds in the join projection (BD-30).
@@ -4625,6 +4756,7 @@ Research designs cited as BD-<n> are in `reports/Book of Dragons and FAUNA Engin
 - Animation speed that follows body size (D14).
 - The `tranqed` clip (F4.3).
 - The crouch before a pounce (D53). In Beta, raptors leap with the `pounce` clip. The Art list row "Crouch-then-leap" is the only place this waits. No code until that clip exists.
+- The scrape of the ground before mating (D873). The Art list rows "Mating scrape" (Tyrannosaurus, Dilophosaurus) are the only place this waits. No code until a clip exists. In Beta the pair walks together (F2.5, D861).
 - A play clip. Play uses the run clip and the Velociraptor pounce.
 - Turn lean (D337): a damped spring rolls the body by turn rate times speed, before the leg IK. It can come after Beta, once the leg IK works on its own (Unassigned backlog).
 - Moving pupils (D745): they wait for a model with a movable pupil.
@@ -4900,6 +5032,10 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 - [ ] Soft calls: a young animal that invites a mate to play plays its species' contact call sound, at most once per 40 ticks. An animal that sets out to check a noise plays it with the chance `behaviour.investigate_call_chance` (0.5), at most once per 100 ticks. The sound has no clip and no game event, so no animal hears it as a noise. A species stays silent until its contact call sound is Done (BD-36, row B122b).
 - [ ] Every call plays (D349). No dinosaur sound shorter than about 10 s has `"stream": true`. Vanilla 26.2 plays at most 8 streamed sounds at once, music included. Today all 37 T. rex entries stream.
 - [ ] Variation (D351): every dinosaur sound plays through the voice pitch of `Dinosaur.getVoicePitch` (up to ±0.2 at random, 1.5 for a hatchling) and a small random volume. Roars, calls, footsteps and keyframe sounds included. Today the `ThreatDisplay` roar plays at pitch 1. The volume range is a config value, set in playtest.
+- [ ] Size sets the voice pitch (D860). The largest adults of a species sound about 15 % deeper than its middle size, and the smallest about 10 % higher. Between them the pitch follows the size in a line.
+  - The random part of an adult voice falls from ±0.2 to ±0.05, so the size can be heard. Keys: `sounds.size_pitch_low` 0.85, `sounds.size_pitch_high` 1.10, `sounds.voice_pitch_jitter` 0.05.
+  - It compares animals of one species only. The size gene and the size roll both count. A hatchling keeps its own sounds and pitch.
+  - Before the numbers are fixed, the lead hears one roar at several pitches on a local listening page.
 - [ ] Levels (D350): the sound files follow the Global constraints "Sound files" rule: one loudness target per sound class, true peak at or below -1 dBFS, mono.
 - [ ] Hearing range per sound: roars, warnings, calls, alarms, broadcasts, bellows, nest calls and mating calls carry 48 blocks, every other dinosaur sound 20. One code table sets both the server send range and the `attenuation_distance` in `sounds.json`. Every dinosaur sound plays at volume 1 or less, so both edges match. A unit test fails a sound event with no table entry. AI hearing (BD-10) does not read this table (BD-36, row G89b).
 - [ ] Subtitles (D352): roars, calls, threat sounds, hurt and death of every species have a subtitle translation key `subtitles.projectnublar.<event>` with an `en_us.json` line, for example "Tyrannosaurus roars". Footsteps, eating and breathing have none. Today 7 T. rex events carry plain-text subtitles such as "t.rex roar".
@@ -5303,7 +5439,20 @@ Stress start values for playtest (proposal, lead decides):
 - A sleeper does not move, and its need recovers.
 - Damage wakes it and sets `WAKE_LOCK` for 200 ticks and `SLEEP_COOLDOWN` for 6,000 to 8,000 ticks (`sleep.damage_cooldown_ticks`). Only damage sets the cooldown (D272).
 - In REST, each animal makes one drowsy roll per second inside its own rest window, at a base chance of 1/30 that the next bullet modifies, and one rouse roll at 1/240 per second, so a herd settles one at a time. A rouse ends the current sleep with no cooldown, and the animal may lie down again at once.
+  - In a group with 3 or more adults, the watch (D858) replaces the rouse roll.
   - The drowsy chance is 1/30 × the Stress Tolerance factor (D722) × f. f = 1 + the stamina spent in the last 24,000 ticks ÷ 2 full bars, at most 2 (D770). Spends are kept in 24 saved hourly slots. Drowsy rolls run only inside the animal's own window (BD-24 rule 2).
+- [ ] **Watch (D858):** a resting group with 3 or more adults takes turns on watch, in every sleep window of its species.
+  - One adult at the outer edge of the group gets up, faces outward and looks around for 600 ticks (30 s). Then it lies down and sleeps at once, with no drowsy roll.
+  - After a gap of 300 ticks (15 s) with nobody on watch, the next adult starts. It is the adult at the edge that has waited longest, so the side changes.
+  - On watch at one time: 1 of 3 to 6 adults, 2 of 7 to 12, 3 above that. Two on watch stand on different sides.
+  - Clips: the Gallimimus uses its sentry clip. The others stand and use their look clips. No new clip.
+  - Young, hurt and starving animals take no turn. A lone animal and a pair have no watch.
+  - Watch time counts as sleep in the full-sleep test, so no animal loses a night to its turns.
+  - A player can pass behind an animal on watch only when the species has a view cone (F2.6 `view_cone_degrees`).
+- [ ] **Midnight graze (D863):** near tick 18,000 a sleeping Triceratops or Brachiosaurus herd gets up, grazes within 8 blocks of its beds for 1,200 to 2,400 ticks, and lies down again.
+  - It starts on the leader's offset. It starts no journey. With no food in reach, the animals stand and look around, then lie down.
+  - The time counts as sleep in the full-sleep test. The species stay diurnal. A threat in the box or a live danger place stops it.
+  - An animal that the nocturnal gene moved to other sleep windows has none.
 - **Full sleep:** sleep that adds up to `sleep.full_share` (0.6, tuned in playtest) of the animal's own window. A rouse does not reset the count. A window with no full sleep counts as lost sleep.
   - Examples: 4,800 ticks of an 8,000-tick window, 1,200 ticks of a 2,000-tick nap.
   - Test a full window, a window with rouses, and a window cut short by damage, for a long window and a short one.
@@ -5346,6 +5495,7 @@ Stress start values for playtest (proposal, lead decides):
   - The search starts near the group's food position. It skips blocks in the F2.0 `FoodClaims` map and stand points inside a mate's spacing.
   - A found block is claimed with an expiry. No two animals target one block.
   - Brachiosaurus takes the high leaves, smaller animals the low plants. F2.0 owns the claim map and the rule.
+- [ ] **Stand and strip (D866):** a Brachiosaurus eats every leaf block that it can reach from its stand point before it walks to the next one. It claims one block at a time, so mates still find food.
 - **Idle grazing:** a herbivore that is content or idle grazes a grass or plant block in its reach with its eat clip.
   - The F2.0 idle pool starts it. This search finds the block, and F2.0 `FoodClaims` claims it.
   - Each idle graze adds `needs.idle_graze_hunger`: 0.01 of the hunger maximum (proposal, lead decides).
@@ -5525,6 +5675,9 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `needs.exertion.sprint_cost_per_block`, `.strike_cost`, `.spit_cost` | 0.00025, 0.00025, 0.005 of the hunger maximum (D772) |
 | `needs.stamina.regen_pause_ticks` | 40 |
 | `sleep.moved_rouse_share`, `.moved_rouse_min_blocks` | 0.25, 0.25 |
+| `sleep.watch.min_adults`, `.turn_ticks`, `.gap_ticks` (D858) | 3, 600, 300 |
+| `sleep.watch.two_from`, `.three_from` (D858) | 7, 13 |
+| `sleep.midnight_graze.start_tick`, `.min_ticks`, `.max_ticks`, `.radius` (D863) | 18,000, 1,200, 2,400, 8 |
 | `danger.max_places`, `.merge_radius`, `.range`, `.life_ticks`, `.path_cost` | 8, 3, 6, 24,000, 8 (D734) |
 | `danger.own_gap_ticks`, `.witness_gap_ticks` | 20, 100 |
 | `bed.roof_reach`, `.solo_radius`, `.young_radius`, `.max_walk` | 10, 12, 8, 48 (D738) |
@@ -5574,6 +5727,9 @@ GameTests on both loaders.
 - A Brachiosaurus eats leaves at height 8, and a Triceratops does not.
 - An animal eats only from a stand point where its head touches the food, water or feeder.
 - Herd members in REST fall asleep and wake on different ticks.
+- A sleeping herd of 5 Triceratops has at most 1 adult on watch, at the edge and facing outward, and gaps with none. Over one night at least 3 different adults take a turn, and every adult reads a full sleep. A herd of 10 Gallimimus has at most 2. A pair of T. rex has none (D858).
+- A Triceratops herd with grass at its beds gets up once near midnight, eats and sleeps again, and reads a full sleep. A Gallimimus herd does not get up (D863).
+- A Brachiosaurus with 6 leaf blocks in reach of one stand point eats all 6 before it walks (D866).
 - A starving dinosaur does not sleep in its window. A dinosaur with a monster in its box does not sleep.
 - A raptor with dropped meat and a stocked feeder in range eats the meat first.
 - A thirsty Dilophosaurus whose only water is 48 blocks away, at a pond it drank from before, treks there and drinks.
@@ -5650,7 +5806,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - **Leaders.** Each herd and pack has one leader. A rival challenges the leader with a display, and no animal gets hurt.
 - **Calls.** Dinosaurs call to warn, gather and threaten.
 - **Pack hunts.** A Velociraptor pack picks one prey, surrounds it and attacks together.
-- **Nests.** A calm pair builds a nest from local blocks and lays eggs. Adults guard the nest and the young.
+- **Nests.** A calm pair builds a nest from local blocks and lays eggs. Adults guard the nest and the young. A Brachiosaurus leaves its eggs and guards only its young (D864).
 
 - **Today in the code:** a herd's capacity is set when the herd forms. A `/reload` that changes `group_size_max` does not reach existing herds. This package corrects it.
 
@@ -5885,6 +6041,16 @@ Build in this order.
   - A row only widens reactions: the 12-block stalker line below, and the F2.6 flee and display distances. It never makes a prey or attack target and never changes the D438 lists or the prey score.
   - `threat_memory.effect` (0 to 1) scales the effect in playtest (BD-1).
 
+- [ ] **Bunching (D859):** a Triceratops or Brachiosaurus herd closes up when it is in danger.
+  - It starts when a member sees a hunter, when the herd hears a herd alarm, or when a member is hurt.
+  - A player starts it only as a real threat: after a hit on a member, at a warning display toward that player, or when a member that sees the player has a fear of 50 or more. A trusted keeper never starts it.
+  - The members stop grazing and walk in around the place where the leader stands at the start, at the tight slot spacing (personal space + 1). The place stays fixed, so a leader that charges does not pull the herd along. It reuses the close-up on arrival (D478).
+  - The young go to the side away from the threat. The adults nearest the threat face it. The others fill in behind.
+  - The F2.6 warning and attack rules do not change: the nearest adult warns and fights, and the others hold their places.
+  - It ends 200 ticks after the last sign of danger. Then the herd spreads out and grazes.
+  - A member with no free place stops at the nearest one. A bunched member is not a stray for the D520 prey score.
+  - The Gallimimus never bunches: it runs.
+
 ##### Dominance and leaders
 
 - Dominance comes from size, age and the aggression gene. It picks the leader. The leader chooses where the group goes.
@@ -5942,6 +6108,10 @@ Build in this order.
 - **T. rex pair hunt:** one chases, and the second circles to cut off the target from the far side (180°), with no wait.
 - **Dilophosaurus:** a group hunts together, on the pack hunt rules.
   - It may open a hunt with one spit, then bites. A pack member spits only after the attack call, an ambusher only after it leaves the ambush (F2.6, D792).
+- [ ] **Dilophosaurus drive and ambush (D865):** two or more hunters split. One hides at a hidden spot (see "Ambush" below) and stays still. The others come at the prey from the far side and drive it toward the hidden one, which springs out at 6 blocks.
+  - Only for prey that flees: a flee species, a vanilla animal, a player. Against a standing species they use the pack hunt rules.
+  - When the prey breaks off to the side, or after 600 ticks, the hidden hunter joins the chase.
+  - With no hidden spot within 24 blocks of the prey, or with one hunter, the hunt runs as before.
 - **Hunt end:** a member at 0 stamina leaves, takes its cooldown and rests. The pack hunt ends when the leader's chase ends, the target is lost, or under half the starting members still chase.
 - **Target change:** after a herd alarm, the leader may change target once per hunt. The new target is a baby or a member outside its herd area within 8 blocks of the old target.
 - **Lost target (D712, BD-3):** a pack leader never switches prey by score; its one change after a herd alarm stays (row I2). The pack hunt's target is lost (D55) at the first of: the target is dead, removed, unloaded or in another dimension; it enters the failed ring; or the leader's look at the empty last seen spot reaches 40 ticks. Then every member whose target carries this hunt's episode drops it once. A member that left the hunt keeps its own target.
@@ -5988,6 +6158,11 @@ Build in this order.
   - She picks the nearest eligible same-species animal of the other sex within 16 blocks with no target.
   - She tests paths for at most 6 candidates, and approaches for at most 300 ticks.
   - Mating starts when both boxes, inflated by 3 blocks, touch. Use SBL `BreedWithPartner`.
+- [ ] **Walk together (D861):** after the pair meets and before it mates, the two walk side by side for 1,200 ticks (1 minute).
+  - They walk slowly near the place where they met, stop together, look at each other and answer each other's mating calls. Existing clips only.
+  - Stress above the threshold, damage or a threat ends the walk with no mating. The female searches again at her next poll.
+  - In tight ground they walk one behind the other. With no free path they mate at once, so the walk never blocks breeding.
+  - The gates and the fertility roll do not change. The Breeding Wand skips the walk.
 - Fix the `isMate` UUID comparison and the `nextInt(1,2)` clutch. Give each young its own genome copy.
 - **Creative wands:** Breeding Wand and Birthing Wand, creative only, with the creative-only recipe mark.
   - The Breeding Wand pairs two animals of one species and other sexes. It skips age, health and cooldown, never the species test.
@@ -6001,6 +6176,10 @@ Build in this order.
 - The nest size follows the egg class. The nest blocks stay after the hatch, and the pair uses the nest again.
 - With `mobGriefing` off, or with no room, she lays the eggs on the ground, on a floor block from a tag.
 - **Hatch:** a nest egg waits 3 in-game days (72,000 ticks), then shakes 60 s and hatches at `hatch_success`. Lab eggs keep their own rules (F1.9).
+- [ ] **Chirps (D862):** in the last 6,000 ticks (5 minutes) before the shake, the eggs of a nest chirp, and more often as the hatch comes near. At most 2 eggs of a nest chirp at a time.
+  - The sound is the hatchling sound of the species at low volume. No new sound file.
+  - The parents hear it, walk back and stay within 8 blocks of the nest until the hatch. An urgent need still comes first. Brachiosaurus parents do not come (D864).
+  - Eggs that will fail chirp too, so the sound does not tell which eggs hatch.
 - Nest eggs use the natural egg texture (F1.9).
 - A nest egg's young carry no `sourceDrive`: clear it in `DinoData.toBredYoung`, or record no hatch for a bred egg, so that a lab drive's hatch ledger (F1.5) counts only its own clones. Today bred young keep the mother's `sourceDrive`, which is harmless only while no bred egg hatches through `IncubatedEggItem`.
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
@@ -6020,7 +6199,8 @@ Clutch size and nest hatch rate:
 ##### Young and guarding
 
 - Adults guard nests and young.
-- Eggs count as young. Parents that see a player near their eggs warn and attack, as for young.
+- [ ] **Brachiosaurus eggs (D864):** a Brachiosaurus lays its eggs and walks away. It does not guard the nest, and a player near the eggs or a broken egg provokes nothing. The herd guards the hatched young as every species does.
+- Eggs count as young, except Brachiosaurus eggs. Parents that see a player near their eggs warn and attack, as for young.
 - A player who breaks a nest block or an egg becomes the target of the guarding parents at once (D498).
 - A player who breaks a feeder, a nest block or a tree that an animal eats from, inside that animal's personal space, raises its stress (D498). The F2.0 stress rules decide what follows.
 - A bred young is male or female at 50/50.
@@ -6074,6 +6254,11 @@ One pure function with tests.
 | `breeding.gestation_ticks` | 24,000 |
 | `breeding.nest_egg_wait_ticks` | 72,000 |
 | `breeding.nest_needs_mob_griefing` | true, else the eggs lie on the ground |
+| `breeding.walk_ticks` (D861) | 1,200 |
+| `breeding.chirp_ticks`, `.chirp_max_eggs`, `.chirp_parent_radius` (D862) | 6,000, 2, 8 |
+| species `behaviour.guards_eggs` (D864) | true, false for the Brachiosaurus |
+| `herd.bunch.calm_ticks`, `.player_fear` (D859) | 200, 50 |
+| `ai.hunt.drive.max_ticks`, `.spot_radius` (D865) | 600, 24 |
 | `ai.flee.herd_heading` (D710) | true |
 | `ai.flee.heading_spread_deg` (D710) | 30 (0 to 90) |
 | `ai.flee.heading_step_ticks`, `.max_turn_degrees`, `.front_cone_degrees`, `.lookahead_blocks`, `.mover_speed` (D710) | 20, 45, 60, 8, 0.05 |
@@ -6194,12 +6379,17 @@ Both loaders.
 - A hoglin-DNA raptor runs at once at a sheep that faces away 14 blocks off. A wolf-DNA raptor whose sheep faces it passes within 2 blocks of a point behind the sheep, then pounces within 6.5 blocks (D709).
 - A Velociraptor ambush at a trough with a 2-high hedge 6 blocks north: it waits behind the hedge, and the line from the trough's stand point to its eyes hits the hedge. In open ground it takes the cover choice as before (BD-37, row B58b).
 - A T. rex closing on a no-AI Triceratops stops with the two boxes apart and lands its strike (BD-37, row M111a).
+- Three Dilophosaurus hunt a sheep near a pond with a hedge: one waits still behind the hedge, two come from the far side, and the hidden one springs out when the sheep is 6 blocks away. The same three against a Triceratops use the pack places (D865).
+- Five grazing Triceratops, one of them 15 blocks away, see a raptor pack: they close up round the leader's place, a young one stands on the far side, and they graze again 200 ticks after the pack is gone. A keeper with familiarity 60 and fear 0 walks through the herd and no member moves in. After that player hits one, the herd closes up (D859).
 
 **Breeding, nests and young**
 
 - A T. rex pair builds a nest from local blocks. Its eggs follow the clutch and hatch rates over 20 trials (accelerated time). The eggs hatch after 3 in-game days.
 - In a desert the nest is sand. With `mobGriefing` off, the eggs lie on the ground and no block changes.
 - A player near the eggs gets a warning, then an attack from a parent that sees the player.
+- A player who stands at a Brachiosaurus nest and breaks an egg gets no warning and no attack for the egg. A player near a Brachiosaurus hatchling gets the warning (D864).
+- A T. rex pair walks together for 1,200 ticks and then mates. A hit on one ends the walk with no mating. In a pen with no room to walk, the pair still mates (D861).
+- The eggs of a Velociraptor nest chirp in the last 6,000 ticks, never more than 2 at once, and both parents come within 8 blocks (D862).
 - A Velociraptor pack of 3 adults with 2 young counts as 3 for its group size.
 - A stressed pair does not breed. A hurt pair does not breed. A pair with its own young under half grown within 16 blocks does not breed.
 - A laid egg holds the parents' mix: a GameTest reads the genome the egg stores. F2.7 adds the syringe sample of the egg and tests it.
@@ -6265,12 +6455,17 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 - Build each channel from vanilla pieces:
   - **Sight:** a 20-tick sensor over players in follow range. The sensor lists the players inside the largest sight range the animal can have, then tests each one against its own gene-scaled range (D724, BD-5). Each species has a view cone and a cached line of sight.
   - **Sight score (D723):** score = 1 − distance ÷ sight range − angle penalty − up to 0.3 for a small target − 0.35 in water − darkness. Darkness = 0.8 × (1 − light ÷ 15) at the target's position for a diurnal species, 0.4 × (1 − light ÷ 15) for a cathemeral one (the three carnivores). The Nocturnal gene shrinks the darkness term: +50 % halves it, +100 % removes it, a negative value adds nothing. A score of 0 or less is no notice.
+    - A glowing (bioluminescent) target has no darkness term: prey sees a glowing hunter at night as by day, and a hunter sees glowing prey (D871).
     - Notice chance = D162 activity level × score, + the D112 intelligence points, + 15 points for hyper intelligence, held to 0 to 100 %. Intelligence is read once, from the one rating reader.
     - Sneaking keeps the 25 % level and the small-target term. There is no sneak range factor.
     - Animal targets (D723): the score and its chance also decide when an animal first notices another animal: prey a predator, a predator its prey. Once noticed, plain line of sight keeps the target, with no new roll per check, as for players. At most 8 first-notice rolls per animal per scan (`detection.animal_notice_rolls`, 1 to 64, default 8). Its own group, its parents and its young are known and are never rolled. The score runs only over the entities that the sensor already found.
     - The F2.6 task plan sets `view_cone_degrees`, `follow_range` and `hearing` per species. Until then: no angle penalty, sight range = the follow-range attribute, hearing 1.0 (BD-10).
   - **Sound:** a `VibrationSystem` listener with a species event tag, a radius and a 40-tick cooldown.
   - **Hearing range (D716):** by sound type, in blocks: eat 6; step and swim 12; block place and break 18; voice 20; fight 24; roar 64; long call 128. Each range × the species `behaviour.hearing` (0 to 2, default 1.0). A moving listener hears × (1 − 0.6 × min(1, speed ÷ 0.25)), down to 40 % at 0.25 blocks per tick. Alarm calls are never reduced. Vanilla game events stop at 16 blocks after these factors. Nublar's own events register with radius 40 (voice) and 128 (roar, call, alarm call) (BD-10).
+  - **Asleep (D857):** a sleeping animal makes no sight roll. It hears at a third of its ranges: a walking step at 4 blocks, a placed or broken block at 6, a voice at 7, a fight at 8, a roar at 21. A sprinting step reaches 8 blocks. A sneaking player makes no step sound, so a player can sneak right up to it.
+    - A sound in range wakes it as a rouse, with no `WAKE_LOCK` and no `SLEEP_COOLDOWN`. It lifts its head, looks toward the sound for 60 ticks and makes its normal notice rolls. With no notice it goes back to sleep.
+    - One woken animal does not wake the others. A herd alarm wakes the whole group at any distance, and herbivores of another group within 8 blocks.
+    - The F2.4 wake rules stay: damage, a threat in the box, a danger place, a moved sleeper.
   - **Rolls:** one roll per awareness episode, kept in a memory with an expiry. One roll every 200 ticks (10 s) for each player in range, `detection.episode_ticks`. Inside twice the personal space, the roll runs every 20 ticks, so a walking player is noticed before the personal space.
   - **Observation log (BD-6 parts F and G, row I4):** each actual awareness roll writes the player's slot: sight with its reason, base and final chance; sound; thermal. The D1 sight queries write nothing. 8 slots per animal (`debug.observation_slots`); a new player takes the oldest. The F2.1 Debug Stick page reads it.
 - Every "is a player near" radius is 128 blocks or less.
@@ -6289,8 +6484,10 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 
 `DetectionService` builds three F2.7 gene effects:
 
-- **Camouflage:** a still animal is hard to see beyond a range.
+- **Camouflage:** a still animal is hard to see beyond a range. It costs stamina (F2.7, D871).
 - **Thermal detection:** it detects players through walls within a range.
+- [ ] **Hidden by heat (D870):** a player within 3 blocks of fire, soul fire, lava or a lit campfire is not found by heat. Sight and hearing still work. No biome changes it.
+- [ ] **A sleeper's hearing (D857):** the rules are under "Detection", "Asleep".
 - **Hyper intelligence:** +15 points on the notice chance, added once (D723).
 
 #### Threat display
@@ -6330,7 +6527,7 @@ Connect `ThreatDisplay`:
 - A standing animal retreats from an attacker with more than the retreat ratio × its threat. The ratio is gene-scaled: `genes.retreat_threat_ratio` + `genes.stress_tolerance.retreat_ratio_spread` × u, so 1.5 to 2.5 at the start values (F2.0, D722, BD-5). The D523 re-check uses the same ratio. The low-health override and the never-retreat cases stay.
 - **Re-check in a fight (D523):** every 20 ticks of a fight, each fighter runs the stand-or-retreat test again. The threat reads current health, so the ratio moves as the fight goes on.
   - A fighter also retreats when it is below the limp line (30 % health) and its opponent is not.
-  - These never retreat: the Brachiosaurus, a parent that guards young or eggs, and an animal with no flee path.
+  - These never retreat: the Brachiosaurus, a parent that guards young or eggs (a Brachiosaurus guards only its young, D864), and an animal with no flee path.
   - No flee path: 3 failed escape attempts against one opponent inside 200 ticks. An attempt fails with no flee point, no path, a path that gains less than 4 blocks, or a walk that ends stuck; a refused path search neither counts nor resets. The animal then keeps the opponent as its target. Every 60 ticks it tests one flee path; when one opens, it retreats at the next re-check that still calls for a retreat (BD-2, row I1). In a closed pen, attempts count only after the F2.5 far-point walk (D739).
   - A retreat uses the avoid memory of "Lost sight and fleeing". A defender does not follow past its personal space. A hunter follows by the hunt rules.
   - A retreat writes the fight result that F2.5 reads (D524). Start values, a proposal for playtest.
@@ -6384,7 +6581,7 @@ Connect `ThreatDisplay`:
 - **Reaction distance per player (D702):** r = personal space × clamp(1 + 0.5 × fear ÷ 100 − 0.5 × known ÷ 100, 0.5, 1.5); known = familiarity. Warning start, warning cancel, the attack and the flee start read r.
   - No warning: a keeper with known 60 or more, fear below 10 and stress below 20; the D287 sneaking player with its food.
   - The D102 aggressive mood still warns at its notice range. The D492 hungry factor applies after this rule. Example, a Velociraptor: keeper 3 blocks, stranger 6, feared player 9 (BD-1).
-- **Young provoke always:** a player noticed near a baby provokes its parents at any distance they can see. Eggs count as young.
+- **Young provoke always:** a player noticed near a baby provokes its parents at any distance they can see. Eggs count as young, except Brachiosaurus eggs (D864).
 - **Startle by surprise (D704):** when a player crosses 6 blocks: a player the animal sees now never startles it. A player noticed earlier in this awareness episode, now out of sight, startles it if familiarity is 40 or less. An unnoticed player startles it if familiarity is 70 or less. A startle adds fear 10 × (1 − knew) × (1 − familiarity ÷ 100); knew = 0.5 for a player noticed earlier, else 0. The `startled` clip plays only where the Art list marks it Done; else the flee or the warning starts at once (BD-1).
 - Toward an animal of another herd or species, personal space works by the F2.5 rule "Crowding" (D766). Toward players it stays as above.
 
@@ -6486,6 +6683,8 @@ Connect `ThreatDisplay`:
 | `detection.hearing_range.eat`, `.step`, `.block`, `.voice`, `.fight`, `.roar`, `.long_call` (D716) | 6, 12, 18, 20, 24, 64, 128 |
 | `detection.vanilla_event_max_blocks`, `.hearing_move_floor`, `.hearing_move_speed` (D716) | 16, 0.4, 0.25 |
 | `behaviour.hearing` (species data, D716) | 1.0 |
+| `detection.asleep_hearing_factor`, `.asleep_sprint_blocks`, `.asleep_look_ticks` (D857) | 0.33, 8, 60 |
+| `detection.heat_cover_blocks` (D870) | 3 |
 | `behaviour.blind_spot_degrees` (species data, D717) | 0 for all six |
 | `detection.glance_max_ticks`, `.glance_min_ticks` (D731) | 40, 6 |
 | `detection.noise_place_radius`, `.noise_forget_ticks`, `.noise_count_cap` (D713) | 4, 200, 20 |
@@ -6520,6 +6719,9 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A sneaking player at 30 blocks is detected less often than a sprinting player at 10 blocks (100 samples).
 - Unit test: one roll per player per episode.
 - A still animal with camouflage is detected less often. An animal with thermal detection finds a player behind a wall within range.
+- A player sneaks to 1 block from a sleeping Triceratops and it sleeps on. A walking player wakes it at 4 blocks and not at 5, a sprinting one at 8 and not at 9. It looks around, and its mates sleep on. A herd alarm wakes them all (D857).
+- An animal with thermal detection finds a player behind a wall, and does not find the same player beside a lit campfire (D870).
+- At night with no light, a Gallimimus notices a glowing T. rex as often as by day (D871).
 - A dinosaur plays its threat display before the first hit. A player who leaves its reaction distance (D702) during it takes no hit.
 - Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
@@ -6601,17 +6803,24 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 
 - **Poison:** a bite applies Poison. The F2.6 spit reads it.
 - **Gender swapping:** only in a one-gender group, with no animal of the other gender. One animal changes gender over `editing.gender_swap_days` (default 10). The skin stays.
+- [ ] **Lone female (D872):** a female with the gender-swapping gene that is completely alone can lay one fertile egg with no male.
+  - Alone: an adult with no group and no animal of her species within 64 blocks for 3 in-game days. A lone animal does not change gender, because it has no group.
+  - One roll per in-game day at 1 %, at full health. One egg, and no second egg in her life.
+  - The egg hatches as a nest egg does, and it never fails. The young is a female with her mother's genes and 25 % less health.
 - **Lysine contingency:**
   - A full lysine reserve lasts 3 in-game days.
   - When it is empty, the animal falls into a coma and dies 1 in-game day later (config).
   - Lysine-rich food (chicken, eggs) tops up the reserve.
 - **Camouflage:** players cannot easily see the animal beyond a range while it stands still. A data list names compatible species. An ambusher with camouflage waits as long as one without it.
+- [ ] **Camouflage cost (D871):** hiding costs stamina while the animal is awake, from full to half in 1,200 ticks. At half stamina the animal shows itself, and it hides again from 75 %. So it always has stamina for a strike.
 - **Bioluminescence:** an emissive layer only, never a moving light source. Dynamic-light mods rebuild up to 8 sections per 0.1-block move.
+  - Darkness does not hide a glowing animal from other animals (F2.6, D871).
 - **Hyper intelligence:**
   - It takes items from chests and detects unpowered fences (the `FENCE_IS_LIVE` memory of F3.1). Whether it opens doors is decided with the fences (F3.1, D759). It adds 15 points to the notice chance after the activity and sight terms, once, beside the D112 intelligence points (F2.6, D723).
   - F2.7 gives the gene and the reader of the `FENCE_IS_LIVE` memory. The climb-out itself (walk to the dead section, climb over the wire, F26) lands with F3.1, which depends on M2. It is an approved exception to fence parity.
   - Every Velociraptor carries it from hatch.
 - **Thermal detection:** it detects players through walls within a range. A data list names compatible species.
+  - Fire, lava and lit campfires hide a player from it (F2.6, D870).
 
 This package registers camouflage, thermal detection and hyper intelligence. F2.6 builds their detection effects.
 
@@ -6620,11 +6829,11 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Gene | Compatible species | Donors |
 | --- | --- | --- |
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
-| Gender swapping | n/a | Vanilla frog |
+| Gender swapping (and the lone female, D872) | n/a | Vanilla frog |
 | Bioluminescence | All six | Glow squid |
 | Lysine contingency | All six | Chicken. Soy does not exist in Beta |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
-| Thermal detection | T. rex, Velociraptor, Dilophosaurus | Salmon, squid, glow squid, frog |
+| Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
 
 - One glow mask per species serves all its skin sets.
@@ -6660,6 +6869,8 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Key | Default |
 | --- | --- |
 | `editing.gender_swap_days` | 10 |
+| `special.lone_female.alone_days`, `.daily_chance`, `.radius`, `.health_factor` (D872) | 3, 0.01, 64, 0.75 |
+| `special.camouflage.drain_ticks`, `.stop_share`, `.resume_share` (D871) | 1,200, 0.5, 0.75 |
 | `sequencer.dino_syringe_min/max` | 25, 50 % |
 | `processor.remains_yield` | 50 % |
 | `lysine.reserve_days`, `lysine.coma_days` | 3, 1 |
@@ -6681,6 +6892,9 @@ See Art list → each species (bioluminescence glow masks, quirk sounds where th
 
 - Each special gene has a GameTest or a scripted manual check in the PR. F2.6 tests the detection effects.
 - The command grants a gene that a survival player cannot otherwise get.
+- A hidden T. rex at full stamina shows itself at half stamina after 1,200 ticks (D871).
+- With the daily chance set to 1, a female with frog DNA that is alone for 3 in-game days lays exactly one egg, and it hatches a weaker female. A female without the gene, and one with a mate 60 blocks away, lay none (D872).
+- Bat DNA gives thermal detection to a T. rex (D870).
 - A bioluminescent animal that walks in view causes no chunk-section rebuilds.
 - Each living source makes DNA that the Sequencer accepts.
 - A syringe sample of a laid nest egg reads the parents' mix before the hatch, and the egg still hatches (D03, D71).
@@ -6697,7 +6911,7 @@ See Art list → each species (bioluminescence glow masks, quirk sounds where th
 
 M3 lets the player keep animals behind powered fences that play like the original 1.12.2 fence, run a power grid with pylons, and feed animals from outside the paddock.
 
-- **Order inside M3:** F3.2, F3.1, F3.3, F3.4.
+- **Order inside M3:** F3.2, F3.1, F3.5, F3.3, F3.4.
 
 **Exit gate (playtest), on each loader:**
 
@@ -6722,7 +6936,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
   - `J/block/api/BlockConnectableBase`, `J/block/api/Connection`, `J/block/api/MathUtils`
   - `client/renderer/ElectricWireRenderer`, `ElectricFenceRenderer`
   - the wire spool (becomes a block item), new Fence Remover and Creative Fence Remover, a `regenfence` subcommand
-  - damage type `projectnublar:electric_fence`, a new switch block, fence sound events
+  - damage type `projectnublar:electric_fence`, a new switch block, a new paddock sign block, fence sound events
   - `J/entity/dinosaur/ai/behavior/BreakFenceBehaviour`
 
 **In game:** strings of 6 or 8 wires follow any slope between posts, and a live wire shocks players and animals through armor for ½ ♥ (1 HP). A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence, a Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence, and any mob can climb an unpowered wire.
@@ -6735,11 +6949,12 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - **Power.** Lamps light post by post as power spreads. A switch or a redstone signal cuts a section.
 - **Escapes.** A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence. A Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence only. A Gallimimus breaks no fence (D536). Any mob can climb an unpowered wire.
 - **Sounds.** A live fence hums, a shock zaps, and a wire snaps when an animal breaks it.
+- **Paddock sign.** A flat island sign hangs on a wall, a fence post or a gate. The player picks its logo, its shape and the colour of each part in a screen.
 - **Performance.** A paddock of hundreds of posts draws like ordinary blocks.
 
 #### Not in Beta
 
-- Gates and the overhanging fence.
+- The overhanging fence. Gates are F3.5.
 - Decorative fences.
 - The film's four fence kinds and wire spacings. Parity picks two heights.
 - Shock that follows the grid (T3).
@@ -6867,6 +7082,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - **Fence sounds:** a hum loop, a shock zap, a wire snap, a power-up hum and a power-down click.
 - **The hyper-intelligent climb-out** at a dead section, an exception to F27.
 - **More fence breakers (D536).** The original let only the Tyrannosaurus break a fence. The Triceratops and the Brachiosaurus break both fences, the Velociraptor and the Dilophosaurus break the Low Security fence, and the Gallimimus breaks none. The lead approved it. Only unpowered wires break, as before.
+- **The paddock sign and its screen** (D879 to D885). The original had none.
 - **10 spool stages, not 12,** a deviation from F22 for art reasons.
 - **Sneak-click removes a voltage sign.** The original removed it with a second click.
 
@@ -6907,6 +7123,78 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 
 - Three voltage-sign looks from the asset art hang on wires.
 - Empty-hand clicks on the wire cycle them 1, 2, 3, 1. Sneak + click removes the sign (F18).
+
+##### Paddock sign
+
+The approved mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html` (D879 to D885). The spec part is F3.1 "Paddock sign".
+
+- **Block.** One block item, the Paddock Sign, with a block entity. It has four directions and a thin outline like a vanilla wall sign. Entities walk through it. It takes no power and joins no wire.
+- **Support.** A solid block face, a fence post of this package, or a gate part of F3.5. Vanilla `WallSignBlock.canSurvive` takes only a solid block, so the sign widens that rule. It drops when its support goes (D885).
+- **What it stores.** Shape, style (flat or shaded), plank on or off, logo id, and one colour for each of the six parts. A part that the player never changed stores no colour, so it follows the logo's usual colour. The same data sits on the item as a data component, as a vanilla banner keeps its patterns.
+- **Logos and shapes are data.** Each logo is one picture and one small file: name, group, usual colour, and whether it takes a colour. Each shape is one layer picture and one small file: the place of the disc and of the plank. A reload listener reads them, as `SpeciesReloadListener` reads the species files. A new species or a data pack adds a logo with no code change. A logo id that is no longer there draws the blank disc and keeps its id.
+- **Drawing.** Grey layer pictures (disc, outline, island, logo, plank) with a tint for each, the way the vanilla `BannerRenderer` draws its patterns. No texture is made at run time. The layers go into the chunk mesh through the `FenceVisual` path, so a still sign costs nothing per frame. The name is text and draws only as near as vanilla sign text does.
+- **Lettering.** A bitmap font of the mod (`projectnublar:park_sign`, vanilla font provider `bitmap`). Letters that the font does not have fall back to the game font.
+- **Screen.** A client screen in `nublar-gui` widgets, as vanilla `AbstractSignEditScreen`: it opens on an empty-hand click, closes when the sign is gone or the player walks away, and sends one packet on Done. Cancel sends nothing.
+- **Server check.** The server takes the packet only from a player in reach who may build there, and only for a known shape. One player edits a sign at a time. All three are the vanilla sign rules.
+- **Reuse.** `ColourWheel`, `BrightnessStrip` and `EditBox` of `nublar-gui`, and the spring of the machine screens. New shared widgets: a connected button group and a switch.
+- **Nearby.** The screen lists the species of the animals within 32 blocks of the sign (D885), read on the client. Recent lists the last three logos of this player and stays on the client.
+- The species of Release 1 and later ship their logo with their species files.
+- **Names** (D886). The approved names of the 54 pictures in `_common/pdn_split/silhouettes` and of the islands are in the two tables below and in `docs/mockups/2026-12-16-paddock-sign-names.png`. The name goes into the file of each logo and shape. Pictures of one animal share its name. The nearby row takes the animal's own `<species>_icon.png`, or else its first picture in the table.
+- **Files to leave out.** `r04c05` and `r04c07` repeat the Compsognathus and Triceratops icons, and `r01c20` repeats `r05c04`.
+
+| Island file | Name |
+| --- | --- |
+| `red_paddock_sign_64x.png` | Isla Nublar (1993) |
+| `red_paddock_sign_variant1_64x.png` | Isla Sorna |
+| `red_paddock_sign_variant2_64x.png` | Isla Nublar (Jurassic World) |
+| `red_paddock_sign_variant3_64x.png` | Isla Muerta |
+| `red_paddock_sign_variant4_64x.png` | Isla Tacaño |
+| `red_paddock_sign_variant5_64x.png` | Isla Pena |
+| `red_paddock_sign_variant6_64x.png` | Isla Matanceros |
+| `red_paddock_sign_variant7_64x.png` | Lockwood's Sanctuary |
+
+| Animal | Pictures |
+| --- | --- |
+| Allosaurus | `r06c01` skull |
+| Ammonite | `r03c12` shell |
+| Ankylosaurus | `r01c09` skull, `r01c10` body |
+| Apatosaurus | `r09c07` two skulls |
+| Baryonyx | `r05c04` claw, `r05c05` skull |
+| Brachiosaurus | `r01c08` head |
+| Carnotaurus | `r05c01` skull |
+| Ceratosaurus | `r02c01` skull |
+| Compsognathus | `r04c04` skull |
+| Corythosaurus | `r08c07` skull, `r08c08` body |
+| Deinosuchus | `r08c01` jaws |
+| Dilophosaurus | `r01c05` frill |
+| Dimorphodon | `r03c04` skull |
+| Edmontosaurus | `r10c07` skull, `r10c08` body |
+| Gallimimus | `r05c07` skull |
+| Geosternbergia | `r09c04` skull |
+| Hadrosaurus | `r15c07` skull |
+| Herrerasaurus | `r06c04` skull |
+| Indominus rex | `r01c15` skull |
+| Lystrosaurus | `r07c09` skull |
+| Mamenchisaurus | `r07c07` skeleton, `r07c08` head |
+| Meganeura | `r08c09` body |
+| Metriacanthosaurus | `r07c04` skull |
+| Microceratus | `r03c08` head |
+| Monolophosaurus | `r11c04` skull |
+| Mosasaurus | `r01c12` skull, `r01c13` body |
+| Nasutoceratops | `r14c07` skull |
+| Ouranosaurus | `r02c09` skull |
+| Pachycephalosaurus | `r11c07` skull, `r11c08` body |
+| Parasaurolophus | `r02c08` body |
+| Pteranodon | `r08c04` skull, `r09c05` body, `r10c04` open beak, `r10c05` flying |
+| Sinoceratops | `r12c07` skull |
+| Smilodon | `r02c04` skull |
+| Spinosaurus | `r03c01` skeleton, `r03c02` body |
+| Stegosaurus | `r06c07` skeleton, `r06c08` body |
+| Stygimoloch | `r13c07` skull |
+| Therizinosaurus | `r12c04` claws, `r12c05` hand, `r13c05` hand 2 |
+| Triceratops | `r04c08` head |
+| Tylosaurus | `r02c12` skull |
+| Velociraptor | `r07c01` two skulls |
 
 ##### Power and light
 
@@ -6979,14 +7267,14 @@ The `FenceVisual` record, the `FENCE_IS_LIVE` memory for F2.7.
 
 #### Recipe rows
 
-- Low-security post, high-security post, Wire Spool (iron and copper, 4 per craft), Fence Remover, fence switch.
+- Low-security post, high-security post, Wire Spool (iron and copper, 4 per craft), Fence Remover, fence switch, Paddock Sign.
 - The voltage sign has no item.
 - F3.4 adds the rows from the approved recipe table.
 - The Creative Fence Remover stays creative only.
 
 #### Art
 
-See Art list → Fences (posts, lamp states, spool stages, removers, voltage signs, switch, sparks, sounds). Not done until those rows are Done (no Placeholder, no To check).
+See Art list → Fences (posts, lamp states, spool stages, removers, voltage signs, switch, paddock sign, sparks, sounds). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance (both loaders)
 
@@ -6999,6 +7287,12 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - A player who walks up to a paddock sees every wire and every broken wire.
 - `grep -r "allNeedsAtZero" common/src` returns nothing. A starving Velociraptor with prey outside does not walk to the fence.
 - A GameTest places 20 posts in one tick, and the manager counts one rebuild.
+- A GameTest sets a Paddock Sign to each shape, both styles, with and without the plank. The data stays after a reload and on the dropped item, and a placed copy looks the same.
+- A packet from a player out of reach, or with an unknown shape, changes nothing.
+- A test data pack adds one logo, and the sign screen shows it and finds it by name.
+- The sign screen opens with 150 logos and scrolls at the frame rate of the machine screens. It fits the 320 × 240 window.
+- A wall of 60 still signs submits no block-entity render for its pictures.
+- With reduced motion on, the sign screen shows each change at once.
 
 ##### Parity tests
 
@@ -7025,7 +7319,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - Low and high security wires each do ½ ♥ (F25).
 - `/projectnublar regenfence` runs at operator level 2, or the PR says why it is not needed (F28).
 
-**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759).
+**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post. The task plan decides whether a Velociraptor opens a door (D759). Paddock sign with its own screen added (D879 to D885).
 ### F3.2: Power grid
 
 F3.2 adds pylons, and it puts fence power on the F1.11 power network. The Large Generator is built earlier, in F1.11b (D830).
@@ -7349,7 +7643,7 @@ The clips are the ones in each model file.
 F3.4 adds the survival recipes and advancements for every park block and tool.
 
 - **Size:** S
-- **Depends on:** F3.1, F3.2, F3.3, the approved recipe table
+- **Depends on:** F3.1, F3.2, F3.3, F3.5, the approved recipe table
 - **Touches:** datagen `ModRecipeProvider`, the advancement provider, creative tabs.
 
 **In game:** the player crafts every park block and tool in survival from vanilla materials. Advancements mark the first paddock, the first feeder fill, the first live-bait hunt and the first Large Generator.
@@ -7389,6 +7683,120 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
 - The pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
+
+### F3.5: Fence gates
+
+F3.5 adds gates that let players, animals and vehicles through an electric fence: the JWE modern gate, the JP basic gate and the Airlock Gate.
+
+- **Size:** L
+- **Depends on:** F3.1, F3.2
+- **Specs:** section F3.5
+- **Touches:** new gate blocks on `J/block/api/multiblock/MultiEntityBlock`, a gate block entity, `J/block/api/fence/*` (a wire end on a gate), the Wire Spool, the F1.11 `PowerNetwork`, `FenceAwareNodeEvaluator`.
+
+**In game:** the player builds a gate from parts in a powered fence line and strings the fence's own wires to it. A click or a redstone signal opens the door, and it opens by itself for a Jeep. In a power cut the door stays as it is, and a Tyrannosaurus can break the gate.
+
+#### At a glance
+
+- **Two sliding gates.** The JWE modern gate and the JP basic gate each come in five sizes.
+- **Airlock Gate.** A roofed cage with a door set at each end. A Ford Explorer fits inside with both door sets shut.
+- **Built from parts.** The player crafts and fits each gate part by part, like a lab machine. The modern gate and the JP basic gate start from two normal fence posts. The player picks the size on the panels.
+- **Dye.** A dye colours the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye.
+- **Wires.** The gate's end posts carry connectors at the wire heights of the fence beside it. The cables over the gate's panels line up with the fence wires.
+- **Vehicles.** The Jeep passes every gate. The Explorer passes every gate but the two small ones.
+
+#### Not in this package
+
+- The other fence and gate designs of the games. See the Unassigned backlog.
+- The overhanging fence and decorative fences.
+
+#### Scope: Models
+
+The models and their textures are in the asset repo: `REPO/assets/blocks/modern_gate`, `jp_basic_gate` and `airlock_gate`. The size sheets in `research_notes/Fence and gate references/build3/` show each gate beside both fences.
+
+| Size | Fence beside it | Height | Length | Opening | Wires that meet the gate | Explorer |
+| --- | --- | --- | --- | --- | --- | --- |
+| A, real size | Low or high | 5.6 blocks | 11.1 blocks | 5 blocks | Low 6 of 6. High 6 of 8 | Passes |
+| B low | Low | 3 blocks | 11.1 blocks | 5 blocks | 6 of 6 | Passes |
+| B high | High | 8 blocks | 11.1 blocks | 5 blocks | 8 of 8 | Passes |
+| C low | Low | 3 blocks | 5.9 blocks | 2.7 blocks | 6 of 6 | Too wide |
+| C high | High | 8 blocks | 15.8 blocks | 7.2 blocks | 8 of 8 | Passes |
+| Airlock Gate | Low or high | 3.4 blocks | 4.1 wide, 6.7 deep | 3.6 blocks, 3.25 high | Low 6 of 6. High 3 of 8 | Passes, 0.15 block spare on each side |
+
+- Sizes A to C exist for the modern gate and for the JP basic gate. The vehicle column compares the models at their own size, with no collision box.
+- [ ] Export the 11 models to the mod's model format. The size A gates and the Airlock Gate hold both connector sets, and the fence beside the gate decides which set shows.
+- [ ] The player crafts and assembles each gate part by part, with the assembly rules of the lab machines (F1.10, D842).
+  - The modern gate and the JP basic gate start from two existing fence posts, with the recipe that the posts have. The posts take the look of the gate when the first gate part goes on.
+  - The player picks A, B or C on the panels item: sneak + right-click in the air steps to the next size and names it on screen.
+  - For B and C, Low Security posts give the low version and High Security posts give the high version.
+  - If the second post is missing or at the wrong distance, a message says how many blocks away it must stand.
+  - This package decides the parts of each gate and their recipes. A draft is in `research_notes/Fence and gate references/build3/gate_parts_draft.png`.
+
+#### Scope: Block and door
+
+- [ ] Each gate is a multi-cell block on `MultiEntityBlock`. The footprint is the model's length in whole blocks, and the task plan fixes the cells. Placing needs every cell free, as for a fence post (F2).
+- [ ] Closed, the gate is solid. Open, the opening has no collision. The posts and the fixed panel stay solid.
+- [ ] Opening (D843):
+  - An empty-hand click opens and closes the door.
+  - A redstone signal opens the door, as for a vanilla iron door.
+  - The door opens by itself for a vehicle with a driver and closes behind it. F4.2 builds the vehicle side.
+  - The door moves only while its fence has power. Without power it stays as it is, open or closed, for every way of opening.
+- [ ] The door of a sliding gate slides into the fixed panel. The airlock doors swing out 90°. Code moves the door bone at a steady speed, as `DoorSwing` does for the Sequencer. No clip (D848).
+- [ ] The door does not close on a player, an animal or a vehicle that stands in the opening.
+- [ ] A dye colours the door of the modern gate and of the JP basic gate, with the dye rules of the machines (F1.10, D856). A wet sponge clears the colour. A dye or a sponge never opens the door.
+  - The colour goes on the painted sheet of the door. Signs, lettering and stripes keep their colours.
+  - On a white or a yellow door of the modern gate, the lettering and the stripes turn dark navy (`#071F3A`), so they stay readable. The red sign does not change.
+  - Look: `docs/mockups/2026-12-15-dyes-modern-gate.png` and `docs/mockups/2026-12-15-dyes-jp-basic-gate.png`.
+  - The posts, the panels and the Airlock Gate take no dye.
+- [ ] Airlock Gate: each gate has a mode, saved with the world (D844). Sneak + empty-hand click on the bolt housing steps to the next mode and names it on screen.
+  - **One set at a time** (start mode): a door set opens only while the other one is shut.
+  - **Other set shuts itself:** opening one door set closes the other. If something stands in that door, nothing moves.
+  - **Each set on its own:** both door sets can be open.
+
+#### Scope: Wires and power
+
+- [ ] The Wire Spool links a fence post to a gate end and a gate end to a fence post, with the span and cost rules of F4 and F5. Today only two posts of the same type link (F3).
+- [ ] A gate end takes the wires that have a connector on it. Above a size A gate or an Airlock Gate, the player decides about the higher wires of a High Security fence (D845): they stop at the last fence post, or the player links the two fence posts on both sides of the gate and they run over it. Such a link takes only the wires that clear the gate, and the span rule F4 holds.
+- [ ] A gate passes fence power from one end to the other, so a fence loop with a gate is closed (D846).
+- [ ] While powered, the cables above the gate's panels shock like a live wire (F25). The door, the panels and the posts do not. The Airlock Gate has no such cables (D846).
+- [ ] A broken gate clears its wires by the rule of a broken end post (F19).
+
+#### Scope: Animals and vehicles
+
+- [ ] An animal with `fence_break` = `all` (Tyrannosaurus, Triceratops, Brachiosaurus) breaks a gate whose fence has no power, by the check of F29. No other animal breaks a gate, and no animal breaks a powered one (D847).
+  - The whole gate breaks and drops its parts. The wires beside it follow F29.
+- [ ] A closed gate is a blocked path node. An open gate joins the tag `projectnublar:aligned_passages` of F2.1, so an animal that fits walks straight through.
+- [ ] No animal opens a gate.
+- [ ] F4.2 checks the Jeep, the Explorer and the FMTV truck against every gate when the collision boxes of the vehicles exist.
+
+#### Config (defaults)
+
+None.
+
+#### Recipe rows
+
+- One row for each gate part. This package decides the parts and the grids (D842). The fence posts keep their recipe. F3.4 adds the rows after the lead approves the grids.
+
+#### Art
+
+See Art list → Fences (gate models, gate sounds, gate items). Not done until those rows are Done (no Placeholder, no To check).
+
+#### Acceptance (both loaders)
+
+- A spool strings 6 wires from a Low Security post to a B low gate and 8 wires from a High Security post to a B high gate. Each wire meets its connector.
+- A fence loop with one gate, fed at one post, lights every post on both sides of the gate.
+- A closed, powered gate stops a player and a Tyrannosaurus. After a click, a Velociraptor walks through the opening.
+- A gate on a fence with no power does not move on a click or a redstone signal.
+- A Tyrannosaurus breaks an unpowered closed gate within 10 blocks and ignores a powered one. A Velociraptor breaks neither.
+- The gate's cables do ½ ♥ (1 HP) to a player while powered. The door does none.
+- A size B gate between two High Security posts is 8 blocks tall. Between two Low Security posts it is 3 blocks tall.
+- Two fence posts take the look of the gate when its first part goes on. A gate with a part missing does not open.
+- The Airlock Gate follows each of its three modes, and the mode stays after a reload.
+- Two High Security posts on both sides of a size A gate link with a spool, and only the top 2 wires run over the gate.
+- The door stays open while a player stands in the opening.
+- Each of the 16 dyes colours the door of a modern gate and of a JP basic gate, and the colour stays after a reload. A dye does nothing on an Airlock Gate.
+- The lettering of the modern gate is dark on a white and on a yellow door, and white on the other 14 dyes and with no dye.
+- A gate, its door state and its wires are the same after a reload.
+- When the gate breaks, all of its cells go, and its wires follow F19.
 
 ---
 
@@ -7562,18 +7970,18 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 
 ### F4.2: Vehicles
 
-F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and driverless Explorer tours on a road-marker track.
+F4.2 adds the Jeep Wrangler, the FMTV truck and the Ford Explorer, built part by part, and driverless Explorer tours on a road-marker track.
 
 - **Size:** XL
 - **Depends on:** M3
 - **Touches:** new `J/entity/vehicle/*`, the vehicle part items and the assembly state, `J/block/TrackBlock`, `J/block/TourStopBlock`, the stop-name screen, client renderers, the input packet.
 
-**In game:** the player builds a vehicle part by part, like a lab machine, and drives the Jeep around the park. A 1992 Ford Explorer runs driverless tours in a loop on a road-marker track and stops at named stops.
+**In game:** the player builds a vehicle part by part, like a lab machine, and drives the Jeep or the FMTV truck around the park. A 1992 Ford Explorer runs driverless tours in a loop on a road-marker track and stops at named stops.
 
 #### At a glance
 
-- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The Explorer adds a Tour Computer. The body and each wheel show on the model.
-- **Body decides.** A Jeep body gives a Jeep Wrangler. An Explorer body gives a Ford Explorer, which also takes a Tour Computer.
+- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer. The body and each wheel show on the model.
+- **Body decides.** A Jeep body gives a Jeep Wrangler. An Explorer body gives a Ford Explorer, which also takes a Tour Computer. A truck body gives an FMTV truck.
 - **Drive.** When the last part is on, the vehicle becomes a driveable entity. The player drives the Jeep around the park.
 - **Handling.** Drift boost, slipstream, air pitch and air tricks on the Jeep and the hand-driven Explorer (D288).
 - **Customise.** Dye on a vehicle tints its colours, and a Wrench cycles its variation.
@@ -7593,11 +8001,11 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 #### Scope: Assembly
 
 - [ ] The player assembles each vehicle with right-clicks of part items, in a set order, like the F1.10 lab machines. The stages use only the groups that the REPO models have (D267):
-  1. Body: a Jeep body or an Explorer body. The player places it on the ground. The body sets the vehicle type and its box, so the placement check runs here.
-  2. Wheels, one at a time, 4 in total. A developer splits each wheel into a group of its own (no art change), so each wheel shows when placed.
-  3. Seats. The Explorer shows its `Salon` group with the seats and the steering wheel. The Jeep has no seat group, so its seats item shows nothing and only unlocks riding.
+  1. Body: a Jeep body, an Explorer body or a truck body. The player places it on the ground. The body sets the vehicle type and its box, so the placement check runs here.
+  2. Wheels, one at a time: 4 on the Jeep and the Explorer, 6 on the FMTV truck. A developer splits each wheel into a group of its own (no art change), so each wheel shows when placed.
+  3. Seats. The Explorer shows its `Salon` group with the seats and the steering wheel. The FMTV truck shows its `Salone` group. The Jeep has no seat group, so its seats item shows nothing and only unlocks riding.
   4. Explorer only: the Tour Computer. It has no model part. It shows only in the tooltip and unlocks tours.
-- [ ] Every part except the body serves both vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
+- [ ] Every part except the body serves all three vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
 - [ ] A part placed out of order does nothing, and the player keeps the item.
 - [ ] Each placed part that has a model group shows on the model.
   - The Jeep seats and the Tour Computer have no group. A test reads their saved state and the function they unlock.
@@ -7612,6 +8020,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 - [ ] Variations: a synced variation index picks the model.
   - Jeep: 1 roll bar, 2 soft top, 3 open.
   - Explorer: 1v roof rack, 2v, 3v, 4v.
+  - FMTV truck: one variation, so a Wrench changes nothing on it.
   - A Wrench (new item) used on an assembled vehicle moves it to the next index.
 - [ ] Dye tints the colours of the vehicle, and the vehicle uses up the dye. The artist marks the parts that take the tint (Art list question 20).
 - [ ] Vehicles have no health. No damage, wrecks or repair in Beta.
@@ -7622,6 +8031,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - Before each break, code checks `ServerPlayer.mayInteract(level, pos)` (spawn protection, world border) and the adventure-mode rule. It then fires the loader's player break event (NeoForge `BlockEvent.BreakEvent`, Fabric `PlayerBlockBreakEvents.BEFORE`), so claim mods apply. A cancelled event skips the block. Then `level.destroyBlock(pos, true, driver)` runs, which drops as an empty-hand break.
   - An Explorer on its track or in driverless mode breaks nothing, with or without a player in seat 0.
 - [ ] A vehicle stops at an electric fence like at a wall. A live fence also shocks the driver once.
+- [ ] A powered gate of F3.5 opens by itself for a vehicle with a driver and closes behind it (D843). An Airlock Gate follows its mode.
 - [ ] Dinosaurs never board. `projectnublar:vehicle_may_autoboard` is empty.
   - Do not override `canCollideWith`. Override `canBeCollidedWith` only on the tour vehicle.
 - [ ] A rider who leaves and joins again sits in the same seat: one synced integer per seat, a saved map from player UUID to seat.
@@ -7640,7 +8050,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - The sender must be the controlling passenger in seat 0 and not a spectator, one packet per tick at most.
   - Dismount clears the input.
 - [ ] One handling record per vehicle: top speed, acceleration time, turn rate, reverse at a third of top speed, a collision speed cap, half speed in tight turns.
-- [ ] The Jeep and the Explorer share one class. Boat-style controls: A and D turn, the mouse looks.
+- [ ] The Jeep, the Explorer and the FMTV truck share one class. Boat-style controls: A and D turn, the mouse looks.
 - [ ] Seats sit at model locators. A development command computes offsets.
 - [ ] Animation-only values stay on the client.
 - [ ] Vanilla tracking sends position. Extra state (wheel angle source, lights, horn) goes only on change, and a stopped vehicle sends one final state.
@@ -7662,9 +8072,16 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   - Probes run when moved or turned, at most every 20 ticks, offset by id.
   - Each height moves at 0.15 blocks per tick.
 
+#### Scope: FMTV truck
+
+- [ ] Driven, 2 seats (proposal, lead decides). Size 3.99 × 3.81 × 11.67 blocks, so it passes a 5-block gate.
+- [ ] The player builds it from a truck body, 6 wheels and seats (D855). REPO `vehicles/truck_fmtv_camoflauge_cargo` has a group for each wheel and each door. The spare wheel belongs to the body.
+- [ ] It has a handling record of its own. The values are open and come from a playtest.
+- [ ] The player can drive it with no trailer. F4.4 adds the tow hitch and the towing.
+
 #### Scope: Arcade handling
 
-- [ ] The four moves live in the shared vehicle class, so the Jeep and the hand-driven Explorer get them. An Explorer on its track, or in driverless mode, skips them.
+- [ ] The four moves live in the shared vehicle class, so the Jeep and the hand-driven Explorer get them. The FMTV truck gets them too (proposal, lead decides). An Explorer on its track, or in driverless mode, skips them.
 - [ ] **Drift:** on the ground, jump held, steering held, and speed at least `vehicles.drift_min_speed` × top speed.
   - The yaw rate rises by a drift factor, and the velocity keeps part of its old heading, so the rear slides.
   - The charge counts ticks: small at 20, full at 40. Releasing jump fires the boost.
@@ -7734,11 +8151,12 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 #### Open questions
 
 - Update interval: the tech survey proposes 3 ticks, the entity survey 1 tick, and JC3 ships 1. The task plan picks one.
+- Does the FMTV truck take a dye?
 
 #### Produces, recipes and art
 
 - **Produces:** the vehicle entity, the vehicle part items and the assembly state, `TrackBlock`, `TourStopBlock`.
-- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body, Explorer body, Tour Computer, tour track (16 per craft), tour stop marker. This package adds them to the recipe provider from "Recipes and progression gates".
+- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body, Explorer body, Tour Computer, tour track (16 per craft), tour stop marker. This package adds them to the recipe provider from "Recipes and progression gates". The truck body has no grid yet. This package adds its row after the lead approves the grid.
 - **Art:** see Art list → Vehicles (models and textures for every variation, track and stop marker blocks, item sprites, vehicle sounds). Seat positions are code values per vehicle, not art.
   - The assembly stages use existing groups. A developer splits each wheel into its own group, with no art change.
   - Code drives the motion, so no clips.
@@ -7748,7 +8166,8 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 
 - A player assembles a Jeep from a Jeep body, 4 wheels and seats, in that order. Then the player drives it around a paddock. The body and each wheel show on the model when the player places them.
 - An Explorer needs the Tour Computer after its seats. Before that part, it is not a vehicle that a player can drive.
-- A fifth wheel used on a body does nothing, and the player keeps the item.
+- A player assembles an FMTV truck from a truck body, 6 wheels and seats, and drives it through a gate with a 5-block opening. With 5 wheels the seats do not go on.
+- A fifth wheel used on a Jeep or Explorer body does nothing, and the player keeps the item.
 - A Jeep driven at speed into a jungle breaks the leaves and vines in its path and stops at the first log. Player-placed leaves stay. A break event that a listener cancels, as a claim mod does, breaks nothing (GameTest). An Explorer on its track breaks nothing (D485).
 - The Explorer completes a laid loop with two stops unattended and carries a passenger.
 - A Jeep at full speed drifts through a turn with jump held, with tyre smoke. After a 2 s drift and release, it goes faster than its top speed for 2 s.
@@ -7786,24 +8205,123 @@ F4.3 will add guns. It is blocked on D08.
 
 Do not start. Do not re-ask unprompted. When the lead decides, write this package's scope here, then the task plan.
 
+The dart gun (DAN-Inject JM) is not blocked. It is in F4.4 (D852).
+
 #### Known inputs
 
 - The design document's three kinds: tranquilizer, stun and capture, lethal.
 - Art list → Guns lists the gun models and the ammo sprites (dart, taser cartridge, shotgun shell).
-- A tranquilised state implies a `tranqed` clip per species (F2.3).
-- A dart gun with a fixed sedation of 650 to 699 ticks.
 
 #### Design direction (only after D08, not scope)
 
-- A dart is a server projectile.
-- Tranquilizer points scale down by body mass.
-- Above the species threshold, a `TRANQUILISED` timer stops movement and behaviours.
-- Capture stores the dinosaur in an item through vanilla entity save.
 - Ammunition sits in a server-written data component.
 
 #### Art
 
 See Art list → Guns.
+
+---
+### F4.4: Dinosaur cages
+
+F4.4 adds seven transport cages, a dart gun that puts a dinosaur to sleep, and flatbed trailers. The Jeep and the FMTV truck of F4.2 tow them.
+
+- **Size:** XL
+- **Depends on:** F4.2, F3.5, F2.1, F2.3, F2.6
+- **Specs:** section F4.4
+- **Touches:** new `J/entity/vehicle/cage/*` (the cage and the flatbed entities), the dart gun, the dart item and the dart projectile, a tranquilised state on `Dinosaur`, the F4.2 vehicle base (towing), client renderers.
+
+**In game:** the player darts a dinosaur, loads it into a cage, and tows the cage to another paddock behind the Jeep or the FMTV truck. The dinosaur lies asleep in the cage until the player opens the door.
+
+#### At a glance
+
+- **Seven cages.** Any dinosaur goes into any cage that it fits, lying down.
+- **Two ways in.** A click loads a dinosaur that sleeps beside an open cage. An awake dinosaur can also walk in on a lead or after food, and the player darts it inside.
+- **Flatbed.** The cage rides on a trailer made from the trailer of the mobile generator.
+- **Same animal.** The dinosaur that comes out is the one that went in.
+
+#### Not in this package
+
+- The other guns. They stay blocked on D08 (F4.3).
+- A cage with a dinosaur inside as an inventory item (D851).
+- The closed truck with trailer of the asset repo, aircraft and boats.
+
+#### Scope: Cages
+
+Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults in the last pose of the mod's lying clip, at the game's adult scale.
+
+| Cage | Outside, W × H × L (blocks) | Adult that fits | Lying size, W × H × L (blocks) |
+| --- | --- | --- | --- |
+| Baby stego | 2.2 × 2.3 × 4.0 | None. It is for hatchlings | Not measured |
+| Raptor | 3.5 × 3.1 × 5.1 | Velociraptor | 1.6 × 1.6 × 4.5 |
+| Para | 4.4 × 5.2 × 7.0 | Gallimimus | No lying clip yet |
+| Trike | 4.0 × 4.0 × 9.0 | Triceratops | 3.3 × 2.4 × 7.1 |
+| Stego | 4.6 × 6.0 × 9.0 | Dilophosaurus | No lying clip yet |
+| Large | 5.1 × 5.1 × 13.1 | Tyrannosaurus | 2.1 × 2.8 × 10.8 |
+| Cargo | 5.0 × 7.6 × 17.3 | Brachiosaurus, with a narrower lying pose | 5.8 × 3.4 × 12.6 |
+
+- [ ] Export the seven models. A developer splits the door cubes into a group of their own where the model has none (no art change). Only the trike cage has a door group today.
+- [ ] The cage is an entity and the dinosaur is its passenger, as a mob in a vanilla boat (`AbstractBoat.tick`). Vanilla saves a passenger with its vehicle, so the cage needs no store of its own.
+- [ ] One cage holds one dinosaur. The fit test compares the lying size at the animal's growth with the inside of the cage. The task plan measures the inside of each cage.
+- [ ] A species with no lying clip does not go into a cage until its clip is in the mod (Gallimimus, Dilophosaurus).
+- [ ] An empty-hand click opens and shuts the door. Code swings it, with no clip. It does not shut on an animal or a player in the doorway (D854).
+- [ ] An empty cage can be picked up as an item (D854). A cage that holds a dinosaur cannot.
+
+#### Scope: Dart gun and sleep
+
+- [ ] The DAN-Inject JM is the one gun of this package (D852). It shoots a dart, which is a server projectile.
+- [ ] Tranquilizer points scale down by body mass. Above the species threshold, the tranquilised state stops movement and behaviours. The threshold of each species is open.
+- [ ] A tranquilised dinosaur plays its sleep clip, or its rest clip where the sleep clip is missing. No `tranqed` clip is needed for a cage.
+- [ ] The sleep time in the open: value open. The earlier input of 650 to 699 ticks (about 33 s) may be too short to bring a cage.
+- [ ] In a shut cage the dinosaur stays asleep until the door opens.
+
+#### Scope: Loading and release
+
+- [ ] **Asleep:** the player clicks a tranquilised dinosaur beside an open, empty cage. The dinosaur moves into the cage.
+- [ ] **Awake:** a dinosaur that walks into an open cage boards it. The player leads it (D788) or holds food that it accepts (D730), shuts the door and darts it through the bars.
+- [ ] A dinosaur never boards a cage by itself with no lead and no held food. `projectnublar:vehicle_may_autoboard` stays empty for the other vehicles.
+- [ ] **Release:** the player opens the door. The dinosaur wakes and walks out on the door side. With no free space there, the door stays shut and a message says so.
+- [ ] The dinosaur keeps its UUID, genes, growth, name, herd, needs and keeper rows (D700).
+
+#### Scope: Flatbed and towing
+
+- [ ] The flatbed is a new version of the trailer part of `mobile_generator_01` (D851): chassis, axle, wheels, towbar and lights, without the generator body, doors, screen and power ports. The three models are in REPO `vehicles/cage_flatbed/` (approved by the lead 2026-12-15). Each wheel is a bone of its own.
+  - Three deck lengths (D855). Short: deck 3.5 × 5.1 blocks, 1 axle. Medium: 4.6 × 9.0, 2 axles. Long: 5.1 × 17.3, 3 axles.
+  - Over the wheels they are 3.75, 4.9 and 5.4 blocks wide. The medium one passes a 5-block gate with about 0.06 blocks on each side.
+- [ ] The Jeep tows it with the `jeep_tow_hitch` model. `jeep_coupling.json` gives the coupler, the axle and the swivel points.
+- [ ] A click moves a cage between the ground and the flatbed beside it (D854).
+- [ ] The trailer follows the hitch by the axle distance. The speed of a vehicle with a load: value open.
+- [ ] The load makes drifts and air tricks extremely hard, but not impossible (D855). The F4.2 arcade moves stay on while a vehicle tows. A heavier load raises the speed and the time that a drift needs, and slows the air pitch and the trick. The values are open and come from a playtest.
+- [ ] A gate with a 5-block opening is too narrow for the large and the cargo cage. They pass the C high gate (7.2 blocks).
+- [ ] The FMTV truck tows the longest flatbed, for the large and the cargo cage. The Jeep tows the five smaller cages (D853).
+  - F4.2 builds the truck. This package adds its towing.
+  - The task plan fits a tow hitch to the truck. `jeep_tow_hitch` is made for the Jeep.
+
+#### Config (defaults)
+
+| Key | Default |
+| --- | --- |
+| `cages.tranquilised_ticks` | Open |
+| `cages.towing_speed_factor` | Open |
+| `cages.towing_drift_factor`, `.towing_trick_factor` (D855) | Open |
+
+#### Recipe rows
+
+- The seven cages, the flatbeds, the dart gun and the dart. No grid is drafted yet. This package adds the rows after the lead approves the grids.
+
+#### Art
+
+See Art list → Dinosaur cages, and the lying clips of the Brachiosaurus, the Gallimimus and the Dilophosaurus. Not done until those rows are Done (no Placeholder, no To check).
+
+#### Acceptance (both loaders)
+
+- A darted Triceratops beside an open trike cage goes in with one click and lies down inside it.
+- A Velociraptor on a lead walks into an open raptor cage. The player shuts the door and darts it, and it lies down.
+- A Tyrannosaurus does not go into a raptor cage, and a message says that the cage is too small.
+- A Jeep tows a loaded raptor cage on its flatbed through a size A gate. The FMTV truck tows a large cage, which does not fit that gate and passes a C high gate. The Jeep does not hitch to the longest flatbed.
+- A Jeep that tows a loaded cage fails a drift and a trick that it completes with no trailer. A driver who holds a longer drift at full speed still gets the boost.
+- A caged dinosaur stays asleep for 24,000 ticks. It wakes when the door opens.
+- A dinosaur that leaves its cage has the UUID, genes, growth and name that it had before.
+- A loaded cage on a flatbed is the same after a reload, with one dinosaur and no copy.
 
 ---
 ## Beta hardening
@@ -8394,7 +8912,17 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
   - Variant page (D802): one page per species lists the skin sets and morphs that the player has seen. No separate nature page (BD-32, part B).
   - A client option `tablet.readable_font` (default false) shows the tablet text in the uniform font. A species page shows an unread mark while it holds a fact that the player has not opened (BD-39, row G81a).
   - Research pointer: `reports/Book of Dragons and FAUNA Engine systems.md`, section 5 "Later items, by package", lists 26 items for the tablet and the tracking beacon.
-- Gates, the overhanging fence, backup generators.
+- The overhanging fence, backup generators.
+- The other era fences and gates (the JP and JW designs). The modern gate, the JP basic gate and the Airlock Gate are F3.5. The other gate designs have no model.
+  - Fences: no model. The JP small and JP large fences are the Low Security and High Security fences that the mod has. The other designs of the games are the JW small, medium, large and heavy fences and the JP heavy fence.
+    - The wire run of some designs is more than wires. Each of these needs a rule and a renderer before its design ships:
+      - netting below the lowest wire (JW small, JW medium, JP heavy);
+      - thick rails in place of wires (JP heavy: 6 rails);
+      - low rails on both sides of the fence line (JP heavy: 4 rails);
+      - a solid wall with wires above it (JW heavy);
+      - wires of two thicknesses in one run (JW medium).
+    - No kerbs. The concrete kerbs of the game fences are not built.
+    - Posts in the game stand 4.28 or 5.72 blocks apart. The mod keeps its 15-block span rule (F4).
 - Trace and generic fossils (trackways included), terracotta host stone, the drill extractor. Nest-site sediment and nest fossils.
 - Petrified logs in the ground and a petrified forest. R01 has only the petrified tree blocks.
 - Amber that drops a plant sample. It needs the R01 plants.
@@ -8403,9 +8931,9 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - Turf wars, movement-based vision.
 - The "Dino Feed" item, coprolites. The Fish Feeder moved to R03.
 - The mod's own frog and goat and other non-dinosaur animals.
-- Aircraft (with the helicopters), boats, gyrosphere, monorail, the FMTV truck and trailer.
+- Aircraft (with the helicopters), boats, gyrosphere, monorail, the closed truck with trailer. The FMTV truck is F4.2.
 - Vehicle health, wrecks and repair (D206).
-- The enclosure marker and park signs.
+- The enclosure marker, and park signs other than the paddock sign of F3.1.
 - Control-room alarms, security cameras and the status board (D28).
 - Diseases and treatment.
 - The skeletal builder and skeleton exhibits.
@@ -8612,6 +9140,7 @@ Each vehicle part except the body serves both vehicles.
 | Wire Spool | F3.1 | Iron depth (iron, copper) | `CIC` / `CKC` / `CIC`. Out 4. See note | Approved |
 | Fence Remover | F3.1 | Iron | `I.I` / `.I.` / `K.K` | Approved |
 | Fence switch | F3.1 | Iron | `.E.` / `IRI`. E = lever | Approved |
+| Paddock Sign | F3.1 | Iron | Shapeless: any wooden sign (`#minecraft:signs`) + iron ingot (D885) | Approved |
 | Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
 | Pylon head | F3.2 | Iron depth (copper) | `CAC` / `.I.`. A = lightning rod. It sits on a fence pole | Approved |
 | Small Carnivore Feeder (`small_carnivore_feeder`) | F3.3 | Iron | `ITI` / `IZI` / `IPI` | Approved |
@@ -8670,7 +9199,7 @@ Each vehicle part except the body serves both vehicles.
   - The five `dev_*` items.
   - Fossils and amber (world drops).
   - Machine outputs: DNA tube, the Embryo Syringe and the dinosaur-embryo syringe, eggs, the cracked artificial egg.
-- The assembled Jeep and Explorer have no recipe. The player builds them from parts (F4.2).
+- The assembled Jeep, Explorer and FMTV truck have no recipe. The player builds them from parts (F4.2).
 
 #### Related rules
 
@@ -8770,7 +9299,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D42 | F2.7 | Which Beta species can take camouflage and thermal detection? (reconciliation, Q3) | Answered in part 2026-10-12 (lead): thermal detection for T. rex, Velociraptor and Dilophosaurus. Bioluminescence for all six. Follow-up pass: camouflage for T. rex, Velociraptor and Dilophosaurus | Answered |
 | D43 | M0.B00, F2.7 | Do Velociraptor and Dilophosaurus carry hyper intelligence and poison from hatch? (reconciliation, Q4) | Answered 2026-10-12 (lead): every Velociraptor carries hyper intelligence from hatch. Special Genes wins over the plan default. Every Dilophosaurus carries poison from hatch (D181) | Answered |
 | D44 | F1.5 | What is "abnormal behaviour"? Does it reuse the F2.7 quirks? (reconciliation, Q5) | Answered 2026-10-12 (lead, follow-up pass): a separate list (M0.B00 `risk_behaviours`). A risky genome may roll one at hatch. The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %, still warns) | Answered |
-| D45 | F1.5 | Which stats trade off? (reconciliation, Q6) | Answered 2026-10-12 (lead, follow-up pass): all five pairs. Speed up lowers maximum health, strength up raises hunger, size up lowers speed and raises hunger, defense up lowers speed, health up lowers regeneration. They grow with donor share and edit count | Answered |
+| D45 | F1.5 | Which stats trade off? (reconciliation, Q6) | Answered 2026-10-12 (lead, follow-up pass): all five pairs. Speed up lowers maximum health, strength up raises hunger, size up lowers speed and raises hunger, defense up lowers speed, health up lowers regeneration. They grow with donor share and edit count. Speed costs stamina since 2026-12-15 (D869), and intelligence has a cost (D867) | Answered |
 | D46 | F2.7, F3.1 | What does a hyper-intelligent animal do when it notices an unpowered section? (reconciliation, Q7) | Answered 2026-10-12 (lead): it walks to the dead section and climbs out over the wire (F26). This is a lead-approved exception to fence parity F27. Other animals keep away from fences. The Velociraptor and the Gallimimus also jump an unpowered fence whose top is within their jump rise (D754). RC23 resolved | Answered |
 | D47 | F1.5 | Can a jump edit clear a low fence? (reconciliation, Q8) | Answered 2026-10-12 (lead, follow-up pass): yes, reversed. A strong jump edit can clear the 3-block low-security fence. High fences still hold. The jump cap stays below the high-fence height | Answered |
 | D48 | F1.5 | Add a `scent` gene for the table's scent effects? (reconciliation, Q9) | Moot 2026-10-12 (lead): scent is not in Beta, so Beta needs no `scent` gene. RC9 is moot | Answered |
@@ -8779,7 +9308,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D51 | F2.7 | Special-gene slots: one, or 1-3 by sequence percent? (reconciliation, Q12) | Answered 2026-10-12 (lead): 1 slot at 50 %, 2 at 75 %, 3 at 100 % DNA, as the design doc says | Answered |
 | D52 | F2.4 | Is the social need the same as the company input? (reconciliation, Q13) | Answered 2026-10-13 (lead, final pass): no. Loneliness is part of stress, with no bar of its own. Below the group minimum, stress rises over time. The hover box shows "lonely" when it is the main cause. The company part of contentment reads the group size. "Alone" becomes urgent after 3 in-game days (D106). This supersedes section 11.10 "the social need is a need of its own" | Answered |
 | D53 | F2.5 | Velociraptor leap with the existing `pounce` clip, without a crouch? (reconciliation, Q14) | Answered 2026-10-12 (lead, follow-up pass): both. Raptors leap now with the existing pounce clip. A crouch-then-leap clip goes on the Art list for later | Answered |
-| D54 | F2.5 | Do T. rex pairs and Dilophosaurus groups hunt together? (reconciliation, Q15) | Answered 2026-10-12 (lead, follow-up pass): T. rex pairs hunt as a team: one chases, one circles to cut off. Dilophosaurus groups hunt together. This reverses the default "Dilophosaurus hunts alone" | Answered |
+| D54 | F2.5 | Do T. rex pairs and Dilophosaurus groups hunt together? (reconciliation, Q15) | Answered 2026-10-12 (lead, follow-up pass): T. rex pairs hunt as a team: one chases, one circles to cut off. Dilophosaurus groups hunt together. This reverses the default "Dilophosaurus hunts alone". Since 2026-12-15 a Dilophosaurus group drives prey into an ambush (D865) | Answered |
 | D55 | F2.4, F2.5 | When does a pack give up? (reconciliation, Q16) | Answered 2026-10-12 (lead, follow-up pass): accepted. When the leader stops, the target is lost, or under half the members still chase. No flight from a lost hunt in Beta | Answered |
 | D56 | F2.6, F2.5 | Do packs make herd journeys? (reconciliation, Q17) | Answered 2026-10-12 (lead, follow-up pass): only when hungry, to find prey. Otherwise they wander their home area. This replaces the default "no journeys" | Answered |
 | D57 | F2.0, F2.1, F2.5, F3.3 | Does dominance set the feeding order? (reconciliation, Q18) | Answered 2026-10-12 (lead): yes, for every species and every source (feeders, carcasses, plants). Within a group the higher dominance eats first, then the longest wait. The fixed "at most 3" goes: the source's size and the eaters' body widths set how many eat at once (F2.0). Values: D111 | Answered |
@@ -9556,7 +10085,7 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D543 | F1.4b, F1.1 | Are there enough fossils in forest, taiga and swamp, and enough that touch air? | Answered 2026-12-09 (lead): "Double them": forest 60, taiga 60, swamp 15 → 30. Fossils that touch air: measured again in a default world after D541, D542 and the new shares, then the lead sets the target | Answered |
 | D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
 | D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
-| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest | Answered |
+| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest. Chicken and parrot count for half since 2026-12-15 (D868) | Answered |
 | D571 | F1.5 | At which DNA share do the Triceratops horn set and horn colour lists open? | Answered 2026-12-10 (lead): 75 % Triceratops DNA | Answered |
 | D572 | F1.5 | Who makes the colour palettes (about 6 per colour layer per species)? | Answered 2026-12-10 (lead): an agent drafts them from each species' skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship | Answered |
 | D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Replaced by D725 (lead, 2026-12-09, confirmed again when shown this conflict): 8, so each stat within ±8 %. Tuned in playtest | Answered |
@@ -9739,9 +10268,69 @@ These rows come from the lead's test of 2026-12-10: the Brachiosaurus Sorna skin
 This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three colours, opacity and patterned glow).
 | D812 | F2.2 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.2 | Answered |
 ### D830: the Large Generator in M1, of 2026-12-12
-| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6, and F1.9 follows it in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+| D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6. Changed by D876 on 2026-12-15: it follows F1.9 in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
 ### D840: base switch in the Edit tab, of 2026-12-12
 | D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
+| D841 | F3.5, F3.1, F3.4 | Do fence gates come into Beta, and in which package? | Answered 2026-12-15 (lead): yes, in M3. They get their own package, F3.5, after F3.1. All saved models ship: the modern gate and the JP basic gate in five sizes each, and the enlarged Airlock Gate | Answered |
+| D842 | F3.5, F3.4 | How does the player craft and build a gate, and pick its size? | Answered 2026-12-15 (lead): part by part, like the lab machines. The posts are the existing fence posts with their recipe, and they take the look of the gate during assembly. The player picks the size on the panels. F3.5 decides the parts and recipes | Answered |
+| D843 | F3.5, F4.2 | How does a gate door open? | Answered 2026-12-15 (lead): an empty-hand click, a redstone signal, and by itself for a driven vehicle. The door moves only while its fence has power | Answered |
+| D844 | F3.5 | How do the two door sets of the Airlock Gate work together? | Answered 2026-12-15 (lead): three modes that the player switches: one set at a time (start mode), the other set shuts itself, each set on its own | Answered |
+| D845 | F3.5, F3.1 | What happens to the High Security wires above a shorter gate? | Answered 2026-12-15 (lead): both ways work: they stop at the last fence post, or they run over the gate to the fence post on its other side | Answered |
+| D846 | F3.5 | What does fence power do at a gate? | Answered 2026-12-15 (lead): it passes through the gate, and the cables above the panels shock. The door does not shock | Answered |
+| D847 | F3.5, F3.1 | Can dinosaurs break a gate? | Answered 2026-12-15 (lead): only the big fence breakers (Tyrannosaurus, Triceratops, Brachiosaurus), and only while the fence has no power | Answered |
+| D848 | F3.5 | Who makes the door motion? | Answered 2026-12-15 (lead): code moves the door, as on the Sequencer. The artist makes no clip | Answered |
+| D849 | F4.4 | Do the transport cages come into Beta, and which ones? | Answered 2026-12-15 (lead): yes, all seven models of the asset repo. They get their own M4 package, F4.4, after F4.2 | Answered |
+| D850 | F4.4 | How does a dinosaur get into a cage? | Answered 2026-12-15 (lead): both ways. A click loads a tranquilised dinosaur beside the cage. An awake one can walk in and be darted inside | Answered |
+| D851 | F4.4, F4.2 | How does the player move a cage with a dinosaur inside? | Answered 2026-12-15 (lead): towed behind the Jeep, not as an item. The cage rides on a flatbed: "we already have a flatbed for the advanced generator, make a version of that works for the cages". The file is the trailer of `mobile_generator_01` | Answered |
+| D852 | F4.4, F4.3, F2.3 | In which pose does a dinosaur ride in a cage? | Answered 2026-12-15 (lead): "they'd be tranquilized and in their sleeping or rest poses". So a dart gun, the DAN-Inject JM, comes into Beta with F4.4 (lead, 2026-12-15). The other guns stay on D08. The Brachiosaurus gets a changed or new lying pose that fits the cargo cage (Art list) | Answered |
+| D853 | F4.4, F4.2 | Does the FMTV truck come into Beta to tow the long cages? | Answered 2026-12-15 (lead): yes. The FMTV truck tows the longest flatbed (large and cargo cages). The Jeep tows the five smaller cages. The truck is a vehicle of F4.2, and F4.4 adds its towing | Answered |
+| D854 | F4.4 | How does the player handle a cage? | Answered 2026-12-15 (lead): an empty-hand click opens and shuts the door, an empty cage can be picked up as an item, and a click moves a cage between the ground and the flatbed beside it | Answered |
+| D855 | F4.4, F4.2 | Does a vehicle that tows still drift and do tricks, and how are the flatbed and the truck built? | Answered 2026-12-15 (lead): "the drift/tricks should be impacted by the load. Not impossible but extremely difficult to pull off". The flatbed has three deck lengths. The FMTV truck is built from a truck body, 6 wheels and seats | Answered |
+| D856 | F3.5, Art list | Can the player dye a gate? | Answered 2026-12-15 (lead): yes, the door of the modern gate and of the JP basic gate. The Airlock Gate takes no dye. The lettering and the stripes of the modern gate turn dark on a white and on a yellow door ("Yes, dark lettering") | Answered |
+### D857 to D874: behaviour and gene ideas from the science review, of 2026-12-15
+These rows come from the lead's talk of 2026-12-15 about two research documents: "Real science for dinosaur behaviour" and "Real biology for the dinosaur DNA system". The numbers in the packages are start values, tuned in playtest.
+| D857 | F2.6, F2.4 | What wakes a sleeping dinosaur? | Answered 2026-12-15 (lead): a sleeping animal hears at about a third of its normal range, and sneaking is silent. A woken animal looks first. Only an alarm wakes the rest of the group | Answered |
+| D858 | F2.4 | Does a sleeping group keep watch? | Answered 2026-12-15 (lead): yes, "Take turns on watch": groups of 3 or more, one animal at the outer edge at a time, with short gaps. Bigger herds have more on watch | Answered |
+| D859 | F2.5 | Does a standing herd close up under threat? | Answered 2026-12-15 (lead): yes, the Triceratops and the Brachiosaurus, with the young on the safe side. A player starts it only as a real threat | Answered |
+| D860 | F2.3 | Does body size change the voice? | Answered 2026-12-15 (lead): yes, size sets the pitch, and the random part gets smaller. The lead hears samples before the numbers are fixed | Answered |
+| D861 | F2.5 | Can the player see that a pair will breed? | Answered 2026-12-15 (lead): yes, the pair walks together for about a minute before it mates | Answered |
+| D862 | F2.5, F1.9 | Do eggs make a sound before they hatch? | Answered 2026-12-15 (lead): yes, they chirp for the last 5 minutes, and the parents come back. They use the hatchling sounds | Answered |
+| D863 | F2.4 | Do the big herbivores feed at night? | Answered 2026-12-15 (lead): yes, a short midnight graze for the Triceratops and the Brachiosaurus. They stay day animals | Answered |
+| D864 | F2.5, F2.6 | Does the Brachiosaurus guard its eggs? | Answered 2026-12-15 (lead): no, the "Middle way": it leaves its eggs, and the herd protects the hatched young | Answered |
+| D865 | F2.5 | How does a Dilophosaurus group hunt? | Answered 2026-12-15 (lead): it drives prey toward a hidden partner. Against prey that stands, the pack rules apply (D54) | Answered |
+| D866 | F2.4 | Does a Brachiosaurus move after each leaf block? | Answered 2026-12-15 (lead): no, it eats all the leaves in its reach before it walks on | Answered |
+| D867 | F1.5b | Does higher intelligence have a cost? | Answered 2026-12-15 (lead): yes, both costs: fewer eggs, and a smaller drop in stress tolerance | Answered |
+| D868 | F1.5b | Do bird donors count less for risk? | Answered 2026-12-15 (lead): yes, chicken and parrot count for half. This changes D570 for these two | Answered |
+| D869 | F1.5b | What does speed cost? | Answered 2026-12-15 (lead): stamina, not health. This changes one of the five D45 pairs. The other four stay | Answered |
+| D870 | F2.7, F2.6 | Which donor gives thermal detection, and can a player hide from it? | Answered 2026-12-15 (lead): the bat joins the donors. Fire, lava and campfires hide a player. The frog stays the donor for gender swapping | Answered |
+| D871 | F2.7, F2.6 | Do camouflage and bioluminescence have a drawback? | Answered 2026-12-15 (lead): yes, both: camouflage costs stamina and stops at about half, and darkness does not hide a glowing animal | Answered |
+| D872 | F2.7 | Can a lone female lay a fertile egg? | Answered 2026-12-15 (lead): yes, but only with frog DNA and only when she is completely alone: rare, one weak young | Answered |
+| D873 | F2.3, Art list | Does a pair scrape the ground before mating? | Answered 2026-12-15 (lead): the clip gets an Art list row for the Tyrannosaurus and the Dilophosaurus. It waits until the lead schedules it. The pair walks together meanwhile (D861) | Answered |
+| D874 | F1.5b, F2.4, F2.7 | Which ideas of the review stay out? | Answered 2026-12-15 (lead): more risk for clones of clones, strength from cow DNA and the lab screen lines. Also not taken: a fixed cost per donor, dust baths, boredom of clever animals | Answered |
+### D875: what F2.1 waits for, of 2026-12-15
+| D875 | F2.1 | Which M1 packages does F2.1 wait for? | Answered 2026-12-15 (lead): only F1.5, F1.4c, F1.5b and F1.9, not all of M1 and not the M1 exit gate. F1.9 does not need F1.6 (D876), so F2.1 does not wait for F1.6. Parts B and C keep their M2 dependencies | Answered |
+### D876: F1.9 beside F1.6, of 2026-12-15
+| D876 | F1.9, F1.11b | Does F1.9 wait for F1.6, and which goes first in lane 2, F1.9 or F1.11b? | Answered 2026-12-15 (lead): "Move F1.9 first", then "Drop the dependency". Nothing in F1.9 uses the synthesis output; the Egg Printer (F1.7) does. F1.9 runs beside F1.6 in lane 2, after F1.4c, and F1.11b follows it | Answered |
+
+### D877: the open lines of F1.5 and F1.4c, of 2026-12-15
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D877 | F1.5, F1.4c, F1.5b | Where do the unfinished lines of F1.5 and F1.4c go? | Answered 2026-12-15 (lead): into F1.5b. It takes the 28 open lines of F1.5 and the ore rule of F1.4c (about 30 of 100 chunks, none in structures, which changes D591). It also makes `LayerTint.drawn` and the server species layer table, which F2.2 had. The other held playtest feedback waits for the next playtest-fix package, F1.4d | Answered |
+| D878 | F1.5b | How does a donor change the animal's colours? | Answered 2026-12-15 (lead): by itself, stronger as its share grows. The player's own colour picks always win | Answered |
+
+### D879 to D885: paddock signs, of 2026-12-16
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D879 | F3.1, Art list | Are paddock signs in Beta, and which package builds them? | Answered 2026-12-16 (lead): yes, F3.1 builds them. The enclosure marker stays after Beta | Answered |
+| D880 | F3.1 | What is the sign? | Answered 2026-12-16 (lead): the sign itself, not the old stone stand. A flat cut-out: one of eight islands or an octagon, with a disc and a logo. Logos are not only species: arrows, warnings and park logos too | Answered |
+| D881 | F3.1 | How does the player choose from more than 100 logos? | Answered 2026-12-16 (lead): not by clicking through them. A screen with search and groups, in three tabs: Logo, Shape, Colour (`docs/mockups/2026-12-16-paddock-sign-screen.html`) | Answered |
+| D882 | F3.1 | What style does the sign screen have? | Answered 2026-12-16 (lead): Material Design 3 with its Expressive motion and shapes, on see-through panels. A quiet amber nugget sits behind the sign. This screen may have round button ends, which D301 bans on machine screens | Answered |
+| D883 | F3.1 | What can the player colour, and which looks does a sign have? | Answered 2026-12-16 (lead): each part: disc, outline, island, logo, wood and text. Flat and shaded looks, and a name plank that switches on and off | Answered |
+| D884 | F3.1 | Which lettering does the plank use? | Answered 2026-12-16 (lead): lettering that follows Jurassic Park and Jurassic World, large on the plank. It follows the artist's old signs. The menus keep the game font | Answered |
+| D885 | F3.1, F3.4 | Four details: the recipe, copying a design, the support and the nearby range | Answered 2026-12-16 (lead, "Approved as written"): any wooden sign + iron ingot, shapeless. Sneak + click on a sign with a blank sign in the hand copies the design. The sign drops when the wall, post or gate behind it goes. The nearby row shows animals within 32 blocks | Answered |
+| D886 | F3.1 | What are the sign logos and the islands called? | Answered 2026-12-16 (lead): the 54 unnamed pictures and seven islands have names (`docs/mockups/2026-12-16-paddock-sign-names.png`). Pictures of one animal share its name | Answered |
 
 ## Change log
 
@@ -9901,3 +10490,10 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 - **2026-12-12 (0.0.32 playtest, second and third batches):** F1.4c gets 11 more steps: the machine break burst, the Netherite Tank in the Processor, the Processor's cleared progress and the "No input" rule, the status panel's fade and size, the fossil on the Processor's screen, the Embryo Syringe's new sprite and creative stacks, the Egg Printer's chip, shift-click in the Incubator and on the Sequencer's pages, the Gold Power Conduit, the loss on each machine's conduit line and the pop-up's timing. D143, D243, D283 and D78 change; D303 gets one exception. New rows D816 to D827, all answered: the lead picked "Gold only", "Per path", "Craft + swap (default)", "Loss per link" (pylons, built in F3.2) and "Only when stuck (default)". The Edit-tab slider is checked after F1.5 is merged.
 - **2026-12-12 (lead: no agent clips):** D331 changed, D332 and D516 withdrawn. F2.3: the artist makes every new clip; the agent `drink` stays as a placeholder; the clip kit tasks and the per-species joint fix are gone.
 - **2026-12-12 (lead: Large Generator in M1):** D830. The Large Generator leaves F3.2 for the new M1 package F1.11b, after Lab power; its recipe row leaves F3.4. Pylons and fence power stay in F3.2.
+- **2026-12-15 (lead: fence gates in M3):** D841 to D848 and D856. Gates leave the Unassigned list for the new M3 package F3.5.
+- **2026-12-15 (lead: dinosaur cages in M4):** D849 to D855. The cages, a dart gun and flatbeds are the new M4 package F4.4. The FMTV truck that tows the long flatbed is in F4.2.
+- **2026-12-15 (lead: science review):** D857 to D874. F2.3 to F2.7: what wakes a sleeper, turns on watch, bunching, voice by size, the walk before mating, egg chirps, a midnight graze, the Brachiosaurus leaves its eggs, the Dilophosaurus drive and ambush, heat cover, costs for camouflage and glow, and the lone female with frog DNA. New M1 package F1.5b: costs for intelligence, half risk for bird DNA, and speed costs stamina.
+- **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
+- **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
+- **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
+- **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.
