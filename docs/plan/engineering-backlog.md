@@ -10429,6 +10429,12 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D890 | F1.4d | What is a DNA test tube called? | Answered 2026-12-13 (lead): "Tyrannosaurus DNA", "Pig DNA". The tooltip never repeats the name and has no "Identified" line | Answered |
 | D891 | F1.4d | Is it a conduit or a cable? | Answered 2026-12-13 (lead): a cable. The Power Conduit is renamed, and old worlds keep working | Answered |
 
+### D892: egg art, of 2026-12-16
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D892 | F1.9, Art list | What does F1.9 use for the egg art that does not exist? | Answered 2026-12-16 (lead): "Vanilla stand-ins". The cracks follow the vanilla turtle and sniffer egg crack pixels, fitted to each egg model. The sounds are the vanilla egg crack and hatch sounds. The broken egg of a failed hatch is the same egg model with its top part gone. All stay Placeholder on the Art list until the artist delivers | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.

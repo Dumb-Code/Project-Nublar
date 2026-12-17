@@ -113,7 +113,7 @@ Status words:
 | Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
-| Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
+| Eggs and hatching | 1 | 0 | 6 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
@@ -128,11 +128,11 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **241** | **95** | **177** | **80** | **457** | **33** | **3** |
+| **Total (without guns)** | **241** | **95** | **179** | **80** | **455** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1083 (guns not included).
-- **Work left:** 809 rows (457 to make, 80 to export or convert, 177 to import, 95 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 809 rows (455 to make, 80 to export or convert, 179 to import, 95 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 241.
 - **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -160,11 +160,11 @@ The Decisions register in the Engineering backlog holds the answers to all other
 - Q9. **Egg models (artist).**
   - Species map of the REPO egg models: Brachiosaurus `round`, Tyrannosaurus `tyrannosaurus`, Triceratops `tall_3`, Gallimimus `normal`, Velociraptor and Dilophosaurus `velociraptor`.
   - Natural eggs get the colours of their species on these models.
-  - A viewer of the REPO files found the four points below. The artist answers each point:
-    - `egg_normal.png` fits the `tall_3` UV exactly, and `tall_3` has no texture. Is `egg_normal.png` the `tall_3` texture? Which texture does `normal` use?
+  - Checks of the REPO files (2026-12-16) found the four points below. The artist answers each point:
+    - `egg_normal.png` fits the `tall_3` UV exactly, and `tall_3` has no texture. The mod uses it as the `tall_3` shell until the artist says otherwise. Which texture does `normal` use? `Egg_round.png` is the closest fit for `normal` and `round`: it leaves 16 UV pixels empty.
     - `normal` and `velociraptor` have the same cubes, so the Gallimimus and raptor eggs have one shape. Is that intended?
     - `tall` and `tall_2` share one texture that covers 87 % of their UV. Beta does not use these models.
-    - The QR-code (printed) textures are 2048 px and render black on the models. Can the artist export them at the model's texture size?
+    - The QR-code files are 2048 px, see-through, with one small black QR stamp each. They are not full skins. The mod draws the stamp over the shell texture. Is that the printed look?
 - Q10. **Sorna and JP3 models (artist).**
   - The Velociraptor Sorna set uses its own JP3 model and the Sorna clip list (21 clips).
   - The REPO holds 16 of the 21 clips. The Sorna clips use the same bone names as the mod clips.
@@ -1069,7 +1069,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 
 - Body coat mask: Brachiosaurus (Missing, Dinosaur effects)
-- Printed egg: `round` model (Missing, Eggs and hatching)
+- Printed egg: `round` model (Ready to import, Eggs and hatching)
 - Natural egg: Brachiosaurus (Missing, Eggs and hatching)
 - Skull: Brachiosaurus (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
@@ -1263,7 +1263,7 @@ Milestone: Dinosaurs.
   - Convert: Flinch.
   - Agent fix (D345): Walk (foot slide and sink), Run (foot sink), Sentry (keys after the end).
 
-Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Missing, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
+Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Ready to import, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
 
 ### Models
 
@@ -1545,17 +1545,17 @@ Egg model per species, from the REPO egg folders:
 - **Nest:** a female builds it from vanilla blocks, so it needs no art.
 - **Placed egg:** it is an entity.
 
-**To make (20)**
+**To make (18)**
 
 - Models (2): Broken placed egg (failed hatch); Play ball model.
-- Skins (9): Printed egg: `tall_3` model, `round` model, `normal` model; Base egg texture for `tall_3` (Triceratops); Crack stages (2 or 3 overlays); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
+- Skins (7): Printed egg: `tall_3` model; Base egg texture for `tall_3` (Triceratops); Crack stages (2 or 3 overlays); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
 - Sounds (4): Egg wobble (rock tap); Egg crack; Hatch; Egg breaks.
 - Effects (2): Shell bits particle; Egg-break effect (failed print).
 - Sprites (3): Unincubated egg item (placeholder); Incubated egg item (placeholder); Play ball sprite.
 
-**To import (4)**
+**To import (6)**
 
-- Skins (4): Printed egg: `tyrannosaurus` model, `velociraptor` model; Natural egg: Tyrannosaurus, Velociraptor.
+- Skins (6): Printed egg: `tyrannosaurus` model, `velociraptor` model, `round` model, `normal` model; Natural egg: Tyrannosaurus, Velociraptor.
 
 **To fix (5)**
 
@@ -1579,17 +1579,17 @@ Egg model per species, from the REPO egg folders:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Printed egg: `tall_3` model | Egg from the printer (Triceratops). One texture per model, tinted per species in code | Missing | F1.9 | None |
-| Printed egg: `round` model | Egg from the printer (Brachiosaurus) | Missing | F1.9 | None |
-| Printed egg: `normal` model | Egg from the printer (Gallimimus) | Missing | F1.9 | None |
-| Base egg texture for `tall_3` (Triceratops) | Triceratops egg model | Missing | F1.9 | REPO eggs/tall_3 has a model and no texture. `egg_normal.png` fits the `tall_3` UV exactly. Ask: is it the `tall_3` texture (question 9)? |
+| Printed egg: `tall_3` model | Egg from the printer (Triceratops). One texture per model, tinted per species in code | Missing | F1.9 | No QR file of its own. Stand-in: the stamp of `normal` over egg_normal.png (question 9) |
+| Printed egg: `round` model | Egg from the printer (Brachiosaurus) | Ready to import | F1.9 | REPO eggs/round/textures/Egg_round_QR code.png: a QR stamp over the shell texture Egg_round.png (question 9) |
+| Printed egg: `normal` model | Egg from the printer (Gallimimus) | Ready to import | F1.9 | REPO eggs/normal/textures/egg_normal_QR code.png: a QR stamp. The shell under it is the closest fit, Egg_round.png (question 9) |
+| Base egg texture for `tall_3` (Triceratops) | Triceratops egg model | Missing | F1.9 | REPO eggs/tall_3 has a model and no texture. Stand-in: eggs/normal/textures/egg_normal.png, which fits the `tall_3` UV exactly (question 9) |
 | Crack stages (2 or 3 overlays) | Egg cracks before it hatches | Missing | F1.9 | None |
 | Natural egg: Dilophosaurus | Laid egg: Dilophosaurus colours on the `velociraptor` model | Missing | F2.5 | None |
 | Natural egg: Triceratops | Laid egg: Triceratops colours on the `tall_3` model | Missing | F2.5 | None |
 | Natural egg: Brachiosaurus | Laid egg: Brachiosaurus colours on the `round` model | Missing | F2.5 | None |
 | Natural egg: Gallimimus | Laid egg: Gallimimus colours on the `normal` model | Missing | F2.5 | None |
-| Printed egg: `tyrannosaurus` model | Egg from the printer (QR code look) | Ready to import | F1.9 | REPO eggs/tyrannosaurus/ QR code texture. It is 2048 px and renders black on the model (question 9) |
-| Printed egg: `velociraptor` model | Egg from the printer (Velociraptor and Dilophosaurus, tinted per species in code) | Ready to import | F1.9 | REPO eggs/velociraptor/ QR code texture. It is 2048 px and renders black on the model (question 9) |
+| Printed egg: `tyrannosaurus` model | Egg from the printer (QR code look) | Ready to import | F1.9 | REPO eggs/tyrannosaurus/textures/TyrannosaurusEgg_QR code-texturemap.png: a QR stamp over the shell texture (question 9) |
+| Printed egg: `velociraptor` model | Egg from the printer (Velociraptor and Dilophosaurus, tinted per species in code) | Ready to import | F1.9 | REPO eggs/velociraptor/textures/VelociraptorEgg_QRcode-pn.png: a QR stamp over the shell texture (question 9) |
 | Natural egg: Tyrannosaurus | Laid egg | Ready to import | F2.5 | REPO eggs/tyrannosaurus/ TyrannosaurusEgg-texturemap.png |
 | Natural egg: Velociraptor | Laid egg | Ready to import | F2.5 | REPO eggs/velociraptor/ VelociraptorEgg-pn.png |
 
