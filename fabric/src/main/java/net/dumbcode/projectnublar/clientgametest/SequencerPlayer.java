@@ -7,8 +7,8 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.sequencer.screen.BeginButton;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
-import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -124,7 +124,7 @@ final class SequencerPlayer {
         GuiPoint centre =
                 this.input.context.computeOnClient(client -> {
                     for (var child : screen(client).children()) {
-                        if (child instanceof BorderedButton button && button.visible) {
+                        if (child instanceof BeginButton button && button.visible) {
                             require(button.active, "The Begin button is off");
                             return new GuiPoint(
                                     button.getX() + button.getWidth() / 2,

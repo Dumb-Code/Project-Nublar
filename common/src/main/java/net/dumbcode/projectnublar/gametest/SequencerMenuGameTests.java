@@ -91,8 +91,8 @@ public final class SequencerMenuGameTests {
     /** A matter stack larger than any tank's matter limit. */
     private static final int FULL_STACK = 64;
 
-    /** Three slots on Sequence and six on Synthesis. */
-    private static final int PAGE_SLOT_COUNT = 9;
+    /** Three slots on Sequence and eight on Synthesis. */
+    private static final int PAGE_SLOT_COUNT = 11;
 
     private SequencerMenuGameTests() {
         throw new AssertionError("No instances");
@@ -318,8 +318,12 @@ public final class SequencerMenuGameTests {
         menu.boneMatterInputSlot.set(new ItemStack(Items.BONE_MEAL, FULL_STACK));
         menu.sugarInputSlot.set(new ItemStack(Items.SUGAR, FULL_STACK));
         menu.plantMatterInputSlot.set(new ItemStack(Items.OAK_LEAVES, FULL_STACK));
-        menu.emptyVialInputSlot.set(SequencerGameTests.birdEmbryos(1));
-        menu.dnaTestTubeOutputSlot.set(rexTube());
+        menu.embryoInputSlot.set(SequencerGameTests.birdEmbryos(1));
+        menu.synthesisOutputSlot.set(rexTube());
+        menu.chipSlot.set(new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
+        menu.tankSlot.set(new ItemStack(ItemInit.NETHERITE_TANK_UPGRADE.get()));
+        helper.assertValueEqual(menu.chipDisplaySlot.getContainerSlot(), 9, "chip slot");
+        helper.assertValueEqual(menu.tankDisplaySlot.getContainerSlot(), 10, "tank slot");
 
         int checked = 0;
         for (Slot pageSlot : menu.slots) {

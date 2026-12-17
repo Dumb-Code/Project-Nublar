@@ -169,10 +169,10 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
         });
         ItemStack tube = synthesize(input, player);
         input.context.waitFor(
-                client -> screen(client).getMenu().dnaTestTubeOutputDisplaySlot.hasItem());
+                client -> screen(client).getMenu().synthesisOutputDisplaySlot.hasItem());
         int display =
                 input.context.computeOnClient(
-                        client -> screen(client).getMenu().dnaTestTubeOutputDisplaySlot.index);
+                        client -> screen(client).getMenu().synthesisOutputDisplaySlot.index);
         input.shiftClickSlot(display);
         input.parkMouse();
         input.context.waitTicks(POPUP_WAIT_TICKS);
@@ -206,7 +206,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
         player.insert(menu -> menu.boneMatterInputDisplaySlot, BONE_INDEX);
         player.insert(menu -> menu.sugarInputDisplaySlot, SUGAR_INDEX);
         player.insert(menu -> menu.plantMatterInputDisplaySlot, LEAVES_INDEX);
-        player.insert(menu -> menu.emptyVialInputDisplaySlot, TUBE_INDEX);
+        player.insert(menu -> menu.embryoInputDisplaySlot, TUBE_INDEX);
         var server = input.world.getServer();
         boolean turbo = server.computeOnServer(game -> MachineTurbo.isOn());
         server.runOnServer(game -> MachineTurbo.set(true));

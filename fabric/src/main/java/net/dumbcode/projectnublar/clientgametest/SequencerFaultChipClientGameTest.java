@@ -186,7 +186,7 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         player.insert(menu -> menu.boneMatterInputDisplaySlot, BONE_INDEX);
         player.insert(menu -> menu.sugarInputDisplaySlot, SUGAR_INDEX);
         player.insert(menu -> menu.plantMatterInputDisplaySlot, LEAVES_INDEX);
-        player.insert(menu -> menu.emptyVialInputDisplaySlot, TUBE_INDEX);
+        player.insert(menu -> menu.embryoInputDisplaySlot, TUBE_INDEX);
         player.begin();
         world.getServer()
                 .waitFor(

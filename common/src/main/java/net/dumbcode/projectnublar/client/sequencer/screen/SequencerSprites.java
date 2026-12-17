@@ -223,6 +223,30 @@ final class SequencerSprites {
     /** The size of {@link #CENTER} in pixels. */
     static final int CENTER_TEXTURE_HEIGHT = 350;
 
+    static final Identifier SYNTH_PAGE = Constants.modLoc("textures/gui/synth_page.png");
+    static final Identifier SYNTH_TANK_TRACK = sprite("synthesis/tank_track");
+    static final Identifier SYNTH_FILL_WATER = sprite("synthesis/fill_water");
+    static final Identifier SYNTH_FILL_SUGAR = sprite("synthesis/fill_sugar");
+    static final Identifier SYNTH_FILL_BONE = sprite("synthesis/fill_bone");
+    static final Identifier SYNTH_FILL_PLANT = sprite("synthesis/fill_plant");
+    static final Identifier SYNTH_TICK = sprite("synthesis/tick");
+    static final Identifier SYNTH_BEGIN_DIM = sprite("synthesis/begin_dim");
+    static final Identifier SYNTH_BEGIN_READY = sprite("synthesis/begin_ready");
+    static final Identifier SYNTH_BEGIN_RUNNING = sprite("synthesis/begin_running");
+    static final Identifier SYNTH_BEGIN_HOVER = sprite("synthesis/begin_hover");
+    static final Identifier SYNTH_GLOW_BEGIN = sprite("synthesis/glow_begin");
+    static final Identifier SYNTH_UPGRADES_BOX = sprite("synthesis/upgrades_box");
+    static final Identifier SYNTH_GLOW_WELL = sprite("synthesis/glow_well");
+    static final Identifier SYNTH_GLOW_WELL_DONE = sprite("synthesis/glow_well_done");
+    static final Identifier SYNTH_SLOT_WATER = sprite("synthesis/slot_water");
+    static final Identifier SYNTH_SLOT_SUGAR = sprite("synthesis/slot_sugar");
+    static final Identifier SYNTH_SLOT_BONE = sprite("synthesis/slot_bone");
+    static final Identifier SYNTH_SLOT_PLANT = sprite("synthesis/slot_plant");
+    static final Identifier SYNTH_SLOT_EMBRYO = sprite("synthesis/slot_embryo");
+    static final Identifier SYNTH_SLOT_RESULT = sprite("synthesis/slot_result");
+    static final Identifier SYNTH_SLOT_CHIP = sprite("synthesis/slot_chip");
+    static final Identifier SYNTH_SLOT_TANK = sprite("synthesis/slot_tank");
+
     private SequencerSprites() {
         throw new AssertionError("no instances");
     }

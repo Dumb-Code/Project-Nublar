@@ -30,8 +30,8 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
+import net.dumbcode.projectnublar.client.sequencer.screen.BeginButton;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
-import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -936,14 +936,14 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, atPanel(fixture, 305, 10));
         GuiPoint button = fixture.context.computeOnClient(client -> {
             var screen = screen(client);
-            BorderedButton begin = beginButton(screen);
+            BeginButton begin = beginButton(screen);
             require(screen.getMenu().waterInputDisplaySlot.isActive() && begin.active,
                     "The Synthesis tab and Begin button did not activate");
             return center(begin);
         });
-        capture(fixture, "f110_p08_synthesis_normal", AWAY, List.of(BorderedButton.SPRITE));
+        capture(fixture, "f110_p08_synthesis_normal", AWAY, List.of(BeginButton.READY_SPRITE));
         capture(fixture, "f110_p08_synthesis_highlight", button,
-                List.of(BorderedButton.HIGHLIGHTED_SPRITE));
+                List.of(BeginButton.HOVER_SPRITE));
     }
 
     /** Gives the keyboard focus to the first share slider that shows, as Tab would. */
@@ -957,9 +957,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         throw new IllegalStateException("The Edit tab shows no share slider");
     }
 
-    private static BorderedButton beginButton(SequencerScreen screen) {
+    private static BeginButton beginButton(SequencerScreen screen) {
         for (var child : screen.children()) {
-            if (child instanceof BorderedButton button) {
+            if (child instanceof BeginButton button) {
                 return button;
             }
         }
@@ -1389,7 +1389,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         changeSequencer(fixture, machine -> require(machine.canSynth() && !machine.isSynthesizing(),
                 "The Sequencer is not ready for a synthesis"));
         click(fixture, context.computeOnClient(client -> {
-            BorderedButton begin = beginButton(screen(client));
+            BeginButton begin = beginButton(screen(client));
             return new GuiPoint(begin.getX() + begin.getWidth() / 2, begin.getY() + 4);
         }));
         context.runOnClient(client -> requirePopupClosed(client, "A click on the Begin button"));

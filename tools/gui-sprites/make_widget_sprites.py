@@ -18,9 +18,9 @@ Style references:
 
 Shape rules (brief): 45 degree cut corners or the tab trapezoid, no round ends. Highlighted and
 focused frames get a second, inner border line (a shape cue); a highlighted slider handle gets a
-groove and a highlighted scroll thumb gets ribs; a disabled button gets a dotted border. The slot
-dialog frame is cut from the real pixels of the Sequencer frame. Source sizes, borders and cut sizes
-are start values (the plan gives only the 11 x 7 dropdown arrows); they are listed in SPRITES.
+groove and a highlighted scroll thumb gets ribs. The slot dialog frame is cut from the real pixels
+of the Sequencer frame. Source sizes, borders and cut sizes are start values (the plan gives only
+the 11 x 7 dropdown arrows). They are listed in build_sprites.
 
 Task 14's make_status_sprites.py reuses load_palette, cut_mask, ring and the PNG writer from here.
 """
@@ -201,11 +201,8 @@ def build_sprites(p):
         "widget/slider_handle_highlighted": (slider_handle(p, True), nine(3)),
         "widget/dropdown_up": (arrow(p, ARROW_UP), None),
         "widget/dropdown_down": (arrow(p, ARROW_DOWN), None),
-        "widget/button": (framed(24, 20, 2, p["dark_edge"], p["tab_fill"]), nine(3)),
         "widget/button_highlighted":
             (framed(24, 20, 2, p["cyan_edge"], p["screen_top"], inner=p["cyan"]), nine(3)),
-        "widget/button_disabled":
-            (framed(24, 20, 2, p["dark_edge"], p["screen_bottom"], dotted=True), nine(3)),
         "widget/scroll_track": (scroll_bar(p, p["dark_edge"], p["navy_deep"], False), nine((1, 3, 1, 3))),
         "widget/scroll_thumb": (scroll_bar(p, p["cyan_edge"], p["cyan"], False), nine((1, 3, 1, 3))),
         "widget/scroll_thumb_highlighted":
@@ -271,8 +268,7 @@ def context_scene(sprites):
         image, scaling = sprites[name]
         scene.alpha_composite(nine_slice(image, scaling, w, h), (x, y))
 
-    for i, name in enumerate(("widget/button", "widget/button_highlighted", "widget/button_disabled")):
-        put(name, 10 + i * 66, 10, 60, 20)
+    put("widget/button_highlighted", 76, 10, 60, 20)
     for i, (track, handle) in enumerate((("widget/slider", "widget/slider_handle"),
                                          ("widget/slider_highlighted", "widget/slider_handle_highlighted"))):
         put(track, 10 + i * 130, 40, 120, 20)
@@ -349,7 +345,7 @@ def make_sheet(sprites, assets_repo, out_path):
         draw.text((rx, ref_y), label, fill=(230, 230, 230, 255), font=font)
         sheet.alpha_composite(image, (rx, ref_y + label_h))
         rx += image.width + pad
-    draw.text((pad, scene_y), "In context, 4x: real use sizes on sequencer.png (buttons 60x20, sliders 120x20, "
+    draw.text((pad, scene_y), "In context, 4x: real use sizes on sequencer.png (dropdown row 60x20, sliders 120x20, "
               "text boxes, dropdown boxes, scroll bars, slot dialog)",
               fill=(230, 230, 230, 255), font=font)
     sheet.alpha_composite(big_scene, (pad, scene_y + label_h))

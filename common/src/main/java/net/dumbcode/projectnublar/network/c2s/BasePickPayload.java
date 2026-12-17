@@ -80,7 +80,7 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
         }
         EntityType<?> pick = picked.orElse(null);
         if (begin) {
-            sequencer.toggleSynth(pick);
+            sequencer.beginSynthesis(pick);
         } else {
             sequencer.takeDinosaurBase(pick);
         }

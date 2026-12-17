@@ -23,14 +23,13 @@ import net.minecraft.world.inventory.Slot;
  *   <li>the 11 machine slots of {@link SequencerMachine} (menu index = layout index), all at the
  *       pop-up place;
  *   <li>the 36 player inventory slots;
- *   <li>9 display slots ({@link CloneDisplaySlot}) that show the first 9 machine slots at their
- *       places on the tabs. A click on one opens its machine slot in the pop-up.
+ *   <li>11 display slots ({@link CloneDisplaySlot}) that show the machine slots at their places on
+ *       the tabs. A click on one opens its machine slot in the pop-up.
  * </ol>
  *
  * A machine slot or a player inventory slot is on only while the screen opens it ({@link
- * #setActive}); all start off, so the chip and the tank slot, which the screen never opens, stay
- * hidden. The data slots are the framework's, then the 17 values of the screen ({@link
- * #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
+ * #setActive}); all start off. The data slots are the framework's, then the 17 values of the screen
+ * ({@link #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
  * MenuButton}; the tab ids change nothing on the server. The colour buttons go to the server hook
@@ -96,10 +95,16 @@ public final class SequencerMenu extends MachineMenu {
     public final Slot plantMatterInputSlot;
 
     /** The embryo input slot of synthesis. */
-    public final Slot emptyVialInputSlot;
+    public final Slot embryoInputSlot;
 
     /** The synthesis output slot. */
-    public final Slot dnaTestTubeOutputSlot;
+    public final Slot synthesisOutputSlot;
+
+    /** The computer chip upgrade slot. */
+    public final Slot chipSlot;
+
+    /** The tank upgrade slot. */
+    public final Slot tankSlot;
 
     /** The Sequence tab's view of the drive slot. */
     public final CloneDisplaySlot storageDisplaySlot;
@@ -123,10 +128,16 @@ public final class SequencerMenu extends MachineMenu {
     public final CloneDisplaySlot plantMatterInputDisplaySlot;
 
     /** The Synthesis tab's view of the embryo input slot. */
-    public final CloneDisplaySlot emptyVialInputDisplaySlot;
+    public final CloneDisplaySlot embryoInputDisplaySlot;
 
     /** The Synthesis tab's view of the synthesis output slot. */
-    public final CloneDisplaySlot dnaTestTubeOutputDisplaySlot;
+    public final CloneDisplaySlot synthesisOutputDisplaySlot;
+
+    /** The Synthesis tab's view of the computer chip. */
+    public final CloneDisplaySlot chipDisplaySlot;
+
+    /** The Synthesis tab's view of the tank upgrade. */
+    public final CloneDisplaySlot tankDisplaySlot;
 
     /** The 36 player inventory slots. */
     public final List<Slot> inventorySlots;
@@ -156,14 +167,16 @@ public final class SequencerMenu extends MachineMenu {
         this.boneMatterInputSlot = this.slots.get(SequencerMachine.SLOT_BONE_MATTER);
         this.sugarInputSlot = this.slots.get(SequencerMachine.SLOT_SUGAR);
         this.plantMatterInputSlot = this.slots.get(SequencerMachine.SLOT_PLANT_MATTER);
-        this.emptyVialInputSlot = this.slots.get(SequencerMachine.SLOT_EMBRYO_INPUT);
-        this.dnaTestTubeOutputSlot = this.slots.get(SequencerMachine.SLOT_SYNTHESIS_OUTPUT);
+        this.embryoInputSlot = this.slots.get(SequencerMachine.SLOT_EMBRYO_INPUT);
+        this.synthesisOutputSlot = this.slots.get(SequencerMachine.SLOT_SYNTHESIS_OUTPUT);
+        this.chipSlot = this.slots.get(SequencerMachine.SLOT_CHIP);
+        this.tankSlot = this.slots.get(SequencerMachine.SLOT_TANK);
         this.inventorySlots =
                 List.copyOf(
                         this.slots.subList(
                                 SequencerMachine.SLOT_COUNT,
                                 SequencerMachine.SLOT_COUNT + PLAYER_SLOT_COUNT));
-        // The places in the wide frame; the Sequence tab moves its three slots in the narrow one.
+        // Each page moves its slots from these places in the wide frame to the narrow ones.
         this.storageDisplaySlot = display(this.storageSlot, 11, 45);
         this.dnaInputDisplaySlot = display(this.dnaInputSlot, 27, 153);
         this.emptyVialOutputDisplaySlot = display(this.emptyVialOutputSlot, 308, 153);
@@ -171,8 +184,10 @@ public final class SequencerMenu extends MachineMenu {
         this.boneMatterInputDisplaySlot = display(this.boneMatterInputSlot, 49 + 236, 37);
         this.sugarInputDisplaySlot = display(this.sugarInputSlot, 49, 37 + 70);
         this.plantMatterInputDisplaySlot = display(this.plantMatterInputSlot, 49 + 236, 37 + 70);
-        this.emptyVialInputDisplaySlot = display(this.emptyVialInputSlot, 129, 169);
-        this.dnaTestTubeOutputDisplaySlot = display(this.dnaTestTubeOutputSlot, 129 + 76, 169);
+        this.embryoInputDisplaySlot = display(this.embryoInputSlot, 129, 169);
+        this.synthesisOutputDisplaySlot = display(this.synthesisOutputSlot, 205, 169);
+        this.chipDisplaySlot = display(this.chipSlot, 65, 159);
+        this.tankDisplaySlot = display(this.tankSlot, 86, 159);
         // The client keeps what the server sends; only the server reads the Sequencer itself.
         this.sequencerData =
                 inventory.player.level().isClientSide()

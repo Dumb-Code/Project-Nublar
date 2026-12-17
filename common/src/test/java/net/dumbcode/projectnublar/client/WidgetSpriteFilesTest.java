@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
-import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
 import net.dumbcode.projectnublar.gui.widget.EditBox;
 import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
@@ -45,9 +44,7 @@ class WidgetSpriteFilesTest {
             SliderSprites.NUBLAR.trackHighlighted(),
             SliderSprites.NUBLAR.handle(),
             SliderSprites.NUBLAR.handleHighlighted(),
-            BorderedButton.SPRITE,
-            BorderedButton.HIGHLIGHTED_SPRITE,
-            BorderedButton.DISABLED_SPRITE,
+            FilteredSelectionWidget.HOVERED_ROW_SPRITE,
             ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
             ScrollingButtonListWidget.SCROLL_THUMB_SPRITE,
             ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE,
@@ -58,12 +55,13 @@ class WidgetSpriteFilesTest {
 
     @Test
     void dropdownRowUnderTheMouseUsesTheHighlightedButtonFrame() {
-        assertEquals(BorderedButton.HIGHLIGHTED_SPRITE, FilteredSelectionWidget.HOVERED_ROW_SPRITE);
+        assertEquals(Identifier.fromNamespaceAndPath("projectnublar", "widget/button_highlighted"),
+                FilteredSelectionWidget.HOVERED_ROW_SPRITE);
     }
 
     @Test
     void everySpriteIdHasItsFile() throws IOException {
-        assertEquals(15, WHOLE_SPRITES.size() + FRAME_SPRITES.size());
+        assertEquals(13, WHOLE_SPRITES.size() + FRAME_SPRITES.size());
         List<String> problems = new ArrayList<>();
         for (Identifier id : WHOLE_SPRITES) {
             BufferedImage image = readImage(id, problems);

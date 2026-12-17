@@ -387,8 +387,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean showsRexTube(SequencerMenu menu) {
-        ItemStack stack = menu.dnaTestTubeOutputDisplaySlot.getItem();
-        return menu.dnaTestTubeOutputDisplaySlot.isActive()
+        ItemStack stack = menu.synthesisOutputDisplaySlot.getItem();
+        return menu.synthesisOutputDisplaySlot.isActive()
                 && stack.is(ItemInit.TEST_TUBE_ITEM.get()) && hasRexData(stack);
     }
 
