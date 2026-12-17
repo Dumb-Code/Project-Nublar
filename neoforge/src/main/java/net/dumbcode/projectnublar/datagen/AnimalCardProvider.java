@@ -77,7 +77,6 @@ public final class AnimalCardProvider extends JsonCodecProvider<AnimalCard> {
                 EntityTypes.TURTLE);
         cards(
                 Diet.OMNIVORE,
-                EntityTypes.ALLAY,
                 EntityTypes.CHICKEN,
                 EntityTypes.FOX,
                 EntityTypes.PIG,

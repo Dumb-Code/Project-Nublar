@@ -39,10 +39,14 @@ import org.joml.Quaternionf;
  * again either. A turning or sliding animal is drawn in each frame, as before.
  */
 final class CardModel {
-    /** The free room above the animal, and beside it at both sides together. */
-    private static final int ROOM_ABOVE = 3;
+    /** The free room above the animal: the row of the name, so no animal stands behind it. */
+    private static final int ROOM_ABOVE = 17;
 
-    private static final int ROOM_BESIDE = 2;
+    /**
+     * The free room beside the animal, at both sides together. A dinosaur's tail swings past the
+     * bounds of its model.
+     */
+    private static final int ROOM_BESIDE = 16;
 
     /** The Inspect view's room above the animal: the row of "‹ Back", as {@link PreviewFit}'s. */
     private static final int INSPECT_ROOM_ABOVE = 16;

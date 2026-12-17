@@ -296,12 +296,18 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
         drawn.drainPhases(phase -> phase.sortInto((submit, ordered) -> bounds.include(submit)));
         require(bounds.left < bounds.right && bounds.top < bounds.bottom, "Empty draw " + name);
         float scale = group.scale();
-        if (!(scale > 0
-                && animal.x() + bounds.left * scale >= group.x0() - 0.01
-                && animal.x() + bounds.right * scale <= group.x1() + 0.01
-                && animal.y() + bounds.top * scale >= group.y0() - 0.01
-                && animal.y() + bounds.bottom * scale <= group.y1() + 0.01)) {
-            overflow.add(name);
+        require(scale > 0, "No size " + name);
+        // The name's row is the top 16 px of the model area.
+        float past =
+                Math.max(
+                        Math.max(
+                                group.x0() - animal.x() - bounds.left * scale,
+                                animal.x() + bounds.right * scale - group.x1()),
+                        Math.max(
+                                group.y0() + 15 - animal.y() - bounds.top * scale,
+                                animal.y() + bounds.bottom * scale - group.y1()));
+        if (past > 0.01) {
+            overflow.add(name + " by " + past + " px");
         }
     }
 

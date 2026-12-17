@@ -149,8 +149,7 @@ class AnimalCardFilesTest {
     }
 
     @Test
-    void allayAndGlowSquidUseTheirAssignedDiets() throws IOException {
-        assertEquals("omnivore", diet("minecraft", "allay.json"));
+    void theGlowSquidIsACarnivore() throws IOException {
         assertEquals("carnivore", diet("minecraft", "glow_squid.json"));
     }
 
@@ -175,6 +174,19 @@ class AnimalCardFilesTest {
     void noDinosaurCardHasColours() throws IOException {
         for (String species : SPECIES_DIETS.keySet()) {
             assertFalse(hasColours("projectnublar", species + ".json"), species);
+        }
+    }
+
+    /** An animal that gives no DNA, such as the allay, never shows on the info card. */
+    @Test
+    void everyVanillaCardIsOfADonor() throws IOException, URISyntaxException {
+        URL folder = getClass().getResource("/data/minecraft/animal_card");
+        assertNotNull(folder, "Missing vanilla animal cards");
+        try (var files = Files.newDirectoryStream(Path.of(folder.toURI()), "*.json")) {
+            for (Path card : files) {
+                String file = card.getFileName().toString();
+                assertNotNull(getClass().getResource("/data/minecraft/gene_data/" + file), file);
+            }
         }
     }
 
@@ -207,7 +219,7 @@ class AnimalCardFilesTest {
                 checked++;
             }
         }
-        assertEquals(VANILLA_DIETS.size() + 1 - MOCK_UP_SETS.size(), checked, "with the allay");
+        assertEquals(VANILLA_DIETS.size() - MOCK_UP_SETS.size(), checked);
     }
 
     private static List<Integer> ruleSet(List<Integer> coat) {
