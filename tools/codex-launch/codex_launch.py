@@ -24,46 +24,81 @@ and --search is refused with it.
 
 Log: <log dir>/<name>.log   Final message: <log dir>/<name>.last.md
 
-Brief check (lead, 2026-12-12): the prompt file must open with the request it serves, pasted
-word for word, then the deliverables, before anything else:
+Brief check (lead, 2026-12-12): the prompt file holds only these blocks, in this order:
 
     ## Ask (verbatim)
-    <the lead's message, or the plan task text, word for word>
+    <the lead's message, or the plan task text or review findings, word for word>
 
     ## Deliverables
     - <each thing the run hands back, and nothing more>
 
-Otherwise the launcher starts nothing and exits 3. On a start it prints both blocks as they
+    ## Files                       (optional)
+    - `<path>`                     (a bare path in backticks; it, or its parent folder, must exist)
+
+No other heading, line or sentence is allowed: the briefing agent adds no words of its own.
+Otherwise the launcher starts nothing and exits 3. The launcher itself appends the fixed
+NEEDS_CONTEXT line (GUARD below) to what Codex receives. On a start it prints the blocks as they
 stand, so the report to the lead quotes the brief instead of paraphrasing it.
 """
 import argparse, os, pathlib, re, subprocess, sys, time
 
 BRIEF_FORMAT = ("## Ask (verbatim)\n<the request, word for word>\n\n"
-                "## Deliverables\n- <each deliverable>\n")
+                "## Deliverables\n- <each deliverable>\n\n"
+                "## Files\n- `<path>`\n")
+GUARD = ("Do only what this task names. Read any file and run read-only commands freely. Before any edit, "
+         "new file, command with side effects or download that the task does not name, stop and report "
+         "NEEDS_CONTEXT.")
+SECTIONS = ["## Ask (verbatim)", "## Deliverables", "## Files"]
 
-def brief_blocks(text):
-    """Return (ask, deliverables) when the brief opens with both blocks, else raise ValueError."""
-    lines = text.splitlines()
-    i = 0
-    while i < len(lines) and not lines[i].strip():
-        i += 1
-    if i == len(lines) or lines[i].strip() != "## Ask (verbatim)":
-        raise ValueError("the brief does not open with '## Ask (verbatim)'")
-    j = i + 1
-    while j < len(lines) and not lines[j].startswith("## "):
-        j += 1
-    ask = "\n".join(lines[i + 1:j]).strip()
+def brief_blocks(text, base=pathlib.Path.cwd()):
+    """Return (ask, deliverables, files) when the brief holds only the allowed blocks, else raise ValueError."""
+    blocks, cur = {}, None
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("## "):
+            head = line.strip()
+            if head not in SECTIONS:
+                raise ValueError(f"line {n}: heading '{head}' is not allowed")
+            if head in blocks:
+                raise ValueError(f"line {n}: '{head}' appears twice")
+            if SECTIONS.index(head) != len(blocks):
+                raise ValueError(f"line {n}: '{head}' is out of order")
+            blocks[head] = []; cur = head
+            continue
+        if cur is None:
+            if line.strip():
+                raise ValueError(f"line {n}: text before '## Ask (verbatim)'")
+            continue
+        blocks[cur].append((n, line))
+    if SECTIONS[0] not in blocks:
+        raise ValueError("no '## Ask (verbatim)' block")
+    ask = "\n".join(l for _, l in blocks[SECTIONS[0]]).strip()
     if not ask:
         raise ValueError("the '## Ask (verbatim)' block is empty")
-    if j == len(lines) or lines[j].strip() != "## Deliverables":
-        raise ValueError("the block after the ask is not '## Deliverables'")
-    k = j + 1
-    while k < len(lines) and not lines[k].startswith("## "):
-        k += 1
-    items = [l.strip() for l in lines[j + 1:k] if l.strip().startswith("- ") and l.strip()[2:].strip()]
+    if SECTIONS[1] not in blocks:
+        raise ValueError("no '## Deliverables' block after the ask")
+    items = []
+    for n, l in blocks[SECTIONS[1]]:
+        if not l.strip():
+            continue
+        if not (l.startswith("- ") and l[2:].strip()):
+            raise ValueError(f"line {n}: the deliverables block holds only '- ' items")
+        items.append(l.strip())
     if not items:
         raise ValueError("the '## Deliverables' block lists nothing")
-    return ask, items
+    files = []
+    for n, l in blocks.get(SECTIONS[2], []):
+        if not l.strip():
+            continue
+        m = re.fullmatch(r"- `([^`]+)`", l.strip())
+        if not m:
+            raise ValueError(f"line {n}: the files block holds only bare paths, each as - `<path>`")
+        q = pathlib.Path(m.group(1))
+        q = q if q.is_absolute() else base / q
+        new_in_folder = ("/" in m.group(1) or "\\" in m.group(1)) and q.parent.is_dir()
+        if not (q.exists() or new_in_folder):
+            raise ValueError(f"line {n}: not an existing path, nor a new file in an existing folder: {m.group(1)}")
+        files.append(m.group(1))
+    return ask, items, files
 
 def start(a, log, last):
     if a.audio:
@@ -150,12 +185,16 @@ def main():
         if not pathlib.Path(f).is_file():
             ap.error(f"no audio file {f}")
     try:
-        ask, items = brief_blocks(pathlib.Path(a.prompt_file).read_text(encoding="utf-8"))
+        brief = pathlib.Path(a.prompt_file).read_text(encoding="utf-8")
+        ask, items, files = brief_blocks(brief)
     except ValueError as e:
-        print(f"brief refused: {e}. Nothing started. The brief must open with:\n\n{BRIEF_FORMAT}", file=sys.stderr)
+        print(f"brief refused: {e}. Nothing started. A brief holds only:\n\n{BRIEF_FORMAT}", file=sys.stderr)
         return 3
     logs = pathlib.Path(a.log_dir); logs.mkdir(parents=True, exist_ok=True)
     log, last = logs / f"{a.name}.log", logs / f"{a.name}.last.md"
+    sent = logs / f"{a.name}.prompt.md"            # what Codex receives: the brief plus the fixed guard line
+    sent.write_text(brief.rstrip() + "\n\n" + GUARD + "\n", encoding="utf-8")
+    a.prompt_file = str(sent)
     for attempt in (1, 2):
         for f in (log, last):
             f.unlink(missing_ok=True)
@@ -167,7 +206,8 @@ def main():
             continue
         if model == a.model and effort == a.effort:
             print(f"started on {model}, effort {effort}; session id {session}; log {log}")
-            print("Ask (verbatim):\n" + ask + "\nDeliverables:\n" + "\n".join(items))
+            print("Ask (verbatim):\n" + ask + "\nDeliverables:\n" + "\n".join(items)
+                  + ("\nFiles:\n" + "\n".join(files) if files else ""))
             return 0
         kill(proc)
         print(f"attempt {attempt}: asked {a.model}/{a.effort}, got {model}/{effort}; run killed", file=sys.stderr)
