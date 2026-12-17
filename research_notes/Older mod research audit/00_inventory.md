@@ -96,6 +96,20 @@ Ways to spend less, each the lead's call:
 
 The estimate holds the shares of the rulings ($200), the search for new sources ($1,000) and coordination ($600). It replaces the $9,200 above: the unsized mods came out smaller than the guess, and the subsystem pass saves about $330.
 
+### Correction: the estimates above are too high (2026-12-17)
+
+The per-unit rates above were guesses, not worked out from tokens. Worked out from tokens, the full audit costs about **$2,500**, range $1,500 to $4,000.
+
+| Step | Token basis | Estimate |
+| --- | --- | --- |
+| Catalogue the code (Sonnet) | about 190 M tokens of code read once at about $2.50 per M, plus re-reads of cached context and about 20 M tokens of rows and reasoning at $10 per M | about $800 |
+| Designs with code (Opus) | about 180 designs at $1.50 to $2.50 each | about $350 |
+| Non-code sources (Sonnet) | a wiki of 100 pages is about 300 k tokens, a paper about 30 k | about $600 |
+| Coverage review (Opus) | re-read a 10 % sample, about 19 M tokens | about $150 |
+| Rulings, search for new sources, coordination | | about $600 |
+
+By wave: about $1,400, $550 and $550. The largest unknowns are the number of mechanic rows and the amount of reasoning per row. A pilot on one mid-size mod measures both before wave 1 runs.
+
 ## Blockers
 
 - **Plan baseline.** The cloud copy of the plan is from 2026-12-09 (decisions up to D541). The plan on the lead's PC goes up to D803 and later. One push of `m1/fossil-to-egg` from the PC is needed before verdicts are written.
