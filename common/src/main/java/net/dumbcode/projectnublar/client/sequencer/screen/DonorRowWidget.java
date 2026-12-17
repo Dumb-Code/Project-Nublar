@@ -1,16 +1,21 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -22,15 +27,18 @@ import org.jetbrains.annotations.Nullable;
 /**
  * One row of the Edit tab's Basic view ({@code donor}, the add row and the locked row of {@code
  * drawEB} in the approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). A
- * base or donor row draws the swatch, the name, the dim "Base" mark of the base and the share; its
- * {@link net.dumbcode.projectnublar.gui.widget.ShareSlider} is a widget of its own. The add row is
- * the cut-corner "+ Add donor" button in amber, which reads "Pick one →" in cyan while its picker
- * is open. The locked row shows the lock, "Locked" and the DNA percent that opens it; the row in
- * the place of the base while the drive has no dinosaur DNA shows the lock and "Sequence a
- * dinosaur".
+ * base or donor row draws the swatch and the name, with the share on the line below, after its
+ * {@link net.dumbcode.projectnublar.gui.widget.ShareSlider}, which is a widget of its own. The base
+ * row has the dim "Base" mark after a name that leaves room for the whole mark; with no mark its
+ * tooltip says "Base". A donor row always has an × at the right end of its name line (D926). The
+ * add row is the cut-corner "+ Add donor" button in amber, which reads "Pick one →" in cyan while
+ * its picker is open. The locked row shows the lock, "Locked" and the DNA percent that opens it;
+ * the row in the place of the base while the drive has no dinosaur DNA shows the lock and "Sequence
+ * a dinosaur".
  *
- * <p>A click or Enter on a base, donor or add row opens the animal picker for it; the locked row
- * and the no-base row take no input. {@link DonorRows} gives the row its line when the page's model
+ * <p>A click or Enter on a base, donor or add row opens the animal picker for it; a click on the ×
+ * of a donor row, or Delete or Backspace on the row, removes the donor. The locked row and the
+ * no-base row take no input. {@link DonorRows} gives the row its line when the page's model
  * changes; a name that does not fit ends in "…" and gives its whole text on hover (D353). Client
  * thread only.
  */
@@ -61,16 +69,45 @@ final class DonorRowWidget extends AbstractButton {
     private static final int SWATCH_X = 12;
     private static final int NAME_X = 21;
     private static final int RIGHT_EDGE = 98;
+
+    /** The top of the share from the top of the name: on the slider's line. */
+    private static final int SHARE_DOWN = 10;
+
+    /** The room of the base's name: the last clear pixel of its width may pass the right edge. */
+    private static final int BASE_NAME_ROOM = RIGHT_EDGE + 1 - NAME_X;
+
+    /** The × of a donor row, from the left edge of the page and from the top of the name. */
+    private static final int CROSS_X = 93;
+
+    private static final int CROSS_DOWN = 1;
+
+    /** The clear pixels between a donor's name and the ×. */
+    private static final int CROSS_GAP = 3;
+
+    /** The room of a donor's name: as the base's, but it ends before the ×. */
+    private static final int DONOR_NAME_ROOM = CROSS_X - CROSS_GAP + 1 - NAME_X;
+
+    /** The × takes a press from here to the end of the row box, on the whole name line. */
+    private static final int CROSS_HIT_X = 90;
+
     private static final int LOCKED_RIGHT_EDGE = 94;
     private static final int BUTTON_MIDDLE = 54;
     private static final int ICON_SIZE = 5;
     private static final int ICON_ROOM = 8;
     private static final int GAP = 4;
 
-    /** The most room of the dim "Base" mark, so the base dinosaur's name keeps room too. */
-    private static final int BASE_MARK_ROOM = 30;
+    /**
+     * The room of the share: it starts 4 px after the slider, which is past the 3 px where the
+     * slider still takes a press ({@link DonorRows#SLIDER_GRAB}).
+     */
+    private static final int SHARE_ROOM =
+            RIGHT_EDGE - DonorRows.SLIDER_X - DonorRows.SLIDER_WIDTH - GAP;
+
+    /** How far the box of a base or donor row starts above its name. */
+    private static final int ROW_ABOVE = 2;
 
     private final Consumer<AnimalPicker.Target> openPicker;
+    private final Consumer<DinoData.EntityInfo> remove;
     private final Component baseMark = Component.translatable(DonorRows.BASE_KEY);
     private final Component pickOne = Component.translatable(DonorRows.PICK_ONE_KEY);
     private DonorRows.@Nullable Line line;
@@ -85,22 +122,29 @@ final class DonorRowWidget extends AbstractButton {
     private Component shownLabel = Component.empty();
     private List<FormattedCharSequence> wrappedLabel = List.of();
     private Component shownDetail = Component.empty();
-    private Component shownBaseMark = this.baseMark;
+    private boolean baseMarkShown;
     private Component shownPickOne = this.pickOne;
     private int labelWidth;
     private int detailWidth;
-    private int baseMarkWidth;
     private int pickOneWidth;
     private @Nullable Component cutText;
+
+    /** "Remove Wolf" of a donor row; null for every other row, which has no ×. */
+    private @Nullable Component removeText;
+
+    /** The key that removed a donor and is still down; 0 for none. */
+    private int heldRemoveKey;
 
     /**
      * Makes a hidden row with no line.
      *
      * @param openPicker opens the animal picker for a target
+     * @param remove takes the donor of the row out of the mix, and plays the click
      */
-    DonorRowWidget(Consumer<AnimalPicker.Target> openPicker) {
+    DonorRowWidget(Consumer<AnimalPicker.Target> openPicker, Consumer<DinoData.EntityInfo> remove) {
         super(0, 0, 0, 0, Component.empty());
         this.openPicker = Objects.requireNonNull(openPicker, "openPicker");
+        this.remove = Objects.requireNonNull(remove, "remove");
         this.visible = false;
     }
 
@@ -117,8 +161,6 @@ final class DonorRowWidget extends AbstractButton {
         this.rowY = rowY;
         this.font = font;
         this.dimText = contrast.dimText();
-        this.shownBaseMark = fitted(font, this.baseMark, BASE_MARK_ROOM);
-        this.baseMarkWidth = font.width(this.shownBaseMark);
         this.shownPickOne = fitted(font, this.pickOne, BUTTON_WIDTH - 2 * GAP);
         this.pickOneWidth = font.width(this.shownPickOne);
         show(this.line);
@@ -139,13 +181,17 @@ final class DonorRowWidget extends AbstractButton {
      */
     void show(DonorRows.@Nullable Line shown) {
         this.line = shown;
+        this.removeText =
+                shown instanceof DonorRows.DonorLine
+                        ? Component.translatable(DonorRows.REMOVE_KEY, shown.label())
+                        : null;
         if (shown == null) {
             setRectangle(0, 0, this.left, this.rowY);
             return;
         }
         switch (shown) {
-            case DonorRows.BaseLine _ -> box(ROW_WIDTH, ROW_HEIGHT, 2);
-            case DonorRows.DonorLine _ -> box(ROW_WIDTH, ROW_HEIGHT, 2);
+            case DonorRows.BaseLine _ -> box(ROW_WIDTH, ROW_HEIGHT, ROW_ABOVE);
+            case DonorRows.DonorLine _ -> box(ROW_WIDTH, ROW_HEIGHT, ROW_ABOVE);
             case DonorRows.AddLine _ -> box(BUTTON_WIDTH, BUTTON_HEIGHT, 2);
             case DonorRows.NoBaseLine _ -> box(BUTTON_WIDTH, LOCKED_HEIGHT, GAP);
             case DonorRows.LockedLine _ -> box(BUTTON_WIDTH, LOCKED_HEIGHT, GAP);
@@ -164,36 +210,91 @@ final class DonorRowWidget extends AbstractButton {
         }
         if (shown instanceof DonorRows.NoBaseLine) {
             // Wider than one line: two lines beside the lock, in the locked row's plate.
-            this.wrappedLabel = placed.split(label, labelRoom(placed, shown));
+            this.wrappedLabel = placed.split(label, labelRoom(shown));
             this.cutText = this.wrappedLabel.size() > WRAPPED_LINES ? label : null;
             return;
         }
-        this.shownLabel = fitted(placed, label, labelRoom(placed, shown));
-        this.shownDetail = fitted(placed, detail, BUTTON_WIDTH - 2 * GAP);
+        this.shownLabel = fitted(placed, label, labelRoom(shown));
+        this.shownDetail = fitted(placed, detail, detailRoom(shown));
         this.labelWidth = placed.width(this.shownLabel);
         this.detailWidth = placed.width(this.shownDetail);
-        boolean cut =
-                this.shownLabel != label
-                        || this.shownDetail != detail
-                        || base && this.shownBaseMark != this.baseMark;
-        this.cutText = cut ? whole : null;
+        boolean labelCut = this.shownLabel != label;
+        this.baseMarkShown =
+                base && !labelCut && baseMarkFits(this.labelWidth, placed.width(this.baseMark));
+        if (this.shownDetail != detail || (labelCut && !base)) {
+            this.cutText = whole;
+        } else if (base && !this.baseMarkShown) {
+            this.cutText = CommonComponents.joinForNarration(label, this.baseMark);
+        } else {
+            this.cutText = null;
+        }
     }
 
     private void box(int width, int height, int above) {
         setRectangle(width, height, this.left + ROW_X, this.rowY - above);
     }
 
-    /** The room of a row's main text: up to the share, the "Base" mark or the button's edge. */
-    private int labelRoom(Font font, DonorRows.Line shown) {
-        int detailRoom = font.width("100%") + GAP;
+    /**
+     * Returns the room of a row's main text: up to the right edge, the × or the button's edge. A
+     * text fits when its width, with the clear pixel after its last glyph, is not more.
+     *
+     * @param shown the line of the row
+     */
+    static int labelRoom(DonorRows.Line shown) {
         return switch (shown) {
-            case DonorRows.BaseLine _ ->
-                    RIGHT_EDGE - detailRoom - NAME_X - this.baseMarkWidth - GAP;
-            case DonorRows.DonorLine _ -> RIGHT_EDGE - detailRoom - NAME_X;
+            case DonorRows.BaseLine _ -> BASE_NAME_ROOM;
+            case DonorRows.DonorLine _ -> DONOR_NAME_ROOM;
             case DonorRows.AddLine _ -> BUTTON_WIDTH - 2 * GAP - ICON_ROOM;
             case DonorRows.NoBaseLine _ -> BUTTON_WIDTH - 2 * GAP - ICON_ROOM;
             case DonorRows.LockedLine _ -> BUTTON_WIDTH - 2 * GAP - ICON_ROOM;
         };
+    }
+
+    /** The room of a row's second text: right of the slider, or the button's width. */
+    private static int detailRoom(DonorRows.Line shown) {
+        return shown instanceof DonorRows.BaseLine || shown instanceof DonorRows.DonorLine
+                ? SHARE_ROOM
+                : BUTTON_WIDTH - 2 * GAP;
+    }
+
+    /**
+     * Returns true when the whole "Base" mark has room after the base dinosaur's name.
+     *
+     * @param nameWidth the width of the name in the screen's font
+     * @param markWidth the width of the mark in the screen's font
+     */
+    static boolean baseMarkFits(int nameWidth, int markWidth) {
+        return nameWidth + GAP + markWidth <= BASE_NAME_ROOM;
+    }
+
+    /**
+     * Returns the left edge of a share that ends at the row's right edge, from the left edge of the
+     * page.
+     *
+     * @param shareWidth the width of the share in the screen's font
+     */
+    static int shareX(int shareWidth) {
+        return RIGHT_EDGE - shareWidth;
+    }
+
+    /**
+     * Returns true when a point is on the click box of the × of a donor row: the right end of the
+     * name line, down to the slider's line.
+     *
+     * @param x the x from the left edge of the page
+     * @param y the y from the top of the row's name
+     */
+    static boolean isInCrossBox(double x, double y) {
+        return x >= CROSS_HIT_X
+                && x < ROW_X + ROW_WIDTH
+                && y >= -ROW_ABOVE
+                && y < DonorRows.SLIDER_DOWN;
+    }
+
+    /** Returns true when the row holds a donor and the point is on its ×. */
+    private boolean isOnCross(double mouseX, double mouseY) {
+        return this.line instanceof DonorRows.DonorLine
+                && isInCrossBox(mouseX - this.left, mouseY - this.rowY);
     }
 
     /**
@@ -206,16 +307,89 @@ final class DonorRowWidget extends AbstractButton {
     }
 
     /**
-     * Returns the whole texts of the row when it shows a cut one, else null. While the add row
-     * shows "Pick one →", that is its only text: the whole "Pick one →" when it is cut, else null.
+     * Returns the tooltip of the row under the pointer: "Remove" with the donor's name on the ×,
+     * else the whole texts of a row that shows a cut one or a base with no "Base" mark, else null.
+     *
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
      */
     @Nullable
-    Component cutText() {
+    Component tooltip(int mouseX, int mouseY) {
+        return isOnCross(mouseX, mouseY) ? this.removeText : cutText();
+    }
+
+    /**
+     * Returns the whole texts of the row when it shows a cut one, else null; for a base with no
+     * "Base" mark its name and "Base". While the add row shows "Pick one →", that is its only text:
+     * the whole "Pick one →" when it is cut, else null.
+     */
+    private @Nullable Component cutText() {
         if (this.line instanceof DonorRows.AddLine
                 && this.picking instanceof AnimalPicker.ForNewDonor) {
             return this.shownPickOne != this.pickOne ? this.pickOne : null;
         }
         return this.cutText;
+    }
+
+    /**
+     * Takes a press on the × before the button does: it removes the donor. The removal plays the
+     * click, so the button's own press sound must not play too.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (isActive()
+                && isValidClickButton(event.buttonInfo())
+                && isOnCross(event.x(), event.y())) {
+            return removeDonor();
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /**
+     * Removes the donor of the row on Delete or Backspace; the other keys are the button's. The
+     * game sends a held key again and again as new presses, with no mark of a repeat. The next
+     * donor moves up into this row, so a held key removes nothing more until it is let go.
+     */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        if (key != InputConstants.KEY_DELETE && key != InputConstants.KEY_BACKSPACE) {
+            return super.keyPressed(event);
+        }
+        if (key == this.heldRemoveKey) {
+            return true;
+        }
+        boolean removed = isActive() && removeDonor();
+        if (removed) {
+            this.heldRemoveKey = key;
+        }
+        return removed;
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        if (event.key() == this.heldRemoveKey) {
+            this.heldRemoveKey = 0;
+        }
+        return super.keyReleased(event);
+    }
+
+    /** Forgets a held key when the focus leaves: the release then goes to another widget. */
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) {
+            this.heldRemoveKey = 0;
+        }
+    }
+
+    /** Takes the donor of the row out of the mix; returns false when the row holds none. */
+    private boolean removeDonor() {
+        if (this.line instanceof DonorRows.DonorLine donor) {
+            this.remove.accept(donor.donor());
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -251,8 +425,11 @@ final class DonorRowWidget extends AbstractButton {
             case null -> {
                 // An empty row draws nothing.
             }
-            case DonorRows.BaseLine base -> extractAnimal(graphics, placed, base.row(), true);
-            case DonorRows.DonorLine donor -> extractAnimal(graphics, placed, donor.row(), false);
+            case DonorRows.BaseLine base -> extractAnimal(graphics, placed, base.row());
+            case DonorRows.DonorLine donor -> {
+                extractAnimal(graphics, placed, donor.row());
+                extractCross(graphics);
+            }
             case DonorRows.AddLine _ -> extractButton(graphics, placed);
             case DonorRows.NoBaseLine _ -> extractNoBase(graphics, placed);
             case DonorRows.LockedLine locked -> extractLocked(graphics, placed, locked);
@@ -260,8 +437,7 @@ final class DonorRowWidget extends AbstractButton {
     }
 
     /** Draws a base or donor row: the light under the pointer, the swatch, the texts. */
-    private void extractAnimal(
-            GuiGraphicsExtractor graphics, Font font, EditModel.MixRow row, boolean base) {
+    private void extractAnimal(GuiGraphicsExtractor graphics, Font font, EditModel.MixRow row) {
         if (isHoveredOrFocused()) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
@@ -280,12 +456,27 @@ final class DonorRowWidget extends AbstractButton {
                         1);
         int nameX = this.left + NAME_X;
         graphics.text(font, this.shownLabel, nameX, this.rowY, TEXT_COLOUR, true);
-        if (base) {
+        if (this.baseMarkShown) {
             int markX = nameX + this.labelWidth + GAP;
-            graphics.text(font, this.shownBaseMark, markX, this.rowY, this.dimText, true);
+            graphics.text(font, this.baseMark, markX, this.rowY, this.dimText, true);
         }
-        int detailX = this.left + RIGHT_EDGE - this.detailWidth;
-        graphics.text(font, this.shownDetail, detailX, this.rowY, TEXT_COLOUR, true);
+        int shareX = this.left + shareX(this.detailWidth);
+        graphics.text(font, this.shownDetail, shareX, this.rowY + SHARE_DOWN, TEXT_COLOUR, true);
+    }
+
+    /**
+     * Draws the × of a donor row, with or without the pointer on it (D926), in the dim text colour
+     * of the close mark of a raised panel ({@link SequencerWidgetLooks#raisedPanel}).
+     */
+    private void extractCross(GuiGraphicsExtractor graphics) {
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.EDIT_ICON_CLOSE,
+                this.left + CROSS_X,
+                this.rowY + CROSS_DOWN,
+                ICON_SIZE,
+                ICON_SIZE,
+                this.dimText);
     }
 
     /**
@@ -378,5 +569,9 @@ final class DonorRowWidget extends AbstractButton {
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
         defaultButtonNarrationText(output);
+        Component removes = this.removeText;
+        if (removes != null) {
+            output.add(NarratedElementType.HINT, removes);
+        }
     }
 }

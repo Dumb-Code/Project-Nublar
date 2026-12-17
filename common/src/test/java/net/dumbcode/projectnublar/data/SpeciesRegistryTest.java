@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -126,11 +127,7 @@ class SpeciesRegistryTest {
                         List.of(palette), Optional.empty(), Optional.of(baseMedian)),
                 new Palette.Layer(VariantLayer.ownSet("belly"), List.of(palette),
                         Optional.empty()));
-        SpeciesData base = record(1.4, "jurassic");
-        SpeciesData coloured = new SpeciesData(base.entityType(), base.clade(), base.stats(),
-                base.group(), base.breeding(), base.growth(), base.behaviour(), base.diet(),
-                base.fossil(), base.movement(),
-                new SpeciesData.Look(Optional.empty(), List.of(), palettes), base.carriedOver());
+        SpeciesData coloured = withPalettes(record(1.4, "jurassic"), palettes);
         Map<EntityType<?>, SpeciesData> recordsBefore = SpeciesRegistry.records();
         NublarFeatures.acceptServerValue(true);
         try {
@@ -139,7 +136,7 @@ class SpeciesRegistryTest {
             SpeciesProjection projection = SpeciesRegistry.syncPayload().species().get(0);
 
             assertEquals(List.of(new SpeciesProjection.LayerMedian(VariantLayer.ownSet("base"),
-                    Gender.MALE, baseMedian)), projection.medians());
+                    Gender.MALE, baseMedian, 0x6D553C)), projection.medians());
             assertEquals(2, projection.layers().size());
             assertEquals(VariantLayer.ownSet("belly"), projection.layers().getLast().layer());
             assertNull(projection.layers().getLast().median());
@@ -147,6 +144,45 @@ class SpeciesRegistryTest {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();
         }
+    }
+
+    /**
+     * Each entry carries the colour that its layer is painted in (F1.5b, D924): the centre of its
+     * palettes, for an offset layer the offset on its source of the same sex, and white for an
+     * entry that names no layer with palettes.
+     */
+    @Test
+    void theSyncPayloadCarriesThePaintedColourOfEachPaletteEntry() {
+        Palette palette = new Palette(new InclusiveRange<>(20, 40), new InclusiveRange<>(20, 30),
+                new InclusiveRange<>(26, 34), 10);
+        Palette.Layer maleBase = new Palette.Layer(VariantLayer.ownSet("base"),
+                Optional.of(Gender.MALE), List.of(palette), Optional.empty(),
+                Optional.of(new Palette.Median(28.7F, 33.5F)));
+        Palette.Layer femaleBase = new Palette.Layer(VariantLayer.ownSet("base"),
+                Optional.of(Gender.FEMALE), List.of(palette), Optional.empty());
+        Palette.Layer maleOutline = outline(Gender.MALE, "base");
+        Palette.Layer femaleOutline = outline(Gender.FEMALE, "base");
+        Palette.Layer lost = outline(Gender.MALE, "back");
+        Map<EntityType<?>, SpeciesData> recordsBefore = SpeciesRegistry.records();
+        NublarFeatures.acceptServerValue(true);
+        try {
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW, withPalettes(record(1.4, "jurassic"),
+                    List.of(femaleOutline, maleBase, femaleBase, maleOutline, lost))));
+
+            List<SpeciesProjection.LayerMedian> layers =
+                    SpeciesRegistry.syncPayload().species().getFirst().layers();
+
+            assertEquals(List.of(0x46332A, 0x6D553C, 0x5F4C39, 0x523A2D, LayerColour.MAX_RGB),
+                    layers.stream().map(SpeciesProjection.LayerMedian::paintedRgb).toList());
+        } finally {
+            SpeciesRegistry.replace(recordsBefore);
+            NublarFeatures.clearServerValue();
+        }
+    }
+
+    private static Palette.Layer outline(Gender sex, String from) {
+        return new Palette.Layer(VariantLayer.ownSet("outline_" + from), Optional.of(sex),
+                List.of(), Optional.of(new Palette.Offset(from, -10, 0, -8)));
     }
 
     /**
@@ -248,6 +284,10 @@ class SpeciesRegistryTest {
                     Optional.of(Gender.MALE), List.of(palette), Optional.empty(),
                     Optional.of(new Palette.Median(28.7F, 33.5F))));
         }
+        return withPalettes(base, palettes);
+    }
+
+    private static SpeciesData withPalettes(SpeciesData base, List<Palette.Layer> palettes) {
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
                 base.breeding(), base.growth(), base.behaviour(), base.diet(), base.fossil(),
                 base.movement(), new SpeciesData.Look(Optional.empty(), List.of(), palettes),

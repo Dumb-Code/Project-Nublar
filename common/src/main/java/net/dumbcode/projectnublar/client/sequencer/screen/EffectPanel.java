@@ -696,7 +696,7 @@ final class EffectPanel extends AbstractWidget {
         for (int j = 0; j < view.parts.length; j++) {
             int width = view.widths[j];
             BarPart part = view.row.parts().get(j);
-            part.colours().extractSlices(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
+            part.colours().extractGradient(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
             if (width > 0) {
                 left += width + PART_GAP;
             }

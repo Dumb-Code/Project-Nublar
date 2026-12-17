@@ -1,9 +1,10 @@
 #version 330
 
-// The fragment half of the dinosaur layer recolour (F1.5 Task 8c, D587): each texel takes the
+// The fragment half of the dinosaur layer recolour (F1.5 Task 8c, D587, D920): each texel takes the
 // packed hue, and its saturation and lightness move by the packed shifts, each clamped to 0 to 1.
-// The texture keeps its own light and dark detail; nothing is multiplied. The maths is
-// LayerRecolour.apply on the CPU; keep the two in step. After it, as vanilla's core/entity:
+// The texture keeps its own light and dark detail; nothing is multiplied. The tint strength then
+// mixes the painted texel with that, and the opacity is the layer's alpha. The maths is
+// LayerTint.apply on the CPU; keep the two in step. After it, as vanilla's core/entity:
 // the face light, the colour modulator, the hurt overlay, the lightmap and the fog.
 
 #moj_import <minecraft:fog.glsl>
@@ -46,7 +47,13 @@ void main() {
         discard;
     }
 #endif
-    color.rgb = recoloured(color.rgb) * (gl_FrontFacing ? faceLight.y : faceLight.x);
+    // The packed alpha byte: the tint strength in the high four bits, the opacity in the low four.
+    int strengths = int(round(recolour.a * 255.0));
+    float tint = float(strengths >> 4) / 15.0;
+    float opacity = float(strengths & 15) / 15.0;
+    color.rgb = mix(color.rgb, recoloured(color.rgb), tint);
+    color.rgb *= gl_FrontFacing ? faceLight.y : faceLight.x;
+    color.a *= opacity;
     color *= ColorModulator;
     color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
     color *= lightMapColor;

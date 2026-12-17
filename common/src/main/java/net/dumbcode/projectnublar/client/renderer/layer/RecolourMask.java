@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
  *   <li>the mask holds each texel's value (its brightest channel) over the texture's median value,
  *       times {@link #MASK_MEDIAN}, clamped to 1, with the texel's alpha;
  *   <li>the tint is the layer's colour over {@link #MASK_MEDIAN}, scaled down as a whole when a
- *       channel passes 1.
+ *       channel passes 1, with the colour's alpha: the opacity of the layer.
  * </ul>
  *
  * <p>So the texture's median texel draws the layer's colour, as in the recolour; every texel takes
@@ -89,11 +89,11 @@ public final class RecolourMask {
     }
 
     /**
-     * Returns the opaque tint that the mask is multiplied by: the colour over {@link #MASK_MEDIAN},
-     * scaled down as a whole (hue kept) when a channel passes 255.
+     * Returns the tint that the mask is multiplied by: the colour over {@link #MASK_MEDIAN}, scaled
+     * down as a whole (hue kept) when a channel passes 255. The alpha is kept.
      *
-     * @param colour the layer's colour; an alpha byte is ignored
-     * @return the tint, opaque ARGB
+     * @param colour the layer's colour, ARGB; its alpha is the opacity of the layer
+     * @return the tint, ARGB
      */
     public static int tint(int colour) {
         float red = ARGB.red(colour) / MASK_MEDIAN;
@@ -102,6 +102,9 @@ public final class RecolourMask {
         float high = Math.max(red, Math.max(green, blue));
         float scale = high > CHANNEL_MAX ? CHANNEL_MAX / high : 1F;
         return ARGB.color(
-                255, Math.round(red * scale), Math.round(green * scale), Math.round(blue * scale));
+                ARGB.alpha(colour),
+                Math.round(red * scale),
+                Math.round(green * scale),
+                Math.round(blue * scale));
     }
 }

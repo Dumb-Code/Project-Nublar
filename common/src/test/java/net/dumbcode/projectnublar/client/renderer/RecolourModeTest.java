@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,9 @@ class RecolourModeTest {
     void eachModeGivesItsVertexColourAndALayerWithNoColourAlwaysDrawsAsBefore() {
         LayerVertexColours colours =
                 LayerVertexColours.of(
-                        new int[] {PACKED, LayerRecolour.NONE}, new int[] {COLOUR, COLOUR});
+                        new int[] {PACKED, LayerTint.NONE},
+                        new int[] {COLOUR, COLOUR},
+                        new boolean[] {true, true});
 
         assertEquals(PACKED, RecolourMode.RECOLOUR.vertexColour(colours, 0));
         assertEquals(RecolourMask.tint(COLOUR), RecolourMode.PACK_TINT.vertexColour(colours, 0));

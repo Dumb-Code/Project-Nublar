@@ -312,6 +312,30 @@ class PaletteTest {
         assertEquals(hsl(69.5F, 25, 30), layer(middle, low, top).centre());
     }
 
+    /** D924: the painted colour is the centre; an offset layer has its offset on that. */
+    @Test
+    void thePaintedColourIsTheCentreOrTheOffsetOnTheSourcesCentre() {
+        Palette.Layer body = layer(palette(20, 40, 10));
+        Palette.Layer outline = offsetLayer(new Palette.Offset("body", -10, 0, -8));
+
+        // HSL 30, 25 %, 30 %, then 20, 25 %, 22 %.
+        assertEquals(0x5F4C39, body.paintedRgb(null));
+        assertEquals(0x46332A, outline.paintedRgb(body));
+    }
+
+    @Test
+    void aLayerWithNoPalettesAndNoSourceHasNoPaintedColour() {
+        Palette.Layer outline = offsetLayer(new Palette.Offset("body", -10, 0, -8));
+
+        assertThrows(IllegalArgumentException.class, () -> outline.paintedRgb(null));
+        assertThrows(IllegalArgumentException.class, () -> outline.paintedRgb(outline));
+        assertThrows(IllegalArgumentException.class, () -> layer().paintedRgb(null));
+    }
+
+    private static Palette.Layer offsetLayer(Palette.Offset offset) {
+        return new Palette.Layer(VariantLayer.ownSet("outline"), List.of(), Optional.of(offset));
+    }
+
     @Test
     void aLayerWithoutPalettesHasNoCentre() {
         assertThrows(IllegalStateException.class, () -> layer().centre());

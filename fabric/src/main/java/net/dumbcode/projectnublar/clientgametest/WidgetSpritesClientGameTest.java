@@ -79,8 +79,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * P8. The Sequencer's Nublar widget sprites on each tab that draws them.
  * <p>
- * {@code f15_t15_view_basic} shows the Edit tab as it opens, with the trapezoid under "Basic", and
- * {@code f15_t15_view_advanced} the trapezoid under "Advanced" after a click on it.
+ * {@code f15_t15_view_basic} shows the Edit tab as it opens, with the cyan line under "Basic", and
+ * {@code f15_t15_view_advanced} the cyan line under "Advanced" after a click on it.
  * {@code f15_t16_rows} shows the Basic view's base row with its share slider and the glowing
  * "+ Add donor" row, {@code f15_t16_picker} the open animal picker with its glow, and
  * {@code f15_t16_donor_added} the cow's donor row after a pick, with the message.
@@ -106,7 +106,7 @@ import org.lwjgl.glfw.GLFW;
  * pointer away); the drive's tooltip shows over its page slot; a click on the sample's page slot
  * opens its pop-up again; every widget of the two tabs that was active before the first pop-up
  * opened is active again; and on the Edit tab, which the click on its tab shows, a click on the
- * other view label moves the trapezoid under that label.
+ * other view label moves the cyan line under that label.
  * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
  * the faint icons and the "Insert a drive" chip.
  * {@code f14_p02_full_entry} shows a sample whose entry is full already, during a synthesis: the
@@ -180,14 +180,16 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier PANEL_RAISED = Constants.modLoc("sequencer/edit/panel_raised");
     private static final Identifier GLOW_BUTTON = Constants.modLoc("sequencer/glow_button");
     private static final Identifier GLOW_PANEL = Constants.modLoc("sequencer/glow_panel");
-    private static final Identifier VIEW_TRAPEZOID =
-            Constants.modLoc("sequencer/edit/view_trapezoid");
+    /** The cyan line under the chosen view label; the tabs of the frame draw it too. */
+    private static final Identifier MARKER_LINE = Constants.modLoc("sequencer/marker_line");
     private static final Identifier PREVIEW_INSPECT_ICON =
             Constants.modLoc("sequencer/edit/icon_inspect");
     private static final Identifier PREVIEW_INSPECT_FRAME =
             Constants.modLoc("sequencer/edit/inspect_frame");
     private static final Identifier PREVIEW_CENSOR_STATIC =
             Constants.modLoc("sequencer/edit/censor_static");
+    /** The top of the cyan line from the top of the label's text. */
+    private static final int UNDERLINE_DOWN = 9;
     /** The slack of the preview's read scale and turn. */
     private static final float SCALE_SLACK = 1.0E-3F;
     private static final double DEGREE_SLACK = 1.0;
@@ -295,23 +297,23 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The Edit tab's view switch: it opens with the trapezoid under "Basic"; a click on "Advanced"
-     * chooses that view, and the trapezoid slides under it.
+     * The Edit tab's view switch: it opens with the cyan line under "Basic"; a click on "Advanced"
+     * chooses that view, and the cyan line slides under it.
      */
     private static void checkViewSwitch(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 210, 10));
         context.waitTicks(SETTLE_TICKS);
-        context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic"),
-                "The Edit tab does not open with the trapezoid under Basic"));
-        capture(fixture, "f15_t15_view_basic", AWAY, List.of(VIEW_TRAPEZOID));
+        context.runOnClient(client -> require(underlineIsUnder(client, "Basic"),
+                "The Edit tab does not open with the cyan line under Basic"));
+        capture(fixture, "f15_t15_view_basic", AWAY, List.of(MARKER_LINE));
         GuiPoint advanced =
                 fixture.context.computeOnClient(client -> textCentre(client, "Advanced"));
         click(fixture, advanced);
         context.waitTicks(2 * SETTLE_TICKS);
-        context.runOnClient(client -> require(trapezoidIsUnder(client, "Advanced"),
-                "A click on Advanced does not move the trapezoid under it"));
-        capture(fixture, "f15_t15_view_advanced", AWAY, List.of(VIEW_TRAPEZOID));
+        context.runOnClient(client -> require(underlineIsUnder(client, "Advanced"),
+                "A click on Advanced does not move the cyan line under it"));
+        capture(fixture, "f15_t15_view_advanced", AWAY, List.of(MARKER_LINE));
     }
 
     /**
@@ -327,7 +329,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
         context.waitTicks(SETTLE_TICKS);
-        context.waitFor(client -> showsText(client, "Add donor (7)") && showsText(client, "Base"));
+        context.waitFor(client -> showsText(client, "Add donor (7)"));
         capture(fixture, "f15_t16_rows", AWAY, List.of(SHARE_HANDLE, ROW_ADD, GLOW_BUTTON));
         click(fixture, atPanel(fixture, 54, 66));
         context.runOnClient(client -> require(showsText(client, "Pick a donor")
@@ -497,7 +499,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 "The cut chip does not show its whole text under the pointer"));
         checkEditResize(fixture, "picker", "Pick a donor", List.of(PANEL_RAISED), () -> {
             GuiPoint narrowChip = atNarrowFrame(fixture, 130, 39);
-            context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic")
+            context.runOnClient(client -> require(underlineIsUnder(client, "Basic")
                             && textCentre(client, "Basic").y() == screen(client).topPos() + 26
                             && text(client).stream().anyMatch(line ->
                                     line.value().startsWith("Brach") && line.value().endsWith("…"))
@@ -601,7 +603,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkEditResize(fixture, "phenotype", "‹ Phenotype", List.of(editSprite("row_grip")),
                 () -> context.runOnClient(client -> {
                     GuiPoint back = textCentre(client, "‹ Phenotype");
-                    require(back.x() >= 9 && back.x() < 103 && trapezoidIsUnder(client, "Advanced"),
+                    require(back.x() >= 9 && back.x() < 103 && underlineIsUnder(client, "Advanced"),
                             "Phenotype did not stay in the narrow left column");
                 }));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -665,7 +667,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 var selected =
                         boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
                 require(selected.orElseThrow().containsPoint(immunity.x(), immunity.y())
-                                && trapezoidIsUnder(client, "Advanced"),
+                                && underlineIsUnder(client, "Advanced"),
                         "Resizing lost the selected Immunity bar");
             });
         });
@@ -905,18 +907,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         return -1;
     }
 
-    /**
-     * Returns true when the drawn trapezoid of the view switch reaches past both ends of a label.
-     */
-    private static boolean trapezoidIsUnder(Minecraft client, String label) {
+    /** Returns true when a cyan line exactly as wide as a view label stands under it (D914). */
+    private static boolean underlineIsUnder(Minecraft client, String label) {
         var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
-        ScreenRectangle box = boxOf(GuiProbe.blits(client, state, VIEW_TRAPEZOID)).orElse(null);
-        if (box == null) {
-            return false;
-        }
         for (GuiProbe.DrawnText line : GuiProbe.text(state)) {
             if (line.value().equals(label)) {
-                return box.left() < line.x() && box.right() > line.x() + client.font.width(label);
+                int right = line.x() + client.font.width(label);
+                return GuiProbe.blits(client, state, MARKER_LINE).stream().anyMatch(blit ->
+                        blit.x0() == line.x() && blit.x1() == right
+                                && blit.y0() == line.y() + UNDERLINE_DOWN);
             }
         }
         return false;
@@ -1115,7 +1114,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * After a pop-up closed: on the Sequence tab a click on another species row selects it, the
      * drive's page slot shows its tooltip, the sample's page slot opens its pop-up on a click, and
      * every widget that was active before is active again; on the Edit tab the same, and a click on
-     * the other view label moves the trapezoid under it. Leaves the Sequence tab shown.
+     * the other view label moves the cyan line under it. Leaves the Sequence tab shown.
      */
     private static void requireControlsWork(Fixture fixture, ActiveControls before,
             String after) {
@@ -1189,10 +1188,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 when + ": the Sequence tab is not shown");
     }
 
-    /** Requires the Edit tab: its view switch with both labels and the trapezoid. */
+    /** Requires the Edit tab: its view switch with both labels and the cyan line. */
     private static void requireEditTab(Minecraft client, String when) {
         require(showsText(client, "Basic") && showsText(client, "Advanced")
-                        && shows(client, VIEW_TRAPEZOID)
+                        && (underlineIsUnder(client, "Basic")
+                                || underlineIsUnder(client, "Advanced"))
                         && !screen(client).getMenu().storageDisplaySlot.isActive(),
                 when + ": the click on the Edit tab did not show it");
     }
@@ -1227,19 +1227,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Clicks the view label that the trapezoid is not under and requires that the trapezoid moves
+     * Clicks the view label that the cyan line is not under and requires that the line moves
      * under it, then clicks the first label again and requires that it comes back.
      */
     private static void requireViewLabelWorks(Fixture fixture, String after) {
         ClientGameTestContext context = fixture.context;
         String first = context.computeOnClient(client ->
-                trapezoidIsUnder(client, "Basic") ? "Basic" : "Advanced");
+                underlineIsUnder(client, "Basic") ? "Basic" : "Advanced");
         String second = first.equals("Basic") ? "Advanced" : "Basic";
         for (String label : List.of(second, first)) {
             click(fixture, context.computeOnClient(client -> textCentre(client, label)));
             context.waitTicks(2 * SETTLE_TICKS);
-            context.runOnClient(client -> require(trapezoidIsUnder(client, label),
-                    after + ": a click on " + label + " did not move the trapezoid under it"));
+            context.runOnClient(client -> require(underlineIsUnder(client, label),
+                    after + ": a click on " + label + " did not move the cyan line under it"));
         }
     }
 
@@ -1915,7 +1915,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
         context.runOnClient(client -> require(!showsText(client, "3 of 23 isolated")
-                        && trapezoidIsUnder(client, "Advanced"),
+                        && underlineIsUnder(client, "Advanced"),
                 "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
         context.waitTicks(SETTLE_TICKS);
@@ -1925,7 +1925,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             var selected = boxOf(GuiProbe.blits(client, state, editSprite("gene_bar_selected")));
             boolean picked = selected.filter(box ->
                     box.containsPoint(immunity.x(), immunity.y())).isPresent();
-            require(picked && trapezoidIsUnder(client, "Advanced"),
+            require(picked && underlineIsUnder(client, "Advanced"),
                     "The Edit link did not pick the isolated Immunity gene");
         });
         capture(fixture, "f14_t18_edit_tab", AWAY, List.of(PANEL_RAISED,

@@ -786,6 +786,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // A donor's swatch colours follow its variant (F1.4d A9d).
             machineTest("aswatchofthedonorsownvariantisaccepted", 20),
             machineTest("aswatchonlyanothervarianthasisrefused", 20),
+            // The base keeps its least share of the mix (F1.5b Task 1).
+            machineTest("aforgedmixbelowthebasefloorisrefused", 20),
             speciesTest("thehatchcountopensaneditslot"),
             speciesTest("aphenotypepickreachesthesavedhatchling"),
             speciesTest("therigstillmakesatyrannosaurus"),
@@ -950,6 +952,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("finishonanincubatorpartfindsitscore", 20),
             machineTest("finishchangesnothingonanidlemachine", 40),
             machineTest("thedriveopenseveryedit", 20),
+            // The horn picks of the Triceratops (F1.5b Task 6), registered by GeneTestInit.
+            machineTest("thehatchedtriceratopshasthepickedhorns", 20),
             // The default base of an untouched Sequencer, registered by GeneTestInit.
             machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
             machineTest("beginrefusesagenomewithnodinosaurbase", 100),

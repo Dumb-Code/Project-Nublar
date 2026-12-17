@@ -53,7 +53,7 @@ final class EditLayout {
 
     private EditLayout(boolean narrow) {
         this.narrow = narrow;
-        this.labels = narrow ? new ScreenRectangle(100, 20, 126, 13) : viewSwitch();
+        this.labels = narrow ? new ScreenRectangle(100, 19, 126, 14) : viewSwitch();
         this.preview = narrow ? new ScreenRectangle(105, 33, 205, 91) : previewBox(false);
         this.picker = narrow ? new ScreenRectangle(201, 33, PANEL_WIDTH, 91) : panelBox();
         // A choice list still needs its 80 px of rows below the title.
@@ -132,8 +132,8 @@ final class EditLayout {
     }
 
     /**
-     * Returns the box of the Basic and Advanced labels and their trapezoid, which is cut to it: the
-     * strip of the frame's top bar left of the tabs.
+     * Returns the box of the Basic and Advanced labels and the line under the chosen one: the strip
+     * of the frame's top bar left of the tabs.
      */
     static ScreenRectangle viewSwitch() {
         return new ScreenRectangle(4, 0, 94, 19);

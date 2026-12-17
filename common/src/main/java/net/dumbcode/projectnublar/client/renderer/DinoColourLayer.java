@@ -4,6 +4,7 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -32,11 +33,11 @@ import net.minecraft.util.ARGB;
  * render type, so layers of different textures would otherwise draw in any sequence. Both passes of one layer share
  * a render type and keep their submit order.
  *
- * <p>A layer with a rolled or player colour draws recoloured instead (F1.5 Task 8c, D587): twice, as the tint and
- * white passes did, with {@link RecolourRenderTypes#translucent} and its packed recolour as the colour
- * ({@link RecolourMode#vertexColour}). While a shader pack draws ({@link RecolourMode#PACK_TINT}) it draws its
- * grey mask with a tint instead ({@link RecolourRenderTypes#translucentMask}). A layer with no colour, a fixed
- * layer, and every layer while {@link RecolourMode#VANILLA} draw exactly as above.
+ * <p>A layer with a rolled or player colour draws recoloured instead (F1.5 Task 8c, D587), with
+ * {@link RecolourRenderTypes#translucent} and its packed recolour as the colour ({@link RecolourMode#vertexColour}).
+ * While a shader pack draws ({@link RecolourMode#PACK_TINT}) it draws its grey mask with a tint instead
+ * ({@link RecolourRenderTypes#translucentMask}). {@link LayerVertexColours#passes} gives how often it draws. A layer
+ * with no colour, a fixed layer, and every layer while {@link RecolourMode#VANILLA} draw exactly as above.
  */
 public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState> {
     private static final int WHITE = 0xFFFFFFFF;
@@ -80,19 +81,23 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
                 || !renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_VISIBLE)[this.index]) {
             return;
         }
-        int baseColour = renderPassInfo.renderColor();
+        // The boxed colour as the state holds it: renderColor() unboxes it, and putting that back boxes it again for
+        // each layer in each frame.
+        Integer baseColour = renderPassInfo.getOrDefaultGeckolibData(DataTickets.RENDER_COLOR, WHITE);
         OrderedSubmitNodeCollector collector = renderTasks.order(this.drawRank + 1);
         int colour = renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_COLOURS)[this.index];
         RecolourMode mode = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOUR_MODE);
-        Integer recolour =
-                mode.vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS), this.index + 1);
+        LayerVertexColours recolours = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS);
+        int pass = this.index + 1;
+        Integer recolour = mode.vertexColour(recolours, pass);
         if (recolour != null) {
-            RenderType type = mode == RecolourMode.PACK_TINT
-                    ? RecolourRenderTypes.translucentMask(this.texture)
-                    : this.recolourType;
+            boolean shaderPack = mode == RecolourMode.PACK_TINT;
+            RenderType type = shaderPack ? RecolourRenderTypes.translucentMask(this.texture) : this.recolourType;
             state.addGeckolibData(DataTickets.RENDER_COLOR, recolour);
-            this.renderer.submitRenderTasks(renderPassInfo, collector, type);
-            this.renderer.submitRenderTasks(renderPassInfo, collector, type);
+            int passes = recolours.passes(pass, shaderPack);
+            for (int i = 0; i < passes; i++) {
+                this.renderer.submitRenderTasks(renderPassInfo, collector, type);
+            }
         } else {
             state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.opaque(colour));
             this.renderer.submitRenderTasks(renderPassInfo, collector, this.renderType);

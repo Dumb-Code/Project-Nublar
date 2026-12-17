@@ -27,6 +27,7 @@ import java.util.List;
  * @param randomGeneRange the most percent, up or down, that a random-gene donor gives each gene
  * @param rabbitAlbinoChance the albino chance, 0 to 1, that rabbit DNA adds at a share of {@code
  *     donorMaxShare} or more; a lower share adds less (D579)
+ * @param baseMinShare the least share in percent that the base dinosaur keeps in the mix (D919)
  */
 public record EditGates(
         int cloneThreshold,
@@ -46,7 +47,8 @@ public record EditGates(
         int previewCensorBelow,
         int hornListThreshold,
         double randomGeneRange,
-        double rabbitAlbinoChance) {
+        double rabbitAlbinoChance,
+        int baseMinShare) {
 
     /** How many thresholds each slot list has: one per slot. */
     static final int SLOTS = 3;
@@ -75,14 +77,16 @@ public record EditGates(
                     30,
                     75,
                     15.0,
-                    0.05);
+                    0.05,
+                    50);
 
     /**
      * Copies the two slot lists, then checks the copies and the values that the rules divide by or
      * count with.
      *
      * @throws IllegalArgumentException if a slot list is not {@link #isThresholdList a threshold
-     *     list}, or {@code clonesPerEditSlot} or {@code donorMaxShare} is below 1
+     *     list}, {@code clonesPerEditSlot} or {@code donorMaxShare} is below 1, or {@code
+     *     baseMinShare} is not 0 to 100
      * @throws NullPointerException if a slot list or one of its values is null
      */
     public EditGates {
@@ -106,6 +110,58 @@ public record EditGates(
                             + donorMaxShare
                             + " must be 1 or more");
         }
+        if (baseMinShare < 0 || baseMinShare > FULL_PERCENT) {
+            throw new IllegalArgumentException(
+                    "baseMinShare " + baseMinShare + " must be 0 to " + FULL_PERCENT);
+        }
+    }
+
+    /**
+     * Makes the values with the default {@link #baseMinShare()}. The record names every other
+     * component.
+     *
+     * @throws IllegalArgumentException if the canonical constructor refuses a value
+     * @throws NullPointerException if a slot list or one of its values is null
+     */
+    public EditGates(
+            int cloneThreshold,
+            int editThreshold,
+            int genderSureThreshold,
+            double genderRandomChance,
+            List<Integer> donorSlotThresholds,
+            int donorMaxShare,
+            int attackDefenseThreshold,
+            int clonesPerEditSlot,
+            int startingEditSlots,
+            List<Integer> specialSlotThresholds,
+            double variationPercent,
+            double morphChance,
+            int sliderRangeAtEditThreshold,
+            int sliderRangeAtFull,
+            int previewCensorBelow,
+            int hornListThreshold,
+            double randomGeneRange,
+            double rabbitAlbinoChance) {
+        this(
+                cloneThreshold,
+                editThreshold,
+                genderSureThreshold,
+                genderRandomChance,
+                donorSlotThresholds,
+                donorMaxShare,
+                attackDefenseThreshold,
+                clonesPerEditSlot,
+                startingEditSlots,
+                specialSlotThresholds,
+                variationPercent,
+                morphChance,
+                sliderRangeAtEditThreshold,
+                sliderRangeAtFull,
+                previewCensorBelow,
+                hornListThreshold,
+                randomGeneRange,
+                rabbitAlbinoChance,
+                DEFAULTS.baseMinShare());
     }
 
     /**

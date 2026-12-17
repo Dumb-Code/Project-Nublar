@@ -28,6 +28,8 @@ public enum EditVerdict {
     BASE_BELOW_CLONE_THRESHOLD,
     /** The base share and the donor shares do not add up to 100. */
     SHARES_NOT_ONE_HUNDRED,
+    /** The base has less share than the least that the base keeps in the mix (D919). */
+    BASE_BELOW_MIN_SHARE,
     /** The mix has more donors than the drive's open donor slots. */
     TOO_MANY_DONORS,
     /** A donor has more share than the most that one donor may have. */
@@ -58,8 +60,8 @@ public enum EditVerdict {
     SPECIAL_GENE_TWICE,
     /**
      * A look choice whose list is not open ({@link EditRules#isOpen}), or a pick that its list does
-     * not hold ({@link EditRules#lookEntries}): the horn and special lists are empty until F2.2 and
-     * F2.7 (decision 12).
+     * not hold ({@link EditRules#lookEntries}): only the Triceratops lists horns, and F2.7 fills
+     * the special list (decision 12).
      */
     LOOK_CLOSED,
     /** A Variant pick or a fixed layer of a variant that the species does not list. */

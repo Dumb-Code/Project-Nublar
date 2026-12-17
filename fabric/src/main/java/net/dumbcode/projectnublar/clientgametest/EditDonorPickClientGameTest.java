@@ -242,7 +242,7 @@ public final class EditDonorPickClientGameTest implements FabricClientGameTest {
         var id = Constants.modLoc("sequencer/edit/mix_part");
         var atlas = frame.client().getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
         float leftU = atlas.getSprite(id).getU0();
-        // Each part's three scissored colours share the same nine-slice left cap.
+        // Each part's scissored colours share the same nine-slice left cap.
         return GuiProbe.blits(frame.client(), frame.state(), id).stream()
                 .filter(blit ->
                         blit.x1() - blit.x0() == 1

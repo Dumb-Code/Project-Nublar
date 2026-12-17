@@ -15,10 +15,10 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -403,7 +403,7 @@ final class RaptorRecolourScene {
                 changed++;
                 if (chroma(pixel) >= MIN_CHROMA) {
                     withHue++;
-                    float hue = LayerRecolour.hueOf(pixel) * FULL_TURN_DEGREES;
+                    float hue = LayerTint.hueOf(pixel) * FULL_TURN_DEGREES;
                     if (Mth.degreesDifferenceAbs(hue, hueDegrees) <= tolerance) {
                         onHue++;
                     }

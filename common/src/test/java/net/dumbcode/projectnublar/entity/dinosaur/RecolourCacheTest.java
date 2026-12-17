@@ -12,26 +12,29 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * Each layer of an animal gets its packed recolour once per change (F1.5 Task 8c, D587): only a
  * coloured, tinted layer gets one; it shifts from the median of the animal's sex, or takes the hue
- * only when the client has no median; each coloured layer carries its vertex colours, boxed once;
- * and a frame with no change gets the same object.
+ * only when the client has no median; each coloured layer carries its vertex colours, boxed once,
+ * with its tint strength and opacity, and the base is always solid (D920); and a frame with no
+ * change gets the same object.
  */
 class RecolourCacheTest {
     private static final int BROWN = 0x462C20;
     private static final int GREEN = 0x3A5F2B;
+    private static final int PAINTED_BASE = 0x6D553C;
     private static final Palette.Median FEMALE_BASE = new Palette.Median(29.9F, 37.8F);
     private static final List<DinoLayer> LAYERS =
             List.of(new DinoLayer("base", 0), new DinoLayer("belly", 2), new DinoLayer("eyes", -1));
@@ -52,7 +55,10 @@ class RecolourCacheTest {
                 "cretaceous",
                 List.of(
                         new SpeciesProjection.LayerMedian(
-                                VariantLayer.ownSet("base"), Gender.FEMALE, FEMALE_BASE)));
+                                VariantLayer.ownSet("base"),
+                                Gender.FEMALE,
+                                FEMALE_BASE,
+                                PAINTED_BASE)));
     }
 
     @Test
@@ -65,9 +71,9 @@ class RecolourCacheTest {
 
         LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
 
-        int base = LayerRecolour.pack(BROWN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness());
+        int base = LayerTint.pack(LayerColour.of(BROWN), FEMALE_BASE, true);
         assertArrayEquals(
-                new int[] {base, base, LayerRecolour.NONE, LayerRecolour.NONE},
+                new int[] {base, base, LayerTint.NONE, LayerTint.NONE},
                 packed(colours),
                 "base pass, base layer, belly with no colour, fixed eyes");
     }
@@ -83,7 +89,7 @@ class RecolourCacheTest {
         LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
 
         assertEquals(colours.packed(0), colours.shaderColour(0));
-        assertEquals(RecolourMask.tint(BROWN), colours.packColour(0));
+        assertEquals(RecolourMask.tint(ARGB.opaque(BROWN)), colours.packColour(0));
         assertSame(colours.shaderColour(0), colours.shaderColour(0));
         assertNull(colours.shaderColour(2));
         assertNull(colours.packColour(3));
@@ -93,12 +99,81 @@ class RecolourCacheTest {
     void aLayerWithNoMedianOnTheClientTakesTheHueOnly() {
         DinoData data = coloured(Map.of(VariantLayer.ownSet("belly"), LayerColour.of(GREEN)));
 
-        assertEquals(
-                LayerRecolour.packHue(GREEN),
-                new RecolourCache().colours(data, projection(), LAYERS).packed(2));
-        assertEquals(
-                LayerRecolour.packHue(GREEN),
-                new RecolourCache().colours(data, null, LAYERS).packed(2));
+        int hueOnly = LayerTint.pack(LayerColour.of(GREEN), null, false);
+        assertEquals(hueOnly, new RecolourCache().colours(data, projection(), LAYERS).packed(2));
+        assertEquals(hueOnly, new RecolourCache().colours(data, null, LAYERS).packed(2));
+    }
+
+    /** The sliders of a layer reach its vertex colours: here 60 % tint and 40 % opacity. */
+    @Test
+    void aLayerPacksItsTintAndOpacity() {
+        LayerColour belly = new LayerColour(GREEN, 100, 40, 60);
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("belly"), belly));
+
+        LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
+
+        assertEquals(0x96, ARGB.alpha(colours.packed(2)), "9 of 15 tint, 6 of 15 opacity");
+        assertEquals(LayerTint.pack(belly, null, false), colours.shaderColour(2));
+        assertEquals(RecolourMask.tint(belly.argb()), colours.packColour(2));
+        assertEquals(102, ARGB.alpha(colours.packColour(2)));
+    }
+
+    /**
+     * A shader pack draws a grey mask, which has lost the painted colour: at 0 % tint strength the
+     * layer turned white. It goes back to its painted colour, and at 100 % it has its own.
+     */
+    @Test
+    void aShaderPackDrawsThePaintedColourAtNoTintStrength() {
+        SpeciesProjection projection = projection();
+
+        assertEquals(RecolourMask.tint(ARGB.opaque(PAINTED_BASE)), basePackColour(0, projection));
+        assertEquals(RecolourMask.tint(ARGB.opaque(GREEN)), basePackColour(100, projection));
+        assertEquals(0xFFFFFFFF, basePackColour(0, null), "no painted colour before the sync");
+    }
+
+    private static int basePackColour(int tintStrength, SpeciesProjection projection) {
+        LayerColour colour = new LayerColour(GREEN, 100, 100, tintStrength);
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), colour));
+        LayerVertexColours colours = new RecolourCache().colours(data, projection, LAYERS);
+        assertEquals(colours.packColour(0), colours.packColour(1), "base pass and base layer");
+        return colours.packColour(0);
+    }
+
+    /** Nothing is under the base, so its opacity never draws, in the base pass and as a layer. */
+    @Test
+    void theBasePassIsAlwaysSolid() {
+        LayerColour clear = new LayerColour(BROWN, 100, 0, 60);
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), clear));
+
+        LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
+
+        for (int index = 0; index <= 1; index++) {
+            assertEquals(0x9F, ARGB.alpha(colours.packed(index)), "its tint strength stays");
+            assertEquals(255, ARGB.alpha(colours.packColour(index)));
+            assertEquals(2, colours.passes(index, false));
+            assertEquals(2, colours.passes(index, true));
+        }
+    }
+
+    /**
+     * The renderer submits a solid layer two times and a see-through one once, so a layer covers
+     * what its opacity says. The shader has 16 steps and a shader pack 256, so 98 % is solid only
+     * in the shader.
+     */
+    @Test
+    void aSeeThroughLayerIsNotSolid() {
+        assertArrayEquals(new int[] {2, 2}, bellyPasses(100));
+        assertArrayEquals(new int[] {2, 1}, bellyPasses(98));
+        assertArrayEquals(new int[] {1, 1}, bellyPasses(50));
+        assertArrayEquals(new int[] {1, 1}, bellyPasses(0));
+    }
+
+    /** The submissions of the belly with the recolour shader and with a shader pack. */
+    private static int[] bellyPasses(int opacityPercent) {
+        LayerColour belly = new LayerColour(GREEN, 100, opacityPercent, 100);
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("belly"), belly));
+        LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
+        return new int[] {colours.passes(2, false), colours.passes(2, true)};
     }
 
     @Test
@@ -107,7 +182,7 @@ class RecolourCacheTest {
                 new RecolourCache().colours(new DinoData(), projection(), LAYERS);
 
         for (int recolour : packed(colours)) {
-            assertEquals(LayerRecolour.NONE, recolour);
+            assertEquals(LayerTint.NONE, recolour);
         }
     }
 
@@ -127,9 +202,7 @@ class RecolourCacheTest {
 
         assertSame(first, again);
         assertNotSame(first, changed);
-        assertEquals(
-                LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
-                changed.packed(0));
+        assertEquals(LayerTint.pack(LayerColour.of(GREEN), FEMALE_BASE, true), changed.packed(0));
     }
 
     /** The legacy Edit page changes the Sequencer's genome in place; its preview must follow. */
@@ -143,7 +216,7 @@ class RecolourCacheTest {
         data.setLayerColours(Map.of(VariantLayer.ownSet("base"), LayerColour.of(GREEN)));
 
         assertEquals(
-                LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
+                LayerTint.pack(LayerColour.of(GREEN), FEMALE_BASE, true),
                 cache.colours(data, projection, LAYERS).packed(0));
     }
 

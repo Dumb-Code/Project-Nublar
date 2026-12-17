@@ -20,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>The medians are the {@code median} of each {@code look.palettes} entry that names one: the
  * recolour of a hatched clone's layers (F1.5 Task 8c, D587) moves each texel by the rolled colour
  * minus its layer's median, and a client of a dedicated server has no species record to read it
- * from.
+ * from. Each entry also carries the painted colour of its layer ({@link #paintedOf}, F1.5b): the
+ * look of a layer with no colour, which a tint strength of 0 % goes back to.
  *
  * <p>Immutable.
  *
@@ -135,14 +136,43 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     }
 
     /**
-     * The median of one colour layer of one sex, or of both sexes. Immutable.
+     * Returns the colour that a layer is painted in, as one colour (D924): the entry of the sex,
+     * else the entry for both sexes, else the other sex's entry, as the Edit tab lists the layers
+     * of both sexes while the sex is Random.
      *
-     * @param layer  the variant and layer of the {@code look.palettes} entry
-     * @param sex    the sex of the entry, or null for an entry of both sexes
-     * @param median the entry's median saturation and lightness, or null if absent or over budget
+     * @param layer the variant and layer
+     * @param sex   the animal's gender
+     * @return the colour, {@code 0xRRGGBB}; white when no entry names the layer
      */
-    public record LayerMedian(
-            VariantLayer layer, @Nullable Gender sex, Palette.@Nullable Median median) {
+    public int paintedOf(VariantLayer layer, Gender sex) {
+        LayerMedian found = null;
+        for (LayerMedian entry : layers) {
+            if (!entry.layer().equals(layer)) {
+                continue;
+            }
+            if (entry.sex() == sex) {
+                return entry.paintedRgb();
+            }
+            if (found == null || entry.sex() == null) {
+                found = entry;
+            }
+        }
+        return found == null ? LayerColour.MAX_RGB : found.paintedRgb();
+    }
+
+    /**
+     * The median and the painted colour of one colour layer of one sex, or of both sexes.
+     * Immutable.
+     *
+     * @param layer      the variant and layer of the {@code look.palettes} entry
+     * @param sex        the sex of the entry, or null for an entry of both sexes
+     * @param median     the entry's median saturation and lightness, or null if absent or over
+     *                   budget
+     * @param paintedRgb the colour that the layer is painted in ({@link Palette.Layer#paintedRgb}),
+     *                   0 to {@link LayerColour#MAX_RGB}; white when the entry gives none
+     */
+    public record LayerMedian(VariantLayer layer, @Nullable Gender sex,
+                              Palette.@Nullable Median median, int paintedRgb) {
         /** The wire ids of the sex: an entry for both sexes, a male entry, a female entry. */
         private static final int BOTH_SEXES_ID = 0;
 
@@ -157,9 +187,10 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                         ByteBufCodecs.FLOAT, Palette.Median::lightness, LayerMedian::decodeMedian);
 
         /**
-         * The variant, the layer, the sex id (0 for both sexes), then optionally the saturation and
-         * lightness as 4-byte floats. A name longer than {@link VariantLayer#MAX_ID_LENGTH}, an
-         * unknown sex id or a median outside 0 to 100 fails the decode.
+         * The variant, the layer, the sex id (0 for both sexes), optionally the saturation and
+         * lightness as 4-byte floats, then the painted colour as a 4-byte integer. A name longer
+         * than {@link VariantLayer#MAX_ID_LENGTH}, an unknown sex id, a median outside 0 to 100 or
+         * a colour outside 0 to {@link LayerColour#MAX_RGB} fails the decode.
          */
         public static final StreamCodec<ByteBuf, LayerMedian> STREAM_CODEC =
                 StreamCodec.composite(
@@ -170,24 +201,38 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                         SEX_STREAM_CODEC, LayerMedian::sex,
                         ByteBufCodecs.optional(MEDIAN),
                         entry -> Optional.ofNullable(entry.median()),
+                        ByteBufCodecs.INT, LayerMedian::paintedRgb,
                         LayerMedian::decodeEntry);
 
         /**
          * Checks the components.
          *
-         * @throws NullPointerException if {@code layer} is null
+         * @throws NullPointerException     if {@code layer} is null
+         * @throws IllegalArgumentException if {@code paintedRgb} is outside 0 to
+         *                                  {@link LayerColour#MAX_RGB}
          */
         public LayerMedian {
             Objects.requireNonNull(layer, "layer");
+            if (paintedRgb < 0 || paintedRgb > LayerColour.MAX_RGB) {
+                throw new IllegalArgumentException("Not a painted colour: " + paintedRgb);
+            }
+        }
+
+        /** An entry that gives no painted colour: white. */
+        public LayerMedian(
+                VariantLayer layer, @Nullable Gender sex, Palette.@Nullable Median median) {
+            this(layer, sex, median, LayerColour.MAX_RGB);
         }
 
         private static LayerMedian decodeEntry(
                 String variant,
                 String layer,
                 @Nullable Gender sex,
-                Optional<Palette.Median> value) {
+                Optional<Palette.Median> value,
+                int paintedRgb) {
             try {
-                return new LayerMedian(new VariantLayer(variant, layer), sex, value.orElse(null));
+                return new LayerMedian(
+                        new VariantLayer(variant, layer), sex, value.orElse(null), paintedRgb);
             } catch (IllegalArgumentException e) {
                 throw new DecoderException("Bad species layer: " + e.getMessage(), e);
             }

@@ -5,11 +5,13 @@ import java.util.Map;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -21,9 +23,11 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A layer gets a recolour only when the player or the hatch coloured it ({@link
  * DinoData#colourOf}); a fixed layer (basic layer -1) and a layer with no colour get {@link
- * LayerRecolour#NONE} and draw as before. The shift is the colour's saturation and lightness minus
- * the median of the layer's texture for the animal's sex, which the server sends in the species
- * projection. A layer whose median the client does not have takes the hue only.
+ * LayerTint#NONE} and draw as before. The shift is the colour's saturation and lightness minus the
+ * median of the layer's texture for the animal's sex, which the server sends in the species
+ * projection. A layer whose median the client does not have takes the hue only. The tint for a
+ * shader pack goes back to the layer's painted colour at a low tint strength, which the projection
+ * holds too. The layer {@code base} is always solid: nothing is under it (D920).
  *
  * <p>Client render thread only; not thread-safe.
  */
@@ -71,34 +75,41 @@ final class RecolourCache {
         Gender sex = data.gender();
         int[] packed = new int[layers.size() + 1];
         int[] colours = new int[layers.size() + 1];
+        boolean[] solid = new boolean[layers.size() + 1];
         packed[0] = recolourOf(data, projection, BASE_LAYER, sex);
-        colours[0] = data.colourOf(BASE_LAYER).argb();
+        colours[0] = maskColourOf(data, projection, BASE_LAYER, sex);
+        solid[0] = LayerTint.isSolid(packed[0]);
         for (int i = 0; i < layers.size(); i++) {
             DinoLayer layer = layers.get(i);
             if (layer.getBasicLayer() == -1) {
-                packed[i + 1] = LayerRecolour.NONE;
+                packed[i + 1] = LayerTint.NONE;
             } else {
                 packed[i + 1] = recolourOf(data, projection, layer.getLayerName(), sex);
-                colours[i + 1] = data.colourOf(layer.getLayerName()).argb();
+                colours[i + 1] = maskColourOf(data, projection, layer.getLayerName(), sex);
             }
+            solid[i + 1] = LayerTint.isSolid(packed[i + 1]);
         }
-        return LayerVertexColours.of(packed, colours);
+        return LayerVertexColours.of(packed, colours, solid);
     }
 
     /**
-     * Returns the packed recolour of one layer, or {@link LayerRecolour#NONE} when it has no
-     * colour.
+     * Returns the colour that tints one layer's grey mask while a shader pack draws: its alpha is
+     * the opacity, and 255 for the base. With no projection a low tint strength goes to white.
      */
+    private static int maskColourOf(
+            DinoData data, @Nullable SpeciesProjection projection, String layer, Gender sex) {
+        int painted =
+                projection == null
+                        ? LayerColour.MAX_RGB
+                        : projection.paintedOf(VariantLayer.ownSet(layer), sex);
+        int colour = data.colourOf(layer).argb(painted);
+        return BASE_LAYER.equals(layer) ? ARGB.opaque(colour) : colour;
+    }
+
+    /** Returns the packed colour of one layer, or {@link LayerTint#NONE} when it has no colour. */
     static int recolourOf(
             DinoData data, @Nullable SpeciesProjection projection, String layer, Gender sex) {
-        LayerColour colour = data.colourOf(layer);
-        if (colour.isUnset()) {
-            return LayerRecolour.NONE;
-        }
-        int rgb = colour.argb();
         Palette.Median median = projection == null ? null : projection.medianOf(layer, sex);
-        return median == null
-                ? LayerRecolour.packHue(rgb)
-                : LayerRecolour.pack(rgb, median.saturation(), median.lightness());
+        return LayerTint.pack(data.colourOf(layer), median, BASE_LAYER.equals(layer));
     }
 }

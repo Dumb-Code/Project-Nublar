@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client.renderer.layer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.minecraft.util.ARGB;
 import org.junit.jupiter.api.Test;
 
@@ -41,11 +43,22 @@ class RecolourMaskTest {
 
     @Test
     void aTintPast255IsScaledDownAsAWholeSoTheHueStays() {
-        int tint = RecolourMask.tint(0xF08040);
+        int tint = RecolourMask.tint(0xFFF08040);
 
         assertEquals(255, ARGB.red(tint));
         assertEquals(255, ARGB.alpha(tint));
-        assertEquals(LayerRecolour.hueOf(0xF08040), LayerRecolour.hueOf(tint), 1F / 360);
+        assertEquals(LayerTint.hueOf(0xF08040), LayerTint.hueOf(tint), 1F / 360);
+    }
+
+    /** A pack multiplies the mask's alpha by the tint's, so the tint carries the opacity (D920). */
+    @Test
+    void theTintKeepsTheOpacity() {
+        int half = RecolourMask.tint(new LayerColour(BLUE, 100, 50, 100).argb());
+
+        assertEquals(127, ARGB.alpha(half), "the floor of 127.5");
+        assertEquals(ARGB.transparent(RecolourMask.tint(BLUE)), ARGB.transparent(half));
+        assertEquals(0, ARGB.alpha(RecolourMask.tint(new LayerColour(BLUE, 100, 0, 100).argb())));
+        assertEquals(255, ARGB.alpha(RecolourMask.tint(LayerColour.of(BLUE).argb())));
     }
 
     @Test

@@ -1,9 +1,13 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -19,6 +23,8 @@ import org.jetbrains.annotations.Nullable;
  * legacy Edit page. Client thread only.
  */
 final class LegacyEntityPreview {
+    private static final String PREVIEW_UUID_NAME = Constants.MODID + ":preview/";
+
     /**
      * Creates a preview entity in the client level. Like 1.20.1 {@code EntityType.create(Level)},
      * only the type's feature flags are checked: 26.2's {@code create(Level, EntitySpawnReason)}
@@ -28,6 +34,10 @@ final class LegacyEntityPreview {
      * BaseSpawner.SET_DISPLAY_ENTITY_ID}). A 26.2 entity takes its id from {@code
      * Level.getNextEntityId()}, which is 0 on the client (only the server hands out ids), and
      * {@code getId()} throws on 0. The renderer reads the id of every living entity it draws.
+     *
+     * <p>It also gets the one UUID of its type ({@link #previewUuid}). The constructor gives each
+     * entity a random UUID, and a look that comes from the UUID, such as the horns of a Triceratops
+     * with no pick, would change each time the screen makes the animal again.
      */
     @Nullable
     Entity createPreview(EntityType<?> type) {
@@ -38,8 +48,19 @@ final class LegacyEntityPreview {
         Entity entity = type.create(level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
         if (entity != null) {
             entity.setId(-1);
+            entity.setUUID(previewUuid(EntityType.getKey(type)));
         }
         return entity;
+    }
+
+    /**
+     * Returns the UUID of every preview animal of a type: the same one at each call, in each world
+     * and after a restart of the game.
+     *
+     * @param type the id of the entity type
+     */
+    static UUID previewUuid(Identifier type) {
+        return UUID.nameUUIDFromBytes((PREVIEW_UUID_NAME + type).getBytes(StandardCharsets.UTF_8));
     }
 
     /**

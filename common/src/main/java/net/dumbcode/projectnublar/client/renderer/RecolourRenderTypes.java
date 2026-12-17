@@ -18,7 +18,7 @@ import net.minecraft.util.Util;
  * The render types of the dinosaur layer recolour (F1.5 Task 8c, D587): vanilla's {@code
  * entity_cutout} and {@code entity_translucent}, with the shader {@code
  * projectnublar:core/dino_recolour} in place of {@code core/entity}. The shader reads the vertex
- * colour as a packed recolour ({@code LayerRecolour}), so these types draw only a layer that has a
+ * colour as a packed recolour ({@code LayerTint}), so these types draw only a layer that has a
  * rolled or player colour.
  *
  * <p>While a shader pack is in use, Iris draws both pipelines with the pack's own entity programs

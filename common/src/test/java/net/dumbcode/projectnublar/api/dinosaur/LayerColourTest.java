@@ -12,7 +12,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link LayerColour}: its bounds, its save form and the one ARGB tint that today's renderer draws.
+ * {@link LayerColour}: its bounds, its save form, its saturated colour and the one ARGB tint that a
+ * grey mask is multiplied by while a shader pack draws.
  */
 class LayerColourTest {
     @BeforeAll
@@ -60,11 +61,36 @@ class LayerColourTest {
         assertTrue((half >> 16 & 0xFF) > 0x4C && (half >> 16 & 0xFF) < 0xFF, "half way between");
     }
 
+    /** The shader path packs the saturated colour; the shader-pack path goes on to the tint. */
+    @Test
+    void saturatedRgbIsTheFirstStepOfArgb() {
+        for (int saturation = 0; saturation <= 100; saturation += 25) {
+            LayerColour full = new LayerColour(0xC08040, saturation, 100, 100);
+            assertEquals(0xFF000000 | full.saturatedRgb(), full.argb(), saturation + " %");
+            assertEquals(
+                    full.saturatedRgb(),
+                    new LayerColour(0xC08040, saturation, 30, 10).saturatedRgb(),
+                    "the opacity and the tint strength change nothing");
+        }
+        assertEquals(0xC08040, LayerColour.of(0xC08040).saturatedRgb());
+        assertEquals(0x4C4C4C, new LayerColour(0xFF0000, 0, 100, 100).saturatedRgb());
+    }
+
     @Test
     void tintStrengthPullsTheColourTowardWhite() {
         assertEquals(0xFFFFFFFF, new LayerColour(0x123456, 100, 100, 0).argb(), "no tint");
         int half = new LayerColour(0x000000, 100, 100, 50).argb();
         assertEquals(0xFF7F7F7F, half, "half way from white to black, by the vanilla sRGB lerp");
+    }
+
+    /** A grey mask has lost the painted colour, so 0 % goes back to that and not to white. */
+    @Test
+    void theTintOfAMaskGoesFromThePaintedColourToTheColour() {
+        int painted = 0x6D553C;
+
+        assertEquals(0xFF6D553C, new LayerColour(0x123456, 100, 100, 0).argb(painted));
+        assertEquals(0xFF123456, new LayerColour(0x123456, 100, 100, 100).argb(painted));
+        assertEquals(0x7F6D553C, new LayerColour(0x123456, 100, 50, 0).argb(painted));
     }
 
     @Test

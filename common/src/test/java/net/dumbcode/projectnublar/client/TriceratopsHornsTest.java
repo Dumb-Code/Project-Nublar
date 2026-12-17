@@ -1,18 +1,25 @@
 package net.dumbcode.projectnublar.client;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * Each Triceratops shows one of the four horn sets in one of the three horn colours, picked from its UUID. The UUID
- * is the only input and is saved with the animal, so an animal keeps its horns after a save and reload, and after an
- * update of the mod. Every set and every colour can come up, so all of the horn art shows in a herd.
+ * Each Triceratops shows one of the four horn sets in one of the three horn colours: the picks of its genome, else
+ * the ones of its UUID. The UUID is saved with the animal, so an animal with no pick keeps its horns after a save and
+ * reload, and after an update of the mod. Every set and every colour can come up, so all of the horn art shows in a
+ * herd.
  */
 class TriceratopsHornsTest {
 
@@ -26,18 +33,44 @@ class TriceratopsHornsTest {
         return ids;
     }
 
+    /** The horns whose layer draws on an animal with no pick. */
+    private static TriceratopsHorns shownOn(UUID animal) {
+        return shownOn(LookChoices.NONE, animal);
+    }
+
+    /**
+     * The horns whose layer draws on an animal: one of the twelve, never none or two. The numbers are the ones that
+     * {@code Dinosaur.hornSet} and {@code hornColour} give the renderer.
+     */
+    private static TriceratopsHorns shownOn(LookChoices look, UUID animal) {
+        int hornSet = HornLook.set(look, animal);
+        int hornColour = HornLook.colour(look, animal);
+        TriceratopsHorns shown = null;
+        for (int set = 1; set <= TriceratopsHorns.SETS; set++) {
+            for (int colour = 0; colour < TriceratopsHorns.COLOURS.size(); colour++) {
+                TriceratopsHorns horns = new TriceratopsHorns(set, colour);
+                if (horns.areOn(hornSet, hornColour)) {
+                    assertNull(shown, animal + " shows two horn layers");
+                    shown = horns;
+                }
+            }
+        }
+        assertNotNull(shown, animal + " shows no horn layer");
+        return shown;
+    }
+
     @Test
     void theSameUuidAlwaysGivesTheSameHorns() {
         for (UUID id : sampleUuids()) {
             // A reload reads the UUID back from the save as a new object.
             UUID reloaded = UUID.fromString(id.toString());
-            assertEquals(TriceratopsHorns.of(id), TriceratopsHorns.of(reloaded), id.toString());
+            assertEquals(shownOn(id), shownOn(reloaded), id.toString());
         }
         // Pinned picks: a changed formula would give every saved animal new horns. The last UUID has a negative hash.
-        assertEquals(new TriceratopsHorns(1, 0), TriceratopsHorns.of(UUID.fromString("00000000-0000-0000-0000-000000000000")));
-        assertEquals(new TriceratopsHorns(4, 1), TriceratopsHorns.of(UUID.fromString("00000000-0000-0000-0000-000000000007")));
-        assertEquals(new TriceratopsHorns(3, 2), TriceratopsHorns.of(UUID.fromString("00000000-0000-0000-0000-00000000000a")));
-        assertEquals(new TriceratopsHorns(4, 0), TriceratopsHorns.of(UUID.fromString("00000000-0000-0000-0000-0000ffffffff")));
+        assertEquals(new TriceratopsHorns(1, 0), shownOn(UUID.fromString("00000000-0000-0000-0000-000000000000")));
+        assertEquals(new TriceratopsHorns(4, 1), shownOn(UUID.fromString("00000000-0000-0000-0000-000000000007")));
+        assertEquals(new TriceratopsHorns(3, 2), shownOn(UUID.fromString("00000000-0000-0000-0000-00000000000a")));
+        assertEquals(new TriceratopsHorns(4, 0), shownOn(UUID.fromString("00000000-0000-0000-0000-0000ffffffff")));
     }
 
     @Test
@@ -50,9 +83,26 @@ class TriceratopsHornsTest {
         }
         Set<TriceratopsHorns> picked = new HashSet<>();
         for (UUID id : sampleUuids()) {
-            picked.add(TriceratopsHorns.of(id));
+            picked.add(shownOn(id));
         }
         assertEquals(expected, picked);
+    }
+
+    /** Each entry of the two lists draws the texture that the art names so, whatever the UUID gives. */
+    @Test
+    void eachPickDrawsItsOwnTexture() {
+        assertEquals(List.of("horn1", "horn2", "horn3", "horn4"), HornLook.SETS);
+        assertEquals(List.of("brown", "grey", "black"), HornLook.COLOURS);
+        UUID animal = UUID.fromString("00000000-0000-0000-0000-000000000000");
+        for (String set : HornLook.SETS) {
+            assertEquals(set, shownOn(picks(set, "brown"), animal).layerName());
+            assertEquals(set + "_grey", shownOn(picks(set, "grey"), animal).layerName());
+            assertEquals(set + "_black", shownOn(picks(set, "black"), animal).layerName());
+        }
+    }
+
+    private static LookChoices picks(String set, String colour) {
+        return new LookChoices(Phenotype.NONE, Optional.of(set), Optional.of(colour), List.of());
     }
 
     @Test

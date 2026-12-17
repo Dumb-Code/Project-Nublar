@@ -51,8 +51,8 @@ final class CardModel {
     /** The Inspect view's room above the animal: the row of "‹ Back", as {@link PreviewFit}'s. */
     private static final int INSPECT_ROOM_ABOVE = 16;
 
-    /** The speed of the animals of the screen before the framework: 5 degrees in a tick. */
-    static final double TURN_DEGREES_PER_SECOND = 100;
+    /** The slow turn of this card and of the Edit tab's preview: one turn in 12 seconds. */
+    static final double TURN_DEGREES_PER_SECOND = 30;
 
     /** The angle that a new animal starts at: it looks past the player, so its side shows. */
     static final double START_DEGREES = 40;
@@ -270,7 +270,7 @@ final class CardModel {
      * @param held true while the player drags the animal
      */
     void turn(double nowSeconds, boolean held) {
-        this.turns = EditPreview.turnsByItself(MotionSettings.reducedMotion(), held);
+        this.turns = EditPreview.turnsByItself(MotionSettings.reducedMotion(), held, false);
         if (this.turns) {
             this.view.turn(nowSeconds - this.turnedUntil);
         }

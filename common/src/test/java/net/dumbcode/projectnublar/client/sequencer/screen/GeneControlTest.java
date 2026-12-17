@@ -248,7 +248,7 @@ class GeneControlTest {
             assertEquals(genome(), ChoiceList.pick(model(74, genome()), horn, "one"));
             DinoData picked = ChoiceList.pick(model(75, genome()), horn, "one");
             assertEquals(1, picked.editCount());
-            // The species lists no horn id until F2.2, so the check refuses this one (F7).
+            // The test species lists no horn id, so the check refuses this one (F7).
             assertEquals(EditVerdict.LOOK_CLOSED, model(75, picked).verdict());
             assertEquals(genome(), ChoiceList.pick(model(75, picked), horn, "one"));
         }

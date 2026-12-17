@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import org.junit.jupiter.api.Test;
 
-/** The zoom in small steps and the pan by hand of a preview (F1.4d, D910). */
+/** The zoom in small steps, the pan by hand and the slow turn of a preview (F1.4d, D910). */
 class PreviewViewTest {
     private static final double TOLERANCE = 1.0e-3;
 
@@ -90,6 +90,36 @@ class PreviewViewTest {
         pan(view, 30, -20);
         assertEquals(POINTER_X + 30, screenX(view, POINTER_X), TOLERANCE);
         assertEquals(POINTER_Y - 20, screenY(view, POINTER_Y), TOLERANCE);
+    }
+
+    @Test
+    void aQuarterTurnTakesThreeSeconds() {
+        PreviewView view = new PreviewView();
+
+        view.turn(3);
+        assertEquals(CardModel.START_DEGREES + 90, view.degrees(), TOLERANCE);
+        view.turn(6);
+        assertEquals(CardModel.START_DEGREES + 90 + 180, view.degrees(), TOLERANCE);
+        // A whole turn comes back to the same angle.
+        view.turn(12);
+        assertEquals(CardModel.START_DEGREES + 90 + 180, view.degrees(), TOLERANCE);
+    }
+
+    @Test
+    void aPausedViewStillTurnsByHand() {
+        PreviewView view = new PreviewView();
+        assertFalse(view.isPaused());
+        view.setPaused(true);
+
+        view.drag(30);
+        assertEquals(CardModel.START_DEGREES + 30, view.degrees(), TOLERANCE);
+
+        // A double-click or a new animal starts the view again and keeps the pause.
+        view.reset();
+        assertEquals(CardModel.START_DEGREES, view.degrees(), TOLERANCE);
+        assertTrue(view.isPaused());
+        view.setPaused(false);
+        assertFalse(view.isPaused());
     }
 
     private static boolean zoomAt(PreviewView view, double wheel) {

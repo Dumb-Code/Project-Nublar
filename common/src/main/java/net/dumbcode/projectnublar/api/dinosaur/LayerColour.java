@@ -10,14 +10,15 @@ import net.minecraft.util.ARGB;
  * strength of the layer (D583: each editable layer has its own colour). The genome keeps it under
  * the layer's {@link VariantLayer} (D811). Immutable.
  *
- * <p>Today's renderer draws one ARGB tint per layer ({@link #argb()}, decision 20). It draws each
- * tint opaque ({@code DinoColourLayer}), so the opacity is saved but not drawn yet; skin rendering
- * (F2.2) draws it.
+ * <p>The three percents each do one thing on the animal (D920): the saturation makes the colour
+ * more grey, the tint strength mixes the painted texture with the coloured one, and the opacity
+ * lets the layers below show. {@link LayerTint} packs them for the mod's own shader. While a shader
+ * pack draws, the layer is a grey mask times the one tint {@link #argb(int)}.
  *
  * @param rgb the colour, {@code 0xRRGGBB}, from 0 to {@link #MAX_RGB}
  * @param saturationPercent how much of the colour's own saturation the layer keeps: 0 is its grey,
  *     100 the colour itself
- * @param opacityPercent how opaque the layer is, 0 to 100
+ * @param opacityPercent how opaque the layer is, 0 to 100; the base layer always draws opaque
  * @param tintStrengthPercent how strongly the colour tints the layer: 0 is no tint, 100 the full
  *     colour
  */
@@ -95,18 +96,38 @@ public record LayerColour(
     }
 
     /**
-     * Returns the one ARGB tint that today's renderer draws for the layer. The saturation pulls the
-     * colour toward its grey, the tint strength pulls the result toward white, and the opacity is
-     * the alpha. {@link #UNSET} gives {@code 0x00FFFFFF}.
+     * Returns the colour after its saturation only: 0 % is its grey, 100 % the colour itself. The
+     * first step of {@link #argb()} and the colour that {@link LayerTint#pack} shifts a layer to.
+     *
+     * @return the colour, {@code 0xRRGGBB}
+     */
+    public int saturatedRgb() {
+        float saturation = saturationPercent / (float) MAX_PERCENT;
+        return ARGB.srgbLerp(saturation, ARGB.greyscale(rgb), rgb);
+    }
+
+    /**
+     * Returns the layer as one ARGB tint, for a render path that multiplies the painted texture by
+     * it: {@link #argb(int)} with white, so a tint strength of 0 % leaves the texture as it is.
+     * {@link #UNSET} gives {@code 0x00FFFFFF}.
      */
     public int argb() {
-        int colour = ARGB.opaque(rgb);
-        int saturated =
-                ARGB.srgbLerp(
-                        saturationPercent / (float) MAX_PERCENT, ARGB.greyscale(colour), colour);
+        return argb(MAX_RGB);
+    }
+
+    /**
+     * Returns the layer as one ARGB tint, for a render path that multiplies a grey mask by it. The
+     * saturation pulls the colour toward its grey ({@link #saturatedRgb()}), the tint strength
+     * pulls the result toward the painted colour, which the mask has lost, and the opacity is the
+     * alpha.
+     *
+     * @param paintedRgb the colour at a tint strength of 0 %, {@code 0xRRGGBB}: the one that the
+     *     layer is painted in ({@link SpeciesProjection#paintedOf})
+     */
+    public int argb(int paintedRgb) {
         int tinted =
                 ARGB.srgbLerp(
-                        tintStrengthPercent / (float) MAX_PERCENT, ARGB.opaque(MAX_RGB), saturated);
+                        tintStrengthPercent / (float) MAX_PERCENT, paintedRgb, saturatedRgb());
         return ARGB.color(opacityPercent / (float) MAX_PERCENT, tinted);
     }
 }

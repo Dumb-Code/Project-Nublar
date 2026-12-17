@@ -196,14 +196,16 @@ final class ColourTools {
 
     /**
      * Shows the selected layer's colour: the wheel, the strip and the sliders move to it unless the
-     * tools made it; the sliders' fill and values always show it.
+     * tools made it; the sliders' fill and values always show it. A layer with no colour shows its
+     * painted colour, so the first move of a tool starts from what the animal shows.
      *
      * @param next the selected layer's colour, or unset
+     * @param paintedRgb the colour that the layer is painted in, {@code 0xRRGGBB}
      */
-    void follow(LayerColour next) {
-        this.colour = next;
-        LayerColour shown = next.isUnset() ? LayerColour.of(next.rgb()) : next;
-        if (!next.equals(this.toolColour)) {
+    void follow(LayerColour next, int paintedRgb) {
+        LayerColour shown = next.isUnset() ? LayerColour.of(paintedRgb) : next;
+        this.colour = shown;
+        if (!shown.equals(this.toolColour)) {
             ColourRules.Hsv hsv = ColourRules.hsv(shown.rgb());
             this.wheel.setColour(hsv.hue(), hsv.saturation());
             this.wheel.setBrightness(hsv.value());
@@ -213,7 +215,7 @@ final class ColourTools {
                 this.sliders.get(i).setValue(percentOf(shown, SETTINGS.get(i)));
             }
         }
-        this.toolColour = next;
+        this.toolColour = shown;
         int rgb = ARGB.opaque(shown.rgb());
         if (this.fill.top() != rgb) {
             this.fill = new ColourSwatch(rgb, rgb, rgb);

@@ -128,9 +128,9 @@ class EffectPanelTest {
         assertEquals(
                 Set.of(gene("immunity"), gene("underwater_capacity")),
                 Set.of(rows.get(0).gene(), rows.get(1).gene()),
-                "the two +50% rows do not come first");
+                "the two +25% rows do not come first");
         EffectPanel.Row tamability = rowOf(rows, "tamability");
-        assertEquals(35.0, tamability.percent(), 1e-9);
+        assertEquals(21.0, tamability.percent(), 1e-9);
         assertEquals(WOLF_COLOURS, tamability.parts().get(0).colours());
         EffectPanel.Row immunity = rowOf(rows, "immunity");
         assertEquals(TURTLE_COLOURS, immunity.parts().get(0).colours());
@@ -307,7 +307,7 @@ class EffectPanelTest {
     void aVillagerDonorsRowsReadRandom() {
         DinoData candidate =
                 EditModel.withDonorShare(baseOnly(), info(EntityTypes.VILLAGER), 20, GATES);
-        candidate = EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 50, GATES);
+        candidate = EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 30, GATES);
 
         List<EffectPanel.Row> rows =
                 EffectPanel.rowsOf(model(candidate), type -> type == EntityTypes.VILLAGER);
@@ -364,17 +364,18 @@ class EffectPanelTest {
         throw new AssertionError("no row of " + name + " in " + rows);
     }
 
+    /** A mix that leaves the base 60 %, so one more donor of 10 % fits above the base's floor. */
     private static DinoData turtleAndWolf() {
         DinoData candidate =
-                EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 50, GATES);
-        return EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 25, GATES);
+                EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 25, GATES);
+        return EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 15, GATES);
     }
 
     private static DinoData threeDonors() {
         DinoData candidate =
-                EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 30, GATES);
-        candidate = EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 30, GATES);
-        return EditModel.withDonorShare(candidate, info(EntityTypes.PIG), 30, GATES);
+                EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 20, GATES);
+        candidate = EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 15, GATES);
+        return EditModel.withDonorShare(candidate, info(EntityTypes.PIG), 15, GATES);
     }
 
     private static EditModel model(DinoData candidate) {

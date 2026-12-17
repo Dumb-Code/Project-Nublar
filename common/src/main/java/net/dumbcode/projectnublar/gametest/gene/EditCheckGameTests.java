@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -48,6 +49,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * GameTests of the server's check of the edit packet (F1.5 Tasks 10 and 22): a mock server player
@@ -72,6 +74,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *   <li>{@code abasepicktakestheselectiononlywhilethegenomehasnone}
  *   <li>{@code aswatchofthedonorsownvariantisaccepted}
  *   <li>{@code aswatchonlyanothervarianthasisrefused}
+ *   <li>{@code aforgedmixbelowthebasefloorisrefused}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -600,6 +603,67 @@ public final class EditCheckGameTests {
         send(player, sequencer, blackWolfMix(wolfColour(helper, "pale")));
         assertUnchanged(helper, sequencer, before, "a colour of the Pale Wolf");
         helper.succeed();
+    }
+
+    /**
+     * A forged wish whose base has less than its least share ({@code editing.base_min_share}, D919)
+     * is refused with that reason and changes nothing. The two share settings of the server file
+     * have their defaults for this test only, so it holds on a server with other values.
+     */
+    public static void aForgedMixBelowTheBaseFloorIsRefused(GameTestHelper helper) {
+        ModConfigSpec.IntValue floor = shareSetting("base_min_share");
+        ModConfigSpec.IntValue most = shareSetting("donor_max_share");
+        int floorBefore = floor.getAsInt();
+        int mostBefore = most.getAsInt();
+        try {
+            floor.set(EditGates.DEFAULTS.baseMinShare());
+            most.set(EditGates.DEFAULTS.donorMaxShare());
+            assertBaseFloor(helper, EditGates.DEFAULTS.baseMinShare());
+        } finally {
+            floor.set(floorBefore);
+            most.set(mostBefore);
+        }
+        helper.succeed();
+    }
+
+    private static ModConfigSpec.IntValue shareSetting(String name) {
+        return NublarConfig.SERVER_SPEC.getValues().get("editing." + name);
+    }
+
+    /**
+     * Fails unless two donors are stored with the base at {@code floor} and refused with the base
+     * one below it, so only the floor refuses the wish.
+     */
+    private static void assertBaseFloor(GameTestHelper helper, int floor) {
+        DriveData drive =
+                rexDrive(UUID.randomUUID())
+                        .withSample(fullSample(EntityTypes.WOLF))
+                        .withSample(fullSample(EntityTypes.PIG));
+        SequencerBlockEntity sequencer = place(helper, drive);
+        BaseSpecies rex = BaseSpecies.of(EntityInit.TYRANNOSAURUS_REX.get(), SpeciesRegistry::get);
+        DinoData atFloor = wolfAndPigMix(floor);
+        helper.assertValueEqual(
+                sequencer.applyEdit(atFloor, rex), EditVerdict.OK, "the base at its floor");
+        assertAccepted(helper, sequencer, drive, atFloor);
+        DinoData before = sequencer.getDinoData().copy();
+
+        helper.assertValueEqual(
+                sequencer.applyEdit(wolfAndPigMix(floor - 1), rex),
+                EditVerdict.BASE_BELOW_MIN_SHARE,
+                "the base one below its floor");
+
+        assertUnchanged(helper, sequencer, before, "a mix below the base floor");
+    }
+
+    /** A Tyrannosaurus at {@code baseShare} with a wolf and a pig that share the rest. */
+    private static DinoData wolfAndPigMix(int baseShare) {
+        DinoData wish = rexWish();
+        wish.setBasePercentage(baseShare);
+        wish.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), WOLF_SHARE);
+        wish.addEntity(
+                new DinoData.EntityInfo(EntityTypes.PIG, null),
+                FULL_PERCENT - WOLF_SHARE - baseShare);
+        return wish;
     }
 
     /** All the Tyrannosaurus, Black Wolf and Pale Wolf DNA, and no Colour gene. */

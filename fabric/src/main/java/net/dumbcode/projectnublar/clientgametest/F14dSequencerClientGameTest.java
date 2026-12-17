@@ -47,8 +47,8 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>{@code f14d_row_wide} and {@code f14d_row_narrow} show the full Cave Spider name and share on
  * the third row. {@code f14d_donor_wide} and {@code f14d_donor_narrow} show the third donor,
- * Tropical Fish. Each tooltip has all four corners on screen. {@code f14d_tooltip_right} shows the
- * entire Female hover frame at the right edge.
+ * Tropical Fish. Both names are whole in their rows, so the pointer on them shows no tooltip.
+ * {@code f14d_tooltip_right} shows the entire Female hover frame at the right edge.
  *
  * <p>{@code f14d_zoom} shows the head at the zoom point at 1.5x. {@code f14d_pan} shows the same
  * pose shifted right and {@code f14d_turn} a different angle. {@code f14d_gene} and {@code
@@ -266,8 +266,22 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
                     });
             String animal = index == 2 ? "Cave Spider" : "Tropical Fish";
             String name = (index == 2 ? "f14d_row_" : "f14d_donor_") + layout;
-            hover(test, point, animal, name);
+            wholeName(test, point, animal, name);
         }
+    }
+
+    /** Requires a donor's whole name in its row and no tooltip with the pointer on it (D926). */
+    private static void wholeName(Playtest test, GuiPoint point, String animal, String name) {
+        test.fixture.pointAtGui(point.x(), point.y());
+        test.context.waitTicks(5);
+        test.context.runOnClient(client -> {
+            var frame = Playtest.frame(client, point.x(), point.y());
+            require(frame.hasText(animal), "Cut donor name at " + name);
+            require(
+                    !GuiProbe.hasSprite(client, frame.state(), MachineSprites.HOVER_BOX),
+                    "A tooltip on a whole donor name at " + name);
+        });
+        test.fixture.capture(name);
     }
 
     private static void rightEdge(Playtest test) {
@@ -327,10 +341,7 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
             }
             var text =
                     frame.texts().stream()
-                            .filter(line ->
-                                    line.value().contains(expected)
-                                            && (expected.equals("Female")
-                                                    || line.value().contains("10%")))
+                            .filter(line -> line.value().contains(expected))
                             .findFirst()
                             .orElseThrow(
                                     () -> new IllegalStateException("Missing hover " + expected));

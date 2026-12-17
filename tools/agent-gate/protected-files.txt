@@ -248,6 +248,7 @@ common/src/generated/resources/data/projectnublar/test_instance/afertilityeditch
 common/src/generated/resources/data/projectnublar/test_instance/afilteroveritsconfigdurabilitybreaksafteronerun.json
 common/src/generated/resources/data/projectnublar/test_instance/aflipsendsitssyncatonce.json
 common/src/generated/resources/data/projectnublar/test_instance/aforgededitleavesthegenomeunchanged.json
+common/src/generated/resources/data/projectnublar/test_instance/aforgedmixbelowthebasefloorisrefused.json
 common/src/generated/resources/data/projectnublar/test_instance/afossilclickedonthepouchgoesin.json
 common/src/generated/resources/data/projectnublar/test_instance/afossilnamesqualityspeciesandpiece.json
 common/src/generated/resources/data/projectnublar/test_instance/afossiltubeshowsspeciespercentandstate.json
@@ -730,6 +731,7 @@ common/src/generated/resources/data/projectnublar/test_instance/thegeneratorburn
 common/src/generated/resources/data/projectnublar/test_instance/thegeneratormenusyncsburnandenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/thegeneratortitleisitsblockname.json
 common/src/generated/resources/data/projectnublar/test_instance/thehatchcountopensaneditslot.json
+common/src/generated/resources/data/projectnublar/test_instance/thehatchedtriceratopshasthepickedhorns.json
 common/src/generated/resources/data/projectnublar/test_instance/thehatchtimeistheplacingtimeplustwelvehundredticks.json
 common/src/generated/resources/data/projectnublar/test_instance/thehighestjumplandswithnofalldamage.json
 common/src/generated/resources/data/projectnublar/test_instance/thehoverkeychangesonceasecondatmost.json
@@ -852,6 +854,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/gene/EditCheckGameTests
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/EmptyGeneTableGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/GeneDataGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/GeneTestInit.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/gene/HornLookGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/MachineFinishGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/SyringeTabGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/TesterDriveGameTests.java

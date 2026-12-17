@@ -29,7 +29,8 @@ import org.jetbrains.annotations.Nullable;
  *     alone for a species that lists none
  * @param colourLayers the species' colour layers with their sex, in the order of its file
  * @param lookLists the ids that the horn and special gene lists offer ({@link
- *     EditRules#lookEntries}); none until F2.2 and F2.7 fill them (decision 12)
+ *     EditRules#lookEntries}): the horn sets and horn colours of {@link HornLook} for the
+ *     Triceratops, and no special gene until F2.7 fills that list (decision 12)
  */
 public record BaseSpecies(
         boolean dinosaur,
@@ -62,7 +63,7 @@ public record BaseSpecies(
 
     /**
      * Makes the facts of a species whose horn and special gene lists offer nothing ({@link
-     * LookLists#NONE}), as every species has until F2.2 and F2.7 (decision 12).
+     * LookLists#NONE}).
      *
      * @param dinosaur whether the species is a dinosaur of the mod
      * @param noDonorJump whether the species takes no jump
@@ -97,14 +98,15 @@ public record BaseSpecies(
         if (!DefaultBase.isDinosaur(type)) {
             return NOT_A_DINOSAUR;
         }
-        Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        boolean horns = hasHorns(BuiltInRegistries.ENTITY_TYPE.getKey(type));
         SpeciesData.Look look = species.apply(type).look();
         return new BaseSpecies(
                 true,
                 DonorEffects.noDonorJump(type),
-                EntityInit.TRICERATOPS.getId().equals(id),
+                horns,
                 variantsOf(look),
-                colourLayersOf(look));
+                colourLayersOf(look),
+                lookListsOf(horns));
     }
 
     /**
@@ -126,12 +128,14 @@ public record BaseSpecies(
                 layers.add(new ColourLayer(layer.layer(), layer.sex()));
             }
         }
+        boolean horns = hasHorns(EntityType.getKey(type));
         return new BaseSpecies(
                 true,
                 DonorEffects.noDonorJump(type),
-                EntityInit.TRICERATOPS.getId().equals(EntityType.getKey(type)),
+                horns,
                 List.of(VariantLayer.OWN_SET),
-                layers);
+                layers,
+                lookListsOf(horns));
     }
 
     /**
@@ -147,6 +151,15 @@ public record BaseSpecies(
             }
         }
         return false;
+    }
+
+    /** Returns whether the species has horn sets and horn colours: the Triceratops (D571). */
+    private static boolean hasHorns(Identifier species) {
+        return EntityInit.TRICERATOPS.getId().equals(species);
+    }
+
+    private static LookLists lookListsOf(boolean horns) {
+        return horns ? HornLook.lookLists() : LookLists.NONE;
     }
 
     private static List<String> variantsOf(SpeciesData.Look look) {
@@ -231,7 +244,7 @@ public record BaseSpecies(
      */
     public record LookLists(
             List<String> hornSets, List<String> hornColours, List<String> specialGenes) {
-        /** No list offers anything: the lists of every species until F2.2 and F2.7. */
+        /** No list offers anything: the lists of a species with no horns, until F2.7. */
         public static final LookLists NONE = new LookLists(List.of(), List.of(), List.of());
 
         /**

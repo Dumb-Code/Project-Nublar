@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -24,6 +26,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -42,8 +45,9 @@ import org.jetbrains.annotations.Nullable;
  * page holds the try, so it outlives the window, a view change and a resize; closing the screen
  * drops it. The page builds a new control on each {@code init} and passes the same try. The rules
  * are in {@link ColourRules}, the tools in {@link ColourTools} and the two lists in {@link
- * ColourRows}. Each text fits its room and shows whole under the pointer when cut (D353). Client
- * thread only.
+ * ColourRows}. Each text fits its room and shows whole under the pointer when cut (D353), and each
+ * slider says there what it does. The base layer is always solid, so its opacity is locked (D920).
+ * Client thread only.
  */
 final class ColourControl {
     /** The prefix of the window's lang keys. */
@@ -119,8 +123,8 @@ final class ColourControl {
     private final Identifier chip;
     private final Identifier frame;
     private final Identifier emptyPip;
+    private final LayerTools layerTools;
     private final ColourTools tools;
-    private final List<FittedText> labels;
     private final FittedText layersTitle;
     private final FittedText presetsTitle;
     private final FittedText hiddenText;
@@ -198,8 +202,11 @@ final class ColourControl {
         this.chip = contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
         this.frame = contrast.sprite(FRAME);
         this.emptyPip = contrast.sprite(EMPTY_PIP);
-        this.tools = new ColourTools(contrast, this::changeColour);
-        this.labels = fitLabels();
+        // A slider's name ends left of its value ("100%") and of the handle at 100 %.
+        int valueRoom = VALUE_RIGHT - SLIDER_X - this.font.width(WIDEST_VALUE) - 3;
+        int nameRoom = Math.min(valueRoom, ColourTools.NAME_ROOM);
+        this.layerTools = new LayerTools(contrast, this.font, nameRoom, this::changeColour);
+        this.tools = this.layerTools.widgets;
         this.layersTitle = FittedText.of(ColourRows.LAYERS_TITLE, RIGHT_WIDTH, this.font, false);
         this.presetsTitle = FittedText.of(ColourRows.PRESETS_TITLE, RIGHT_WIDTH, this.font, false);
         this.hiddenText = FittedText.of(HIDDEN_NONE, VALUE_RIGHT - SLIDER_X, this.font, false);
@@ -225,20 +232,6 @@ final class ColourControl {
         place(0);
         updateVisibility();
         hideOutside();
-    }
-
-    /**
-     * Fits each slider's name to the room left of its value ("100%") and of the handle at 100 %
-     * ({@link ColourTools#NAME_ROOM}); the hover text shows a cut name whole.
-     */
-    private List<FittedText> fitLabels() {
-        int valueRoom = VALUE_RIGHT - SLIDER_X - this.font.width(WIDEST_VALUE) - 3;
-        int width = Math.min(valueRoom, ColourTools.NAME_ROOM);
-        List<FittedText> fitted = new ArrayList<>(ColourTools.SETTINGS.size());
-        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
-            fitted.add(FittedText.of(ColourTools.SETTINGS.get(i).label(), width, this.font, false));
-        }
-        return List.copyOf(fitted);
     }
 
     /** Makes a chip button whose label starts 3 px in and keeps 2 px to the edge, as in C5 B. */
@@ -408,7 +401,9 @@ final class ColourControl {
         this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
         this.usage = GeneGrid.usage(shown);
         showRows(shown);
-        this.tools.follow(selectedColour());
+        VariantLayer layer = this.state.selected();
+        int painted = ColourRules.paintedRgb(shown.candidate(), layer);
+        this.layerTools.follow(layer, selectedColour(), painted, this.locked);
         place(this.slide);
         updateVisibility();
     }
@@ -556,8 +551,8 @@ final class ColourControl {
     }
 
     /**
-     * Returns the hover text under the pointer: the whole of a cut text, the edit slots in use, or
-     * why the tools are locked.
+     * Returns the hover text under the pointer: the whole of a cut text, what a slider does, the
+     * edit slots in use, or why the tools are locked.
      *
      * @param x the mouse x in GUI pixels
      * @param y the mouse y in GUI pixels
@@ -620,7 +615,7 @@ final class ColourControl {
         return textTooltip(x - left, y - top);
     }
 
-    /** The whole of a cut heading, slider name or hidden line at a place in the window. */
+    /** The whole of a cut heading or hidden line, or a slider's text, at a place in the window. */
     private @Nullable Component textTooltip(int x, int y) {
         if (y >= LAYERS_Y && y < LAYERS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
             return cutText(this.layersTitle);
@@ -628,16 +623,13 @@ final class ColourControl {
         if (y >= PRESETS_Y && y < PRESETS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
             return cutText(this.presetsTitle);
         }
-        boolean leftColumn = x >= SLIDER_X && x < VALUE_RIGHT;
-        if (!leftColumn || ColourTools.isOnSliderRow(y - LABEL_Y)) {
-            // A slider's own room: its handle reaches under the next name.
+        if (x < SLIDER_X || x >= VALUE_RIGHT) {
             return null;
         }
         if (y >= HIDDEN_Y && y < HIDDEN_Y + TEXT_HEIGHT) {
             return cutText(this.hiddenText);
         }
-        int name = ColourTools.nameAt(y - LABEL_Y);
-        return name < 0 ? null : cutText(this.labels.get(name));
+        return this.layerTools.tooltip(y - LABEL_Y);
     }
 
     /**
@@ -755,10 +747,10 @@ final class ColourControl {
         for (int i = 0; i < count; i++) {
             this.tools.slider(i).extractRenderState(graphics, mouseX, mouseY, 0);
         }
-        int colour = this.locked ? this.contrast.dimText() : -1;
         for (int i = 0; i < count; i++) {
+            int colour = this.tools.slider(i).isActive() ? -1 : this.contrast.dimText();
             int labelY = y + LABEL_Y + i * ColourTools.SLIDER_PITCH;
-            Component label = this.labels.get(i).shown();
+            Component label = this.layerTools.names.get(i).shown();
             graphics.text(this.font, label, x + SLIDER_X, labelY, colour, true);
             Component value = this.tools.value(i);
             int valueX = x + VALUE_RIGHT - this.font.width(value);
@@ -927,6 +919,82 @@ final class ColourControl {
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             output.add(NarratedElementType.TITLE, Component.translatable(KEY + "swap.narration"));
+        }
+    }
+
+    /**
+     * The tools on the selected layer, with the sliders' names and hover texts. Nothing is under
+     * the base layer, so it is always solid (D920): its opacity slider is locked at 100 %, and its
+     * colour keeps the opacity that it has. Needs no screen, so the unit tests drive it.
+     */
+    static final class LayerTools {
+        final ColourTools widgets;
+        final List<FittedText> names;
+        private final Consumer<LayerColour> onChange;
+
+        /** Made only on a change: the tooltip splits each new text into its lines. */
+        private List<Component> tips;
+
+        private LayerColour stored = LayerColour.UNSET;
+        private boolean onBase;
+        private boolean locked;
+
+        LayerTools(
+                ContrastLevel contrast, Font font, int nameRoom, Consumer<LayerColour> onChange) {
+            this.widgets = new ColourTools(contrast, this::change);
+            this.names =
+                    ColourTools.SETTINGS.stream()
+                            .map(setting -> FittedText.of(setting.label(), nameRoom, font, false))
+                            .toList();
+            this.onChange = onChange;
+            this.tips = makeTips();
+        }
+
+        /** Shows the colour of the selected layer; {@code locked} when no edit slot is free. */
+        void follow(
+                @Nullable VariantLayer layer, LayerColour colour, int paintedRgb, boolean locked) {
+            boolean base = layer != null && BaseSpecies.BASE_LAYER.equals(layer.layer());
+            if (base != this.onBase || locked != this.locked) {
+                this.onBase = base;
+                this.locked = locked;
+                this.tips = makeTips();
+                int opacity = ColourTools.SETTINGS.indexOf(ColourRules.Setting.OPACITY);
+                this.widgets.slider(opacity).setMovable(!base);
+            }
+            this.stored = colour;
+            this.widgets.follow(withBaseOpacity(colour, LayerColour.MAX_PERCENT), paintedRgb);
+        }
+
+        private void change(LayerColour colour) {
+            this.onChange.accept(withBaseOpacity(colour, this.stored.opacityPercent()));
+        }
+
+        /** Changes nothing on another layer or on a base with no colour of its own yet. */
+        private LayerColour withBaseOpacity(LayerColour colour, int percent) {
+            return this.onBase && !this.stored.isUnset()
+                    ? ColourRules.withPercent(colour, ColourRules.Setting.OPACITY, percent)
+                    : colour;
+        }
+
+        /** Returns the text of the slider at a height from the first name's top, or null. */
+        @Nullable
+        Component tooltip(int y) {
+            boolean onSliders = y >= 0 && y < this.tips.size() * ColourTools.SLIDER_PITCH;
+            return onSliders ? this.tips.get(y / ColourTools.SLIDER_PITCH) : null;
+        }
+
+        /** The whole of a cut name, what the slider does, and why the window is locked. */
+        private List<Component> makeTips() {
+            List<Component> made = new ArrayList<>(this.names.size());
+            for (int i = 0; i < this.names.size(); i++) {
+                Component tip = ColourTools.SETTINGS.get(i).tip(this.onBase);
+                FittedText name = this.names.get(i);
+                if (name.cut()) {
+                    tip = CommonComponents.joinLines(name.full(), tip);
+                }
+                made.add(this.locked ? CommonComponents.joinLines(tip, ColourRules.NO_SLOT) : tip);
+            }
+            return List.copyOf(made);
         }
     }
 }

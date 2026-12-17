@@ -6,7 +6,7 @@ Usage, from the repo root (needs Pillow):
 The design is the approved looks. Every colour is a value of their palette, every size and offset a
 value of their drawing calls; the line comment of each sprite names the call:
   - docs/mockups/2026-10-30-sequencer-m3e-mockup.html (drawEB, drawEA and the helpers donor(),
-    slider(), effects(), risk(), esub(), swatch(); palette P, gradients GR, icons IC);
+    slider(), effects(), risk(), swatch(); palette P, gradients GR, icons IC);
   - build/concept/f1.5/c2-b-backlog.png (D582: the picked gene bar red, #E04848, with a white
     outline; the bar under the mouse with a white outline);
   - build/concept/f1.5/c5-b-popout.png (D583: the 82 px wheel, the 3 x 82 brightness strip; hue
@@ -75,7 +75,7 @@ HIGHLIGHT = (176, 124, 255, alpha_of(0.3))  # effects(): the picked gene's row
 INSPECT = (11, 26, 40, alpha_of(0.96))      # H_full(): the Inspect frame
 RISK = (hex_colour("#6EE36E"), hex_colour("#F0B43C"), hex_colour("#E05050"))  # GR.risk
 
-# The edit_page.png trapezoid (art list row: x 14 to 82; y 8 to 17).
+# The edit_page.png trapezoid (x 14 to 82; y 8 to 17), which edit_page_plain.png paints out.
 TRAPEZOID = (14, 8, 83, 18)
 
 COPIED = {
@@ -89,10 +89,12 @@ PLUS = "..#..|..#..|#####|..#..|..#.."      # IC.plus
 CLOSE = "#...#|.#.#.|..#..|.#.#.|#...#"     # IC.close
 GRIP = "#.#|...|#.#|...|#.#"                # grip(): 3 x 3 dots, 2 px apart
 INSPECT_ICON = "###..###|#......#|#......#|........|#......#|#......#|###..###"  # H_zoom() corners
+# The preview's pause button (F1.5b): the size and the colour of the Inspect icon.
+PAUSE_ICON = "|".join([".##..##."] * 7)
+PLAY_ICON = "..#.....|..##....|..###...|..####..|..###...|..##....|..#....."
 
 # Nine-slice borders. stretch_inner: the middle stretches instead of repeating a tile under 16 px.
 NINE_SLICES = {
-    "view_trapezoid": {"left": 10, "top": 0, "right": 10, "bottom": 0},
     "row_add": 4,
     "row_add_edge": 4,
     "share_track": 1,
@@ -132,11 +134,6 @@ def gradient(width, height, stops):
         for y in range(height):
             image.putpixel((x, y), colour)
     return image
-
-
-def view_trapezoid():
-    """The Basic and Advanced trapezoid: a crop of edit_page.png."""
-    return Image.open(EDIT_PAGE).convert("RGBA").crop(TRAPEZOID)
 
 
 def edit_page_plain():
@@ -311,7 +308,6 @@ def panel_raised(edge):
 def build_sprites():
     """Every sprite that this script draws, by name."""
     sprites = {
-        "view_trapezoid": view_trapezoid(),
         "row_add": row_add(),
         "row_add_edge": row_add_edge(),
         "value_box_dragging": cut_box(16, 13, 0, DARK, HI),
@@ -345,6 +341,8 @@ def build_sprites():
         "row_lift_shadow": cut_box(16, 10, 1, SHADOW),
         "variant_dot": solid(4, 4, WHITE),
         "icon_inspect": bitmap(INSPECT_ICON, HI),
+        "icon_pause": bitmap(PAUSE_ICON, HI),
+        "icon_play": bitmap(PLAY_ICON, HI),
     }
     sprites.update(contrast_sprites())
     return sprites
@@ -485,10 +483,9 @@ def edit_screen():
 
 
 def view_switch(canvas, basic):
-    """esub(): the trapezoid under the chosen label, tw(label) + 24 wide, clipped at x 4."""
-    x, width = (-2, 49) if basic else (27, 71)
-    trapezoid = stretch("view_trapezoid", width, 10)
-    put(canvas, trapezoid.crop((max(0, 4 - x), 0, width, 10)), max(x, 4), 8)
+    """The cyan line under the chosen word (D914, look B): as wide as the word, at y 16."""
+    x, width = (7, 26) if basic else (42, 48)
+    put(canvas, stretch("marker_line", width, 2, SEQ_SPRITES), x, 16)
 
 
 def swatch(canvas, x, y, animal, alpha=1.0):
@@ -733,7 +730,6 @@ def looks():
         "ph2": phenotype_look(1),
         "ph4": phenotype_look(3),
         "ph5": phenotype_look(4),
-        "page": Image.open(EDIT_PAGE).convert("RGBA"),
     }
 
 
@@ -772,7 +768,6 @@ def make_context(out_path):
 # Sprite: (look, crop box in GUI px) of its place in an approved look. No entry: no look draws it.
 # A long strip's crop is a piece of it, so that sprite_sheet.py does not enlarge it past use.
 REFERENCES = {
-    "view_trapezoid": ("page", (14, 8, 83, 18)),
     "row_add": ("basic", (10, 86, 98, 102)),
     "row_add_edge": ("basic", (10, 86, 98, 102)),
     "icon_plus": ("basic", (16, 89, 26, 99)),

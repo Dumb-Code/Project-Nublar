@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -27,6 +29,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -34,6 +37,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
@@ -41,12 +45,15 @@ import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
@@ -70,6 +77,9 @@ class ColourControlTest {
     private static final int TURTLE_GREEN = 0x4E9E40;
     private static final int TURTLE_OLIVE = 0x8FA84A;
     private static final int RED = 0xFF0000;
+
+    /** The colour that a layer is painted in. */
+    private static final int PAINTED = 0x6D553C;
 
     /** The species: Base and Belly for both sexes, Stripes for males, eyelids listed by mistake. */
     private static final BaseSpecies SPECIES =
@@ -293,7 +303,7 @@ class ColourControlTest {
                         colour -> tries.add(ColourRules.withLayer(start, BASE, colour)));
         tools.place(0, 0, 90, 0, 100);
         tools.show(true, true);
-        tools.follow(start.get(BASE));
+        tools.follow(start.get(BASE), PAINTED);
         KeyEvent left = new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0);
 
         for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
@@ -316,15 +326,71 @@ class ColourControlTest {
         double hue = tools.wheel().hue();
 
         // The window follows the try: the wheel stays where the click put it, the fill follows.
-        tools.follow(picked);
+        tools.follow(picked, PAINTED);
 
         assertEquals(hue, tools.wheel().hue(), 1e-9);
         assertEquals(ARGB.opaque(picked.rgb()), tools.fill().top());
         tools.reselect();
-        tools.follow(LayerColour.of(TURTLE_OLIVE));
+        tools.follow(LayerColour.of(TURTLE_OLIVE), PAINTED);
         assertEquals(ColourRules.hsv(TURTLE_OLIVE).hue(), tools.wheel().hue(), 1e-6);
         assertEquals(ARGB.opaque(TURTLE_OLIVE), tools.fill().top());
         assertEquals(LayerColour.of(RED), ColourRules.pick(LayerColour.UNSET, 0, 1, 1));
+    }
+
+    /** The layer turned white at the first move of a slider, as the tools started from white. */
+    @Test
+    void theFirstMoveOnALayerWithNoColourStartsFromItsPaintedColour() {
+        List<LayerColour> changes = new ArrayList<>();
+        ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes::add);
+        tools.place(0, 0, 90, 0, 100);
+        tools.show(true, true);
+        KeyEvent left = new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0);
+
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            tools.follow(LayerColour.UNSET, PAINTED);
+            assertEquals("100%", tools.value(i).getString());
+            assertTrue(tools.slider(i).keyPressed(left));
+            assertEquals(
+                    ColourRules.withPercent(
+                            LayerColour.of(PAINTED), ColourTools.SETTINGS.get(i), 99),
+                    changes.getLast());
+        }
+        assertEquals(ColourRules.hsv(PAINTED).hue(), tools.wheel().hue(), 1e-6);
+        assertEquals(ColourRules.hsv(PAINTED).value(), tools.strip().brightness(), 1e-6);
+        assertEquals(ARGB.opaque(PAINTED), tools.fill().top());
+    }
+
+    /** The sexes are painted differently, and the layers of both show while the sex is Random. */
+    @Test
+    void theWindowReadsThePaintedColourOfTheSexThatThePreviewShows() {
+        List<SpeciesProjection> before = List.copyOf(SpeciesRegistry.projections().values());
+        SpeciesProjection horse =
+                new SpeciesProjection(
+                        EntityType.getKey(EntityTypes.HORSE),
+                        1.6F,
+                        "",
+                        List.of(
+                                painted(BASE, Gender.FEMALE, TURTLE_GREEN),
+                                painted(BASE, Gender.MALE, PAINTED),
+                                painted(STRIPES, Gender.MALE, TURTLE_OLIVE)));
+        DinoData random = genome();
+        DinoData male = genome().withGenderChoice(GenderChoice.MALE, true);
+        try {
+            SpeciesRegistry.acceptProjections(List.of(horse));
+
+            assertEquals(TURTLE_GREEN, ColourRules.paintedRgb(random, BASE));
+            assertEquals(PAINTED, ColourRules.paintedRgb(male, BASE));
+            assertEquals(TURTLE_OLIVE, ColourRules.paintedRgb(random, STRIPES));
+            assertEquals(LayerColour.MAX_RGB, ColourRules.paintedRgb(random, null));
+            SpeciesRegistry.clearProjections();
+            assertEquals(LayerColour.MAX_RGB, ColourRules.paintedRgb(random, BASE));
+        } finally {
+            SpeciesRegistry.acceptProjections(before);
+        }
+    }
+
+    private static SpeciesProjection.LayerMedian painted(VariantLayer layer, Gender sex, int rgb) {
+        return new SpeciesProjection.LayerMedian(layer, sex, null, rgb);
     }
 
     @Test
@@ -620,7 +686,7 @@ class ColourControlTest {
         ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes::add);
         tools.place(0, 0, 90, 0, 100);
         tools.show(true, true);
-        tools.follow(LayerColour.of(RED));
+        tools.follow(LayerColour.of(RED), PAINTED);
         for (int row = 0; row < 3; row++) {
             int y = 100 + ColourTools.SLIDER_PITCH + row;
             MouseButtonEvent onName = new MouseButtonEvent(20, y, new MouseButtonInfo(0, 0));
@@ -647,6 +713,102 @@ class ColourControlTest {
             int handle = slider.getX() + ShareSlider.handleLeft(slider.getWidth(), 100);
             assertEquals(handle - 1, nameLeft + ColourTools.NAME_ROOM, "slider " + i);
         }
+    }
+
+    /**
+     * D920: each slider does one thing, and the hover text of its name and of its own room says
+     * which, after the whole of a cut name and before the reason of a locked window.
+     */
+    @Test
+    void eachSliderHasItsOwnTip() {
+        ColourControl.LayerTools tools = layerTools(1000, changes -> {});
+        tools.follow(BELLY, LayerColour.of(RED), PAINTED, false);
+        List<String> keys = List.of("saturation.tip", "opacity.tip", "tint.tip");
+        List<Component> tips = new ArrayList<>();
+        for (int i = 0; i < keys.size(); i++) {
+            tips.add(Component.translatable(ColourControl.KEY + keys.get(i)));
+            assertRowsShow(tips.get(i), tools, i);
+        }
+        assertNull(tools.tooltip(-1));
+        assertNull(tools.tooltip(keys.size() * ColourTools.SLIDER_PITCH));
+
+        ColourControl.LayerTools narrow = layerTools(12, changes -> {});
+        for (int i = 0; i < keys.size(); i++) {
+            Component name = ColourTools.SETTINGS.get(i).label();
+            assertRowsShow(CommonComponents.joinLines(name, tips.get(i)), narrow, i);
+        }
+        tools.follow(BELLY, LayerColour.of(RED), PAINTED, true);
+        for (int i = 0; i < keys.size(); i++) {
+            Component locked = CommonComponents.joinLines(tips.get(i), ColourRules.NO_SLOT);
+            assertRowsShow(locked, tools, i);
+        }
+        assertSame(tools.tooltip(0), tools.tooltip(0), "a new text in each frame is split again");
+    }
+
+    private static ColourControl.LayerTools layerTools(
+            int nameRoom, Consumer<LayerColour> onChange) {
+        return new ColourControl.LayerTools(
+                ContrastLevel.STANDARD, new TestFont(), nameRoom, onChange);
+    }
+
+    private static void assertRowsShow(
+            Component expected, ColourControl.LayerTools tools, int slider) {
+        for (int row = 0; row < ColourTools.SLIDER_PITCH; row++) {
+            int y = slider * ColourTools.SLIDER_PITCH + row;
+            assertEquals(expected, tools.tooltip(y), "row " + y);
+        }
+    }
+
+    /**
+     * D920: nothing is under the base layer, so it is always solid. Its opacity slider takes no
+     * input and shows 100 %, and the other tools keep the opacity that its colour holds.
+     */
+    @Test
+    void theOpacitySliderIsLockedOnTheBase() {
+        List<LayerColour> changes = new ArrayList<>();
+        ColourControl.LayerTools layerTools = layerTools(1000, changes::add);
+        ColourTools tools = layerTools.widgets;
+        tools.place(0, 0, 90, 0, 100);
+        tools.show(true, true);
+        LayerColour faint = new LayerColour(RED, 80, 40, 60);
+        int index = ColourTools.SETTINGS.indexOf(ColourRules.Setting.OPACITY);
+        ShareSlider opacity = tools.slider(index);
+        KeyEvent left = new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0);
+
+        layerTools.follow(BASE, faint, PAINTED, false);
+
+        for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
+            assertEquals(i != index, tools.slider(i).isActive(), "slider " + i);
+        }
+        assertFalse(opacity.keyPressed(left));
+        assertFalse(
+                opacity.mouseClicked(
+                        new MouseButtonEvent(
+                                opacity.getX() + 10, opacity.getY() + 2, new MouseButtonInfo(0, 0)),
+                        false));
+        assertTrue(changes.isEmpty());
+        assertEquals(100, opacity.value());
+        assertEquals("100%", tools.value(index).getString());
+        assertEquals(
+                Component.translatable(ColourControl.KEY + "opacity.base"),
+                layerTools.tooltip(index * ColourTools.SLIDER_PITCH));
+        assertTrue(tools.slider(0).keyPressed(left));
+        assertEquals(new LayerColour(RED, 79, 40, 60), changes.getLast());
+        tools.wheel().onClick(new MouseButtonEvent(41, 70, new MouseButtonInfo(0, 0)), false);
+        assertEquals(40, changes.getLast().opacityPercent());
+
+        // A base with no colour yet holds opacity 0: its first colour is solid, not see-through.
+        layerTools.follow(BASE, LayerColour.UNSET, PAINTED, false);
+        tools.wheel().onClick(new MouseButtonEvent(41, 70, new MouseButtonInfo(0, 0)), false);
+        assertEquals(100, changes.getLast().opacityPercent());
+
+        // The same colour on another layer: the slider is free and shows its own opacity.
+        layerTools.follow(BELLY, faint, PAINTED, false);
+
+        assertEquals(40, opacity.value());
+        assertEquals("40%", tools.value(index).getString());
+        assertTrue(opacity.keyPressed(left));
+        assertEquals(39, changes.getLast().opacityPercent());
     }
 
     @Test
@@ -1120,5 +1282,22 @@ class ColourControlTest {
         assertFalse(colourTry.isSwapped(), "the swap goes on with its mark hidden");
         assertTrue(ColourRules.followSwap(colourTry, model(genome(), SPECIES)));
         assertFalse(colourTry.isSwapped(), "the swap came back with the Turtle");
+    }
+
+    /** Fixed advances, so a name fits or is cut without the game's glyphs. */
+    private static final class TestFont extends Font {
+        TestFont() {
+            super(null);
+        }
+
+        @Override
+        public int width(FormattedText text) {
+            return text.getString().length() * 6;
+        }
+
+        @Override
+        public int width(String text) {
+            return text.length() * 6;
+        }
     }
 }

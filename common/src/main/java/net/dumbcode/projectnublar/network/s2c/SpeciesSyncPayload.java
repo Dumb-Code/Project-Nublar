@@ -35,9 +35,10 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
     public static final int MAX_PROJECTION_BYTES = 1_048_576 - 3;
 
     /**
-     * The most layer medians of all projections together (F1.5 Task 8c). One median takes at most
-     * 398 bytes (two names of 64 characters of up to 3 bytes, sex, presence and two floats).
-     * The byte budget also covers entries without medians. The six Beta species name 56.
+     * The most layer medians of all projections together (F1.5 Task 8c). One entry with a median
+     * takes at most 402 bytes (two names of 64 characters of up to 3 bytes, sex, presence, two
+     * floats and the painted colour). The byte budget also covers entries without medians. The six
+     * Beta species name 56.
      */
     public static final int MAX_MEDIANS = 1024;
 

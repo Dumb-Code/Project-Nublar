@@ -19,8 +19,8 @@ import net.minecraft.util.Mth;
  * maximum ({@code slider} of the approved mock-up {@code
  * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The track is the scale from 0 to 100 %, so
  * shares of different rows line up; the value stops at the row's maximum. The filled part is in the
- * animal's three colours, a thin white handle stands in a gap of 1 px on each side, and a dot marks
- * the end of the track.
+ * gradient of the animal's three colours, a thin white handle stands in a gap of 1 px on each side,
+ * and a dot marks the end of the track.
  *
  * <p>A click or a drag sets the value; the left and right keys step it by 1 %. The widget calls
  * {@code onChange} for each new value and {@code onRelease} when the player lets go, with the value
@@ -234,7 +234,7 @@ public final class ShareSlider extends AbstractWidget {
         int trackY = getY() + TRACK_TOP;
         int handle = handleCentre();
         int gap = GAP + HANDLE_WIDTH / 2;
-        this.colours.extractSlices(
+        this.colours.extractGradient(
                 graphics, this.look.fill(), left, trackY, handle - left - gap, TRACK_HEIGHT);
         blit(graphics, this.look.track(), handle + gap, trackY, right - handle - gap, TRACK_HEIGHT);
         blit(
@@ -294,7 +294,8 @@ public final class ShareSlider extends AbstractWidget {
      * The sprites of a share slider.
      *
      * @param track the empty track after the handle: a nine-slice, 4 px high
-     * @param fill the white filled part before the handle, which the slider tints in three slices
+     * @param fill the white filled part before the handle, which the slider tints in the gradient
+     *     of its colours
      * @param handle the white 2 x 10 handle
      * @param endDot the 2 x 2 dot at the end of the track
      */

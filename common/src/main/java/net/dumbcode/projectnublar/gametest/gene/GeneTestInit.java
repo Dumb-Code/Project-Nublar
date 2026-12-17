@@ -101,6 +101,10 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "aswatchonlyanothervarianthasisrefused",
                 () -> EditCheckGameTests::aSwatchOnlyAnotherVariantHasIsRefused);
+        // The base keeps its least share of the mix (F1.5b Task 1).
+        TEST_FUNCTIONS.register(
+                "aforgedmixbelowthebasefloorisrefused",
+                () -> EditCheckGameTests::aForgedMixBelowTheBaseFloorIsRefused);
         // The tester commands machine finish and drive (F1.4d A5).
         TEST_FUNCTIONS.register(
                 "finishendsaprocessorrun", () -> MachineFinishGameTests::finishEndsAProcessorRun);
@@ -133,6 +137,10 @@ public final class GeneTestInit {
                 () -> MachineFinishGameTests::finishChangesNothingOnAnIdleMachine);
         TEST_FUNCTIONS.register(
                 "thedriveopenseveryedit", () -> TesterDriveGameTests::theDriveOpensEveryEdit);
+        // The horn picks of the Triceratops (F1.5b Task 6).
+        TEST_FUNCTIONS.register(
+                "thehatchedtriceratopshasthepickedhorns",
+                () -> HornLookGameTests::theHatchedTriceratopsHasThePickedHorns);
         TEST_FUNCTIONS.register(
                 "thesyringetabhasonlydinosaursanddonors",
                 () -> SyringeTabGameTests::theSyringeTabHasOnlyDinosaursAndDonors);

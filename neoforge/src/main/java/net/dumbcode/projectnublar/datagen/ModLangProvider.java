@@ -631,6 +631,7 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.view.advanced", "Advanced");
         add("gui." + Constants.MODID + ".sequencer.edit.base", "Base");
         add("gui." + Constants.MODID + ".sequencer.edit.add_donor", "Add donor (%s)");
+        add("gui." + Constants.MODID + ".sequencer.edit.remove", "Remove %s");
         add("gui." + Constants.MODID + ".sequencer.edit.pick_one", "Pick one \u2192");
         add("gui." + Constants.MODID + ".sequencer.edit.pick_base", "Pick a base");
         add("gui." + Constants.MODID + ".sequencer.edit.locked", "Locked");
@@ -648,13 +649,15 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_chip", "%s · Inspect");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.zoom", "Zoom %sx");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.hint",
-                "Wheel: zoom · Drag: turn · Right drag: pan");
+                "Wheel: zoom · Drag: turn · Right: pan");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_hint",
                 "Wheel: zoom · Drag: turn · Double-click: reset");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect", "Inspect");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.back", "Back");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.back.narration",
                 "Close the Inspect view");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.pause", "Pause the turn");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.play", "Turn the animal");
         add("gui." + Constants.MODID + ".sequencer.edit.effect.title", "Effects");
         add("gui." + Constants.MODID + ".sequencer.edit.effect.random", "Random");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.hatch", "Hatch risk");
@@ -699,6 +702,13 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "own", "Default");
         add(advanced + "id.base", "Base");
         add(advanced + "id.belly", "Belly");
+        add(advanced + "id.horn1", "Horn set 1");
+        add(advanced + "id.horn2", "Horn set 2");
+        add(advanced + "id.horn3", "Horn set 3");
+        add(advanced + "id.horn4", "Horn set 4");
+        add(advanced + "id.brown", "Brown");
+        add(advanced + "id.grey", "Gray");
+        add(advanced + "id.black", "Black");
         String colour = "gui." + Constants.MODID + ".sequencer.edit.colour.";
         add(colour + "title", "Color");
         add(colour + "layers", "Layers");
@@ -706,6 +716,11 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "saturation", "Saturation");
         add(colour + "opacity", "Opacity");
         add(colour + "tint", "Tint strength");
+        add(colour + "saturation.tip", "How colorful the layer is. 0% is gray");
+        add(colour + "opacity.tip", "How solid the layer is over the layers under it");
+        add(colour + "opacity.base", "The base layer is always solid");
+        add(colour + "tint.tip",
+                "How much of the color goes on the layer. 0% keeps the painted look");
         add(colour + "hidden_none", "Hidden: none");
         add(colour + "natural", "Natural");
         add(colour + "random", "Random");
@@ -734,6 +749,8 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "refused.base_below_clone_threshold",
                 "The drive has too little DNA of the base animal");
         add(colour + "refused.shares_not_one_hundred", "The shares do not add up to 100%");
+        add(colour + "refused.base_below_min_share",
+                "The dinosaur's share of the mix is too small");
         add(colour + "refused.too_many_donors",
                 "There are more donors than the drive's donor slots");
         add(colour + "refused.donor_above_max_share", "A donor has more than the largest share");

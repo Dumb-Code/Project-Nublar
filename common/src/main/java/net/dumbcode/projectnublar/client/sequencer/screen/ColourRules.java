@@ -12,9 +12,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
@@ -23,6 +25,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -160,29 +163,41 @@ final class ColourRules {
     }
 
     /**
-     * Returns a layer colour with one of its percents changed. A layer with no colour starts from
-     * plain white.
+     * Returns a layer colour with one of its percents changed. A layer with no colour has none to
+     * change: the caller starts from its painted colour ({@link #paintedRgb}).
      *
      * @param old the layer's colour before
      * @param setting the percent that changes
      * @param percent its new value, 0 to 100
      */
     static LayerColour withPercent(LayerColour old, Setting setting, int percent) {
-        LayerColour base = old.isUnset() ? LayerColour.of(old.rgb()) : old;
         return switch (setting) {
             case SATURATION ->
                     new LayerColour(
-                            base.rgb(), percent, base.opacityPercent(), base.tintStrengthPercent());
+                            old.rgb(), percent, old.opacityPercent(), old.tintStrengthPercent());
             case OPACITY ->
                     new LayerColour(
-                            base.rgb(),
-                            base.saturationPercent(),
-                            percent,
-                            base.tintStrengthPercent());
+                            old.rgb(), old.saturationPercent(), percent, old.tintStrengthPercent());
             case TINT_STRENGTH ->
                     new LayerColour(
-                            base.rgb(), base.saturationPercent(), base.opacityPercent(), percent);
+                            old.rgb(), old.saturationPercent(), old.opacityPercent(), percent);
         };
+    }
+
+    /**
+     * Returns the colour that a layer is painted in, for the sex that the preview shows: what the
+     * player sees while the layer has no colour. The server sends it with the species.
+     *
+     * @param shown the genome that the window shows
+     * @param key the layer, or null for none
+     * @return the colour, {@code 0xRRGGBB}; white for no layer, no species or before the sync
+     */
+    static int paintedRgb(DinoData shown, @Nullable VariantLayer key) {
+        EntityType<?> base = shown.getBaseDino();
+        SpeciesProjection species = base == null ? null : SpeciesRegistry.projection(base);
+        return key == null || species == null
+                ? LayerColour.MAX_RGB
+                : species.paintedOf(key, PreviewSubject.shownGenome(shown).gender());
     }
 
     /**
@@ -477,15 +492,28 @@ final class ColourRules {
         OPACITY("opacity"),
         TINT_STRENGTH("tint");
 
+        private static final Component ALWAYS_SOLID =
+                Component.translatable(ColourControl.KEY + "opacity.base");
+
         private final Component label;
+        private final Component tip;
 
         Setting(String key) {
             this.label = Component.translatable(ColourControl.KEY + key);
+            this.tip = Component.translatable(ColourControl.KEY + key + ".tip");
         }
 
         /** Returns the name that the window shows over the slider. */
         Component label() {
             return this.label;
+        }
+
+        /**
+         * Returns the hover text that says what the slider does, or on the base layer why its
+         * opacity is locked.
+         */
+        Component tip(boolean onBase) {
+            return onBase && this == OPACITY ? ALWAYS_SOLID : this.tip;
         }
     }
 }

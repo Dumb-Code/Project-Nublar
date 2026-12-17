@@ -2177,33 +2177,33 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 
 #### Genes and the hatch roll
 
-- [ ] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
+- [x] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
 - [ ] Each species heals by itself in its own time (D922), and the health regen gene changes how fast. Today no animal heals by itself.
   - From empty to full: Gallimimus 8 min, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60.
 - [ ] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
 
 #### Basic view
 
-- [ ] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
-- [ ] Each donor row has an × button that always shows (D926). One click removes the donor and gives its share back to the base (lead, 2026-12-13).
-- [ ] The species name gets the whole line of a base or donor row, so it is not cut. The percent stands at the end of the slider line (D926).
-- [ ] The "Basic" and "Advanced" switch gets a new look (D914): two plain words, with the cyan underline under the chosen one. The other word is a little darker than the normal dim text. No box, no fill, no outline. Today the chosen tab covers the first letter of the other label.
+- [x] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
+- [x] Each donor row has an × button that always shows (D926). One click removes the donor and gives its share back to the base (lead, 2026-12-13).
+- [x] The species name gets the whole line of a base or donor row, so it is not cut. The percent stands at the end of the slider line (D926).
+- [x] The "Basic" and "Advanced" switch gets a new look (D914): two plain words, with the cyan underline under the chosen one. The other word is a little darker than the normal dim text. No box, no fill, no outline. Today the chosen tab covers the first letter of the other label.
   - Look B of `docs/mockups/2026-12-17-basic-advanced-switch-look-b.png`, with the darker other word. The underline slides on a click, as the trapezoid does today. The click area is 14 px high and is not drawn.
 - [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
-- [ ] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
+- [x] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
 - [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
 - [ ] Every donor has two colour swatches. Today eleven donors have no swatch, and many have one.
 - [ ] A donor tints the animal by itself (D878): its colours shift toward the donor's colours as its share grows. The shift is clear at 50 % and faint at 10 %.
   - The preview shows it at once, and the hatched animal has it. With several donors, each one shifts by its own share.
   - A colour that the player sets always wins. The tint goes only on layers with no colour of the player's.
   - The strength is a config value, tuned in playtest. The colour rules above still hold after the tint.
-- [ ] The preview turns slowly, about one turn in 12 s, with a pause and play button. A drag still turns it by hand (lead, 2026-12-13).
+- [x] The preview turns slowly, about one turn in 12 s, with a pause and play button. A drag still turns it by hand (lead, 2026-12-13).
 
 #### Advanced view
 
-- [ ] The Triceratops horn set and horn colour lists hold their entries, so the player can pick them at 75 % Triceratops DNA. Today both lists are empty.
+- [x] The Triceratops horn set and horn colour lists hold their entries, so the player can pick them at 75 % Triceratops DNA. Today both lists are empty.
   - Below that the look is rolled. The roll stays the same for a genome: a scroll through the list never rolls again.
-- [ ] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
+- [x] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
 - [ ] The colour window lists every editable colour layer of the species. Check all six species against their layer textures. Today the Brachiosaurus shows only 3.
 - [ ] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
 
@@ -10498,7 +10498,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D926 | F1.5b | How does a donor row show its full name and its ×? | Answered 2026-12-17 (lead): "full names": the percent moves to the end of the slider line. "the x should always show for every donor slot, so players can just go and click the x button" | Answered |
 | D927 | F1.5b | What happens to an edit made on old data? | Technical default 2026-12-17: after a drive change or a data reload the server refuses it. With two players at one Sequencer, the last edit wins, as today. Hidden colours are never sent to other players | Answered |
 | D928 | F1.5b | Where do the genes of a named variant come from? | Technical default 2026-12-17: from the species file on the server, saved at the pick. A pick that the drive no longer allows is dropped, and the rest of the edit stays | Answered |
-| D929 | F1.5b | Which structures keep ores out, and how far around them? | Technical default 2026-12-17: every structure, with 1 block around each piece and 16 blocks below it. `fossils.exposed_vein_chance` starts at 0.45 and is tuned to 30 of 100 chunks | Answered |
+| D929 | F1.5b | Which structures keep ores out, and how far around them? | Technical default 2026-12-17: every structure, with 1 block around each piece and 16 blocks below it. `fossils.exposed_vein_chance` starts at 0.42 and is tuned to 30 of 100 chunks | Answered |
 
 ## Change log
 

@@ -2680,7 +2680,7 @@ Limits of the research:
 
 - The articles have growth data for two of the six species only.
 - The articles have egg data for Tyrannosaurus only.
-- The analysis found no source for health regen, hunger or thirst. The values for those three stats are arithmetic, not research.
+- The analysis found no source for health regen, hunger or thirst. The values for hunger and thirst are arithmetic, not research. The lead picked the healing time of each species (D922).
 
 Franchise data. The project lead asked for a range from the Jurassic World Evolution games and the film data. The values are from the paleo.gg databases for the two games, read on 2026-10-05:
 
@@ -2789,7 +2789,7 @@ Rule for each stat:
 - Clutch size and hatch success are config values for each species. Playtests set the final values.
 - The game values in the egg clutch row are small clutches. They do not agree with the model of the card.
 - No source gives a large clutch or a hatch rate for the other five species. Those values are not set.
-- Health regen: each species gets full health in the same time as Tyrannosaurus. That time is about 116 seconds.
+- Health regen: each species heals in its own time (D922). From empty to full: Gallimimus 8 minutes, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60.
 - Hunger: the appetite of game 3, on the scale of the card. The Tyrannosaurus keeps the card value of 80, and its appetite in game 3 is 150.
 - Thirst: the same ratios as hunger, from the card value of 70. No source gives thirst.
 - Hunger and thirst are config values for each species. Playtests set the final values.

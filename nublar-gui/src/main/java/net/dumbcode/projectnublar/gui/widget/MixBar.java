@@ -8,10 +8,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 /**
- * A bar of shares, such as the DNA mix of the Edit tab: one part per share, in that animal's three
- * colours, with a gap of 1 px after each part (the {@code DNA mix} bar of {@code drawEB} in the
- * approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The part widths add
- * up to the bar's width. A share of 0 has no part.
+ * A bar of shares, such as the DNA mix of the Edit tab: one part per share, in the gradient of that
+ * animal's three colours, with a gap of 1 px after each part (the {@code DNA mix} bar of {@code
+ * drawEB} in the approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The
+ * part widths add up to the bar's width. A share of 0 has no part.
  *
  * <p>When the shares change, each width moves to its new value in about 0.15 s, on the spring of a
  * value change (900, 1; D312). A new part shows from the frame of the change: it is at least 1 px
@@ -49,7 +49,7 @@ public final class MixBar {
      * Makes an empty bar of no width. Place it with {@link #place}.
      *
      * @param partSprite the white nine-slice of a part, {@value #HEIGHT} px high, which the bar
-     *     tints in three slices
+     *     tints in the gradient of the animal's colours
      * @throws NullPointerException if {@code partSprite} is null
      */
     public MixBar(Identifier partSprite) {
@@ -193,7 +193,7 @@ public final class MixBar {
                 this.parts
                         .get(i)
                         .colours()
-                        .extractSlices(
+                        .extractGradient(
                                 graphics,
                                 this.partSprite,
                                 this.x + leftOf(i),

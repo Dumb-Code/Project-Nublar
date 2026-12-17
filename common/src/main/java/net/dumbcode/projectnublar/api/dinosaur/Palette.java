@@ -14,6 +14,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One natural colour range of a colour layer: a hue range in degrees (0 to 359), a saturation and a
@@ -397,6 +398,28 @@ public record Palette(
                                     middleOf(heaviest, Palette::saturation),
                                     middleOf(heaviest, Palette::lightness)));
             return new HslPoint(middleHue(heaviest), middle.saturation(), middle.lightness());
+        }
+
+        /**
+         * The colour that this layer is painted in, as one colour (D924): its centre, and for an
+         * offset layer, which has no palettes, its offset on the centre of the layer that it
+         * follows. A layer that nobody coloured shows it. The species sync sends it to the clients
+         * ({@link SpeciesProjection#paintedOf}).
+         *
+         * @param source the entry that an offset layer follows ({@link Offset#source}); not read
+         *     for a layer with palettes
+         * @return the colour, {@code 0xRRGGBB}
+         * @throws IllegalArgumentException if the layer has no palettes, and no offset from a
+         *     source that has palettes
+         */
+        public int paintedRgb(@Nullable Layer source) {
+            if (!palettes.isEmpty()) {
+                return centre().toColour().rgb();
+            }
+            if (offset.isEmpty() || source == null || source.palettes.isEmpty()) {
+                throw new IllegalArgumentException("No palettes and no source with them: " + key);
+            }
+            return offset.orElseThrow().apply(source.centre().toColour()).rgb();
         }
 
         /** The palettes of the largest weight: at least one. */

@@ -8,8 +8,8 @@ import java.util.Optional;
 
 /**
  * The looks that a genome picked from the Edit tab's lists ({@link LookChoice}), each empty when
- * not picked. The lists stay empty until later packages fill them (decision 12): the variants with
- * F2.2, the horn art with F2.2, the special genes with F2.7. Immutable.
+ * not picked. The Triceratops lists its horns ({@link HornLook}). Later packages fill the other
+ * lists (decision 12): the variants with F2.2, the special genes with F2.7. Immutable.
  *
  * @param phenotype the Phenotype gene's picks (D811); {@link Phenotype#NONE} when none
  * @param hornSet the Triceratops horn set

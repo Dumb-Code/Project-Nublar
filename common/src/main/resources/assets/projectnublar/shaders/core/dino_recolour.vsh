@@ -2,7 +2,7 @@
 
 // The vertex half of the dinosaur layer recolour (F1.5 Task 8c, D587). As vanilla's
 // core/entity with PER_FACE_LIGHTING, except that the vertex colour is not lit: it carries the
-// packed recolour (LayerRecolour), so the light factor of each face travels on its own.
+// packed recolour (LayerTint), so the light factor of each face travels on its own.
 
 #moj_import <minecraft:light.glsl>
 #moj_import <minecraft:fog.glsl>

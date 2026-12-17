@@ -229,14 +229,167 @@ class EditModelTest {
         assertEquals(50, turtle.getBasePercentage(), TOLERANCE);
 
         DinoData wolf = withShare(turtle, EntityTypes.WOLF, 40);
-        assertEquals(10, wolf.getBasePercentage(), TOLERANCE);
+        assertEquals(0, shareOf(wolf, EntityTypes.WOLF));
+        assertEquals(50, wolf.getBasePercentage(), TOLERANCE);
 
-        DinoData pig = withShare(wolf, EntityTypes.PIG, 30);
-        assertEquals(10, shareOf(pig, EntityTypes.PIG));
-        assertEquals(0, pig.getBasePercentage(), TOLERANCE);
+        DinoData lower = withShare(turtle, EntityTypes.TURTLE, 20);
+        assertEquals(80, lower.getBasePercentage(), TOLERANCE, "a donor's drop goes to the base");
 
-        DinoData lower = withShare(pig, EntityTypes.TURTLE, 20);
-        assertEquals(30, lower.getBasePercentage(), TOLERANCE, "a donor's drop goes to the base");
+        DinoData wolfAgain = withShare(lower, EntityTypes.WOLF, 40);
+        assertEquals(30, shareOf(wolfAgain, EntityTypes.WOLF));
+        assertEquals(50, wolfAgain.getBasePercentage(), TOLERANCE);
+    }
+
+    // The base keeps its least share (D919).
+
+    @Test
+    void twoDonorsAtTheirEndLeaveTheBaseAtTheFloor() {
+        DinoData sixty = withShare(baseOnly(), EntityTypes.TURTLE, 40);
+        assertEquals(50, mostShareOf(sixty, EntityTypes.TURTLE, GATES));
+
+        DinoData both =
+                withShare(withShare(baseOnly(), EntityTypes.TURTLE, 30), EntityTypes.WOLF, 100);
+        assertEquals(20, shareOf(both, EntityTypes.WOLF));
+        assertEquals(50, both.getBasePercentage(), TOLERANCE);
+        assertEquals(30, mostShareOf(both, EntityTypes.TURTLE, GATES));
+        assertEquals(20, mostShareOf(both, EntityTypes.WOLF, GATES));
+        assertEquals(both, withShare(both, EntityTypes.TURTLE, 100), "a donor grew past its end");
+
+        DinoData start = withShare(sixty, EntityTypes.TURTLE, 30);
+        start = withShare(start, EntityTypes.WOLF, 10);
+        assertEquals(50, EditModel.lowestBaseShare(start, GATES));
+        DinoData pulled = EditModel.withBaseShare(start, 0, GATES);
+        assertEquals(50, pulled.getBasePercentage(), TOLERANCE, "the base's own slider");
+        assertEquals(50, pulled.donorSharePercent(), TOLERANCE);
+        assertEquals(65, mostShareOf(sixty, EntityTypes.TURTLE, gates(80, 35)), "not the gates");
+    }
+
+    @Test
+    void aNewDonorTakesOnlyWhatTheBaseCanGive() {
+        DinoData.EntityInfo wolf = new DinoData.EntityInfo(EntityTypes.WOLF, null);
+        DinoData fiftyFive = withShare(baseOnly(), EntityTypes.TURTLE, 45);
+
+        DinoData first = EditModel.withDonor(baseOnly(), null, wolf, GATES);
+        DinoData second = EditModel.withDonor(fiftyFive, null, wolf, GATES);
+
+        assertEquals(10, shareOf(first, EntityTypes.WOLF));
+        assertEquals(90, first.getBasePercentage(), TOLERANCE);
+        assertTrue(EditModel.canAddDonor(fiftyFive, GATES));
+        assertEquals(5, shareOf(second, EntityTypes.WOLF));
+        assertEquals(45, shareOf(second, EntityTypes.TURTLE));
+        assertEquals(50, second.getBasePercentage(), TOLERANCE);
+        assertEquals(EditVerdict.OK, model(second, drive(100)).verdict());
+    }
+
+    @Test
+    void noDonorCanJoinAtTheFloor() {
+        DinoData.EntityInfo wolf = new DinoData.EntityInfo(EntityTypes.WOLF, null);
+        DinoData atFloor = withShare(baseOnly(), EntityTypes.TURTLE, 50);
+        DinoData oneAbove = withShare(baseOnly(), EntityTypes.TURTLE, 49);
+
+        assertFalse(EditModel.canAddDonor(atFloor, GATES));
+        assertSame(atFloor, EditModel.withDonor(atFloor, null, wolf, GATES));
+        assertTrue(EditModel.canAddDonor(oneAbove, GATES));
+        assertFalse(EditModel.canAddDonor(oneAbove, gates(50, 51)), "not the gates");
+    }
+
+    /**
+     * The × of a donor row: the base gets the donor's share, and with the colour gene locked the
+     * swatch colour that only this donor gave leaves too. Another donor stays as it is.
+     */
+    @Test
+    void withoutDonorGivesItsShareToTheBase() {
+        DinoData.EntityInfo turtle = new DinoData.EntityInfo(EntityTypes.TURTLE, null);
+        DinoData.EntityInfo wolf = new DinoData.EntityInfo(EntityTypes.WOLF, null);
+        DinoData mix = withShare(baseOnly(), EntityTypes.TURTLE, 30);
+        mix = withShare(mix, EntityTypes.WOLF, 10);
+        mix = mix.withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)));
+        EditModel model = model(mix, drive(100));
+        assertEquals(EditVerdict.OK, model.verdict());
+
+        DinoData noTurtle = model.withoutDonor(turtle);
+        DinoData noWolf = model.withoutDonor(wolf);
+
+        assertEquals(90, noTurtle.getBasePercentage(), TOLERANCE);
+        assertEquals(Map.of(wolf, 10.0), noTurtle.getEntityPercentages());
+        assertTrue(noTurtle.layerColours().isEmpty(), "the swatch of a donor that left stays");
+        assertTrue(model(noTurtle, drive(100)).isSendable(mix));
+        assertEquals(70, noWolf.getBasePercentage(), TOLERANCE);
+        assertEquals(mix.layerColours(), noWolf.layerColours(), "the turtle still gives it");
+        assertEquals(mix, model.candidate(), "the model's own candidate changed");
+        assertEquals(mix, model.withoutDonor(new DinoData.EntityInfo(EntityTypes.PIG, null)));
+        assertEquals(
+                mix.layerColours(),
+                model(mix, colouredDrive(100)).withoutDonor(turtle).layerColours(),
+                "a colour of the player's own leaves with a donor");
+    }
+
+    /**
+     * A genome stored before the floor (the lead's picture) loads unchanged, and the page shows it
+     * with each donor cut in proportion (D919). A share that the cut rounds to 0 % leaves the mix.
+     */
+    @Test
+    void aStoredMixBelowTheFloorShowsCorrected() {
+        DinoData stored = baseOnly();
+        stored.setBasePercentage(0);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 40);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.GLOW_SQUID, null), 10);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.TROPICAL_FISH, null), 50);
+        DinoData before = stored.copy();
+
+        DinoData shown = EditModel.toNewForm(stored, GATES);
+
+        assertEquals(50, shown.getBasePercentage(), TOLERANCE);
+        assertEquals(20, shareOf(shown, EntityTypes.BEE));
+        assertEquals(5, shareOf(shown, EntityTypes.GLOW_SQUID));
+        assertEquals(25, shareOf(shown, EntityTypes.TROPICAL_FISH));
+        assertEquals(before, stored, "the server's genome changed");
+        assertEquals(shown, EditModel.toNewForm(shown, GATES));
+
+        DinoData small = baseOnly();
+        small.setBasePercentage(0);
+        small.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 50);
+        small.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), 49);
+        small.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), 1);
+        DinoData cut = EditModel.toNewForm(small, gates(50, 60));
+        assertEquals(60, cut.getBasePercentage(), TOLERANCE);
+        assertEquals(20, shareOf(cut, EntityTypes.TURTLE));
+        assertEquals(20, shareOf(cut, EntityTypes.WOLF));
+        assertEquals(2, cut.getEntityPercentages().size(), "a donor of no share stays");
+    }
+
+    /**
+     * The floor cuts the stored shares in proportion first, and only a donor that is then still
+     * above its own most share is cut more: the base gets that rest.
+     */
+    @Test
+    void aStoredMixIsCutInProportionBeforeADonorsOwnMostShare() {
+        DinoData stored = baseOnly();
+        stored.setBasePercentage(0);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 40);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.GLOW_SQUID, null), 10);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.TROPICAL_FISH, null), 50);
+        DinoData shown = EditModel.toNewForm(stored, gates(40, 50));
+        assertEquals(50, shown.getBasePercentage(), TOLERANCE);
+        assertEquals(20, shareOf(shown, EntityTypes.BEE));
+        assertEquals(5, shareOf(shown, EntityTypes.GLOW_SQUID));
+        assertEquals(25, shareOf(shown, EntityTypes.TROPICAL_FISH));
+
+        DinoData oneLarge = baseOnly();
+        oneLarge.setBasePercentage(0);
+        oneLarge.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 90);
+        oneLarge.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), 10);
+        DinoData capped = EditModel.toNewForm(oneLarge, gates(40, 50));
+        assertEquals(40, shareOf(capped, EntityTypes.TURTLE));
+        assertEquals(5, shareOf(capped, EntityTypes.WOLF));
+        assertEquals(55, capped.getBasePercentage(), TOLERANCE);
+
+        DinoData aboveTheFloor = baseOnly();
+        aboveTheFloor.setBasePercentage(55);
+        aboveTheFloor.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 45);
+        DinoData onlyCapped = EditModel.toNewForm(aboveTheFloor, gates(40, 50));
+        assertEquals(40, shareOf(onlyCapped, EntityTypes.TURTLE));
+        assertEquals(60, onlyCapped.getBasePercentage(), TOLERANCE);
     }
 
     // The forms of a genome.
@@ -648,6 +801,34 @@ class EditModelTest {
         AnimalCard card = new AnimalCard(AnimalCard.Diet.CARNIVORE, Optional.of(WOLF_CARD));
         return ColourRules.donorColours(
                 donor.variant(), GeneTable.current().of(donor.type()), card, DIM);
+    }
+
+    /** The default editing values with these two shares of the mix. */
+    private static EditGates gates(int donorMaxShare, int baseMinShare) {
+        return new EditGates(
+                GATES.cloneThreshold(),
+                GATES.editThreshold(),
+                GATES.genderSureThreshold(),
+                GATES.genderRandomChance(),
+                GATES.donorSlotThresholds(),
+                donorMaxShare,
+                GATES.attackDefenseThreshold(),
+                GATES.clonesPerEditSlot(),
+                GATES.startingEditSlots(),
+                GATES.specialSlotThresholds(),
+                GATES.variationPercent(),
+                GATES.morphChance(),
+                GATES.sliderRangeAtEditThreshold(),
+                GATES.sliderRangeAtFull(),
+                GATES.previewCensorBelow(),
+                GATES.hornListThreshold(),
+                GATES.randomGeneRange(),
+                GATES.rabbitAlbinoChance(),
+                baseMinShare);
+    }
+
+    private static int mostShareOf(DinoData candidate, EntityType<?> donor, EditGates gates) {
+        return EditModel.mostDonorShare(candidate, new DinoData.EntityInfo(donor, null), gates);
     }
 
     private static DinoData withShare(DinoData candidate, EntityType<?> donor, int share) {

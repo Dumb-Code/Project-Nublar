@@ -54,8 +54,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     /**
-     * The production lists stay empty until F2.2 and F2.7 publish their choices (decision 12). The
-     * server's check reads the same lists ({@link EditRules#lookEntries}).
+     * The special genes stay empty until F2.7 publishes them (decision 12). The server's check
+     * reads the same lists ({@link EditRules#lookEntries}).
      */
     static List<String> entries(LookChoice choice, EditModel model) {
         return EditRules.lookEntries(choice, model.sources().base());

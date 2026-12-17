@@ -65,7 +65,8 @@ public final class EditingConfig {
                 rolls.previewCensorBelow.getAsInt(),
                 rolls.hornListThreshold.getAsInt(),
                 rolls.randomGeneRange.getAsDouble(),
-                rolls.rabbitAlbinoChance.getAsDouble());
+                rolls.rabbitAlbinoChance.getAsDouble(),
+                slots.baseMinShare.getAsInt());
     }
 
     /**
@@ -229,12 +230,13 @@ public final class EditingConfig {
         }
     }
 
-    /** The keys of the donor, special and edit slots. */
+    /** The keys of the donor, special and edit slots and of the shares of the mix. */
     private static final class SlotKeys {
         /** Numbers, not integers: TOML may read a whole number as a {@code Long}. */
         private final ModConfigSpec.ConfigValue<List<? extends Number>> donorSlotThresholds;
 
         private final ModConfigSpec.IntValue donorMaxShare;
+        private final ModConfigSpec.IntValue baseMinShare;
         private final ModConfigSpec.IntValue clonesPerEditSlot;
         private final ModConfigSpec.IntValue startingEditSlots;
         private final ModConfigSpec.ConfigValue<List<? extends Number>> specialSlotThresholds;
@@ -249,6 +251,13 @@ public final class EditingConfig {
                                     "mix.")
                             .defineInRange(
                                     "donor_max_share", gates.donorMaxShare(), 1, FULL_PERCENT);
+            baseMinShare =
+                    definePercent(
+                            builder,
+                            "base_min_share",
+                            gates.baseMinShare(),
+                            "The least share in percent that the base dinosaur keeps in the mix.",
+                            "The donors share the rest.");
             clonesPerEditSlot =
                     builder.comment(
                                     "How many clones of a species, hatched or failed, from one drive",

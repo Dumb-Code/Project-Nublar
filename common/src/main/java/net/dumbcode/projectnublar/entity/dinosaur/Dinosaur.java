@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -2201,6 +2202,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         return this.recolourCache.colours(getDinoData(), SpeciesRegistry.projection(getType()),
                 layers);
+    }
+
+    /**
+     * Returns the horn set that this animal shows, 1 to 4: the pick of its genome, else the one of
+     * its UUID ({@link HornLook#set}). Only the Triceratops has horn art. Allocates nothing, so the
+     * renderer may call it every frame.
+     */
+    public int hornSet() {
+        return HornLook.set(this.getDinoData().lookChoices(), this.getUUID());
+    }
+
+    /**
+     * Returns the horn colour that this animal shows, a place in {@link HornLook#COLOURS}: the pick
+     * of its genome, else the one of its UUID ({@link HornLook#colour}). Allocates nothing, as
+     * {@link #hornSet()}.
+     */
+    public int hornColour() {
+        return HornLook.colour(this.getDinoData().lookChoices(), this.getUUID());
     }
 
     public @Nullable SoundEvent getRoarSound(){

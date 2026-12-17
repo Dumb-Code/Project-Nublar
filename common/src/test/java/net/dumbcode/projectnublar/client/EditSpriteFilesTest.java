@@ -17,12 +17,12 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * The agent-made sprites of the Sequencer's Edit tab (F1.5 Tasks 13 and 20, D310, D811): every file
- * of the task lists is in the mod, every nine-slice has a {@code .png.mcmeta} that fits its image,
- * the sizes are the ones the approved mock-ups set, no sprite keeps a magenta stand-in pixel, the
- * page without its trapezoid equals the Edit page everywhere else, and the censor static holds four
- * frames. A missing GUI sprite draws the purple-black "missing" texture without a crash, so only
- * this test catches it.
+ * The agent-made sprites of the Sequencer's Edit tab (F1.5 Tasks 13 and 20, D310, D811; the pause
+ * and play icons of F1.5b): every file of the task lists is in the mod, every nine-slice has a
+ * {@code .png.mcmeta} that fits its image, the sizes are the ones the approved mock-ups set, no
+ * sprite keeps a magenta stand-in pixel, the page without its trapezoid equals the Edit page
+ * everywhere else, and the censor static holds four frames. A missing GUI sprite draws the
+ * purple-black "missing" texture without a crash, so only this test catches it.
  */
 class EditSpriteFilesTest {
 
@@ -105,12 +105,13 @@ class EditSpriteFilesTest {
                     "tick_box_on",
                     "tick_box_off",
                     "variant_dot",
-                    "icon_inspect");
+                    "icon_inspect",
+                    "icon_pause",
+                    "icon_play");
 
     /** Sprites that the game stretches to a size: each has a nine-slice {@code .mcmeta}. */
     private static final List<String> NINE_SLICES =
             List.of(
-                    "view_trapezoid",
                     "row_add",
                     "row_add_edge",
                     "share_track",
@@ -156,7 +157,6 @@ class EditSpriteFilesTest {
      */
     private static final List<SpriteSize> SIZES =
             List.of(
-                    new SpriteSize("view_trapezoid", TRAPEZOID_WIDTH, TRAPEZOID_HEIGHT),
                     new SpriteSize("row_add", ANY, 16),
                     new SpriteSize("row_add_edge", ANY, 16),
                     new SpriteSize("icon_plus", 5, 5),
@@ -198,11 +198,13 @@ class EditSpriteFilesTest {
                     new SpriteSize("tick_box_off", 6, 6),
                     new SpriteSize("row_lift_shadow", ANY, 10),
                     new SpriteSize("variant_dot", 4, 4),
-                    new SpriteSize("icon_inspect", 8, 7));
+                    new SpriteSize("icon_inspect", 8, 7),
+                    new SpriteSize("icon_pause", 8, 7),
+                    new SpriteSize("icon_play", 8, 7));
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(68, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(69, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : allSprites()) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
@@ -278,24 +280,6 @@ class EditSpriteFilesTest {
             }
         }
         assertEquals(0, differing, "pixels outside the trapezoid's box that differ");
-    }
-
-    @Test
-    void viewTrapezoidIsTheCropOfTheEditPage() throws IOException {
-        List<String> problems = new ArrayList<>();
-        BufferedImage page = readImage(EDIT_PAGE, problems);
-        BufferedImage trapezoid = readImage(SPRITE_FOLDER + "view_trapezoid.png", problems);
-        assertEquals(List.of(), problems);
-        int differing = 0;
-        for (int y = 0; y < TRAPEZOID_HEIGHT; y++) {
-            for (int x = 0; x < TRAPEZOID_WIDTH; x++) {
-                int pagePixel = page.getRGB(TRAPEZOID_X + x, TRAPEZOID_Y + y);
-                if (pagePixel != trapezoid.getRGB(x, y)) {
-                    differing++;
-                }
-            }
-        }
-        assertEquals(0, differing, "pixels of view_trapezoid that differ from edit_page.png");
     }
 
     @Test

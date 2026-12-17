@@ -19,16 +19,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The left column of the Edit tab's Basic view ({@code drawEB} of the approved mock-up {@code
- * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}): the base row marked "Base", a row for each
- * donor, the "+ Add donor" row while the mix has room for one more donor, the locked row with the
- * DNA percent that opens it, and the DNA mix bar under them. Each base or donor row has the
- * animal's swatch, its name, its share and a {@link ShareSlider} in its three colours.
+ * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}): the base row, a row for each donor, the "+
+ * Add donor" row while the mix has room for one more donor, the locked row with the DNA percent
+ * that opens it, and the DNA mix bar under them. Each base or donor row has the animal's swatch and
+ * its name, and under them a {@link ShareSlider} in its three colours with the share at its end
+ * (D926).
  *
  * <p>A drag of a donor's slider takes from the base or gives back to it; a drag of the base's
- * slider changes the donors in proportion; a donor that the player lets go at 0 % leaves the mix.
- * Below the clone threshold no slider moves. A click on a row opens the animal picker through the
- * page. The rows follow the page's {@link EditModel}: {@link #show} when it changes, never per
- * frame. Client thread only.
+ * slider changes the donors in proportion; a donor that the player lets go at 0 % leaves the mix,
+ * and so does a donor whose × the player clicks. Below the clone threshold no slider moves. A click
+ * on a row opens the animal picker through the page. The rows follow the page's {@link EditModel}:
+ * {@link #show} when it changes, never per frame. Client thread only.
  */
 final class DonorRows {
     /** The key of the dim "Base" mark after the base dinosaur's name. */
@@ -64,6 +65,9 @@ final class DonorRows {
     /** The key of the screen reader's name of a donor's slider, with the donor row's number. */
     static final String DONOR_SHARE_KEY = key("share.donor");
 
+    /** The key of a donor row's × for its tooltip and the screen reader: "Remove Wolf". */
+    static final String REMOVE_KEY = key("remove");
+
     /** The rows that the column has room for: the base and three donors. */
     static final int SLOTS = 4;
 
@@ -73,16 +77,22 @@ final class DonorRows {
     /** The distance from one row to the next. */
     static final int ROW_PITCH = 28;
 
+    /** The left edge of a row's slider, from the left edge of the page. */
+    static final int SLIDER_X = 12;
+
+    /** The width of a row's slider; the share stands right of it. */
+    static final int SLIDER_WIDTH = 58;
+
+    /** The top of a row's slider, from the top of the row's name. */
+    static final int SLIDER_DOWN = 9;
+
     private static final int FULL_PERCENT = 100;
-    private static final int SLIDER_X = 12;
-    private static final int SLIDER_DOWN = 9;
-    private static final int SLIDER_WIDTH = 86;
 
     /**
      * How far below its box and past its ends a slider takes a press. The line above the box is the
      * row's name, whose click opens the picker, so the slider takes none of it.
      */
-    private static final int SLIDER_GRAB = 3;
+    static final int SLIDER_GRAB = 3;
 
     private static final int MIX_LABEL_X = 12;
     private static final int MIX_LABEL_Y = 142;
@@ -134,7 +144,8 @@ final class DonorRows {
                             look, name, value -> changed(index, value), value -> released(index));
             this.sliders[slot].setGrabMargin(0, SLIDER_GRAB, SLIDER_GRAB);
             this.sliders[slot].visible = false;
-            this.rows[slot] = new DonorRowWidget(host::openPicker);
+            this.rows[slot] =
+                    new DonorRowWidget(host::openPicker, donor -> removeDonor(index, donor));
         }
     }
 
@@ -154,10 +165,8 @@ final class DonorRows {
      */
     static List<Line> linesOf(EditModel model, int donorChoices, EditGates gates) {
         List<Line> lines = new ArrayList<>(SLOTS);
-        int baseShare = 0;
         for (EditModel.MixRow row : model.mixRows()) {
             if (row.base()) {
-                baseShare = row.share();
                 lines.add(new BaseLine(row, model.slidersMove()));
             }
         }
@@ -167,10 +176,10 @@ final class DonorRows {
         DinoData candidate = model.candidate();
         for (EditModel.MixRow row : model.mixRows()) {
             if (!row.base()) {
-                int maximum = Math.min(gates.donorMaxShare(), row.share() + baseShare);
                 DinoData.EntityInfo key = EditModel.donorKey(candidate, row.animal());
                 DinoData.EntityInfo donor =
                         key != null ? key : new DinoData.EntityInfo(row.animal(), null);
+                int maximum = EditModel.mostDonorShare(candidate, donor, gates);
                 lines.add(new DonorLine(row, donor, maximum, model.slidersMove()));
             }
         }
@@ -313,12 +322,15 @@ final class DonorRows {
         return null;
     }
 
-    /** Returns the whole name of a row under the pointer that shows a cut one, else null. */
+    /**
+     * Returns the tooltip of the row under the pointer ({@link DonorRowWidget#tooltip}), or the
+     * whole "DNA mix" under the pointer when it is cut, else null.
+     */
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
         for (DonorRowWidget row : this.rows) {
             if (row.visible && row.isMouseOver(mouseX, mouseY)) {
-                return row.cutText();
+                return row.tooltip(mouseX, mouseY);
             }
         }
         int labelX = this.left + MIX_LABEL_X;
@@ -418,6 +430,18 @@ final class DonorRows {
         this.host.release(slider);
     }
 
+    /**
+     * Takes a donor out of the mix at once, as a click on its × asks: the base gets its share, then
+     * the page sends the candidate or takes it back, and plays the click. The row is the control of
+     * both steps, because only the control that holds the candidate can send it.
+     */
+    private void removeDonor(int slot, DinoData.EntityInfo donor) {
+        DonorRowWidget row = this.rows[slot];
+        this.host.dropLook();
+        this.host.change(row, this.host.model().withoutDonor(donor));
+        this.host.release(row);
+    }
+
     /** What the column needs of the page. */
     interface Host {
         /** Returns the page's model of the candidate. */
@@ -432,9 +456,10 @@ final class DonorRows {
         void change(Object control, DinoData next);
 
         /**
-         * Ends the hold of a slider: sends the candidate or takes it back, and plays the click.
+         * Ends the hold of a slider or of a row whose donor was removed: sends the candidate or
+         * takes it back, and plays the click.
          *
-         * @param control the slider that the player let go of
+         * @param control the control that the player let go of
          */
         void release(Object control);
 
@@ -458,7 +483,7 @@ final class DonorRows {
         /** Returns the main text of the row: the animal's name, or the row's label. */
         Component label();
 
-        /** Returns the text at the right end of the row, such as "90%"; empty for none. */
+        /** Returns the second text of the row, such as the share "90%"; empty for none. */
         Component detail();
     }
 
@@ -490,7 +515,7 @@ final class DonorRows {
      *
      * @param row the donor's share and colours
      * @param donor the donor's key in the genome, with its variant
-     * @param maximum the highest share of its slider: the donor maximum, or what the base can give
+     * @param maximum the highest share of its slider ({@link EditModel#mostDonorShare})
      * @param moves true when its slider moves
      */
     record DonorLine(EditModel.MixRow row, DinoData.EntityInfo donor, int maximum, boolean moves)
@@ -514,10 +539,10 @@ final class DonorRows {
 
     /**
      * The "+ Add donor" row, while the mix has room for one more donor. It is closed (dim, with a
-     * lock) while the base cannot give a new donor its first share ({@link EditModel#canAddDonor}).
+     * lock) while the base has no share to give a new donor ({@link EditModel#canAddDonor}).
      *
      * @param choices the number of animals that the picker lists
-     * @param canAdd true when the base can give a new donor its first share
+     * @param canAdd true when the base has a share to give a new donor
      */
     record AddLine(int choices, boolean canAdd) implements Line {
         @Override

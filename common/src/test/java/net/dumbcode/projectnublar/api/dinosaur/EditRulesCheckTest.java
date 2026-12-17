@@ -95,7 +95,7 @@ class EditRulesCheckTest {
 
     /**
      * {@link #ONE_SET} with a horn set, a horn colour and three special genes to pick: test data,
-     * as every species lists none until F2.2 and F2.7 (decision 12).
+     * as only the Triceratops lists horns and no species lists a special gene.
      */
     private static final BaseSpecies LISTED =
             new BaseSpecies(
@@ -198,7 +198,7 @@ class EditRulesCheckTest {
 
     @Test
     void aSecondDonorIsRefusedAtSeventyFourAndAcceptedAtSeventyFive() {
-        DinoData twoDonors = mix(40, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 30));
+        DinoData twoDonors = mix(50, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 20));
 
         assertEquals(EditVerdict.TOO_MANY_DONORS, check(twoDonors, 74));
         assertEquals(EditVerdict.OK, check(twoDonors, 75));
@@ -208,28 +208,75 @@ class EditRulesCheckTest {
     void aFourthDonorIsRefused() {
         DinoData four =
                 mix(
-                        20,
-                        donor(EntityTypes.TURTLE, 20),
-                        donor(EntityTypes.WOLF, 20),
-                        donor(EntityTypes.PIG, 20),
-                        donor(EntityTypes.RABBIT, 20));
+                        60,
+                        donor(EntityTypes.TURTLE, 10),
+                        donor(EntityTypes.WOLF, 10),
+                        donor(EntityTypes.PIG, 10),
+                        donor(EntityTypes.RABBIT, 10));
         DinoData three =
                 mix(
-                        40,
-                        donor(EntityTypes.TURTLE, 20),
-                        donor(EntityTypes.WOLF, 20),
-                        donor(EntityTypes.PIG, 20));
+                        70,
+                        donor(EntityTypes.TURTLE, 10),
+                        donor(EntityTypes.WOLF, 10),
+                        donor(EntityTypes.PIG, 10));
 
         assertEquals(EditVerdict.TOO_MANY_DONORS, check(four, 100));
         assertEquals(EditVerdict.OK, check(three, 100));
     }
 
+    /** A lower floor for the base leaves room for a donor above its own most share. */
     @Test
     void aDonorAboveFiftyPercentIsRefused() {
+        DinoData above = mix(49, donor(EntityTypes.TURTLE, 51));
+
         assertEquals(
-                EditVerdict.DONOR_ABOVE_MAX_SHARE,
-                check(mix(49, donor(EntityTypes.TURTLE, 51)), 50));
+                EditVerdict.DONOR_ABOVE_MAX_SHARE, check(above, drive(50), ONE_SET, baseFloor(40)));
         assertEquals(EditVerdict.OK, check(mix(50, donor(EntityTypes.TURTLE, 50)), 50));
+    }
+
+    /** The base keeps at least half of the mix (D919); a wrong sum is named first. */
+    @Test
+    void aBaseBelowTheFloorIsRefused() {
+        DinoData forty = mix(40, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 30));
+        DinoData oneBelow = mix(49, donor(EntityTypes.TURTLE, 26), donor(EntityTypes.WOLF, 25));
+        DinoData noBaseShare = mix(0, donor(EntityTypes.TURTLE, 50), donor(EntityTypes.WOLF, 50));
+
+        assertEquals(EditVerdict.BASE_BELOW_MIN_SHARE, check(forty, 100));
+        assertEquals(EditVerdict.BASE_BELOW_MIN_SHARE, check(oneBelow, 100));
+        assertEquals(EditVerdict.BASE_BELOW_MIN_SHARE, check(noBaseShare, 100));
+        assertEquals(
+                EditVerdict.SHARES_NOT_ONE_HUNDRED,
+                check(mix(40, donor(EntityTypes.TURTLE, 30)), 100));
+    }
+
+    /** The floor itself passes, and the same mix is refused when the floor is one higher. */
+    @Test
+    void aBaseAtTheFloorPasses() {
+        DinoData twoDonors = mix(50, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 20));
+        DinoData oneDonor = mix(50, donor(EntityTypes.TURTLE, 50));
+        EditGates oneHigher = baseFloor(51);
+
+        assertEquals(EditVerdict.OK, check(twoDonors, 100));
+        assertEquals(EditVerdict.OK, check(oneDonor, 100));
+        assertEquals(
+                EditVerdict.BASE_BELOW_MIN_SHARE, check(twoDonors, drive(100), ONE_SET, oneHigher));
+        assertEquals(
+                EditVerdict.BASE_BELOW_MIN_SHARE, check(oneDonor, drive(100), ONE_SET, oneHigher));
+    }
+
+    @Test
+    void theFloorComesFromTheGates() {
+        EditGates sixty = baseFloor(60);
+        DinoData fiftyFive = mix(55, donor(EntityTypes.TURTLE, 45));
+        DinoData fortyFive = mix(45, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 25));
+
+        assertEquals(
+                EditVerdict.BASE_BELOW_MIN_SHARE, check(fiftyFive, drive(100), ONE_SET, sixty));
+        assertEquals(EditVerdict.OK, check(fiftyFive, 100));
+        assertEquals(
+                EditVerdict.OK,
+                check(mix(60, donor(EntityTypes.TURTLE, 40)), drive(100), ONE_SET, sixty));
+        assertEquals(EditVerdict.OK, check(fortyFive, drive(100), ONE_SET, baseFloor(45)));
     }
 
     @Test
@@ -279,20 +326,20 @@ class EditRulesCheckTest {
                         donor(EntityTypes.GOAT, 20));
         DinoData notOnTheDriveAndNoGeneData =
                 mix(
-                        40,
-                        donor(EntityTypes.SHEEP, 20),
-                        donor(EntityTypes.COW, 20),
-                        donor(EntityTypes.CHICKEN, 20));
+                        70,
+                        donor(EntityTypes.SHEEP, 10),
+                        donor(EntityTypes.COW, 10),
+                        donor(EntityTypes.CHICKEN, 10));
         DinoData noGeneDataAndListedTwice =
                 mix(
-                        40,
-                        donor(EntityTypes.COW, 20),
-                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "red"), 20),
-                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "blue"), 20));
+                        70,
+                        donor(EntityTypes.COW, 10),
+                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "red"), 10),
+                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "blue"), 10));
 
         assertEquals(
                 EditVerdict.DONOR_ABOVE_MAX_SHARE,
-                check(aboveTheMostAndNotOnTheDrive, drive, ONE_SET));
+                check(aboveTheMostAndNotOnTheDrive, drive, ONE_SET, baseFloor(0)));
         assertEquals(
                 EditVerdict.DONOR_NOT_ON_DRIVE, check(notOnTheDriveAndNoGeneData, drive, ONE_SET));
         assertEquals(
@@ -672,8 +719,8 @@ class EditRulesCheckTest {
 
     /**
      * A horn or special gene id that its list does not hold is refused, also while the lists are
-     * empty, as every species' list is until F2.2 and F2.7: a forged id would take an edit slot
-     * that no control gives back (F7).
+     * empty, as they are for most species: a forged id would take an edit slot that no control
+     * gives back (F7).
      */
     @Test
     void aLookPickThatItsListDoesNotHoldIsRefused() {
@@ -1248,7 +1295,7 @@ class EditRulesCheckTest {
     @Test
     void theScreenAndTheServerReadTheSameSlotTable() {
         EditGates gates = gates(GATES.cloneThreshold(), List.of(60, 80, 100), List.of(60, 90, 100));
-        DinoData twoDonors = mix(40, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 30));
+        DinoData twoDonors = mix(50, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 20));
         DinoData twoSpecials = mix(100).withLookChoices(specials("glow", "venom"));
 
         assertEquals(1, EditRules.donorSlots(79, gates));
@@ -1268,10 +1315,10 @@ class EditRulesCheckTest {
         DinoData full =
                 withEdits(
                                 mix(
-                                        40,
+                                        50,
                                         donor(EntityTypes.TURTLE, 20),
                                         donor(EntityTypes.WOLF, 20),
-                                        donor(EntityTypes.PIG, 20)),
+                                        donor(EntityTypes.PIG, 10)),
                                 Map.of(IMMUNITY, -30.0, SPEED, 30.0))
                         .withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_RGB)));
 
@@ -1468,6 +1515,31 @@ class EditRulesCheckTest {
                 d.hornListThreshold(),
                 d.randomGeneRange(),
                 d.rabbitAlbinoChance());
+    }
+
+    /** The default editing values with this least share of the base. */
+    private static EditGates baseFloor(int baseMinShare) {
+        EditGates d = EditGates.DEFAULTS;
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance(),
+                baseMinShare);
     }
 
     private static EditContext context(DriveData drive, BaseSpecies species, EditGates gates) {

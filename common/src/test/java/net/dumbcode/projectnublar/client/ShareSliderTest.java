@@ -6,12 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.ColourSwatchTest.RecordedGraphics;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -25,8 +30,18 @@ class ShareSliderTest {
     private static final int GLFW_KEY_RIGHT = 262;
     private static final int GLFW_KEY_LEFT = 263;
 
+    /** The share whose fill is 12 px wide: the handle's middle is at 14 px, less the gap of 2. */
+    private static final int TWELVE_PIXEL_SHARE = 16;
+
+    private static final ScreenRectangle TWELVE_PIXEL_FILL = new ScreenRectangle(X, 63, 12, 4);
+
     private final List<Integer> changes = new ArrayList<>();
     private final List<Integer> releases = new ArrayList<>();
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     private ShareSlider slider() {
         ShareSlider slider =
@@ -49,6 +64,31 @@ class ShareSliderTest {
 
     private static MouseButtonEvent mouse(double x, double y) {
         return new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
+    }
+
+    private List<ColourSwatchTest.Draw> fillOfTwelvePixels(ColourSwatch colours) {
+        ShareSlider slider = slider();
+        slider.setColours(colours);
+        slider.setValue(TWELVE_PIXEL_SHARE);
+        RecordedGraphics graphics = RecordedGraphics.create();
+        slider.extractRenderState(graphics, 0, 0, 0);
+        return graphics.drawsOf(look().fill());
+    }
+
+    @Test
+    void theFillShowsTheGradientOfItsThreeColours() {
+        ColourSwatch turtle = new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
+
+        ColourSwatchTest.assertGradient(fillOfTwelvePixels(turtle), turtle, TWELVE_PIXEL_FILL);
+    }
+
+    @Test
+    void aFillOfOneColourIsOneDraw() {
+        assertEquals(
+                List.of(
+                        new ColourSwatchTest.Draw(
+                                look().fill(), TWELVE_PIXEL_FILL, TWELVE_PIXEL_FILL, 0xFFFFFFFF)),
+                fillOfTwelvePixels(ColourSwatch.WHITE));
     }
 
     @Test

@@ -11,16 +11,17 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The "Basic" and "Advanced" labels at the top left of the Edit tab, with the trapezoid of the Edit
- * page under the chosen one ({@code esub} of the approved mock-up {@code
- * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). A click or Enter on a label chooses its view
- * in that frame; the trapezoid then slides to the label on the marker spring (D312), drawn inside
- * the strip of the frame's top bar. With reduced motion it moves at once. Text does not fade. The
- * page places the switch in {@code init} and draws it each frame. Client thread only.
+ * The words "Basic" and "Advanced" at the top left of the Edit tab, with a cyan line under the
+ * chosen one (D914, look B of {@code docs/mockups/2026-12-17-basic-advanced-switch-look-b.png}).
+ * The chosen word is white, the other one a little darker than the dim text, with a 1 px line
+ * between them: no box, no fill and no outline. A click or Enter on a word chooses its view in that
+ * frame; the cyan line then slides to the word on the marker spring (D312), or moves at once with
+ * reduced motion. Text does not fade. The page places the switch in {@code init} and draws it each
+ * frame. Client thread only.
  */
 final class ViewSwitch {
     /** The two views of the Edit tab. */
@@ -31,57 +32,62 @@ final class ViewSwitch {
         ADVANCED
     }
 
-    /** The trapezoid of {@code edit_page.png}, a nine-slice that stretches to a label. */
-    private static final Identifier TRAPEZOID = Constants.modLoc("sequencer/edit/view_trapezoid");
-
     private static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.view.";
 
-    /** The left edge of the text "Basic" on the page. */
-    private static final int BASIC_X = 10;
+    /**
+     * The left edge of the text "Basic" on the page: 3 px left of the picture's place, so that the
+     * click box of "Advanced" ends where the one of the first tab starts.
+     */
+    private static final int BASIC_X = 7;
 
-    /** The room between "Basic" and "Advanced". */
-    private static final int LABEL_GAP = 3;
+    /** The room between the words: 4 px, the divider and 4 px. */
+    private static final int LABEL_GAP = 9;
+
+    private static final int DIVIDER_GAP = 4;
 
     /** The anchors of stabs(…, -16, EDL) below the tabs. */
     private static final int BASIC_RIGHT = 158;
 
-    private static final int ADVANCED_LEFT = 164;
+    private static final int ADVANCED_LEFT = BASIC_RIGHT + LABEL_GAP;
 
     /** The most width of "Basic", about half of the room of the two labels. */
     private static final int BASIC_ROOM = 36;
 
-    /**
-     * The right edge of the labels' text: the switch's right edge less the slanted end of the
-     * trapezoid.
-     */
-    private static final int TEXT_RIGHT = 88;
-
-    /** How far the trapezoid reaches past its label at each end: its slant and 3 px of room. */
-    private static final int TRAPEZOID_PADDING = 12;
-
-    private static final int TRAPEZOID_Y = 8;
-    private static final int TRAPEZOID_HEIGHT = 10;
-
-    /** The click box of a label: 3 px of room each side of the text, 11 px high. */
+    /** The click box of a label: 3 px of room each side of the text, 14 px high. */
     private static final int LABEL_ROOM = 3;
 
-    private static final int LABEL_BOX_Y = 8;
-    private static final int LABEL_BOX_HEIGHT = 11;
+    /** The right edge of the labels' text: the click box ends at the one of the first tab. */
+    private static final int TEXT_RIGHT = SequencerFrameLayout.tabHitX(0, false) - LABEL_ROOM;
+
+    private static final int LABEL_BOX_Y = 4;
+    private static final int LABEL_BOX_HEIGHT = 14;
+
+    /** The top of the letters, which are in the middle of the click box. */
+    private static final int TEXT_Y = 7;
+
+    /** The height of a letter with its shadow, which is the height of the divider. */
+    private static final int TEXT_HEIGHT = 8;
+
+    /** The cyan line: 1 px of room under the letters and their shadow, as in the picture. */
+    private static final int UNDERLINE_Y = TEXT_Y + TEXT_HEIGHT + 1;
+
+    private static final int UNDERLINE_HEIGHT = 2;
+
+    /** How bright the word that is not chosen is against the dim text. */
+    private static final float OTHER_BRIGHTNESS = 0.8F;
+
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
     private final Label basic = new Label(View.BASIC);
     private final Label advanced = new Label(View.ADVANCED);
-    private final MarkerLine trapezoid = new MarkerLine(TRAPEZOID, TRAPEZOID_HEIGHT);
+    private final MarkerLine underline =
+            new MarkerLine(SequencerSprites.MARKER_LINE, UNDERLINE_HEIGHT);
     private View view = View.BASIC;
-    private int left;
     private int top;
 
-    /** The switch's box on the screen, which cuts the trapezoid; placed with the labels. */
-    private ScreenRectangle clip = EditLayout.viewSwitch();
-
     /**
-     * Returns the left edge of a label's text from the page's left edge: "Basic" at the mock-up's x
-     * 10, and "Advanced" right of it.
+     * Returns the left edge of a label's text from the page's left edge: "Basic" at x 7, and
+     * "Advanced" right of it.
      *
      * @param view the label's view
      * @param basicWidth the width of the text "Basic" as it shows
@@ -94,34 +100,13 @@ final class ViewSwitch {
     }
 
     /**
-     * Returns the most width of the text "Advanced": up to the switch's right edge less the
-     * trapezoid's slanted end, so a longer translation ends in "…".
+     * Returns the most width of the text "Advanced": up to the click box of the first tab, so a
+     * longer translation ends in "…".
      *
      * @param basicWidth the width of the text "Basic" as it shows
      */
     static int advancedRoom(int basicWidth) {
         return TEXT_RIGHT - labelX(View.ADVANCED, basicWidth);
-    }
-
-    /**
-     * Returns the box of the trapezoid under a label, from the page's left top corner. It reaches
-     * 12 px past the text at each end; the switch's box cuts it ({@link EditLayout#viewSwitch}).
-     *
-     * @param view the chosen view
-     * @param basicWidth the width of the text "Basic" as it shows
-     * @param advancedWidth the width of the text "Advanced" as it shows
-     */
-    static ScreenRectangle trapezoidBox(View view, int basicWidth, int advancedWidth) {
-        int labelWidth = view == View.BASIC ? basicWidth : advancedWidth;
-        return trapezoidAt(labelX(view, basicWidth), labelWidth);
-    }
-
-    private static ScreenRectangle trapezoidAt(int textX, int labelWidth) {
-        return new ScreenRectangle(
-                textX - TRAPEZOID_PADDING,
-                TRAPEZOID_Y,
-                labelWidth + 2 * TRAPEZOID_PADDING,
-                TRAPEZOID_HEIGHT);
     }
 
     /** Returns the two labels, which the page adds to the screen as widgets. */
@@ -135,7 +120,7 @@ final class ViewSwitch {
     }
 
     /**
-     * Places the labels and puts the trapezoid under the chosen one with no motion. Fits each text
+     * Places the labels and puts the cyan line under the chosen one with no motion. Fits each text
      * to its room (D353).
      *
      * @param left the page's left edge
@@ -144,41 +129,29 @@ final class ViewSwitch {
      * @param layout the frame's label strip
      */
     void place(int left, int top, Font font, EditLayout layout) {
-        this.left = left;
-        ScreenRectangle switchBox = layout.labels;
-        this.top = layout.narrow ? top + switchBox.top() - LABEL_BOX_Y : top;
-        this.basic.fit(
-                layout.narrow ? BASIC_RIGHT - switchBox.left() - TRAPEZOID_PADDING : BASIC_ROOM,
-                font);
+        ScreenRectangle labels = layout.labels;
+        this.top = layout.narrow ? top + labels.top() - LABEL_BOX_Y : top;
+        this.basic.fit(layout.narrow ? BASIC_RIGHT - labels.left() - LABEL_ROOM : BASIC_ROOM, font);
         int basicWidth = this.basic.text().width();
         int basicX = layout.narrow ? BASIC_RIGHT - basicWidth : labelX(View.BASIC, basicWidth);
         int advancedX = layout.narrow ? ADVANCED_LEFT : labelX(View.ADVANCED, basicWidth);
         this.advanced.fit(
-                layout.narrow
-                        ? switchBox.right() - advancedX - TRAPEZOID_PADDING
-                        : advancedRoom(basicWidth),
+                layout.narrow ? labels.right() - advancedX - LABEL_ROOM : advancedRoom(basicWidth),
                 font);
         this.basic.place(left + basicX, this.top, basicWidth);
         this.advanced.place(left + advancedX, this.top, this.advanced.text().width());
-        ScreenRectangle box = trapezoidBox();
-        this.trapezoid.place(left + box.left(), this.top + box.top(), box.width());
-        this.clip =
-                new ScreenRectangle(
-                        left + switchBox.left(),
-                        top + switchBox.top(),
-                        switchBox.width(),
-                        switchBox.height());
+        placeUnderline();
     }
 
     /**
-     * Chooses a view. The trapezoid slides to its label; the page shows the view from this frame.
+     * Chooses a view. The cyan line slides to its word; the page shows the view from this frame.
      *
      * @param chosen the view
      */
     void choose(View chosen) {
         this.view = chosen;
-        ScreenRectangle box = trapezoidBox();
-        this.trapezoid.moveTo(this.left + box.left(), box.width());
+        Label label = chosenLabel();
+        this.underline.moveTo(label.textX(), label.text().width());
     }
 
     /**
@@ -188,13 +161,25 @@ final class ViewSwitch {
      */
     void snapTo(View chosen) {
         this.view = chosen;
-        ScreenRectangle box = trapezoidBox();
-        this.trapezoid.place(this.left + box.left(), this.top + box.top(), box.width());
+        placeUnderline();
     }
 
-    private ScreenRectangle trapezoidBox() {
-        Label chosen = this.view == View.BASIC ? this.basic : this.advanced;
-        return trapezoidAt(chosen.getX() + LABEL_ROOM - this.left, chosen.text().width());
+    private void placeUnderline() {
+        Label label = chosenLabel();
+        this.underline.place(label.textX(), this.top + UNDERLINE_Y, label.text().width());
+    }
+
+    private Label chosenLabel() {
+        return this.view == View.BASIC ? this.basic : this.advanced;
+    }
+
+    /** Returns the box of the cyan line on the screen at this frame. */
+    ScreenRectangle underlineBox() {
+        return new ScreenRectangle(
+                this.underline.x(),
+                this.top + UNDERLINE_Y,
+                this.underline.width(),
+                UNDERLINE_HEIGHT);
     }
 
     /**
@@ -213,37 +198,50 @@ final class ViewSwitch {
     }
 
     /**
-     * Moves the hover lights and the trapezoid on by one frame.
+     * Moves the cyan line on by one frame. The labels have no hover light, so they do not step.
      *
      * @param stepSeconds the frame time in seconds
-     * @param mouseX the mouse x in GUI pixels
-     * @param mouseY the mouse y in GUI pixels
-     * @param keyboard true after a key press: the focused label then shows its hover light
      */
-    void step(double stepSeconds, int mouseX, int mouseY, boolean keyboard) {
-        this.basic.step(stepSeconds, mouseX, mouseY, keyboard);
-        this.advanced.step(stepSeconds, mouseX, mouseY, keyboard);
-        this.trapezoid.step(stepSeconds);
+    void step(double stepSeconds) {
+        this.underline.step(stepSeconds);
     }
 
     /**
-     * Draws the other label dim, the trapezoid inside the switch's box, then the chosen label
-     * white: the chosen label over the trapezoid, the trapezoid over the other label (the lead's
-     * pick, 2026-12-12).
+     * Draws the two words, the divider between them and the cyan line under the chosen word.
      *
      * @param graphics the graphics of the frame
      * @param font the screen's font
-     * @param dimColour the ARGB colour of the label that is not chosen
+     * @param dimColour the ARGB colour of dim text
      */
     void extract(GuiGraphicsExtractor graphics, Font font, int dimColour) {
-        Label chosen = this.view == View.BASIC ? this.basic : this.advanced;
-        Label other = chosen == this.basic ? this.advanced : this.basic;
-        other.extractLabel(graphics, font, dimColour);
-        graphics.enableScissor(
-                this.clip.left(), this.clip.top(), this.clip.right(), this.clip.bottom());
-        this.trapezoid.extract(graphics);
-        graphics.disableScissor();
-        chosen.extractLabel(graphics, font, TEXT_COLOUR);
+        this.basic.extractLabel(graphics, font, wordColour(View.BASIC, dimColour));
+        this.advanced.extractLabel(graphics, font, wordColour(View.ADVANCED, dimColour));
+        int dividerX = this.basic.textX() + this.basic.text().width() + DIVIDER_GAP;
+        int dividerY = this.top + TEXT_Y;
+        View other = this.view == View.BASIC ? View.ADVANCED : View.BASIC;
+        graphics.fill(
+                dividerX,
+                dividerY,
+                dividerX + 1,
+                dividerY + TEXT_HEIGHT,
+                wordColour(other, dimColour));
+        this.underline.extract(graphics);
+    }
+
+    /**
+     * Returns the colour of a word: white for the chosen one, and darker than the dim text for the
+     * other. The other one takes the dim colour itself while it has the focus, so the keyboard
+     * shows where it is with no box.
+     *
+     * @param word the view of the word
+     * @param dimColour the ARGB colour of dim text
+     */
+    int wordColour(View word, int dimColour) {
+        if (word == this.view) {
+            return TEXT_COLOUR;
+        }
+        Label label = word == View.BASIC ? this.basic : this.advanced;
+        return label.isFocused() ? dimColour : ARGB.scaleRGB(dimColour, OTHER_BRIGHTNESS);
     }
 
     /**
@@ -275,6 +273,11 @@ final class ViewSwitch {
                     LABEL_BOX_HEIGHT,
                     textX - LABEL_ROOM,
                     pageTop + LABEL_BOX_Y);
+        }
+
+        /** Returns the left edge of the text on the screen. */
+        int textX() {
+            return getX() + LABEL_ROOM;
         }
 
         /** Returns the whole text while it is cut and the pointer is on the label, else null. */

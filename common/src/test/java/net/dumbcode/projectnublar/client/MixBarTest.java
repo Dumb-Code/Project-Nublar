@@ -5,11 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.ColourSwatchTest.RecordedGraphics;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** The DNA mix bar of the Edit tab, 87 px wide as in the approved mock-up. */
@@ -19,6 +23,13 @@ class MixBarTest {
     private static final ColourSwatch TURTLE = new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
     private static final ColourSwatch WOLF = new ColourSwatch(0xFFEDEDED, 0xFFB8B0A4, 0xFF7E6E5A);
     private static final double FRAME_SECONDS = 1.0 / 60;
+    private static final Identifier PART =
+            Identifier.fromNamespaceAndPath("projectnublar", "test/mix_part");
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     @AfterEach
     void fullMotion() {
@@ -26,7 +37,7 @@ class MixBarTest {
     }
 
     private static MixBar bar(int... shares) {
-        MixBar bar = new MixBar(Identifier.fromNamespaceAndPath("projectnublar", "test/mix_part"));
+        MixBar bar = new MixBar(PART);
         bar.place(12, 153, WIDTH);
         bar.set(parts(shares));
         return bar;
@@ -47,6 +58,33 @@ class MixBarTest {
             total += bar.partWidth(i);
         }
         return total;
+    }
+
+    /** Draws a bar of one part that is 12 px wide without its gap. */
+    private static List<ColourSwatchTest.Draw> drawsOfTwelvePixels(ColourSwatch colours) {
+        MixBar bar = new MixBar(PART);
+        bar.place(12, 153, 13);
+        bar.set(List.of(new MixBar.Part(colours, 100)));
+        bar.step(FRAME_SECONDS);
+        RecordedGraphics graphics = RecordedGraphics.create();
+        bar.extract(graphics);
+        return graphics.drawsOf(PART);
+    }
+
+    @Test
+    void aPartShowsTheGradientOfItsThreeColours() {
+        ColourSwatchTest.assertGradient(
+                drawsOfTwelvePixels(REX), REX, new ScreenRectangle(12, 153, 12, MixBar.HEIGHT));
+    }
+
+    @Test
+    void aPartOfOneColourIsOneDraw() {
+        ColourSwatch red = new ColourSwatch(0xFFE08080, 0xFFE08080, 0xFFE08080);
+        ScreenRectangle part = new ScreenRectangle(12, 153, 12, MixBar.HEIGHT);
+
+        assertEquals(
+                List.of(new ColourSwatchTest.Draw(PART, part, part, 0xFFE08080)),
+                drawsOfTwelvePixels(red));
     }
 
     @Test

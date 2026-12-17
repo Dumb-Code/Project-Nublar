@@ -45,6 +45,7 @@ class EditingConfigTest {
                                 "editing.gender_random_chance",
                                 DONOR_SLOTS,
                                 "editing.donor_max_share",
+                                "editing.base_min_share",
                                 "editing.attack_defense_threshold",
                                 "editing.clones_per_edit_slot",
                                 "editing.starting_edit_slots",
@@ -82,6 +83,7 @@ class EditingConfigTest {
         assertDouble("gender_random_chance", 0.30, 0.0, 1.0);
         assertEquals(DEFAULT_SLOTS, defaultOf(DONOR_SLOTS));
         assertInt("donor_max_share", 50, 1, 100);
+        assertInt("base_min_share", 50, 0, 100);
         assertInt("attack_defense_threshold", 90, 0, 100);
         assertInt("clones_per_edit_slot", 3, 1, 1000);
         assertInt("starting_edit_slots", 2, 0, 100);
@@ -150,6 +152,28 @@ class EditingConfigTest {
         }
     }
 
+    /** The least share of the base (D919) reaches the rules from the file, not its default. */
+    @Test
+    void theBaseMinShareOfTheFileReachesTheGates() {
+        CommentedConfig file = defaults();
+        file.set("editing.base_min_share", 60);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+        try {
+            assertEquals(60, NublarConfig.editing().gates().baseMinShare());
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void aBaseMinShareOutsideZeroToOneHundredIsRefused() {
+        assertEquals(50, gates(DEFAULT_SLOTS, 3).baseMinShare(), "the constructor without it");
+        assertEquals(0, gatesWithBaseMinShare(0).baseMinShare());
+        assertEquals(100, gatesWithBaseMinShare(100).baseMinShare());
+        assertThrows(IllegalArgumentException.class, () -> gatesWithBaseMinShare(-1));
+        assertThrows(IllegalArgumentException.class, () -> gatesWithBaseMinShare(101));
+    }
+
     @Test
     void aGatesValueWithABrokenSlotListOrNoClonesPerSlotIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> gates(List.of(75, 50, 100), 3));
@@ -189,6 +213,31 @@ class EditingConfigTest {
                 d.hornListThreshold(),
                 d.randomGeneRange(),
                 d.rabbitAlbinoChance());
+    }
+
+    /** The defaults with another least share of the base. */
+    private static EditGates gatesWithBaseMinShare(int baseMinShare) {
+        EditGates d = EditGates.DEFAULTS;
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance(),
+                baseMinShare);
     }
 
     private static void assertInt(String key, int expected, int min, int max) {

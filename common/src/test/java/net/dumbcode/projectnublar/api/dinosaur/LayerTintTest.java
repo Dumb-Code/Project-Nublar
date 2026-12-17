@@ -1,0 +1,280 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.minecraft.util.ARGB;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The colour maths of a dinosaur's layer (D587, D920): the packed vertex colour, and {@link
+ * LayerTint#apply}, the CPU form of the shader {@code dino_recolour.fsh}. A texel takes the
+ * colour's hue, its saturation and lightness move by the packed shifts and are clamped, the tint
+ * strength mixes it with the painted texel, and the opacity scales its alpha.
+ */
+class LayerTintTest {
+    private static final int ZERO_SHIFT = 127;
+    private static final int RED = 0xFF0000;
+    private static final int GREEN = 0x00FF00;
+    private static final int BLUE = 0x0000FF;
+
+    /** HSL 19 degrees, 37 %, 20 %. */
+    private static final int DARK_BROWN = 0x462C20;
+
+    /** HSL 30 degrees, 50 %, 40 %: a texel, and the median of a texture that is all this texel. */
+    private static final int MID_BROWN = 0xFF996633;
+
+    private static final Palette.Median MID_BROWN_MEDIAN = new Palette.Median(50F, 40F);
+
+    /** One step of a byte, the rounding of the maths. */
+    private static final int BYTE_TOLERANCE = 1;
+
+    private static int hueOnly(int rgb) {
+        return LayerTint.pack(LayerColour.of(rgb), null, false);
+    }
+
+    private static int packed(int rgb, float medianSaturation, float medianLightness) {
+        Palette.Median median = new Palette.Median(medianSaturation, medianLightness);
+        return LayerTint.pack(LayerColour.of(rgb), median, false);
+    }
+
+    @Test
+    void theHueTakesTheRedByteInStepsOf1Over256OfATurn() {
+        assertEquals(0, ARGB.red(hueOnly(RED)));
+        assertEquals(85, ARGB.red(hueOnly(GREEN)), "a third of a turn");
+        assertEquals(171, ARGB.red(hueOnly(BLUE)), "two thirds of a turn");
+        assertEquals(255, ARGB.alpha(hueOnly(BLUE)), "full tint strength and opacity");
+    }
+
+    @Test
+    void aColourAtTheLayersMedianShiftsNothing() {
+        // Pure red: saturation 100 %, lightness 50 %.
+        int packed = packed(RED, 100F, 50F);
+
+        assertEquals(ZERO_SHIFT, ARGB.green(packed));
+        assertEquals(ZERO_SHIFT, ARGB.blue(packed));
+        assertEquals(hueOnly(RED), packed);
+    }
+
+    @Test
+    void theShiftIsTheColourMinusTheMedianClampedTo1() {
+        // DARK_BROWN against a median of 30 % and 40 %: shifts of +0.07 and -0.2.
+        int packed = packed(DARK_BROWN, 30F, 40F);
+        // White against a median lightness of 0 %, black against 100 %: shifts of +1 and -1.
+        int lighter = packed(0xFFFFFF, 0F, 0F);
+        int darker = packed(0x000000, 0F, 100F);
+
+        assertEquals(ZERO_SHIFT + 9, ARGB.green(packed), 1);
+        assertEquals(ZERO_SHIFT - 25, ARGB.blue(packed), 1);
+        assertEquals(254, ARGB.blue(lighter));
+        assertEquals(0, ARGB.blue(darker));
+    }
+
+    @Test
+    void noPackedValueIsNone() {
+        for (int rgb = 0; rgb <= 0xFFFFFF; rgb += 0x0F0F0F) {
+            for (float median = 0F; median <= 100F; median += 25F) {
+                int packed = packed(rgb, median, 100F - median);
+                assertNotEquals(LayerTint.NONE, packed);
+                assertTrue(ARGB.green(packed) <= 254 && ARGB.blue(packed) <= 254);
+            }
+        }
+        assertNotEquals(LayerTint.NONE, hueOnly(0xFFFFFF));
+    }
+
+    @Test
+    void aLayerWithNoColourPacksNone() {
+        assertEquals(LayerTint.NONE, LayerTint.pack(LayerColour.UNSET, MID_BROWN_MEDIAN, false));
+        assertEquals(LayerTint.NONE, LayerTint.pack(LayerColour.UNSET, null, true));
+    }
+
+    @Test
+    void aPercentTakesTheNearestOf16Steps() {
+        assertEquals(0, LayerTint.sixteenth(0));
+        assertEquals(8, LayerTint.sixteenth(50));
+        assertEquals(15, LayerTint.sixteenth(100));
+    }
+
+    /** The alpha byte of the shader: the tint strength in its high half, the opacity in its low. */
+    @Test
+    void theAlphaByteHoldsTheTintStrengthOverTheOpacity() {
+        int layer = LayerTint.pack(new LayerColour(GREEN, 100, 20, 60), null, false);
+        int base = LayerTint.pack(new LayerColour(GREEN, 100, 20, 60), null, true);
+
+        assertEquals(0x93, ARGB.alpha(layer), "9 of 15 tint, 3 of 15 opacity");
+        assertEquals(3, LayerTint.opacitySixteenth(layer));
+        assertFalse(LayerTint.isSolid(layer));
+        assertEquals(0x9F, ARGB.alpha(base), "the base pass is solid");
+        assertTrue(LayerTint.isSolid(base));
+    }
+
+    @Test
+    void withNoShiftATexelTakesTheHueAndKeepsItsSaturationAndLightness() {
+        // Recoloured to blue with no shift: HSL 240, 50 %, 40 %.
+        assertColour(0xFF333399, LayerTint.apply(MID_BROWN, hueOnly(BLUE)));
+    }
+
+    @Test
+    void theShiftMovesEveryTexelByTheSameAmountSoTheDetailStays() {
+        int packed = ARGB.color(255, 0, ZERO_SHIFT, ZERO_SHIFT - 25);
+        // Two greys 20 % apart in lightness (40 % and 60 %), with no saturation to move.
+        int dark = LayerTint.apply(0xFF666666, packed);
+        int light = LayerTint.apply(0xFF999999, packed);
+
+        assertColour(0xFF343434, dark);
+        assertColour(0xFF676767, light);
+        assertEquals(51, ARGB.red(light) - ARGB.red(dark), BYTE_TOLERANCE, "20 % apart still");
+    }
+
+    @Test
+    void aShiftPastTheEndIsClampedTo0Or1() {
+        int lighter = ARGB.color(255, 0, ZERO_SHIFT, 254);
+        int darker = ARGB.color(255, 0, ZERO_SHIFT, 0);
+        int grey = ARGB.color(255, 0, 0, ZERO_SHIFT);
+        int full = ARGB.color(255, 0, 254, ZERO_SHIFT);
+
+        assertColour(0xFFFFFFFF, LayerTint.apply(MID_BROWN, lighter));
+        assertColour(0xFF000000, LayerTint.apply(MID_BROWN, darker));
+        assertColour(0xFF666666, LayerTint.apply(MID_BROWN, grey));
+        assertColour(0xFFCC0000, LayerTint.apply(MID_BROWN, full));
+    }
+
+    @Test
+    void atFullOpacityTheAlphaOfTheTexelIsKept() {
+        int packed = packed(DARK_BROWN, 30F, 40F);
+
+        for (int alpha = 0; alpha <= 255; alpha++) {
+            int texel = ARGB.color(alpha, MID_BROWN);
+            assertEquals(alpha, ARGB.alpha(LayerTint.apply(texel, packed)));
+        }
+    }
+
+    /** One pass at 50 %: 8 of 15 steps. */
+    @Test
+    void theOpacityScalesTheAlphaOfTheTexel() {
+        int half = LayerTint.pack(new LayerColour(GREEN, 100, 50, 100), null, false);
+        int clear = LayerTint.pack(new LayerColour(GREEN, 100, 0, 100), null, false);
+
+        assertEquals(136, ARGB.alpha(LayerTint.apply(MID_BROWN, half)));
+        assertEquals(0, ARGB.alpha(LayerTint.apply(MID_BROWN, clear)));
+        assertEquals(
+                ARGB.transparent(LayerTint.apply(MID_BROWN, hueOnly(GREEN))),
+                ARGB.transparent(LayerTint.apply(MID_BROWN, half)),
+                "the opacity changes no colour");
+    }
+
+    @Test
+    void withNoTintStrengthEveryTexelKeepsItsPaintedColour() {
+        LayerColour noTint = new LayerColour(GREEN, 100, 100, 0);
+        int packed = LayerTint.pack(noTint, new Palette.Median(20F, 70F), false);
+
+        for (int value = 0; value <= 255; value++) {
+            int texel = ARGB.color(255, value, 255 - value, value / 2);
+            assertEquals(texel, LayerTint.apply(texel, packed));
+        }
+    }
+
+    /** At 60 % (9 of 15 steps) a channel is 9 parts of the recoloured one and 6 of the painted. */
+    @Test
+    void theTintStrengthMixesThePaintedWithTheRecolouredTexel() {
+        int full = LayerTint.apply(MID_BROWN, hueOnly(BLUE));
+        int packed = LayerTint.pack(new LayerColour(BLUE, 100, 100, 60), null, false);
+        int mixed = LayerTint.apply(MID_BROWN, packed);
+
+        assertEquals(
+                (9 * ARGB.red(full) + 6 * ARGB.red(MID_BROWN)) / 15F,
+                ARGB.red(mixed),
+                BYTE_TOLERANCE);
+        assertEquals(
+                (9 * ARGB.blue(full) + 6 * ARGB.blue(MID_BROWN)) / 15F,
+                ARGB.blue(mixed),
+                BYTE_TOLERANCE);
+    }
+
+    /** A shift byte is a step of 1/127: the shift at 0 % rounds down, so that no colour is left. */
+    @Test
+    void withNoSaturationATexelOfTheMedianTakesAGrey() {
+        assertGreyAtNoSaturation(MID_BROWN, MID_BROWN_MEDIAN);
+        assertGreyAtNoSaturation(0xFF9A6633, new Palette.Median(50.24F, 40.2F));
+        assertGreyAtNoSaturation(0xFF804040, new Palette.Median(33.3333F, 37.647F));
+        assertGreyAtNoSaturation(0xFFFF0000, new Palette.Median(100F, 50F));
+    }
+
+    private static void assertGreyAtNoSaturation(int texel, Palette.Median median) {
+        LayerColour grey = new LayerColour(GREEN, 0, 100, 100);
+        int drawn = LayerTint.apply(texel, LayerTint.pack(grey, median, false));
+        String message = Integer.toHexString(texel) + " drawn as " + Integer.toHexString(drawn);
+
+        assertEquals(ARGB.red(drawn), ARGB.green(drawn), message);
+        assertEquals(ARGB.red(drawn), ARGB.blue(drawn), message);
+    }
+
+    /**
+     * The saturation of this colour is a rounding above 1: the shift byte at 0 % wrapped round from
+     * 0 to 255, so the layer got the most colour in place of none.
+     */
+    @Test
+    void withNoMedianAFullySaturatedColourStillGoesToGrey() {
+        int packed = LayerTint.pack(new LayerColour(0x400000, 0, 100, 100), null, false);
+        int drawn = LayerTint.apply(0xFFC02020, packed);
+
+        assertEquals(0, ARGB.green(packed));
+        assertEquals(ARGB.red(drawn), ARGB.green(drawn));
+        assertEquals(ARGB.red(drawn), ARGB.blue(drawn));
+    }
+
+    /** The client may lack a layer's median: the saturation still makes the layer more grey. */
+    @Test
+    void withNoMedianTheSaturationStillTakesTheColourOutOfTheLayer() {
+        int texel = 0xFF80603C;
+        int spread = 255;
+        for (int saturation = 100; saturation >= 0; saturation -= 25) {
+            LayerColour colour = new LayerColour(0x3A5F2B, saturation, 100, 100);
+            int packed = LayerTint.pack(colour, null, false);
+            int drawn = LayerTint.apply(texel, packed);
+            int nextSpread = ARGB.green(drawn) - ARGB.blue(drawn);
+
+            assertEquals(ZERO_SHIFT, ARGB.blue(packed), "the lightness stays");
+            assertTrue(nextSpread < spread, saturation + " %: " + nextSpread + " of " + spread);
+            spread = nextSpread;
+        }
+        assertEquals(0, spread, "this texel is less saturated than the colour: grey at 0 %");
+    }
+
+    /**
+     * A grey has no hue, and a nearly grey colour a rounded one: a layer whose hue came from the
+     * saturated colour turned red at 0 %.
+     */
+    @Test
+    void theSaturationNeverMovesTheHue() {
+        int hue = ARGB.red(hueOnly(0x3A5F2B));
+
+        for (int saturation = 0; saturation <= 100; saturation++) {
+            LayerColour colour = new LayerColour(0x3A5F2B, saturation, 100, 100);
+            assertEquals(
+                    hue,
+                    ARGB.red(LayerTint.pack(colour, MID_BROWN_MEDIAN, false)),
+                    saturation + " %");
+        }
+    }
+
+    @Test
+    void theHueOfAColourIsInTurns() {
+        assertEquals(0F, LayerTint.hueOf(RED));
+        assertEquals(1F / 3, LayerTint.hueOf(GREEN), 1e-6);
+        assertEquals(2F / 3, LayerTint.hueOf(BLUE), 1e-6);
+        assertEquals(19F / 360, LayerTint.hueOf(DARK_BROWN), 1F / 360);
+        assertEquals(0F, LayerTint.hueOf(0x808080), "a grey has hue 0");
+        assertEquals(330F / 360, LayerTint.hueOf(0xFF0080), 1F / 360, "below red wraps");
+    }
+
+    private static void assertColour(int expected, int actual) {
+        String message = Integer.toHexString(expected) + " vs " + Integer.toHexString(actual);
+        assertEquals(ARGB.alpha(expected), ARGB.alpha(actual), message);
+        assertEquals(ARGB.red(expected), ARGB.red(actual), BYTE_TOLERANCE, message);
+        assertEquals(ARGB.green(expected), ARGB.green(actual), BYTE_TOLERANCE, message);
+        assertEquals(ARGB.blue(expected), ARGB.blue(actual), BYTE_TOLERANCE, message);
+    }
+}

@@ -154,8 +154,8 @@ public class CommonClientClass {
      * Returns {@code layers} followed by the twelve Triceratops horn layers, one per horn set and horn colour: the art's
      * Brown ({@code horn<N>}), Grey ({@code horn<N>_grey}) and Black ({@code horn<N>_black}) v1 textures. Each texture
      * paints one horn set, plus the nose horn, beak and frill spikes that every set shares. A horn layer is fixed (no
-     * tint) and draws only on the animals whose {@link TriceratopsHorns} pick it is, so each animal shows one horn set
-     * in one colour.
+     * tint) and draws only on the animals that have its horns ({@link Dinosaur#hornSet} and
+     * {@link Dinosaur#hornColour}), so each animal shows one horn set in one colour.
      */
     private static List<DinoLayer> withTriceratopsHorns(DinoLayer... layers) {
         List<DinoLayer> all = new ArrayList<>(List.of(layers));
@@ -163,7 +163,7 @@ public class CommonClientClass {
             for (int colour = 0; colour < TriceratopsHorns.COLOURS.size(); colour++) {
                 TriceratopsHorns horns = new TriceratopsHorns(set, colour);
                 all.add(new DinoLayer(horns.layerName(), -1)
-                        .visibleWhen(dino -> horns.equals(TriceratopsHorns.of(dino.getUUID()))));
+                        .visibleWhen(dino -> horns.areOn(dino.hornSet(), dino.hornColour())));
             }
         }
         return List.copyOf(all);

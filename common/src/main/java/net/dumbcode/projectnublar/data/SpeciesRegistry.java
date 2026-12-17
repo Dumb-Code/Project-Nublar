@@ -10,9 +10,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
@@ -267,8 +269,9 @@ public final class SpeciesRegistry {
     /**
      * Returns the payload that tells a client the breeding switch,
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
-     * current load, with its base height, its fossil period and the median of each colour layer
-     * that names one (the recolour of a clone's layers reads it, F1.5 Task 8c). Server side: the
+     * current load, with its base height, its fossil period, the median of each colour layer that
+     * names one (the recolour of a clone's layers reads it, F1.5 Task 8c) and the painted colour of
+     * each colour layer ({@link SpeciesProjection#paintedOf}). Server side: the
      * loaders call it when a player joins and after {@code /reload}. A load with more than
      * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning. The
      * medians stop at {@link SpeciesSyncPayload#MAX_MEDIANS} in all: a species whose medians no
@@ -328,12 +331,37 @@ public final class SpeciesRegistry {
     /** Projects every palette in file order, even when its median does not fit. */
     private static List<SpeciesProjection.LayerMedian> layersOf(
             SpeciesData data, boolean includeMedians) {
-        List<SpeciesProjection.LayerMedian> layers = new ArrayList<>();
-        for (Palette.Layer layer : data.look().palettes()) {
+        List<Palette.Layer> palettes = data.look().palettes();
+        List<SpeciesProjection.LayerMedian> layers = new ArrayList<>(palettes.size());
+        for (Palette.Layer layer : palettes) {
             layers.add(new SpeciesProjection.LayerMedian(layer.key(), layer.sex().orElse(null),
-                    includeMedians ? layer.median().orElse(null) : null));
+                    includeMedians ? layer.median().orElse(null) : null,
+                    paintedRgb(layer, palettes)));
         }
         return layers;
+    }
+
+    /**
+     * The painted colour of one palette entry ({@link Palette.Layer#paintedRgb}): an offset layer
+     * takes it from the first entry of its source with palettes that shares a sex with it. White
+     * for an entry that has no palettes and no such source, which the species check reports.
+     */
+    private static int paintedRgb(Palette.Layer layer, List<Palette.Layer> palettes) {
+        if (!layer.palettes().isEmpty()) {
+            return layer.paintedRgb(null);
+        }
+        if (layer.offset().isEmpty()) {
+            return LayerColour.MAX_RGB;
+        }
+        VariantLayer source = layer.offset().orElseThrow().source(layer.key());
+        for (Palette.Layer entry : palettes) {
+            boolean sharesSex = entry.sex().isEmpty() || layer.sex().isEmpty()
+                    || entry.sex().equals(layer.sex());
+            if (sharesSex && entry.key().equals(source) && !entry.palettes().isEmpty()) {
+                return layer.paintedRgb(entry);
+            }
+        }
+        return LayerColour.MAX_RGB;
     }
 
     /**

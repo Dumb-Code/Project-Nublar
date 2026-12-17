@@ -335,8 +335,8 @@ public final class EditRules {
     /**
      * Returns the ids that a look list offers, the one list of the screen and of the check: the
      * species' variants for the Phenotype gene, else the species' horn sets, horn colours or
-     * special genes ({@link BaseSpecies.LookLists}). The last three are empty until F2.2 and F2.7
-     * fill them (decision 12), and the check refuses a pick that its list does not hold.
+     * special genes ({@link BaseSpecies.LookLists}). The special genes are empty until F2.7 fills
+     * them (decision 12), and the check refuses a pick that its list does not hold.
      *
      * @param choice the look list
      * @param species the facts of the base species
@@ -372,8 +372,9 @@ public final class EditRules {
      *   <li>a value that is not a number, a share that is not a whole percent from 0 to 100, no
      *       base or one that is not a dinosaur of the mod, a rolled value, an incubation value;
      *   <li>a base below the clone threshold on the drive;
-     *   <li>shares that do not add up to 100, more donors than the donor slots, a donor above the
-     *       most share, not on the drive, with no gene data, or listed twice;
+     *   <li>shares that do not add up to 100, a base below its least share, more donors than the
+     *       donor slots, a donor above the most share, not on the drive, with no gene data, or
+     *       listed twice;
      *   <li>a value for a non-number gene, a number edit or new explicit gender below the edit
      *       threshold, a jump edit for a species that takes no jump, an edit of a gene the drive
      *       has not isolated, an edit outside the slider range, or attack or defense below its
@@ -733,6 +734,9 @@ public final class EditRules {
         if (Double.compare(total, FULL_PERCENT) != 0) {
             return EditVerdict.SHARES_NOT_ONE_HUNDRED;
         }
+        if (wish.getBasePercentage() < context.gates().baseMinShare()) {
+            return EditVerdict.BASE_BELOW_MIN_SHARE;
+        }
         if (donors.size() > donorSlots(baseDna, context.gates())) {
             return EditVerdict.TOO_MANY_DONORS;
         }
@@ -870,8 +874,9 @@ public final class EditRules {
 
     /**
      * The horn lists, the special genes and the Phenotype gene. A horn or special pick that its
-     * list does not hold is refused as closed: the lists are empty until F2.2 and F2.7 fill them
-     * (decision 12), and a forged id would take an edit slot that no control can give back.
+     * list does not hold is refused as closed: only the Triceratops lists horns, and F2.7 fills the
+     * special genes (decision 12). A forged id would take an edit slot that no control can give
+     * back.
      */
     private static EditVerdict checkLooks(DinoData wish, EditContext context, double baseDna) {
         LookChoices look = wish.lookChoices();

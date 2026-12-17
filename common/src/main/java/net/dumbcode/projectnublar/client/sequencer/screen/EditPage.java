@@ -72,20 +72,23 @@ import org.jetbrains.annotations.Nullable;
  * view, pick and colour try. Client thread only.
  */
 final class EditPage implements SequencerPage {
-    /** The Edit page art with its trapezoid painted out; the switch draws the trapezoid. */
+    /** The Edit page art with its trapezoid painted out; the switch draws its words there. */
     private static final Identifier PAGE = Constants.modLoc("textures/gui/edit_page_plain.png");
 
-    /** The line under the narrow view switch, from the Sequence page (subLineN). */
+    /**
+     * The line under the narrow view switch, from the Sequence page (subLineN): only its flat part,
+     * because {@link ViewSwitch} draws the divider between the words.
+     */
     private static final Identifier SEQUENCE_PAGE =
             Constants.modLoc("textures/gui/sequencer_page.png");
 
     private static final int SEQUENCE_PAGE_WIDTH = 472;
     private static final int SUB_LINE_X = 96;
-    private static final int SUB_LINE_Y = 23;
+    private static final int SUB_LINE_Y = 33;
     private static final int SUB_LINE_U = 112;
-    private static final int SUB_LINE_V = 23;
+    private static final int SUB_LINE_V = 33;
     private static final int SUB_LINE_WIDTH = 130;
-    private static final int SUB_LINE_HEIGHT = 12;
+    private static final int SUB_LINE_HEIGHT = 1;
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
@@ -688,8 +691,7 @@ final class EditPage implements SequencerPage {
         this.viewSwitch.setShown(this.shown && !covered);
         if (!covered) {
             extractPageArt(graphics);
-            this.viewSwitch.step(
-                    this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
+            this.viewSwitch.step(this.stepSeconds);
             this.viewSwitch.extract(graphics, font, this.contrast.dimText());
         }
         followModel();

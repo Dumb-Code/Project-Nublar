@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,12 +25,24 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationThunk;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.jetbrains.annotations.Nullable;
@@ -35,12 +50,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import sun.reflect.ReflectionFactory;
 
 /**
  * The rows of the Edit tab's Basic view (F1.5 Task 16): the base row, the donor rows, the "+ Add
  * donor" row and the locked row with their texts, for drives with 49, 60, 80 and 100 % of the base
- * dinosaur, and the share rules of the sliders. A unit test has no dinosaur of the mod, so the
- * horse stands in as the base species.
+ * dinosaur, the share rules of the sliders, and the names, the percents and the × of the rows
+ * (F1.5b Task 2). A unit test has no dinosaur of the mod, so the horse stands in as the base
+ * species.
  */
 class DonorRowsTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
@@ -48,8 +65,18 @@ class DonorRowsTest {
     private static final int CHOICES = 3;
     private static final double TOLERANCE = 1e-9;
     private static final int SLIDER_X = 12;
-    private static final int SLIDER_WIDTH = 86;
+    private static final int SLIDER_WIDTH = 58;
     private static final int SLIDER_DOWN = 9;
+
+    /** The tops of the base's name and of the first donor's, in a column placed at 0, 0. */
+    private static final int BASE_Y = 32;
+
+    private static final int DONOR_Y = 60;
+    private static final int NAME_X = 21;
+    private static final int BASE_MARK_WIDTH = 24;
+
+    /** The width of "100%" in the vanilla font. */
+    private static final int FULL_SHARE_WIDTH = 24;
 
     /**
      * The middle of the base row of an unplaced column (text at y 0), on its slider: the row is 22
@@ -173,18 +200,29 @@ class DonorRowsTest {
 
     @Test
     void theAddRowIsClosedWhenTheBaseCannotGiveTenPercent() {
-        DinoData fiftyFortyFive = EditModel.withDonorShare(baseOnly(), turtle(), 50, GATES);
-        fiftyFortyFive =
-                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 45, GATES);
-        DinoData fiftyFifty =
-                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 50, GATES);
-        DinoData fiftyForty =
-                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 40, GATES);
+        DinoData atTheFloor = mix(30, 20);
+        DinoData tenAboveTheFloor = mix(30, 10);
 
-        assertFalse(addLine(fiftyFortyFive).canAdd(), "a third donor opens with the base at 5 %");
-        assertFalse(addLine(fiftyFifty).canAdd(), "a third donor opens with the base at 0 %");
+        assertFalse(addLine(atTheFloor).canAdd(), "a third donor opens with the base at 50 %");
         assertTrue(
-                addLine(fiftyForty).canAdd(), "a third donor stays closed with the base at 10 %");
+                addLine(tenAboveTheFloor).canAdd(),
+                "a third donor stays closed with the base at 60 %");
+    }
+
+    /** One percent above the floor is enough for a new donor ({@link EditModel#withDonor}). */
+    @Test
+    void theAddRowStaysOpenWhileTheBaseIsAboveTheFloor() {
+        assertTrue(addLine(mix(30, 19)).canAdd(), "the add row is closed with the base at 51 %");
+        assertFalse(addLine(mix(30, 20)).canAdd(), "the add row is open with the base at 50 %");
+    }
+
+    /** Base 50, A 30, B 20: neither donor can grow, because the base is at its floor. */
+    @Test
+    void aDonorLineStopsWhereTheBaseReachesTheFloor() {
+        List<DonorRows.Line> lines = lines(mix(30, 20), 100);
+
+        assertEquals(30, donorLine(lines, EntityTypes.TURTLE).maximum());
+        assertEquals(20, donorLine(lines, EntityTypes.WOLF).maximum());
     }
 
     @Test
@@ -228,36 +266,29 @@ class DonorRowsTest {
         assertEquals(
                 Map.of(
                         info(EntityTypes.WOLF),
-                        27.0,
+                        18.0,
                         info(EntityTypes.CAT),
-                        25.0,
+                        16.0,
                         info(EntityTypes.CHICKEN),
-                        25.0),
+                        16.0),
                 candidate.getEntityPercentages(),
                 "the largest donor was lost");
-        assertEquals(23.0, candidate.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, candidate.getBasePercentage(), TOLERANCE);
     }
 
     @Test
     void aNewDonorNeedsItsWholeFirstShareFromTheBaseOfTheMoment() {
-        DinoData fiftyFortyFive = EditModel.withDonorShare(baseOnly(), turtle(), 50, GATES);
-        fiftyFortyFive =
-                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 45, GATES);
-
+        DinoData atTheFloor = mix(30, 20);
         assertSame(
-                fiftyFortyFive,
-                EditModel.withDonor(fiftyFortyFive, null, info(EntityTypes.PIG), GATES),
-                "a donor joined with less than its first share");
+                atTheFloor,
+                EditModel.withDonor(atTheFloor, null, info(EntityTypes.PIG), GATES),
+                "a donor joined with the base at its floor");
 
         EditGates lowMaximum = withDonorMaxShare(5);
-        DinoData baseAtFour =
-                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 46, GATES);
         assertEquals(5, EditModel.newDonorShare(lowMaximum));
-        assertFalse(EditModel.canAddDonor(baseAtFour, lowMaximum), "the base gives 4 of 5 %");
-        DinoData added =
-                EditModel.withDonor(fiftyFortyFive, null, info(EntityTypes.PIG), lowMaximum);
+        DinoData added = EditModel.withDonor(mix(30, 15), null, info(EntityTypes.PIG), lowMaximum);
         assertEquals(5.0, added.getEntityPercentage(info(EntityTypes.PIG)), TOLERANCE);
-        assertEquals(0.0, added.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, added.getBasePercentage(), TOLERANCE);
     }
 
     /**
@@ -410,21 +441,12 @@ class DonorRowsTest {
 
     @Test
     void aDonorSliderStopsAtWhatTheBaseCanGive() {
-        DinoData candidate = EditModel.withDonorShare(baseOnly(), turtle(), 40, GATES);
-        candidate = EditModel.withDonorShare(candidate, info(EntityTypes.WOLF), 50, GATES);
+        DinoData candidate = mix(20, 20);
 
-        DonorRows.DonorLine turtleRow = null;
-        for (DonorRows.Line line : lines(candidate, 100)) {
-            if (line instanceof DonorRows.DonorLine row
-                    && row.row().animal() == EntityTypes.TURTLE) {
-                turtleRow = row;
-            }
-        }
-
-        assertEquals(50, turtleRow == null ? -1 : turtleRow.maximum());
+        assertEquals(30, donorLine(lines(candidate, 100), EntityTypes.TURTLE).maximum());
         DinoData pushed = EditModel.withDonorShare(candidate, turtle(), 50, GATES);
-        assertEquals(0.0, pushed.getBasePercentage(), TOLERANCE);
-        assertEquals(50.0, pushed.getEntityPercentage(turtle()), TOLERANCE);
+        assertEquals(50.0, pushed.getBasePercentage(), TOLERANCE);
+        assertEquals(30.0, pushed.getEntityPercentage(turtle()), TOLERANCE);
     }
 
     @Test
@@ -432,11 +454,11 @@ class DonorRowsTest {
         DinoData start = EditModel.withDonorShare(baseOnly(), turtle(), 20, GATES);
         start = EditModel.withDonorShare(start, info(EntityTypes.WOLF), 10, GATES);
 
-        DinoData lower = EditModel.withBaseShare(start, 40, GATES);
+        DinoData lower = EditModel.withBaseShare(start, 55, GATES);
 
-        assertEquals(40.0, lower.getBasePercentage(), TOLERANCE);
-        assertEquals(40.0, lower.getEntityPercentage(turtle()), TOLERANCE);
-        assertEquals(20.0, lower.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
+        assertEquals(55.0, lower.getBasePercentage(), TOLERANCE);
+        assertEquals(30.0, lower.getEntityPercentage(turtle()), TOLERANCE);
+        assertEquals(15.0, lower.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
     }
 
     @Test
@@ -444,12 +466,13 @@ class DonorRowsTest {
         DinoData start = EditModel.withDonorShare(baseOnly(), turtle(), 20, GATES);
         start = EditModel.withDonorShare(start, info(EntityTypes.WOLF), 10, GATES);
 
-        assertEquals(25, EditModel.lowestBaseShare(start, GATES));
-        DinoData lowest = EditModel.withBaseShare(start, 0, GATES);
+        EditGates mostThirty = withDonorMaxShare(30);
+        assertEquals(55, EditModel.lowestBaseShare(start, mostThirty));
+        DinoData lowest = EditModel.withBaseShare(start, 0, mostThirty);
 
-        assertEquals(25.0, lowest.getBasePercentage(), TOLERANCE);
-        assertEquals(50.0, lowest.getEntityPercentage(turtle()), TOLERANCE);
-        assertEquals(25.0, lowest.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
+        assertEquals(55.0, lowest.getBasePercentage(), TOLERANCE);
+        assertEquals(30.0, lowest.getEntityPercentage(turtle()), TOLERANCE);
+        assertEquals(15.0, lowest.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
     }
 
     @Test
@@ -466,7 +489,7 @@ class DonorRowsTest {
             sum += share;
         }
         assertEquals(100.0, sum, TOLERANCE);
-        assertEquals(0.0, moved.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, moved.getBasePercentage(), TOLERANCE);
     }
 
     @Test
@@ -478,7 +501,460 @@ class DonorRowsTest {
                 TOLERANCE);
     }
 
+    // The place of the names and the percents (D926).
+
+    @Test
+    void noDinosaurAndNoDonorNameIsCut() {
+        Map<String, Integer> dinosaurs =
+                Map.of(
+                        "Tyrannosaurus", 78,
+                        "Brachiosaurus", 74,
+                        "Dilophosaurus", 71,
+                        "Velociraptor", 63,
+                        "Triceratops", 60,
+                        "Gallimimus", 46);
+        Map<String, Integer> longestDonors =
+                Map.of(
+                        "Tropical Fish", 65,
+                        "Cave Spider", 60,
+                        "Polar Bear", 55,
+                        "Mooshroom", 54,
+                        "Pufferfish", 53,
+                        "Glow Squid", 51);
+        String baseName = base.getDescription().getString();
+        String donorName = EntityTypes.TURTLE.getDescription().getString();
+
+        dinosaurs.forEach((name, width) -> {
+            DonorRows rows = placedRows(baseOnly(), Map.of(baseName, width));
+            assertTrue(draw(rows, 0).texts.contains(new Text(baseName, NAME_X, BASE_Y)), name);
+        });
+        longestDonors.forEach((name, width) -> {
+            DonorRows rows = placedRows(mix(10, 0), Map.of(donorName, width));
+            assertTrue(draw(rows, 1).texts.contains(new Text(donorName, NAME_X, DONOR_Y)), name);
+            assertNull(rows.tooltip(NAME_X, DONOR_Y), name + " shows a tooltip");
+        });
+    }
+
+    /** The widest names that fit are 78 px for the base and 70 px for a donor. */
+    @Test
+    void aNameThatIsTooLongIsCutAndShowsWholeInTheTooltip() {
+        String baseName = base.getDescription().getString();
+        String donorName = EntityTypes.TURTLE.getDescription().getString();
+        DonorRows whole = placedRows(mix(10, 0), Map.of(baseName, 78, donorName, 70));
+        assertTrue(draw(whole, 0).texts.contains(new Text(baseName, NAME_X, BASE_Y)));
+        assertTrue(draw(whole, 1).texts.contains(new Text(donorName, NAME_X, DONOR_Y)));
+
+        DonorRows rows = placedRows(mix(10, 0), Map.of(baseName, 79, donorName, 71));
+        assertFalse(draw(rows, 0).texts.contains(new Text(baseName, NAME_X, BASE_Y)));
+        assertFalse(draw(rows, 1).texts.contains(new Text(donorName, NAME_X, DONOR_Y)));
+        assertTrue(rows.tooltip(NAME_X, BASE_Y).getString().startsWith(baseName));
+        assertTrue(rows.tooltip(NAME_X, DONOR_Y).getString().startsWith(donorName));
+    }
+
+    @Test
+    void theBaseMarkShowsOnlyWhenItFitsWhole() {
+        Component name = base.getDescription();
+        Component mark = Component.translatable(DonorRows.BASE_KEY);
+
+        DonorRows gallimimus = placedRows(baseOnly(), Map.of(name.getString(), 46));
+        Text shownMark = new Text(mark.getString(), NAME_X + 46 + 4, BASE_Y);
+        assertTrue(draw(gallimimus, 0).texts.contains(shownMark), "Gallimimus has no mark");
+        assertNull(gallimimus.tooltip(NAME_X, BASE_Y));
+
+        DonorRows tyrannosaurus = placedRows(baseOnly(), Map.of(name.getString(), 78));
+        assertTrue(
+                draw(tyrannosaurus, 0).texts.stream()
+                        .noneMatch(text -> text.value().startsWith(mark.getString())),
+                "Tyrannosaurus has a mark");
+        assertEquals(
+                CommonComponents.joinForNarration(name, mark).getString(),
+                tyrannosaurus.tooltip(NAME_X, BASE_Y).getString());
+
+        assertTrue(DonorRowWidget.baseMarkFits(50, BASE_MARK_WIDTH));
+        assertFalse(DonorRowWidget.baseMarkFits(51, BASE_MARK_WIDTH));
+    }
+
+    @Test
+    void thePercentStandsAfterTheSliderAndNeverOnIt() {
+        DonorRows rows = placedRows(baseOnly(), Map.of());
+        AbstractWidget slider = rows.widgets().getFirst();
+
+        assertEquals(SLIDER_X, slider.getX());
+        assertEquals(86, slider.getWidth() + 4 + FULL_SHARE_WIDTH);
+        int shareX = slider.getRight() + 4;
+        assertEquals(shareX, DonorRowWidget.shareX(FULL_SHARE_WIDTH));
+        assertTrue(draw(rows, 0).texts.contains(new Text("100%", shareX, BASE_Y + 10)));
+        AbstractWidget under = firstUnder(placedRows(mix(10, 0), Map.of()), shareX, BASE_Y + 10);
+        assertInstanceOf(DonorRowWidget.class, under, "the slider takes a press on the percent");
+    }
+
+    /** A font pack can draw a wider percent: it is cut before it reaches the slider's margin. */
+    @Test
+    void aWidePercentNeverReachesIntoTheGrabMarginOfTheSlider() {
+        for (int width : new int[] {24, 25, 26, 28, 30}) {
+            DonorRows rows = placedRows(mix(10, 0), Map.of("90%", width));
+            Text percent =
+                    draw(rows, 0).texts.stream()
+                            .filter(text -> text.y() == BASE_Y + 10)
+                            .findFirst()
+                            .orElseThrow();
+
+            assertInstanceOf(
+                    DonorRowWidget.class,
+                    firstUnder(rows, percent.x(), percent.y()),
+                    "the slider takes a press on a percent of " + width + " px");
+        }
+    }
+
+    // The × of a donor row (D926).
+
+    @Test
+    void theCrossBoxIsAtTheRightEndOfTheNameLine() {
+        for (int x : new int[] {90, 99}) {
+            for (int y : new int[] {-2, 0, 8}) {
+                assertTrue(DonorRowWidget.isInCrossBox(x, y), x + ", " + y);
+            }
+        }
+        assertFalse(DonorRowWidget.isInCrossBox(89, 0), "left of the box");
+        assertFalse(DonorRowWidget.isInCrossBox(100, 0), "right of the row");
+        assertFalse(DonorRowWidget.isInCrossBox(95, -3), "above the row");
+        assertFalse(DonorRowWidget.isInCrossBox(95, SLIDER_DOWN), "on the slider's line");
+    }
+
+    @Test
+    void theCrossIsDrawnOnEveryDonorRowWithNoPointer() {
+        DonorRows rows = placedRows(mix(20, 10), Map.of());
+        assertInstanceOf(DonorRows.AddLine.class, lines(mix(20, 10), 100).get(3));
+
+        for (int slot : new int[] {1, 2}) {
+            assertFalse(row(rows, slot).isHoveredOrFocused());
+            int y = BASE_Y + slot * DonorRows.ROW_PITCH + 1;
+            assertEquals(
+                    List.of(
+                            new Sprite(
+                                    SequencerSprites.EDIT_ICON_CLOSE,
+                                    93,
+                                    y,
+                                    5,
+                                    5,
+                                    ContrastLevel.STANDARD.dimText())),
+                    crosses(rows, slot));
+        }
+        assertEquals(List.of(), crosses(rows, 0), "the base row has a cross");
+        assertEquals(List.of(), crosses(rows, 3), "the add row has a cross");
+    }
+
+    @Test
+    void thePointerOnTheCrossShowsRemoveInTheTooltip() {
+        DonorRows rows = placedRows(mix(10, 0), Map.of());
+
+        assertEquals(
+                Component.translatable(DonorRows.REMOVE_KEY, EntityTypes.TURTLE.getDescription()),
+                rows.tooltip(95, DONOR_Y));
+        assertNull(rows.tooltip(89, DONOR_Y), "the name shows the tooltip of the cross");
+    }
+
+    @Test
+    void theCrossChangesAndReleasesWithOneControl() {
+        DinoData withWolf = EditModel.withDonorShare(baseOnly(), info(EntityTypes.WOLF), 40, GATES);
+        RecordingHost host = new RecordingHost(withWolf);
+        DonorRowWidget wolfRow = row(placedRows(host, Map.of()), 1);
+
+        assertTrue(wolfRow.mouseClicked(pressAt(95, DONOR_Y), false));
+
+        assertRemovedOnce(host, wolfRow);
+    }
+
+    @Test
+    void deleteAndBackspaceRemoveTheDonorOfTheRow() {
+        DinoData withWolf = EditModel.withDonorShare(baseOnly(), info(EntityTypes.WOLF), 40, GATES);
+        for (int key : new int[] {InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE}) {
+            RecordingHost host = new RecordingHost(withWolf);
+            DonorRows rows = placedRows(host, Map.of());
+
+            assertFalse(row(rows, 0).keyPressed(new KeyEvent(key, 0, 0)), "the base row");
+            assertEquals(List.of(), host.calls);
+            assertTrue(row(rows, 1).keyPressed(new KeyEvent(key, 0, 0)));
+
+            assertRemovedOnce(host, row(rows, 1));
+        }
+    }
+
+    /** The game sends a held key as more presses: the second donor moves up and must stay. */
+    @Test
+    void aHeldKeyRemovesOneDonorUntilItIsLetGo() {
+        for (int key : new int[] {InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE}) {
+            RecordingHost host = new RecordingHost(mix(20, 10));
+            DonorRows rows = placedRows(host, Map.of());
+            DonorRowWidget first = row(rows, 1);
+            KeyEvent event = new KeyEvent(key, 0, 0);
+
+            first.keyPressed(event);
+            rows.show(host.model(), CHOICES, GATES);
+            assertTrue(first.keyPressed(event), "the row lets a repeat through");
+            assertTrue(first.keyPressed(event), "the row lets a repeat through");
+            assertEquals(1, host.candidate.getEntityPercentages().size(), "after the hold");
+
+            first.keyReleased(event);
+            first.keyPressed(event);
+            assertEquals(0, host.candidate.getEntityPercentages().size(), "after a new press");
+        }
+    }
+
+    /** The release goes to the widget with the focus, so a row that lost it may miss it. */
+    @Test
+    void aRowThatLostTheFocusTakesTheNextPress() {
+        RecordingHost host = new RecordingHost(mix(20, 10));
+        DonorRows rows = placedRows(host, Map.of());
+        DonorRowWidget first = row(rows, 1);
+        KeyEvent event = new KeyEvent(InputConstants.KEY_DELETE, 0, 0);
+        first.setFocused(true);
+        first.keyPressed(event);
+        rows.show(host.model(), CHOICES, GATES);
+
+        first.setFocused(false);
+        first.setFocused(true);
+        first.keyPressed(event);
+
+        assertEquals(0, host.candidate.getEntityPercentages().size());
+    }
+
+    /**
+     * A press on the name opens the picker, and one on the × does not. The × goes through the mouse
+     * dispatch; the name goes in after it, because the button's press sound needs a running client
+     * ({@code F14dSequencerClientGameTest} clicks a donor's name in the game).
+     */
+    @Test
+    void aPressOnTheNameOfADonorStillOpensThePicker() {
+        RecordingHost named = new RecordingHost(mix(10, 0));
+        row(placedRows(named, Map.of()), 1).onClick(pressAt(89, DONOR_Y), false);
+        assertEquals(List.of(new AnimalPicker.ForSwap(turtle())), named.calls);
+
+        RecordingHost crossed = new RecordingHost(mix(10, 0));
+        assertTrue(row(placedRows(crossed, Map.of()), 1).mouseClicked(pressAt(90, DONOR_Y), false));
+        assertEquals(List.of("dropLook", "change", "release"), crossed.calls);
+    }
+
+    @Test
+    void theNarrationOfADonorRowNamesTheRemoval() {
+        DonorRows rows = placedRows(mix(10, 0), Map.of());
+
+        assertEquals(
+                Component.translatable(DonorRows.REMOVE_KEY, EntityTypes.TURTLE.getDescription()),
+                narration(row(rows, 1)).get(NarratedElementType.HINT));
+        assertNull(narration(row(rows, 0)).get(NarratedElementType.HINT), "the base row");
+    }
+
     // Helpers.
+
+    /** Checks that the host got the three calls in order, with one control, and no donor stays. */
+    private static void assertRemovedOnce(RecordingHost host, DonorRowWidget control) {
+        assertEquals(List.of("dropLook", "change", "release"), host.calls);
+        assertEquals(2, host.controls.size());
+        assertSame(control, host.controls.get(0), "the control of the change");
+        assertSame(control, host.controls.get(1), "the control of the release");
+        assertTrue(host.candidate.getEntityPercentages().isEmpty());
+        assertEquals(100.0, host.candidate.getBasePercentage(), TOLERANCE);
+    }
+
+    private static MouseButtonEvent pressAt(int x, int y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
+    }
+
+    /** A mix of the base with turtle and wolf at these shares; a share of 0 adds no donor. */
+    private static DinoData mix(int turtleShare, int wolfShare) {
+        DinoData mix = EditModel.withDonorShare(baseOnly(), turtle(), turtleShare, GATES);
+        return wolfShare == 0
+                ? mix
+                : EditModel.withDonorShare(mix, info(EntityTypes.WOLF), wolfShare, GATES);
+    }
+
+    private static DonorRows.DonorLine donorLine(List<DonorRows.Line> lines, EntityType<?> animal) {
+        for (DonorRows.Line line : lines) {
+            if (line instanceof DonorRows.DonorLine donor && donor.row().animal() == animal) {
+                return donor;
+            }
+        }
+        throw new AssertionError("no row of " + animal);
+    }
+
+    /** The shown column at 0, 0 with a drive of 100 %, in a font with these text widths. */
+    private static DonorRows placedRows(DinoData candidate, Map<String, Integer> widths) {
+        return placedRows(new RecordingHost(candidate), widths);
+    }
+
+    private static DonorRows placedRows(DonorRows.Host host, Map<String, Integer> widths) {
+        DonorRows rows = new DonorRows(host);
+        rows.place(0, 0, new RowFont(widths), ContrastLevel.STANDARD);
+        rows.show(host.model(), CHOICES, GATES);
+        rows.setShown(true);
+        return rows;
+    }
+
+    /** Draws one row with no pointer on it. */
+    private static RecordedDraw draw(DonorRows rows, int slot) {
+        RecordedDraw draw = RecordedDraw.create();
+        row(rows, slot).extractContents(draw, -1, -1, 0);
+        return draw;
+    }
+
+    private static List<Sprite> crosses(DonorRows rows, int slot) {
+        return draw(rows, slot).sprites.stream()
+                .filter(sprite -> sprite.id().equals(SequencerSprites.EDIT_ICON_CLOSE))
+                .toList();
+    }
+
+    private static Map<NarratedElementType, Component> narration(DonorRowWidget row) {
+        Map<NarratedElementType, Component> parts = new EnumMap<>(NarratedElementType.class);
+        row.updateWidgetNarration(
+                new NarrationElementOutput() {
+                    @Override
+                    public void add(NarratedElementType type, Component contents) {
+                        parts.put(type, contents);
+                    }
+
+                    @Override
+                    public void add(NarratedElementType type, NarrationThunk<?> contents) {
+                        throw new AssertionError("a row narrates components only");
+                    }
+
+                    @Override
+                    public NarrationElementOutput nest() {
+                        return this;
+                    }
+                });
+        return parts;
+    }
+
+    /** A drawn text with its top left corner. */
+    private record Text(String value, int x, int y) {}
+
+    /** A whole drawn sprite. */
+    private record Sprite(Identifier id, int x, int y, int width, int height, int colour) {}
+
+    /** A font with given text widths: "Base" 24 wide, any other text 6 px for each letter. */
+    private static final class RowFont extends Font {
+        private final Map<String, Integer> widths;
+
+        RowFont(Map<String, Integer> widths) {
+            super(null);
+            this.widths = widths;
+        }
+
+        @Override
+        public int width(FormattedText text) {
+            return width(text.getString());
+        }
+
+        @Override
+        public int width(String text) {
+            if (text.equals(Component.translatable(DonorRows.BASE_KEY).getString())) {
+                return BASE_MARK_WIDTH;
+            }
+            return this.widths.getOrDefault(text, text.length() * 6);
+        }
+    }
+
+    /** Graphics that keep the texts and the whole sprites in lists and draw nothing. */
+    private static final class RecordedDraw extends GuiGraphicsExtractor {
+        private List<Text> texts;
+        private List<Sprite> sprites;
+
+        /** Never runs: the vanilla constructor needs a running client. See {@link #create}. */
+        private RecordedDraw(Minecraft minecraft, GuiRenderState state) {
+            super(minecraft, state, 0, 0);
+        }
+
+        /** Returns graphics with no draw yet, made without the vanilla constructor. */
+        static RecordedDraw create() {
+            try {
+                RecordedDraw draw =
+                        (RecordedDraw)
+                                ReflectionFactory.getReflectionFactory()
+                                        .newConstructorForSerialization(
+                                                RecordedDraw.class,
+                                                Object.class.getDeclaredConstructor())
+                                        .newInstance();
+                draw.texts = new ArrayList<>();
+                draw.sprites = new ArrayList<>();
+                return draw;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("no recording graphics", e);
+            }
+        }
+
+        @Override
+        public void text(Font font, Component text, int x, int y, int colour, boolean shadow) {
+            this.texts.add(new Text(text.getString(), x, y));
+        }
+
+        @Override
+        public void blitSprite(
+                RenderPipeline pipeline,
+                Identifier sprite,
+                int x,
+                int y,
+                int width,
+                int height,
+                int colour) {
+            this.sprites.add(new Sprite(sprite, x, y, width, height, colour));
+        }
+
+        @Override
+        public void blitSprite(
+                RenderPipeline pipeline,
+                Identifier sprite,
+                int spriteWidth,
+                int spriteHeight,
+                int textureX,
+                int textureY,
+                int x,
+                int y,
+                int width,
+                int height,
+                int colour) {
+            // A cut sprite, such as a row of the swatch: no test of the rows looks at it.
+        }
+    }
+
+    /** A page that records each call of the column, and takes each changed candidate. */
+    private static final class RecordingHost implements DonorRows.Host {
+        private final List<Object> calls = new ArrayList<>();
+        private final List<Object> controls = new ArrayList<>();
+        private DinoData candidate;
+
+        RecordingHost(DinoData candidate) {
+            this.candidate = candidate;
+        }
+
+        @Override
+        public EditModel model() {
+            return DonorRowsTest.model(this.candidate, drive(100));
+        }
+
+        @Override
+        public void change(Object control, DinoData next) {
+            this.calls.add("change");
+            this.controls.add(control);
+            this.candidate = next;
+        }
+
+        @Override
+        public void release(Object control) {
+            this.calls.add("release");
+            this.controls.add(control);
+        }
+
+        @Override
+        public void dropLook() {
+            this.calls.add("dropLook");
+        }
+
+        @Override
+        public void openPicker(AnimalPicker.Target target) {
+            this.calls.add(target);
+        }
+    }
 
     /** A page that only records the picker that a row opens. */
     private static final class PickingHost implements DonorRows.Host {

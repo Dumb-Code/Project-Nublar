@@ -21,9 +21,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link SpeciesProjection} carries the median of each colour layer to a client (F1.5 Task 8c): a
- * client of a dedicated server has no species record, and the recolour of a clone's layers needs
- * the median. The medians read back as written, and the list stays bounded.
+ * {@link SpeciesProjection} carries the median of each colour layer (F1.5 Task 8c) and its painted
+ * colour (F1.5b) to a client: a client of a dedicated server has no species record, and the
+ * recolour of a clone's layers needs both. They read back as written, and the list stays bounded.
  */
 class SpeciesProjectionTest {
     private static final Identifier REX = Identifier.fromNamespaceAndPath("projectnublar", "rex");
@@ -104,6 +104,65 @@ class SpeciesProjectionTest {
     }
 
     @Test
+    void thePaintedColourCrossesTheWireInFourBytes() {
+        ByteBuf buf = Unpooled.buffer();
+        for (int painted : new int[] {0, 0x6D553C, LayerColour.MAX_RGB}) {
+            var entry =
+                    new SpeciesProjection.LayerMedian(
+                            VariantLayer.ownSet("base"), Gender.MALE, null, painted);
+
+            SpeciesProjection.LayerMedian.STREAM_CODEC.encode(buf, entry);
+
+            assertEquals(12, buf.readableBytes(), "1 variant, 5 layer, 1 sex, 1 no median, 4");
+            assertEquals(entry, SpeciesProjection.LayerMedian.STREAM_CODEC.decode(buf));
+        }
+        assertEquals(LayerColour.MAX_RGB, median("base", null, 40F).paintedRgb());
+    }
+
+    @Test
+    void aPaintedColourOutsideRgbIsRefused() {
+        for (int painted : new int[] {-1, 0x1000000}) {
+            ByteBuf buf = Unpooled.buffer();
+            ByteBufCodecs.STRING_UTF8.encode(buf, "");
+            ByteBufCodecs.STRING_UTF8.encode(buf, "base");
+            ByteBufCodecs.VAR_INT.encode(buf, 0);
+            buf.writeBoolean(false).writeInt(painted);
+
+            assertThrows(
+                    DecoderException.class,
+                    () -> SpeciesProjection.LayerMedian.STREAM_CODEC.decode(buf));
+        }
+    }
+
+    /** The Edit tab lists a male-only layer too while the sex is Random and the preview female. */
+    @Test
+    void thePaintedColourIsTheOneOfTheSexElseForBothElseOfTheOtherSex() {
+        SpeciesProjection projection =
+                new SpeciesProjection(
+                        REX,
+                        4.0F,
+                        "cretaceous",
+                        List.of(
+                                painted("base", Gender.FEMALE, 1),
+                                painted("base", Gender.MALE, 2),
+                                painted("belly", Gender.MALE, 3),
+                                painted("belly", null, 4),
+                                painted("stripes", Gender.MALE, 5)));
+
+        assertEquals(1, projection.paintedOf(VariantLayer.ownSet("base"), Gender.FEMALE));
+        assertEquals(2, projection.paintedOf(VariantLayer.ownSet("base"), Gender.MALE));
+        assertEquals(4, projection.paintedOf(VariantLayer.ownSet("belly"), Gender.FEMALE));
+        assertEquals(5, projection.paintedOf(VariantLayer.ownSet("stripes"), Gender.FEMALE));
+        assertEquals(
+                LayerColour.MAX_RGB,
+                projection.paintedOf(new VariantLayer("sorna", "base"), Gender.MALE));
+    }
+
+    private static SpeciesProjection.LayerMedian painted(String layer, Gender sex, int rgb) {
+        return new SpeciesProjection.LayerMedian(VariantLayer.ownSet(layer), sex, null, rgb);
+    }
+
+    @Test
     void aProjectionWithoutMediansNamesNone() {
         SpeciesProjection projection = new SpeciesProjection(REX, 4.0F, "cretaceous");
 
@@ -146,7 +205,7 @@ class SpeciesProjectionTest {
         ByteBufCodecs.STRING_UTF8.encode(badLayer, "");
         ByteBufCodecs.STRING_UTF8.encode(badLayer, "");
         ByteBufCodecs.VAR_INT.encode(badLayer, 0);
-        badLayer.writeBoolean(false);
+        badLayer.writeBoolean(false).writeInt(0);
 
         assertThrows(
                 DecoderException.class,

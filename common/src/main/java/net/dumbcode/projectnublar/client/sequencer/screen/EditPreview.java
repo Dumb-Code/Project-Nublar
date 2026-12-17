@@ -38,15 +38,16 @@ import org.joml.Quaternionf;
  * candidate's size, as large as its box allows at every angle of its turn, beside the player at the
  * same scale ({@code preview} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The
  * player looks toward the mouse by the rule of vanilla's inventory player. The animal turns slowly
- * at the info card's speed ({@link CardModel}), and a drag turns it by hand; with reduced motion
- * only the drag turns it. The wheel zooms from 1x to 4x toward the pointer, a drag with the right
- * button moves the zoomed picture (D910), a double-click resets the view ({@link PreviewHand}), and
- * a corner button opens Inspect, the same preview over the whole page, which "‹ Back" or Esc closes
- * ({@code docs/mockups/2026-12-10-sequencer-phenotype-colour.png}). While a picker is open, the box
- * narrows on a spring to the room left of it, and the animal, the zoom, the clip and the static
- * follow the narrow box. The picker takes the pointer at once, the animal fits the box's
- * whole-pixel width in each frame, and the models' picture keeps the wide box's size, cut to the
- * box ({@link PreviewFit}). The texts fit the narrow box until the box is wide again.
+ * at the info card's speed ({@link CardModel}), and a drag turns it by hand; with reduced motion,
+ * or while the player paused the turn ({@link PreviewPauseButton}), only the drag turns it. The
+ * wheel zooms from 1x to 4x toward the pointer, a drag with the right button moves the zoomed
+ * picture (D910), a double-click resets the view ({@link PreviewHand}), and a corner button opens
+ * Inspect, the same preview over the whole page, which "‹ Back" or Esc closes ({@code
+ * docs/mockups/2026-12-10-sequencer-phenotype-colour.png}). While a picker is open, the box narrows
+ * on a spring to the room left of it, and the animal, the zoom, the clip and the static follow the
+ * narrow box. The picker takes the pointer at once, the animal fits the box's whole-pixel width in
+ * each frame, and the models' picture keeps the wide box's size, cut to the box ({@link
+ * PreviewFit}). The texts fit the narrow box until the box is wide again.
  *
  * <p>Below {@code editing.preview_censor_below} percent of the base dinosaur's DNA the animal draws
  * solid black ({@link DinosaurRenderer#drawSolidBlack}) under a light censor static, a new frame
@@ -128,6 +129,7 @@ final class EditPreview {
     private final PreviewHand hand = new PreviewHand(this.view, this.window, this::refitTexts);
     private final PreviewInspectButton inspectButton =
             new PreviewInspectButton(() -> setInspecting(true), this.window);
+    private final PreviewPauseButton pauseButton = new PreviewPauseButton(this.view, this.window);
     private final BackLink backLink;
 
     private int left;
@@ -206,14 +208,15 @@ final class EditPreview {
     }
 
     /**
-     * Returns true when the animal turns by itself: not with reduced motion, and not while a drag
-     * holds it. A drag turns it in both cases.
+     * Returns true when the animal turns by itself: not with reduced motion, not while a drag holds
+     * it, and not while the player paused the turn. A drag turns it in each case.
      *
      * @param reducedMotion the reduced-motion setting
      * @param held true while the player drags the animal
+     * @param paused true while the player paused the turn
      */
-    static boolean turnsByItself(boolean reducedMotion, boolean held) {
-        return !reducedMotion && !held;
+    static boolean turnsByItself(boolean reducedMotion, boolean held, boolean paused) {
+        return !reducedMotion && !held && !paused;
     }
 
     /**
@@ -255,9 +258,9 @@ final class EditPreview {
         refitTexts();
     }
 
-    /** Returns the controls in the order of their clicks: Back and Inspect over the room. */
+    /** Returns the controls in the order of their clicks: Back and the buttons over the room. */
     List<AbstractWidget> widgets() {
-        return List.of(this.backLink, this.inspectButton, this.hand);
+        return List.of(this.backLink, this.pauseButton, this.inspectButton, this.hand);
     }
 
     /**
@@ -372,9 +375,10 @@ final class EditPreview {
                         this.windowRight - this.windowLeft,
                         this.windowBottom - this.windowTop);
         this.view.clampPan(this.windowLeft, this.windowTop, this.windowRight, this.windowBottom);
-        this.inspectButton.setPosition(
-                this.left + this.windowRight - CHIP_INSET - PreviewInspectButton.WIDTH,
-                this.top + bottomChipY());
+        int inspectX = this.left + this.windowRight - CHIP_INSET - PreviewInspectButton.WIDTH;
+        int buttonY = this.top + bottomChipY();
+        this.inspectButton.setPosition(inspectX, buttonY);
+        this.pauseButton.setPosition(inspectX - CHIP_GAP - PreviewPauseButton.WIDTH, buttonY);
     }
 
     private int textWidth() {
@@ -406,15 +410,23 @@ final class EditPreview {
                 this.subject.base() == null
                         ? FittedText.EMPTY
                         : FittedText.of(chipText, chipRoom - zoomRoom, this.font, false);
-        int buttonRoom = this.inspecting ? 0 : PreviewInspectButton.WIDTH + CHIP_GAP;
         this.hint =
                 FittedText.of(
                         this.inspecting ? INSPECT_HINT : HINT,
-                        roomWidth - 2 * (CHIP_INSET + CHIP_TEXT_X) - buttonRoom,
+                        roomWidth - 2 * (CHIP_INSET + CHIP_TEXT_X) - buttonRoom(),
                         this.font,
                         false);
         this.hand.setMessage(this.chip.full());
         this.hand.setUsage(this.hint.full());
+    }
+
+    /** Returns the room that the buttons take from the hint; the pause button keeps its place. */
+    private int buttonRoom() {
+        int inspectRoom = PreviewInspectButton.WIDTH + CHIP_GAP;
+        if (this.pauseButton.visible) {
+            return inspectRoom + PreviewPauseButton.WIDTH + CHIP_GAP;
+        }
+        return this.inspecting ? 0 : inspectRoom;
     }
 
     private void setInspecting(boolean inspecting) {
@@ -433,8 +445,16 @@ final class EditPreview {
         this.backLink.active = this.backLink.visible;
         this.inspectButton.visible = this.shown && !this.inspecting;
         this.inspectButton.active = this.inspectButton.visible;
+        followPause();
         this.hand.visible = this.shown;
         this.hand.active = this.shown;
+    }
+
+    /** Shows or hides the pause button, and fits the hint to the room that it leaves. */
+    private void followPause() {
+        if (this.pauseButton.follow(this.shown)) {
+            refitTexts();
+        }
     }
 
     /**
@@ -487,9 +507,10 @@ final class EditPreview {
      */
     private void step(double stepSeconds) {
         boolean reducedMotion = MotionSettings.reducedMotion();
-        if (turnsByItself(reducedMotion, this.hand.held())) {
+        if (turnsByItself(reducedMotion, this.hand.held(), this.view.isPaused())) {
             this.view.turn(stepSeconds);
         }
+        followPause();
         boolean narrow = followSide();
         this.narrowRoom = narrow;
         this.room.set(narrow ? 1 : 0);
@@ -691,7 +712,9 @@ final class EditPreview {
 
     /**
      * Draws the species chip, the zoom chip while zoomed, and while the pointer is on the preview
-     * the hint and the Inspect button; in the Inspect view the hint always shows.
+     * the hint, the pause button and the Inspect button; in the Inspect view the hint and the pause
+     * button always show. With the pointer away, only the button with the keyboard focus shows, so
+     * the player sees which one it is.
      */
     private void extractChips(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int chipY = chipY();
@@ -715,7 +738,11 @@ final class EditPreview {
         if (hintShows(mouseX, mouseY)) {
             int hintColour = this.contrast.dimText();
             extractTextChip(graphics, this.hint, hintX(), this.top + bottomChipY(), hintColour);
-            if (!this.inspecting) {
+            boolean all = this.inspecting || isPointerOnWindow(mouseX, mouseY);
+            if (this.pauseButton.visible && (all || this.pauseButton.isFocused())) {
+                this.pauseButton.extract(graphics, this.chipButton);
+            }
+            if (this.inspectButton.visible && (all || this.inspectButton.isFocused())) {
                 this.inspectButton.extract(graphics, this.chipButton);
             }
         }
@@ -768,7 +795,15 @@ final class EditPreview {
     private boolean hintShows(int mouseX, int mouseY) {
         return this.inspecting
                 || isPointerOnWindow(mouseX, mouseY)
-                || this.inspectButton.isFocused();
+                || this.inspectButton.isFocused()
+                || isPauseKeyboardFocused();
+    }
+
+    /** Returns true while the keyboard is on the pause button: a click leaves its focus there. */
+    private boolean isPauseKeyboardFocused() {
+        return this.pauseButton.visible
+                && this.pauseButton.isFocused()
+                && Minecraft.getInstance().getLastInputType().isKeyboard();
     }
 
     private int chipInset() {
@@ -799,7 +834,7 @@ final class EditPreview {
         return this.left + this.windowLeft + CHIP_INSET;
     }
 
-    /** Returns the top of the bottom chip row (the hint and the Inspect button), in page px. */
+    /** Returns the top of the bottom chip row (the hint and the buttons), in page px. */
     private int bottomChipY() {
         return this.windowBottom - CHIP_INSET - CHIP_HEIGHT - 1;
     }
@@ -823,7 +858,7 @@ final class EditPreview {
                 && mouseY < this.top + this.windowBottom;
     }
 
-    /** The preview's window on the screen, for its hand and its Inspect button. */
+    /** The preview's window on the screen, for its hand and its buttons. */
     private final class ScreenWindow implements PreviewHand.Window {
         @Override
         public boolean isPointerOn(double mouseX, double mouseY) {

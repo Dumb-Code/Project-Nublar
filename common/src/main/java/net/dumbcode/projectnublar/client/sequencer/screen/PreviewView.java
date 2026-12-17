@@ -28,6 +28,9 @@ final class PreviewView {
     private float panX;
     private float panY;
 
+    /** True while the player paused the slow turn; a reset keeps it, and nothing saves it. */
+    private boolean paused;
+
     /** Returns the whole-pixel middle between two edges: the left or upper one of two. */
     static int middle(int low, int high) {
         return low + (high - low) / 2;
@@ -47,6 +50,16 @@ final class PreviewView {
     String zoomText() {
         int whole = (int) this.zoom;
         return whole == this.zoom ? Integer.toString(whole) : Float.toString(this.zoom);
+    }
+
+    /** Returns true while the player paused the slow turn; a drag still turns the animal. */
+    boolean isPaused() {
+        return this.paused;
+    }
+
+    /** Pauses the slow turn, or lets it go on. */
+    void setPaused(boolean paused) {
+        this.paused = paused;
     }
 
     /** Turns the animal slowly by a frame's time in seconds, at the info card's speed. */
@@ -140,7 +153,10 @@ final class PreviewView {
         this.panY = 0;
     }
 
-    /** Goes back to the start: no zoom and the start angle (a double-click, a new animal). */
+    /**
+     * Goes back to the start: no zoom and the start angle (a double-click, a new animal). A paused
+     * turn stays paused.
+     */
     void reset() {
         this.degrees = CardModel.START_DEGREES;
         this.zoom = MIN_ZOOM;

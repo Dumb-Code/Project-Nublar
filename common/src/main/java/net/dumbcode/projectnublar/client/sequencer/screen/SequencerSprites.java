@@ -152,7 +152,7 @@ final class SequencerSprites {
     /** The empty track of a donor's share slider, of the standard contrast level. */
     static final Identifier EDIT_SHARE_TRACK = sprite("edit/share_track");
 
-    /** The white filled part of a share slider, which the slider tints in three slices. */
+    /** The white filled part of a share slider, which the slider tints with its gradient. */
     static final Identifier EDIT_SHARE_FILL = sprite("edit/share_fill");
 
     /** The thin white handle of the share slider and the gene slider. */
@@ -164,7 +164,7 @@ final class SequencerSprites {
     /** The white band of an animal's three-colour swatch. */
     static final Identifier EDIT_SWATCH_BAND = sprite("edit/swatch_band");
 
-    /** The white part of the DNA mix bar, which the bar tints in three slices. */
+    /** The white part of the DNA mix bar, which the bar tints with a gradient per part. */
     static final Identifier EDIT_MIX_PART = sprite("edit/mix_part");
 
     /** The track of the gene slider, of the standard contrast level. */

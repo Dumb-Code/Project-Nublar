@@ -16,9 +16,11 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -73,6 +75,37 @@ class EditPreviewTest {
             EntityDimensions.scalable(2 * 5.174F, 3.490F).scale(0.6F);
 
     private static final EditLayout WIDE = EditLayout.forFrame(false);
+
+    private static final String PREVIEW_KEY = "gui.projectnublar.sequencer.edit.preview.";
+
+    /** A window that has the pointer everywhere, for the buttons on the preview. */
+    private static final PreviewHand.Window WINDOW =
+            new PreviewHand.Window() {
+                @Override
+                public boolean isPointerOn(double mouseX, double mouseY) {
+                    return true;
+                }
+
+                @Override
+                public int left() {
+                    return WIDE.preview.left();
+                }
+
+                @Override
+                public int top() {
+                    return WIDE.preview.top();
+                }
+
+                @Override
+                public int right() {
+                    return WIDE.preview.right();
+                }
+
+                @Override
+                public int bottom() {
+                    return WIDE.preview.bottom();
+                }
+            };
 
     /** The Inspect view over the page (D811). */
     private static final ScreenRectangle INSPECT = WIDE.inspect;
@@ -151,25 +184,63 @@ class EditPreviewTest {
         assertEquals(CardModel.START_DEGREES, view.degrees(), TOLERANCE);
 
         view.turn(0.5);
-        assertEquals(40 + 50, view.degrees(), TOLERANCE);
+        assertEquals(40 + 15, view.degrees(), TOLERANCE);
         view.drag(30);
-        assertEquals(120, view.degrees(), TOLERANCE);
+        assertEquals(85, view.degrees(), TOLERANCE);
         // The slow turn goes on from where the hand left the animal.
         view.turn(0.1);
-        assertEquals(130, view.degrees(), TOLERANCE);
-        view.turn(3.0);
-        assertEquals((130 + 300) % 360, view.degrees(), TOLERANCE);
+        assertEquals(88, view.degrees(), TOLERANCE);
+        view.turn(10.0);
+        assertEquals((88 + 300) % 360, view.degrees(), TOLERANCE);
     }
 
     @Test
     void reducedMotionStandsStill() {
-        assertTrue(EditPreview.turnsByItself(false, false));
-        assertFalse(EditPreview.turnsByItself(true, false));
+        assertTrue(EditPreview.turnsByItself(false, false, false));
+        assertFalse(EditPreview.turnsByItself(true, false, false));
         // A drag holds the animal: the slow turn waits, the hand turns it.
-        assertFalse(EditPreview.turnsByItself(false, true));
+        assertFalse(EditPreview.turnsByItself(false, true, false));
         PreviewView view = new PreviewView();
         view.drag(-50);
         assertEquals(350, view.degrees(), TOLERANCE);
+    }
+
+    @Test
+    void aPausedPreviewDoesNotTurnByItself() {
+        PreviewView view = new PreviewView();
+        PreviewPauseButton button = new PreviewPauseButton(view, WINDOW);
+        assertTrue(EditPreview.turnsByItself(false, false, view.isPaused()));
+        assertEquals(Component.translatable(PREVIEW_KEY + "pause"), button.getMessage());
+
+        button.onPress(null);
+        assertFalse(EditPreview.turnsByItself(false, false, view.isPaused()));
+        assertEquals(Component.translatable(PREVIEW_KEY + "play"), button.getMessage());
+
+        button.onPress(null);
+        assertTrue(EditPreview.turnsByItself(false, false, view.isPaused()));
+        assertEquals(Component.translatable(PREVIEW_KEY + "pause"), button.getMessage());
+    }
+
+    @Test
+    void reducedMotionHidesThePauseButton() {
+        PreviewPauseButton button = new PreviewPauseButton(new PreviewView(), WINDOW);
+        try {
+            MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
+            assertTrue(button.follow(true), "the hint gets the button's room");
+            assertFalse(button.visible);
+            assertFalse(button.isMouseOver(1, 1), "a hidden button takes a click");
+            assertFalse(button.follow(true));
+
+            // The setting can change while the preview shows.
+            MotionSettings.setSource(MotionSettings.DEFAULTS);
+            assertTrue(button.follow(true));
+            assertTrue(button.visible);
+            assertTrue(button.isMouseOver(1, 1));
+            assertTrue(button.follow(false), "the button goes with its preview");
+            assertFalse(button.visible);
+        } finally {
+            MotionSettings.setSource(MotionSettings.DEFAULTS);
+        }
     }
 
     @Test
