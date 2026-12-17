@@ -614,6 +614,123 @@ class NublarConfigTest {
     }
 
     @Test
+    void theSynthesisKeysHaveTheirDefaultsAndRanges() {
+        Map.of("base", 10, "iron", 7, "gold", 4, "diamond", 2).forEach((chip, minutes) ->
+                assertCommonInt("sequencer.synthesis_minutes." + chip, minutes, 1, 27));
+        Map.of("base", 20, "iron", 30, "gold", 55, "diamond", 115).forEach((chip, draw) ->
+                assertCommonInt("power.machine_draw.sequencer.synthesis." + chip, draw, 0, 10_000));
+        assertCommonInt("sequencer.ingredients_per_run.water", 500, 1, 32_000);
+        for (String matter : List.of("sugar", "bone_matter", "plant_matter")) {
+            assertCommonInt("sequencer.ingredients_per_run." + matter, 8, 1, 99);
+        }
+        Map.of("base", 16, "iron", 24, "gold", 32, "diamond", 40, "netherite", 48)
+                .forEach((tank, units) ->
+                        assertCommonInt("sequencer.tank_matter." + tank, units, 1, 99));
+        Map.of("base", 1.0, "iron", 1.5, "gold", 2.0, "diamond", 2.5, "netherite", 3.0)
+                .forEach(NublarConfigTest::assertSequencerTankBuckets);
+    }
+
+    private static void assertCommonInt(String path, int expected, int min, int max) {
+        assertEquals(expected, commonDefault(path), path);
+        assertRange(NublarConfig.COMMON_SPEC, path, min, max);
+    }
+
+    private static void assertSequencerTankBuckets(String tank, double expected) {
+        String path = "sequencer.tank_buckets." + tank;
+        assertEquals(expected, (double) commonDefault(path), TOLERANCE, path);
+        ModConfigSpec.Range<Double> range = valueSpec(NublarConfig.COMMON_SPEC, path).getRange();
+        assertEquals(0.5, range.getMin(), TOLERANCE, path);
+        assertEquals(32.0, range.getMax(), TOLERANCE, path);
+    }
+
+    @Test
+    void theFourBaseMachinesDrawOneHundredFePerTick() {
+        withCommonFile(defaults(NublarConfig.COMMON_SPEC), () -> assertEquals(100,
+                3 * NublarConfig.machineBaseDrawFePerTick()
+                        + NublarConfig.sequencerSequenceDrawFePerTick()
+                        + NublarConfig.sequencerSynthesisDrawFePerTick(0)));
+    }
+
+    @Test
+    void eachChipHasItsMinutesAndItsDraw() {
+        int[] minutes = {10, 7, 4, 2};
+        int[] draws = {20, 30, 55, 115};
+        withCommonFile(defaults(NublarConfig.COMMON_SPEC), () -> {
+            for (int tier = 0; tier < minutes.length; tier++) {
+                assertEquals(minutes[tier], NublarConfig.sequencerSynthesisMinutes(tier));
+                assertEquals(draws[tier], NublarConfig.sequencerSynthesisDrawFePerTick(tier));
+            }
+            assertEquals(2, NublarConfig.sequencerSynthesisMinutes(4), "above the last chip");
+            assertEquals(115, NublarConfig.sequencerSynthesisDrawFePerTick(4));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.sequencerSynthesisMinutes(-1));
+        });
+    }
+
+    @Test
+    void eachSequencerTankHoldsItsWaterAndItsMatter() {
+        int[] waterMb = {1000, 1500, 2000, 2500, 3000};
+        int[] matter = {16, 24, 32, 40, 48};
+        withCommonFile(defaults(NublarConfig.COMMON_SPEC), () -> {
+            for (int tier = 0; tier < waterMb.length; tier++) {
+                assertEquals(waterMb[tier], NublarConfig.sequencerTankWaterMb(tier));
+                assertEquals(matter[tier], NublarConfig.sequencerTankMatter(tier));
+            }
+            assertEquals(3000, NublarConfig.sequencerTankWaterMb(5), "above the last tank");
+            assertEquals(48, NublarConfig.sequencerTankMatter(5));
+        });
+    }
+
+    @Test
+    void theSynthesisTiersReadTheirOwnFileValues() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("sequencer.synthesis_minutes.iron", 9);
+        common.set("power.machine_draw.sequencer.synthesis.gold", 77);
+        common.set("sequencer.tank_buckets.base", 1.2346);
+        common.set("sequencer.tank_matter.diamond", 45);
+        withCommonFile(common, () -> {
+            assertEquals(9, NublarConfig.sequencerSynthesisMinutes(1));
+            assertEquals(77, NublarConfig.sequencerSynthesisDrawFePerTick(2));
+            assertEquals(1235, NublarConfig.sequencerTankWaterMb(0), "rounded to whole mB");
+            assertEquals(45, NublarConfig.sequencerTankMatter(3));
+        });
+    }
+
+    @Test
+    void theUsePerRunIsTheFileValueUpToTheBaseTank() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("sequencer.ingredients_per_run.water", 750);
+        common.set("sequencer.ingredients_per_run.sugar", 3);
+        common.set("sequencer.ingredients_per_run.bone_matter", 4);
+        common.set("sequencer.ingredients_per_run.plant_matter", 5);
+        withCommonFile(common, () -> {
+            assertEquals(750, NublarConfig.sequencerWaterPerRunMb());
+            assertEquals(3, NublarConfig.sequencerSugarPerRun());
+            assertEquals(4, NublarConfig.sequencerBoneMatterPerRun());
+            assertEquals(5, NublarConfig.sequencerPlantMatterPerRun());
+        });
+
+        common.set("sequencer.tank_buckets.base", 0.7);
+        common.set("sequencer.tank_matter.base", 2);
+        withCommonFile(common, () -> {
+            assertEquals(700, NublarConfig.sequencerWaterPerRunMb());
+            assertEquals(2, NublarConfig.sequencerSugarPerRun());
+            assertEquals(2, NublarConfig.sequencerBoneMatterPerRun());
+            assertEquals(2, NublarConfig.sequencerPlantMatterPerRun());
+        });
+    }
+
+    /** Runs the checks while {@code common} is the loaded common file. */
+    private static void withCommonFile(CommentedConfig common, Runnable checks) {
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            checks.run();
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
     void theScreenKeysHaveTheirDefaultsAndValues() {
         assertEquals(false,
                 valueSpec(NublarConfig.CLIENT_SPEC, "screen.reduced_motion").getDefault());
