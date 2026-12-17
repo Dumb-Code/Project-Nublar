@@ -1,0 +1,50 @@
+{
+    UUID: [I; -1016944355, 1584547609, -1830328746, 1162301233],
+    broken: 0b,
+    egg: {
+        components: {
+            "projectnublar:dino_data": {
+                baseDino: "projectnublar:velociraptor",
+                basePercentage: 100.0d,
+                genderChoice: "female",
+                genderSure: 1b,
+                genes: {
+                    size: -5.0d,
+                    speed: 30.0d
+                },
+                incubationProgress: 1.0d,
+                incubationTimeLeft: 0,
+                layerColours: [
+                    {
+                        layer: "base",
+                        opacity: 100,
+                        rgb: 12684888,
+                        saturation: 100,
+                        tintStrength: 100
+                    },
+                    {
+                        layer: "base",
+                        opacity: 85,
+                        rgb: 4601129,
+                        saturation: 90,
+                        tintStrength: 75,
+                        variant: "sorna"
+                    }
+                ],
+                look: {
+                    phenotype: {
+                        variant: "sorna"
+                    }
+                },
+                sourceDrive: [I; 1205045572, -1683667608, -1680287892, 378797668],
+                version: 1
+            }
+        },
+        count: 1,
+        id: "projectnublar:incubated_egg"
+    },
+    hatch_game_time: -7L,
+    id: "projectnublar:placed_egg",
+    start_game_time: -1207L,
+    version: 1
+}

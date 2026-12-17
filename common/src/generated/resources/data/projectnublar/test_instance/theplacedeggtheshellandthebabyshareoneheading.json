@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theplacedeggtheshellandthebabyshareoneheading",
+  "function": "projectnublar:theplacedeggtheshellandthebabyshareoneheading",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

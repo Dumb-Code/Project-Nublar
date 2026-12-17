@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asavedeggloadedpastitshatchtimehatchesonitsfirsttick",
+  "function": "projectnublar:asavedeggloadedpastitshatchtimehatchesonitsfirsttick",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

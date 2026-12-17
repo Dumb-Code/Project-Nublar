@@ -89,7 +89,17 @@ public class ModLangProvider extends LanguageProvider {
         add("item." + Constants.MODID + ".fossil", "%1$s %2$s %3$s Fossil");
         add("item.projectnublar.fossil_plain", "Fossil");
         add("tooltip.projectnublar.dna_yield", "DNA yield: %s%%");
-        add("item." + Constants.MODID + ".incubated_egg", "Incubated %1$s Egg");
+        add("item." + Constants.MODID + ".incubated_egg", "%1$s Egg");
+        add("item.projectnublar.egg.bare", "Egg");
+        add("message.projectnublar.egg.no_room", "The egg has no room to hatch");
+        add("tooltip.projectnublar.egg.incubation_failure", "Incubation failure: %s%%");
+        add("tooltip.projectnublar.egg.hatch_chance", "Hatch chance: %s%%");
+        add("tooltip.projectnublar.egg.may_be_random", "%s (may be random)");
+        add("tooltip.projectnublar.egg.donor", "Donor: %1$s (%2$s%%)");
+        add("tooltip.projectnublar.egg.edit", "%1$s: %2$s%%");
+        add("tooltip.projectnublar.egg.colour", "%1$s: #%2$s");
+        add("tooltip.projectnublar.egg.progress", "Incubation progress: %s%%");
+        add("tooltip.projectnublar.egg.time_left", "Time left: %s");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");
@@ -293,8 +303,16 @@ public class ModLangProvider extends LanguageProvider {
         addBlock(entry, checkReplace(entry));
     }
 
-    /** Names a dinosaur by its genus and its full species name; any other entity by its id. */
+    /** Names dinosaur species, placed eggs and loose shells. */
     protected void entityLang(DeferredSupplier<EntityType<?>> entry) {
+        if (entry.getId().equals(EntityInit.PLACED_EGG.getId())) {
+            addEntityType(entry, "Egg");
+            return;
+        }
+        if (entry.getId().equals(EntityInit.EGG_SHELL.getId())) {
+            addEntityType(entry, "Egg Shell");
+            return;
+        }
         String fullName = FULL_SPECIES_NAMES.get(entry.getId().getPath());
         if (fullName == null) {
             addEntityType(entry, checkReplace(entry));

@@ -1,0 +1,32 @@
+{
+  "textures": {
+    "texture": "projectnublar:item/egg/velociraptor_stamp",
+    "particle": "projectnublar:item/egg/velociraptor_shell"
+  },
+  "elements": [
+    {
+      "name": "Egg1C",
+      "from": [
+        5.9,
+        4.6,
+        5.89
+      ],
+      "to": [
+        10.1,
+        8.8,
+        10.09
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            16,
+            0,
+            0
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

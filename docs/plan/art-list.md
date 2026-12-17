@@ -113,7 +113,7 @@ Status words:
 | Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
-| Eggs and hatching | 1 | 0 | 6 | 5 | 18 | 0 | 0 |
+| Eggs and hatching | 1 | 11 | 2 | 0 | 17 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
@@ -128,13 +128,13 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **241** | **95** | **179** | **80** | **455** | **33** | **3** |
+| **Total (without guns)** | **241** | **106** | **175** | **75** | **454** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1083 (guns not included).
-- **Work left:** 809 rows (455 to make, 80 to export or convert, 179 to import, 95 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1084 (guns not included).
+- **Work left:** 810 rows (454 to make, 75 to export or convert, 175 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 241.
-- **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -227,7 +227,7 @@ Milestone: Dinosaurs.
 
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
-- Eggs and hatching (Ready to import): Printed egg, `tyrannosaurus` model; Natural egg.
+- Eggs and hatching: Printed egg, `tyrannosaurus` model (To check in game); Natural egg (Ready to import).
 - Fossils and amber (Missing): Special piece, Tyrannosaurus tooth; Tyrannosaurus tooth fresh drop.
 
 ### Models
@@ -403,7 +403,7 @@ Milestone: Dinosaurs.
 
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
-- Eggs and hatching (Ready to import): Printed egg, `velociraptor` model; Natural egg.
+- Eggs and hatching: Printed egg, `velociraptor` model (To check in game); Natural egg (Ready to import).
 - Fossils and amber: Skull (Ready to import); Generic pelvis (Placeholder: T. rex pelvis art); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fresh drop (Missing).
 - Guns (blocked, list only): Tranquilised clip for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing).
 
@@ -639,7 +639,7 @@ Milestone: Dinosaurs.
 - Bloody mouth overlay: Dilophosaurus (Missing, Dinosaur effects)
 - Bloody claw overlay: Dilophosaurus (Missing, Dinosaur effects)
 - Body coat mask: Dilophosaurus (Missing, Dinosaur effects)
-- Printed egg: `velociraptor` model (Ready to import, Eggs and hatching)
+- Printed egg: `velociraptor` model (To check in game, Eggs and hatching)
 - Natural egg: Dilophosaurus (Missing, Eggs and hatching)
 - Skull: Dilophosaurus (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
@@ -871,7 +871,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 
 - Body coat mask: Triceratops (Missing, Dinosaur effects)
-- Printed egg: `tall_3` model (Missing, Eggs and hatching)
+- Printed egg: `tall_3` model (Placeholder, Eggs and hatching)
 - Natural egg: Triceratops (Missing, Eggs and hatching)
 - Skull: Triceratops (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
@@ -1069,7 +1069,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 
 - Body coat mask: Brachiosaurus (Missing, Dinosaur effects)
-- Printed egg: `round` model (Ready to import, Eggs and hatching)
+- Printed egg: `round` model (To check in game, Eggs and hatching)
 - Natural egg: Brachiosaurus (Missing, Eggs and hatching)
 - Skull: Brachiosaurus (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
@@ -1263,7 +1263,7 @@ Milestone: Dinosaurs.
   - Convert: Flinch.
   - Agent fix (D345): Walk (foot slide and sink), Run (foot sink), Sentry (keys after the end).
 
-Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Ready to import, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
+Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Placeholder, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
 
 ### Models
 
@@ -1545,33 +1545,36 @@ Egg model per species, from the REPO egg folders:
 - **Nest:** a female builds it from vanilla blocks, so it needs no art.
 - **Placed egg:** it is an entity.
 
-**To make (18)**
+**To make (17)**
 
-- Models (2): Broken placed egg (failed hatch); Play ball model.
-- Skins (7): Printed egg: `tall_3` model; Base egg texture for `tall_3` (Triceratops); Crack stages (2 or 3 overlays); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
-- Sounds (4): Egg wobble (rock tap); Egg crack; Hatch; Egg breaks.
-- Effects (2): Shell bits particle; Egg-break effect (failed print).
+- Models (2): Broken placed egg (failed hatch) (placeholder); Play ball model.
+- Skins (7): Printed egg: `tall_3` model (placeholder), `normal` model (placeholder); Base egg texture for `tall_3` (Triceratops) (placeholder); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
+- Sounds (4, all placeholders): Egg wobble (rock tap); Egg crack; Hatch; Egg breaks.
+- Effects (1): Egg-break effect (failed print).
 - Sprites (3): Unincubated egg item (placeholder); Incubated egg item (placeholder); Play ball sprite.
 
-**To import (6)**
+**To import (2)**
 
-- Skins (6): Printed egg: `tyrannosaurus` model, `velociraptor` model, `round` model, `normal` model; Natural egg: Tyrannosaurus, Velociraptor.
+- Skins (2): Natural egg: Tyrannosaurus, Velociraptor.
 
-**To fix (5)**
+**To check in game (11)**
 
-- Models (5): Egg model: Brachiosaurus (convert), Tyrannosaurus (convert), Triceratops (convert), Gallimimus (convert), Velociraptor and Dilophosaurus (convert).
+- Models (6): Egg model: Brachiosaurus, Tyrannosaurus, Triceratops, Gallimimus, Velociraptor and Dilophosaurus; Shell pieces of the opening.
+- Skins (4): Printed egg: `tyrannosaurus` model, `velociraptor` model, `round` model; Crack stages.
+- Effects (1): Shell bits particle.
 
 ### Models
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Broken placed egg (failed hatch) | A failed hatch leaves a broken egg and remains | Missing | F1.9 | None |
+| Broken placed egg (failed hatch) | A failed hatch leaves a broken egg and remains | Placeholder | F1.9 | Stand-in (D892): MOD/models/egg/<model>_broken.json, the same egg model with its top gone |
 | Play ball model | A ball that a lone juvenile plays with. The game adds the ball when this art exists (D737) | Missing | F2.5 | None |
-| Egg model: Brachiosaurus | Brachiosaurus egg | Needs conversion | F1.9 | REPO eggs/round/model/tbl/*.tbl. Pivot at the base for the wobble |
-| Egg model: Tyrannosaurus | Tyrannosaurus egg | Needs conversion | F1.9 | REPO eggs/tyrannosaurus/model/tbl/egg_tyranosaurus.tbl |
-| Egg model: Triceratops | Triceratops egg | Needs conversion | F1.9 | REPO eggs/tall_3/model/tbl/*.tbl. It has no texture of its own (question 9) |
-| Egg model: Gallimimus | Gallimimus egg | Needs conversion | F1.9 | REPO eggs/normal/model/tbl/*.tbl. Its cubes are the same as the `velociraptor` model (question 9) |
-| Egg model: Velociraptor and Dilophosaurus | Velociraptor and Dilophosaurus egg | Needs conversion | F1.9 | REPO eggs/velociraptor/model/tbl/egg_velociraptor.tbl |
+| Egg model: Brachiosaurus | Brachiosaurus egg | To check in game | F1.9 | MOD/models/egg/round.json, made from the REPO model by tools/eggs/build_egg_assets.py |
+| Egg model: Tyrannosaurus | Tyrannosaurus egg | To check in game | F1.9 | MOD/models/egg/tyrannosaurus.json, made from the REPO model by tools/eggs/build_egg_assets.py |
+| Egg model: Triceratops | Triceratops egg | To check in game | F1.9 | MOD/models/egg/tall_3.json, made from the REPO model by tools/eggs/build_egg_assets.py |
+| Egg model: Gallimimus | Gallimimus egg | To check in game | F1.9 | MOD/models/egg/normal.json, made from the REPO model by tools/eggs/build_egg_assets.py |
+| Egg model: Velociraptor and Dilophosaurus | Velociraptor and Dilophosaurus egg | To check in game | F1.9 | MOD/models/egg/velociraptor.json, made from the REPO model by tools/eggs/build_egg_assets.py |
+| Shell pieces of the opening | The egg comes apart at the hatch: 7 pieces per egg model (D895) | To check in game | F1.9 | MOD/models/egg/<model>_piece_0..6.json, cut from the egg models by tools/eggs/build_egg_assets.py. Look: docs/mockups/2026-12-16-egg-crack-apart.png |
 | Baby model | Young scale from the adult | Not in Beta | F2.1 | None |
 | Nest | Female builds a nest from vanilla blocks of her surroundings and lays eggs | No art needed | F2.5 | Vanilla blocks. No nest model exists |
 
@@ -1579,17 +1582,17 @@ Egg model per species, from the REPO egg folders:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Printed egg: `tall_3` model | Egg from the printer (Triceratops). One texture per model, tinted per species in code | Missing | F1.9 | No QR file of its own. Stand-in: the stamp of `normal` over egg_normal.png (question 9) |
-| Printed egg: `round` model | Egg from the printer (Brachiosaurus) | Ready to import | F1.9 | REPO eggs/round/textures/Egg_round_QR code.png: a QR stamp over the shell texture Egg_round.png (question 9) |
-| Printed egg: `normal` model | Egg from the printer (Gallimimus) | Ready to import | F1.9 | REPO eggs/normal/textures/egg_normal_QR code.png: a QR stamp. The shell under it is the closest fit, Egg_round.png (question 9) |
-| Base egg texture for `tall_3` (Triceratops) | Triceratops egg model | Missing | F1.9 | REPO eggs/tall_3 has a model and no texture. Stand-in: eggs/normal/textures/egg_normal.png, which fits the `tall_3` UV exactly (question 9) |
-| Crack stages (2 or 3 overlays) | Egg cracks before it hatches | Missing | F1.9 | None |
+| Printed egg: `tall_3` model | Egg from the printer (Triceratops). One texture per model, tinted per species in code | Placeholder | F1.9 | MOD/textures/item/egg/tall_3_shell.png and tall_3_stamp.png. Stand-in: the stamp of `normal` over egg_normal.png (question 9) |
+| Printed egg: `round` model | Egg from the printer (Brachiosaurus) | To check in game | F1.9 | MOD/textures/item/egg/round_shell.png (Egg_round.png, 16 empty pixels filled) and round_stamp.png |
+| Printed egg: `normal` model | Egg from the printer (Gallimimus) | Placeholder | F1.9 | MOD/textures/item/egg/normal_shell.png and normal_stamp.png. The stamp is the artist's. Stand-in shell: Egg_round.png, the closest fit (question 9) |
+| Base egg texture for `tall_3` (Triceratops) | Triceratops egg model | Placeholder | F1.9 | MOD/textures/item/egg/tall_3_shell.png. Stand-in: eggs/normal/textures/egg_normal.png, which fits the `tall_3` UV exactly (question 9) |
+| Crack stages (2 or 3 overlays) | Egg cracks before it hatches | To check in game | F1.9 | MOD/textures/item/egg/<model>_crack_1.png and _crack_2.png, style B (D895): docs/mockups/2026-12-16-egg-cracks.png. Made by tools/eggs/make_cracks.py |
 | Natural egg: Dilophosaurus | Laid egg: Dilophosaurus colours on the `velociraptor` model | Missing | F2.5 | None |
 | Natural egg: Triceratops | Laid egg: Triceratops colours on the `tall_3` model | Missing | F2.5 | None |
 | Natural egg: Brachiosaurus | Laid egg: Brachiosaurus colours on the `round` model | Missing | F2.5 | None |
 | Natural egg: Gallimimus | Laid egg: Gallimimus colours on the `normal` model | Missing | F2.5 | None |
-| Printed egg: `tyrannosaurus` model | Egg from the printer (QR code look) | Ready to import | F1.9 | REPO eggs/tyrannosaurus/textures/TyrannosaurusEgg_QR code-texturemap.png: a QR stamp over the shell texture (question 9) |
-| Printed egg: `velociraptor` model | Egg from the printer (Velociraptor and Dilophosaurus, tinted per species in code) | Ready to import | F1.9 | REPO eggs/velociraptor/textures/VelociraptorEgg_QRcode-pn.png: a QR stamp over the shell texture (question 9) |
+| Printed egg: `tyrannosaurus` model | Egg from the printer (QR code look) | To check in game | F1.9 | MOD/textures/item/egg/tyrannosaurus_shell.png and tyrannosaurus_stamp.png |
+| Printed egg: `velociraptor` model | Egg from the printer (Velociraptor and Dilophosaurus, tinted per species in code) | To check in game | F1.9 | MOD/textures/item/egg/velociraptor_shell.png and velociraptor_stamp.png |
 | Natural egg: Tyrannosaurus | Laid egg | Ready to import | F2.5 | REPO eggs/tyrannosaurus/ TyrannosaurusEgg-texturemap.png |
 | Natural egg: Velociraptor | Laid egg | Ready to import | F2.5 | REPO eggs/velociraptor/ VelociraptorEgg-pn.png |
 
@@ -1599,21 +1602,22 @@ Egg model per species, from the REPO egg folders:
 | --- | --- | --- | --- | --- |
 | Egg wobble while incubating | About 4 degrees side to side every 30 to 90 s | No art needed | F1.9 | Code-driven. Needs the pivot at the egg base (egg model rows) |
 | Egg shake before hatching | 60 s shake in 3 stages before the hatch | No art needed | F1.9 | Code-driven. Same pivot |
+| Egg comes apart at the hatch | The cap tips off and breaks up, the sides slump down, the baby climbs out, in about 3 s (D895) | No art needed | F1.9 | Code-driven: EggOpening |
 
 ### Sounds
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Egg wobble (rock tap) | Egg moves in the incubator or on the ground | Missing | F1.9 | None |
-| Egg crack | Crack stage | Missing | F1.9 | None |
-| Hatch | Young comes out | Missing | F1.9 | None |
-| Egg breaks | Failed hatch, broken placed egg or failed print | Missing | F1.9 | None |
+| Egg wobble (rock tap) | Egg moves in the incubator or on the ground | Placeholder | F1.9 | Stand-in: the vanilla turtle egg crack, quiet |
+| Egg crack | Crack stage | Placeholder | F1.9 | Stand-in: the vanilla sniffer egg crack |
+| Hatch | Young comes out | Placeholder | F1.9 | Stand-in: the vanilla sniffer egg hatch |
+| Egg breaks | Failed hatch, broken placed egg or failed print | Placeholder | F1.9 | Stand-in: the vanilla turtle egg break |
 
 ### Effects
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Shell bits particle | Hatching | Missing | F1.9 | None. Agent makes it (D330). |
+| Shell bits particle | Hatching | To check in game | F1.9 | Code-driven: vanilla item bits that take the shell texture of the egg model |
 | Egg-break effect (failed print) | The egg on the printer platform breaks on a failed print | Missing | F1.7 | None. It can share the shell bits particle. Agent makes it (D330). |
 
 ### Sprites

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theplacedeggfixturegivesonebabywithitsgenomeanditspinneduuidandnoegg",
+  "function": "projectnublar:theplacedeggfixturegivesonebabywithitsgenomeanditspinneduuidandnoegg",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

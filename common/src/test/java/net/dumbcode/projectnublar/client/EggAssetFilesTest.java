@@ -1,0 +1,522 @@
+package net.dumbcode.projectnublar.client;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.RepositoryFiles;
+import org.junit.jupiter.api.Test;
+
+/** Checks the shipped eggs using only the mod checkout and the import manifest. */
+final class EggAssetFilesTest {
+    private static final Path ASSETS =
+            RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/projectnublar"));
+    private static final Path MANIFEST =
+            RepositoryFiles.resolve(Path.of("tools/eggs/egg_manifest.json"));
+    private static final List<String> EGGS =
+            List.of("round", "normal", "tall_3", "tyrannosaurus", "velociraptor");
+    private static final List<String> MODELS =
+            List.of("", "_stamp", "_crack_1", "_crack_2", "_broken");
+    private static final String CUSTOM_DATA = "minecraft:custom_model_data";
+    private static final int SHELL_SIZE = 64;
+    private static final int PIXELS_PER_UV = SHELL_SIZE / 16;
+    private static final double STAMP_OFFSET = 0.01;
+    private static final double CRACK_OFFSET = 0.02;
+    private static final double EPSILON = 1.0E-6;
+    private static final int PIECES = 7;
+    // The ten approved B images in EGGS order, stage one then two, independent of the manifest.
+    private static final String APPROVED_CRACK_HASH =
+            "76fcdde203ad4ec494d3e399ba1863c50155eff1fc9c6682c6f9ec74df4b4a6a";
+
+    @Test
+    void everyEggModelHasItsFilesAndTheyMatchTheManifestHashes()
+            throws IOException, NoSuchAlgorithmException {
+        JsonObject manifest = read(MANIFEST);
+        assertEquals(Set.copyOf(EGGS), manifest.keySet());
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        for (String egg : EGGS) {
+            Set<String> expected = new HashSet<>();
+            for (String suffix : MODELS) {
+                expected.add("models/egg/" + egg + suffix + ".json");
+            }
+            for (String suffix : List.of("_shell", "_stamp", "_crack_1", "_crack_2", "_inner")) {
+                expected.add("textures/item/egg/" + egg + suffix + ".png");
+            }
+            for (int i = 0; i < PIECES; i++) {
+                String name = egg + "_piece_" + i + ".json";
+                expected.add("models/egg/" + name);
+                expected.add("items/egg/" + name);
+            }
+            expected.add("items/egg/" + egg + ".json");
+            expected.add("items/egg/" + egg + "_shell.json");
+
+            JsonObject hashes = manifest.getAsJsonObject(egg).getAsJsonObject("sha256");
+            assertEquals(expected, hashes.keySet(), egg);
+            for (String file : expected) {
+                byte[] hash = digest.digest(Files.readAllBytes(ASSETS.resolve(file)));
+                assertEquals(hashes.get(file).getAsString(), HexFormat.of().formatHex(hash), file);
+            }
+        }
+    }
+
+    @Test
+    void noShellPixelUnderAFaceIsClear() throws IOException {
+        for (String egg : EGGS) {
+            Path path = ASSETS.resolve("textures/item/egg/" + egg + "_shell.png");
+            BufferedImage shell = ImageIO.read(path.toFile());
+            assertEquals(SHELL_SIZE, shell.getWidth(), egg);
+            assertEquals(SHELL_SIZE, shell.getHeight(), egg);
+            for (JsonElement element : elements(egg)) {
+                JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+                assertEquals(6, faces.size(), egg);
+                for (String side : faces.keySet()) {
+                    JsonObject face = faces.getAsJsonObject(side);
+                    assertEquals(0, face.get("tintindex").getAsInt(), egg);
+                    checkFace(shell, face.getAsJsonArray("uv"), egg + " " + side);
+                }
+            }
+        }
+    }
+
+    private static void checkFace(BufferedImage shell, JsonArray uv, String label) {
+        int u = pixel(uv, 0);
+        int v = pixel(uv, 1);
+        int endU = pixel(uv, 2);
+        int endV = pixel(uv, 3);
+        assertTrue(u != endU && v != endV, label);
+        for (int y = Math.min(v, endV); y < Math.max(v, endV); y++) {
+            for (int x = Math.min(u, endU); x < Math.max(u, endU); x++) {
+                assertEquals(255, shell.getRGB(x, y) >>> 24, label + " at " + x + "," + y);
+            }
+        }
+    }
+
+    private static int pixel(JsonArray uv, int index) {
+        return Math.round(uv.get(index).getAsFloat() * PIXELS_PER_UV);
+    }
+
+    @Test
+    void bothCrackStagesSitOutsideThePrintedStamp() throws IOException {
+        for (String egg : EGGS) {
+            JsonArray shell = elements(egg);
+            JsonArray stamps = elements(egg + "_stamp");
+            assertEquals(egg.equals("normal") ? 2 : 1, stamps.size(), egg);
+            for (JsonElement stamp : stamps) {
+                checkStampOffset(shell, stamp.getAsJsonObject());
+            }
+            for (String suffix : List.of("_crack_1", "_crack_2")) {
+                JsonArray cracks = elements(egg + suffix);
+                assertEquals(shell.size(), cracks.size(), egg + suffix);
+                for (int i = 0; i < shell.size(); i++) {
+                    JsonObject base = shell.get(i).getAsJsonObject();
+                    JsonObject layer = cracks.get(i).getAsJsonObject();
+                    for (String edge : List.of("from", "to")) {
+                        double offset = edge.equals("from") ? -CRACK_OFFSET : CRACK_OFFSET;
+                        for (int axis = 0; axis < 3; axis++) {
+                            assertEquals(
+                                    coordinate(base, edge, axis) + offset,
+                                    coordinate(layer, edge, axis),
+                                    EPSILON,
+                                    egg + suffix);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkStampOffset(JsonArray shell, JsonObject stamp) {
+        JsonObject faces = stamp.getAsJsonObject("faces");
+        assertEquals(1, faces.size());
+        String side = faces.keySet().iterator().next();
+        // Both printed directions face negative axes. The lower Y distinguishes repeated names.
+        assertTrue(side.equals("north") || side.equals("west"), side);
+        int axis = side.equals("north") ? 2 : 0;
+        for (JsonElement element : shell) {
+            JsonObject cube = element.getAsJsonObject();
+            if (cube.get("name").equals(stamp.get("name"))
+                    && Math.abs(coordinate(cube, "from", 1) - coordinate(stamp, "from", 1))
+                            < EPSILON) {
+                assertEquals(
+                        coordinate(cube, "from", axis) - STAMP_OFFSET,
+                        coordinate(stamp, "from", axis),
+                        EPSILON,
+                        side);
+                return;
+            }
+        }
+        throw new AssertionError("Missing shell cube for " + stamp);
+    }
+
+    private static double coordinate(JsonObject cube, String edge, int axis) {
+        return cube.getAsJsonArray(edge).get(axis).getAsDouble();
+    }
+
+    @Test
+    void bothStagesMatchTheApprovedChippedCracks() throws IOException, NoSuchAlgorithmException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        for (String egg : EGGS) {
+            for (String suffix : List.of("_crack_1", "_crack_2")) {
+                String file = "textures/item/egg/" + egg + suffix + ".png";
+                digest.update(Files.readAllBytes(ASSETS.resolve(file)));
+                BufferedImage image = ImageIO.read(ASSETS.resolve(file).toFile());
+                assertEquals(SHELL_SIZE, image.getWidth(), file);
+                assertEquals(SHELL_SIZE, image.getHeight(), file);
+            }
+        }
+        assertEquals(APPROVED_CRACK_HASH, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    @Test
+    void insideFacesUseTheDarkenedShellPixels() throws IOException {
+        for (String egg : EGGS) {
+            Path directory = ASSETS.resolve("textures/item/egg");
+            BufferedImage shell = ImageIO.read(directory.resolve(egg + "_shell.png").toFile());
+            BufferedImage inner = ImageIO.read(directory.resolve(egg + "_inner.png").toFile());
+            assertEquals(SHELL_SIZE, inner.getWidth(), egg);
+            assertEquals(SHELL_SIZE, inner.getHeight(), egg);
+            for (int y = 0; y < SHELL_SIZE; y++) {
+                for (int x = 0; x < SHELL_SIZE; x++) {
+                    int pixel = shell.getRGB(x, y);
+                    int expected = pixel & 0xFF00_0000;
+                    for (int shift = 0; shift < 24; shift += 8) {
+                        int channel = (pixel >>> shift) & 255;
+                        expected |= (int) Math.round(channel * 0.56) << shift;
+                    }
+                    assertEquals(expected, inner.getRGB(x, y), egg);
+                }
+            }
+        }
+    }
+
+    @Test
+    void thePiecesTogetherCoverTheWholeEgg() throws IOException {
+        for (String egg : EGGS) {
+            JsonArray pieces = new JsonArray();
+            for (int i = 0; i < PIECES; i++) {
+                String name = egg + "_piece_" + i;
+                assertEquals(
+                        List.of("projectnublar:egg/" + name),
+                        resolve(definition(name), 2, List.of(true, false)),
+                        name);
+                JsonObject model = read(ASSETS.resolve("models/egg/" + name + ".json"));
+                JsonObject textures = model.getAsJsonObject("textures");
+                String base = "projectnublar:item/egg/" + egg + "_";
+                assertEquals(base + "shell", textures.get("particle").getAsString());
+                for (String layer : List.of("shell", "inner", "stamp", "crack_2")) {
+                    assertEquals(base + layer, textures.get(layer).getAsString());
+                }
+                JsonArray boxes = model.getAsJsonArray("elements");
+                assertFalse(boxes.isEmpty(), name);
+                Set<String> layers = new HashSet<>();
+                for (JsonElement box : boxes) {
+                    JsonObject faces = box.getAsJsonObject().getAsJsonObject("faces");
+                    for (JsonElement value : faces.asMap().values()) {
+                        JsonObject face = value.getAsJsonObject();
+                        String material = face.get("texture").getAsString();
+                        layers.add(material);
+                        if (material.equals("#shell") || material.equals("#inner")) {
+                            assertEquals(0, face.get("tintindex").getAsInt(), name);
+                        } else {
+                            assertTrue(material.equals("#stamp") || material.equals("#crack_2"));
+                            assertFalse(face.has("tintindex"), name);
+                        }
+                    }
+                }
+                assertTrue(layers.containsAll(List.of("#shell", "#inner", "#crack_2")), name);
+                pieces.addAll(boxes);
+            }
+            JsonArray shell = elements(egg);
+            checkSurface(shell, pieces, "#shell", new JsonArray());
+            // The widest box hides the bottom of Velociraptor's stamp.
+            checkSurface(elements(egg + "_stamp"), pieces, "#stamp", shell);
+            checkSurface(elements(egg + "_crack_2"), pieces, "#crack_2", new JsonArray());
+        }
+    }
+
+    // All five eggs are stacks of concentric boxes. From each of the six directions the
+    // outermost source face must be covered exactly once, even on subpixel ledges.
+    private static void checkSurface(
+            JsonArray whole, JsonArray pieces, String material, JsonArray occluders) {
+        for (String side : List.of("west", "east", "down", "up", "north", "south")) {
+            List<Patch> original = patches(whole, side, "#texture");
+            List<Patch> parts = patches(pieces, side, material);
+            List<Patch> cover = patches(occluders, side, "#texture");
+            Set<Double> horizontal = new TreeSet<>();
+            Set<Double> vertical = new TreeSet<>();
+            for (List<Patch> layer : List.of(original, parts, cover)) {
+                for (Patch patch : layer) {
+                    horizontal.add(patch.left());
+                    horizontal.add(patch.right());
+                    vertical.add(patch.top());
+                    vertical.add(patch.bottom());
+                }
+            }
+            List<Double> rows = midpoints(vertical);
+            for (double u : midpoints(horizontal)) {
+                for (double v : rows) {
+                    checkSample(original, parts, cover, u, v, material + " " + side);
+                }
+            }
+        }
+    }
+
+    private static List<Double> midpoints(Set<Double> edges) {
+        List<Double> points = new ArrayList<>();
+        double previous = Double.NaN;
+        for (double edge : edges) {
+            if (!Double.isNaN(previous)) {
+                points.add((previous + edge) / 2);
+            }
+            previous = edge;
+        }
+        return List.copyOf(points);
+    }
+
+    private static void checkSample(
+            List<Patch> original,
+            List<Patch> parts,
+            List<Patch> cover,
+            double u,
+            double v,
+            String label) {
+        Patch expected = null;
+        for (Patch patch : original) {
+            if (patch.contains(u, v) && (expected == null || patch.depth() > expected.depth())) {
+                expected = patch;
+            }
+        }
+        for (Patch patch : cover) {
+            if (expected != null && patch.contains(u, v) && patch.depth() > expected.depth()) {
+                expected = null;
+                break;
+            }
+        }
+        int hits = 0;
+        for (Patch part : parts) {
+            if (part.contains(u, v)) {
+                hits++;
+                if (expected != null) {
+                    assertEquals(expected.depth(), part.depth(), EPSILON, label);
+                    assertEquals(expected.u(u), part.u(u), EPSILON, label);
+                    assertEquals(expected.v(v), part.v(v), EPSILON, label);
+                }
+            }
+        }
+        assertEquals(expected == null ? 0 : 1, hits, label + " at " + u + "," + v);
+    }
+
+    private static List<Patch> patches(JsonArray boxes, String side, String material) {
+        // Signed one-based axes in the direction of increasing face U and V.
+        int normal =
+                switch (side) {
+                    case "west" -> -1;
+                    case "east" -> 1;
+                    case "down" -> -2;
+                    case "up" -> 2;
+                    case "north" -> -3;
+                    case "south" -> 3;
+                    default -> throw new AssertionError(side);
+                };
+        int u =
+                switch (side) {
+                    case "west" -> 3;
+                    case "east" -> -3;
+                    case "north" -> -1;
+                    default -> 1;
+                };
+        int v = Math.abs(normal) == 2 ? (normal > 0 ? 3 : -3) : -2;
+        List<Patch> result = new ArrayList<>();
+        for (JsonElement element : boxes) {
+            JsonObject box = element.getAsJsonObject();
+            JsonObject face = box.getAsJsonObject("faces").getAsJsonObject(side);
+            if (face != null && face.get("texture").getAsString().equals(material)) {
+                result.add(
+                        new Patch(
+                                extent(box, normal),
+                                -extent(box, -u),
+                                extent(box, u),
+                                -extent(box, -v),
+                                extent(box, v),
+                                face.getAsJsonArray("uv")));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static double extent(JsonObject box, int direction) {
+        return direction > 0
+                ? coordinate(box, "to", direction - 1)
+                : -coordinate(box, "from", -direction - 1);
+    }
+
+    private record Patch(
+            double depth, double left, double right, double top, double bottom, JsonArray uv) {
+        boolean contains(double u, double v) {
+            return u > left && u < right && v > top && v < bottom;
+        }
+
+        double u(double x) {
+            double start = uv.get(0).getAsDouble();
+            return start + (uv.get(2).getAsDouble() - start) * (x - left) / (right - left);
+        }
+
+        double v(double y) {
+            double start = uv.get(1).getAsDouble();
+            return start + (uv.get(3).getAsDouble() - start) * (y - top) / (bottom - top);
+        }
+    }
+
+    @Test
+    void theBrokenModelHoldsExactlyTheKeptCubes() throws IOException {
+        JsonObject manifest = read(MANIFEST);
+        for (String egg : EGGS) {
+            JsonObject entry = manifest.getAsJsonObject(egg);
+            JsonArray kept = entry.getAsJsonArray("kept");
+            JsonArray omitted = entry.getAsJsonArray("left_out");
+            assertFalse(kept.isEmpty(), egg);
+            assertFalse(omitted.isEmpty(), egg);
+            JsonArray intact = elements(egg);
+            JsonArray broken = elements(egg + "_broken");
+            assertEquals(kept, boxes(broken), egg);
+            JsonArray all = kept.deepCopy();
+            all.addAll(omitted);
+            assertEquals(all, boxes(intact), egg);
+            for (int i = 0; i < broken.size(); i++) {
+                assertEquals(intact.get(i), broken.get(i), egg);
+            }
+        }
+    }
+
+    // The artist uses the same cube name twice on several eggs.
+    private static JsonArray boxes(JsonArray elements) {
+        JsonArray boxes = new JsonArray();
+        for (JsonElement element : elements) {
+            JsonObject box = new JsonObject();
+            for (String key : List.of("name", "from", "to")) {
+                box.add(key, element.getAsJsonObject().get(key));
+            }
+            boxes.add(box);
+        }
+        return boxes;
+    }
+
+    @Test
+    void eachBranchOfTheDefinitionPicksItsModel() throws IOException {
+        for (String egg : EGGS) {
+            String id = "projectnublar:egg/" + egg;
+            JsonObject root = definition(egg);
+            JsonObject shell = definition(egg + "_shell");
+            assertEquals("minecraft:model", shell.get("type").getAsString(), egg);
+            assertEquals(id, shell.get("model").getAsString(), egg);
+            assertFalse(shell.has("tints"), egg);
+            for (int stage = 0; stage <= 2; stage++) {
+                for (boolean printed : List.of(false, true)) {
+                    List<String> expected = new ArrayList<>();
+                    expected.add(id);
+                    if (printed) {
+                        expected.add(id + "_stamp");
+                    }
+                    if (stage > 0) {
+                        expected.add(id + "_crack_" + stage);
+                    }
+                    assertEquals(expected, resolve(root, stage, List.of(printed, false)), egg);
+                    assertEquals(
+                            List.of(id + "_broken"),
+                            resolve(root, stage, List.of(printed, true)),
+                            egg);
+                }
+            }
+        }
+    }
+
+    private static List<String> resolve(JsonObject node, int stage, List<Boolean> flags) {
+        return switch (node.get("type").getAsString()) {
+            case "minecraft:empty" -> List.of();
+            case "minecraft:model" -> {
+                String id = node.get("model").getAsString();
+                if (id.endsWith("_stamp") || id.contains("_crack_")) {
+                    assertFalse(node.has("tints"), id);
+                } else {
+                    JsonArray tints = node.getAsJsonArray("tints");
+                    assertEquals(1, tints.size(), id);
+                    JsonObject tint = tints.get(0).getAsJsonObject();
+                    assertEquals(CUSTOM_DATA, tint.get("type").getAsString(), id);
+                    assertEquals(0, tint.get("index").getAsInt(), id);
+                    assertEquals(-1, tint.get("default").getAsInt(), id);
+                }
+                yield List.of(id);
+            }
+            case "minecraft:composite" -> {
+                List<String> layers = new ArrayList<>();
+                for (JsonElement child : node.getAsJsonArray("models")) {
+                    layers.addAll(resolve(child.getAsJsonObject(), stage, flags));
+                }
+                yield List.copyOf(layers);
+            }
+            case "minecraft:condition" -> {
+                assertEquals(CUSTOM_DATA, node.get("property").getAsString());
+                boolean enabled = flags.get(node.get("index").getAsInt());
+                yield resolve(node.getAsJsonObject(enabled ? "on_true" : "on_false"), stage, flags);
+            }
+            case "minecraft:range_dispatch" -> {
+                assertEquals(CUSTOM_DATA, node.get("property").getAsString());
+                assertEquals(0, node.get("index").getAsInt());
+                JsonObject selected = node.getAsJsonObject("fallback");
+                JsonArray entries = node.getAsJsonArray("entries");
+                assertEquals(2, entries.size());
+                for (int i = 0; i < entries.size(); i++) {
+                    JsonObject entry = entries.get(i).getAsJsonObject();
+                    float threshold = entry.get("threshold").getAsFloat();
+                    assertEquals(i + 1, threshold, 0.0F);
+                    if (stage >= threshold) {
+                        selected = entry.getAsJsonObject("model");
+                    }
+                }
+                yield resolve(selected, stage, flags);
+            }
+            default -> throw new AssertionError(node);
+        };
+    }
+
+    @Test
+    void everyModelNamesItsShellAsParticle() throws IOException {
+        for (String egg : EGGS) {
+            String particle = "projectnublar:item/egg/" + egg + "_shell";
+            for (String suffix : MODELS) {
+                JsonObject model = read(ASSETS.resolve("models/egg/" + egg + suffix + ".json"));
+                JsonObject textures = model.getAsJsonObject("textures");
+                assertEquals(particle, textures.get("particle").getAsString(), egg + suffix);
+            }
+        }
+    }
+
+    private static JsonArray elements(String name) throws IOException {
+        return read(ASSETS.resolve("models/egg/" + name + ".json")).getAsJsonArray("elements");
+    }
+
+    private static JsonObject definition(String name) throws IOException {
+        return read(ASSETS.resolve("items/egg/" + name + ".json")).getAsJsonObject("model");
+    }
+
+    private static JsonObject read(Path file) throws IOException {
+        return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+    }
+}

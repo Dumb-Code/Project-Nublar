@@ -31,15 +31,20 @@ import org.jetbrains.annotations.Nullable;
  *                         word, such as {@code cretaceous}, that the Sequencer's info card shows
  * @param layers           every palette entry in file order, including entries without a median,
  *                         at most {@link #MAX_MEDIANS}
+ * @param eggModel         the optional shell model named by the species
+ * @param eggTint          the shell colour as 0xRRGGBB
+ * @param labHatchSuccess  the chance that a printed egg hatches
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
-                                List<LayerMedian> layers) {
+                                List<LayerMedian> layers, Optional<Identifier> eggModel,
+                                int eggTint, double labHatchSuccess) {
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 
     /**
      * The entity type id, the height as a 4-byte float, the period as a UTF-8 string, then the
-     * layers. The decode refuses more than {@link #MAX_MEDIANS} layers before it reads them.
+     * layers, optional egg model, RGB integer and lab hatch probability as a double.
+     * The decode refuses more than {@link #MAX_MEDIANS} layers before it reads them.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
@@ -48,6 +53,9 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     ByteBufCodecs.STRING_UTF8, SpeciesProjection::period,
                     LayerMedian.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MEDIANS)),
                     SpeciesProjection::layers,
+                    ByteBufCodecs.optional(Identifier.STREAM_CODEC), SpeciesProjection::eggModel,
+                    ByteBufCodecs.INT, SpeciesProjection::eggTint,
+                    ByteBufCodecs.DOUBLE, SpeciesProjection::labHatchSuccess,
                     SpeciesProjection::new);
 
     /**
@@ -60,10 +68,18 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         layers = List.copyOf(layers);
         Objects.requireNonNull(entityType, "entityType");
         Objects.requireNonNull(period, "period");
+        Objects.requireNonNull(eggModel, "eggModel");
         if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
                     "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
+    }
+
+    /** Uses the fallback species' egg values when only the layers are known. */
+    public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
+                             List<LayerMedian> layers) {
+        this(entityType, baseHeightBlocks, period, layers, Optional.empty(), LayerColour.MAX_RGB,
+                SpeciesData.FALLBACK.breeding().labHatchSuccess());
     }
 
     /**

@@ -33,6 +33,8 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = this.mkdir(this.file('runs/gameTestServer'))
+            systemProperty 'projectnublar.saveFixtures',
+                    rootProject.project(':common').file('src/test/resources/saves').absolutePath
         }
     }
     mods {

@@ -273,6 +273,7 @@ public final class EditCheckGameTests {
     }
 
     private static void checkEdits(GameTestHelper helper, Dinosaur animal) {
+        helper.assertValueEqual(animal.getGrowthStage(), 1, "edited hatchling stage");
         DinoData genome = animal.getDinoData();
         helper.assertTrue(animal.isMale(), "the sure Male choice hatched a female");
         helper.assertValueEqual(genome.layerColour(BASE), GREEN, "the hatchling's base colour");
@@ -354,7 +355,9 @@ public final class EditCheckGameTests {
         int slot = SequencerMachine.SLOT_STORAGE;
         ItemStack out = sequencer.removeItem(slot, 1);
         for (int i = 0; i < hatches; i++) {
-            GenomeGameTests.hatchRexEgg(helper, parent).discard();
+            Dinosaur baby = GenomeGameTests.hatchRexEgg(helper, parent);
+            helper.assertValueEqual(baby.getGrowthStage(), 1, "counted hatchling stage");
+            baby.discard();
         }
         sequencer.setItem(slot, out);
         DriveData returned = DriveData.fromStack(sequencer.getItem(slot));
@@ -427,11 +430,13 @@ public final class EditCheckGameTests {
         GenomeGameTests.synthesizeAndHatchRex(
                 helper,
                 sequencer,
-                animal ->
-                        helper.assertValueEqual(
-                                GenomeGameTests.savedGenome(helper, animal).lookChoices(),
-                                look,
-                                "saved look"));
+                animal -> {
+                    helper.assertValueEqual(animal.getGrowthStage(), 1, "saved hatchling stage");
+                    helper.assertValueEqual(
+                            GenomeGameTests.savedGenome(helper, animal).lookChoices(),
+                            look,
+                            "saved look");
+                });
     }
 
     /**

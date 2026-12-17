@@ -2,11 +2,12 @@ package net.dumbcode.projectnublar.registry;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
-import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
@@ -134,14 +135,14 @@ public class CreativeTabInit {
                             .icon(() -> new ItemStack(ItemInit.TEST_TUBE_ITEM.get()))
                             .displayItems((itemDisplayParameters, output) -> {
                                 output.accept(ItemInit.TEST_TUBE_ITEM.get());
-                                EntityInit.ENTITIES.forEach(type -> {
+                                for (var type : EntityInit.dinosaurTypes()) {
                                     ItemStack stack = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
                                     DNAData dnaData = new DNAData();
-                                    dnaData.setEntityType(type.get());
+                                    dnaData.setEntityType(type);
                                     dnaData.setDnaPercentage(0.5);
                                     dnaData.saveTo(stack);
                                     output.accept(stack);
-                                });
+                                }
                             })
                             .build());
 
@@ -162,18 +163,10 @@ public class CreativeTabInit {
                             .displayItems((itemDisplayParameters, output) -> {
                                 output.accept(ItemInit.ARTIFICIAL_EGG.get());
 
-                                output.accept(createDinoEggs(EntityInit.TYRANNOSAURUS_REX.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.TYRANNOSAURUS_REX.get(), 2.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.DILOPHOSAURUS.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.DILOPHOSAURUS.get(), 2.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.VELOCIRAPTOR.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.VELOCIRAPTOR.get(), 2.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.TRICERATOPS.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.TRICERATOPS.get(), 2.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.BRACHIOSAURUS.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.BRACHIOSAURUS.get(), 2.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.GALLIMIMUS.get(), 1.0D, 100D).get(0));
-                                output.accept(createDinoEggs(EntityInit.GALLIMIMUS.get(), 2.0D, 100D).get(0));
+                                for (var type : EntityInit.dinosaurTypes()) {
+                                    output.accept(creativeEgg(type, GenderChoice.MALE));
+                                    output.accept(creativeEgg(type, GenderChoice.FEMALE));
+                                }
 
                                 output.accept(ItemInit.DEV_STICK.get());
                             })
@@ -226,6 +219,12 @@ public class CreativeTabInit {
         return stack;
     }
 
+    private static ItemStack creativeEgg(EntityType<?> type, GenderChoice choice) {
+        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        DefaultBase.cleanGenome(type).withGenderChoice(choice, true).saveTo(stack);
+        return stack;
+    }
+
     /**
      * Builds an incubated and an unincubated egg stack for the given species, gender value, and
      * base DNA percentage.
@@ -235,25 +234,13 @@ public class CreativeTabInit {
         ItemStack incubatedEgg = new ItemStack(ItemInit.INCUBATED_EGG.get());
         ItemStack unincubatedEgg = new ItemStack(ItemInit.UNINCUBATED_EGG.get());
         DinoData dnaData = new DinoData();
-        List<ItemStack> dinoEggs = new ArrayList<>();
 
         dnaData.setBaseDino(dinosaur);
         dnaData.setGeneValue(GeneInit.GENDER.get(), gender);
         dnaData.setBasePercentage(basePercentage);
         dnaData.saveTo(incubatedEgg);
-
-        // TODO(BUG): 1.20.1 saved the unincubated egg from a DinoData copy that kept only the genes,
-        // the entity percentages and the base percentage, so a creative unincubated egg carries no
-        // species (it reads as a pig). Kept as on 1.20.1 (ruling P132).
-        DinoData unincubatedData = new DinoData();
-        unincubatedData.setGeneValue(GeneInit.GENDER.get(), gender);
-        unincubatedData.setBasePercentage(basePercentage);
-        unincubatedData.saveTo(unincubatedEgg);
-
-        dinoEggs.add(incubatedEgg);
-        dinoEggs.add(unincubatedEgg);
-
-        return dinoEggs;
+        dnaData.saveTo(unincubatedEgg);
+        return List.of(incubatedEgg, unincubatedEgg);
     }
 
     public static void loadClass() {

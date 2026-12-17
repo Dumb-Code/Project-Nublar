@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 
 /**
@@ -608,11 +610,12 @@ public record SpeciesData(
      * palettes.
      *
      * @param eggModel {@code egg_model}: the species' egg model
+     * @param eggTint  the shell tint in RGB, white when {@code egg_tint} is absent
      * @param variants {@code variants}; empty when the key is absent
      * @param palettes {@code palettes}: the natural colours of each colour layer that the hatch
      *                 rolls ({@link CloneRoll}), one entry per layer; empty when the key is absent
      */
-    public record Look(Optional<Identifier> eggModel, List<Variant> variants,
+    public record Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
                        List<Palette.Layer> palettes) {
         /** A file with no {@code look} block: no egg model, no variant, no palette. */
         public static final Look NONE = new Look(Optional.empty(), List.of(), List.of());
@@ -624,6 +627,9 @@ public record SpeciesData(
         public static final MapCodec<Look> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Identifier.CODEC.optionalFieldOf("egg_model").forGetter(Look::eggModel),
+                        ExtraCodecs.STRING_RGB_COLOR.xmap(ARGB::transparent, ARGB::opaque)
+                                .optionalFieldOf("egg_tint", LayerColour.MAX_RGB)
+                                .forGetter(Look::eggTint),
                         Variant.CODEC.listOf().optionalFieldOf("variants", List.of())
                                 .forGetter(Look::variants),
                         Palette.Layer.CODEC.sizeLimitedListOf(DinoData.MAX_LAYER_COLOURS)
@@ -633,6 +639,12 @@ public record SpeciesData(
 
         /** The {@code look} block as a JSON object. */
         public static final Codec<Look> CODEC = MAP_CODEC.codec();
+
+        /** Uses white for a look without a shell tint. */
+        public Look(Optional<Identifier> eggModel, List<Variant> variants,
+                    List<Palette.Layer> palettes) {
+            this(eggModel, LayerColour.MAX_RGB, variants, palettes);
+        }
 
         /** Checks the egg model and copies the variant and palette lists. */
         public Look {

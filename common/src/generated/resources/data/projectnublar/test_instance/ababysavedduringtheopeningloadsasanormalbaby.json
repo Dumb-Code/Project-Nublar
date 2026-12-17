@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ababysavedduringtheopeningloadsasanormalbaby",
+  "function": "projectnublar:ababysavedduringtheopeningloadsasanormalbaby",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

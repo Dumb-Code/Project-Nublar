@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ablockedeggsendsthelineateachtryandnoneafterthehatch",
+  "function": "projectnublar:ablockedeggsendsthelineateachtryandnoneafterthehatch",
+  "max_ticks": 300,
+  "structure": "projectnublar:herd_arena"
+}

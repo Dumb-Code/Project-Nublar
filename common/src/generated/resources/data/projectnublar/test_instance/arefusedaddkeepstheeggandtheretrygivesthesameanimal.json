@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:arefusedaddkeepstheeggandtheretrygivesthesameanimal",
+  "function": "projectnublar:arefusedaddkeepstheeggandtheretrygivesthesameanimal",
+  "max_ticks": 300,
+  "structure": "projectnublar:herd_arena"
+}

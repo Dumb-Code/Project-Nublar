@@ -1,0 +1,123 @@
+{
+    Age: 120,
+    UUID: [I; -1051455285, 569657837, -1200441407, -2146730138],
+    adult_age_boolean: 1b,
+    baby_age_boolean: 1b,
+    day_count: 17,
+    dino_aggression: 41.5f,
+    dino_data: {
+        baseDino: "projectnublar:gallimimus",
+        basePercentage: 90.0d,
+        entityPercentages: {
+            entity_0: {
+                percentage: 10.0d,
+                type: "minecraft:villager"
+            }
+        },
+        genderChoice: "male",
+        genderSure: 1b,
+        genes: {
+            aggression: -7.5d,
+            speed: 12.5d
+        },
+        layerColours: [
+            {
+                layer: "body-stripes",
+                opacity: 100,
+                rgb: 15850661,
+                saturation: 100,
+                tintStrength: 100,
+                variant: "nublar"
+            },
+            {
+                layer: "base",
+                opacity: 91,
+                rgb: 11436607,
+                saturation: 73,
+                tintStrength: 84,
+                variant: "sorna"
+            },
+            {
+                layer: "body-stripes",
+                opacity: 78,
+                rgb: 3810589,
+                saturation: 89,
+                tintStrength: 67,
+                variant: "sorna"
+            },
+            {
+                layer: "speckle",
+                opacity: 100,
+                rgb: 8868655,
+                saturation: 100,
+                tintStrength: 100,
+                variant: "sorna"
+            }
+        ],
+        look: {
+            phenotype: {
+                layers: {
+                    fixedLayers: {
+                        base: "sorna",
+                        eyes: "nublar"
+                    },
+                    order: [
+                        {
+                            layer: "speckle",
+                            variant: "sorna"
+                        },
+                        {
+                            layer: "body-stripes",
+                            variant: "sorna"
+                        }
+                    ]
+                },
+                namedVariant: "sorna_alpha",
+                variant: "sorna"
+            }
+        },
+        sourceDrive: [I; -1270355798, 324551540, -1410992032, 382289216],
+        variation: {
+            gender: "male",
+            layerColours: [
+                {
+                    layer: "belly",
+                    opacity: 100,
+                    rgb: 7559481,
+                    saturation: 100,
+                    tintStrength: 100,
+                    variant: "sorna"
+                }
+            ],
+            morph: "melanistic",
+            randomGenePercents: {
+                aggression: -3.25d
+            },
+            riskBehaviour: "loner",
+            sizeFactor: 0.975d,
+            statFactors: {
+                speed: 1.03d,
+                strength: 0.96d
+            }
+        },
+        version: 1
+    },
+    dino_domesticity: 36.75f,
+    dino_fertility: 58.25f,
+    dino_immunity: 77.25f,
+    dino_intelligence: 68.5f,
+    dino_size: 1.125f,
+    dino_vision: 34.75f,
+    hunger_bar: 73.5f,
+    hunger_times: [4300L, 9750L, 18400L],
+    id: "projectnublar:gallimimus",
+    juvenile_age_boolean: 1b,
+    scale_mode: 1b,
+    social_bar: 82.5f,
+    stamina_bar: 51.75f,
+    sub_adult_age_boolean: 1b,
+    thirst_bar: 64.25f,
+    thirst_times: [2275L, 16125L],
+    trust_threshold: 28.25f,
+    version: 1
+}

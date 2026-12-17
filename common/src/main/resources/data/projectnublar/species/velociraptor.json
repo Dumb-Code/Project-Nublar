@@ -95,6 +95,8 @@
     "immunity": 10.0
   },
   "look": {
+    "egg_model": "projectnublar:velociraptor",
+    "egg_tint": "#EAD9C9",
     "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).",
     "palettes": [
       {"layer": "base", "sex": "male", "median": {"saturation": 47.6, "lightness": 53.9}, "palettes": [

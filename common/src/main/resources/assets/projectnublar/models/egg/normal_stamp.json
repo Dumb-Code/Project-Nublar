@@ -1,0 +1,56 @@
+{
+  "textures": {
+    "texture": "projectnublar:item/egg/normal_stamp",
+    "particle": "projectnublar:item/egg/normal_shell"
+  },
+  "elements": [
+    {
+      "name": "Egg1B",
+      "from": [
+        5.5,
+        0.8,
+        5.49
+      ],
+      "to": [
+        10.5,
+        5.8,
+        10.49
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            16,
+            8,
+            0
+          ],
+          "texture": "#texture"
+        }
+      }
+    },
+    {
+      "name": "Egg1B",
+      "from": [
+        5.49,
+        0.8,
+        5.5
+      ],
+      "to": [
+        10.49,
+        5.8,
+        10.5
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            8,
+            16,
+            0,
+            0
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

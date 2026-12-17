@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrokeneggneverhatches",
+  "function": "projectnublar:abrokeneggneverhatches",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

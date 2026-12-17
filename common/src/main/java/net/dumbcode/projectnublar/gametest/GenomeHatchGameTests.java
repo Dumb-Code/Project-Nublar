@@ -24,13 +24,10 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -333,9 +330,7 @@ public final class GenomeHatchGameTests {
     private static Dinosaur useEgg(GameTestHelper helper, ItemStack eggs) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Set<Dinosaur> before = Set.copyOf(helper.getEntities(type));
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, eggs);
-        helper.useBlock(GenomeGameTests.ANIMAL_POS.below(), player);
+        EggTestSupport.hatchEgg(helper, eggs);
         List<Dinosaur> hatched = new ArrayList<>(helper.getEntities(type));
         hatched.removeAll(before);
         helper.assertValueEqual(hatched.size(), 1, "the animals that one egg hatched");

@@ -32,7 +32,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -42,9 +41,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
@@ -773,9 +770,8 @@ public final class GenomeGameTests {
     }
 
     /**
-     * Spawns an adult the way {@code IncubatedEggItem} hatches one: a genome of its own species at
-     * 100 % with the given edits, set after the spawn. Its first server tick fixes its size mode
-     * and rebuilds its stats.
+     * Spawns an adult for attribute tests with its own species at 100 % and the given edits. Its
+     * first server tick fixes its size mode and rebuilds its stats.
      */
     static Dinosaur hatch(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, Consumer<DinoData> edits) {
@@ -884,9 +880,7 @@ public final class GenomeGameTests {
                 "expected a Tyrannosaurus egg, got " + genome.getBaseDino());
         ItemStack egg = new ItemStack(ItemInit.INCUBATED_EGG.get());
         genome.saveTo(egg);
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, egg);
-        helper.useBlock(ANIMAL_POS.below(), player);
+        EggTestSupport.hatchEgg(helper, egg);
         return onlyRex(helper);
     }
 

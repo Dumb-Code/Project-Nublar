@@ -54,7 +54,7 @@ class SpeciesDataCodecTest {
                         Map.of("desert", 75, "plains", 35), Optional.of("biped"),
                         Optional.of(0.05)),
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0)),
-                new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus_rex_egg")),
+                new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
                         List.of(new SpeciesData.Variant("plain", "desert", "rex_plain")),
                         List.of(new Palette.Layer(VariantLayer.ownSet("body"), Optional.empty(),
                                         List.of(new Palette(new InclusiveRange<>(20, 40),
@@ -76,6 +76,20 @@ class SpeciesDataCodecTest {
     /** {@code json} read as a species file. */
     static DataResult<SpeciesData> parse(JsonObject json) {
         return SpeciesData.CODEC.parse(JsonOps.INSTANCE, json);
+    }
+
+    @Test
+    void eggTintReadsAndDefaultsToWhite() {
+        JsonObject json = toJson(full());
+        JsonObject look = json.getAsJsonObject("look");
+        assertTrue("#E8D8C0".equalsIgnoreCase(look.get("egg_tint").getAsString()));
+        look.addProperty("egg_tint", "#1234ab");
+        assertEquals(0x1234AB, parse(json).getOrThrow().look().eggTint());
+        look.addProperty("egg_tint", "#ZZZZZZ");
+        assertTrue(parse(json).error().isPresent());
+        look.remove("egg_tint");
+        assertEquals(0xFFFFFF, parse(json).getOrThrow().look().eggTint());
+        assertEquals(0xFFFFFF, SpeciesData.Look.NONE.eggTint());
     }
 
     @Test

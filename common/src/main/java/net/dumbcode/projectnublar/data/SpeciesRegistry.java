@@ -301,7 +301,9 @@ public final class SpeciesRegistry {
             boolean includeMedians = count <= medianBudget;
             float height = (float) data.growth().baseHeightBlocks();
             SpeciesProjection projection = new SpeciesProjection(EntityType.getKey(entry.getKey()),
-                    height, data.fossil().period(), layersOf(data, includeMedians));
+                    height, data.fossil().period(), layersOf(data, includeMedians),
+                    data.look().eggModel(), data.look().eggTint(),
+                    data.breeding().labHatchSuccess());
             bytesLeft -= projection.encodedBytes();
             if (bytesLeft < 0) {
                 Constants.LOG.warn("The species sync fits {} of {} records in {} bytes",

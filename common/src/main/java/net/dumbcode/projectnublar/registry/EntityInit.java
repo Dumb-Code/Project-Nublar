@@ -8,6 +8,8 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
+import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
@@ -71,6 +73,38 @@ public class EntityInit {
             registerEntity("dinosaur_part_entity",
                     () -> EntityType.Builder.<DinosaurPart>of(DinosaurPart::new, MobCategory.MISC)
                             .sized(0.5f, 0.5f));
+
+    /** An incubated egg or its broken shell. */
+    public static final DeferredSupplier<EntityType<PlacedEggEntity>> PLACED_EGG =
+            registerEntity("placed_egg",
+                    () -> EntityType.Builder.<PlacedEggEntity>of(
+                                    (type, level) ->
+                                            new PlacedEggEntity(type, level, Constants.LOG),
+                                    MobCategory.MISC)
+                            .sized(0.5F, 0.8F).clientTrackingRange(8));
+
+    /** Temporary shell pieces left by a successful hatch. */
+    public static final DeferredSupplier<EntityType<EggShellEntity>> EGG_SHELL =
+            registerEntity("egg_shell",
+                    () -> EntityType.Builder.<EggShellEntity>of(
+                                    EggShellEntity::new, MobCategory.MISC)
+                            .sized(0.5F, 0.5F).clientTrackingRange(10).noSave().noSummon());
+
+    /** Dinosaur registrations in base order. Their ids are available before the registry binds. */
+    public static final List<DeferredSupplier<? extends EntityType<?>>> DINOSAURS =
+            List.of(TYRANNOSAURUS_REX, VELOCIRAPTOR, DILOPHOSAURUS, TRICERATOPS,
+                    BRACHIOSAURUS, GALLIMIMUS);
+
+    /** Returns the six dinosaur bases after entity registration, excluding helper entities. */
+    public static List<EntityType<?>> dinosaurTypes() {
+        return RegisteredDinosaurs.TYPES;
+    }
+
+    // Resolve only after registration. Repeated egg name and base checks share this list.
+    private static final class RegisteredDinosaurs {
+        private static final List<EntityType<?>> TYPES =
+                DINOSAURS.stream().<EntityType<?>>map(DeferredSupplier::get).toList();
+    }
 
     private static <T extends Entity> DeferredSupplier<EntityType<T>> registerEntity(
             String name, Supplier<EntityType.Builder<T>> supplier) {

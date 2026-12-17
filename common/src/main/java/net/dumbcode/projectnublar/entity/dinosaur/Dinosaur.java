@@ -7,11 +7,14 @@ import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
+import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -45,6 +48,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
@@ -111,6 +115,7 @@ import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearestItemSensor;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import com.geckolib.animatable.GeoAnimatable;
@@ -340,8 +345,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private float savedHealth;
     /**
-     * Server: vanilla's spawn set-up ran for this animal ({@link #finalizeSpawn}): an egg hatch, a
-     * spawn egg, {@code /summon} without data. It runs before an item's entity data is loaded in,
+     * On the server, a spawn egg or {@code /summon} without data runs {@link #finalizeSpawn}.
+     * A placed egg skips that step. Spawn set-up runs before an item's entity data is loaded in,
      * and not for a chunk load or {@code /summon} with data. Such an animal starts at full health
      * whatever health the data gave it. Not saved.
      */
@@ -351,6 +356,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * first server tick keeps them instead of filling them. Not saved.
      */
     private boolean startingNeedsSet;
+    /** Local to this hatch. A loaded baby has no opening to finish. */
+    private long eggClimbEnd;
     /**
      * Client: the vertex colours of each layer ({@link #layerVertexColours}), made the first time
      * the animal draws. Not saved.
@@ -744,6 +751,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(DINO_DATA);
     }
 
+    /** Returns the synced species projection, or null before sync or for a missing species. */
+    public static @Nullable SpeciesProjection speciesProjection(EntityType<?> type) {
+        return SpeciesRegistry.projection(type);
+    }
+
     /**
      * Returns this animal's species record, {@link SpeciesRegistry#get} for its type, read again
      * only after a data pack load or reload (a new {@link SpeciesRegistry#generation()}). Never
@@ -1015,6 +1027,71 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (!this.level().isClientSide()) {
             GenomeEffects.apply(this);
         }
+    }
+
+    /**
+     * Prepares a newly created wild baby on the server before its collision check and first tick.
+     * Fixes the scale mode now so the genome rebuild uses the hatchling's actual box.
+     */
+    public void prepareHatchling(DinoData rolled) {
+        this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
+        this.scaleModeFixed = true;
+        this.setBaby(true);
+        this.entityData.set(BABY_DATA_ID, true);
+        this.entityData.set(ADULT_DATA_ID, false);
+        this.setDinoData(rolled);
+        this.setStartingNeeds(100.0F, 100.0F, DinoNeedsUtils.getMaxStamina(this));
+        this.refreshDimensions();
+    }
+
+    void beginEggClimb(long start, float yaw) {
+        this.eggClimbEnd = start + EggOpening.OPEN_TICKS;
+        // snapTo sets the facing, but the standing body follows the head on both sides.
+        this.setYHeadRot(yaw);
+        this.setYBodyRot(yaw);
+        this.yHeadRotO = yaw;
+        this.yBodyRotO = yaw;
+    }
+
+    void endEggClimb(long start) {
+        if (this.eggClimbEnd == start + EggOpening.OPEN_TICKS) {
+            this.eggClimbEnd = 0;
+        }
+    }
+
+    private long eggClimbTicksLeft() {
+        return this.eggClimbEnd == 0 ? 0 : this.eggClimbEnd - this.level().getGameTime();
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return this.eggClimbTicksLeft() > 0 || super.isImmobile();
+    }
+
+    /** Returns the whole-model transform in blocks, or null outside the opening. */
+    public @Nullable Matrix4f eggClimbPose(float partialTick) {
+        long remaining = this.eggClimbTicksLeft();
+        if (remaining <= 0) {
+            return null;
+        }
+        float ticks = Math.max(0, EggOpening.OPEN_TICKS - remaining + partialTick);
+        EggOpening.BabyPose pose =
+                EggOpening.baby(ticks, hatchEggModel(), this.modelBounds(), this.scaleFactor());
+        // Work in the shell's frame, then leave the ordinary body turn to the renderer.
+        float turn = EggShellEntity.modelTurn(this.yBodyRot);
+        return new Matrix4f().rotationY(turn)
+                .translate(0, pose.up(), -pose.forward())
+                .rotateX((float) Math.toRadians(pose.tiltDegrees()))
+                .scale(pose.scale())
+                .rotateY(-turn);
+    }
+
+    private Identifier hatchEggModel() {
+        if (!this.level().isClientSide()) {
+            return EggModels.orDefault(this.getSpeciesData().look().eggModel());
+        }
+        SpeciesProjection projection = speciesProjection(this.getType());
+        return projection == null ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
     }
 
     /**

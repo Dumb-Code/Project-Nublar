@@ -1,0 +1,42 @@
+{
+  "id": "projectnublar:incubated_egg",
+  "count": 1,
+  "components": {
+    "projectnublar:dino_data": {
+      "version": 1,
+      "baseDino": "projectnublar:velociraptor",
+      "basePercentage": 100,
+      "genes": {
+        "size": -5,
+        "speed": 30
+      },
+      "genderChoice": "female",
+      "genderSure": true,
+      "sourceDrive": "47d38944-9ba5-4568-9bd8-d76c1693fe64",
+      "incubationProgress": 0.98,
+      "incubationTimeLeft": 720,
+      "look": {
+        "phenotype": {
+          "variant": "sorna"
+        }
+      },
+      "layerColours": [
+        {
+          "layer": "base",
+          "rgb": 12684888,
+          "saturation": 100,
+          "opacity": 100,
+          "tintStrength": 100
+        },
+        {
+          "variant": "sorna",
+          "layer": "base",
+          "rgb": 4601129,
+          "saturation": 90,
+          "opacity": 85,
+          "tintStrength": 75
+        }
+      ]
+    }
+  }
+}

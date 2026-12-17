@@ -9,9 +9,14 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +36,27 @@ class SpeciesProjectionTest {
     private static SpeciesProjection.LayerMedian median(String layer, Gender sex, float lightness) {
         return new SpeciesProjection.LayerMedian(
                 VariantLayer.ownSet(layer), sex, new Palette.Median(28.7F, lightness));
+    }
+
+    @Test
+    void theEggModelTintAndLabRateCrossTheWire() {
+        var before = SpeciesRegistry.records();
+        ByteBuf buf = Unpooled.buffer();
+        NublarFeatures.acceptServerValue(true);
+        try {
+            SpeciesRegistry.replace(Map.of(EntityTypes.PIG, SpeciesDataCodecTest.full()));
+            var projection = SpeciesRegistry.syncPayload().species().getFirst();
+            SpeciesProjection.STREAM_CODEC.encode(buf, projection);
+            SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
+            assertEquals(Optional.of(EggModels.TYRANNOSAURUS), decoded.eggModel());
+            assertEquals(0xE8D8C0, decoded.eggTint());
+            assertEquals(0.75, decoded.labHatchSuccess(), 1e-9);
+            assertEquals(0, buf.readableBytes());
+        } finally {
+            buf.release();
+            SpeciesRegistry.replace(before);
+            NublarFeatures.clearServerValue();
+        }
     }
 
     @Test
@@ -162,6 +188,7 @@ class SpeciesProjectionTest {
         for (SpeciesProjection.LayerMedian median : medians(count)) {
             SpeciesProjection.LayerMedian.STREAM_CODEC.encode(buf, median);
         }
+        buf.writeBoolean(false).writeInt(0xFFFFFF).writeDouble(0.75);
         return buf;
     }
 

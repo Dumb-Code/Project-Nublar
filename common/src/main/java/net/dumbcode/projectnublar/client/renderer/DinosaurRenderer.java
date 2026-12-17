@@ -28,6 +28,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -71,6 +72,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             DataTicket.create("projectnublar_dinosaur_base_recoloured", Boolean.class);
     private static final DataTicket<Boolean> SCALE_MODE = DataTicket.create("projectnublar_dinosaur_scale_mode", Boolean.class);
     private static final DataTicket<Float> MANUAL_SCALE = DataTicket.create("projectnublar_dinosaur_manual_scale", Float.class);
+    private static final DataTicket<Matrix4f> EGG_CLIMB =
+            DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
 
     private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
@@ -104,6 +107,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         renderState.addGeckolibData(MALE, male);
         renderState.addGeckolibData(SCALE_MODE, animatable.getEntityData().get(Dinosaur.SCALE_MODE));
         renderState.addGeckolibData(MANUAL_SCALE, animatable.scaleFactor());
+        Matrix4f climb = animatable.eggClimbPose(partialTick);
+        if (climb != null) {
+            renderState.addGeckolibData(EGG_CLIMB, climb);
+        }
         renderState.addGeckolibData(GROUP_LEADER, animatable.isGroupLeader());
 
         List<DinoLayer> layers = animatable.getLayers();
@@ -204,6 +211,11 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** Scales by {@link Dinosaur#scaleFactor()} by hand only with the scale attribute off (see the class note). */
     @Override
     public void scaleModelForRender(RenderPassInfo<LivingEntityRenderState> renderPassInfo, float widthScale, float heightScale) {
+        // Both size modes must leave the climb's block offsets alone.
+        Matrix4f climb = renderPassInfo.getGeckolibData(EGG_CLIMB);
+        if (climb != null) {
+            renderPassInfo.poseStack().mulPose(climb);
+        }
         if (renderPassInfo.getGeckolibData(SCALE_MODE)) {
             super.scaleModelForRender(renderPassInfo, widthScale, heightScale);
             return;

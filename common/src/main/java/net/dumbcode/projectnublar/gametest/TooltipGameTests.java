@@ -1,19 +1,39 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.registry.CreativeTabInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 
 /** Tooltip styles on registered items after the server binds their default components. */
 public final class TooltipGameTests {
@@ -55,5 +75,141 @@ public final class TooltipGameTests {
                 "Unexpected identified fossil tooltip style: " + skullStyle);
         helper.assertTrue(stickStyle == null, "Unexpected stick tooltip style: " + stickStyle);
         helper.succeed();
+    }
+
+    /** Checks the real items and the species carried by both creative helper stacks. */
+    public static void theRealIncubatedAndUnincubatedItemsShowTheirLines(GameTestHelper helper) {
+        var type = EntityInit.TYRANNOSAURUS_REX.get();
+        var eggs = CreativeTabInit.createDinoEggs(type, 2.0, 100.0);
+        var incubated = eggs.getFirst();
+        var unincubated = eggs.getLast();
+        var species = type.getDescription();
+        var male = Component.translatable("gui.projectnublar.sequencer.edit.gender.male");
+        helper.assertValueEqual(
+                incubated.getHoverName(),
+                Component.translatable("item.projectnublar.incubated_egg", species),
+                "Incubated egg name");
+        helper.assertValueEqual(
+                details(helper, unincubated),
+                List.of(
+                        species,
+                        male,
+                        Component.translatable("tooltip.projectnublar.egg.incubation_failure", 0L)),
+                "Unincubated egg details");
+
+        // A dedicated test server normally has no client projection.
+        var previous = List.copyOf(SpeciesRegistry.projections().values());
+        var projection =
+                new SpeciesProjection(
+                        EntityType.getKey(type),
+                        1.0F,
+                        "cretaceous",
+                        List.of(),
+                        Optional.empty(),
+                        0xFFFFFF,
+                        0.63);
+        try {
+            SpeciesRegistry.clearProjections();
+            helper.assertValueEqual(
+                    details(helper, incubated).getLast(),
+                    Component.translatable("tooltip.projectnublar.egg.hatch_chance", "?"),
+                    "Hatch chance before sync");
+            SpeciesRegistry.acceptProjections(List.of(projection));
+            helper.assertValueEqual(
+                    details(helper, incubated),
+                    List.of(
+                            male,
+                            Component.translatable("tooltip.projectnublar.egg.hatch_chance", 63L)),
+                    "Incubated egg details");
+        } finally {
+            SpeciesRegistry.acceptProjections(previous);
+        }
+        helper.succeed();
+    }
+
+    /** Checks that the genome-free model stack has only its bare name. */
+    public static void theLookStackHasANameAndNoTooltipLine(GameTestHelper helper) {
+        var look = new EggVisual.EggLook(EggModels.NORMAL, 0xFFFFFF, true, 0, false);
+        var stack = EggVisual.stack(look);
+        var bare = Component.translatable("item.projectnublar.egg.bare");
+        helper.assertValueEqual(stack.getHoverName(), bare, "Egg model name");
+        helper.assertTrue(details(helper, stack).isEmpty(), "Egg model exposes genome lines");
+
+        DefaultBase.cleanGenome(EntityInit.PLACED_EGG.get()).saveTo(stack);
+        helper.assertValueEqual(stack.getHoverName(), bare, "Invalid egg name");
+        helper.assertTrue(details(helper, stack).isEmpty(), "Non-dinosaur base has egg details");
+        helper.succeed();
+    }
+
+    private static List<Component> details(GameTestHelper helper, ItemStack stack) {
+        var lines =
+                stack.getTooltipLines(
+                        Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
+        return List.copyOf(lines.subList(1, lines.size()));
+    }
+
+    /** Checks both sure picks and every saved field of all twelve genomes in the built tab. */
+    public static void theEggTabHoldsOneMaleAndOneFemaleEggOfEachOfTheSixSpecies(
+            GameTestHelper helper) {
+        var missing = new HashMap<EntityType<?>, EnumSet<GenderChoice>>();
+        for (var type : sixSpecies()) {
+            missing.put(type, EnumSet.of(GenderChoice.MALE, GenderChoice.FEMALE));
+        }
+        for (var stack : tabItems(helper, CreativeTabInit.EGG_TAB.get())) {
+            if (stack.getItem() != ItemInit.INCUBATED_EGG.get()) {
+                continue;
+            }
+            DinoData genome = stack.get(DataComponentInit.DINO_DATA.get());
+            helper.assertTrue(genome != null, "Creative egg lacks a genome");
+            var type = genome.getBaseDino();
+            var choice = genome.genderChoice();
+            var choices = missing.get(type);
+            helper.assertTrue(
+                    choices != null && choices.remove(choice),
+                    "Unexpected or duplicate egg " + type + " " + choice);
+            helper.assertValueEqual(
+                    genome,
+                    DefaultBase.cleanGenome(type).withGenderChoice(choice, true),
+                    "Creative genome for " + type + " " + choice);
+        }
+        missing.values().removeIf(Set::isEmpty);
+        helper.assertTrue(missing.isEmpty(), "Missing creative eggs " + missing);
+        helper.succeed();
+    }
+
+    /** Checks that the DNA tab offers a sample of each dinosaur and no other entity. */
+    public static void theDnaTabHasNoPlacedEggTube(GameTestHelper helper) {
+        var missing = new HashSet<>(sixSpecies());
+        for (var stack : tabItems(helper, CreativeTabInit.DNA_TAB.get())) {
+            if (stack.getItem() != ItemInit.TEST_TUBE_ITEM.get()) {
+                continue;
+            }
+            var sample = stack.get(DataComponentInit.DNA_DATA.get());
+            if (sample != null) {
+                helper.assertTrue(
+                        missing.remove(sample.getEntityType()),
+                        "Unexpected or duplicate DNA tube " + sample.getEntityType());
+            }
+        }
+        helper.assertTrue(missing.isEmpty(), "Missing DNA tubes " + missing);
+        helper.succeed();
+    }
+
+    private static List<ItemStack> tabItems(GameTestHelper helper, CreativeModeTab tab) {
+        var level = helper.getLevel();
+        tab.buildContents(
+                new CreativeModeTab.ItemDisplayParameters(
+                        level.enabledFeatures(), false, level.registryAccess()));
+        return List.copyOf(tab.getDisplayItems());
+    }
+
+    private static Set<EntityType<?>> sixSpecies() {
+        return Set.of(
+                EntityInit.TYRANNOSAURUS_REX.get(),
+                EntityInit.DILOPHOSAURUS.get(),
+                EntityInit.VELOCIRAPTOR.get(),
+                EntityInit.TRICERATOPS.get(),
+                EntityInit.BRACHIOSAURUS.get(),
+                EntityInit.GALLIMIMUS.get());
     }
 }

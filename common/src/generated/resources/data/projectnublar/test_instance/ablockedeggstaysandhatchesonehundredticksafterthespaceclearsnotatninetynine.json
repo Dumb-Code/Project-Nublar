@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ablockedeggstaysandhatchesonehundredticksafterthespaceclearsnotatninetynine",
+  "function": "projectnublar:ablockedeggstaysandhatchesonehundredticksafterthespaceclearsnotatninetynine",
+  "max_ticks": 300,
+  "structure": "projectnublar:herd_arena"
+}

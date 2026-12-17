@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahatchleavesoneshellthatgoesafteritstime",
+  "function": "projectnublar:ahatchleavesoneshellthatgoesafteritstime",
+  "max_ticks": 300,
+  "structure": "projectnublar:herd_arena"
+}

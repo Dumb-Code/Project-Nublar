@@ -1,0 +1,462 @@
+{
+  "round": {
+    "bounds": {
+      "width": 0.3125,
+      "height": 0.4,
+      "lowest_y": 0.0
+    },
+    "kept": [
+      {
+        "name": "Egg1A BASE",
+        "from": [
+          6.1,
+          0,
+          6.1
+        ],
+        "to": [
+          9.9,
+          1.8,
+          9.9
+        ]
+      },
+      {
+        "name": "Egg1B",
+        "from": [
+          5.5,
+          0.4,
+          5.5
+        ],
+        "to": [
+          10.5,
+          5.4,
+          10.5
+        ]
+      }
+    ],
+    "left_out": [
+      {
+        "name": "Egg1C",
+        "from": [
+          5.9,
+          1.9,
+          5.9
+        ],
+        "to": [
+          10.1,
+          6.1,
+          10.1
+        ]
+      },
+      {
+        "name": "Egg1D",
+        "from": [
+          6.8,
+          4,
+          6.8
+        ],
+        "to": [
+          9.2,
+          6.4,
+          9.2
+        ]
+      }
+    ],
+    "sha256": {
+      "items/egg/round.json": "54658e1ddc7d25649ddf6d0bb847380f49858bc5de758123cdef8b86f279895e",
+      "items/egg/round_piece_0.json": "5cf7edfb0392c6d49962ebe8f547a0af9c60b27f601cba18c6d371322020c3e7",
+      "items/egg/round_piece_1.json": "e9780c5507935492644b59a005e926986a4b962b84d256f92244b96238485bb4",
+      "items/egg/round_piece_2.json": "249ec08cc0cb04ab020e6a8a3828e858a28a815f268048b6d70328f1c5e8febd",
+      "items/egg/round_piece_3.json": "a7d263e0a3701255119ecddbfd99f3a2bbfe4b935acc3a5ce878c0194d3214b8",
+      "items/egg/round_piece_4.json": "620917e36462ebce1136689a93cf825f7eedf9e195c0daaf9c317aad1687696e",
+      "items/egg/round_piece_5.json": "1ef4a7a1932a98c82b9736156bbcc6d0ab47b4ff4dac39f3dc5cdde93277a977",
+      "items/egg/round_piece_6.json": "4072bae0667fb3f64b0e3091cedd18986dca3bb18adf3adcaefca48a8776b3b9",
+      "items/egg/round_shell.json": "f4d7e8204ed05e6a7bc210e36941515356de61a27b805fe4c76e3885bfe8aee5",
+      "models/egg/round.json": "38bf886983db54a499dfa6cbd470882693c8fd53017bf0d27897ab1e1b95094d",
+      "models/egg/round_broken.json": "1661a5040303ed3a35fd91670eb4f735eb56c6f643815cbae494e312f5bb1019",
+      "models/egg/round_crack_1.json": "d0816b4d31becf51588364750b4ea84448c90001b49728e8ed83d6dcdb89c47a",
+      "models/egg/round_crack_2.json": "1d86d5d2a1b50b5607a169ed08476961191884be2f174bec151b0d0d41db18e0",
+      "models/egg/round_piece_0.json": "13a918b3e40cd5d073d7c363d4347ad5220a4c093d9f12740627daaf5f9e3b4e",
+      "models/egg/round_piece_1.json": "3b5ade48c398b18cb331660bc520129940823d1790a2161e2dd4deaa24c7f2a6",
+      "models/egg/round_piece_2.json": "e1ed782eacddce021cd50ba6cbc19fc61504cd7a257b25dc81bca5f2e5093087",
+      "models/egg/round_piece_3.json": "d60482fc6fb96330dd59f2ad091d08334a9132ca3a641eca599f50efed5d0b85",
+      "models/egg/round_piece_4.json": "a42eb1c7595acc5b554e5784d387c24765d7552fc1b9c5ae85581627d4f53c74",
+      "models/egg/round_piece_5.json": "a8602a458e80dac48674d4911fdb25051469b0dee98f2cf14ab9dee61c89f1e8",
+      "models/egg/round_piece_6.json": "c675943d3c6189dced8bc2aa10640a72fa6e9dfe91609060dc65d211948b98d4",
+      "models/egg/round_stamp.json": "d5ceab244490f5acd80c932aab570fa51e992ed2b8786b8c24cecf28f6e08656",
+      "textures/item/egg/round_crack_1.png": "4db176036146c51f8c58e51967deb556df2b0c551cf145c8149d0122136b20ab",
+      "textures/item/egg/round_crack_2.png": "b25e0441c2799c1fcf2e8a4be7c43cc8833f9ba2ca96caf1d47b057d55aa7f4e",
+      "textures/item/egg/round_inner.png": "4ef90fa2a9ac8a8259ca0df301f94230149fe7365b704b619df5ac9a4fa0bb34",
+      "textures/item/egg/round_shell.png": "73dc203bb25c0fdd6df2605bc69ea20aebb2bfcde8efa8bac792390db9db186f",
+      "textures/item/egg/round_stamp.png": "475446a654f907a1a28123f3ea8ceaa47ef30b9ed71cb719b8e273e084c8e95b"
+    },
+    "preview_sha256": "9e3f212d6be222c7a478cc5ca95ab0e3b8023a59ef74264231ffdeb11df849c3"
+  },
+  "normal": {
+    "bounds": {
+      "width": 0.3125,
+      "height": 0.63125,
+      "lowest_y": 0.0
+    },
+    "kept": [
+      {
+        "name": "Egg1A BASE",
+        "from": [
+          6.1,
+          0,
+          6.1
+        ],
+        "to": [
+          9.9,
+          1.8,
+          9.9
+        ]
+      },
+      {
+        "name": "Egg1B",
+        "from": [
+          5.5,
+          0.8,
+          5.5
+        ],
+        "to": [
+          10.5,
+          5.8,
+          10.5
+        ]
+      }
+    ],
+    "left_out": [
+      {
+        "name": "Egg1C",
+        "from": [
+          5.9,
+          4.6,
+          5.9
+        ],
+        "to": [
+          10.1,
+          8.8,
+          10.1
+        ]
+      },
+      {
+        "name": "Egg1C",
+        "from": [
+          6.8,
+          7.7,
+          6.8
+        ],
+        "to": [
+          9.2,
+          10.1,
+          9.2
+        ]
+      }
+    ],
+    "sha256": {
+      "items/egg/normal.json": "19930db571e273e2293b0b4597dd675f1ceceb2d39c0d3bb62c6f6c6e641677b",
+      "items/egg/normal_piece_0.json": "0ecb466da8cc3e0736eb1677f3c8f1480e725a60926d9edbd6b4fa1413d83964",
+      "items/egg/normal_piece_1.json": "7410ae04404b3428d3113b34c1521d0e75d87f37e3174bcf4d99f0c22a52827c",
+      "items/egg/normal_piece_2.json": "d5fd660b0208043de2c949e952dd30339885a738ace618b35fa54d1acb1f38ec",
+      "items/egg/normal_piece_3.json": "56682fe7b96d14926567bc4484c5ff8fa603f65487cdd778a1e229ea60179346",
+      "items/egg/normal_piece_4.json": "8587ade408fef2a61780e4eca03feecde438e17510e24abe6c2965cc0d5eae3d",
+      "items/egg/normal_piece_5.json": "32cc7d7a1161330cf6bacecfe494504b94d027a0bb0b14a9ecac20721b9a1593",
+      "items/egg/normal_piece_6.json": "064ce096a6e34822dd571f159bfaeeb3548de1ee2f101a0d9750cb3b67b19ac8",
+      "items/egg/normal_shell.json": "0b74196ac8d7cea51c9b04e801c120945c8da277b37d6d0a50cd63e46d87cb27",
+      "models/egg/normal.json": "2dd86859e186ef852c01031d27037621eaadb03944d0167b8c126ffbbc086597",
+      "models/egg/normal_broken.json": "428a1dfacd51be9dca062c8e135eb29ad4d15becb950a11a60fa90d80367b39c",
+      "models/egg/normal_crack_1.json": "9a1b4d06176cde511c77773453396203804e92dcf87386b59918affb39c4b2a9",
+      "models/egg/normal_crack_2.json": "cb7d01527ecd5d792c4a3a32a9f1fbefc931c6b1dbe51495f0f42950a9865025",
+      "models/egg/normal_piece_0.json": "91dd2743e813e22fd31118d28afca918a57c340af7171d6c513c7356da692a98",
+      "models/egg/normal_piece_1.json": "1d0cabdbbfb9bb2b13448320ebe010a381f01fda6f91d526f64768e11b626a5e",
+      "models/egg/normal_piece_2.json": "f771b16dc07c1d9eebe595741ed5d14259d542a6707830d1c4230b84e6eaf372",
+      "models/egg/normal_piece_3.json": "62749f7da6183238274e2c1a47597f27140cce7daee1e05749ccf3adb17b8945",
+      "models/egg/normal_piece_4.json": "793d68d07337a17977c4d21c41aeed37e55b0d50b41d92edee5b5617feedd978",
+      "models/egg/normal_piece_5.json": "08c98a1519cd2b1f0f4536bbf627b28a3a6aa0092d5ddd34cd2e2293cf2ec88d",
+      "models/egg/normal_piece_6.json": "b0fd987cb31129081278024c08d335e1f79fc79478ffd23ddd599392e81ac773",
+      "models/egg/normal_stamp.json": "8d7ad7adc15fdeb543b66282948e35fc926b82475c26b3f6a74b5cc9a10172f7",
+      "textures/item/egg/normal_crack_1.png": "f8ebf489d9277513c8050fb99a75e7a4110ac1171fc74238ac235c3ba6375c07",
+      "textures/item/egg/normal_crack_2.png": "ac229b494c3ddac871bbae36f8b25370ee1c699b05f9ea7c718e6839786aeed9",
+      "textures/item/egg/normal_inner.png": "4ef90fa2a9ac8a8259ca0df301f94230149fe7365b704b619df5ac9a4fa0bb34",
+      "textures/item/egg/normal_shell.png": "73dc203bb25c0fdd6df2605bc69ea20aebb2bfcde8efa8bac792390db9db186f",
+      "textures/item/egg/normal_stamp.png": "f8573937edb5d84331476a4cbb2596ce4b872e5cd95e979a3b07b04d309e106e"
+    },
+    "preview_sha256": "05595599e3b24828c28e4cb8c94a6d1f96a3f7dfea8b402a40fdc499b3e693d0"
+  },
+  "tall_3": {
+    "bounds": {
+      "width": 0.25,
+      "height": 0.61875,
+      "lowest_y": 0.0
+    },
+    "kept": [
+      {
+        "name": "Egg1A BASE",
+        "from": [
+          6.5,
+          0,
+          6.5
+        ],
+        "to": [
+          9.5,
+          1,
+          9.5
+        ]
+      },
+      {
+        "name": "Egg1B",
+        "from": [
+          6,
+          0.7,
+          6
+        ],
+        "to": [
+          10,
+          7.7,
+          10
+        ]
+      }
+    ],
+    "left_out": [
+      {
+        "name": "Egg1C",
+        "from": [
+          6.5,
+          7.2,
+          6.5
+        ],
+        "to": [
+          9.5,
+          9.2,
+          9.5
+        ]
+      },
+      {
+        "name": "Egg1C",
+        "from": [
+          7,
+          7.9,
+          7
+        ],
+        "to": [
+          9,
+          9.9,
+          9
+        ]
+      }
+    ],
+    "sha256": {
+      "items/egg/tall_3.json": "6703bd60eb7529001b9fef341111be635e04de1e0ce2e5599f4cd87786944458",
+      "items/egg/tall_3_piece_0.json": "a8bf8fc15feecbc3e32b721bb19cd2ee3522489a70e3cd6b1c19562ec1bd150d",
+      "items/egg/tall_3_piece_1.json": "1951d482df525d8d3a6cd1fc3b3b6cb77433d15e74f33ab7ee84efd5c96b45dd",
+      "items/egg/tall_3_piece_2.json": "c9acee25f0b87818fc5ffc21334cef65b6b8a3647009f1d42080b989a6d5ff7e",
+      "items/egg/tall_3_piece_3.json": "2f260515a3b84e80e106bc4b3bff97c2769de91a3f5166c66018f53f4d9173cd",
+      "items/egg/tall_3_piece_4.json": "889b6521bcbe3b0302aeb81d0fdc5045fdef0c7135f7a0cbed49106e5ad95c83",
+      "items/egg/tall_3_piece_5.json": "392dee0cbf48e221460a27e2454224adb70b0baab5ae4a69780622fe5f4bb41d",
+      "items/egg/tall_3_piece_6.json": "b2e62497ec472791f9262e847c5843257cad6a0ce6e8d5d8b3b14e84512f2c85",
+      "items/egg/tall_3_shell.json": "4af48ddbe381b85a502fb4148150dcc7d5f212c81d6d2b8935bc65cd7f49c939",
+      "models/egg/tall_3.json": "ed2178ed8550971bf44c0f0b216478f1e4c58b46d38c882633b378ab9155afc4",
+      "models/egg/tall_3_broken.json": "032630d207ccc69de07b7a9529e324248480d2440b45962dfa736526b68b4ee5",
+      "models/egg/tall_3_crack_1.json": "c4acf6e3e4e49b80ec0faadefd19110beca6b6836c3e7dbc65ab585bd1d5472a",
+      "models/egg/tall_3_crack_2.json": "db1a6d6ec8803763f4e48032788234cb4509da7c544bdf37fd384c48486cb79b",
+      "models/egg/tall_3_piece_0.json": "cda0899b06ee23baf19c7f4be8c9a5e535ab7519779bfeabc2a5a9e9d9baafcd",
+      "models/egg/tall_3_piece_1.json": "519d6fc96672367aaf00d461100367a0de654d6fb222c75df865b03746ebb161",
+      "models/egg/tall_3_piece_2.json": "47ac938efc6036918b1a43d5ab2463747f630c20a2590ec3f1e3566fe865cfa7",
+      "models/egg/tall_3_piece_3.json": "6224c0ec10601dd2c2d428bf8d8ebeeff5c85dc15b81d5b5978d9a080653e456",
+      "models/egg/tall_3_piece_4.json": "36e91a2fadda36f78430308936ebefc73996a480a9a4e283acc2cdf870c604b2",
+      "models/egg/tall_3_piece_5.json": "eec8c4182477520deeb69a384f884c974d479e10431bbb0eabdb7e04b3e84dda",
+      "models/egg/tall_3_piece_6.json": "8b8d969136f66a49a6078ded1ab6bf43732d28574bace269c0aae730ab205895",
+      "models/egg/tall_3_stamp.json": "3032ef8f10ef4efd160dc1285de6f55132e9240d73547db90b12909729b6c26e",
+      "textures/item/egg/tall_3_crack_1.png": "733f972eb7651ae7b8da9e697712c2012f42ca4ad2e8f8c0af65192f53843eb2",
+      "textures/item/egg/tall_3_crack_2.png": "99f0a2d6ebd2e963997b7450dd03261eb0561940bac3967880650d892006a508",
+      "textures/item/egg/tall_3_inner.png": "73ebc13bec96d99776dfa97919b7df0903fc523fdd3b96aad61b90018c80ccf9",
+      "textures/item/egg/tall_3_shell.png": "e593130dfaef8cb2fe8922e89615d772cee2fc598b93bff830838966947fa83d",
+      "textures/item/egg/tall_3_stamp.png": "992b8e052cbbb95c88a9f4a4f628992122244ba3192626c6494d763fad31be18"
+    },
+    "preview_sha256": "113d012b8083fdc3c6432781531d4bb35c57b2088b518c62f346a89fbc101a95"
+  },
+  "tyrannosaurus": {
+    "bounds": {
+      "width": 0.25,
+      "height": 0.7875,
+      "lowest_y": 0.0
+    },
+    "kept": [
+      {
+        "name": "Egg1A BASE",
+        "from": [
+          6.5,
+          0,
+          6.5
+        ],
+        "to": [
+          9.5,
+          1,
+          9.5
+        ]
+      },
+      {
+        "name": "Egg1B",
+        "from": [
+          6,
+          1,
+          6
+        ],
+        "to": [
+          10,
+          9,
+          10
+        ]
+      }
+    ],
+    "left_out": [
+      {
+        "name": "Egg1C",
+        "from": [
+          6.5,
+          8.5,
+          6.5
+        ],
+        "to": [
+          9.5,
+          11.5,
+          9.5
+        ]
+      },
+      {
+        "name": "Egg1C",
+        "from": [
+          7,
+          10.6,
+          7
+        ],
+        "to": [
+          9,
+          12.6,
+          9
+        ]
+      }
+    ],
+    "sha256": {
+      "items/egg/tyrannosaurus.json": "91f7c403845bd3b9ad272f4167417ffdd7ad1c5882c3a8e67cc1027823329a70",
+      "items/egg/tyrannosaurus_piece_0.json": "3e9ab7b746e325256b3f82a3f56c0e2d3f75f4dabe13997f32f8855c63a7135f",
+      "items/egg/tyrannosaurus_piece_1.json": "5275b4067e3687f889b8cff594b325ec5276b6916a68cb59ae0be4d5dcfbe7c4",
+      "items/egg/tyrannosaurus_piece_2.json": "2e55ef100440cab5fa15216be9b86da6fb38a6884131d50adf057f3d211a3fe1",
+      "items/egg/tyrannosaurus_piece_3.json": "257bccbc6ce965ee0dfa3e82317117946220bc9081b569d8ac8438c4fff64a61",
+      "items/egg/tyrannosaurus_piece_4.json": "456469c0c8d85607bfcd6250983c9007701c12ea4aac2e6b8fa47568f79cbb35",
+      "items/egg/tyrannosaurus_piece_5.json": "2731cd36a9125ffac15ece08d180b1082ed2b089d3d4ccf9cddbee83aa898438",
+      "items/egg/tyrannosaurus_piece_6.json": "3b83cdbf64dd31ad17fb710f1c7be0caa4ff3da20fd35b531173db520ead9051",
+      "items/egg/tyrannosaurus_shell.json": "f8fd23835397187253c6a795e9fe05e12e17571bc2b59a0eb1c00bdc6ad53682",
+      "models/egg/tyrannosaurus.json": "c1ccaa3a20f359cbb944f00bb2f3ae57d5b5ea94c4a3b512be00593d9c81b79d",
+      "models/egg/tyrannosaurus_broken.json": "8124af1c05baec3192293a8aa1d82e13c918fd69c093bcccbf21c3fd5ddd65ad",
+      "models/egg/tyrannosaurus_crack_1.json": "0844155b52c55db49b4f84692c939baf6673d54e886ac92193934e7693ef1c4f",
+      "models/egg/tyrannosaurus_crack_2.json": "047d271239636de04cb231533015e64a79d0e6a83ee088299039bd05465a2eb4",
+      "models/egg/tyrannosaurus_piece_0.json": "84da33b156cefdd42c24909a16f23d75918b1fa847c820975d3c9bb0e73e6cbc",
+      "models/egg/tyrannosaurus_piece_1.json": "2cbbd039b570289adc4caedb68bead951f3a38ce201ba0f262cdd728f7aeb2e1",
+      "models/egg/tyrannosaurus_piece_2.json": "a753eddb1a1980c8635ff8e8814b60db2aa9bb1cb071fb4242c1bd2a781dbb2c",
+      "models/egg/tyrannosaurus_piece_3.json": "68e2771de8a929c3d09540f939cbf5a2a19fc3f8d150d789b090bd74b8fde9f5",
+      "models/egg/tyrannosaurus_piece_4.json": "427232e923ba9a6deb59fc229e744705d64b136c5f9ac1100b758f20a52ab247",
+      "models/egg/tyrannosaurus_piece_5.json": "d6a4bd3c8a07ed70673a4acfe65b1ff4004e07f4c6825233e6853e18ef94723b",
+      "models/egg/tyrannosaurus_piece_6.json": "e0eef5a2e878fd2866dd22168e0f6e2fc0b405ade6858839ee81ddfd5caa8750",
+      "models/egg/tyrannosaurus_stamp.json": "24571c1e0d5ebb9182e2de1f54daa9b4ed75ec59cabd9e26658a0b99c52626a2",
+      "textures/item/egg/tyrannosaurus_crack_1.png": "c3d7829b452f62b44b7ff8cfd9fa6efe287a71c08628b609a907012c7a458565",
+      "textures/item/egg/tyrannosaurus_crack_2.png": "3e791251855b8bf4d14b732700b68dc0de804fd3f516366209a3a70a0beaf554",
+      "textures/item/egg/tyrannosaurus_inner.png": "0ced60a204fd2dc572183f884059b2a308e91ab1dae59bf08dd607f83009e669",
+      "textures/item/egg/tyrannosaurus_shell.png": "fe22dbf266999a9695f166f4be914f01dac02ad518b04fce23f7b32cd1be20cd",
+      "textures/item/egg/tyrannosaurus_stamp.png": "bc4dbb2be09a915b8970a1fdabe415702d4e61fdb0d407b7c44c9f5fbe558a37"
+    },
+    "preview_sha256": "50be04045e22934e0c49a029233a2ac738cc23498e43823674636c72a5c6da8f"
+  },
+  "velociraptor": {
+    "bounds": {
+      "width": 0.3125,
+      "height": 0.63125,
+      "lowest_y": 0.0
+    },
+    "kept": [
+      {
+        "name": "Egg1A BASE",
+        "from": [
+          6.1,
+          0,
+          6.1
+        ],
+        "to": [
+          9.9,
+          1.8,
+          9.9
+        ]
+      },
+      {
+        "name": "Egg1B",
+        "from": [
+          5.5,
+          0.8,
+          5.5
+        ],
+        "to": [
+          10.5,
+          5.8,
+          10.5
+        ]
+      }
+    ],
+    "left_out": [
+      {
+        "name": "Egg1C",
+        "from": [
+          5.9,
+          4.6,
+          5.9
+        ],
+        "to": [
+          10.1,
+          8.8,
+          10.1
+        ]
+      },
+      {
+        "name": "Egg1C",
+        "from": [
+          6.8,
+          7.7,
+          6.8
+        ],
+        "to": [
+          9.2,
+          10.1,
+          9.2
+        ]
+      }
+    ],
+    "sha256": {
+      "items/egg/velociraptor.json": "8ad8c24d0315bc61966e43afdc915b0c1876fe2092a63d1a1b8a2fdde43e7c12",
+      "items/egg/velociraptor_piece_0.json": "839ae4827ec98fd86305f39688d80ee5b951f0679cde67ebce350eb4a0acd5bb",
+      "items/egg/velociraptor_piece_1.json": "dfca1053b34f53f464e823d2b38f1578cf7286650c00b4a827b4bae38a14143a",
+      "items/egg/velociraptor_piece_2.json": "0c737a50435a907931f0b1e4a11fd76da5c93d9dad87a64da736ebeaaaa68bc0",
+      "items/egg/velociraptor_piece_3.json": "e26ca3d946d6d98650b4a260a2dc8d106fd1f81b959da6be9f2d4c46b7651213",
+      "items/egg/velociraptor_piece_4.json": "cdfd61d066776079f8806229a0395e2127e179ed3cbe6f28c5aaa231dc7c56be",
+      "items/egg/velociraptor_piece_5.json": "1fac1f20faa377a50b9684eb2582e6e7c4b8992e8122c103a8354f40fbeee660",
+      "items/egg/velociraptor_piece_6.json": "9ec5b3d4e9ef6bc482d4539b8de9be73afadcb2206b2cd52920d653679654ae8",
+      "items/egg/velociraptor_shell.json": "af0e06525cd30d51a0f8e4f9d76742804545a5d8128e9371901a2523a1573435",
+      "models/egg/velociraptor.json": "deea5d71dcee5e441c7bdc45c8d1d4aff5489801156ad53eb5837da33abc2f3d",
+      "models/egg/velociraptor_broken.json": "3afdacc950dda9fe102a756f45407761f12bd29d442fe5ccec54f356f961f479",
+      "models/egg/velociraptor_crack_1.json": "e82f8f26760a197437b5c94e8cb31e05e876bf0bc65a00f317434d6c1a4f792c",
+      "models/egg/velociraptor_crack_2.json": "2bd601479bf6f037a6628e5e28b1435f847dff3159e7a025f406e8229d8458c5",
+      "models/egg/velociraptor_piece_0.json": "74a7db71b0fb1677cec28fc7ea7a37ad30161bf1af005902d2635f18e95e01ab",
+      "models/egg/velociraptor_piece_1.json": "068fd1043f7cb79e386bab0dd47d6937b2b087fede0e93b7c6da0669d7995455",
+      "models/egg/velociraptor_piece_2.json": "6d92fec1643df97a030cdc5132f2e97f894ed55654544b8bdafad28c29f8c4f0",
+      "models/egg/velociraptor_piece_3.json": "9aa6ea154ab66dbc3c7f0de3b57187c1075d8ac46b7f54983e54957ba65f1ea9",
+      "models/egg/velociraptor_piece_4.json": "ef7b6ada1719baa7e4586bd8d02f5482aaa70212b4d5cfa3441b16a822cbf0d0",
+      "models/egg/velociraptor_piece_5.json": "51066c8177ea0f7be34afba8a72a55f3bcbb88a9c4229373ed502608c80bc874",
+      "models/egg/velociraptor_piece_6.json": "4f94e3fec0d6b1685f6c519eaf86f75575a3fb9ff253533a46b01c3c169bb5cf",
+      "models/egg/velociraptor_stamp.json": "8e05ec5420fd0bb001408f3ac6bea513c0ed0946b0fe546ef599daf2fc0e0273",
+      "textures/item/egg/velociraptor_crack_1.png": "4efa391d6dd320b8f89146d88268d41f3aadf2a78b551498377f3ee1647ca3e9",
+      "textures/item/egg/velociraptor_crack_2.png": "fd8b69a6e6994cb056b3f8a4f935add7150a7976f85141bbd1ab32c52898d5d1",
+      "textures/item/egg/velociraptor_inner.png": "470571be1201c181ae9eb3f0cd3ea4737c86c140772032ebe1a3ae30f0531ff4",
+      "textures/item/egg/velociraptor_shell.png": "42ba99e39238196c2e224583bbdfab40e7a9bb3900e4bfbd5d5559d9b7b7aaa8",
+      "textures/item/egg/velociraptor_stamp.png": "da5de774948d878c1a97e12ebc93f86b91d579a547c23f34e38b80fefc04be71"
+    },
+    "preview_sha256": "4bc857805f64153bd77c99e74d116d923d86be42bd39d8c49b5ba337ba0c19fa"
+  }
+}

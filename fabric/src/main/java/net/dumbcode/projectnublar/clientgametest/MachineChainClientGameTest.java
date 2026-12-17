@@ -26,7 +26,9 @@ import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
+import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
@@ -94,9 +96,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * <li>{@code m0_lab_incubator.png} shows one egg near the centre of the Incubator's bed in the
  * upper half of the panel, with the green plant-matter bar below it. The screen's only bar
  * measures plant matter. The code check proves incubation progress.</li>
- * <li>{@code m0_lab_hatched_t_rex.png} shows a fully textured T. rex model from snout to tail
- * standing on the white hatching pad and filling about half the frame's width. The M0 egg
- * produces an adult-sized animal. Baby hatching is part of F1.9.</li>
+ * <li>{@code m0_lab_hatched_t_rex.png} shows a fully textured baby T. rex from snout to tail
+ * standing on the white hatching pad.</li>
  * </ul>
  *
  * <p>The Processor preview shows the diamond chip. Turbo finishes the
@@ -145,7 +146,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     // The golden progress steps. Both machines advance one step per tick.
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
     private static final int PRINTER_PREVIEW_PROGRESS = 2;
-    private static final int M0_HATCH_GROWTH_STAGE = 4;
+    private static final int HATCH_GROWTH_STAGE = 1;
     // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
     private static final int SEQUENCER_PANEL_HEIGHT = 199;
@@ -604,6 +605,11 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkHatchedRex(ServerLevel level) {
+        var placed = level.getEntities(EntityInit.PLACED_EGG.get(),
+                new AABB(HATCH_PAD.above()).inflate(1), Entity::isAlive);
+        require(placed.size() == 1, "Expected one placed egg at " + HATCH_PAD);
+        var ready = EggTestSupport.sureEgg(placed.getFirst());
+        require(ready.completeHatchNow() == HatchResult.HATCHED, "The T. rex egg did not hatch");
         List<? extends TyrannosaurusRexEntity> hatchlings = level.getEntities(
                 EntityInit.TYRANNOSAURUS_REX.get(),
                 rex -> rex.isAlive()
@@ -612,8 +618,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                         .distanceTo(Vec3.atBottomCenterOf(HATCH_PAD.above())) < 5D,
                 "Using the incubated egg did not hatch one live T. rex beside " + HATCH_PAD);
         int stage = hatchlings.getFirst().getGrowthStage();
-        require(stage == M0_HATCH_GROWTH_STAGE, "Expected an adult-sized M0 T. rex, growth stage "
-                + M0_HATCH_GROWTH_STAGE + ", found " + stage);
+        require(stage == HATCH_GROWTH_STAGE, "Expected a baby T. rex, growth stage "
+                + HATCH_GROWTH_STAGE + ", found " + stage);
     }
 
     private static void captureHatchedRex(ClientGameTestContext context,

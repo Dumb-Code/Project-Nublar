@@ -19,6 +19,8 @@ import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtes
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -28,6 +30,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -157,6 +160,17 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
                 test.world
                         .getServer()
                         .computeOnServer(server -> {
+                            var placed =
+                                    server.overworld()
+                                            .getEntities(
+                                                    EntityInit.PLACED_EGG.get(),
+                                                    bounds,
+                                                    Entity::isAlive);
+                            require(placed.size() == 1, "Expected one placed egg");
+                            var ready = EggTestSupport.sureEgg(placed.getFirst());
+                            require(
+                                    ready.completeHatchNow() == HatchResult.HATCHED,
+                                    "The edited egg did not hatch");
                             var animals =
                                     server.overworld().getEntities(base, bounds, Dinosaur::isAlive);
                             require(
@@ -234,6 +248,7 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkHatch(Dinosaur animal, DinoData edited) {
+        require(animal.getGrowthStage() == 1, "Expected a baby after the edit");
         DinoData hatched = animal.getDinoData();
         Double roll = hatched.variation().statFactors().get(GeneInit.SPEED.get());
         require(
