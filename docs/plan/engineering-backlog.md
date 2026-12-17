@@ -264,7 +264,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b, F1.4c and F1.5b | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.4, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
@@ -726,6 +726,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
 - F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
 - F1.4c: the 0.0.32 playtest fixes.
+- F1.4d: the 0.0.33 playtest fixes (D887).
 - F1.5b: gene balance after the science review (D867 to D869), and the open lines of F1.5 and F1.4c (D877).
 - F1.11b: Large Generator, moved from F3.2 (D830).
 - F1.7: Egg Printer.
@@ -742,6 +743,7 @@ flowchart LR
   G2 --> F14c
   G2 --> F15b["F1.5b"]
   F14c --> F15b
+  F14c --> F14d["F1.4d"]
   F111 --> F111b["F1.11b"]
   G3 --> F111b
 ```
@@ -1691,6 +1693,91 @@ The same file holds the lead's second and third batches of the same day. One of 
 - A machine loses power by the conduit blocks between it and its nearest generator; a machine beside the generator loses nothing; gold loses less than copper. The generator's hover box shows the loss.
 - The Sequencer's slot pop-up shows its frame and its items when the ring has arrived.
 - A fix that a test can hold has a unit test or a GameTest.
+
+### F1.4d: 0.0.33 playtest fixes
+
+F1.4d holds the findings of the 0.0.33 playtests by the lead and a second tester (D887). It also brings in the artist's new Tyrannosaurus clips.
+
+- **Size:** L
+- **Depends on:** F1.4c
+- **Runs beside:** F1.9 and F1.11b. F1.5b and F1.6 also change `SequencerScreen` and `Genes`, so one package at a time edits those two files. F2.1 does not wait for F1.4d. The M1 exit gate does.
+- **Touches:**
+  - Sequencer: `SequencerScreen`, `SequencePage`, `GeneControl`, `EffectPanel`, `EditPreview`, `GeneGrid`, the Sequencer block renderer.
+  - Items and names: `Genes`, `ModLangProvider`, the test tube item, `items/syringe.json`, `syringe_fill_glow.json`.
+  - Blocks: `FossilBlocks`, the Power Conduit ids and names, the Fossil Processor renderer.
+  - Commands: `MachineCommand`.
+  - Dinosaurs: `NearestWaterSourceSensor`, `SetWalkTargetToWaterSource`, `Drink`, the Tyrannosaurus model and clip files.
+
+**In game:** a click on a Sequencer tab always opens that tab. Gene and DNA names are short and say one thing. Testers finish any machine run and get a ready drive with one command. Dinosaurs never drink lava.
+
+The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-12-13-f1.5-lead-feedback-held.md`.
+
+#### Sequencer
+
+- [ ] A click on a tab while a slot pop-up is open closes the pop-up and opens that tab. Today the first click only closes the pop-up: `SequencerScreen.mouseClicked` uses up every click inside the frame.
+- [ ] The Sequence tab preview has a male and female switch, and the same zoom, drag and full-screen controls as the Edit preview.
+- [ ] Each animal fits the Sequence tab preview. Today some vanilla animals are too big, and fish lie flat.
+- [ ] The preview zooms toward the pointer in small steps and pans, so the player can look closely at any part of the animal.
+- [ ] A click on the preview while a gene panel is open stays on that panel. Today it goes back to the gene grid.
+- [ ] Slider handles are easy to grab: a wider grab area, and a click on the track moves the handle.
+- [ ] The dots of the isolated genes line up.
+- [ ] A loss is red in the effect bars, whichever donor causes it (D888). A gain keeps its donor's colours. Today the Speed bar of a Turtle donor is half turtle green and half red.
+- [ ] An unsure Male or Female choice says so on the control, with its chance. Today only the tooltip says it.
+- [ ] A Male or Female choice stays unsure at 80 % DNA while no edit slot is free. The tester saw it turn sure. The rule and its unit tests (`EditRules.storedSure`) are right, so find the steps first. The cause is not known.
+- [ ] Every tooltip stays on the screen. Today the donor tooltip runs off the right edge.
+- [ ] The range of the rolled colours is a value per species in its species file, tuned in playtest. Today the Velociraptor's range is too wide, and the Tyrannosaurus has almost none.
+- [ ] The Sequencer block keeps its texture and brightness while its door opens and closes. Today it shows its default texture for a moment.
+
+#### Genes and names
+
+- [ ] Fertility and Egg clutch are one gene, "Fertility": it raises the breeding chance and the eggs per clutch. Herd size and Pack size are one gene, "Social": it sets the group size (D889). A donor that raised either gene raises the merged gene.
+  - Saved genomes load with the merged genes. The behaviour genes of a named variant (D800) and the cost of intelligence (D867) use the new names.
+- [ ] Short gene names on every screen (D889): Appetite (Eat rate), Gestation (Gestation time), Regen (Health regen), Heat (Heat resistance), Stomach (Stomach capacity), Composure (Stress tolerance), Breath (Underwater capacity). The tooltip keeps the full description.
+- [ ] A DNA test tube is called "\<Species\> DNA", for example "Tyrannosaurus DNA" or "Pig DNA" (D890). Its tooltip has the DNA percentage and real facts, such as the variant or isolated genes. It never repeats the name and has no "Identified" line.
+  - A tube that nobody has sequenced is called "Unidentified DNA".
+- [ ] "SSD" is in capitals everywhere. Today the item says "Ssd".
+- [ ] The Power Conduit is called "Power Cable" (D891). Old worlds keep their blocks and items through an id alias. A cable spool sprite is an Art list row.
+
+#### DNA from animals
+
+- [ ] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog and mooshroom: in the DNA of a sample, in the Phenotype gene and in the donor colours. Read each list from the 26.2 sources.
+- [ ] The creative inventory has one DNA tube for each animal with variants. It holds every variant of that animal, for example all colours and patterns of the tropical fish.
+- [ ] The needle of every syringe points to the top left corner of its slot.
+- [ ] The Glow Squid syringe has one blue in your hand. Today the glowing fill has only a front and a back, so the sides show the dark blue of the layer under it.
+
+#### Blocks
+
+- [ ] Water shows no flowing texture on a Fossil Ore or Amber Ore. `FossilBlocks` registers both with `.noOcclusion()`: remove it. Check all three host stones under water.
+- [ ] An empty Fossil Processor shows a see-through ghost skull on its left screen until a fossil is in.
+
+#### Commands for testers
+
+- [ ] `/projectnublar machine finish` completes the run of the machine that the player looks at. It works for every timed process, also the Incubator and hatching. `turbo` stays.
+- [ ] `/projectnublar drive <dinosaur>` gives a Hard Drive with 100 % DNA of that dinosaur, every gene isolated, the Colour gene and every variant open, and enough clones for all edit slots. The tester stopped the Edit tab list because no such drive exists.
+
+#### Dinosaurs
+
+- [ ] A dinosaur never drinks lava. `NearestWaterSourceSensor` keeps the nearest water spot and never clears it, and `Drink` checks only the distance. So an animal still drinks at a spot that has turned to lava.
+  - Check the block when the spot is read, when the walk starts and when the drink starts. Forget a spot that is no longer water.
+- [x] The Tyrannosaurus and its Ember male use the artist's files of 2026-12-16: 34 clips each, exported from Blockbench. The Art list names every clip and when it plays.
+  - The walk and run speeds follow the new clips. The sneeze and the second scratch play now and then while it stands.
+
+#### Not in this package
+
+- The open lines of the Edit tab and the ore counts: F1.5b. The second tester also finds both ores too common in cave walls.
+- A Begin button that cannot be pressed or stick before every input is in: F1.6.
+- The Leveling Sensor in the creative inventory: F1.7, which imports its sprite.
+- The sponge that washes off dye: F1.7 (D539).
+- Decorative fossils for structures such as desert temples: an idea of the lead with no design yet.
+
+#### Acceptance
+
+- The lead checks each fix in game in the next test build.
+- A fix that a test can hold has a unit test or a GameTest.
+- A GameTest for each species: a thirsty animal does not drink at a spot where lava replaced the water, and lava alone is never a drink spot.
+- A world from 0.0.33 loads with its conduits, DNA tubes and edited genomes.
+- The tester checklist has a picture beside every line that compares with a mock-up, and it explains every word that a player does not see in game.
+- The second tester finishes the parts of the 0.0.33 list that they could not reach: Edit tab lines 24 to 38, the Colour window, the Synthesis tab, and the hatch.
 
 ### F1.5: Sequencer: gene editing
 
@@ -10332,6 +10419,16 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D885 | F3.1, F3.4 | Four details: the recipe, copying a design, the support and the nearby range | Answered 2026-12-16 (lead, "Approved as written"): any wooden sign + iron ingot, shapeless. Sneak + click on a sign with a blank sign in the hand copies the design. The sign drops when the wall, post or gate behind it goes. The nearby row shows animals within 32 blocks | Answered |
 | D886 | F3.1 | What are the sign logos and the islands called? | Answered 2026-12-16 (lead): the 54 unnamed pictures and seven islands have names (`docs/mockups/2026-12-16-paddock-sign-names.png`). Pictures of one animal share its name | Answered |
 
+### D887 to D891: the 0.0.33 playtests, of 2026-12-13 to 2026-12-16
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D887 | F1.4d | Where do the 0.0.33 playtest findings go? | Answered 2026-12-15 (lead): into a new playtest-fix package, F1.4d. The second tester's report of 2026-12-16 was the last one. F1.4c is done and merged | Answered |
+| D888 | F1.4d | How does an effect bar show a loss? | Answered 2026-12-16 (lead): all red, whichever donor causes it. A gain keeps its donor's colours. Replaces the rule that every part has its donor's colours | Answered |
+| D889 | F1.4d | Which genes merge, and what are the short gene names? | Answered 2026-12-13 (lead): Fertility and Egg clutch become "Fertility", Herd size and Pack size become "Social". Short names: Appetite, Gestation, Regen, Heat, Stomach, Composure, Breath | Answered |
+| D890 | F1.4d | What is a DNA test tube called? | Answered 2026-12-13 (lead): "Tyrannosaurus DNA", "Pig DNA". The tooltip never repeats the name and has no "Identified" line | Answered |
+| D891 | F1.4d | Is it a conduit or a cable? | Answered 2026-12-13 (lead): a cable. The Power Conduit is renamed, and old worlds keep working | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10497,3 +10594,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
 - **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
 - **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.
+- **2026-12-16 (0.0.33 playtests done):** D887 to D891. New package F1.4d holds the playtest findings. F1.4c is done and merged. The Tyrannosaurus and its Ember male have the artist's new clips.

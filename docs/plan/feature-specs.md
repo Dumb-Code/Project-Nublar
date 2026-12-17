@@ -639,7 +639,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - A click outside the picker closes it at once.
 - **Bottom:** a wide panel with two columns of effect rows.
   - Each title is green (plus), red (minus) or white (zero), with its value at the right ("+50%").
-  - The bar under each title shows each donor's part of the effect, in that donor's colours.
+  - The bar under each title shows each donor's part of the effect, in that donor's colours. A loss is all red (D888).
   - Two small donor-colour swatches sit on the bar. Click one to send it to the first or the second listed colour layer. The swatch swap stays.
 
 ##### Advanced view

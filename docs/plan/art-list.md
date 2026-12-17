@@ -105,7 +105,7 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 38 | 3 | 3 | 9 | 34 | 2 | 1 |
+| Tyrannosaurus | 25 | 22 | 3 | 5 | 32 | 2 | 1 |
 | Velociraptor | 31 | 2 | 31 | 24 | 37 | 1 | 1 |
 | Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 1 |
 | Triceratops | 35 | 4 | 33 | 6 | 29 | 2 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **254** | **79** | **177** | **84** | **456** | **33** | **3** |
+| **Total (without guns)** | **241** | **98** | **177** | **80** | **454** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1083 (guns not included).
-- **Work left:** 796 rows (456 to make, 84 to export or convert, 177 to import, 79 to check in game), plus 33 shared files for the artist to confirm.
-- **Done:** 254.
+- **Work left:** 809 rows (454 to make, 80 to export or convert, 177 to import, 98 to check in game), plus 33 shared files for the artist to confirm.
+- **Done:** 241.
 - **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -171,7 +171,7 @@ The Decisions register in the Engineering backlog holds the answers to all other
   - Can both models share one clip file?
   - Does the Sorna model also need the other Beta clips (pounce, startled, nesting)?
   - Same check for the Brachiosaurus JP3 model.
-- Q11. **Clips that do not fit the model (artist).** Some clips name bones that the model lacks: T. rex attack 2 and injured, Velociraptor swim, bite, death, turns, Triceratops swim and call, Gallimimus flinch. Re-export or retarget.
+- Q11. **Clips that do not fit the model (artist).** Some clips name bones that the model lacks: T. rex swim and injured, Velociraptor swim, bite, death, turns, Triceratops swim and call, Gallimimus flinch. Re-export or retarget.
 - Q12. **Upgrade looks (artist).**
   - Every upgrade changes the look of the machine, with no new parts.
   - The processor tank tiers use their bones (`base_tanks`, `iron_tanks`, `gold_tanks`, `diamond_tanks`).
@@ -202,10 +202,10 @@ The Decisions register in the Engineering backlog holds the answers to all other
 The large carnivore. It hunts alone or in pairs, roars before it attacks and can break an unpowered fence.
 Milestone: Dinosaurs.
 
-**To make (34)**
+**To make (32)**
 
 - Skins, JP set (Rexy female, Buck male) (3): Female: eyelids (closed eyes); Male: eyelids (closed eyes); Bioluminescence glow mask.
-- Animations (8): Call 2; Roar 3; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Limp (placeholder).
+- Animations (6): Roar 3; Guard nest; Hatch; Yawn; Startled (extra); Limp (placeholder).
 - Sounds (23):
   - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort; Walk breath; Run breath; Attack breath; Idle growl; Walk growl; Eat growl.
   - Placeholder: Roar (10 files); Growl (10 files); Attack snarl (3 files); Bite hit (3 files); Breath (5 files); Hurt (3 files); Death (3 files).
@@ -215,13 +215,13 @@ Milestone: Dinosaurs.
 - Sounds (1): Eat (flesh rip, crunch).
 - Sprites (2): Raw meat; Cooked meat.
 
-**To fix (14)**
+**To fix (29)**
 
 - Skins, JP set (Rexy female, Buck male) (2): Male: teeth (confirm shared), nostrils (confirm shared).
-- Animations (12):
-  - Check in game: Swim; Eat 2; Attack 1 (bite).
-  - Export: Call; Roar 2; Sleep; Sit; Stalk (extra); Snarl (extra).
-  - Convert: Attack 2; Injured; Turn left and right.
+- Animations (27):
+  - Check in game (22), 19 of them new on 2026-12-16: Walk; Run; Drink; Attack 2; Roar 1; Roar 2; Call; Call 2; Rest; Rest idle; Get up; Idle; Look left and right; Shake head; Sneeze; Stalk (extra); Death; Lay eggs; Shake body, scratch, speak (extra); Swim; Eat 2; Attack 1 (bite).
+  - Export: Sleep; Sit; Snarl (extra).
+  - Convert: Injured; Turn left and right.
 
 **Waits on the lead, not counted:** Mating scrape.
 
@@ -234,7 +234,7 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Adult model (male and female use it) | The animal | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel |
+| Adult model, female and male | The animal. The male is the Ember model | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json and tyrannosaurus_rex_male.geo.json, exported 2026-12-16. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel and tyrannosaurus_adult_ember.bbmodel |
 | Baby model | Young animals scale from the adult | Not in Beta | F2.1 | REPO dinosaurs/tyrannosaurus/models/old/tbl/tyrannosaurus_juvenile.tbl exists, not used (D155) |
 
 ### Skins and textures: JP set (Rexy female, Buck male)
@@ -272,50 +272,51 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 
 ### Animations
 
-- **Mod clip file:** MOD/animations/entity/tyrannosaurus_rex.animation.json. Most clips name 6 bones that the model does not have. The rows that name many more are "To check in game".
-- **REPO clip file ("rex file"):** dinosaurs/tyrannosaurus/animations/blockbench/rex.animations.json.
+- **Source:** the artist's files of 2026-12-16 (REPO c67aa6e), dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel (female) and tyrannosaurus_adult_ember.bbmodel (male), exported from Blockbench.
+- **Mod clip files:** MOD/animations/entity/tyrannosaurus_rex.animation.json and tyrannosaurus_rex_male.animation.json, 34 clips each. The rows name every clip with its length. "Plays today" names when the game uses it; "No use yet" waits for F2.3 or F2.6.
+- **REPO clip file ("rex file"), older:** dinosaurs/tyrannosaurus/animations/blockbench/rex.animations.json.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Call 2 | Second call | Missing | F2.3 | None in any file |
+| Call 2 | Second call | To check in game | F2.3 | `call_2` (2.88 s). New 2026-12-16. No use yet |
 | Roar 3 | Threat variety | Missing | F2.3 | None |
 | Guard nest | Adult guards the nest and young | Missing | F2.3 | None |
 | Hatch | Young comes out of the egg | Missing | F2.3 | None |
 | Yawn | Yawn effect needs the motion | Missing | F2.3 | None |
-| Sneeze | Sneeze effect needs the motion | Missing | F2.3 | None |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.3 | `sneeze` (4.71 s). New 2026-12-16. Plays today: now and then while it stands |
 | Startled (extra) | Stand-or-flee reaction. T. rex card extra, wanted for every species | Missing | F2.3 | None in the mod or the rex file |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Placeholder | F2.3 | Stand-in: the Injured clip. Each species needs a new limp clip |
-| Swim | Water | To check in game | F2.3 | `swim`: 14 of 35 bones not in the model |
-| Eat 2 | Hunger, variety | To check in game | F2.3 | `eat2`: 13 bones only. Check that the body moves |
-| Attack 1 (bite) | Attack | To check in game | F2.3 | `attack1`: 16 bones, 8 not in the model |
-| Call | Warn or gather the pair | Needs export | F2.3 | Rex file `dramaticcall` (bones match). Old: tyrannosaurus_adult_calling.dca |
-| Roar 2 | Threat variety | Needs export | F2.3 | Rex file `roar2` (bones match) |
+| Swim | Water | To check in game | F2.3 | `swim` (6 s). Not changed: 14 of 35 bones not in the model. Plays today: in water |
+| Eat 2 | Hunger, variety | To check in game | F2.3 | `eat2` (3.88 s; `eat_run` in the artist's file). Not changed: 13 bones only. Check that the body moves. Plays today: eating, at random with Eat 1 |
+| Attack 1 (bite) | Attack | To check in game | F2.3 | `attack1` (1 s; `attack_1`). 12 bones, 8 not in the model. Plays today: attack, at random with Attack 2 |
+| Call | Warn or gather the pair | To check in game | F2.3 | `call` (2.71 s). New 2026-12-16. Plays today: the leader calls before a journey |
+| Roar 2 | Threat variety | To check in game | F2.3 | `roar_2` (3.92 s). New 2026-12-16. No use yet |
 | Sleep | Sleep need | Needs export | F2.3 | Rex file `sleeping` (bones match). Old: tyrannosaurus_adult_sleeping.dca |
 | Sit | Short sit in the idle pool. Release 1: tame stay (R04) | Needs export | F2.3 | Rex file `resting/sit` (bones match) |
-| Stalk (extra) | Slow hunting approach | Needs export | F2.3 | REPO dinosaurs/tyrannosaurus/animations/tyrannosaurus.animation.json `stalk` |
+| Stalk (extra) | Slow hunting approach | To check in game | F2.3 | `stalk` (4.16 s). New 2026-12-16. No use yet |
 | Snarl (extra) | Short warning | Needs export | F2.3 | Rex file `snarl` (3 bones) |
-| Attack 2 | Attack | Needs conversion | F2.3 | Rex file `attack2`: 17 of 34 bones match the model |
+| Attack 2 | Attack | To check in game | F2.3 | `attack2` (2.89 s; `attack_2`). New 2026-12-16. Plays today: attack, at random with Attack 1 |
 | Injured | Low health | Needs conversion | F2.3 | Rex file `injured`: 36 of 75 bones match. Old: tyrannosaurus_adult_injured.dca |
-| Turn left and right | Turn in place | Needs conversion | F2.3 | `turn_left`, `turn_right` hold one body pose with no leg steps. 9 of their 23 bones are not in the model |
-| Walk | Moving | Done | F2.3 | `move.walk` |
-| Run | Chase and flee | Done | F2.3 | `run` |
-| Drink | Thirst | Done | F2.3 | `drink` |
-| Eat 1 | Hunger, carcass | Done | F2.3 | `eat1` |
-| Roar 1 (threat display) | Warning before attack | Done | F2.3 | `roar` (7.5 s) |
-| Rest (lie down) | Rest need | Done | F2.3 | `rest` |
-| Rest idle | Lying idle | Done | F2.3 | `restidle` |
-| Get up | Stand after rest or sleep | Done | F2.3 | `getup` |
-| Idle | Standing idle | Done | F2.3 | `misc.idle` (8 bones, small sway) |
-| Look left and right | Detection | Done | F2.3 | `lookleft`, `lookright` (head only) |
-| Sniff air | Detection | Done | F2.3 | `sniffair` |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.3 | `sniffground` |
-| Shake head | Idle | Done | F2.3 | `shakehead` |
-| Flinch | Hit reaction | Done | F2.3 | `flinch` |
-| Death | Death and carcass | Done | F2.3 | `dead` |
+| Turn left and right | Turn in place | Needs conversion | F2.3 | `turn_left`, `turn_right` hold one body pose with no leg steps. 9 of their 19 bones are not in the model. No use yet |
+| Walk | Moving | To check in game | F2.3 | `move.walk` (1.67 s; `walk`). New version 2026-12-16. Plays today: walking |
+| Run | Chase and flee | To check in game | F2.3 | `run` (1.25 s). New version 2026-12-16. Plays today: running |
+| Drink | Thirst | To check in game | F2.3 | `drink` (10 s). New version 2026-12-16. Plays today: drinking |
+| Eat 1 | Hunger, carcass | Done | F2.3 | `eat1` (4.21 s). Plays today: eating |
+| Roar 1 (threat display) | Warning before attack | To check in game | F2.3 | `roar` (12.06 s; `roar_1`). New version 2026-12-16, was 7.5 s. No use yet: the threat display is not switched on |
+| Rest (lie down) | Rest need | To check in game | F2.3 | `rest` (3.96 s; `rest_get_in`). New version 2026-12-16. Plays today: lying down |
+| Rest idle | Lying idle | To check in game | F2.3 | `restidle` (4.54 s; `idle_rest`). New version 2026-12-16. Plays today: resting |
+| Get up | Stand after rest or sleep | To check in game | F2.3 | `getup` (3.38 s; `rest_getup`). New version 2026-12-16. Plays today: getting up |
+| Idle | Standing idle | To check in game | F2.3 | `misc.idle` (3.54 s; `idle`). New version 2026-12-16, 6 bones, small sway. Plays today: standing |
+| Look left and right | Detection | To check in game | F2.3 | `lookleft`, `lookright` (2.5 s each, head and neck). `lookright` is a new version of 2026-12-16. Plays today: now and then while it stands |
+| Sniff air | Detection | Done | F2.3 | `sniffair` (6 s). Plays today: now and then while it stands |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.3 | `sniffground` (7.58 s). Plays today: now and then while it stands |
+| Shake head | Idle | To check in game | F2.3 | `shakehead` (3.79 s; `shake_head`). New version 2026-12-16. Plays today: now and then while it stands |
+| Flinch | Hit reaction | Done | F2.3 | `flinch` (1.42 s). Plays today: when hit |
+| Death | Death and carcass | To check in game | F2.3 | `dead` (0.96 s). New version 2026-12-16. Plays today: death. `deadpose` is the still end pose, with no use yet |
 | Mating scrape | A pair ready to breed scrapes the ground with the feet, before mating | Missing, only if the lead schedules it | F2.3 | None. The `scratch` clip is a body scratch, not a ground scrape. Motion reference: research_notes/Animation clip references/library/proposal-nest_scrape.md |
-| Lay eggs (nesting) | Female lays eggs | Done | F2.3 | `nesting` |
-| Jump and fall (extra) | Jump gene | Done | F2.3 | `jump/fall` |
-| Shake body, scratch, speak (extra) | Idle variety | Done | F2.3 | `shakebody`, `scratch`, `speak` |
+| Lay eggs (nesting) | Female lays eggs | To check in game | F2.3 | `nesting` (2.5 s). New version 2026-12-16. No use yet |
+| Jump and fall (extra) | Jump gene | Done | F2.3 | `jump/fall` (4 s). No use yet |
+| Shake body, scratch, speak (extra) | Idle variety | To check in game | F2.3 | `shakebody` (2.5 s), `scratch` (6.67 s; `scratch_1`), `scratch_2` (4.58 s, new) and `speak` (2.96 s). Scratch and speak are new versions of 2026-12-16. Plays today: now and then while it stands, but `speak` has no use yet |
 | Tranquilised | Guns are blocked | Blocked (D08) | F4.3 | Rex file `tranqed` |
 
 ### Sounds
