@@ -452,7 +452,7 @@ The screen uses the Material Design 3 motion rules (https://m3.material.io/style
 - Text never fades. A label that changes, for example "Sequencing 42%", changes in place.
 - **Tab change:** the page slides about 10 px and cross-fades in 0.24 s. The new page shows from the first frame.
 - **View change** (Regular and Isolated, Basic and Advanced): a cross-fade in 0.18 s.
-- **Markers:** the tab line, the view line and the Basic and Advanced trapezoid slide to the new choice. They move on a spring: stiffness 380, damping 0.8.
+- **Markers:** the tab line, the view line and the Basic and Advanced underline slide to the new choice. They move on a spring: stiffness 380, damping 0.8.
 - **Values:** percentages, bars, sliders, tanks, the DNA mix and the risk bar move to a new value in about 0.15 s.
 - **Selected row:** its fill grows to full width and gets its 45° cut corners. It moves on a fast spring: stiffness 800, damping 0.6.
 - **Work that runs:** the run icon of the status chip steps through a square, a circle and a diamond. The bar of the row that runs waves, and the wave goes flat when the run ends.
@@ -611,7 +611,7 @@ The player designs the dinosaur: base species, donor animals, gender, colours an
 
 Same frame, screen style, screen motion and screen cost as F1.4.
 
-- **View switch:** "Basic" and "Advanced" labels at the top left. The Edit page's trapezoid sits under the chosen label and slides to the other label on a click.
+- **View switch:** "Basic" and "Advanced" at the top left, as two plain words. A cyan underline sits under the chosen word and slides to the other word on a click. The other word is a little darker than the normal dim text. No box.
 
 ##### Basic view
 
@@ -794,7 +794,7 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
   - The arrow has a plain fill, with no wave and no moving head.
 - When the run ends, the output slot glows green and the message "Embryo syringe ready" shows.
 - **Pop-ups** when a slot is clicked: "Insert Water", "Insert Bone Matter", and "Insert Syringe" in place of "Insert Test Tube".
-- **Upgrade slots:** chip and tank (F1.10). A new mock-up of this tab sets where they go.
+- **Upgrade slots:** one outlined box "Upgrades" at the bottom left, under Sugar, holds the chip slot and the tank slot (F1.10).
 
 #### Inputs
 
@@ -807,7 +807,8 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
 
 #### Output
 
-- A syringe with a dinosaur embryo that carries the genome. It has a sprite of its own. No existing sprite fits it, so the artist makes it.
+- A syringe with a dinosaur embryo that carries the genome. The artist makes its sprite. Until then it is the Embryo Syringe with a pale yellow fill, as the embryo vials in the film.
+- The syringe shows the species icon of the DNA test tube at the bottom left. A species with no icon yet shows none.
 - Shift on the tooltip shows the breakdown: species, donor mix, edits, failure chance, gender ("may be random" below 80%).
 
 #### Tiers
@@ -829,7 +830,7 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
 Every upgrade changes the look.
 
 - **Chips:** the 3 shared chips (F1.10). Chip tiers use the 4 chip cubes in the current model (`computer_chip01` to `04`, inside `mainBody`).
-  - More chips show at higher tiers (proposal, lead decides).
+  - Chips that show behind the door: no upgrade 0, iron 1, gold 2, diamond 4. An empty socket shows its blue contact.
   - A developer moves the chip cubes into bones of their own, with no art change.
 - **Tank tiers:** a texture swap on an existing bone. No new part.
 
@@ -839,7 +840,7 @@ Every upgrade changes the look.
 
 #### Sounds
 
-- Synthesis loop and synthesis done (proposal, lead decides).
+- The Sequencer's start sound, working loop and power-down sound, and a done sound of its own. All are in the mod.
 - Begin and Cancel: vanilla click.
 - Each sound uses the Sequencer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 

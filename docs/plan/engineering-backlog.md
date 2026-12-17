@@ -2186,7 +2186,8 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - [ ] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
 - [ ] Each donor row has an × button, shown on hover. One click removes the donor and gives its share back to the base (lead, 2026-12-13).
 - [ ] The species name gets the room in a base or donor row before the "Base" and "Donor" labels, so it is not cut.
-- [ ] The "Basic" and "Advanced" switch gets a new look: today the chosen tab covers the first letter of the other label. Codex draws 2 or 3 mock-ups from the real screen art, and the lead picks before the build.
+- [ ] The "Basic" and "Advanced" switch gets a new look (D914): two plain words, with the cyan underline under the chosen one. The other word is a little darker than the normal dim text. No box, no fill, no outline. Today the chosen tab covers the first letter of the other label.
+  - Look B of `docs/mockups/2026-12-17-basic-advanced-switch-look-b.png`, with the darker other word. The underline slides on a click, as the trapezoid does today. The click area is 14 px high and is not drawn.
 - [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
 - [ ] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
 - [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
@@ -2285,6 +2286,8 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 - [ ] At the bottom: the input slot, an arrow that fills, the output slot. A countdown under the arrow while running.
   - When the run ends, the output slot glows green and the message "Embryo syringe ready" shows.
   - Slot popups: "Insert Water", "Insert Bone Matter", "Insert Syringe".
+- [ ] An outlined box "Upgrades" at the bottom left, under Sugar, holds the chip slot and the tank slot (D915, `docs/mockups/2026-12-17-synthesis-upgrade-slots-approved.png`). In the 351 px frame the box is at x 8, y 155 and is 98 × 24 px.
+  - Nothing else on the tab moves. At 320 px "Plant Matter 48/48" is wider than its bar, so the task plan sets the narrow layout.
 - [ ] The risk summary of F1.5 shows before the player presses Begin.
 
 #### In scope: function and numbers
@@ -2303,14 +2306,17 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 - [ ] A player cannot start a run that will fail. Synthesis accepts only a genome at or above the clone threshold of `EditRules`.
   - Use a vanilla slot filter.
 - [ ] Parse `DNAData` on a slot change, not twice per tick.
-- [ ] The creative tab holds one dinosaur-embryo syringe per species, at 100 % DNA with the species default genome. It uses the new dinosaur-embryo syringe sprite (Art list → Lab items).
+- [ ] The creative tab holds one dinosaur-embryo syringe per species, at 100 % DNA with the species default genome.
+- [ ] The dinosaur-embryo syringe looks like the Embryo Syringe with a pale yellow fill, the colour of the film's embryo vials, until the artist's sprite arrives (D916, `docs/mockups/2026-12-17-dino-embryo-syringe-sprite.png`).
+  - It shows the species icon of the DNA test tube (`textures/item/dino_overlay`) at the bottom left, so the plunger stays visible (D917, `docs/mockups/2026-12-17-dino-embryo-syringe-icons-approved.png`).
+  - Velociraptor and Gallimimus have no icon yet. Their syringes show none, as their test tubes do.
 
 #### In scope: upgrades and their looks
 
 - [ ] Chips (iron, gold, diamond) and tanks (iron to netherite) are the shared upgrade items of F1.10. This package sets their effect on synthesis.
 - [ ] Every upgrade changes the look, with no new part.
   - Chips: the current model has 4 chip cubes (`computer_chip01` to `04` in the asset repo) inside `mainBody`, behind the door. A developer moves them into bones of their own (bone split below).
-  - More chips show at higher tiers (proposal, lead decides). The original added a computer part per chip tier.
+  - Chips that show (D918, `docs/mockups/2026-12-17-sequencer-chip-counts-approved.png`): no upgrade 0, iron 1, gold 2, diamond 4, in the order `computer_chip01` to `04`. A hidden chip leaves its blue contact in the empty socket.
   - Tanks: a texture swap on an existing bone. The artist proposes the bone, and the lead approves it.
 
 #### In scope: bone split (developer, no new art)
@@ -2334,9 +2340,9 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 
 #### In scope: sounds
 
-- [ ] Sound events: synthesis start, synthesis loop, synthesis done, power-down. Each has its own file.
+- [ ] Synthesis plays the sounds that are in the mod: the Sequencer's start sound (D566, the lead's pick), its working loop, a done sound of its own (D567, the lead's pick) and the power-down sound. This package adds no sound.
 - [ ] Begin and Cancel use the vanilla button click.
-- [ ] Sound assets: each event uses the Sequencer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
+- The artist also makes sounds of its own for each machine.
 
 #### In scope: faults
 
@@ -2387,7 +2393,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - F1.4b gives the Netherite Tank Upgrade its room in the Sequencer. This package sets the final table.
 - On Fabric, a pipe counts fluid in droplets (81 droplets = 1 mB). F1.3 converts this for the Fossil Processor in `ProcessorFluidStorage` (Fabric). The Sequencer's water tank needs the same conversion, or a pipe pays too little.
 
-**Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the new dinosaur-embryo syringe sprite. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
+**Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the look of D916 and D917. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
 
 ### F1.7: Egg Printer
 
@@ -10454,6 +10460,16 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D894 | F1.9 | What are the creative eggs called, and how does a player tell male from female? | Answered 2026-12-16 (lead): "Tyrannosaurus Egg", with no "Incubated". The tooltip has the tag male or female. The tab holds one egg of each sex per species | Answered |
 | D895 | F1.9, Art list | How does an egg crack, and how does it open? | Answered 2026-12-16 (lead): the egg really comes apart. The baby pushes it open from inside: the cap tips off and breaks up, then the sides give way along the cracks and slump down, and the baby climbs out (`docs/mockups/2026-12-16-egg-crack-apart.html`, version 1, with a cap that breaks a bit more). The cracks are style B, dark lines from one point with small chips missing (`docs/mockups/2026-12-16-egg-cracks.png`). They replace the vanilla crack pixels of D892 | Answered |
 
+### D914 to D918: the looks of F1.5b and F1.6, of 2026-12-17
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D914 | F1.5b | How does the "Basic" and "Advanced" switch look? | Answered 2026-12-17 (lead): "underline but have the tab that's not selected darkened", then "keep it simple". Two plain words, a cyan underline under the chosen one, the other a little darker. No box. Replaces the trapezoid | Answered |
+| D915 | F1.6 | Where do the chip slot and the tank slot go on the Synthesis tab (D308)? | Answered 2026-12-17 (lead): "Bottom left is good". One outlined box "Upgrades" under Sugar holds both | Answered |
+| D916 | F1.6, Art list | What does the dinosaur-embryo syringe look like until the artist makes its sprite? | Answered 2026-12-17 (lead): the Embryo Syringe with a pale yellow fill, as the embryo vials in the film | Answered |
+| D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
+| D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10620,3 +10636,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
 - **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.
 - **2026-12-16 (0.0.33 playtests done):** D887 to D891. New package F1.4d holds the playtest findings. F1.4c is done and merged. The Tyrannosaurus and its Ember male have the artist's new clips.
+- **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
