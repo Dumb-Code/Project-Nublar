@@ -90,8 +90,8 @@ class SequencerIdleModelTest {
 
     /**
      * GeckoLib mirrors a geo cube's x ({@code GeometryCube.bake}: x becomes -(x + width)), so the
-     * base element of each geo cube spans x from 8 - (x + width) to 8 - x, in the order of the geo
-     * file, with one element per cube.
+     * base element of each geo cube spans x from 8 - (x + width) to 8 - x, with one element per
+     * cube.
      */
     @Test
     void theIdleModelHasOneElementPerCubeOfTheGeoModel() throws IOException {
@@ -118,10 +118,16 @@ class SequencerIdleModelTest {
             }
         }
 
-        List<JsonObject> base = elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT);
-        assertEquals(geoBoxes.size(), base.size(), "one base element per geo cube");
-        for (int i = 0; i < base.size(); i++) {
-            double[] box = box(base.get(i));
+        List<double[]> idleBoxes = new ArrayList<>(geoBoxes.size());
+        for (JsonObject element : elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT)) {
+            idleBoxes.add(box(element));
+        }
+        // The idle model keeps the original file order. The chip bones now follow the last rack.
+        geoBoxes.sort(java.util.Arrays::compare);
+        idleBoxes.sort(java.util.Arrays::compare);
+        assertEquals(geoBoxes.size(), idleBoxes.size(), "one base element per geo cube");
+        for (int i = 0; i < idleBoxes.size(); i++) {
+            double[] box = idleBoxes.get(i);
             for (int axis = 0; axis < box.length; axis++) {
                 assertEquals(geoBoxes.get(i)[axis], box[axis], EPSILON, "element " + i + " box");
             }

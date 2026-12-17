@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -60,6 +61,14 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
     /** The bone of the door part, which turns about Y at its pivot [23.5, 13.5, -2]. */
     private static final String DOOR_BONE =
             SequencerMachine.DEFINITION.parts().get(SequencerMachine.DOOR).bone();
+
+    private static final Set<String> HIDDEN_WITHOUT_CHIP =
+            Set.of("computer_chip01", "computer_chip02", "computer_chip03", "computer_chip04");
+    private static final Set<String> HIDDEN_WITH_IRON =
+            Set.of("computer_chip02", "computer_chip03", "computer_chip04");
+    private static final Set<String> HIDDEN_WITH_GOLD =
+            Set.of("computer_chip03", "computer_chip04");
+    private static final Set<String> HIDDEN_WITH_DIAMOND = Set.of();
 
     /**
      * Makes the renderer; the loaders register it for the Sequencer's master block entity.
@@ -128,6 +137,21 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
             SubmitNodeCollector tasks,
             ScreenState screens) {
         ((SequencerScreenState) screens).pictures.submit(pass, tasks, SCREEN_ORDER);
+    }
+
+    /** Leaves the blue contact visible in each empty socket behind the door. */
+    @Override
+    protected void addHiddenBones(SequencerBlockEntity machine, Set<String> hidden) {
+        hidden.addAll(hiddenChipBones(machine.tier(SequencerMachine.CHIP_UPGRADE)));
+    }
+
+    static Set<String> hiddenChipBones(int chipTier) {
+        return switch (chipTier) {
+            case 0 -> HIDDEN_WITHOUT_CHIP;
+            case 1 -> HIDDEN_WITH_IRON;
+            case 2 -> HIDDEN_WITH_GOLD;
+            default -> HIDDEN_WITH_DIAMOND;
+        };
     }
 
     /** Turns the {@code Door} bone about Y at its pivot by the stored angle. */
