@@ -17,12 +17,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -381,7 +383,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Submits the screen pictures at {@link #SCREEN_ORDER}, only within the pose view distance.
-     * The base draws no pictures.
+     * A {@link ScreenLayer.Picture} takes the face shade of its glass, as the glow mask under it
+     * does, so a screen keeps its colours when the block model and the renderer take turns. The
+     * base draws no pictures.
      *
      * @param pass    this frame's render pass
      * @param tasks   the collector for the screen geometry after the glow
@@ -543,10 +547,18 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             view.handoverEnd = gameTime + HANDOVER_TICKS;
         }
         if (level instanceof BlockAndTintGetter blocks) {
-            view.lighting.sample(blocks, machine.getBlockPos(), machine.getBlockState(),
+            view.light(renderState, blocks, machine.getBlockPos(), machine.getBlockState(),
                     gameTime);
-            renderState.addGeckolibData(LIT_VIEW, view);
         }
+    }
+
+    /**
+     * Returns the face lighting that the model of this frame is drawn with.
+     *
+     * @param pass the render pass of a frame with a client level
+     */
+    static BlockFaceLighting faceLighting(RenderPassInfo<?> pass) {
+        return Objects.requireNonNull(pass.getGeckolibData(LIT_VIEW), "no lit view").lighting;
     }
 
     /**
@@ -767,7 +779,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private MachineView view(T machine) {
         MachineView view = this.views.get(machine);
         if (view == null) {
-            view = new MachineView(machine.definition(), this.font);
+            view = new MachineView(machine.definition(), this.font,
+                    Services.PLATFORM::blendsSlopedFaceShade);
             this.views.put(machine, view);
         }
         BlockState state = machine.getBlockState();
@@ -817,10 +830,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * tiers, the hidden bones and render box built from them, the machine's status panel, its
      * face lighting, its tint and glow colours and the end of its handover.
      */
-    private static final class MachineView {
+    static final class MachineView {
         private final int[] tiers;
         private final StatusDisplay status;
-        private final BlockFaceLighting lighting = new BlockFaceLighting();
+        private final BlockFaceLighting lighting;
         /** Screen motion reused across frames, or null for a machine without screens. */
         private @Nullable ScreenState screens;
         /** True once the first model draw has asked for screen state, even if it got none. */
@@ -843,9 +856,17 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         /** {@link #box} joined with the status panel's box. */
         private AABB boxWithPanel = EVERYWHERE;
 
-        MachineView(MachineDefinition definition, Font font) {
+        MachineView(MachineDefinition definition, Font font, BooleanSupplier slopeRule) {
             this.tiers = new int[definition.upgrades().size()];
             this.status = new StatusDisplay(font, definition.taskCount());
+            this.lighting = new BlockFaceLighting(slopeRule);
+        }
+
+        /** Samples the face lighting and hands this view to the frame's model and pictures. */
+        void light(GeoRenderState frame, BlockAndTintGetter level, BlockPos master,
+                BlockState masterState, long gameTime) {
+            this.lighting.sample(level, master, masterState, gameTime);
+            frame.addGeckolibData(LIT_VIEW, this);
         }
 
         /** Borrows one callback until vanilla draws this particular posed pass. */

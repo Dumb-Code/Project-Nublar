@@ -62,7 +62,7 @@ class BlockFaceLightingTest {
             cells.put(master.offset(-offset.getX(), offset.getY(), offset.getZ()),
                     LightCoordsUtil.pack(0, 12));
         }
-        BlockFaceLighting lighting = new BlockFaceLighting();
+        BlockFaceLighting lighting = new BlockFaceLighting(() -> true);
         long tick = 0;
         for (Direction side : Direction.values()) {
             var level = new LightLevel(cells, master.relative(side), LightCoordsUtil.FULL_SKY);
@@ -78,7 +78,7 @@ class BlockFaceLightingTest {
     @Test
     void aDarkFaceUsesAvailableBlockLightAndStaysDarkWhenNoneRemains() {
         BlockPos master = BlockPos.ZERO;
-        var lighting = new BlockFaceLighting();
+        var lighting = new BlockFaceLighting(() -> true);
         int torch = LightCoordsUtil.pack(9, 0);
         var level = new LightLevel(Map.of(master.east(), torch), master.west(), 0);
         lighting.sample(level, master, level.getBlockState(master), 0);
@@ -107,7 +107,7 @@ class BlockFaceLightingTest {
         int inside = LightCoordsUtil.pack(0, 14);
         var level = new LightLevel(Map.of(master, inside), master.above(2),
                 LightCoordsUtil.FULL_SKY);
-        var lighting = new BlockFaceLighting();
+        var lighting = new BlockFaceLighting(() -> true);
         lighting.sample(level, master, level.getBlockState(master), 0);
         for (Direction face : Direction.values()) {
             assertEquals(inside, vertexLight(lighting, new Vector3f(0.5F), face.getUnitVec3f()),
@@ -139,7 +139,7 @@ class BlockFaceLightingTest {
         for (CardinalLighting lighting : new CardinalLighting[] {CardinalLighting.DEFAULT,
                 CardinalLighting.NETHER}) {
             for (Direction face : Direction.values()) {
-                assertEquals(lighting.byFace(face), BlockFaceLighting.shade(lighting,
+                assertEquals(lighting.byFace(face), BlockFaceLighting.blendedShade(lighting,
                         face.getStepX(), face.getStepY(), face.getStepZ()), EPSILON,
                         face + " in " + lighting);
             }
@@ -152,21 +152,22 @@ class BlockFaceLightingTest {
         CardinalLighting lighting = CardinalLighting.DEFAULT;
 
         assertEquals((lighting.up() + lighting.north()) / 2.0F,
-                BlockFaceLighting.shade(lighting, 0.0F, half, -half), EPSILON);
+                BlockFaceLighting.blendedShade(lighting, 0.0F, half, -half), EPSILON);
     }
 
     @Test
     void theShadeDoesNotDependOnTheNormalsLength() {
         CardinalLighting lighting = CardinalLighting.DEFAULT;
 
-        assertEquals(BlockFaceLighting.shade(lighting, 0.3F, -0.4F, 0.5F),
-                BlockFaceLighting.shade(lighting, 0.6F, -0.8F, 1.0F), EPSILON);
+        assertEquals(BlockFaceLighting.blendedShade(lighting, 0.3F, -0.4F, 0.5F),
+                BlockFaceLighting.blendedShade(lighting, 0.6F, -0.8F, 1.0F), EPSILON);
     }
 
     @Test
     void aZeroNormalGetsTheUpShade() {
         assertEquals(CardinalLighting.DEFAULT.up(),
-                BlockFaceLighting.shade(CardinalLighting.DEFAULT, 0.0F, 0.0F, 0.0F), EPSILON);
+                BlockFaceLighting.blendedShade(CardinalLighting.DEFAULT, 0.0F, 0.0F, 0.0F),
+                EPSILON);
     }
 
     @Test
@@ -178,6 +179,39 @@ class BlockFaceLightingTest {
         assertEquals(Direction.EAST, BlockFaceLighting.nearestFace(0.8F, 0.1F, -0.5F));
         assertEquals(Direction.NORTH, BlockFaceLighting.nearestFace(0.2F, -0.3F, -0.9F));
         assertEquals(Direction.UP, BlockFaceLighting.nearestFace(0.5F, 0.5F, 0.5F), "a tie");
+        assertEquals(Direction.DOWN, BlockFaceLighting.nearestFace(0.70710683F, -0.7071067F,
+                0.0F), "a tie after rounding");
+    }
+
+    /**
+     * A sloped face that stands still takes the rule of the loader's block lighter. A swinging
+     * door has no block model to match: on both loaders its shade moves with no jump.
+     */
+    @Test
+    void aStillSlopeFollowsTheLoaderAndATurningPartAlwaysBlends() {
+        for (boolean blendsSlopes : new boolean[] {false, true}) {
+            var lighting = new BlockFaceLighting(() -> blendsSlopes);
+            var level = new LightLevel(Map.of(), BlockPos.ZERO.above(2), 0);
+            lighting.sample(level, BlockPos.ZERO, level.getBlockState(BlockPos.ZERO), 0);
+            // Overworld sides are 0.8 and 0.6: one degree each side of halfway between them.
+            assertEquals(blendsSlopes ? 0.7035F : 0.8F, sideShade(lighting, 44, false), 0.005F);
+            assertEquals(blendsSlopes ? 0.6965F : 0.6F, sideShade(lighting, 46, false), 0.005F);
+            assertEquals(0.7035F, sideShade(lighting, 44, true), 0.005F);
+            assertEquals(0.6965F, sideShade(lighting, 46, true), 0.005F);
+        }
+    }
+
+    /** Returns the drawn shade of a south face that looks the angle towards the east. */
+    private static float sideShade(BlockFaceLighting lighting, int degrees, boolean turning) {
+        float angle = (float) Math.toRadians(degrees);
+        Recorder recorder = new Recorder();
+        lighting.wrap(recorder, new Matrix4f());
+        if (turning) {
+            lighting.turned(0.0F, 0.0F, angle);
+        }
+        lighting.addVertex(0, 0, 0, -1, 0, 0, 0, 0, (float) Math.sin(angle), 0,
+                (float) Math.cos(angle));
+        return ARGB.red(recorder.color) / 255.0F;
     }
 
     /**
@@ -187,7 +221,7 @@ class BlockFaceLightingTest {
     @Test
     void aVertexTakesItsFaceShadeAndTheLightsNormal() {
         Recorder recorder = new Recorder();
-        VertexConsumer lit = new BlockFaceLighting().wrap(recorder, new Matrix4f());
+        VertexConsumer lit = new BlockFaceLighting(() -> true).wrap(recorder, new Matrix4f());
 
         lit.addVertex(1.0F, 2.0F, 3.0F, -1, 0.25F, 0.5F, 7, 0xF000F0, 1.0F, 0.0F, 0.0F);
 
@@ -216,10 +250,14 @@ class BlockFaceLightingTest {
     }
 
     /** One opaque cell, with specified light levels inside the footprint and outside it. */
-    record LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside)
-            implements BlockAndTintGetter {
+    record LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside,
+            CardinalLighting cardinalLighting) implements BlockAndTintGetter {
         LightLevel {
             cells = Map.copyOf(cells);
+        }
+
+        LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside) {
+            this(cells, solid, outside, CardinalLighting.DEFAULT);
         }
 
         @Override
@@ -232,11 +270,6 @@ class BlockFaceLightingTest {
         @Override
         public BlockState getBlockState(BlockPos pos) {
             return (this.solid.equals(pos) ? Blocks.STONE : Blocks.AIR).defaultBlockState();
-        }
-
-        @Override
-        public CardinalLighting cardinalLighting() {
-            return CardinalLighting.DEFAULT;
         }
 
         @Override
@@ -270,9 +303,9 @@ class BlockFaceLightingTest {
         }
     }
 
-    /** Keeps the one vertex written in one call. */
+    /** Keeps the one vertex written in one call, or the last colour written by itself. */
     static final class Recorder implements VertexConsumer {
-        private int color;
+        int color;
         int light;
         private int overlay;
         private float u;
@@ -300,6 +333,7 @@ class BlockFaceLightingTest {
 
         @Override
         public VertexConsumer setColor(int color) {
+            this.color = color;
             return this;
         }
 

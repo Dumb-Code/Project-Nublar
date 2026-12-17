@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,21 +44,46 @@ class RiskStripTest {
 
         assertEquals(Component.literal("13%"), RiskStrip.percentText(risk.failureChance()));
         assertEquals(Component.literal("3%"), RiskStrip.percentText(risk.abnormalChance()));
-        List<Component> texts =
-                List.of(
-                        RiskStrip.tradeOffText(risk),
-                        RiskStrip.narration(risk),
-                        RiskStrip.summary(risk, GenderChoice.MALE));
+        DinoData male = new DinoData().withGenderChoice(GenderChoice.MALE, true);
+        List<Component> summary = RiskStrip.summary(risk, male, EditGates.DEFAULTS);
+        List<Component> texts = new ArrayList<>(summary);
+        texts.add(RiskStrip.tradeOffText(risk));
+        texts.add(RiskStrip.narration(risk));
         assertEquals(
                 Component.translatable(RiskStrip.TRADE_OFF_KEY, 20), RiskStrip.tradeOffText(risk));
         assertEquals(
-                Component.translatable(
-                        RiskStrip.SUMMARY_KEY,
-                        13,
-                        Component.translatable(RiskStrip.GENDER_KEY + "male")),
-                RiskStrip.summary(risk, GenderChoice.MALE));
+                List.of(
+                        Component.translatable(
+                                RiskStrip.SUMMARY_KEY,
+                                13,
+                                Component.translatable(RiskStrip.GENDER_KEY + "male"))),
+                summary);
         for (Component text : texts) {
             assertNamesNoBehaviour(text);
+        }
+    }
+
+    /**
+     * The Synthesis tab says that a Male is not sure, with the words of the gene control: "Risk
+     * 13%" and under it "Male, 30% random" (D906). Random and a sure Male stay on the one line.
+     */
+    @Test
+    void theSynthesisLineSaysThatAPickIsNotSure() {
+        Risk risk = new Risk(0.13, 0.03, 0.2);
+        DinoData unsure = new DinoData().withGenderChoice(GenderChoice.MALE, false);
+
+        List<Component> lines = RiskStrip.summary(risk, unsure, EditGates.DEFAULTS);
+
+        assertEquals(
+                List.of(
+                        Component.translatable(RiskStrip.SUMMARY_RISK_KEY, 13),
+                        Component.translatable(RiskStrip.GENDER_KEY + "male")
+                                .append(", ")
+                                .append(Component.translatable(GeneGrid.KEY + "unsure", 30))),
+                lines);
+        assertEquals(1, RiskStrip.summary(risk, new DinoData(), EditGates.DEFAULTS).size());
+        for (Component line : lines) {
+            assertNamesNoBehaviour(line);
         }
     }
 

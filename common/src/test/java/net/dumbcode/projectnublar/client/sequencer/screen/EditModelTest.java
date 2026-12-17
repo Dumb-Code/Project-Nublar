@@ -440,14 +440,14 @@ class EditModelTest {
 
     /**
      * The Edit tab shows the sure flag that the genome is stored with ({@link
-     * EditRules#storedSure}): a Male beside two edits at 80 % on a drive with two slots is not
-     * sure, so the tab shows two slots used and the risk of synthesis; with a slot free the Male is
-     * sure (F8).
+     * EditRules#storedSure}): a sure Male beside two edits at 80 % on a drive with two slots is not
+     * sure any more, so the tab shows two slots used and the risk of synthesis; beside one edit the
+     * Male stays sure (F8).
      */
     @Test
     void theEditTabShowsTheSureFlagAndRiskThatTheGenomeIsStoredWith() {
         DriveData drive = colouredDrive(80);
-        DinoData oneEdit = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+        DinoData oneEdit = baseOnly().withGenderChoice(GenderChoice.MALE, true);
         oneEdit.setGeneValue(immunity, 5);
         DinoData twoEdits =
                 oneEdit.withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)));
@@ -456,7 +456,7 @@ class EditModelTest {
 
         assertFalse(full.isGenderSure());
         assertEquals(2, full.editsUsed());
-        DinoData synthesized = EditRules.withSureFromDrive(twoEdits, drive, GATES);
+        DinoData synthesized = EditRules.withoutLostSure(twoEdits, drive, GATES);
         assertFalse(synthesized.genderSure());
         assertEquals(GenomeRisk.evaluate(synthesized, RiskCoefficients.DEFAULTS), full.risk());
         assertTrue(model(oneEdit, drive).isGenderSure());
@@ -464,25 +464,40 @@ class EditModelTest {
     }
 
     /**
-     * A mixed look's layer picks need a Male or Female (D811). When only the slot of the sure Male
-     * takes the genome over the edit slots, the over-slot test keeps the Male, so its layer picks
-     * stay legal and the genome stays in view (F8).
+     * With no drive in the slot the server leaves the genome alone and synthesis prints its sure
+     * Male, so the Edit tab shows it sure with its edit (F1.4d A14).
      */
     @Test
-    void aSurePickOverTheSlotsKeepsTheGenderOfItsLayerPicks() {
+    void withNoDriveTheEditTabShowsTheSurePickThatSynthesisPrints() {
+        DinoData male = baseOnly().withGenderChoice(GenderChoice.MALE, true);
+
+        EditModel shown = model(male, DriveData.EMPTY);
+
+        assertTrue(shown.isGenderSure());
+        assertEquals(1, shown.editsUsed());
+        assertEquals(GenomeRisk.evaluate(male, RiskCoefficients.DEFAULTS), shown.risk());
+    }
+
+    /**
+     * A mixed look's layer picks need a Male or Female (D811). When a drive with fewer slots takes
+     * the sure mark off the Male, the Male itself stays, so its layer picks stay legal and the
+     * server's check passes the genome (F8, D906).
+     */
+    @Test
+    void aSurePickThatLosesItsSlotKeepsTheGenderOfItsLayerPicks() {
         LayerPicks stripes = new LayerPicks(Map.of(), List.of(VariantLayer.ownSet("stripes")));
         Phenotype mixed = new Phenotype(Optional.empty(), Optional.empty(), Optional.of(stripes));
         LookChoices look = new LookChoices(mixed, Optional.empty(), Optional.empty(), List.of());
         DinoData genome =
                 baseOnly()
-                        .withGenderChoice(GenderChoice.MALE, false)
+                        .withGenderChoice(GenderChoice.MALE, true)
                         .withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)))
                         .withLookChoices(look);
         genome.setGeneValue(immunity, 5);
         EditModel model = model(genome, colouredDrive(100).withHatch(base), STRIPED);
 
-        assertEquals(EditVerdict.TOO_MANY_EDITS, model.verdict());
-        assertTrue(model.isOverSlotsOnlyBySurePick(genome));
+        assertFalse(model.isGenderSure());
+        assertEquals(EditVerdict.OK, model.verdictAgainst(genome));
     }
 
     @Test
@@ -505,9 +520,13 @@ class EditModelTest {
     }
 
     @Test
-    void aMalePickIsSureAndUsesAnEditSlotFromEightyPercent() {
-        DinoData male = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+    void aSureMaleUsesAnEditSlotFromEightyPercentAndAnUnsureOneNever() {
+        DinoData unsure = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+        EditModel notClicked = model(unsure, drive(100));
+        assertFalse(notClicked.isGenderSure(), "sure with no click");
+        assertEquals(0, notClicked.editsUsed());
 
+        DinoData male = baseOnly().withGenderChoice(GenderChoice.MALE, true);
         EditModel below = model(male, drive(79));
         assertFalse(below.isGenderSure(), "sure at 79 %");
         assertEquals(0, below.editsUsed());

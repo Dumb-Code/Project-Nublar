@@ -364,8 +364,9 @@ public class DinoData {
     }
 
     /**
-     * Returns true when the gender pick is sure. The server sets it from the drive (decision 10);
-     * an edit packet never sets it.
+     * Returns true when the gender pick is sure: the player clicked for it (D906) and the drive
+     * allowed it since ({@link EditRules#storedSure}). In an edit packet it is only the click of
+     * that edit; the server keeps the flag of its own genome.
      */
     public boolean genderSure() {
         return editFields.genderSure();

@@ -13,19 +13,36 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.machine.ScreenLayer.Box;
 import net.dumbcode.projectnublar.client.machine.ScreenLayer.Picture;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.CardinalLighting;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ScreenLayerTest {
     private static final double TOLERANCE = 1e-6;
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     @Test
     void aBoxNeedsExactlyOneContainingFaceOnItsBone() throws IOException {
@@ -168,6 +185,45 @@ class ScreenLayerTest {
             assertEquals(0, shift.cross(normal).length(), TOLERANCE, "off centre at " + age);
             assertTrue(cover.sub(glass).dot(normal) > TOLERANCE, "cover must clear the glass");
         }
+    }
+
+    /** A drum meter stays in place while the housing fades, also when nobody saw it before. */
+    @Test
+    void aWholePictureOfAClosedScreenKeepsItsSizePulseAndFaceShade() throws IOException {
+        var closed = new ScreenState();
+        closed.step(0, false, false, 1000);
+        assertEquals(0, closed.height(), TOLERANCE);
+        var layer = new ScreenLayer("body", new Box(58, 104, 2, 8));
+        var lamp =
+                new Picture(layer, closed) {
+                    @Override
+                    protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
+                        tasks.order(order)
+                                .submitCustomGeometry(
+                                        poses, RenderTypes.textBackground(), this::light);
+                    }
+
+                    private void light(PoseStack.Pose pose, VertexConsumer buffer) {
+                        colour(pose, buffer, 0, 0, 2, 8, 0xFFFFFF);
+                    }
+                };
+        var poses = new PoseStack();
+        poses.mulPose(Axis.YP.rotationDegrees(-90));
+        var tasks = new SubmitNodeStorage();
+        var shades = new CardinalLighting(0.3F, 0.95F, 0.85F, 0.75F, 0.65F, 0.5F);
+        lamp.submitWhole(new LitPass(poses, bake("processor"), shades, false), tasks, 0, 0.5);
+
+        List<CustomFeatureRenderer.Submit> drawn = new ArrayList<>();
+        tasks.drainPhases(phase ->
+                phase.sortInto((submit, _) -> drawn.add((CustomFeatureRenderer.Submit) submit)));
+        assertEquals(1, drawn.size(), "no cover and no bright line");
+        var pose = drawn.getFirst().pose();
+        Vector3f across = pose.pose().transformDirection(2, 0, 0, new Vector3f());
+        assertEquals(2 / 16.0, across.length(), TOLERANCE, "the full width of the glass");
+        var recorder = new BlockFaceLightingTest.Recorder();
+        drawn.getFirst().customGeometryRenderer().render(pose, recorder);
+        // Half the pulse on an east face of half shade.
+        assertEquals(255 / 4, ARGB.red(recorder.color), 1);
     }
 
     @Test

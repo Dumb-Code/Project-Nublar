@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest;
 
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
@@ -321,10 +323,39 @@ public final class SyringeGameTests {
         helper.succeed();
     }
 
-    /** A sheep's wool colour is stored by its name. */
+    /** Only a wool colour that a sheep spawns with is stored, by its name. */
     public static void aSheepDrawRecordsItsVariant(GameTestHelper helper) {
-        assertVariantDraw(
-                helper, EntityTypes.SHEEP, DataComponents.SHEEP_COLOR, DyeColor.PINK, "pink");
+        Map<DyeColor, String> naturalWool =
+                Map.of(
+                        DyeColor.WHITE, "white",
+                        DyeColor.LIGHT_GRAY, "light_gray",
+                        DyeColor.GRAY, "gray",
+                        DyeColor.BLACK, "black",
+                        DyeColor.BROWN, "brown",
+                        DyeColor.PINK, "pink");
+        for (DyeColor wool : DyeColor.values()) {
+            var sheep = helper.spawn(EntityTypes.SHEEP, DRAW_POS);
+            sheep.setComponent(DataComponents.SHEEP_COLOR, wool);
+            helper.assertTrue(
+                    Objects.equals(
+                            variantDraw(helper, sheep, EntityTypes.SHEEP), naturalWool.get(wool)),
+                    "wrong variant in the sample of a sheep with wool colour " + wool);
+        }
+        helper.succeed();
+    }
+
+    /** A colour that no sheep spawns with is a dye, so the sample is of a plain sheep. */
+    public static void aDyedSheepDrawRecordsNoVariant(GameTestHelper helper) {
+        var sheep = helper.spawn(EntityTypes.SHEEP, DRAW_POS);
+        sheep.setComponent(DataComponents.SHEEP_COLOR, DyeColor.BLUE);
+        Player player = player(helper, 1);
+        draw(player, sheep);
+        DNAData sample = onlySample(helper, player, EntityTypes.SHEEP);
+        helper.assertTrue(sample.getVariant() == null, "a dyed sheep's sample has a variant");
+        helper.assertValueEqual(
+                sample.getDonorLabel(),
+                EntityTypes.SHEEP.getDescription(),
+                "name of a dyed sheep's sample");
         helper.succeed();
     }
 

@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
 import net.neoforged.neoforge.common.conditions.ConditionalOps;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
@@ -168,5 +169,11 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
         if (ENTITY_DATA_SERIALIZERS.putIfAbsent(id, serializer) != null) {
             throw new IllegalArgumentException("Duplicate entity data serializer id " + id);
         }
+    }
+
+    /** Reads the player's {@code enhancedLighting} setting, which picks the block lighter. */
+    @Override
+    public boolean blendsSlopedFaceShade() {
+        return NeoForgeClientConfig.INSTANCE.enhancedLighting.getAsBoolean();
     }
 }

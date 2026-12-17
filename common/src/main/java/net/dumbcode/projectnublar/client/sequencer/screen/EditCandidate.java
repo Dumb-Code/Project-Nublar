@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -7,6 +9,9 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -24,11 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
  * syncs it after a refusal ({@code SequencerBlockEntity#applyEdit}), so a refused candidate goes
  * back to the server's value. A genome that the check refuses only for colours that the drive locks
- * loses those colours and keeps its other edits. Any other genome that the check refuses, such as a
- * save of the legacy page or a genome of a larger drive, is no start for an edit: no single step
- * would lead out of it. The candidate then starts from a clean genome of its base, when the check
- * passes that one. A genome that only its sure gender pick takes over the edit slots stays in view
- * with the slot reason: the player frees a slot or picks Random. A genome whose base is no
+ * stays as it is, as synthesis prints it, and the player's next change drops those colours. Any
+ * other genome that the check refuses, such as a save of the legacy page or a genome of a larger
+ * drive, is no start for an edit: no single step would lead out of it. The candidate then starts
+ * from a clean genome of its base, when the check passes that one. A genome whose base is no
  * dinosaur, such as that of a Sequencer that no edit has touched, which its save and sync give the
  * entity registry's default base, the pig ({@code DinoData.CODEC}, P131), starts from a clean
  * genome of the default base ({@code DefaultBase}): the dinosaur that the Sequence tab selects,
@@ -64,8 +68,8 @@ final class EditCandidate {
      */
     private @Nullable EditGates restartGates;
 
-    /** True while the start is over the edit slots only by its sure gender pick. */
-    private boolean overSlots;
+    /** The colours of the start that the drive locks: the player's next change drops them. */
+    private Map<VariantLayer, LayerColour> lockedColours = Map.of();
 
     /** True while the start is of a Sequencer's genome with no dinosaur base. */
     private boolean withoutBase;
@@ -85,8 +89,7 @@ final class EditCandidate {
      * @param modelOf builds the model of a candidate from what the page knows now
      * @param send sends a candidate to the server in the checked edit packet
      * @param refused takes the reason when the server's check refuses a released candidate, which
-     *     then goes back, or a Sequencer's genome that only its sure gender pick takes over the
-     *     edit slots
+     *     then goes back
      * @param firstBase gives the base of a start whose genome has no dinosaur base ({@link
      *     AnimalPicker#firstBase}), or null when the drive has no dinosaur DNA
      * @param claim sends the base of such a start to the server in the base pick packet, which
@@ -135,16 +138,13 @@ final class EditCandidate {
 
     /**
      * Starts the candidate and its model from the Sequencer's genome: the genome in the page's form
-     * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot;
-     * the form without its locked colours when they are all that the check refuses ({@link
-     * EditModel#isRefusedOnlyForLockedColours}), so an older save keeps its other edits; else a
-     * clean genome of its base ({@link EditModel#cleanGenome}) when the check passes that. When
-     * neither passes, such as with no drive or too little DNA for the base, the form stays, so the
-     * page shows the genome that the server holds. A form that only its sure gender pick takes over
-     * the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page shows
-     * the slot reason, so the player knows to free a slot or pick Random. A form whose base is no
-     * dinosaur becomes a clean genome of the default base first ({@link #startWithoutBase}), which
-     * goes to the server while the page shows ({@link #claimBase}).
+     * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot, or
+     * refuses only its locked colours ({@link EditModel#lockedColours}); else a clean genome of its
+     * base ({@link EditModel#cleanGenome}) when the check passes that. When neither passes, such as
+     * with no drive or too little DNA for the base, the form stays, so the page shows the genome
+     * that the server holds. A form whose base is no dinosaur becomes a clean genome of the default
+     * base first ({@link #startWithoutBase}), which goes to the server while the page shows ({@link
+     * #claimBase}).
      */
     private void startFrom(DinoData server, EditGates gates) {
         this.restartGates = null;
@@ -153,12 +153,12 @@ final class EditCandidate {
         if (this.withoutBase) {
             start = this.modelOf.apply(startWithoutBase());
         }
-        if (start.isRefusedOnlyForLockedColours(server)) {
-            start = this.modelOf.apply(start.withoutLockedColours());
-        }
+        EditVerdict verdict = start.verdictAgainst(server);
+        // The check asks for the colours last: it refuses nothing else in this genome.
+        boolean onlyColours = verdict == EditVerdict.COLOUR_LOCKED;
+        this.lockedColours = onlyColours ? start.lockedColours() : Map.of();
         EntityType<?> base = start.candidate().getBaseDino();
-        boolean overBySurePick = start.isOverSlotsOnlyBySurePick(server);
-        if (base != null && !overBySurePick && start.verdictAgainst(server) != EditVerdict.OK) {
+        if (base != null && !onlyColours && verdict != EditVerdict.OK) {
             EditModel clean = this.modelOf.apply(EditModel.cleanGenome(base));
             if (clean.verdict() == EditVerdict.OK) {
                 start = clean;
@@ -167,8 +167,6 @@ final class EditCandidate {
         this.unchanged = start.candidate();
         this.candidate = this.unchanged;
         this.model = start;
-        this.overSlots = overBySurePick;
-        giveSlotReason();
         if (!start.sources().drive().equals(this.claimDrive)) {
             // A drive taken out or swapped opens the claim again; the same drive synced again
             // keeps a refused claim from being sent in a loop.
@@ -211,8 +209,7 @@ final class EditCandidate {
     /**
      * Tells the candidate that the Edit page shows. A start of a Sequencer's genome with no
      * dinosaur base starts again, so its base is the dinosaur that the Sequence tab selects now,
-     * and goes to the server ({@link #claimBase}). Any other start gives its slot reason again, as
-     * a reason given while another tab showed has gone.
+     * and goes to the server ({@link #claimBase}).
      *
      * @param gates the editing values
      */
@@ -224,8 +221,6 @@ final class EditCandidate {
                 && this.heldControl == null
                 && this.awaited == null) {
             startFrom(server, gates);
-        } else {
-            giveSlotReason();
         }
     }
 
@@ -237,18 +232,10 @@ final class EditCandidate {
     }
 
     /**
-     * Gives the slot reason of a start that only its sure gender pick takes over the edit slots
-     * ({@link #startFrom}): at the start, and again when the page shows.
-     */
-    private void giveSlotReason() {
-        if (this.overSlots) {
-            this.refused.accept(EditVerdict.TOO_MANY_EDITS);
-        }
-    }
-
-    /**
      * Installs a changed candidate from a control of the page and builds its model at once. The
-     * control holds the candidate until it lets go ({@link #release}).
+     * control holds the candidate until it lets go ({@link #release}). A change drops the colours
+     * that the drive locks in the start ({@link #withoutLocked}); a control that is back at the
+     * start changes nothing and keeps them.
      *
      * @param control the control that changed it, such as a donor slider
      * @param next the new candidate; the model keeps its own copy
@@ -256,8 +243,23 @@ final class EditCandidate {
      */
     void change(Object control, DinoData next) {
         this.heldControl = Objects.requireNonNull(control, "control");
-        this.candidate = Objects.requireNonNull(next, "next");
+        Objects.requireNonNull(next, "next");
+        boolean dropsLocked = !this.lockedColours.isEmpty() && !next.equals(this.unchanged);
+        this.candidate =
+                dropsLocked ? next.withLayerColours(withoutLocked(next.layerColours())) : next;
         buildModel();
+    }
+
+    /**
+     * Returns layer colours without the ones that the drive locks in the start ({@link
+     * #startFrom}). The colour try takes them through it, as the check refuses them.
+     *
+     * @param colours the colours of a changed candidate or of a colour try; not changed
+     */
+    Map<VariantLayer, LayerColour> withoutLocked(Map<VariantLayer, LayerColour> colours) {
+        Map<VariantLayer, LayerColour> kept = new LinkedHashMap<>(colours);
+        kept.entrySet().removeAll(this.lockedColours.entrySet());
+        return kept;
     }
 
     /**
@@ -280,7 +282,7 @@ final class EditCandidate {
         if (shown.isSendable(expected)) {
             DinoData sent = shown.candidate();
             this.awaited = sent;
-            this.send.accept(sent);
+            this.send.accept(wishOf(sent, expected));
             return true;
         }
         boolean changed = !this.candidate.equals(expected);
@@ -308,6 +310,17 @@ final class EditCandidate {
         goBack(expected());
     }
 
+    /**
+     * Returns the wish of a candidate. Its sure flag says only that the player clicked for a sure
+     * pick in this edit: the server keeps the flag of its own genome. So an edit that was on its
+     * way while the drive changed never makes a pick sure again (D906).
+     */
+    private static DinoData wishOf(DinoData sent, DinoData expected) {
+        GenderChoice choice = sent.genderChoice();
+        boolean wasSure = expected.genderSure() && expected.genderChoice() == choice;
+        return wasSure ? sent.withGenderChoice(choice, false) : sent;
+    }
+
     /** The genome that the server will hold: the last send while it waits, else the start. */
     private DinoData expected() {
         return this.awaited != null ? this.awaited : this.unchanged;
@@ -332,7 +345,7 @@ final class EditCandidate {
 
     /**
      * Returns the server's check of a model of the page as a release runs it: against the genome
-     * that the server will hold, with its stored gender choice ({@link EditModel#verdictAgainst}).
+     * that the server will hold ({@link EditModel#verdictAgainst}).
      *
      * @param shown a model of the page, such as the candidate with the colour try
      */

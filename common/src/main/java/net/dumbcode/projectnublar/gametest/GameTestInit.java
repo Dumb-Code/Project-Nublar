@@ -1132,6 +1132,8 @@ public final class GameTestInit {
                 () -> SyringeGameTests::aMooshroomDrawRecordsItsVariant);
         TEST_FUNCTIONS.register("asheepdrawrecordsitsvariant",
                 () -> SyringeGameTests::aSheepDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("adyedsheepdrawrecordsnovariant",
+                () -> SyringeGameTests::aDyedSheepDrawRecordsNoVariant);
         TEST_FUNCTIONS.register("ahorsedrawrecordsitsvariant",
                 () -> SyringeGameTests::aHorseDrawRecordsItsVariant);
         TEST_FUNCTIONS.register("allamadrawrecordsitsvariant",
@@ -1168,9 +1170,9 @@ public final class GameTestInit {
         // F1.5 final review F12: the hatch starts stamina at the edited maximum.
         TEST_FUNCTIONS.register("ahatchlingstartswithfullstaminaatitseditedmaximum",
                 () -> GenomeHatchGameTests::aHatchlingStartsWithFullStaminaAtItsEditedMaximum);
-        // F1.5 final review F8: the drive in the slot sets the stored pick's sure flag.
-        TEST_FUNCTIONS.register("astoredpickturnssurewhenitsdrivereacheseightypercent",
-                () -> GenomeHatchGameTests::aStoredPickTurnsSureWhenItsDriveReachesEightyPercent);
+        // F1.4d A14: new DNA never makes the stored pick sure, only the player's click.
+        TEST_FUNCTIONS.register("astoredpickturnssureonlybyaclickateightypercent",
+                () -> GenomeHatchGameTests::aStoredPickTurnsSureOnlyByAClickAtEightyPercent);
         // F1.4d B4: full edit slots keep the stored pick unsure.
         TEST_FUNCTIONS.register(
                 "astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots",

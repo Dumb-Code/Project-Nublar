@@ -371,6 +371,20 @@ public class DNAData {
     }
 
     /**
+     * Returns the coat alone ("Rusty"): the variant with no marking of a horse, because a marking
+     * gives no colour; the species for a sample with no variant.
+     */
+    public Component getCoatLabel() {
+        if (variant == null) {
+            return entityType.getDescription();
+        }
+        DNAData coat = new DNAData();
+        coat.setEntityType(entityType);
+        coat.setVariant(entityType == EntityTypes.HORSE ? AnimalVariants.coatKey(variant) : variant);
+        return coat.getVariantLabel();
+    }
+
+    /**
      * Returns the line of the variant whose key ends with the suffix. The line of a horse's marking
      * goes around the line of its coat.
      */

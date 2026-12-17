@@ -6,9 +6,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
@@ -16,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -44,7 +47,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code aneggitemcarriesnorolledvalue}
  *   <li>{@code abredyoungrollsitsownvalues}
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
- *   <li>{@code astoredpickturnssurewhenitsdrivereacheseightypercent}
+ *   <li>{@code astoredpickturnssureonlybyaclickateightypercent}
  *   <li>{@code astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots}
  * </ul>
  *
@@ -262,12 +265,12 @@ public final class GenomeHatchGameTests {
 
     /**
      * A Male picked while the drive in the slot holds 75 % Tyrannosaurus DNA is not sure. A sample
-     * that takes the drive to 80 %, the gender sure threshold, makes the stored pick sure, as the
-     * end of a sequencing run does: the drive in the slot changes in place, then the slot change is
-     * marked (F1.5 final review F8). Synthesis puts the sure genome in the tube, and the egg
-     * hatches a Male.
+     * that takes the drive to 80 %, the gender sure threshold, leaves it not sure with a free edit
+     * slot, as the end of a sequencing run does: the drive in the slot changes in place, then the
+     * slot change is marked. Only the player's click makes it sure (D906). Synthesis puts the sure
+     * genome in the tube, and the egg hatches a Male.
      */
-    public static void aStoredPickTurnsSureWhenItsDriveReachesEightyPercent(GameTestHelper helper) {
+    public static void aStoredPickTurnsSureOnlyByAClickAtEightyPercent(GameTestHelper helper) {
         SequencerBlockEntity sequencer = rigAtSeventyFivePercent(helper);
         sequencer.setDinoData(sequencer.getDinoData().withGenderChoice(GenderChoice.MALE, false));
 
@@ -275,7 +278,13 @@ public final class GenomeHatchGameTests {
 
         DinoData stored = sequencer.getDinoData();
         helper.assertValueEqual(stored.genderChoice(), GenderChoice.MALE, "the stored pick");
-        helper.assertTrue(stored.genderSure(), "the Male pick is not sure at 80 %");
+        helper.assertTrue(!stored.genderSure(), "the Male pick turned sure with no click");
+        DinoData clicked = stored.withGenderChoice(GenderChoice.MALE, true);
+        BaseSpecies facts =
+                BaseSpecies.of(EntityInit.TYRANNOSAURUS_REX.get(), SpeciesRegistry::get);
+        helper.assertValueEqual(
+                sequencer.applyEdit(clicked, facts), EditVerdict.OK, "the click at 80 %");
+        helper.assertTrue(sequencer.getDinoData().genderSure(), "the clicked Male is not sure");
         GenomeGameTests.synthesizeAndHatchRex(
                 helper,
                 sequencer,

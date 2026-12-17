@@ -94,8 +94,6 @@ final class ProcessorScreens extends ScreenState {
             new Gauge(progress, new Meter(Axis.UP, DRUM, PROGRESS, Palette.PROGRESS));
     final ScreenLayer.Inks waterInks = new WaterInks();
     private final Gauge tank = new Gauge(water, new Meter(Axis.UP, DRUM, WATER, this.waterInks));
-    private final Mount runMount = new Mount(progress, this.run.draw);
-    private final Mount tankMount = new Mount(water, this.tank.draw);
     private final Gauge columnA =
             new Gauge(first, new Meter(Axis.UP, COLUMN, COLUMN_A, Palette.COLUMN));
     private final Gauge columnB =
@@ -223,8 +221,8 @@ final class ProcessorScreens extends ScreenState {
             this.tank.submit(pass, tasks, order, this.pulse, LINE);
         } else if (!powered() && housingLight() > 0) {
             // Keep the last fill and pulse at their actual size during the lamp fade.
-            this.runMount.submit(pass, tasks, order, 1, LINE);
-            this.tankMount.submit(pass, tasks, order, 1, LINE);
+            this.run.submitWhole(pass, tasks, order, this.pulse);
+            this.tank.submitWhole(pass, tasks, order, this.pulse);
         }
     }
 
@@ -404,26 +402,6 @@ final class ProcessorScreens extends ScreenState {
 
         private void draw(PoseStack.Pose pose, VertexConsumer buffer) {
             meter(pose, buffer, this.scale, lastFrame);
-        }
-    }
-
-    /** Uses the normal face pose without the screen cover, squeeze or closing line. */
-    private static final class Mount extends ScreenLayer.Picture {
-        private static final ScreenState open = new ScreenState();
-        private final CustomGeometryRenderer draw;
-
-        static {
-            open.step(0, false, true, -1);
-        }
-
-        Mount(ScreenLayer layer, CustomGeometryRenderer draw) {
-            super(layer, open);
-            this.draw = draw;
-        }
-
-        @Override
-        protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
-            tasks.order(order).submitCustomGeometry(poses, RenderTypes.textBackground(), this.draw);
         }
     }
 }

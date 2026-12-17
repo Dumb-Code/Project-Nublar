@@ -56,7 +56,7 @@ public final class AllVariantTubeGameTests {
                     Map.entry(EntityTypes.PARROT, 5),
                     Map.entry(EntityTypes.RABBIT, 7),
                     Map.entry(EntityTypes.MOOSHROOM, 2),
-                    Map.entry(EntityTypes.SHEEP, 16),
+                    Map.entry(EntityTypes.SHEEP, 6),
                     Map.entry(EntityTypes.HORSE, 35),
                     Map.entry(EntityTypes.LLAMA, 4));
 

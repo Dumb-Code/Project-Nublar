@@ -816,7 +816,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aforgededitleavesthegenomeunchanged", 20),
             machineTest("anacceptededitisstoredwiththedrivesid", 20),
             machineTest("apacketwithnoopenmenuisignored", 20),
-            machineTest("theserversetsthesureflagitself", 20),
+            machineTest("onlyaclickmakesagenderpicksure", 20),
+            // A sure gender needs an edit slot of its own (F1.4d), registered by GeneTestInit.
+            machineTest("asuregenderalwayshasaneditslotthroughrandomedits", 20),
             // The colour buttons and presets on the server (F1.5 Task 11), registered by
             // GeneTestInit.
             machineTest("anaturalrollleavesthegenomeunchanged", 20),
@@ -944,6 +946,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("arabbitdrawrecordsitsvariant", 40),
             machineTest("amooshroomdrawrecordsitsvariant", 40),
             machineTest("asheepdrawrecordsitsvariant", 40),
+            machineTest("adyedsheepdrawrecordsnovariant", 40),
             machineTest("ahorsedrawrecordsitsvariant", 40),
             machineTest("allamadrawrecordsitsvariant", 40),
             machineTest("ahorsedrawrecordscoatandmarking", 40),
@@ -989,8 +992,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("eachpageslotmapstoitsmachineslot", 20),
             // F1.5 final review F12: a hatch's stamina, registered by GameTestInit.
             speciesTest("ahatchlingstartswithfullstaminaatitseditedmaximum"),
-            // F1.5 final review F8: the sure flag from the drive, registered by GameTestInit.
-            speciesTest("astoredpickturnssurewhenitsdrivereacheseightypercent"),
+            // F1.4d A14: new DNA never makes a pick sure, registered by GameTestInit.
+            speciesTest("astoredpickturnssureonlybyaclickateightypercent"),
             speciesTest("astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots"),
             // F1.4d A3: the saved forms of the Power Conduit, registered by PowerTestInit.
             machineTest("anoldconduitblockidgivesthecable", 20),

@@ -57,14 +57,16 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>{@code f14d_full_75} and {@code f14d_free_75} show Male with the full 30% random line. {@code
  * f14d_full_80} and {@code f14d_full_reopen} retain that line with No free edit slot above Reset.
- * {@code f14d_free_80} and {@code f14d_free_reopen} show a tick and Sure at 80% DNA. {@code
- * f14d_squares_1} through {@code f14d_squares_5} show successive sets of genes with one common left
- * edge for the squares and all names ending before them.
+ * {@code f14d_free_80} retains it too, with the Make sure (1 slot) button above Reset. {@code
+ * f14d_free_sure} and {@code f14d_free_reopen} show a tick and Sure at 80% DNA after its click.
+ * {@code f14d_squares_1} through {@code f14d_squares_5} show successive sets of genes with one
+ * common left edge for the squares and all names ending before them.
  */
 public final class F14dSequencerClientGameTest implements FabricClientGameTest {
     private static final int LEFT = GLFW.GLFW_MOUSE_BUTTON_LEFT;
     private static final int LOSS = 0xFFE08080;
     private static final int ROWS = 6;
+    private static final String MAKE_SURE = "Make sure (1 slot)";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -469,9 +471,9 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
         test.load(drive, genome);
         openSex(test);
         test.click(test.box("CycleChip"));
-        checkSex(test, edits, 75, prefix + "75");
+        checkSex(test, edits, 75, false, prefix + "75");
 
-        // Leave the stored genome alone. The machine must recompute certainty itself.
+        // Leave the stored genome alone. New DNA must never make the choice sure (D906).
         var raised = Playtest.sample(drive, base, 0.05);
         test.world
                 .getServer()
@@ -488,10 +490,15 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
             var current = DriveData.fromStack(machine.getItem(SequencerMachine.SLOT_STORAGE));
             return current.id().equals(raised.id()) && current.speciesHundredths(base) == 8000;
         });
-        checkSex(test, edits, 80, prefix + "80");
+        checkSex(test, edits, 80, false, prefix + "80");
+        boolean free = edits == 1;
+        if (free) {
+            test.named(MAKE_SURE);
+            checkSex(test, edits, 80, true, prefix + "sure");
+        }
         test.close();
         openSex(test);
-        checkSex(test, edits, 80, prefix + "reopen");
+        checkSex(test, edits, 80, free, prefix + "reopen");
         test.close();
     }
 
@@ -501,9 +508,9 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
         test.gene(GeneInit.GENDER.get());
     }
 
-    private static void checkSex(Playtest test, int edits, int dna, String name) {
-        boolean sure = edits == 1 && dna == 80;
+    private static void checkSex(Playtest test, int edits, int dna, boolean sure, String name) {
         boolean locked = edits == 2 && dna == 80;
+        boolean canMakeSure = edits == 1 && dna == 80 && !sure;
         test.syncGenome(genome ->
                 genome.genderChoice() == GenderChoice.MALE
                         && genome.genderSure() == sure
@@ -516,6 +523,7 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
             require(
                     chance.y() > chip.y()
                             && frame.hasSprite("chip_tick") == sure
+                            && frame.hasText(MAKE_SURE) == canMakeSure
                             && frame.hasText("No free edit slot") == locked,
                     "Wrong Male hint at " + name);
             if (locked) {

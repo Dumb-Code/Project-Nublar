@@ -1723,12 +1723,18 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 - [x] The dots of the isolated genes line up.
 - [x] A loss is red in the effect bars, whichever donor causes it (D888). A gain keeps its donor's colours. Today the Speed bar of a Turtle donor is half turtle green and half red.
 - [x] An unsure Male or Female choice says so on the control, with its chance. Today only the tooltip says it.
-- [ ] A Male or Female choice stays unsure at 80 % DNA while no edit slot is free. The tester saw it turn sure. The rule and its unit tests (`EditRules.storedSure`) are right, so find the steps first. The cause is not known.
-  - Traced on 2026-12-16: no path in the code makes the choice sure while every slot is in use. One display fault in that state is fixed: from 80 % DNA the chance text was gone. The control now shows "30% random" and "No free edit slot". Ask the tester for the "x of y edits used" text before and after, and whether the green tick shows.
+- [x] A Male or Female choice becomes sure only when the player clicks for it (D906). The game never uses an edit slot for it by itself.
+  - Before this rule, an unsure choice turned sure by itself at 80 % DNA and took the last free slot. The 0.0.33 tester most likely saw that. No state broke the old rule.
+  - From 80 % with a free slot, the control offers "Make sure (1 slot)". With no free slot it says "No free edit slot", and every other change still works.
+  - The Synthesis tab says it when the choice is unsure.
+- [x] The player chooses the coat of a donor in the animal picker (D904). The picker has one row per animal ("Wolf, 5 coats"). A click opens its coats in the same list. A click on a coat puts it in the mix at once, and the list stays open.
+  - The dinosaur takes the colour of the coat by itself with the donor tint of F1.5b (D878). Both belong in the same test build.
 - [x] Every tooltip stays on the screen. Today the donor tooltip runs off the right edge.
 - [x] The range of the rolled colours is a value per species in its species file, tuned in playtest. Today the Velociraptor's range is too wide, and the Tyrannosaurus has almost none.
 - [ ] The Sequencer block keeps its texture and brightness while its door opens and closes. Today it shows its default texture for a moment.
-  - The brightness is fixed. The default texture could not be made to show again in a test. On Fabric the sloped desk parts still change their shade a little.
+  - A cause is found and fixed: the monitor and the small computer screen changed their light while the door moved, most of all on a Sequencer that faces east. The sloped desk parts keep their shade on Fabric too.
+  - Not proven that the lead saw this change. He checks it in the next shared test build: open and close the screen and watch the block.
+  - On Fabric two thin struts beside the small screen can still change their shade.
 
 #### Genes and names
 
@@ -1743,10 +1749,10 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 
 #### DNA from animals
 
-- [ ] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog, mooshroom, sheep, horse and llama (D912): in the DNA of a sample, in the Phenotype gene and in the donor colours. Read each list from the 26.2 sources.
-  - Not built: the Phenotype gene. Its choices come only from the dinosaur. A parrot or cat variant does nothing there either.
-- [ ] The creative inventory has one DNA tube for each animal with variants. It holds every variant of that animal, for example all colours and patterns of the tropical fish.
-  - Not built: fish patterns. Nothing in the mod reads a pattern, so the fish tube holds every colour.
+- [x] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog, mooshroom, sheep, horse and llama (D912): in the DNA of a sample and in the donor colours. Read each list from the 26.2 sources.
+  - A variant changes only the colours that the animal gives (D901). The Phenotype gene holds only the dinosaur's own variants (D811).
+  - A sheep counts only in its natural colours: white, black, brown, gray, light gray and the rare pink (D902). A sheep of any other colour gives plain "Sheep" DNA.
+- [x] The creative inventory has one DNA tube for each animal with variants. It holds every variant of that animal, for example all colours of the tropical fish.
 - [x] The creative inventory has DNA and syringe items only for dinosaurs and for entities that give DNA (D913). No Armor Stand, Mannequin, Zombie Nautilus or other monster.
 - [x] The needle of every syringe points to the top left corner of its slot.
 - [x] The Glow Squid syringe has one blue in your hand. Today the glowing fill has only a front and a back, so the sides show the dark blue of the layer under it.
@@ -2085,7 +2091,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 
 **Unit test and GameTest**
 
-- The server rejects out-of-range, non-isolated and forged edits and a sure gender below 80 %.
+- The server rejects out-of-range, non-isolated and forged edits. It stores a Male or Female claimed as sure below 80 % as not sure (D906).
 - The server rejects a special gene beyond the drive's special slots (1 slot at 50 % DNA, 2 at 75 %, 3 at 100 %).
   - A second special gene: rejected at 74 %, accepted at 75 %. A third: rejected at 99 %, accepted at 100 %.
   - The screen and the server read the same slot table.
@@ -2289,6 +2295,7 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 - [ ] An outlined box "Upgrades" at the bottom left, under Sugar, holds the chip slot and the tank slot (D915, `docs/mockups/2026-12-17-synthesis-upgrade-slots-approved.png`). In the 351 px frame the box is at x 8, y 155 and is 98 × 24 px.
   - Nothing else on the tab moves. At 320 px "Plant Matter 48/48" is wider than its bar, so the task plan sets the narrow layout.
 - [ ] The risk summary of F1.5 shows before the player presses Begin.
+- [ ] Begin prints the genome that the Edit tab shows. Today a swap to a drive with fewer edit slots or less DNA shows a clean genome on the Edit tab, and Begin still prints the old edits (found in F1.4d).
 
 #### In scope: function and numbers
 
@@ -10458,9 +10465,15 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D890 | F1.4d | What is a DNA test tube called? | Answered 2026-12-13 (lead): "Tyrannosaurus DNA", "Pig DNA". The tooltip never repeats the name and has no "Identified" line | Answered |
 | D891 | F1.4d | Is it a conduit or a cable? | Answered 2026-12-13 (lead): a cable. The Power Conduit is renamed, and old worlds keep working | Answered |
 | D900 | F1.4d | What are the ids of the merged genes? | Technical default 2026-12-16: `fertility` stays, `social` is new. Saved genomes with `egg_clutch`, `herd_size` or `pack_size` load as these two. When two old genes give one, the value farther from 0 stays | Answered |
+| D901 | F1.4d | What does an animal's variant change on the dinosaur? | Answered 2026-12-17 (lead): "Only colours": the donor colours, and the tint of D878. The Phenotype gene offers no animal | Answered |
+| D902 | F1.4d | Which sheep colours count as variants? | Answered 2026-12-17 (lead): natural colours only: white, black, brown, gray, light gray and the rare pink. Any other wool colour gives plain "Sheep" DNA | Answered |
+| D903 | F1.4d | Does fish DNA record the pattern of a tropical fish? | Answered 2026-12-17 (lead): no. Only its colours count, for the Colour gene | Answered |
+| D904 | F1.4d | How does the player choose the coat of a donor in the Basic view? | Answered 2026-12-17 (lead): in the animal picker. One row per animal with its number of coats; a click opens its coats in the same list; a click on a coat puts it in the mix at once, and the list stays open. Picture: `docs/mockups/2026-12-17-donor-coat-picker-approved.png` | Answered |
+| D906 | F1.4d | When does an unsure Male or Female choice become sure? | Answered 2026-12-17 (lead): only when the player clicks for it, at 80 % DNA or more with a free edit slot. The game never uses the slot by itself. Adds to D576 | Answered |
+| D905 | F1.5b | What does the dinosaur look like with two donors that have different coats? | Answered 2026-12-17 (lead): "Blend them". On each colour layer the coats give one colour, weighted by share (D878) | Answered |
 | D910 | F1.4d | How does the player move a zoomed preview? | Answered 2026-12-16 (lead): a drag with the right button moves the picture. A left drag still turns the animal | Answered |
 | D911 | F1.4d | Where is the male and female switch of the Sequence tab preview? | Answered 2026-12-16 (lead): a small button with the male or female symbol, top right beside the name (`docs/mockups/2026-12-16-sequence-preview-sex-button.png`). The full-screen button is at the bottom right. No switch when both sexes look the same | Answered |
-| D912 | F1.4d | Which other animals have their variants in DNA? | Answered 2026-12-16 (lead): sheep (wool colours), horse (coats and markings) and llama (four plain coats). Chests and carpets are no variants. They get an all-variant DNA tube too | Answered |
+| D912 | F1.4d | Which other animals have their variants in DNA? | Answered 2026-12-16 (lead): sheep, horse (coats and markings) and llama (four plain coats). Chests and carpets are no variants. They get an all-variant DNA tube too. D902 says which sheep colours count | Answered |
 | D913 | F1.4d | Which creatures have a DNA or syringe item? | Answered 2026-12-16 (lead): only dinosaurs and animals that give DNA. The villager keeps its item and stays a donor | Answered |
 
 ### D892 to D895: egg art, broken eggs, egg names and the opening, of 2026-12-16

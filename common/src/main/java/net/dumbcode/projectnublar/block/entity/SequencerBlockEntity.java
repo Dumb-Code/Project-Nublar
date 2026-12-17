@@ -15,7 +15,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
-import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -219,15 +218,15 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Makes the server menu of a player who opens the screen; only the server calls it. First the
      * drive in the slot gets an id when it has none ({@link #nameDrive}) and takes the hatches that
-     * wait for it ({@link #takeHatchNews}), and the Edit data takes the drive's sure flag ({@link
-     * #takeDriveSure}).
+     * wait for it ({@link #takeHatchNews}), and the Edit data loses a sure pick that the drive does
+     * not allow ({@link #dropLostSure}).
      */
     @Override
     protected MachineMenu createMenu(int containerId, Inventory inventory) {
         if (this.level instanceof ServerLevel server) {
             boolean changed = nameDrive(server);
             changed |= takeHatchNews(server);
-            changed |= takeDriveSure();
+            changed |= dropLostSure();
             if (changed) {
                 setChanged();
             }
@@ -344,13 +343,13 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Checks the edit wish of a player at the screen against the drive in the slot ({@link
      * EditRules#check}, F1.5 Task 10) and, when it passes, stores the server's own copy ({@link
-     * EditRules#storedGenome}): the sure flag from the drive, the drive's id as its source and no
-     * rolled value. A drive with no id gets one first, as at a screen opening ({@link #nameDrive}),
-     * so the copy can name it: the screen's check passes a drive that went in after the screen
-     * opened. An empty slot is refused here ({@link EditVerdict#NO_DRIVE}), because the check
-     * cannot tell it from a blank drive. A refused wish changes nothing, and the genome goes to the
-     * clients again, so the screen that sent the wish takes the stored genome back. The server
-     * thread only.
+     * EditRules#storedGenome}): the sure flag of the click or of the stored genome, the drive's id
+     * as its source and no rolled value. A drive with no id gets one first, as at a screen opening
+     * ({@link #nameDrive}), so the copy can name it: the screen's check passes a drive that went in
+     * after the screen opened. An empty slot is refused here ({@link EditVerdict#NO_DRIVE}),
+     * because the check cannot tell it from a blank drive. A refused wish changes nothing, and the
+     * genome goes to the clients again, so the screen that sent the wish takes the stored genome
+     * back. The server thread only.
      *
      * @param wish the genome that the screen sent; not kept
      * @param base the facts of the wish's base species
@@ -366,9 +365,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             return EditVerdict.NO_DRIVE;
         }
         EditContext context = EditContext.of(drive, base);
-        EditVerdict verdict = EditRules.check(wish, context, this.dinoData.genderChoice());
+        EditVerdict verdict = EditRules.check(wish, context, this.dinoData);
         if (verdict == EditVerdict.OK) {
-            setDinoData(EditRules.storedGenome(wish, context));
+            setDinoData(EditRules.storedGenome(wish, context, this.dinoData));
         } else {
             markSyncDirty();
         }
@@ -675,8 +674,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * ({@link #prepareInputs}). A pipe that only tests a transfer changes nothing: the item
      * wrappers of both loaders call this method when a transaction is committed, never for a
      * proposed slot content ({@code SequencerPipeGameTests}). After the run's check, the drive
-     * takes the hatches that wait for it ({@link #takeHatchNews}), and the Edit data takes the sure
-     * flag of the drive's DNA ({@link #takeDriveSure}).
+     * takes the hatches that wait for it ({@link #takeHatchNews}), and the Edit data loses a sure
+     * pick that the drive does not allow ({@link #dropLostSure}).
      */
     @Override
     public void setChanged() {
@@ -684,33 +683,31 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             this.sequence.slotsChanged();
             // After the run's check, so a drive that just went in has started the run again.
             takeHatchNews(server);
-            takeDriveSure();
+            dropLostSure();
         }
         super.setChanged();
     }
 
     /**
-     * Sets the sure flag of the Edit data from the drive in the slot (decision 10, {@link
-     * EditRules#withSureFromDrive}): a slot change can change the drive's DNA, and the Edit tab,
-     * synthesis and the hatch read one flag. A Male stored at 75 % turns sure when a sample takes
-     * the drive to 80 %, if an edit slot is free for it. The gender choice stays. With no drive in
-     * the slot, or a Random pick that is not sure, nothing changes, so a drive taken out leaves the
+     * Takes the sure flag off the Edit data when the drive in the slot does not allow a sure pick
+     * any more ({@link EditRules#withoutLostSure}): a slot change can bring a drive with less DNA
+     * or fewer edit slots. It never sets the flag: only the player's click does (D906). The gender
+     * choice stays. With no drive in the slot nothing changes, so a drive taken out leaves the
      * genome as it was. The caller marks the change.
      *
      * @return true when the Edit data changed
      */
-    private boolean takeDriveSure() {
+    private boolean dropLostSure() {
         DinoData genome = this.dinoData;
-        DriveData drive = driveInSlot();
-        if (drive == null
-                || (genome.genderChoice() == GenderChoice.RANDOM && !genome.genderSure())) {
+        DriveData drive = genome.genderSure() ? driveInSlot() : null;
+        if (drive == null) {
             return false;
         }
-        DinoData sure = EditRules.withSureFromDrive(genome, drive, NublarConfig.editing().gates());
-        if (sure == genome) {
+        DinoData kept = EditRules.withoutLostSure(genome, drive, NublarConfig.editing().gates());
+        if (kept == genome) {
             return false;
         }
-        this.dinoData = sure;
+        this.dinoData = kept;
         markSyncDirty();
         return true;
     }

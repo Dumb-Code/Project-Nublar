@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
@@ -24,6 +25,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -46,6 +48,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -53,6 +56,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the server's check of the edit packet (F1.5 Tasks 10 and 22): a mock server player
@@ -65,7 +69,8 @@ import net.minecraft.world.level.storage.TagValueInput;
  *   <li>{@code aforgededitleavesthegenomeunchanged}
  *   <li>{@code anacceptededitisstoredwiththedrivesid}
  *   <li>{@code apacketwithnoopenmenuisignored}
- *   <li>{@code theserversetsthesureflagitself}
+ *   <li>{@code onlyaclickmakesagenderpicksure}
+ *   <li>{@code asuregenderalwayshasaneditslotthroughrandomedits}
  *   <li>{@code arefusededitsyncsthegenomeagain}
  *   <li>{@code aneditedgenomereachesthehatchedanimal}
  *   <li>{@code everycontrolroundtripsthroughtheserver}
@@ -112,6 +117,20 @@ public final class EditCheckGameTests {
 
     /** The save key of the genome that Begin gave a synthesis run. */
     private static final String RUN_GENOME_KEY = "synthesisGenome";
+
+    /** The drives of the random edits, and the random steps on each of them. */
+    private static final int RANDOM_DRIVES = 60;
+
+    private static final int RANDOM_STEPS = 40;
+
+    /** The DNA of a new drive in the random edits: below the gender sure threshold. */
+    private static final double UNSURE_DNA = 0.78D;
+
+    /** The most DNA that one sample of the random edits adds. */
+    private static final double SAMPLE_DNA = 0.03D;
+
+    /** A number gene edit inside the slider range at the edit threshold, 10 % by default. */
+    private static final double SMALL_EDIT = 5D;
 
     private EditCheckGameTests() {
         throw new AssertionError("No EditCheckGameTests instances");
@@ -226,23 +245,259 @@ public final class EditCheckGameTests {
     }
 
     /**
-     * The server sets the sure flag from the drive (decision 10): a Male pick that the wish holds
-     * as not sure is sure at 100 % DNA, and a Random pick that the wish holds as sure is not.
+     * Only the player's click makes a pick sure (D906), which is the sure flag of a wish: a Male
+     * without it is not sure at 100 % DNA. The next edit, which carries no click, keeps the sure
+     * Male, and a Random with the flag is not sure.
      */
-    public static void theServerSetsTheSureFlagItself(GameTestHelper helper) {
+    public static void onlyAClickMakesAGenderPickSure(GameTestHelper helper) {
         SequencerBlockEntity sequencer = place(helper, rexDrive(UUID.randomUUID()));
         ServerPlayer player = openScreen(helper, sequencer);
 
         send(player, sequencer, rexWish().withGenderChoice(GenderChoice.MALE, false));
-        helper.assertValueEqual(
-                sequencer.getDinoData().genderChoice(), GenderChoice.MALE, "the stored pick");
-        helper.assertTrue(sequencer.getDinoData().genderSure(), "the Male pick is not sure");
-
+        assertPick(helper, sequencer, GenderChoice.MALE, false, "a Male with no click");
+        send(player, sequencer, rexWish().withGenderChoice(GenderChoice.MALE, true));
+        assertPick(helper, sequencer, GenderChoice.MALE, true, "the clicked Male");
+        send(player, sequencer, rexWish().withGenderChoice(GenderChoice.MALE, false));
+        assertPick(helper, sequencer, GenderChoice.MALE, true, "the Male after the next edit");
         send(player, sequencer, rexWish().withGenderChoice(GenderChoice.RANDOM, true));
-        helper.assertValueEqual(
-                sequencer.getDinoData().genderChoice(), GenderChoice.RANDOM, "the stored pick");
-        helper.assertTrue(!sequencer.getDinoData().genderSure(), "the Random pick is sure");
+        assertPick(helper, sequencer, GenderChoice.RANDOM, false, "Random");
         helper.succeed();
+    }
+
+    private static void assertPick(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            GenderChoice choice,
+            boolean sure,
+            String what) {
+        DinoData stored = sequencer.getDinoData();
+        helper.assertValueEqual(stored.genderChoice(), choice, what + ", the choice");
+        helper.assertValueEqual(stored.genderSure(), sure, what + ", sure");
+    }
+
+    /**
+     * A stored gender pick is sure only after a click, and only while the drive has the DNA for it
+     * and an edit slot that no other edit uses (D576, D906; F1.4d, the tester's "it is changed to
+     * sure"), whatever comes: seeded random wishes through the packet's handler, with clicks and
+     * more edits than slots, samples that take the drive in the slot past the threshold, hatches of
+     * the stored genome, the drive out and in again, and a poor drive in between. No wish is
+     * refused for a pick that is not sure. Each drive starts below the threshold with a Male beside
+     * two edits, which fill its slots.
+     */
+    public static void aSureGenderAlwaysHasAnEditSlotThroughRandomEdits(GameTestHelper helper) {
+        RandomSource random = RandomSource.create(RANDOM_DRIVES);
+        SequencerBlockEntity sequencer = place(helper, drivePartWay());
+        int sure = 0;
+        int unsureAtThreshold = 0;
+        for (int i = 0; i < RANDOM_DRIVES; i++) {
+            insertDrive(sequencer, drivePartWay());
+            ServerPlayer player = openScreen(helper, sequencer);
+            send(player, sequencer, fullWish());
+            if (random.nextBoolean()) {
+                // The tester's step: past the threshold with both slots in use.
+                addSample(sequencer, SAMPLE_DNA);
+            }
+            for (int step = 0; step < RANDOM_STEPS; step++) {
+                Step done = randomStep(helper, sequencer, player, random);
+                DinoData stored = sequencer.getDinoData();
+                boolean accepted = done.wish() != null && stored != done.before();
+                if (done.wish() != null && !accepted) {
+                    assertRefusedForSlotsOnly(helper, sequencer, done);
+                }
+                assertSureByTheRule(
+                        helper, sequencer, done.before(), accepted && done.wish().genderSure());
+                sure += stored.genderSure() ? 1 : 0;
+                boolean unsure = !stored.genderSure() && isMaleOrFemale(stored);
+                unsureAtThreshold += unsure && isAtSureThreshold(sequencer) ? 1 : 0;
+            }
+            player.closeContainer();
+        }
+        helper.assertTrue(sure > RANDOM_DRIVES, "only " + sure + " steps had a sure pick");
+        helper.assertTrue(
+                unsureAtThreshold > RANDOM_DRIVES,
+                "only " + unsureAtThreshold + " steps had an unsure pick at the threshold");
+        helper.succeed();
+    }
+
+    /**
+     * A random step.
+     *
+     * @param before the stored genome before the last change of the step
+     * @param wish the wish of a player's edit, or null for another step
+     */
+    private record Step(DinoData before, @Nullable DinoData wish) {}
+
+    /** One random thing that a player, a run, a hatch or a hopper does to the Sequencer. */
+    private static Step randomStep(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            ServerPlayer player,
+            RandomSource random) {
+        int slot = SequencerMachine.SLOT_STORAGE;
+        DinoData before = sequencer.getDinoData();
+        switch (random.nextInt(17)) {
+            case 0, 1, 2 -> addSample(sequencer, SAMPLE_DNA * random.nextDouble());
+            case 3 -> {
+                HatchLedger.recordHatch(helper.getLevel(), sequencer.getDinoData());
+                sequencer.setChanged();
+            }
+            case 4 -> {
+                ItemStack drive = sequencer.removeItem(slot, 1);
+                HatchLedger.recordHatch(helper.getLevel(), sequencer.getDinoData());
+                sequencer.setItem(slot, drive);
+            }
+            case 5 -> {
+                // A poor drive takes the sure pick away, and the good one does not give it back.
+                ItemStack drive = sequencer.removeItem(slot, 1);
+                insertDrive(sequencer, drivePartWay());
+                before = sequencer.getDinoData();
+                helper.assertFalse(before.genderSure(), "a sure pick on a poor drive");
+                sequencer.setItem(slot, drive);
+            }
+            default -> {
+                DinoData wish = randomWish(before, random);
+                send(player, sequencer, wish);
+                return new Step(before, wish);
+            }
+        }
+        return new Step(before, null);
+    }
+
+    /** Adds DNA as the end of a run does: the drive in the slot changes in place. */
+    private static void addSample(SequencerBlockEntity sequencer, double fraction) {
+        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+        DriveData.fromStack(drive)
+                .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), fraction))
+                .saveTo(drive);
+        sequencer.setChanged();
+    }
+
+    /** A Male beside two edits, which fill the slots of a new drive. */
+    private static DinoData fullWish() {
+        DinoData wish = rexWish().withGenderChoice(GenderChoice.MALE, false);
+        wish.setGeneValue(GeneInit.SPEED.get(), SMALL_EDIT);
+        wish.setGeneValue(GeneInit.IMMUNITY.get(), SMALL_EDIT);
+        return wish;
+    }
+
+    /**
+     * The stored genome with one or two random changes: an edit more or less, or a gender with or
+     * without the player's click. As from the screen, the wish has no sure flag of its own.
+     */
+    private static DinoData randomWish(DinoData stored, RandomSource random) {
+        DinoData wish = stored.withGenderChoice(stored.genderChoice(), false);
+        List<Genes.Gene> genes = slotGenes();
+        int changes = 1 + random.nextInt(2);
+        for (int i = 0; i < changes; i++) {
+            switch (random.nextInt(4)) {
+                case 0 -> {
+                    GenderChoice choice =
+                            List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM)
+                                    .get(random.nextInt(3));
+                    wish = wish.withGenderChoice(choice, random.nextBoolean());
+                }
+                case 1 -> {
+                    boolean coloured = !wish.layerColours().isEmpty();
+                    wish = wish.withLayerColours(coloured ? Map.of() : Map.of(BASE, GREEN));
+                }
+                default -> {
+                    Genes.Gene gene = genes.get(random.nextInt(genes.size()));
+                    boolean edited = wish.getAdvancedGenes().getOrDefault(gene, 0D) != 0;
+                    wish.setGeneValue(gene, edited ? 0 : SMALL_EDIT);
+                }
+            }
+        }
+        return wish;
+    }
+
+    /**
+     * Fails unless the stored pick is sure exactly when the rule says so: it was sure before or the
+     * player clicked for it, and the drive has the DNA and a slot that no other edit uses.
+     */
+    private static void assertSureByTheRule(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            DinoData before,
+            boolean clicked) {
+        DinoData stored = sequencer.getDinoData();
+        boolean wasSure = isSureBefore(before, stored);
+        int others = editsBesideGender(stored);
+        int slots = editSlots(sequencer);
+        boolean expected =
+                (wasSure || clicked)
+                        && isMaleOrFemale(stored)
+                        && isAtSureThreshold(sequencer)
+                        && others < slots;
+        helper.assertValueEqual(
+                stored.genderSure(),
+                expected,
+                stored.genderChoice()
+                        + (wasSure ? ", sure before," : clicked ? ", clicked," : "")
+                        + " beside "
+                        + others
+                        + " edits in "
+                        + slots
+                        + " slots, sure");
+    }
+
+    /**
+     * Fails when a wish was refused although its edits fit the slots beside the pick that was sure
+     * before: a pick that is not sure, and a click, refuse nothing.
+     */
+    private static void assertRefusedForSlotsOnly(
+            GameTestHelper helper, SequencerBlockEntity sequencer, Step refused) {
+        int needed = editsBesideGender(refused.wish());
+        needed += isSureBefore(refused.before(), refused.wish()) ? 1 : 0;
+        int slots = editSlots(sequencer);
+        helper.assertTrue(
+                needed > slots, "a wish for " + needed + " slots was refused with " + slots);
+    }
+
+    private static boolean isSureBefore(DinoData before, DinoData after) {
+        return before.genderSure() && before.genderChoice() == after.genderChoice();
+    }
+
+    private static boolean isMaleOrFemale(DinoData genome) {
+        return genome.genderChoice() != GenderChoice.RANDOM;
+    }
+
+    /** The edits beside the gender pick, counted here and not by {@link DinoData#editCount}. */
+    private static int editsBesideGender(DinoData genome) {
+        int edits = genome.layerColours().isEmpty() ? 0 : 1;
+        for (double value : genome.getAdvancedGenes().values()) {
+            edits += value == 0 ? 0 : 1;
+        }
+        return edits;
+    }
+
+    private static int editSlots(SequencerBlockEntity sequencer) {
+        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
+        EditGates gates = NublarConfig.editing().gates();
+        int clones = drive.cloneCount(EntityInit.TYRANNOSAURUS_REX.get());
+        return gates.startingEditSlots() + clones / gates.clonesPerEditSlot();
+    }
+
+    private static boolean isAtSureThreshold(SequencerBlockEntity sequencer) {
+        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
+        double percent = drive.speciesHundredths(EntityInit.TYRANNOSAURUS_REX.get()) / FULL_PERCENT;
+        return percent >= NublarConfig.editing().gates().genderSureThreshold();
+    }
+
+    /** The number genes that the random edits use: more than a drive has slots for at first. */
+    private static List<Genes.Gene> slotGenes() {
+        return List.of(GeneInit.SPEED.get(), GeneInit.IMMUNITY.get(), GeneInit.SIZE.get());
+    }
+
+    /** A new drive with {@link #UNSURE_DNA}, the random edits' genes isolated and every colour. */
+    private static DriveData drivePartWay() {
+        DriveData drive =
+                colouredDrive()
+                        .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), UNSURE_DNA))
+                        .withId(UUID.randomUUID());
+        for (Genes.Gene gene : slotGenes()) {
+            drive = withAllDonorsOf(drive, gene);
+        }
+        return drive;
     }
 
     /**
@@ -399,11 +654,8 @@ public final class EditCheckGameTests {
     /** Fills the starting slots, leaving the colour edit for the slot earned by hatching. */
     private static DinoData startingEdits(GameTestHelper helper, int slots) {
         DinoData wish = slots == 0 ? rexWish() : speedEdit(speedPercent());
-        if (wish.editCount() < slots) {
-            wish = wish.withGenderChoice(GenderChoice.MALE, false);
-        }
         for (Genes.Gene gene : GeneInit.getList()) {
-            if (atFullDna(wish).editCount() == slots) {
+            if (wish.editCount() == slots) {
                 break;
             }
             if (gene.kind() == GeneKind.NUMBER
@@ -413,7 +665,7 @@ public final class EditCheckGameTests {
                 wish.setGeneValue(gene, 1D);
             }
         }
-        helper.assertValueEqual(atFullDna(wish).editCount(), slots, "filled starting slots");
+        helper.assertValueEqual(wish.editCount(), slots, "filled starting slots");
         return wish;
     }
 
@@ -442,7 +694,7 @@ public final class EditCheckGameTests {
                 new Phenotype(Optional.of(SORNA), Optional.empty(), Optional.of(picks));
         LookChoices look =
                 new LookChoices(phenotype, Optional.empty(), Optional.empty(), List.of());
-        DinoData wish = rexWish().withGenderChoice(GenderChoice.MALE, false).withLookChoices(look);
+        DinoData wish = rexWish().withGenderChoice(GenderChoice.MALE, true).withLookChoices(look);
         helper.assertValueEqual(
                 sequencer.applyEdit(wish, fixture), EditVerdict.OK, "mixed Phenotype");
         assertAccepted(helper, sequencer, drive, wish);
@@ -678,16 +930,11 @@ public final class EditCheckGameTests {
         return DinoData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
-    /** The server supplies the drive id and makes a non-random choice sure at full DNA. */
+    /** The server supplies the drive id and keeps the click of the wish. */
     private static void assertAccepted(
             GameTestHelper helper, SequencerBlockEntity sequencer, DriveData drive, DinoData wish) {
-        DinoData expected = atFullDna(wish).withSourceDrive(drive.id().orElseThrow());
+        DinoData expected = wish.withSourceDrive(drive.id().orElseThrow());
         helper.assertValueEqual(sequencer.getDinoData(), expected, "the accepted genome");
-    }
-
-    private static DinoData atFullDna(DinoData wish) {
-        return wish.withGenderChoice(
-                wish.genderChoice(), wish.genderChoice() != GenderChoice.RANDOM);
     }
 
     private static int fullDnaRange() {
@@ -700,13 +947,13 @@ public final class EditCheckGameTests {
 
     private static DinoData threeEdits() {
         return speedEdit(speedPercent())
-                .withGenderChoice(GenderChoice.MALE, false)
+                .withGenderChoice(GenderChoice.MALE, true)
                 .withLayerColours(Map.of(BASE, GREEN));
     }
 
     private static DriveData driveForEdits(DinoData wish) {
         var gates = NublarConfig.editing().gates();
-        int extraSlots = Math.max(0, atFullDna(wish).editCount() - gates.startingEditSlots());
+        int extraSlots = Math.max(0, wish.editCount() - gates.startingEditSlots());
         DriveData drive = editingDrive(wish);
         for (int i = 0; i < extraSlots * gates.clonesPerEditSlot(); i++) {
             drive = drive.withHatch(EntityInit.TYRANNOSAURUS_REX.get());
@@ -716,16 +963,21 @@ public final class EditCheckGameTests {
 
     /** Full Tyrannosaurus DNA, every donor of the edited genes and all sequenced fish colours. */
     private static DriveData editingDrive(DinoData wish) {
-        CompoundTag saved = new CompoundTag();
-        saved.store("fish_colours", DyeColor.CODEC.listOf(), EditRules.colourNeeds());
-        DriveData coloured = DriveData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
         DriveData drive =
-                coloured.withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
+                colouredDrive()
+                        .withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
                         .withId(UUID.randomUUID());
         for (Genes.Gene gene : wish.getAdvancedGenes().keySet()) {
             drive = withAllDonorsOf(drive, gene);
         }
         return drive;
+    }
+
+    /** A drive with all the sequenced fish colours, which isolate the colour gene, and no DNA. */
+    private static DriveData colouredDrive() {
+        CompoundTag saved = new CompoundTag();
+        saved.store("fish_colours", DyeColor.CODEC.listOf(), EditRules.colourNeeds());
+        return DriveData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
     /** A drive that holds all the Tyrannosaurus DNA and {@code id}. */
