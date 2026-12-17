@@ -2,6 +2,7 @@
 
 Usage, from the repo root (needs Pillow):
     python tools/gui-sprites/make_sequencer_sprites.py [--trial <folder>] [--context <out.png>]
+    python tools/gui-sprites/make_sequencer_sprites.py --synthesis
 
 The design is the two approved mock-ups (docs/mockups/2026-10-29-sequencer-screens-approved.html
 and docs/mockups/2026-10-30-sequencer-m3e-mockup.html). Every colour below is a value of their
@@ -42,10 +43,18 @@ always writes the .png.mcmeta of each nine-slice (NINE_SLICES).
 With --context it writes a check sheet for style guide 11.7: the sprites placed on the real screen
 textures at the mock-up positions, beside the approved mock-up states, at GUI scales 1, 2 and 3,
 and in the 320 px narrow frame.
+
+With --synthesis it writes only the art of the Synthesis tab (F1.6), and nothing of the list above:
+the sprites in gui/sprites/sequencer/synthesis/, gui/center_rings_white.png and the embryo textures in
+gui/synthesis/. Each one is a crop or a recolour of the mod's art, or a shape of the m3e mock-up. The
+bars and the "Upgrades" box are those of docs/mockups/2026-12-17-synthesis-upgrade-slots-approved.png
+(D915), and
+the light and the ring of the start animation are those of the approved clip (D930).
 """
 import argparse
 import json
 import math
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -53,11 +62,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_widget_sprites import cut_mask, paint, ring  # noqa: E402
+from make_widget_sprites import cut_mask, framed, paint, ring  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 TEXTURES = REPO / "common/src/main/resources/assets/projectnublar/textures"
 OUT = TEXTURES / "gui/sprites/sequencer"
+SYNTHESIS_OUT = OUT / "synthesis"
+EMBRYO_OUT = TEXTURES / "gui/synthesis"
+MOCKUPS = REPO / "docs/mockups"
 CLEAR = (0, 0, 0, 0)
 
 
@@ -153,6 +165,51 @@ SLOT_GLOW_ROOM = 8
 SLOT_GLOW_FACTOR = 0.65
 SLOT_GLOW_OPACITY = (0.3 + 0.35) * SLOT_GLOW_FACTOR
 SLOT_GLOW_BLUR = (5 + 7) * SLOT_GLOW_FACTOR
+
+# ---- the Synthesis tab (F1.6) ----
+
+# The bars of the approved picture. The unlit part is dark, with its corners cut as the lit part's,
+# and a 2 px mark 4 px before its end.
+TRACK_SIZE = (98, 10)
+TRACK_FILL = hex_colour("#152A3E")
+TRACK_CUT = 2
+TRACK_MARK = (93, 4)
+# GR of the m3e mock-up: the three stops of each bar, from left to right.
+TANK_GRADIENTS = {
+    "fill_water": ("#9FE3FF", "#3FA6F0", "#2558C8"),
+    "fill_sugar": ("#FFFFFF", "#E6DDF0", "#B9AECB"),
+    "fill_bone": ("#F6F2E4", "#D8CFB4", "#A0927A"),
+    "fill_plant": ("#C2F27A", "#5FBF3A", "#2E7A2A"),
+}
+# drawSyn() of the m3e mock-up: the fill and the bottom line of Begin in each state.
+BEGIN_COLOURS = {
+    "begin_dim": ("#132C45", "#2C4A66"),
+    "begin_ready": ("#2E8A48", "#6EE36E"),
+    "begin_running": ("#163758", "#5FD3F3"),
+}
+# The empty-slot icon, and the function of the m3e mock-up that draws it.
+INGREDIENT_ICONS = {
+    "slot_water": "bucket",
+    "slot_sugar": "sugar",
+    "slot_bone": "bonemeal",
+    "slot_plant": "leaf",
+}
+BEGIN_SIZE = (70, 12)
+UPGRADES_FILL = hex_colour("#0F2234")   # the inside of the "Upgrades" box in the approved picture
+# The slices keep the cut corners and the mark in their shape in the 86 px track of the narrow frame.
+SYNTHESIS_NINE_SLICES = {"tank_track": {"left": 3, "top": 3, "right": 5, "bottom": 3}}
+
+# The embryo in gui/synth_page.png: a 128 px square, its outline in the page and its cyan fill.
+EMBRYO = 128
+EMBRYO_PARTS = {"embryo_outline": (111, 36), "embryo_fill": (351, 0)}
+EMBRYO_FACTORS = (2, 3, 4)
+EMBRYO_GLOW_ROOM = 8
+EMBRYO_GLOW_BLUR = 3
+# Plain textures: the game smooths them, so that the embryo glides between screen pixels (D930).
+SMOOTH_TEXTURE = {"texture": {"blur": True, "clamp": True}}
+
+RING_CELL = 175   # gui/center_pieces.png: three cells across, two down; the sixth holds the logo
+RING_CELLS = 5
 
 # Sprite name: the trial file in <trial>/out/sequencer/ that it is a copy of.
 TRIAL_COPIES = {
@@ -309,24 +366,29 @@ def card_bracket():
 
 
 def slot_glow():
+    """The glow of the 21 px slot box, in the amber of the next input."""
+    return stroke_glow(ring(cut_mask(SLOT_BOX, SLOT_BOX)), SLOT_BOX, SLOT_BOX, WARN)
+
+
+def stroke_glow(stroke, width, height, colour):
     """The trial's rule (paint_op): a 1 px stroke, its canvas shadow as a Gaussian blur of sigma
-    shadowBlur / 4 on the mock-up's 2x backing store, the stroke on top, then the opacity."""
-    line = Image.new("RGBA", (SLOT_BOX + 2, SLOT_BOX + 2), CLEAR)
-    ImageDraw.Draw(line).rectangle((1, 1, SLOT_BOX, SLOT_BOX), outline=WARN)
+    shadowBlur / 4 on the mock-up's 2x backing store, the stroke on top, then the opacity. The
+    image has SLOT_GLOW_ROOM clear px around the box of the stroke."""
+    line = paint(width, height, [(stroke, colour)])
     sigma = SLOT_GLOW_BLUR / 4
-    pad = math.ceil(3 * sigma) + 2
-    mask = Image.new("L", (line.width + 2 * pad, line.height + 2 * pad))
+    pad = math.ceil(3 * sigma) + 3
+    mask = Image.new("L", (width + 2 * pad, height + 2 * pad))
     mask.paste(line.getchannel("A"), (pad, pad))
-    glow = Image.new("RGBA", mask.size, WARN)
+    glow = Image.new("RGBA", mask.size, colour)
     glow.putalpha(mask.filter(ImageFilter.GaussianBlur(sigma)))
     glow.alpha_composite(line, (pad, pad))
     glow.putalpha(glow.getchannel("A").point(lambda a: round(min(255, a * SLOT_GLOW_OPACITY))))
     # The trial composites onto a clear canvas before it crops; keep that step for its rounding.
     placed = Image.new("RGBA", glow.size, CLEAR)
     placed.alpha_composite(glow)
-    start = pad + 1 - SLOT_GLOW_ROOM
-    size = SLOT_BOX + 2 * SLOT_GLOW_ROOM
-    return placed.crop((start, start, start + size, start + size))
+    start = pad - SLOT_GLOW_ROOM
+    return placed.crop((start, start, start + width + 2 * SLOT_GLOW_ROOM,
+                        start + height + 2 * SLOT_GLOW_ROOM))
 
 
 def slot_well():
@@ -380,8 +442,184 @@ def build_sprites():
     return sprites
 
 
-def write_png(name, image):
-    root = OUT.resolve()
+def tank_track(page):
+    """The outline of the page art's track with the dark inside and the mark. The cut corners are
+    clear: the screen, or the page art's own track, shows through them."""
+    width, height = TRACK_SIZE
+    track = page.crop((8, 67, 8 + width, 67 + height))
+    inside = cut_mask(width - 2, height - 2, TRACK_CUT, TRACK_CUT, TRACK_CUT, TRACK_CUT)
+    plate = paint(width - 2, height - 2, [(inside, TRACK_FILL)])
+    track.paste(plate, (1, 1))
+    left, top = TRACK_MARK
+    track.paste(HI, (left, top, left + 2, top + 2))
+    return track
+
+
+def tank_fill(stops):
+    """The lit part of a full bar. The first and the last column have the end colours, as in the
+    approved picture; the screen stretches it to the lit width and cuts the corners."""
+    first, middle, last = [hex_colour(stop) for stop in stops]
+    width, height = TRACK_SIZE[0] - 2, TRACK_SIZE[1] - 2
+    image = Image.new("RGBA", (width, height), CLEAR)
+    for x in range(width):
+        t = 2 * x / (width - 1)
+        colour = lerp(first, middle, t) if t < 1 else lerp(middle, last, t - 1)
+        image.paste(colour, (x, 0, x + 1, height))
+    return image
+
+
+def begin_mask():
+    """trp(): each row is 1 px shorter at each end than the row above it."""
+    width, height = BEGIN_SIZE
+    return {(x, y) for y in range(height) for x in range(y, width - y)}
+
+
+def begin_button(fill, line):
+    """Begin in one state: the trapezoid with a line on its bottom row, 1 px in from each end."""
+    width, height = BEGIN_SIZE
+    bottom = {(x, height - 1) for x in range(height, width - height)}
+    return paint(width, height, [(begin_mask(), hex_colour(fill)), (bottom, hex_colour(line))])
+
+
+def mockup_icon(function):
+    """An ingredient icon: each fr(x+a, y+b, w, h, colour) of the mock-up's function, filled."""
+    source = (MOCKUPS / "2026-10-30-sequencer-m3e-mockup.html").read_text(encoding="utf-8")
+    body = re.search(r"function %s\(x,y\)\{(.*?)\}" % function, source)
+    if body is None:
+        sys.exit("The mock-up has no function %s(x,y)" % function)
+    rectangles = re.findall(r"fr\(x\+(\d+),y\+(\d+),(\d+),(\d+),'(#[0-9A-Fa-f]{6})'\)", body[1])
+    if not rectangles or len(rectangles) != body[1].count("fr("):
+        sys.exit("Cannot read each fr() of the mock-up's %s()" % function)
+    image = Image.new("RGBA", (16, 16), CLEAR)
+    for x, y, width, height, colour in rectangles:
+        left, top = int(x), int(y)
+        image.paste(hex_colour(colour), (left, top, left + int(width), top + int(height)))
+    return image
+
+
+def white_by_distance(size, alpha_at):
+    """A white square whose alpha (0 to 1) depends on the distance from its centre."""
+    alpha = Image.new("L", (size, size))
+    centre = size / 2
+    alpha.putdata([alpha_of(alpha_at(math.hypot(x + 0.5 - centre, y + 0.5 - centre)))
+                   for y in range(size) for x in range(size)])
+    image = Image.new("RGBA", (size, size), WHITE)
+    image.putalpha(alpha)
+    return image
+
+
+def start_ring():
+    """The ring that leaves the screen when the embryo opens: solid to 1 px from its radius of
+    120 px, clear at 2.4 px."""
+    return white_by_distance(256, lambda r: min(1, max(0, (2.4 - abs(r - 120)) / 1.4)))
+
+
+def start_glow():
+    """The soft light behind the embryo when it opens."""
+    return white_by_distance(128, lambda r: max(0, 1 - r / 64) ** 1.6)
+
+
+def build_synthesis_sprites():
+    """Every sprite of the Synthesis tab, by name."""
+    page = Image.open(TEXTURES / "gui/synth_page.png").convert("RGBA")
+    well = cut_mask(18, 18)
+    begin_light = (255, 255, 255, HOVER)
+    sprites = {
+        "tank_track": tank_track(page),
+        "tick": solid(1, 12, WHITE),
+        "begin_hover": paint(*BEGIN_SIZE, [(begin_mask(), begin_light)]),
+        "glow_begin": stroke_glow(ring(begin_mask()), *BEGIN_SIZE, OK),
+        "upgrades_box": framed(98, 24, 3, BORDER, UPGRADES_FILL),
+        "glow_well": stroke_glow(ring(well), 18, 18, WARN),
+        "glow_well_done": stroke_glow(ring(well), 18, 18, OK),
+        "slot_embryo": slot_icon("syringe_embryo"),
+        "slot_result": Image.open(
+            MOCKUPS / "2026-12-17-dino-embryo-syringe-sprite.png").convert("RGBA"),
+        "slot_chip": slot_icon("iron_computer_chip"),
+        "slot_tank": slot_icon("iron_tank_upgrade"),
+        "start_ring": start_ring(),
+        "start_glow": start_glow(),
+    }
+    for name, stops in TANK_GRADIENTS.items():
+        sprites[name] = tank_fill(stops)
+    for name, (fill, line) in BEGIN_COLOURS.items():
+        sprites[name] = begin_button(fill, line)
+    for name, function in INGREDIENT_ICONS.items():
+        sprites[name] = mockup_icon(function)
+    return sprites
+
+
+def center_rings_white():
+    """The ring cells of center_pieces.png in white, for a tint; the logo cell is clear."""
+    pieces = Image.open(TEXTURES / "gui/center_pieces.png").convert("RGBA")
+    white = Image.new("RGBA", pieces.size, CLEAR)
+    for cell in range(RING_CELLS):
+        left, top = cell % 3 * RING_CELL, cell // 3 * RING_CELL
+        box = (left, top, left + RING_CELL, top + RING_CELL)
+        white.paste(WHITE, box, pieces.crop(box).getchannel("A"))
+    return white
+
+
+def bleed(image, reach):
+    """Gives each clear pixel up to `reach` px from the art the colour of its nearest art pixel and
+    keeps it clear. The game's smooth filter mixes the hidden colour into a moving edge, so the
+    black or white of a clear pixel would show there as a dark or light line."""
+    source = image.load()
+    width, height = image.size
+    out = Image.new("RGBA", image.size, CLEAR)
+    out.paste(image, (0, 0), image)
+    target = out.load()
+    steps = sorted(((dx, dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)),
+                   key=lambda step: (step[0] ** 2 + step[1] ** 2, step))
+    for y in range(height):
+        for x in range(width):
+            if source[x, y][3] > 0:
+                continue
+            for dx, dy in steps:
+                if 0 <= x + dx < width and 0 <= y + dy < height and source[x + dx, y + dy][3] > 0:
+                    target[x, y] = source[x + dx, y + dy][:3] + (0,)
+                    break
+    return out
+
+
+def embryo_textures():
+    """The embryo's outline and fill in hard blocks for the GUI scales 2 to 4, with one clear art
+    pixel on each side, and the soft glow of the fill, baked because the game blurs nothing."""
+    page = Image.open(TEXTURES / "gui/synth_page.png").convert("RGBA")
+    textures = {}
+    for part, (left, top) in EMBRYO_PARTS.items():
+        art = page.crop((left, top, left + EMBRYO, top + EMBRYO))
+        framed_art = Image.new("RGBA", (EMBRYO + 2, EMBRYO + 2), CLEAR)
+        framed_art.paste(art, (1, 1))
+        for factor in EMBRYO_FACTORS:
+            size = framed_art.width * factor
+            enlarged = framed_art.resize((size, size), Image.NEAREST)
+            textures["%s_%dx" % (part, factor)] = bleed(enlarged, factor)
+    left, top = EMBRYO_PARTS["embryo_fill"]
+    size = EMBRYO + 2 * EMBRYO_GLOW_ROOM
+    alpha = Image.new("L", (size, size))
+    alpha.paste(page.crop((left, top, left + EMBRYO, top + EMBRYO)).getchannel("A"),
+                (EMBRYO_GLOW_ROOM, EMBRYO_GLOW_ROOM))
+    glow = Image.new("RGBA", alpha.size, WHITE)
+    glow.putalpha(alpha.filter(ImageFilter.GaussianBlur(EMBRYO_GLOW_BLUR)))
+    textures["embryo_glow"] = glow
+    return textures
+
+
+def write_synthesis():
+    """Writes the art of the Synthesis tab and nothing else."""
+    for name, image in build_synthesis_sprites().items():
+        write_png(name, image, SYNTHESIS_OUT)
+    for name, border in SYNTHESIS_NINE_SLICES.items():
+        write_nine_slice(SYNTHESIS_OUT / (name + ".png"), border)
+    write_png("center_rings_white", center_rings_white(), TEXTURES / "gui")
+    for name, image in embryo_textures().items():
+        write_png(name, image, EMBRYO_OUT)
+        write_mcmeta(EMBRYO_OUT / (name + ".png"), SMOOTH_TEXTURE)
+
+
+def write_png(name, image, folder=OUT):
+    root = folder.resolve()
     path = (root / (name + ".png")).resolve()
     if path.parent != root:
         sys.exit("Refusing to write outside %s: %s" % (root, path))
@@ -395,13 +633,21 @@ def write_meta():
         path = OUT / (name + ".png")
         if not path.exists():
             sys.exit("No %s: run with --trial first for the copied sprites" % path)
-        with Image.open(path) as image:
-            width, height = image.size
-        scaling = {"type": "nine_slice", "width": width, "height": height, "border": border,
-                   "stretch_inner": True}
-        meta = path.with_name(path.name + ".mcmeta")
-        meta.write_text(json.dumps({"gui": {"scaling": scaling}}, indent=2) + "\n", newline="\n")
-        print("wrote", meta.relative_to(REPO))
+        write_nine_slice(path, border)
+
+
+def write_nine_slice(path, border):
+    with Image.open(path) as image:
+        width, height = image.size
+    scaling = {"type": "nine_slice", "width": width, "height": height, "border": border,
+               "stretch_inner": True}
+    write_mcmeta(path, {"gui": {"scaling": scaling}})
+
+
+def write_mcmeta(path, content):
+    meta = path.with_name(path.name + ".mcmeta")
+    meta.write_text(json.dumps(content, indent=2) + "\n", newline="\n")
+    print("wrote", meta.relative_to(REPO))
 
 
 def copy_trial(trial):
@@ -737,7 +983,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--trial", help="the job K trial folder; copies TRIAL_COPIES from it")
     parser.add_argument("--context", help="write the 11.7 context sheet here (needs --trial)")
+    parser.add_argument("--synthesis", action="store_true",
+                        help="write only the art of the Synthesis tab (F1.6)")
     args = parser.parse_args()
+    if args.synthesis:
+        if args.trial or args.context:
+            sys.exit("--synthesis goes with no other option")
+        write_synthesis()
+        return
     if args.trial:
         copy_trial(args.trial)
     for name, image in build_sprites().items():
