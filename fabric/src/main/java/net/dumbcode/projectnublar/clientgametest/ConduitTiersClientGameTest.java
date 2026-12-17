@@ -25,19 +25,19 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * F1.4c P16 (Tasks 19 to 21, D243). A survival player crafts Gold Power Conduits at a crafting
- * table, fuels a Basic Generator through its screen, loads two Fossil Processors through their
- * screens and swaps a line of placed Power Conduits for Gold Power Conduits with right-clicks.
+ * F1.4c P16 (Tasks 19 to 21, D243). A survival player crafts Gold Power Cables at a crafting table,
+ * fuels a Basic Generator through its screen, loads two Fossil Processors through their screens and
+ * swaps a line of placed Power Cables for Gold Power Cables with right-clicks.
  *
- * <p>The layout: the generator, a line of {@value #LINE} Power Conduits east of it, Processor 1 at
+ * <p>The layout: the generator, a line of {@value #LINE} Power Cables east of it, Processor 1 at
  * the line's east end (it touches only the last conduit) and Processor 2 against the generator's
  * west side (no conduit between them).
  *
  * <p>Code checks:
  *
  * <ul>
- *   <li>The craft: 8 Power Conduits around 1 gold ingot, placed one by one with the mouse, give 8
- *       Gold Power Conduits, which the player takes from the result slot; the grid is empty after.
+ *   <li>The craft: 8 Power Cables around 1 gold ingot, placed one by one with the mouse, give 8
+ *       Gold Power Cables, which the player takes from the result slot; the grid is empty after.
  *   <li>Processor 1 alone at work: the generator's hover box says "Line loss 5 %" (the test
  *       requires 5 %, the plan's value) and "Load: L / 200 FE/t". The test works L out from its own
  *       layout: the loss of the line is the count of conduits times {@code
@@ -46,14 +46,14 @@ import org.lwjgl.glfw.GLFW;
  *       rounded up.
  *   <li>Processor 2 at work too: the load rises by exactly Processor 2's rated draw (it pays no
  *       loss).
- *   <li>The swap: the test gives the player {@value #LINE} Gold Power Conduits; a right-click on
- *       each conduit of the line with one in the hand replaces it in place. After the line, {@value
- *       #LINE} Power Conduits are back in the inventory and no Gold Power Conduit is left; every
- *       block of the line is a Gold Power Conduit; both Processors still have power, and the hover
- *       box shows both loads at the gold line's loss.
+ *   <li>The swap: the test gives the player {@value #LINE} Gold Power Cables; a right-click on each
+ *       conduit of the line with one in the hand replaces it in place. After the line, {@value
+ *       #LINE} Power Cables are back in the inventory and no Gold Power Cable is left; every block
+ *       of the line is a Gold Power Cable; both Processors still have power, and the hover box
+ *       shows both loads at the gold line's loss.
  *   <li>After {@value #MIXED_SWAPS} swaps, the gold half joins the copper half: both Processors
  *       still work and the hover box shows both loads at the loss of {@value #MIXED_SWAPS} Gold
- *       Power Conduits plus {@value #MIXED_SWAPS} Power Conduits.
+ *       Power Cables plus {@value #MIXED_SWAPS} Power Cables.
  *   <li>Processor 2's fossil taken out through its screen, Processor 1 alone at work on the gold
  *       line: the hover box says "Line loss 2 %" (the test requires 2 %) and the load is the gold
  *       line's price.
@@ -63,8 +63,8 @@ import org.lwjgl.glfw.GLFW;
  *
  * <ul>
  *   <li>{@code f14c_p16_conduits.png}: the first two conduits of the line from close by, after the
- *       first swap: a Gold Power Conduit (gold block texture) beside a Power Conduit (copper
- *       texture), both thin cables of one shape.
+ *       first swap: a Gold Power Cable (gold block texture) beside a Power Cable (copper texture),
+ *       both thin cables of one shape.
  *   <li>{@code f14c_p16_line_loss.png}: the generator under the crosshair, its hover box with
  *       "Load: L / 200 FE/t" and the line "Line loss 5 %" under it.
  * </ul>
@@ -91,7 +91,7 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
     private static final long HUNDREDTHS = 100L;
     private static final long WHOLE = 10_000L;
 
-    /** The plan row's losses of a whole line: 20 Power Conduits, then 20 Gold Power Conduits. */
+    /** The plan row's losses of a whole line: 20 Power Cables, then 20 Gold Power Cables. */
     private static final int COPPER_LINE_PERCENT = 5;
 
     private static final int GOLD_LINE_PERCENT = 2;
@@ -125,7 +125,7 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
             long copperLoss = (long) LINE * NublarConfig.copperConduitLoss();
             long farPrice = price(farDraw, copperLoss);
             int percent = lossPercent(farPrice, farDraw);
-            require(percent == COPPER_LINE_PERCENT, "20 Power Conduits lose " + percent + " %");
+            require(percent == COPPER_LINE_PERCENT, "20 Power Cables lose " + percent + " %");
             requireHover(input, load(farPrice), percent);
             ClientGameTestScreenshots.capture(context, "f14c_p16_line_loss");
 
@@ -143,8 +143,8 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Gives the player the Gold Power Conduits and swaps the line in two halves: after the first
-     * half the mixed line carries both loads, after the second the gold line does.
+     * Gives the player the Gold Power Cables and swaps the line in two halves: after the first half
+     * the mixed line carries both loads, after the second the gold line does.
      */
     private static void swapLine(PlayerInput input, int farDraw, int nearDraw) {
         input.give(Map.of(0, new ItemStack(BlockInit.GOLD_POWER_CONDUIT.get(), LINE)));
@@ -170,11 +170,13 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                         server -> !ProcessorScene.machine(server.overworld(), NEAR).isActive(), 40);
         long goldPrice = price(farDraw, (long) LINE * NublarConfig.goldConduitLoss());
         int goldPercent = lossPercent(goldPrice, farDraw);
-        require(goldPercent == GOLD_LINE_PERCENT, "20 Gold Conduits lose " + goldPercent + " %");
+        require(
+                goldPercent == GOLD_LINE_PERCENT,
+                "20 Gold Power Cables lose " + goldPercent + " %");
         requireHover(input, load(goldPrice), goldPercent);
     }
 
-    /** Crafts 8 Gold Power Conduits at the table with the mouse and keeps them. */
+    /** Crafts 8 Gold Power Cables at the table with the mouse and keeps them. */
     private static void craftGoldConduits(PlayerInput input, ProcessorScene scene) {
         Item copper = BlockInit.POWER_CONDUIT.get().asItem();
         Item gold = BlockInit.GOLD_POWER_CONDUIT.get().asItem();
@@ -218,7 +220,7 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                 crafted == RECIPE_COUNT && left == 0,
                 "The craft gave "
                         + crafted
-                        + " Gold Power Conduits and left "
+                        + " Gold Power Cables and left "
                         + left
                         + " ingredients");
     }
@@ -279,8 +281,8 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Swaps the Power Conduits of the line from index {@code from} up to {@code to} (not included)
-     * for the held Gold Power Conduits with right-clicks.
+     * Swaps the Power Cables of the line from index {@code from} up to {@code to} (not included)
+     * for the held Gold Power Cables with right-clicks.
      */
     private static void swapConduits(PlayerInput input, int from, int to) {
         for (int index = from; index < to; index++) {
@@ -307,8 +309,8 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
 
     /**
      * Requires that the half-swapped line still carries both loads: the far Processor works and the
-     * generator's load and loss are those of 10 Gold Power Conduits and 10 Power Conduits. A gold
-     * block that did not join the copper network would cut the far Processor off the line.
+     * generator's load and loss are those of 10 Gold Power Cables and 10 Power Cables. A gold block
+     * that did not join the copper network would cut the far Processor off the line.
      */
     private static void requireMixedLine(PlayerInput input, int farDraw, int nearDraw) {
         input.world
@@ -337,9 +339,9 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                 back == LINE && goldLeft == 0,
                 "After the swaps the inventory holds "
                         + back
-                        + " Power Conduits and "
+                        + " Power Cables and "
                         + goldLeft
-                        + " Gold Power Conduits");
+                        + " Gold Power Cables");
         input.world
                 .getServer()
                 .runOnServer(server -> {
@@ -349,7 +351,7 @@ public final class ConduitTiersClientGameTest implements FabricClientGameTest {
                                 server.overworld()
                                         .getBlockState(conduit)
                                         .is(BlockInit.GOLD_POWER_CONDUIT.get()),
-                                "The line holds no Gold Power Conduit at " + conduit);
+                                "The line holds no Gold Power Cable at " + conduit);
                     }
                 });
     }

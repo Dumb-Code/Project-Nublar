@@ -126,7 +126,7 @@ import org.lwjgl.glfw.GLFW;
  * longer text on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
- * {@code f14_t18_locked} shows a drive with "2 of 25 isolated" and the card of a locked gene with
+ * {@code f14_t18_locked} shows a drive with "2 of 23 isolated" and the card of a locked gene with
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
@@ -192,13 +192,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final float SCALE_SLACK = 1.0E-3F;
     private static final double DEGREE_SLACK = 1.0;
     /** The places of some genes in the list, which is sorted by name: Agility is the second. */
-    private static final int COLOUR_ROW = 2;
-    private static final int GENDER_ROW = 8;
-    private static final int IMMUNITY_ROW = 14;
-    private static final int NOCTURNAL_ROW = 17;
-    private static final int SIZE_ROW = 19;
-    /** The most wheel steps that the gene list can scroll: 27 rows, of which 6 show. */
-    private static final int GENE_SCROLL_STEPS = 21;
+    private static final int COLOUR_ROW = 4;
+    private static final int GENDER_ROW = 9;
+    private static final int IMMUNITY_ROW = 13;
+    private static final int NOCTURNAL_ROW = 16;
+    private static final int SIZE_ROW = 18;
+    /** The most wheel steps that the gene list can scroll: 25 rows, of which 6 show. */
+    private static final int GENE_SCROLL_STEPS = 19;
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
@@ -263,7 +263,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** The rig's storage drive: {@code start} with a full sample of each of eight animals. */
     private static ItemStack rigDrive(DriveData start) {
-        // A full hoglin sample unlocks Heat resistance. Eight distinct rows overflow the sample list.
+        // A full hoglin sample unlocks Heat. Eight distinct rows overflow the sample list.
         DriveData storage = start;
         for (EntityType<?> type : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.HOGLIN,
                 EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.CHICKEN,
@@ -413,8 +413,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         ClientGameTestContext context = fixture.context;
         GuiPoint inside = atPanel(fixture, 223, 74);
         fixture.pointAtGui(inside.x(), inside.y());
-        context.getInput().scroll(1);
-        context.getInput().scroll(1);
+        for (int quarter = 0; quarter < 8; quarter++) {
+            context.getInput().scroll(1);
+        }
         context.waitFor(client -> showsText(client, "Zoom 3x"));
         capture(fixture, "f15_t17_preview_zoom", inside, List.of(PREVIEW_INSPECT_ICON));
         context.runOnClient(client -> require(
@@ -1840,7 +1841,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
         context.waitFor(client ->
                 client.gui.screen() instanceof SequencerScreen screen
-                        && showsText(client, screen, "2 of 25 isolated"));
+                        && showsText(client, screen, "2 of 23 isolated"));
         // The card shows two and a half rows of Immunity's four animals; the turtle is the last.
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
@@ -1889,7 +1890,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 RUN_TICKS);
         context.waitTicks(2);
         fixture.capture("f14_t18_message");
-        context.runOnClient(client -> require(showsText(client, "3 of 25 isolated")
+        context.runOnClient(client -> require(showsText(client, "3 of 23 isolated")
                         && showsText(client, "Edit it in the Edit tab \u2192")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
                 "The end of the run does not show the isolated gene with a flat bar"));
@@ -1913,7 +1914,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint link = atPanel(fixture, 250, 114);
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
-        context.runOnClient(client -> require(!showsText(client, "3 of 25 isolated")
+        context.runOnClient(client -> require(!showsText(client, "3 of 23 isolated")
                         && trapezoidIsUnder(client, "Advanced"),
                 "A click on the purple line does not open the Edit tab in its Advanced view"));
         fixture.sync();
@@ -2110,16 +2111,18 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /** A name that is too long for its row ends in "…" and shows whole at the pointer. */
     private static void checkNarrowLongName(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
-        GuiPoint parrot = atNarrowFrame(fixture, 80, 45 + 5 * 16 + 7);
-        fixture.pointAtGui(parrot.x(), parrot.y());
+        // The rabbit is the eighth row, and three rows are scrolled away.
+        GuiPoint rabbit = atNarrowFrame(fixture, 80, 45 + 4 * 16 + 7);
+        fixture.pointAtGui(rabbit.x(), rabbit.y());
         context.getInput().scroll(-3);
         context.waitTicks(2 * SETTLE_TICKS);
         context.runOnClient(client -> {
-            require(!showsText(client, "Yellow Blue Parrot") && text(client).stream()
-                            .anyMatch(line -> line.value().matches("Yellow Blue .*…")),
+            require(!showsText(client, "White Splotched Rabbit") && text(client).stream()
+                            .anyMatch(line -> line.value().matches("White Spl.*…")),
                     "The row does not cut a name that is too long");
-            require(GuiProbe.text(GuiProbe.screen(client, screen(client), parrot.x(), parrot.y()))
-                            .stream().anyMatch(line -> line.value().equals("Yellow Blue Parrot")),
+            require(GuiProbe.text(GuiProbe.screen(client, screen(client), rabbit.x(), rabbit.y()))
+                            .stream()
+                            .anyMatch(line -> line.value().equals("White Splotched Rabbit")),
                     "The pointer on a cut name does not show it whole");
         });
         fixture.capture("f14_t19_long_name_320");
@@ -2254,9 +2257,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         return atPanel(fixture, 15 + x, y);
     }
 
-    /** The eight species and a parrot, whose name is too long for a row; it is the last row. */
+    /** The eight species and a rabbit whose name is too long for a row; only Wolf is below it. */
     private static DriveData nineSpecies() {
-        return eightSpecies().withSample(sample(EntityTypes.PARROT, "yellow_blue", 0.71));
+        return eightSpecies().withSample(sample(EntityTypes.RABBIT, "white_splotched", 0.71));
     }
 
     /** Scrolls the gene list to a row and clicks the row. */

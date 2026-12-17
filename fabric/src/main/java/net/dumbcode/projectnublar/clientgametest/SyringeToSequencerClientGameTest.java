@@ -36,12 +36,12 @@ import net.minecraft.world.level.BlockGetter;
  * inventory does not; after the run the drive holds exactly one entry, the cow, with the sample's
  * percent in hundredths, the sample slot is empty and the leftover slot holds exactly one plain
  * syringe with no DNA data and no embryo flag. On the client the open screen shows the same slots
- * and draws the drive's row "Cow".
+ * and draws the drive's row "Temperate Cow".
  *
  * <p>{@code f12_p3_sequencer_cow_row.png}: the Sequencer screen on its Sequence tab. The drive's
- * list on the left has one row, "Cow". The sample slot at the bottom left ("DNA in") is empty. The
- * leftover slot at the bottom right holds one empty syringe (a clear barrel, not the dark red blood
- * sprite).
+ * list on the left has one row, "Temperate Cow". The sample slot at the bottom left ("DNA in") is
+ * empty. The leftover slot at the bottom right holds one empty syringe (a clear barrel, not the
+ * dark red blood sprite).
  */
 public final class SyringeToSequencerClientGameTest implements FabricClientGameTest {
     private static final BlockPos MASTER = Fixture.MASTER;
@@ -98,7 +98,8 @@ public final class SyringeToSequencerClientGameTest implements FabricClientGameT
                             client.gui.screen() instanceof SequencerScreen screen
                                     && screen.getMenu().emptyVialOutputSlot.hasItem()
                                     && !screen.getMenu().dnaInputSlot.hasItem()
-                                    && WidgetSpritesClientGameTest.showsRow(client, screen, "Cow"),
+                                    && WidgetSpritesClientGameTest.showsRow(
+                                            client, screen, "Temperate Cow"),
                     RUN_TIMEOUT_TICKS);
             context.runOnClient(client -> {
                 var menu = SequencerFaultChipClientGameTest.screen(client).getMenu();

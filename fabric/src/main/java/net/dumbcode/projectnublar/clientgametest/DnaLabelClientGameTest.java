@@ -30,9 +30,9 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>Code checks, on the tooltip lines the game draws ({@code Screen.getTooltipFromItem}) in the
  * client language: every key used has a translation; the fossil shows its species, piece,
- * quality, biome group and DNA yield, and no state line; the fossil tube shows its species,
- * "34.5% DNA" and "Identified", in that order; the amber tube's name and lines never name the
- * Velociraptor, and its lines show "Unknown species", "34.5% DNA" and "Unidentified".
+ * quality, biome group and DNA yield, and no state line; the fossil tube is "Tyrannosaurus DNA"
+ * and the amber tube is "Unidentified DNA", each with the one line "34.5% DNA"; the amber tube
+ * never names the Velociraptor.
  *
  * <p>Each picture shows the item near the centre over the blurred, daytime flat world (the plain
  * screen keeps the world behind it). The game places the tooltip box: to the right of the item,
@@ -47,9 +47,9 @@ import net.minecraft.world.item.ItemStack;
  * says "Identified", "Unidentified" or "Full". The species name is the genus, the default of
  * the client option {@code names.full_species_names}.</li>
  * <li>{@code f1_1_tooltip_fossil_tube.png} shows a test tube with the tooltip "Tyrannosaurus
- * Test Tube", then the lines "Tyrannosaurus", "34.5% DNA" and "Identified".</li>
+ * DNA", then the one line "34.5% DNA".</li>
  * <li>{@code f1_1_tooltip_unidentified_tube.png} shows a test tube with the tooltip
- * "Unidentified Test Tube", then the lines "Unknown species", "34.5% DNA" and "Unidentified".
+ * "Unidentified DNA", then the one line "34.5% DNA".
  * The word Velociraptor appears nowhere.</li>
  * </ul>
  *
@@ -63,12 +63,11 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
     /** The T. rex tube of the plan's GameTest {@code aFossilTubeShowsSpeciesPercentAndState}. */
     private static final double TUBE_DNA = 0.345D;
     private static final String TUBE_PERCENT = "34.5";
-    private static final String IDENTIFIED = "dna_state.projectnublar.identified";
     private static final String UNIDENTIFIED = "dna_state.projectnublar.unidentified";
     private static final String FULL = "dna_state.projectnublar.full";
-    private static final String UNKNOWN_SPECIES = "tooltip.projectnublar.unknown_species";
     private static final String DNA_PERCENT = "tooltip.projectnublar.dna_percent";
     private static final String DNA_YIELD = "tooltip.projectnublar.dna_yield";
+    private static final String TUBE = "item.projectnublar.test_tube2";
     private static final String UNIDENTIFIED_TUBE = "item.projectnublar.test_tube_unidentified";
     /** The window size of the round-2 pictures the golden templates were cut from. */
     private static final int TEMPLATE_WINDOW_WIDTH = 854;
@@ -76,9 +75,9 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
     private static final Template FOSSIL_BOX =
             new Template("f1_1_tooltip_fossil_box", 460, 194, 368, 132);
     private static final Template FOSSIL_TUBE_BOX =
-            new Template("f1_1_tooltip_fossil_tube_box", 460, 194, 276, 92);
+            new Template("f1_1_tooltip_fossil_tube_box", 460, 194, 212, 52);
     private static final Template AMBER_TUBE_BOX =
-            new Template("f1_1_tooltip_unidentified_tube_box", 460, 194, 234, 92);
+            new Template("f1_1_tooltip_unidentified_tube_box", 460, 194, 170, 52);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -109,8 +108,8 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkKeys(Minecraft client) {
-        List<String> keys = List.of(IDENTIFIED, UNIDENTIFIED, FULL, UNKNOWN_SPECIES, DNA_PERCENT,
-                DNA_YIELD, UNIDENTIFIED_TUBE, "item.projectnublar.fossil",
+        List<String> keys = List.of(UNIDENTIFIED, FULL, DNA_PERCENT, DNA_YIELD, TUBE,
+                UNIDENTIFIED_TUBE, "item.projectnublar.fossil",
                 "piece.projectnublar.tyrannosaurus_skull", "quality.projectnublar.common",
                 "biome_group.projectnublar.desert");
         for (String key : keys) {
@@ -146,23 +145,15 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
                 text("biome_group.projectnublar.desert"), yield)) {
             require(body.contains(expected), "Fossil tooltip " + lines + " lacks " + expected);
         }
-        for (String state : List.of(text(IDENTIFIED), text(UNIDENTIFIED), text(FULL))) {
+        for (String state : List.of(text(UNIDENTIFIED), text(FULL))) {
             require(!body.contains(state), "Fossil tooltip shows a state line " + state);
         }
     }
 
     private static void checkFossilTube(Minecraft client, ItemStack tube) {
         List<String> lines = lines(client, tube);
-        String species = EntityInit.TYRANNOSAURUS_REX.get().getDescription().getString();
-        require(lines.getFirst().contains(species), "Tube name " + lines.getFirst()
-                + " lacks " + species);
-        List<String> body = lines.subList(1, lines.size());
-        int speciesLine = body.indexOf(species);
-        int percentLine = body.indexOf(Component.translatable(DNA_PERCENT, TUBE_PERCENT)
-                .getString());
-        int stateLine = body.indexOf(text(IDENTIFIED));
-        require(speciesLine >= 0 && speciesLine < percentLine && percentLine < stateLine,
-                "Fossil tube tooltip " + lines + " lacks species, percent and Identified in order");
+        require(lines.equals(List.of("Tyrannosaurus DNA", "34.5% DNA")),
+                "Fossil tube tooltip reads " + lines);
     }
 
     private static void checkAmberTube(Minecraft client, ItemStack tube) {
@@ -171,14 +162,8 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
         for (String line : lines) {
             require(!line.contains(hidden), "Amber tube tooltip names its species: " + line);
         }
-        require(lines.getFirst().equals(text(UNIDENTIFIED_TUBE)),
-                "Amber tube name " + lines.getFirst() + " is not the unidentified tube name");
-        List<String> body = lines.subList(1, lines.size());
-        for (String expected : List.of(text(UNKNOWN_SPECIES),
-                Component.translatable(DNA_PERCENT, TUBE_PERCENT).getString(),
-                text(UNIDENTIFIED))) {
-            require(body.contains(expected), "Amber tube tooltip " + lines + " lacks " + expected);
-        }
+        require(lines.equals(List.of("Unidentified DNA", "34.5% DNA")),
+                "Amber tube tooltip reads " + lines);
     }
 
     private static List<String> lines(Minecraft client, ItemStack stack) {

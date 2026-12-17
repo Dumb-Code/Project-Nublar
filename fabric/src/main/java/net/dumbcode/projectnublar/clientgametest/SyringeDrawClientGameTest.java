@@ -35,16 +35,16 @@ import net.minecraft.world.item.ItemStack;
  * donor loses the configured {@code sequencer.syringe_damage} (1 HP) and names the player as its
  * attacker. After the use on the Strider the hand still holds one empty syringe, no new sample is
  * in the inventory and the Strider's health is unchanged. On the client: the tooltip lines of each
- * filled syringe ("DNA Filled Syringe", "NN% Cow DNA", "NN% Red Parrot DNA", with NN the sample's
- * percent), the icon's sprite ({@code item/syringe_blood}, and {@code item/syringe} for the empty
- * one), and that the open inventory draws those lines at the mouse.
+ * filled syringe ("DNA Filled Syringe", "NN% Temperate Cow DNA", "NN% Red Parrot DNA", with NN the
+ * sample's percent), the icon's sprite ({@code item/syringe_blood}, and {@code item/syringe} for
+ * the empty one), and that the open inventory draws those lines at the mouse.
  *
  * <p>Each picture shows the survival inventory over the flat daytime world, with the mouse on one
  * slot and its tooltip beside it:
  *
  * <ul>
  *   <li>{@code f12_p1_cow_syringe.png}: a syringe with red blood in its barrel. The tooltip reads
- *       "DNA Filled Syringe", then "NN% Cow DNA" (NN is a whole number from 0 to 100).
+ *       "DNA Filled Syringe", then "NN% Temperate Cow DNA" (NN is a whole number from 0 to 100).
  *   <li>{@code f12_p1_red_parrot_syringe.png}: the same blood sprite. The tooltip reads "DNA Filled
  *       Syringe", then "NN% Red Parrot DNA".
  *   <li>{@code f12_p1_empty_after_strider.png}: the hotbar's first slot holds one empty syringe (a
@@ -81,7 +81,7 @@ public final class SyringeDrawClientGameTest implements FabricClientGameTest {
             UUID strider = syringes.spawn(EntityTypes.STRIDER, STRIDER);
 
             int cowSlot = draw(syringes, cow, EntityTypes.COW, SYRINGES - 1, 1);
-            showSample(syringes, cowSlot, "Cow", "f12_p1_cow_syringe");
+            showSample(syringes, cowSlot, "Temperate Cow", "f12_p1_cow_syringe");
 
             world.getServer()
                     .runOnServer(server -> {

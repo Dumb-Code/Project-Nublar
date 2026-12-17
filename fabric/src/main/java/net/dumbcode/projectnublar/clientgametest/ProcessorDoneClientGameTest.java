@@ -257,7 +257,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         scene.pointAtSlot(Panel.PROCESSOR, OUTPUT_SLOT_START);
         scene.checkFrame(frame -> {
             require(
-                    frame.linesNotIn(away).contains("Unidentified Test Tube"),
+                    frame.linesNotIn(away).contains("Unidentified DNA"),
                     "The tube's tooltip reads " + frame.linesNotIn(away));
             requireNoSpecies(frame);
         });

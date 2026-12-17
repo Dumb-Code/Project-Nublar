@@ -30,7 +30,7 @@ import net.minecraft.world.level.gamerules.GameRules;
  * <p>{@code f111_p08_basic_generator}: the 3x3 grid has iron across the top, copper flanking a
  * furnace, and redstone between two iron ingots along the bottom. The output is one Basic
  * Generator. {@code f111_p08_power_conduit}: copper fills the top and bottom rows, redstone fills
- * the middle row and the output shows a stack of 16 Power Conduits.
+ * the middle row and the output shows a stack of 16 Power Cables.
  *
  * <p>Golden templates: each picture compares the crafting screen left of the toast column and the
  * result slot below the toasts. The recipe and advancement toasts at the top right change while
