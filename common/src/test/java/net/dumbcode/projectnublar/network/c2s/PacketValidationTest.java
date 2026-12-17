@@ -78,6 +78,9 @@ class PacketValidationTest {
                 .apply(new FriendlyByteBuf(Unpooled.buffer()));
         buf.writeNbt(tag);
         BlockPos.STREAM_CODEC.encode(buf, BlockPos.ZERO);
+        // The view version and the request number (F1.5b Task 16).
+        buf.writeVarInt(0);
+        buf.writeVarInt(1);
         return buf;
     }
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -22,6 +23,8 @@ import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
@@ -62,6 +65,14 @@ class CloneRollTest {
 
     /** How far the males of {@link #MANY_ROLLS} coin rolls may stray from half: 5 sigma of 50. */
     private static final double EVEN_ODDS_TOLERANCE = 250;
+
+    /** The Tyrannosaurus' lowest size factor: 3.78 blocks ÷ its base of 4 blocks (D795). */
+    private static final double REX_LOWEST_SIZE = 0.945;
+
+    private static final double SIZE_TOLERANCE = 1e-9;
+
+    /** Seeds tried for a male draw below the range: about one draw in six is (0.92 to 0.945). */
+    private static final int SEED_SEARCH = 100;
 
     /** A wide, mid-grey palette: enough colour that 8 bits read its hue back closely. */
     private static final Palette WIDE = palette(20, 40, 40, 60, 40, 60, 10);
@@ -442,6 +453,106 @@ class CloneRollTest {
         }
     }
 
+    /**
+     * D795: 1,000 hatches of the Tyrannosaurus (base 4 blocks, range 3.78 to 6) never go below 3.78
+     * blocks, a factor of 0.945, though a male draws from 0.92. A draw of 0.92 becomes 0.945, and
+     * 1.08 stays.
+     */
+    @Test
+    void theSizeRollStaysInTheHeightRange() {
+        SpeciesData rex = species();
+        RandomSource random = RandomSource.create(30);
+        int held = 0;
+        for (int i = 0; i < ROLLS; i++) {
+            double size = roll(egg(), rex, random).variation().sizeFactor();
+            assertTrue(size >= REX_LOWEST_SIZE - SIZE_TOLERANCE, "roll " + i + " gave " + size);
+            if (Math.abs(size - REX_LOWEST_SIZE) < SIZE_TOLERANCE) {
+                held++;
+            }
+        }
+        assertTrue(held > 0, "no draw was below the range, so nothing was held");
+        assertADrawBelowTheRangeIsHeld();
+
+        CloneRoll.HeightRange range = CloneRoll.heightRange(rex, egg());
+        assertEquals(REX_LOWEST_SIZE, range.hold(0.92), SIZE_TOLERANCE);
+        assertEquals(1.08, range.hold(1.08), SIZE_TOLERANCE);
+        assertEquals(1.5, range.hold(1.6), SIZE_TOLERANCE, "6 blocks at most");
+    }
+
+    /**
+     * A species with no height range keeps the drawn factor, also a male's 0.92, while the same
+     * seed of the ranged species is held ({@link #assertADrawBelowTheRangeIsHeld}).
+     */
+    @Test
+    void aSpeciesWithNoRangeIsNotHeld() {
+        SpeciesData open = withoutHeightRange(species());
+        DinoData male = egg().withGenderChoice(GenderChoice.MALE, true);
+        RandomSource random = RandomSource.create(31);
+        double smallest = Double.MAX_VALUE;
+        for (int i = 0; i < ROLLS; i++) {
+            smallest = Math.min(smallest, roll(male, open, random).variation().sizeFactor());
+        }
+        assertTrue(smallest < 0.93, "the smallest of the draws from 0.92 is " + smallest);
+        assertADrawBelowTheRangeIsHeld();
+
+        assertEquals(0.92, CloneRoll.heightRange(open, male).hold(0.92));
+        assertEquals(1.6, CloneRoll.heightRange(open, male).hold(1.6));
+        assertEquals(0.92, CloneRoll.heightRange(SpeciesData.FALLBACK, egg()).hold(0.92));
+    }
+
+    /**
+     * An animal saved with a size below its range, before the range held the roll, loads with its
+     * saved size: a hatch holds a draw below the range ({@link #assertADrawBelowTheRangeIsHeld}), a
+     * load never does.
+     */
+    @Test
+    void anAnimalSavedBeforeKeepsItsFactor() {
+        assertADrawBelowTheRangeIsHeld();
+
+        CloneVariation small =
+                new CloneVariation(
+                        Map.of(),
+                        0.90,
+                        Morph.NONE,
+                        Optional.of(Gender.MALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of());
+        CompoundTag saved =
+                (CompoundTag)
+                        DinoData.CODEC
+                                .encodeStart(NbtOps.INSTANCE, egg().withVariation(small))
+                                .getOrThrow();
+
+        DinoData loaded = DinoData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+
+        assertEquals(0.90, loaded.variation().sizeFactor(), SIZE_TOLERANCE);
+    }
+
+    /**
+     * The seeded hatch that each size range test pairs with, which fails when the hatch does not
+     * hold its draw: the first seed whose male draw for the Tyrannosaurus record without its range
+     * is below 0.945 hatches at 0.945 (3.78 blocks) with the range. Both hatches of the seed draw
+     * the same numbers, because the range draws none.
+     */
+    private static void assertADrawBelowTheRangeIsHeld() {
+        SpeciesData ranged = species();
+        SpeciesData open = withoutHeightRange(ranged);
+        DinoData male = egg().withGenderChoice(GenderChoice.MALE, true);
+        for (long seed = 0; seed < SEED_SEARCH; seed++) {
+            double drawn = roll(male, open, seed).variation().sizeFactor();
+            if (drawn < REX_LOWEST_SIZE) {
+                double held = roll(male, ranged, seed).variation().sizeFactor();
+                assertEquals(
+                        REX_LOWEST_SIZE, held, SIZE_TOLERANCE, "seed " + seed + " drew " + drawn);
+                assertEquals(
+                        3.78, held * ranged.growth().baseHeightBlocks(), SIZE_TOLERANCE, "blocks");
+                return;
+            }
+        }
+        fail("none of " + SEED_SEARCH + " seeds drew below the range");
+    }
+
     @Test
     void aSureGenderChoiceHatchesThatGender() {
         RandomSource random = RandomSource.create(12);
@@ -794,7 +905,8 @@ class CloneRollTest {
     }
 
     /**
-     * {@link SpeciesDataCodecTest#full()} with {@code palettes}; its gender weights are 1.0, 1.1.
+     * {@link SpeciesDataCodecTest#full()} with {@code palettes}; its gender weights are 1.0, 1.1,
+     * and its height is the Tyrannosaurus': base 4 blocks, range 3.78 to 6.
      */
     private static SpeciesData species(Palette.Layer... palettes) {
         return species(SpeciesData.Look.DEFAULT_COLOUR_RANGE, palettes);
@@ -823,6 +935,30 @@ class CloneRollTest {
                 full.movement(),
                 look,
                 full.carriedOver());
+    }
+
+    /** {@code species} with no {@code height_range_min} and no {@code height_range_max}. */
+    private static SpeciesData withoutHeightRange(SpeciesData species) {
+        SpeciesData.Growth growth = species.growth();
+        return new SpeciesData(
+                species.entityType(),
+                species.clade(),
+                species.stats(),
+                species.group(),
+                species.breeding(),
+                new SpeciesData.Growth(
+                        growth.growthDays(),
+                        growth.baseHeightBlocks(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        growth.youngSizeRatios(),
+                        growth.genderSizeWeights()),
+                species.behaviour(),
+                species.diet(),
+                species.fossil(),
+                species.movement(),
+                species.look(),
+                species.carriedOver());
     }
 
     private static Palette.Layer layer(VariantLayer key, Palette... palettes) {

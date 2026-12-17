@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.FileToIdConverter;
@@ -55,6 +56,7 @@ public class GeneDataReloadListener extends SimpleJsonResourceReloadListener<Jso
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
         GeneTable.publishLoaded(readAll(elements, ERROR_LOG));
+        RuleReloads.changed();
     }
 
     /**

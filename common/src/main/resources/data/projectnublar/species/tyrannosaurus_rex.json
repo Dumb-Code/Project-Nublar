@@ -3,9 +3,9 @@
   "entity_type": "projectnublar:tyrannosaurus_rex",
   "clade": "tyrannosauridae",
   "stats": {
-    "_basis": "Tyrannosaurus card (docs/codebase-analysis.md sections 7.8 and 11.16): every value. Hunger and thirst from the card, approved by the lead on 2026-10-12.",
+    "_basis": "Tyrannosaurus card (docs/codebase-analysis.md sections 7.8 and 11.16): every value but health_regen_ticks_per_half_heart. Hunger and thirst from the card, approved by the lead on 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 40 minutes; this one value is not the card's.",
     "max_health": 155,
-    "health_regen_ticks_per_half_heart": 15,
+    "health_regen_ticks_per_half_heart": 310,
     "attack_damage": 16,
     "defense": 12,
     "speed": 0.5,

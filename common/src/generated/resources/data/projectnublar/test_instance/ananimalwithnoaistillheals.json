@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ananimalwithnoaistillheals",
+  "function": "projectnublar:ananimalwithnoaistillheals",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

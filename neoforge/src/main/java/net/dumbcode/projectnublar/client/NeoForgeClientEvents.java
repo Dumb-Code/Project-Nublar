@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
+import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
@@ -139,8 +140,8 @@ public final class NeoForgeClientEvents {
      * Queues the menu screens for the first client tick, before any menu can open (Fabric registers
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
-     * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try
-     * and edit refusal listeners for the client thread.
+     * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try,
+     * edit answer and edit view listeners for the client thread.
      *
      * @param event the client setup event
      */
@@ -152,7 +153,7 @@ public final class NeoForgeClientEvents {
         event.enqueueWork(
                 () -> NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial));
         event.enqueueWork(
-                () -> NublarPayloads.setEditRefusalListener(SequencerScreen::acceptEditRefusal));
+                () -> NublarPayloads.setEditListeners(EditView::answer, EditView::accept));
     }
 
     /**

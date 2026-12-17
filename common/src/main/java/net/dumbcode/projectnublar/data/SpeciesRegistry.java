@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.worldgen.FossilDepthBands;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -115,8 +116,8 @@ public final class SpeciesRegistry {
 
     /**
      * Publishes {@code loaded} as the current load, as an immutable copy in one assignment. Raises
-     * {@link #generation()} by one, and each missing type logs once again. For
-     * {@link SpeciesReloadListener} and GameTests.
+     * {@link #generation()} by one, and each missing type logs once again; then counts a reload of
+     * the rules ({@link RuleReloads#changed}). For {@link SpeciesReloadListener} and GameTests.
      *
      * <p>The same load holds the depths of {@link #fossilDepth}, built once here: each record's
      * own depth pair, and the period bands of the fossil column of the common file. The load has
@@ -137,6 +138,7 @@ public final class SpeciesRegistry {
             current = new Snapshot(copy, depths, current.generation + 1);
             FossilSetReloadListener.rebuildTable();
         }
+        RuleReloads.changed();
     }
 
     /**

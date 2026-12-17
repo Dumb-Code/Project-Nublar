@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block.entity;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.container.CloneDisplaySlot;
 import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The Sequencer's menu on the machine framework, for the Sequence, Edit and Synthesis tabs of the
@@ -34,7 +36,11 @@ import net.minecraft.world.inventory.Slot;
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
  * MenuButton}; the tab ids change nothing on the server. The colour buttons go to the server hook
- * that the loader's set-up sets ({@link #setColourButtons}). Game-thread only.
+ * that the loader's set-up sets ({@link #setColourButtons}).
+ *
+ * <p>On the server the menu sends its player the Edit tab's view of the Sequencer through a second
+ * hook ({@link #setViewSender}): when it opens, and at a change of the view version ({@link
+ * SequencerBlockEntity#viewVersion}) or of the stored genome. Game-thread only.
  */
 public final class SequencerMenu extends MachineMenu {
     /**
@@ -71,6 +77,12 @@ public final class SequencerMenu extends MachineMenu {
      * ({@link #setColourButtons}). Set once at set-up, read on the server thread.
      */
     private static ColourButtons colourButtons = (player, menu, sequencer, button) -> {};
+
+    /**
+     * What sends a player the Edit tab's view: nothing until the loader's set-up sets it ({@link
+     * #setViewSender}). Set once at set-up, read on the server thread.
+     */
+    private static ViewSender viewSender = (player, containerId, sequencer) -> {};
 
     /** The drive slot. */
     public final Slot storageSlot;
@@ -137,6 +149,15 @@ public final class SequencerMenu extends MachineMenu {
     /** The menu indices of the machine and player inventory slots that are on. */
     private final BitSet activeSlots = new BitSet();
 
+    /** The player whose menu this is. */
+    private final Player viewer;
+
+    /** The view version of the last view sent; only the server sends one. */
+    private int viewVersionSent;
+
+    /** The stored genome at the last view sent, by identity; null before the first. */
+    private @Nullable DinoData viewGenomeSent;
+
     /**
      * Makes the server menu; the Sequencer's block entity calls this.
      *
@@ -147,6 +168,7 @@ public final class SequencerMenu extends MachineMenu {
     public SequencerMenu(int containerId, Inventory inventory, SequencerBlockEntity sequencer) {
         super(MenuTypeInit.SEQUENCER.get(), containerId, inventory, sequencer);
         this.sequencer = sequencer;
+        this.viewer = inventory.player;
         this.storageSlot = this.slots.get(SequencerMachine.SLOT_STORAGE);
         this.dnaInputSlot = this.slots.get(SequencerMachine.SLOT_DNA_INPUT);
         this.emptyVialOutputSlot = this.slots.get(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
@@ -270,6 +292,35 @@ public final class SequencerMenu extends MachineMenu {
                 || id == MenuButton.SYNTH_TAB.getId();
     }
 
+    /** Sends everything to the client as the framework does, then the Edit tab's view. */
+    @Override
+    public void sendAllDataToRemote() {
+        super.sendAllDataToRemote();
+        sendView();
+    }
+
+    /**
+     * Sends the changes as the framework does, and the Edit tab's view when the view version or the
+     * stored genome is not the one of the last view sent: one int and one reference compare.
+     */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (this.viewer instanceof ServerPlayer
+                && (this.sequencer.viewVersion() != this.viewVersionSent
+                        || this.sequencer.getDinoData() != this.viewGenomeSent)) {
+            sendView();
+        }
+    }
+
+    private void sendView() {
+        if (this.viewer instanceof ServerPlayer player) {
+            this.viewVersionSent = this.sequencer.viewVersion();
+            this.viewGenomeSent = this.sequencer.getDinoData();
+            viewSender.send(player, this.containerId, this.sequencer);
+        }
+    }
+
     /**
      * Sets what the server does at a press of a colour button. Each loader's common set-up sets it
      * once, so this class names no class of the network packages (no package cycle).
@@ -279,6 +330,29 @@ public final class SequencerMenu extends MachineMenu {
      */
     public static void setColourButtons(ColourButtons handler) {
         colourButtons = Objects.requireNonNull(handler, "handler");
+    }
+
+    /**
+     * Sets what sends a player the Edit tab's view of the Sequencer, as {@link #setColourButtons}
+     * does for the colour buttons: each loader's common set-up sets it once.
+     *
+     * @param sender sends the view to the player of one menu
+     */
+    public static void setViewSender(ViewSender sender) {
+        viewSender = Objects.requireNonNull(sender, "sender");
+    }
+
+    /** Sends the player of an open Sequencer menu the Edit tab's view (F1.5b Task 16). */
+    @FunctionalInterface
+    public interface ViewSender {
+        /**
+         * Sends the view on the server thread.
+         *
+         * @param player the player of the menu
+         * @param containerId the menu's id
+         * @param sequencer the Sequencer of the menu
+         */
+        void send(ServerPlayer player, int containerId, SequencerBlockEntity sequencer);
     }
 
     /** The server's answer to a press of a colour button of the Edit tab (F1.5 Task 11). */

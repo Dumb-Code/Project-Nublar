@@ -35,6 +35,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -78,6 +79,12 @@ public class DinoData {
      */
     public static final int MAX_LAYER_COLOURS = 96;
 
+    /** The most donor entries of an edit wish ({@link #WISH_STREAM_CODEC}): the mix has 3 slots. */
+    public static final int MAX_WISH_DONORS = 16;
+
+    /** The most gene values of an edit wish ({@link #WISH_STREAM_CODEC}): about 30 genes exist. */
+    public static final int MAX_WISH_GENES = 64;
+
     /** The old gender gene's value for a male; any other value was female (decision 10). */
     private static final double OLD_MALE_GENE_VALUE = 2.0;
 
@@ -102,49 +109,13 @@ public class DinoData {
                     Codec.DOUBLE.optionalFieldOf(PERCENTAGE_KEY, 0D).forGetter(Map.Entry::getValue)
             ).apply(instance, (type, variant, percentage) -> Map.entry(new EntityInfo(type, variant.orElse(null)), percentage)));
 
-    /**
-     * {@code entityPercentages} in 1.20.1's shape (ruling P146): a compound of entries keyed
-     * {@code entity_0} to {@code entity_<n-1>}. The read takes every entry whatever its key, as
-     * 1.20.1's fromNBT did; a missing key reads as no entity.
-     */
-    private static final MapCodec<Map<EntityInfo, Double>> ENTITY_PERCENTAGES_FIELD =
-            Codec.unboundedMap(Codec.STRING, ENTITY_PERCENTAGE).optionalFieldOf(ENTITY_PERCENTAGES_KEY, Map.of()).xmap(
-                    entries -> {
-                        Map<EntityInfo, Double> percentages = new HashMap<>();
-                        entries.values().forEach(entry -> percentages.put(entry.getKey(), entry.getValue()));
-                        return percentages;
-                    },
-                    percentages -> {
-                        Map<String, Map.Entry<EntityInfo, Double>> entries = new HashMap<>();
-                        int index = 0;
-                        for (Map.Entry<EntityInfo, Double> entry : percentages.entrySet()) {
-                            entries.put(ENTITY_ENTRY_PREFIX + index++, entry);
-                        }
-                        return entries;
-                    });
+    /** The raw {@code entityPercentages} compound, before its entries are read. */
+    private static final Codec<Map<String, Map.Entry<EntityInfo, Double>>> RAW_ENTITY_PERCENTAGES =
+            Codec.unboundedMap(Codec.STRING, ENTITY_PERCENTAGE);
 
-    /**
-     * {@code genes}: gene name to value. A name passes through {@link IdRedirects#gene}, then
-     * resolves through {@link Genes#byName} as in 1.20.1's fromNBT; an unknown name is dropped
-     * (ruling P129). {@link IdRedirects#putMerged} joins two old names of one gene.
-     */
-    private static final MapCodec<Map<Genes.Gene, Double>> GENES_FIELD =
-            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf(GENES_KEY, Map.of()).xmap(
-                    names -> {
-                        Map<Genes.Gene, Double> genes = new HashMap<>();
-                        names.forEach((name, value) -> {
-                            Genes.Gene gene = Genes.byName(IdRedirects.gene(name));
-                            if (gene != null) {
-                                IdRedirects.putMerged(genes, gene, value);
-                            }
-                        });
-                        return genes;
-                    },
-                    genes -> {
-                        Map<String, Double> names = new HashMap<>();
-                        genes.forEach((gene, value) -> names.put(gene.name(), value));
-                        return names;
-                    });
+    /** The raw {@code genes} compound, before the gene names are resolved. */
+    private static final Codec<Map<String, Double>> RAW_GENES =
+            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE);
 
     /**
      * The saved form, with the keys, the shape and the missing-key defaults of 1.20.1's toNBT and
@@ -153,24 +124,23 @@ public class DinoData {
      * missing. The F1.5 keys (the private {@code EditFields.MAP_CODEC}) sit beside the old ones; a
      * default value is not written, and a missing key reads as its default.
      */
-    public static final Codec<DinoData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf(SaveVersion.KEY, 0).forGetter(data -> SaveVersion.CURRENT),
-            Codec.DOUBLE.optionalFieldOf(BASE_PERCENTAGE_KEY, 0D).forGetter(data -> data.basePercentage),
-            ENTITY_PERCENTAGES_FIELD.forGetter(data -> data.entityPercentages),
-            GENES_FIELD.forGetter(data -> data.advancedGenes),
-            ENTITY_TYPE_ID.optionalFieldOf(BASE_DINO_KEY).forGetter(data -> Optional.of(savedEntityType(data.baseDino))),
-            Codec.DOUBLE.optionalFieldOf(INCUBATION_PROGRESS_KEY, (double) NOT_SET).forGetter(data -> data.incubationProgress),
-            Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET)
-                    .forGetter(data -> data.incubationTimeLeft),
-            EditFields.MAP_CODEC.forGetter(data -> data.editFields)
-    ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino,
-                       incubationProgress, incubationTimeLeft, editFields) ->
-            new DinoData(version, basePercentage, entityPercentages, genes, baseDino.orElse(null),
-                    incubationProgress, incubationTimeLeft, editFields)));
+    public static final Codec<DinoData> CODEC = codec(RAW_ENTITY_PERCENTAGES, RAW_GENES);
 
     /** {@link #CODEC} on the network, as an NBT tag. */
     public static final StreamCodec<RegistryFriendlyByteBuf, DinoData> STREAM_CODEC =
             ByteBufCodecs.fromCodecWithRegistries(CODEC);
+
+    /**
+     * The edit wish of the Sequencer's screen on the network (F1.5b Task 16): {@link #CODEC}, but
+     * a raw {@code entityPercentages} compound of more than {@link #MAX_WISH_DONORS} entries or a
+     * raw {@code genes} compound of more than {@link #MAX_WISH_GENES} entries fails the decode,
+     * before its entries are merged or dropped. The saved form has no such bound.
+     */
+    public static final StreamCodec<RegistryFriendlyByteBuf, DinoData> WISH_STREAM_CODEC =
+            ByteBufCodecs.fromCodecWithRegistries(
+                    codec(
+                            ExtraCodecs.sizeLimitedMap(RAW_ENTITY_PERCENTAGES, MAX_WISH_DONORS),
+                            ExtraCodecs.sizeLimitedMap(RAW_GENES, MAX_WISH_GENES)));
 
     private int version = SaveVersion.CURRENT;
     private double basePercentage;
@@ -241,6 +211,83 @@ public class DinoData {
         return type != null
                 ? type
                 : BuiltInRegistries.ENTITY_TYPE.getValue(BuiltInRegistries.ENTITY_TYPE.getDefaultKey());
+    }
+
+    /**
+     * Builds the record codec of {@link #CODEC} on two raw compounds: {@link #CODEC} passes the
+     * unbounded ones, {@link #WISH_STREAM_CODEC} the bounded ones, so no other field can differ.
+     */
+    private static Codec<DinoData> codec(
+            Codec<Map<String, Map.Entry<EntityInfo, Double>>> rawEntityPercentages,
+            Codec<Map<String, Double>> rawGenes) {
+        return RecordCodecBuilder.create(instance -> instance.group(
+                Codec.INT.optionalFieldOf(SaveVersion.KEY, 0)
+                        .forGetter(data -> SaveVersion.CURRENT),
+                Codec.DOUBLE.optionalFieldOf(BASE_PERCENTAGE_KEY, 0D)
+                        .forGetter(data -> data.basePercentage),
+                entityPercentagesField(rawEntityPercentages)
+                        .forGetter(data -> data.entityPercentages),
+                genesField(rawGenes).forGetter(data -> data.advancedGenes),
+                ENTITY_TYPE_ID.optionalFieldOf(BASE_DINO_KEY)
+                        .forGetter(data -> Optional.of(savedEntityType(data.baseDino))),
+                Codec.DOUBLE.optionalFieldOf(INCUBATION_PROGRESS_KEY, (double) NOT_SET)
+                        .forGetter(data -> data.incubationProgress),
+                Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET)
+                        .forGetter(data -> data.incubationTimeLeft),
+                EditFields.MAP_CODEC.forGetter(data -> data.editFields)
+        ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino,
+                           incubationProgress, incubationTimeLeft, editFields) ->
+                new DinoData(version, basePercentage, entityPercentages, genes,
+                        baseDino.orElse(null), incubationProgress, incubationTimeLeft,
+                        editFields)));
+    }
+
+    /**
+     * {@code entityPercentages} in 1.20.1's shape (ruling P146): a compound of entries keyed
+     * {@code entity_0} to {@code entity_<n-1>}. The read takes every entry whatever its key, as
+     * 1.20.1's fromNBT did; a missing key reads as no entity.
+     */
+    private static MapCodec<Map<EntityInfo, Double>> entityPercentagesField(
+            Codec<Map<String, Map.Entry<EntityInfo, Double>>> raw) {
+        return raw.optionalFieldOf(ENTITY_PERCENTAGES_KEY, Map.of()).xmap(
+                entries -> {
+                    Map<EntityInfo, Double> percentages = new HashMap<>();
+                    entries.values()
+                            .forEach(entry -> percentages.put(entry.getKey(), entry.getValue()));
+                    return percentages;
+                },
+                percentages -> {
+                    Map<String, Map.Entry<EntityInfo, Double>> entries = new HashMap<>();
+                    int index = 0;
+                    for (Map.Entry<EntityInfo, Double> entry : percentages.entrySet()) {
+                        entries.put(ENTITY_ENTRY_PREFIX + index++, entry);
+                    }
+                    return entries;
+                });
+    }
+
+    /**
+     * {@code genes}: gene name to value. A name passes through {@link IdRedirects#gene}, then
+     * resolves through {@link Genes#byName} as in 1.20.1's fromNBT; an unknown name is dropped
+     * (ruling P129). {@link IdRedirects#putMerged} joins two old names of one gene.
+     */
+    private static MapCodec<Map<Genes.Gene, Double>> genesField(Codec<Map<String, Double>> raw) {
+        return raw.optionalFieldOf(GENES_KEY, Map.of()).xmap(
+                names -> {
+                    Map<Genes.Gene, Double> genes = new HashMap<>();
+                    names.forEach((name, value) -> {
+                        Genes.Gene gene = Genes.byName(IdRedirects.gene(name));
+                        if (gene != null) {
+                            IdRedirects.putMerged(genes, gene, value);
+                        }
+                    });
+                    return genes;
+                },
+                genes -> {
+                    Map<String, Double> names = new HashMap<>();
+                    genes.forEach((gene, value) -> names.put(gene.name(), value));
+                    return names;
+                });
     }
 
     /** The version the data was saved with: {@code 0} for a save without the key, {@link SaveVersion#CURRENT} when new. */

@@ -53,7 +53,11 @@ class PacketCodecTest {
         info.setBaseDino(EntityTypes.COW);
         info.setIncubationProgress(0.5);
         info.setIncubationTimeLeft(1200);
-        assertRoundTrip(UpdateEditInfoPacket.STREAM_CODEC, new UpdateEditInfoPacket(info, new BlockPos(3, -20, 900)));
+        assertRoundTrip(UpdateEditInfoPacket.STREAM_CODEC,
+                new UpdateEditInfoPacket(info, new BlockPos(3, -20, 900), 7, 42));
+        // A screen with no view sends version -1; the server refuses it as stale (F1.5b Task 16).
+        assertRoundTrip(UpdateEditInfoPacket.STREAM_CODEC,
+                new UpdateEditInfoPacket(info, BlockPos.ZERO, -1, 1));
     }
 
     private static <T> void assertRoundTrip(StreamCodec<RegistryFriendlyByteBuf, T> codec, T payload) {

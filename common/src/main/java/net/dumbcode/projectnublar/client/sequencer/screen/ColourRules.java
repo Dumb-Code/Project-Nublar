@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -25,7 +25,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
-import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
+import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -378,26 +378,28 @@ final class ColourRules {
     }
 
     /**
-     * Returns the reason to show for the server's refusal of a packet of this menu, or null. A
-     * refused edit always shows its reason, as the release that the server refused went back to the
-     * stored genome (F3); a waiting Apply ends with it ({@link ColourTry#refused}). A refused save
-     * shows its reason only when a save waited, one at a time.
+     * Returns what to show for the server's answer to a packet of this menu, or null (F1.5b Task
+     * 16). An edit's answer goes to the try, which ends the wait of its own Apply ({@link
+     * ColourTry#answered}); a refused edit always shows its reason, as the release that the server
+     * refused went back to the stored genome (F3), and an accepted one shows nothing. A save's
+     * answer goes to the preset save, which shows "Preset saved" or the reason only for its own
+     * waiting save.
      *
-     * @param refusal the server's refusal
-     * @param presetRefused ends the wait of a save; true when a save waited
+     * @param answer the server's answer
+     * @param presetAnswered takes a save's answer and returns what to show, or null
      * @param colourTry the page's try
      * @param server the Sequencer's genome as the client has it, or null when the block is gone
      */
-    static @Nullable Component serverRefusal(
-            EditRefusalPayload refusal,
-            BooleanSupplier presetRefused,
+    static @Nullable Component serverAnswer(
+            EditAnswerPayload answer,
+            Function<EditAnswerPayload, @Nullable Component> presetAnswered,
             ColourTry colourTry,
             @Nullable DinoData server) {
-        if (refusal.request() == EditRefusalPayload.Request.PRESET) {
-            return presetRefused.getAsBoolean() ? refusal(refusal.verdict()) : null;
+        if (answer.request() == EditAnswerPayload.Request.PRESET) {
+            return presetAnswered.apply(answer);
         }
-        colourTry.refused(server);
-        return refusal(refusal.verdict());
+        colourTry.answered(answer.number(), answer.verdict(), server);
+        return refusal(answer.verdict());
     }
 
     /**
@@ -425,9 +427,9 @@ final class ColourRules {
      * Apply, one at a time: sends the candidate with the try in the checked edit packet while
      * nothing waits ({@link #isBusy}) and the check passes it as a release runs it, with the stored
      * gender choice ({@link EditCandidate#verdictOf}). Only a packet that went out starts the wait
-     * ({@link ColourTry#sent}), so Apply is off until the server answers. The try stays until the
-     * server's genome holds its colours; a refusal of the server keeps it too ({@link
-     * ColourTry#refused}).
+     * ({@link ColourTry#sent}), so Apply is off until the server answers that send. The try ends
+     * with the saved genome after the server's {@code OK}; a refusal of the server keeps it ({@link
+     * ColourTry#answered}).
      *
      * @param candidate the page's candidate
      * @param colourTry the page's try; the control that holds the candidate for the send
@@ -479,9 +481,13 @@ final class ColourRules {
      *
      * @param containerId the menu id
      * @param shown the model of the candidate with the try
+     * @param viewVersion the version of the screen's view ({@link EditView})
+     * @param request the number of the save
      */
-    static SaveColourPresetPacket presetPacket(int containerId, EditModel shown) {
-        return new SaveColourPresetPacket(containerId, shown.candidate().layerColours());
+    static SaveColourPresetPacket presetPacket(
+            int containerId, EditModel shown, int viewVersion, int request) {
+        return new SaveColourPresetPacket(
+                containerId, shown.candidate().layerColours(), viewVersion, request);
     }
 
     /**

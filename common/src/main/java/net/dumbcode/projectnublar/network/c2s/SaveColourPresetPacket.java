@@ -23,19 +23,24 @@ import net.minecraft.world.entity.EntityType;
  * Client-to-server: "Save preset" in the colour control of the Edit tab (F1.5 Task 11, D584). It
  * asks the server to save the layer colours of the player's colour try as a preset of the
  * Sequencer's base species on the drive in the slot. A preset never changes the genome. Wire
- * format: the menu id as a var-int, then the colours ({@link
- * ColourPresets#LAYER_COLOURS_STREAM_CODEC}); more than {@link DinoData#MAX_LAYER_COLOURS} colours
- * or a layer percent outside 0 to 100 fails the decode, so such a packet never reaches {@link
- * #handle}.
+ * format: the menu id as a var-int, the colours ({@link ColourPresets#LAYER_COLOURS_STREAM_CODEC}),
+ * then the view version and the request number as var-ints (F1.5b Task 16); more than {@link
+ * DinoData#MAX_LAYER_COLOURS} colours or a layer percent outside 0 to 100 fails the decode, so such
+ * a packet never reaches {@link #handle}.
  *
  * <p>The server checks that the sender has this Sequencer's menu open and that the block is a
- * Sequencer, as for the edit packet ({@link SequencerPayloadChecks}), then the preset ({@link
- * ColourPresets#check}). It saves a preset that passes and refuses any other.
+ * Sequencer, as for the edit packet ({@link SequencerPayloadChecks}), then that the save was made
+ * on the Sequencer's view version now (D927), so a preset never goes on a drive that the player did
+ * not see, then the preset ({@link ColourPresets#check}). It saves a preset that passes and refuses
+ * any other.
  *
  * @param containerId the id of the menu whose colour control asked
  * @param colours the colour of each layer of the preset
+ * @param viewVersion the version of the view that the save was made on; -1 with no view
+ * @param request the client's number of this save, which the server's answer carries
  */
-public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerColour> colours)
+public record SaveColourPresetPacket(
+        int containerId, Map<VariantLayer, LayerColour> colours, int viewVersion, int request)
         implements CustomPacketPayload {
     /** The payload id's path, for the log. */
     private static final String ID = "save_colour_preset";
@@ -43,16 +48,20 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
     /** The payload id, {@code projectnublar:save_colour_preset}. */
     public static final Type<SaveColourPresetPacket> TYPE = new Type<>(Constants.modLoc(ID));
 
-    /** What the server does after a refusal: nothing until the loader's set-up sets it. */
-    private static RefusalAnswer refusalAnswer = RefusalAnswer.NONE;
+    /** What the server does with its verdict: nothing until the loader's set-up sets it. */
+    private static ServerAnswer serverAnswer = ServerAnswer.NONE;
 
-    /** The menu id, then the colours. */
+    /** The menu id, the colours, the view version, then the request number. */
     public static final StreamCodec<RegistryFriendlyByteBuf, SaveColourPresetPacket> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT,
                     SaveColourPresetPacket::containerId,
                     ColourPresets.LAYER_COLOURS_STREAM_CODEC,
                     SaveColourPresetPacket::colours,
+                    ByteBufCodecs.VAR_INT,
+                    SaveColourPresetPacket::viewVersion,
+                    ByteBufCodecs.VAR_INT,
+                    SaveColourPresetPacket::request,
                     SaveColourPresetPacket::new);
 
     /**
@@ -74,14 +83,14 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
     }
 
     /**
-     * Sets what the server does after its check refused a save: each loader's common set-up sets it
-     * to send the player the reason ({@code EditRefusals.preset}, F1.5 Task 20). Set once at
-     * set-up, read on the server thread.
+     * Sets what the server does with its verdict on each save that reaches its Sequencer: each
+     * loader's common set-up sets it to send the player the answer ({@code EditAnswers.preset},
+     * F1.5b Task 16). Set once at set-up, read on the server thread.
      *
-     * @param answer tells the player who sent a refused save why
+     * @param answer answers the player who sent the save
      */
-    public static void setRefusalAnswer(RefusalAnswer answer) {
-        refusalAnswer = Objects.requireNonNull(answer, "answer");
+    public static void setServerAnswer(ServerAnswer answer) {
+        serverAnswer = Objects.requireNonNull(answer, "answer");
     }
 
     @Override
@@ -92,10 +101,11 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
     /**
      * Saves the preset on the server thread (the loader adapter enqueues it). Does nothing and logs
      * one debug line when the sender has no Sequencer menu with this id open or the block is no
-     * Sequencer. Else the Sequencer checks the preset against its base species and its drive
-     * ({@link SequencerBlockEntity#saveColourPreset}); a refusal logs the player, the position and
-     * the reason ({@link SequencerPayloadChecks}), and the refusal hook tells the player why
-     * ({@link #setRefusalAnswer}).
+     * Sequencer. A save of another view version is refused with {@link EditVerdict#STALE_VIEW}
+     * before the check. Else the Sequencer checks the preset against its base species and its drive
+     * ({@link SequencerBlockEntity#saveColourPreset}). A refusal logs the player, the position and
+     * the reason ({@link SequencerPayloadChecks}); the answer hook tells the sender the verdict,
+     * also {@code OK} ({@link #setServerAnswer}).
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it
@@ -107,11 +117,16 @@ public record SaveColourPresetPacket(int containerId, Map<VariantLayer, LayerCol
         if (sequencer == null) {
             return;
         }
-        BaseSpecies base = BaseSpecies.of(sequencer.getDinoData().getBaseDino(), species);
-        EditVerdict verdict = sequencer.saveColourPreset(colours, base);
+        EditVerdict verdict;
+        if (viewVersion != sequencer.viewVersion()) {
+            verdict = EditVerdict.STALE_VIEW;
+        } else {
+            BaseSpecies base = BaseSpecies.of(sequencer.getDinoData().getBaseDino(), species);
+            verdict = sequencer.saveColourPreset(colours, base);
+        }
         if (verdict != EditVerdict.OK) {
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
-            refusalAnswer.refused(sender, containerId, verdict);
         }
+        serverAnswer.answered(sender, containerId, request, verdict, "");
     }
 }

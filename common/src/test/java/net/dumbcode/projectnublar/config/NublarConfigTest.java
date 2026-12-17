@@ -113,7 +113,7 @@ class NublarConfigTest {
     @Test
     void fossilKeysHoldTheirDefaults() {
         assertFossilDouble("over_max_chance", 0.05, 1.0);
-        assertFossilDouble("exposed_vein_chance", 1.0, 1.0);
+        assertFossilDouble("exposed_vein_chance", 0.42, 1.0);
         assertFossilDouble("quality_spread.same", 0.70, 1.0);
         assertFossilDouble("quality_spread.up", 0.15, 1.0);
         assertFossilDouble("quality_spread.down", 0.15, 1.0);

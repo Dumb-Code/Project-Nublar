@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.Objects;
+import java.util.OptionalInt;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -29,8 +30,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The rules that take a gene's factor to the value that its reader uses are here too: the group
  * capacity, the trust threshold, the fire damage, the Poison time, the oxygen bonus and the jump
- * (F1.5 Task 7). Each works on a gene factor, {@code (1 + gene % ÷ 100)} times the rolled
- * variation, which the animal reads from {@link Dinosaur#geneFactors()}.
+ * (F1.5 Task 7), and the time between two natural heals (F1.5b Task 15, D922). Each works on a gene
+ * factor, {@code (1 + gene % ÷ 100)} times the rolled variation, which the animal reads from {@link
+ * Dinosaur#geneFactors()}. The natural heal is the one step here that runs each server tick ({@link
+ * #tickRegen}).
  *
  * <p>This class names no gene type, so the package gains no dependency on {@code api.gene}: the
  * gene work is in {@link GeneFactors} and {@code GeneValues}. Game-thread only.
@@ -56,6 +59,15 @@ public final class GenomeEffects {
     /** Halvings of {@link #jumpStrength}'s search: far below a float's step at 32. */
     private static final int JUMP_SEARCH_STEPS = 64;
 
+    /** The heal timer of an animal that has none yet: its first heal is one interval away. */
+    static final long REGEN_NOT_SET = Long.MIN_VALUE;
+
+    /** {@link #intervalTicks} of an animal that does not heal by itself; no real interval is 0. */
+    private static final int NO_REGEN = 0;
+
+    /** The health of one natural heal: 1 point, half a heart. */
+    private static final float REGEN_HEALTH_POINTS = 1F;
+
     private GenomeEffects() {
         throw new AssertionError("No GenomeEffects instances");
     }
@@ -79,8 +91,8 @@ public final class GenomeEffects {
      * Server: rebuilds the animal's derived stats from its genome when its stamp changed. It sets
      * the gene factors and every attribute that the species record and the genome give ({@link
      * DinoNeedsUtils#applySpeciesAttributes}), and the size ({@code Dinosaur.updateScale}); health
-     * is cut to a lower maximum. Health regeneration has no reader yet: its value is ready in the
-     * gene factors.
+     * is cut to a lower maximum. The health regen gene sets no attribute: {@link #tickRegen} reads
+     * its factor from the gene factors each tick.
      *
      * <p>Returns at once, and leaves the stamp unset so the next call tries again, while the
      * species records are not loaded. With no gene data (an empty gene table) it still sets the
@@ -274,6 +286,79 @@ public final class GenomeEffects {
         }
         double factor = animal.geneFactors().factor(GeneInit.IMMUNITY.get());
         return poisonTimeScale(factor, NublarConfig.editing().immunityImmuneAt());
+    }
+
+    /**
+     * Returns the ticks between two natural heals of 1 health point: the species' {@code
+     * stats.health_regen_ticks_per_half_heart} ÷ the health regen factor, rounded, and at least 1
+     * (D922). A gain heals sooner and a loss later: a factor of 1.25 turns 20 ticks into 16, and
+     * 0.5 turns them into 40. A factor of 0 or less, or not a number, gives no natural healing.
+     *
+     * @param speciesTicks the species' ticks for 1 health point
+     * @param regenFactor the health regen factor
+     * @return the interval in ticks, 1 or more; empty when the animal does not heal by itself
+     * @throws IllegalArgumentException if {@code speciesTicks} is below 0
+     */
+    public static OptionalInt regenIntervalTicks(int speciesTicks, double regenFactor) {
+        if (speciesTicks < 0) {
+            throw new IllegalArgumentException(
+                    "speciesTicks must be 0 or more, not " + speciesTicks);
+        }
+        int ticks = intervalTicks(speciesTicks, regenFactor);
+        return ticks == NO_REGEN ? OptionalInt.empty() : OptionalInt.of(ticks);
+    }
+
+    /** {@link #regenIntervalTicks} with {@link #NO_REGEN} for none: the tick allocates nothing. */
+    private static int intervalTicks(int speciesTicks, double regenFactor) {
+        if (!(regenFactor > 0)) {
+            return NO_REGEN;
+        }
+        return Math.clamp(Math.round(speciesTicks / regenFactor), 1, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Server, each tick: the natural healing of D922. While the animal lives and its health is
+     * below its maximum, it heals 1 health point when the game time reaches {@code
+     * nextRegenGameTime}, and the next heal comes one interval later ({@link #regenIntervalTicks}
+     * of its species' rate and its health regen factor). At full health, and with no timer set, the
+     * timer starts again from now: the first heal comes one full interval after a hurt, and one
+     * interval after a load. A dead animal, and one whose species has no rate, keeps no timer.
+     * Hunger plays no part (D771 is F2.4). Vanilla heals no mob by itself, so {@link
+     * LivingEntity#heal} is the whole mechanism.
+     *
+     * <p>{@code Dinosaur.tick} calls it, not the AI step, which vanilla skips for a mob with no AI.
+     * A few field reads, one gene factor look-up and no allocation.
+     *
+     * @param animal the animal, on the server
+     * @param nextRegenGameTime the game time of the next heal, or {@link #REGEN_NOT_SET}
+     * @return the new timer: the game time of the next heal, or {@link #REGEN_NOT_SET}
+     */
+    static long tickRegen(Dinosaur animal, long nextRegenGameTime) {
+        int interval = animal.isDeadOrDying() ? NO_REGEN : regenTicksOf(animal);
+        if (interval == NO_REGEN) {
+            return REGEN_NOT_SET;
+        }
+        long now = animal.level().getGameTime();
+        if (nextRegenGameTime == REGEN_NOT_SET || animal.getHealth() >= animal.getMaxHealth()) {
+            return now + interval;
+        }
+        if (now < nextRegenGameTime) {
+            return nextRegenGameTime;
+        }
+        animal.heal(REGEN_HEALTH_POINTS);
+        return now + interval;
+    }
+
+    /** The animal's interval ({@link #intervalTicks}), or {@link #NO_REGEN}. Server only. */
+    private static int regenTicksOf(Dinosaur animal) {
+        // orElse(null) neither allocates nor boxes: the record holds the Integer.
+        Integer speciesTicks =
+                animal.getSpeciesData().stats().healthRegenTicksPerHalfHeart().orElse(null);
+        if (speciesTicks == null) {
+            return NO_REGEN;
+        }
+        return intervalTicks(
+                speciesTicks, animal.geneFactors().factor(GeneInit.HEALTH_REGEN.get()));
     }
 
     /**

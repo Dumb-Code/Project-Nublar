@@ -8,6 +8,11 @@ package net.dumbcode.projectnublar.api.dinosaur;
 public enum EditVerdict {
     /** The drive allows the wish: the server stores its own copy of it. */
     OK,
+    /**
+     * The screen made the wish or the preset on an older view of the Sequencer: the drive data in
+     * the slot or the rules changed since (D927). The packet's handler refuses it before the check.
+     */
+    STALE_VIEW,
     /** A share or a gene value is not a number: NaN or infinite. */
     NOT_A_NUMBER,
     /** The base share or a donor share is not a whole percent from 0 to 100. */

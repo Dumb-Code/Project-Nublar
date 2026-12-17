@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,7 +65,10 @@ class EditRulesCheckTest {
     private static final VariantLayer STRIPES = VariantLayer.ownSet("stripes");
     private static final VariantLayer SPOTS = VariantLayer.ownSet("spots");
 
-    /** A one-set species: Base and Belly for both sexes, stripes for males, spots for females. */
+    /**
+     * A one-set species: Base and Belly for both sexes, stripes for males, spots for females, and
+     * the detail layer eyes for both sexes.
+     */
     private static final BaseSpecies ONE_SET =
             new BaseSpecies(
                     true,
@@ -75,9 +79,14 @@ class EditRulesCheckTest {
                             new BaseSpecies.ColourLayer(BASE, null),
                             new BaseSpecies.ColourLayer(BELLY, null),
                             new BaseSpecies.ColourLayer(STRIPES, Gender.MALE),
-                            new BaseSpecies.ColourLayer(SPOTS, Gender.FEMALE)));
+                            new BaseSpecies.ColourLayer(SPOTS, Gender.FEMALE)),
+                    BaseSpecies.LookLists.NONE,
+                    eyesOf(VariantLayer.OWN_SET));
 
-    /** The fixture species of D811 with two variants: sorna has stripes, nublar has spots. */
+    /**
+     * The fixture species of D811 with two variants: sorna has stripes, nublar has spots, and both
+     * have the detail layer eyes.
+     */
     private static final BaseSpecies TWO_SETS =
             new BaseSpecies(
                     true,
@@ -92,7 +101,9 @@ class EditRulesCheckTest {
                             new BaseSpecies.ColourLayer(new VariantLayer(NUBLAR, "base"), null),
                             new BaseSpecies.ColourLayer(new VariantLayer(NUBLAR, "belly"), null),
                             new BaseSpecies.ColourLayer(
-                                    new VariantLayer(NUBLAR, "spots"), Gender.FEMALE)));
+                                    new VariantLayer(NUBLAR, "spots"), Gender.FEMALE)),
+                    BaseSpecies.LookLists.NONE,
+                    eyesOf(SORNA, NUBLAR));
 
     /**
      * {@link #ONE_SET} with a horn set, a horn colour and three special genes to pick: test data,
@@ -862,7 +873,7 @@ class EditRulesCheckTest {
 
     /**
      * A fixed layer is Base or a detail layer: its variant must be one of the species, and a
-     * pattern layer belongs in the order. Detail names are not checked until F2.2.
+     * pattern layer belongs in the order.
      */
     @Test
     void aFixedLayerOfAnUnknownVariantOrAPatternLayerIsRefused() {
@@ -915,6 +926,59 @@ class EditRulesCheckTest {
                         male(layerPicks(Map.of("eyes", NUBLAR), List.of())),
                         bothHatched(),
                         TWO_SETS));
+    }
+
+    /**
+     * A fixed layer that is not Base and not a detail layer of its variant for the chosen sex in
+     * the layer table is refused: a name that the table does not hold, a layer of the other sex
+     * only (the male Brachiosaurus blue), a horn layer of a species with no horns, and a pattern.
+     */
+    @Test
+    void anUnknownDetailLayerIsRefused() {
+        DriveData hatched = drive(100).withHatch(base);
+        BaseSpecies rex = table("tyrannosaurus_rex");
+
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(male(ownSetPick("wings")), hatched, ONE_SET));
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(female(ownSetPick("blue")), hatched, table("brachiosaurus")));
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(male(ownSetPick("horn1")), hatched, rex));
+        // A colour layer of the table is no detail layer either.
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID, check(male(ownSetPick("feet")), hatched, rex));
+    }
+
+    /**
+     * A detail layer of the layer table for the chosen sex is a fixed layer; the same name on a
+     * species whose table lacks it is refused.
+     */
+    @Test
+    void aKnownDetailLayerPasses() {
+        DriveData hatched = drive(100).withHatch(base);
+        BaseSpecies rex = table("tyrannosaurus_rex");
+        BaseSpecies brachiosaurus = table("brachiosaurus");
+        BaseSpecies triceratops = table("triceratops");
+
+        assertEquals(EditVerdict.OK, check(male(ownSetPick("eyes")), hatched, ONE_SET));
+        assertEquals(EditVerdict.OK, check(male(ownSetPick("teeth")), hatched, rex));
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(male(ownSetPick("teeth")), hatched, brachiosaurus));
+        assertEquals(EditVerdict.OK, check(female(ownSetPick("toes")), hatched, brachiosaurus));
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(female(ownSetPick("toes")), hatched, rex));
+        assertEquals(EditVerdict.OK, check(male(ownSetPick("horn2_grey")), hatched, triceratops));
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(male(ownSetPick("horn2_grey")), hatched, brachiosaurus));
+        BaseSpecies.DetailLayer femaleHorn =
+                new BaseSpecies.DetailLayer(VariantLayer.ownSet("horn1"), Gender.FEMALE);
+        assertTrue(triceratops.detailLayers().contains(femaleHorn));
     }
 
     /**
@@ -1571,6 +1635,44 @@ class EditRulesCheckTest {
     /** A copy of {@code wish} for a male (sure) with the Phenotype {@code picks}. */
     private static DinoData male(DinoData wish, Phenotype picks) {
         return wish.withGenderChoice(GenderChoice.MALE, true).withLookChoices(look(picks));
+    }
+
+    /** A 100 % wish for a female (sure) with the Phenotype {@code picks}. */
+    private static DinoData female(Phenotype picks) {
+        return mix(100).withGenderChoice(GenderChoice.FEMALE, true).withLookChoices(look(picks));
+    }
+
+    /** Layer picks with one fixed layer of the own set and no order. */
+    private static Phenotype ownSetPick(String layer) {
+        return layerPicks(Map.of(layer, VariantLayer.OWN_SET), List.of());
+    }
+
+    /** The detail layer eyes of both sexes in each of {@code variants}. */
+    private static List<BaseSpecies.DetailLayer> eyesOf(String... variants) {
+        List<BaseSpecies.DetailLayer> eyes = new ArrayList<>();
+        for (String variant : variants) {
+            for (Gender sex : Gender.values()) {
+                eyes.add(new BaseSpecies.DetailLayer(new VariantLayer(variant, "eyes"), sex));
+            }
+        }
+        return eyes;
+    }
+
+    /**
+     * {@link #ONE_SET}'s colour layers with the detail layers of a species of the mod, from the
+     * layer table, as both {@link BaseSpecies#of} methods fill them.
+     */
+    private static BaseSpecies table(String species) {
+        return new BaseSpecies(
+                true,
+                false,
+                false,
+                ONE_SET.variants(),
+                ONE_SET.colourLayers(),
+                BaseSpecies.LookLists.NONE,
+                BaseSpecies.detailLayersOf(
+                        Identifier.fromNamespaceAndPath("projectnublar", species),
+                        ONE_SET.variants()));
     }
 
     private EditVerdict checkMaleOrder(List<VariantLayer> order) {

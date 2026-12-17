@@ -725,6 +725,11 @@ public final class GameTestInit {
                 () -> GenomeGameTests::theEggAndTheAnimalReadOneValue);
         TEST_FUNCTIONS.register("everychickenandparrotvariantcountsathalf",
                 () -> GenomeGameTests::everyChickenAndParrotVariantCountsAtHalf);
+        // The natural heal and the health regen gene (F1.5b Task 15, D922).
+        TEST_FUNCTIONS.register("aregengenehealssooner",
+                () -> HealingGameTests::aRegenGeneHealsSooner);
+        TEST_FUNCTIONS.register("ananimalwithnoaistillheals",
+                () -> HealingGameTests::anAnimalWithNoAiStillHeals);
         // The hatch roll (F1.5 Task 8).
         TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
                 () -> GenomeHatchGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);

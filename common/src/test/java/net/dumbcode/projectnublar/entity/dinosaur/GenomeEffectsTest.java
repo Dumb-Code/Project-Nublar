@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -52,6 +53,9 @@ class GenomeEffectsTest {
     /** Vanilla's safe fall distance, {@code Attributes.SAFE_FALL_DISTANCE}'s default. */
     private static final double VANILLA_SAFE_FALL = 3;
 
+    /** Game ticks in one minute. */
+    private static final double TICKS_PER_MINUTE = 1200;
+
     private static final Genes.Gene SPEED = gene("speed");
     private static final GeneData BEE = new GeneData(Map.of(SPEED, 30.0), Map.of());
 
@@ -66,7 +70,7 @@ class GenomeEffectsTest {
                     entry("defense", "ARMOR (Task 6)"),
                     entry("speed", "MOVEMENT_SPEED (Task 6)"),
                     entry("size", "SCALE, BodyFit and Dominance"),
-                    entry("health_regen", "value only: no regeneration reader yet"),
+                    entry("health_regen", "the natural heal interval (F1.5b Task 15)"),
                     entry("stomach_capacity", "the hunger fall per day"),
                     entry("eat_rate", "value only: F2.4 (the bite time)"),
                     entry("thirst", "the thirst fall per day"),
@@ -219,6 +223,39 @@ class GenomeEffectsTest {
         assertEquals(1.25, GenomeEffects.oxygenBonus(2.25), TOLERANCE);
         assertEquals(0, GenomeEffects.oxygenBonus(1), TOLERANCE);
         assertEquals(0, GenomeEffects.oxygenBonus(0.7), TOLERANCE);
+    }
+
+    /** The worked examples of Task 15: a test species with a rate of 20 ticks per health point. */
+    @Test
+    void theRegenGeneScalesTheSpeciesInterval() {
+        assertEquals(OptionalInt.of(20), GenomeEffects.regenIntervalTicks(20, 1));
+        assertEquals(OptionalInt.of(16), GenomeEffects.regenIntervalTicks(20, 1.25));
+        assertEquals(OptionalInt.of(40), GenomeEffects.regenIntervalTicks(20, 0.5));
+        // Rounded to whole ticks, and never below 1.
+        assertEquals(OptionalInt.of(7), GenomeEffects.regenIntervalTicks(20, 3));
+        assertEquals(OptionalInt.of(1), GenomeEffects.regenIntervalTicks(1, 4));
+        assertEquals(OptionalInt.of(1), GenomeEffects.regenIntervalTicks(0, 1));
+    }
+
+    /** A Tyrannosaurus (310 ticks, 155 health) with +25 % heals fully in 32 minutes, not 40. */
+    @Test
+    void aTyrannosaurusWithTwentyFivePercentRegenHealsFullyInThirtyTwoMinutes() {
+        int interval = GenomeEffects.regenIntervalTicks(310, 1.25).orElseThrow();
+        assertEquals(248, interval);
+        assertEquals(32, interval * 155 / TICKS_PER_MINUTE, 0.05);
+        int plain = GenomeEffects.regenIntervalTicks(310, 1).orElseThrow();
+        assertEquals(40, plain * 155 / TICKS_PER_MINUTE, 0.05);
+    }
+
+    @Test
+    void aRegenFactorOfZeroOrLessGivesNoHealing() {
+        assertEquals(OptionalInt.empty(), GenomeEffects.regenIntervalTicks(20, 0));
+        assertEquals(OptionalInt.empty(), GenomeEffects.regenIntervalTicks(20, -0.5));
+        assertEquals(OptionalInt.empty(), GenomeEffects.regenIntervalTicks(20, Double.NaN));
+        // A tiny factor gives the longest interval, not an overflow.
+        assertEquals(
+                OptionalInt.of(Integer.MAX_VALUE), GenomeEffects.regenIntervalTicks(386, 1e-12));
+        assertThrows(IllegalArgumentException.class, () -> GenomeEffects.regenIntervalTicks(-1, 1));
     }
 
     @Test

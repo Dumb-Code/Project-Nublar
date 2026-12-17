@@ -753,7 +753,7 @@ public final class NublarConfig {
                             "Fossils seek their own biome group. Amber Ore can move to any",
                             "fossil biome group. A vein touching cave air stays in place.",
                             "A vein with no suitable wall stays buried. 0 turns the move off.")
-                    .defineInRange("exposed_vein_chance", 1.0, 0.0, 1.0);
+                    .defineInRange("exposed_vein_chance", 0.42, 0.0, 1.0);
             qualitySpreadSame = builder
                     .comment("Weight for keeping the vein's base quality.")
                     .defineInRange("quality_spread.same", 0.70, 0.0, 1.0);

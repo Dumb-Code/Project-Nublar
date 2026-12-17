@@ -20,7 +20,7 @@ How to read the table:
 | `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
 | `clade` | root | string | Optional. The key of other species' `prey_preferences` | planned: F2.1 |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
-| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart | planned: F2.1, F2.4 |
+| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.1, F2.4 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
 | `speed` | `stats` | number | Required. 0.05 to 2.0 | planned: F2.1, F2.4 |
@@ -36,9 +36,9 @@ How to read the table:
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
 | `growth_days` | `growth` | whole number | Required. In-game days from hatch to full size | planned: F2.1 |
-| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | planned: F2.1, F2.2 |
-| `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max` | planned: F2.1 |
-| `height_range_max` | `growth` | number | Optional. 0.01 to 15 | planned: F2.1 |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll); planned: F2.1, F2.2 |
+| `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
+| `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height | planned: F2.1 |
 | `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll`; planned: F2.1 |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |

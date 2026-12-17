@@ -152,6 +152,38 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "thesyringetabhasonlydinosaursanddonors",
                 () -> SyringeTabGameTests::theSyringeTabHasOnlyDinosaursAndDonors);
+        // The Edit tab's view and the answer to each request (F1.5b Task 16, D927).
+        TEST_FUNCTIONS.register(
+                "awishofanoldversionisrefusedandgetstheview",
+                () -> EditViewGameTests::aWishOfAnOldVersionIsRefusedAndGetsTheView);
+        TEST_FUNCTIONS.register(
+                "astalerefusalsyncsthegenomeandtheretryisstored",
+                () -> EditViewGameTests::aStaleRefusalSyncsTheGenomeAndTheRetryIsStored);
+        TEST_FUNCTIONS.register(
+                "apresetofanoldversionisrefused",
+                () -> EditViewGameTests::aPresetOfAnOldVersionIsRefused);
+        TEST_FUNCTIONS.register(
+                "twoeditsinarowbothpass", () -> EditViewGameTests::twoEditsInARowBothPass);
+        TEST_FUNCTIONS.register(
+                "otherdrivedataraisetheversion",
+                () -> EditViewGameTests::otherDriveDataRaiseTheVersion);
+        TEST_FUNCTIONS.register(
+                "thesequencersowndrivewritesdonot",
+                () -> EditViewGameTests::theSequencersOwnDriveWritesDoNot);
+        TEST_FUNCTIONS.register(
+                "adatareloadandaconfigreloadraiseit",
+                () -> EditViewGameTests::aDataReloadAndAConfigReloadRaiseIt);
+        TEST_FUNCTIONS.register(
+                "theanswergoestothesenderonly",
+                () -> EditViewGameTests::theAnswerGoesToTheSenderOnly);
+        TEST_FUNCTIONS.register(
+                "oftwoplayersthelasteditwins",
+                () -> EditViewGameTests::ofTwoPlayersTheLastEditWins);
+        TEST_FUNCTIONS.register(
+                "anoversizeddonororgenemapfailsthedecode",
+                () -> EditViewGameTests::anOversizedDonorOrGeneMapFailsTheDecode);
+        TEST_FUNCTIONS.register(
+                "thegenelistfitsitsbound", () -> EditViewGameTests::theGeneListFitsItsBound);
     }
 
     private GeneTestInit() {

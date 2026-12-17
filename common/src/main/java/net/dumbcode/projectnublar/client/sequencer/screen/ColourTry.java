@@ -5,8 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import org.jetbrains.annotations.Nullable;
@@ -15,18 +15,34 @@ import org.jetbrains.annotations.Nullable;
  * The colour try of a page: the layer colours that the preview shows and that only Apply sends, the
  * selected layer and the swap of the donor swatches. The page keeps one for its screen, so closing
  * the window keeps it and closing the screen drops it. One Apply at a time: Apply notes the colours
- * that it sent, and while they wait Apply is off ({@link #isAwaited}). The wait ends at the
- * server's acceptance, a synced genome that holds the sent colours ({@link #follow}), or at the
- * server's refusal ({@link #refused}); a later send of the page replaces the sent colours, and the
- * try takes its colours on the layers that still hold the sent ones ({@link #sending}). Closing the
- * screen drops it with the page. The player may go on trying while it waits, and no other sync
- * drops that try. Not thread-safe: the client thread only.
+ * and the number of the send that it waits for, and while they wait Apply is off ({@link
+ * #isAwaited}). A later send of the page takes over the wait with its own number and colours, and
+ * the try takes its colours on the layers that still hold the sent ones ({@link #sending}).
+ *
+ * <p>The wait ends at the server's answer to that very send ({@link #answered}, F1.5b Task 16): a
+ * refusal ends it and keeps the try; {@code OK} marks the try as saved, and the next genome that
+ * the server syncs is the saved one, also when the server stored another colour than the one sent
+ * ({@link #follow}). A sync before the answer, such as another player's edit, changes nothing, and
+ * no other sync drops the try. The player may go on trying while it waits. Not thread-safe: the
+ * client thread only.
  */
 final class ColourTry {
     private @Nullable Map<VariantLayer, LayerColour> colours;
 
-    /** The colours that Apply sent, until the server accepts or refuses them; null for none. */
+    /** The colours that the awaited send holds, until the wait ends; null for none. */
     private @Nullable Map<VariantLayer, LayerColour> sent;
+
+    /** The number of the send that the wait is for. */
+    private int awaitedNumber;
+
+    /** The number of the page's last send. */
+    private int lastNumber;
+
+    /** True from the server's {@code OK} of the awaited send until the next synced genome. */
+    private boolean saved;
+
+    /** The genome that the client held at the {@code OK}, by identity; the next is the saved. */
+    private @Nullable DinoData heldAtAnswer;
 
     private @Nullable VariantLayer selected;
     private boolean swapped;
@@ -81,45 +97,56 @@ final class ColourTry {
     }
 
     /**
-     * Notes the colours that Apply sent: Apply is off until the server answers.
+     * Notes the colours that Apply sent, with the number of its send, the page's last ({@link
+     * #sending}): Apply is off until the server answers that number.
      *
      * @param colours the layer colours of the sent genome
      */
     void sent(Map<VariantLayer, LayerColour> colours) {
         this.sent = Map.copyOf(colours);
+        this.awaitedNumber = this.lastNumber;
+        this.saved = false;
     }
 
     /**
-     * Returns the page's send of its candidate that keeps the wait of an Apply in step: a later
-     * send while the sent colours wait, such as another base or a donor that leaves before the
-     * server's sync, replaces them with its own, and the try follows it ({@link #followSend}). The
-     * wait then ends when the server's genome holds the later colours ({@link #follow}), or at a
-     * refusal. Apply notes its own colours after its send ({@link #sent}).
+     * Returns the page's send of its candidate that keeps the wait of an Apply in step: it notes
+     * the number of each send, and a later send while the sent colours wait, such as another base
+     * or a donor that leaves, takes over the wait with its own number and colours, and the try
+     * follows it ({@link #takeOver}). Apply notes its own colours after its send ({@link #sent}).
      *
-     * @param send the send of the edit packet
+     * @param send the send of the edit packet, which returns the number of each send
      * @return the send to give the page's candidate
      */
-    Consumer<DinoData> sending(Consumer<DinoData> send) {
+    EditCandidate.Send sending(EditCandidate.Send send) {
         Objects.requireNonNull(send, "send");
-        return wish -> {
+        return (wish, viewVersion) -> {
+            int number = send.send(wish, viewVersion);
+            this.lastNumber = number;
             Map<VariantLayer, LayerColour> replaced = this.sent;
             if (replaced != null) {
                 Map<VariantLayer, LayerColour> later = Map.copyOf(wish.layerColours());
                 this.sent = later;
-                followSend(replaced, later);
+                this.awaitedNumber = number;
+                this.saved = false;
+                takeOver(replaced, later, false);
             }
-            send.accept(wish);
+            return number;
         };
     }
 
     /**
-     * Takes a later send into the try: a layer that still has the colour that Apply sent takes the
-     * later send's colour, or none when the send dropped it, such as the swatch of a donor that
-     * left. A layer that the player changed after Apply keeps the change. A try equal to the later
-     * colours ends.
+     * Takes new colours into the try in place of the sent ones: a layer that still has the colour
+     * that Apply sent takes the new colour, or none when there is none, such as the swatch of a
+     * donor that left. A layer that the player changed after the send keeps the change. Only at the
+     * saved genome does a try equal to the new colours end; while a later send waits, the try
+     * stays, so a refusal of that send still leaves the colours to apply again.
+     *
+     * @param saved true when {@code later} is the saved genome's colours
      */
-    private void followSend(
-            Map<VariantLayer, LayerColour> replaced, Map<VariantLayer, LayerColour> later) {
+    private void takeOver(
+            Map<VariantLayer, LayerColour> replaced,
+            Map<VariantLayer, LayerColour> later,
+            boolean saved) {
         Map<VariantLayer, LayerColour> tried = this.colours;
         if (tried == null) {
             return;
@@ -139,7 +166,8 @@ final class ColourTry {
                 kept.put(layer, next);
             }
         }
-        Map<VariantLayer, LayerColour> followed = kept.equals(later) ? null : Map.copyOf(kept);
+        Map<VariantLayer, LayerColour> followed =
+                saved && kept.equals(later) ? null : Map.copyOf(kept);
         if (!Objects.equals(followed, tried)) {
             this.colours = followed;
             this.version++;
@@ -152,35 +180,23 @@ final class ColourTry {
     }
 
     /**
-     * Follows the Sequencer's genome: a genome that holds the sent colours is the server's
-     * acceptance. While nothing waits, or at the acceptance, a try equal to the genome's colours
-     * ends. While the sent colours wait, any other sync changes nothing.
+     * Takes the server's answer to an edit packet of the page. An answer of another number changes
+     * nothing. A refusal of the awaited send ends the wait and keeps the try, unless the try is the
+     * colours that the genome holds. Its {@code OK} marks the try as saved: the next genome that
+     * the server syncs ends the wait ({@link #follow}).
      *
-     * @param server the Sequencer's genome as the client has it
-     * @return {@link Answer#ACCEPTED} for the acceptance of the sent colours, else {@link
-     *     Answer#NONE}
+     * @param number the number of the answered send
+     * @param verdict the server's verdict
+     * @param server the Sequencer's genome as the client has it, or null when the block is gone
+     * @return {@link Answer#REFUSED} for a refusal of the awaited send, else {@link Answer#NONE}
      */
-    Answer follow(DinoData server) {
-        Map<VariantLayer, LayerColour> held = server.layerColours();
-        Map<VariantLayer, LayerColour> waiting = this.sent;
-        if (waiting != null && !waiting.equals(held)) {
+    Answer answered(int number, EditVerdict verdict, @Nullable DinoData server) {
+        if (this.sent == null || this.saved || number != this.awaitedNumber) {
             return Answer.NONE;
         }
-        this.sent = null;
-        dropWhenHeld(held);
-        return waiting != null ? Answer.ACCEPTED : Answer.NONE;
-    }
-
-    /**
-     * Takes the server's refusal of an edit packet while the sent colours wait: one Apply at a
-     * time, so it is theirs. The try stays, unless it is the colours that the genome holds. Without
-     * a wait it changes nothing.
-     *
-     * @param server the Sequencer's genome as the client has it, or null when the block is gone
-     * @return {@link Answer#REFUSED} when colours that Apply sent waited, else {@link Answer#NONE}
-     */
-    Answer refused(@Nullable DinoData server) {
-        if (this.sent == null) {
+        if (verdict == EditVerdict.OK) {
+            this.saved = true;
+            this.heldAtAnswer = server;
             return Answer.NONE;
         }
         this.sent = null;
@@ -188,6 +204,33 @@ final class ColourTry {
             dropWhenHeld(server.layerColours());
         }
         return Answer.REFUSED;
+    }
+
+    /**
+     * Follows the Sequencer's genome. After the server's {@code OK} of the awaited send, the next
+     * synced genome is the saved one: each layer of the try that still holds its sent colour takes
+     * the genome's colour, a layer that the player changed after the send stays, and the wait ends.
+     * The server always syncs an accepted edit after its answer. Before the answer any sync changes
+     * nothing. While nothing waits, a try equal to the genome's colours ends.
+     *
+     * @param server the Sequencer's genome as the client has it; a new object at each sync
+     * @return {@link Answer#ACCEPTED} when the saved genome ended the wait, else {@link
+     *     Answer#NONE}
+     */
+    Answer follow(DinoData server) {
+        Map<VariantLayer, LayerColour> waiting = this.sent;
+        if (waiting == null) {
+            dropWhenHeld(server.layerColours());
+            return Answer.NONE;
+        }
+        if (!this.saved || server == this.heldAtAnswer) {
+            return Answer.NONE;
+        }
+        this.sent = null;
+        this.saved = false;
+        this.heldAtAnswer = null;
+        takeOver(waiting, server.layerColours(), true);
+        return Answer.ACCEPTED;
     }
 
     private void dropWhenHeld(Map<VariantLayer, LayerColour> held) {
@@ -230,9 +273,9 @@ final class ColourTry {
 
     /** The server's answer to a try that Apply sent. */
     enum Answer {
-        /** No answer in this sync. */
+        /** No end of the wait. */
         NONE,
-        /** The genome holds the sent colours. */
+        /** The saved genome came: the wait ended, and the try took the saved colours. */
         ACCEPTED,
         /** The server refused the sent colours; the try stays. */
         REFUSED

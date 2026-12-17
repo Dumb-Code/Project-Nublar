@@ -274,9 +274,15 @@ public final class ColourButtonGameTests {
         return last;
     }
 
-    /** Runs the "Save preset" packet's server handler for {@code player}, as the loader does. */
+    /**
+     * Runs the "Save preset" packet's server handler for {@code player}, as the loader does, with
+     * the Sequencer's view version now (F1.5b Task 16). The player has the Sequencer's menu open
+     * ({@link #openScreen}).
+     */
     private static void savePreset(ServerPlayer player, Map<VariantLayer, LayerColour> colours) {
-        new SaveColourPresetPacket(player.containerMenu.containerId, colours)
+        SequencerMenu menu = (SequencerMenu) player.containerMenu;
+        int version = ((SequencerBlockEntity) menu.machine()).viewVersion();
+        new SaveColourPresetPacket(menu.containerId, colours, version, 1)
                 .handle(player, SpeciesRegistry::get);
     }
 

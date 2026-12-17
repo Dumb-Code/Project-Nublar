@@ -23,7 +23,9 @@ import org.jetbrains.annotations.Nullable;
  * the server's check passes and that differs from the Sequencer's genome; any other goes back to
  * that genome, and a refusal of the check gives its reason to the page. While a sent candidate
  * waits for the server's answer, the sent candidate stands in for the Sequencer's genome, so a
- * quick change back to the old value is sent too.
+ * quick change back to the old value is sent too. A send carries the version of the view that the
+ * edit began on ({@link EditView}): the one at the first change of a hold, so a drive swapped
+ * during a drag never gives the old candidate the new version (D927).
  *
  * <p>While no control is held, the candidate follows the Sequencer's genome when the server syncs a
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
@@ -42,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  */
 final class EditCandidate {
     private final Function<DinoData, EditModel> modelOf;
-    private final Consumer<DinoData> send;
+    private final Send send;
     private final Consumer<EditVerdict> refused;
     private final Supplier<@Nullable EntityType<?>> firstBase;
     private final Consumer<EntityType<?>> claim;
@@ -58,6 +60,9 @@ final class EditCandidate {
 
     /** The control that changed the candidate and has not let go yet; null for none. */
     private @Nullable Object heldControl;
+
+    /** The view version at the start of the hold: its release sends with it. */
+    private int heldViewVersion = EditView.NO_VERSION;
 
     /** The candidate last sent, from the send until the server syncs its genome; null for none. */
     private @Nullable DinoData awaited;
@@ -87,7 +92,8 @@ final class EditCandidate {
      * Makes the candidate of a page, an empty genome until the first {@link #follow}.
      *
      * @param modelOf builds the model of a candidate from what the page knows now
-     * @param send sends a candidate to the server in the checked edit packet
+     * @param send sends a candidate to the server in the checked edit packet, with the version of
+     *     the view that the edit began on, and returns the number of the send
      * @param refused takes the reason when the server's check refuses a released candidate, which
      *     then goes back
      * @param firstBase gives the base of a start whose genome has no dinosaur base ({@link
@@ -98,7 +104,7 @@ final class EditCandidate {
      */
     EditCandidate(
             Function<DinoData, EditModel> modelOf,
-            Consumer<DinoData> send,
+            Send send,
             Consumer<EditVerdict> refused,
             Supplier<@Nullable EntityType<?>> firstBase,
             Consumer<EntityType<?>> claim) {
@@ -233,15 +239,19 @@ final class EditCandidate {
 
     /**
      * Installs a changed candidate from a control of the page and builds its model at once. The
-     * control holds the candidate until it lets go ({@link #release}). A change drops the colours
-     * that the drive locks in the start ({@link #withoutLocked}); a control that is back at the
-     * start changes nothing and keeps them.
+     * control holds the candidate until it lets go ({@link #release}); the first change of a hold
+     * notes the version of the view now ({@link EditView}), which the release sends. A change drops
+     * the colours that the drive locks in the start ({@link #withoutLocked}); a control that is
+     * back at the start changes nothing and keeps them.
      *
      * @param control the control that changed it, such as a donor slider
      * @param next the new candidate; the model keeps its own copy
      * @throws NullPointerException if an argument is null
      */
     void change(Object control, DinoData next) {
+        if (this.heldControl == null) {
+            this.heldViewVersion = EditView.version();
+        }
         this.heldControl = Objects.requireNonNull(control, "control");
         Objects.requireNonNull(next, "next");
         boolean dropsLocked = !this.lockedColours.isEmpty() && !next.equals(this.unchanged);
@@ -265,9 +275,10 @@ final class EditCandidate {
     /**
      * Ends the hold of a control. When the control is the one that holds the candidate, sends a
      * candidate that the server's check passes and that differs from the genome the server will
-     * hold: the candidate last sent while its answer is awaited, else the Sequencer's genome. Any
-     * other candidate goes back to that genome ({@link #goBack}); when the check refused it, its
-     * reason goes to the page, so the player sees why. The release of another control does nothing.
+     * hold, with the view version of the hold's start: the candidate last sent while its answer is
+     * awaited, else the Sequencer's genome. Any other candidate goes back to that genome ({@link
+     * #goBack}); when the check refused it, its reason goes to the page, so the player sees why.
+     * The release of another control does nothing.
      *
      * @param control the control that the player let go of
      * @return true when the release sent the candidate
@@ -282,7 +293,7 @@ final class EditCandidate {
         if (shown.isSendable(expected)) {
             DinoData sent = shown.candidate();
             this.awaited = sent;
-            this.send.accept(wishOf(sent, expected));
+            this.send.send(wishOf(sent, expected), this.heldViewVersion);
             return true;
         }
         boolean changed = !this.candidate.equals(expected);
@@ -400,5 +411,18 @@ final class EditCandidate {
             throw new IllegalStateException("the candidate has no model yet");
         }
         return built;
+    }
+
+    /** The send of the checked edit packet: the screen's {@code SequencerScreen#sendUpdate}. */
+    @FunctionalInterface
+    interface Send {
+        /**
+         * Sends a wish to the server.
+         *
+         * @param wish the candidate to send
+         * @param viewVersion the version of the view that the edit began on
+         * @return the number of the send, which the server's answer carries
+         */
+        int send(DinoData wish, int viewVersion);
     }
 }

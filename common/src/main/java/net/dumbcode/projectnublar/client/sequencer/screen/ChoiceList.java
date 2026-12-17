@@ -12,12 +12,14 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -32,6 +34,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /** The horn and special lists and the left-column Phenotype editor (D811). Client thread. */
@@ -577,10 +580,13 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {
             boolean male = genome.genderChoice() == GenderChoice.MALE;
+            Gender sex = male ? Gender.MALE : Gender.FEMALE;
+            Identifier species = EntityType.getKey(genome.getBaseDino());
             boolean first = true;
             for (DinoLayer layer : CommonClientClass.getDinoLayers(genome.getBaseDino(), male)) {
                 String name = layer.getLayerName();
-                if (layer.getBasicLayer() != -1 || name.startsWith("horn")) {
+                if (!SpeciesLayers.isDetail(species, VariantLayer.OWN_SET, sex, name)
+                        || name.startsWith("horn")) {
                     continue;
                 }
                 if (first) {

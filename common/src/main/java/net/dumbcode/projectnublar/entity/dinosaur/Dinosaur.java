@@ -330,6 +330,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** What the last stat rebuild read ({@link GenomeEffects}); null before the first one. */
     private @Nullable EffectStamp effectStamp;
     /**
+     * Server: the game time of the next natural heal ({@link GenomeEffects#tickRegen}, D922), or
+     * {@link GenomeEffects#REGEN_NOT_SET}. Not saved: after a load the first heal comes one
+     * interval later.
+     */
+    private long nextRegenGameTime = GenomeEffects.REGEN_NOT_SET;
+    /**
      * Server: the animal was loaded with vanilla's saved health ({@link LivingEntity#TAG_HEALTH}).
      * Every save has the key, so a chunk load, a dimension change and {@code /summon} with data
      * that holds a health set it. An animal spawned from an item with entity data (a spawn egg)
@@ -1428,7 +1434,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * The server-side tick is a fixed sequence of steps; the call order below matches the
      * original inline code exactly and must not change. Before them, on the server: the
      * first-tick set-up ({@link #onFirstServerTick}), or the species attributes again after a
-     * data pack reload.
+     * data pack reload; then the natural heal ({@link GenomeEffects#tickRegen}), here and not in
+     * the AI step, which vanilla skips for a mob with no AI.
      */
     @Override
     public void tick() {
@@ -1439,6 +1446,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 // A data pack load or reload since the last tick; else this is one int compare.
                 this.refreshSpeciesAttributes();
             }
+            this.nextRegenGameTime = GenomeEffects.tickRegen(this, this.nextRegenGameTime);
         }
         super.tick();
 

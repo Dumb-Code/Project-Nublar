@@ -938,9 +938,9 @@ public final class EditRules {
     /**
      * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
      * sure sex, every variant hatched on the drive, an order of colour layers of the sex, each once
-     * and never the base, and fixed layers (Base and the detail layers) that are not a colour layer
-     * of the species for either sex. Detail layer names are not checked: no table of them is on the
-     * server until F2.2.
+     * and never the base, and fixed layers that are Base or a detail layer of their variant for the
+     * sex ({@link BaseSpecies#isDetailLayer}, from the layer table {@link SpeciesLayers}): so a
+     * pattern of either sex and an unknown name are refused.
      */
     private static EditVerdict checkLayerPicks(
             LayerPicks picks, DinoData wish, EditContext context) {
@@ -962,9 +962,8 @@ public final class EditRules {
         }
         for (Map.Entry<String, String> fixed : picks.fixedLayers().entrySet()) {
             VariantLayer layer = new VariantLayer(fixed.getValue(), fixed.getKey());
-            // Random asks for either sex: a pattern of the other sex is no detail layer either.
             if (!BaseSpecies.BASE_LAYER.equals(fixed.getKey())
-                    && species.isColourLayer(layer, GenderChoice.RANDOM)) {
+                    && !species.isDetailLayer(layer, choice)) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
         }

@@ -16,9 +16,7 @@ import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
-import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
-import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -930,13 +928,14 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return addWidget(widget);
     }
 
-    /**
-     * Sends the Edit tab's data to this Sequencer on the server ({@link UpdateEditInfoPacket}).
-     *
-     * @param data the Edit tab's data
-     */
-    public void sendUpdate(DinoData data) {
-        Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
+    /** Sends the Edit tab's data made on the screen's view now; returns the send's number. */
+    public int sendUpdate(DinoData data) {
+        return sendUpdate(data, EditView.version());
+    }
+
+    /** Sends the Edit tab's data made on view {@code viewVersion} ({@link EditView#send}). */
+    public int sendUpdate(DinoData data, int viewVersion) {
+        return EditView.send(data, this.menu.pos(), viewVersion);
     }
 
     /** Sends a base pick, or Begin with one, to this Sequencer ({@link BasePickPayload}). */
@@ -952,11 +951,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
     }
 
-    /** Hands the server's refusal of an edit packet to the Edit page (Task 20). */
-    public static void acceptEditRefusal(EditRefusalPayload refusal) {
-        if (Minecraft.getInstance().gui.screen() instanceof SequencerScreen screen) {
-            screen.editPage.acceptEditRefusal(refusal);
-        }
+    @Override
+    public void removed() {
+        EditView.clear();
+        super.removed();
     }
 
     /** Returns the left edge of the 351 px screen, where the pages draw. */

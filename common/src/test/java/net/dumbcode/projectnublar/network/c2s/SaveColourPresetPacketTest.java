@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
  */
 class SaveColourPresetPacketTest {
     private static final int MENU_ID = 3;
+    private static final int VIEW_VERSION = 12;
+    private static final int REQUEST = 5;
 
     @BeforeAll
     static void bootstrap() {
@@ -40,7 +42,9 @@ class SaveColourPresetPacketTest {
                                 VariantLayer.ownSet("base"),
                                 new LayerColour(0x6B4F2A, 90, 100, 70),
                                 VariantLayer.ownSet("belly"),
-                                LayerColour.of(0xE0D2B4)));
+                                LayerColour.of(0xE0D2B4)),
+                        VIEW_VERSION,
+                        REQUEST);
         RegistryFriendlyByteBuf buf = newBuffer();
 
         SaveColourPresetPacket.STREAM_CODEC.encode(buf, packet);
@@ -67,7 +71,8 @@ class SaveColourPresetPacketTest {
             colours.put(VariantLayer.ownSet("layer" + i), LayerColour.of(0x336633));
         }
         assertThrows(
-                IllegalArgumentException.class, () -> new SaveColourPresetPacket(MENU_ID, colours));
+                IllegalArgumentException.class,
+                () -> new SaveColourPresetPacket(MENU_ID, colours, VIEW_VERSION, REQUEST));
     }
 
     /** A layer that comes twice fails the decode, as it fails the load of a save (D811). */
@@ -88,7 +93,10 @@ class SaveColourPresetPacketTest {
         assertThrows(DecoderException.class, () -> SaveColourPresetPacket.STREAM_CODEC.decode(buf));
     }
 
-    /** The wire format written by hand: the menu id, the count, then the colours. */
+    /**
+     * The wire format written by hand: the menu id, the count, the colours, then the view version
+     * and the request number.
+     */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeVarInt(MENU_ID);
@@ -101,6 +109,8 @@ class SaveColourPresetPacketTest {
             buf.writeVarInt(100);
             buf.writeVarInt(100);
         }
+        buf.writeVarInt(VIEW_VERSION);
+        buf.writeVarInt(REQUEST);
         return buf;
     }
 

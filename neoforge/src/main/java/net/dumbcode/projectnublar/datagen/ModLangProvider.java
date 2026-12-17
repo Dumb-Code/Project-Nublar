@@ -654,7 +654,7 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.risk.hatch", "Hatch risk");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.odd", "Odd behavior");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.trade_off",
-                "Stat trade-offs: %s%% of each gain");
+                "Stat trade-offs: %s%% of each gain, %s%% for Composure");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.narration",
                 "Hatch risk %s%%, odd behavior %s%%");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.summary", "Risk %s%% · %s");
@@ -774,6 +774,7 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "refused.colour_layer_unknown",
                 "A color is on a layer that this animal does not have");
         add(colour + "refused.preset_empty", "A preset needs at least one colored layer");
+        add(colour + "refused.stale_view", "Data changed, check again");
         add("gui." + Constants.MODID + ".sequencer.edit.no_dinosaur", "Sequence a dinosaur");
     }
 }

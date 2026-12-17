@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
+import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
@@ -96,7 +97,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientRecipeSynchronizedEvent.EVENT.register((client, recipes) -> storeRecipes(recipes));
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
         NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial);
-        NublarPayloads.setEditRefusalListener(SequencerScreen::acceptEditRefusal);
+        NublarPayloads.setEditListeners(EditView::answer, EditView::accept);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,

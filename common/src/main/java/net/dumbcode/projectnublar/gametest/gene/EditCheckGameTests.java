@@ -675,7 +675,11 @@ public final class EditCheckGameTests {
                                 new BaseSpecies.ColourLayer(new VariantLayer(SORNA, "base"), null),
                                 new BaseSpecies.ColourLayer(new VariantLayer(NUBLAR, "base"), null),
                                 new BaseSpecies.ColourLayer(stripes, Gender.MALE),
-                                new BaseSpecies.ColourLayer(belly, null)));
+                                new BaseSpecies.ColourLayer(belly, null)),
+                        BaseSpecies.LookLists.NONE,
+                        List.of(
+                                new BaseSpecies.DetailLayer(
+                                        new VariantLayer(SORNA, "eyes"), Gender.MALE)));
         LayerPicks picks =
                 new LayerPicks(Map.of("base", NUBLAR, "eyes", SORNA), List.of(stripes, belly));
         Phenotype phenotype =
@@ -1085,9 +1089,12 @@ public final class EditCheckGameTests {
                 wish + " changed the genome to " + sequencer.getDinoData());
     }
 
-    /** Runs the packet's server handler for {@code player}, as the loader does. */
+    /**
+     * Runs the packet's server handler for {@code player}, as the loader does, with the Sequencer's
+     * view version now (F1.5b Task 16).
+     */
     private static void send(ServerPlayer player, SequencerBlockEntity sequencer, DinoData wish) {
-        new UpdateEditInfoPacket(wish, sequencer.getBlockPos())
+        new UpdateEditInfoPacket(wish, sequencer.getBlockPos(), sequencer.viewVersion(), 1)
                 .handle(player, SpeciesRegistry::get);
     }
 }

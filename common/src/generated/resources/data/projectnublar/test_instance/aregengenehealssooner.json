@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aregengenehealssooner",
+  "function": "projectnublar:aregengenehealssooner",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

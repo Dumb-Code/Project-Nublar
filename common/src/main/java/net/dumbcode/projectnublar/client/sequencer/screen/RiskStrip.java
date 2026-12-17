@@ -7,11 +7,13 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.api.dinosaur.TradeOffPairs;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
@@ -36,9 +38,10 @@ import org.jetbrains.annotations.Nullable;
  * The risk strip of the Edit tab, under the effect panel in both views ({@code risk} of the
  * approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}): "Hatch risk" with a
  * short bar from green through amber to red and its percent, and "Odd behavior" with its percent,
- * from {@link GenomeRisk}. The hover text gives the stat trade-off strength. It shows chances only:
- * no text names a behaviour. The {@link SummaryLine} puts the hatch risk and the gender choice on
- * the Synthesis tab (decision 19).
+ * from {@link GenomeRisk}. The hover text gives the stat trade-off strength, and the smaller one
+ * that an intelligence gain costs Composure ({@link TradeOffPairs}). It shows chances only: no text
+ * names a behaviour. The {@link SummaryLine} puts the hatch risk and the gender choice on the
+ * Synthesis tab (decision 19).
  *
  * <p>A percent shows its new number in the frame of the change (D303); each bar's fill moves to its
  * new width in about 0.15 s on the spring of a value change, and with reduced motion at once. The
@@ -53,7 +56,7 @@ final class RiskStrip extends AbstractWidget {
     /** The key of the "Odd behavior" label. */
     static final String ODD_KEY = key("odd");
 
-    /** The key of the hover text: "Stat trade-offs: 20% of each gain". */
+    /** The key of the hover text: "Stat trade-offs: 20% of each gain, 10% for Composure". */
     static final String TRADE_OFF_KEY = key("trade_off");
 
     /** The key of the strip for the screen reader: "Hatch risk 13%, odd behavior 3%". */
@@ -102,7 +105,7 @@ final class RiskStrip extends AbstractWidget {
     private FittedText oddLabel = FittedText.EMPTY;
     private Component hatchText = percentText(0);
     private Component oddText = percentText(0);
-    private Component tradeOff = tradeOffText(this.risk);
+    private Component tradeOff = tradeOffText(this.risk, RiskCoefficients.DEFAULTS);
     private @Nullable Font font;
     private Identifier trackSprite = TRACK;
     private int dimText = ContrastLevel.STANDARD.dimText();
@@ -146,13 +149,19 @@ final class RiskStrip extends AbstractWidget {
     }
 
     /**
-     * Returns the hover text of the strip: the stat trade-off strength, "Stat trade-offs: 20% of
-     * each gain".
+     * Returns the hover text of the strip: "Stat trade-offs: 20% of each gain, 10% for Composure".
+     * The first percent is the trade-off strength; the second is the strength times the weight of
+     * the intelligence-to-Composure trade-off ({@link TradeOffPairs.Weight#INTELLIGENCE_STRESS}),
+     * from the same risk numbers that the gene values use.
      *
      * @param risk the genome's risk
+     * @param coefficients the risk numbers of the model ({@code EditModel.Sources#risk})
      */
-    static Component tradeOffText(Risk risk) {
-        return Component.translatable(TRADE_OFF_KEY, wholePercent(risk.tradeOffStrength()));
+    static Component tradeOffText(Risk risk, RiskCoefficients coefficients) {
+        double strength = risk.tradeOffStrength();
+        double composure = strength * TradeOffPairs.Weight.INTELLIGENCE_STRESS.factor(coefficients);
+        return Component.translatable(
+                TRADE_OFF_KEY, wholePercent(strength), wholePercent(composure));
     }
 
     /**
@@ -222,14 +231,15 @@ final class RiskStrip extends AbstractWidget {
      * to it.
      *
      * @param next the genome's risk
+     * @param coefficients the risk numbers of the model, for the hover text
      */
-    void show(Risk next) {
+    void show(Risk next, RiskCoefficients coefficients) {
         this.risk = next;
         this.hatch.set(next.failureChance());
         this.odd.set(next.abnormalChance());
         this.hatchText = percentText(next.failureChance());
         this.oddText = percentText(next.abnormalChance());
-        this.tradeOff = tradeOffText(next);
+        this.tradeOff = tradeOffText(next, coefficients);
         setMessage(narration(next));
     }
 

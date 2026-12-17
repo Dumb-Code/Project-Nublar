@@ -3,9 +3,10 @@
 Run from the worktree root: python -I tools/palettes/draft_palettes.py .  (add --check to print only)
 
 What it does:
-- Reads each species' layer lists from the renderer (client/CommonClientClass.java): the female list is
-  LAYER_REGISTRY, the male list MALE_LAYER_REGISTRY when the species has one. A layer with basic layer -1 is
-  fixed and gets no palette. "base" (the base pass colour) is a colour layer of every species.
+- Reads each species' layer lists per sex from the layer table that the renderer and the server share
+  (api/dinosaur/SpeciesLayers.java, the own set; F1.5b Task 14). A layer with colour index -1 is a detail layer
+  and gets no palette. "base" (the base pass colour) is a colour layer of every species. It stops when a species
+  file has no lists in the table, so it never runs on nothing.
 - For each colour layer of each sex whose texture exists, it measures the HSL of the texels that draw:
   alpha >= 0.1 (entityTranslucent discards less), and inside a face of the sex's model (uv_mask; texels
   that no face uses never draw). The layer's range is its 10th to 90th percentile
@@ -40,7 +41,7 @@ from PIL import Image
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 CHECK = "--check" in sys.argv
 COMMON = ROOT / "common/src/main"
-LAYERS_JAVA = COMMON / "java/net/dumbcode/projectnublar/client/CommonClientClass.java"
+LAYERS_JAVA = COMMON / "java/net/dumbcode/projectnublar/api/dinosaur/SpeciesLayers.java"
 TEXTURES = COMMON / "resources/assets/projectnublar/textures/entity"
 SPECIES = COMMON / "resources/data/projectnublar/species"
 GEO = COMMON / "resources/assets/projectnublar/geckolib/models/entity"
@@ -73,20 +74,50 @@ BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer 
          " keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).")
 
 
-def layer_lists():
-    """{species: {sex: [colour layer names]}} from the renderer's registries, "base" first."""
+# One row of SpeciesLayers.java: both("name", index), male(...) or female(...), with an optional third argument,
+# the layer it is drawn below. A name, an index or a below may be a constant of the file (BELLY, FIXED).
+TABLE_ROW = re.compile(r'\b(both|male|female)\(\s*("[^"]*"|-?\w+)\s*,\s*("[^"]*"|-?\w+)\s*(?:,\s*("[^"]*"|\w+)\s*)?\)')
+# A species key of the table's Map.of: its id path, alone on its line.
+TABLE_KEY = re.compile(r'^\s*"(\w+)",\s*$', re.M)
+
+
+def table_lists():
+    """{species: {sex: [(name, colour index, below or None)]}}: the own set of SpeciesLayers.java in list order.
+
+    A row of one sex is in the list of that sex only, and withTriceratopsHorns(...) adds the twelve horn rows.
+    Stops when a species file in SPECIES has no lists in the table."""
     source = LAYERS_JAVA.read_text(encoding="utf-8")
-    puts = list(re.finditer(r"(MALE_)?LAYER_REGISTRY\.put\(EntityInit\.(\w+)\.get\(\)", source))
+    constants = dict(re.findall(r'static final String (\w+) = "([^"]*)";', source))
+    constants.update(re.findall(r"static final int (\w+) = (-?\d+);", source))
+
+    def value(token):
+        return token[1:-1] if token.startswith('"') else constants.get(token, token)
+
+    def rows(text):
+        return [(sex, value(name), int(value(index)), value(below) if below else None)
+                for sex, name, index, below in TABLE_ROW.findall(text)]
+
+    horns = rows(source[source.index("TRICERATOPS_HORNS ="):source.index("OWN_SET_ROWS =")])
+    block = source[source.index("OWN_SET_ROWS ="):source.index("OWN_SET_LISTS =")]
+    keys = list(TABLE_KEY.finditer(block))
     lists = {}
-    for i, put in enumerate(puts):
-        end = puts[i + 1].start() if i + 1 < len(puts) else source.index("private static List<DinoLayer> withTriceratopsHorns")
-        body = source[put.end():end]
-        colour = [name for name, basic in re.findall(r'new DinoLayer\("([^"]+)",\s*(-?\d+)', body) if basic != "-1"]
-        species = put.group(2).lower()
-        sexes = ("male",) if put.group(1) else SEXES
-        for sex in sexes:
-            lists.setdefault(species, {})[sex] = ["base"] + [n for n in colour if n != "base"]
+    for i, key in enumerate(keys):
+        body = block[key.end():keys[i + 1].start() if i + 1 < len(keys) else len(block)]
+        species_rows = rows(body) + (horns if "withTriceratopsHorns(" in body else [])
+        lists[key.group(1)] = {sex: [(name, index, below) for only, name, index, below in species_rows
+                                     if only in ("both", sex)] for sex in SEXES}
+    missing = sorted(path.stem for path in SPECIES.glob("*.json") if path.stem not in lists)
+    if missing or not lists:
+        raise SystemExit(f"{LAYERS_JAVA}: no layer lists for {missing or 'any species'}")
     return lists
+
+
+def layer_lists():
+    """{species: {sex: [colour layer names]}} from the layer table, "base" first: each layer of colour index -1
+    is a detail layer and has no palette."""
+    return {species: {sex: ["base"] + [name for name, index, _ in rows if index != -1 and name != "base"]
+                      for sex, rows in sexes.items()}
+            for species, sexes in table_lists().items()}
 
 
 def hsl(rgb):

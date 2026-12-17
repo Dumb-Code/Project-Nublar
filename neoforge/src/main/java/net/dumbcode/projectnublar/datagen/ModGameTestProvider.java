@@ -706,6 +706,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("aspeededitkeepshealthandlowersstamina"),
             speciesTest("theeggandtheanimalreadonevalue"),
             speciesTest("everychickenandparrotvariantcountsathalf"),
+            // The natural heal and the health regen gene (F1.5b Task 15, D922), registered by
+            // GameTestInit. Both replace the species records, so each runs alone.
+            speciesTest("aregengenehealssooner"),
+            speciesTest("ananimalwithnoaistillheals"),
             // The hatch roll (F1.5 Task 8), registered by GameTestInit. Each has a dinosaur, and
             // the high-risk test sets a risk number of the server file, so each runs alone.
             speciesTest("twoeggsofonegenomehatchanimalswithdifferentvalues"),
@@ -797,6 +801,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aforgedmixbelowthebasefloorisrefused", 20),
             speciesTest("thehatchcountopensaneditslot"),
             speciesTest("aphenotypepickreachesthesavedhatchling"),
+            // The Edit tab's view and the answer to each request (F1.5b Task 16), registered by
+            // GeneTestInit. The reload test replaces the species records, so it runs alone.
+            machineTest("awishofanoldversionisrefusedandgetstheview", 20),
+            machineTest("astalerefusalsyncsthegenomeandtheretryisstored", 20),
+            machineTest("apresetofanoldversionisrefused", 20),
+            machineTest("twoeditsinarowbothpass", 20),
+            machineTest("otherdrivedataraisetheversion", 60),
+            machineTest("thesequencersowndrivewritesdonot", 20),
+            speciesTest("adatareloadandaconfigreloadraiseit"),
+            machineTest("theanswergoestothesenderonly", 20),
+            machineTest("oftwoplayersthelasteditwins", 20),
+            machineTest("anoversizeddonororgenemapfailsthedecode", 20),
+            machineTest("thegenelistfitsitsbound", 20),
             speciesTest("therigstillmakesatyrannosaurus"),
             // Right-click draws with an empty syringe (F1.2).
             machineTest("acowdrawgivesonesyringeofcowdna", 40),

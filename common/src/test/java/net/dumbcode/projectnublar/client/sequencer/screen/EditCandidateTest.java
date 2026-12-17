@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -45,6 +46,10 @@ class EditCandidateTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
     private static final double TOLERANCE = 1e-9;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e151");
+
+    /** The id of the open screen's menu. */
+    private static final int MENU = 5;
+
     private static final ColourSwatch DIM = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
 
     private static final BaseSpecies DINOSAUR =
@@ -66,6 +71,10 @@ class EditCandidateTest {
 
     private final Object wolfSlider = new Object();
     private final List<DinoData> sent = new ArrayList<>();
+
+    /** The view version of each send, in the order of {@link #sent}. */
+    private final List<Integer> sentVersions = new ArrayList<>();
+
     private final List<EditVerdict> refusals = new ArrayList<>();
 
     /** The bases that the candidate claimed in the base pick packet. */
@@ -99,6 +108,70 @@ class EditCandidateTest {
     @AfterEach
     void putTheLoadedAnimalsBack() {
         GeneTable.publishLoaded(this.loadedBefore);
+        EditView.clear();
+    }
+
+    /**
+     * A drag holds the candidate while the drive in the slot changes and the server sends a new
+     * view: the release sends the version of the hold's start, so the server refuses the old
+     * candidate (F1.5b Task 16, D927).
+     */
+    @Test
+    void aHeldEditSendsTheVersionOfItsStart() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        EditCandidate candidate = following(baseOnly());
+        candidate.change(this.turtleSlider, withShare(baseOnly(), EntityTypes.TURTLE, 5));
+
+        showView(4);
+        candidate.change(this.turtleSlider, withShare(baseOnly(), EntityTypes.TURTLE, 10));
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(3), this.sentVersions);
+    }
+
+    /** Apply and the × of a donor have no hold: each takes the version of its send. */
+    @Test
+    void anEditWithNoHoldSendsTheCurrentVersion() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        EditCandidate candidate = following(baseOnly());
+        showView(4);
+        Object apply = new Object();
+
+        candidate.change(apply, withShare(baseOnly(), EntityTypes.TURTLE, 10));
+        candidate.release(apply);
+        showView(6);
+        candidate.change(apply, withShare(baseOnly(), EntityTypes.TURTLE, 15));
+        candidate.release(apply);
+
+        assertEquals(List.of(4, 6), this.sentVersions);
+    }
+
+    /**
+     * The server refuses a stale edit and syncs its genome again: the candidate that waited for its
+     * answer lets go at the new genome object, and the same edit on the new view goes out again.
+     */
+    @Test
+    void afterAStaleRefusalAndItsSyncASecondSendGoesOut() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server);
+        DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+        // The answer STALE_VIEW comes, then the new view; the sent candidate still waits.
+        showView(4);
+        candidate.change(this.turtleSlider, turtle);
+        assertFalse(candidate.release(this.turtleSlider), "the waiting candidate went again");
+
+        assertTrue(candidate.follow(server.copy(), GATES), "the stale refusal's sync was lost");
+        candidate.change(this.turtleSlider, turtle);
+
+        assertTrue(candidate.release(this.turtleSlider));
+        assertEquals(List.of(turtle, turtle), this.sent);
+        assertEquals(List.of(3, 4), this.sentVersions);
     }
 
     @Test
@@ -703,12 +776,25 @@ class EditCandidateTest {
         EditCandidate candidate =
                 new EditCandidate(
                         this::model,
-                        this.sent::add,
+                        this::recordSend,
                         this.refusals::add,
                         () -> AnimalPicker.firstBase(pool(), this.selected),
                         this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
+    }
+
+    /** The server's view {@code version} reaches the open screen, and the page shows it. */
+    private static void showView(int version) {
+        EditView.accept(new EditViewPayload(MENU, version));
+        EditView.show();
+    }
+
+    /** The send of the page: records the wish and its view version; returns the send's number. */
+    private int recordSend(DinoData wish, int viewVersion) {
+        this.sent.add(wish);
+        this.sentVersions.add(viewVersion);
+        return this.sent.size();
     }
 
     /** The models of the test's drive, where the horse and the donkey stand in for dinosaurs. */

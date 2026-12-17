@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -20,6 +21,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -208,6 +210,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private @Nullable DyeColor dyeColor;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
     private boolean oldSequencer;
+    /** The drive data in the slot as the Sequencer last saw them, null for none; never saved. */
+    private @Nullable DriveData seenDrive;
+    /** How often other drive data came into the slot since the load ({@link #viewVersion}). */
+    private int driveChanges;
 
     /**
      * Makes the block entity; the Sequencer's block entity type calls this.
@@ -320,6 +326,19 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dinoData = dinoData;
         markSyncDirty();
         setChanged();
+    }
+
+    /**
+     * Returns the view version (D927): the changes of the drive data in the slot that the Sequencer
+     * did not write, plus {@link RuleReloads#count}; it only grows. In no save and no update tag.
+     */
+    public int viewVersion() {
+        return this.driveChanges + RuleReloads.count();
+    }
+
+    /** Sends the Edit data to the clients again, as after a refused edit: a screen lets go. */
+    public void resyncGenome() {
+        markSyncDirty();
     }
 
     /**
@@ -666,6 +685,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     @Override
     public void setChanged() {
         if (this.level instanceof ServerLevel server) {
+            seeDrive(driveInSlot());
             takeIngredients();
             this.sequence.slotsChanged();
             // After the run's check, so a drive that just went in has started the run again.
@@ -760,6 +780,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
     }
 
+    /** Counts drive data in the slot that differ from the ones the Sequencer last saw. */
+    private void seeDrive(@Nullable DriveData now) {
+        this.driveChanges += Objects.equals(now, this.seenDrive) ? 0 : 1;
+        this.seenDrive = now;
+    }
+
     /** Returns the data of the drive in the slot, or null when the slot holds no drive. */
     private @Nullable DriveData driveInSlot() {
         ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
@@ -769,7 +795,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Writes {@code after} onto the drive in the slot when it is not {@code before}, and tells the
      * sequencing run that the drive is the same one ({@link SequenceTask#driveRewritten}), so a
-     * run in progress keeps its progress.
+     * run in progress keeps its progress. Its own write raises no {@link #viewVersion}.
      *
      * @return true when the drive changed
      */
@@ -780,6 +806,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
         ItemStack old = stack.copy();
         after.saveTo(stack);
+        this.seenDrive = after;
         this.sequence.driveRewritten(old);
         return true;
     }
@@ -865,6 +892,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
         this.sequence.load(input);
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
+        this.seenDrive = driveInSlot();
     }
 
     /**

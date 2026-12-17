@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -21,7 +23,8 @@ import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
-import net.dumbcode.projectnublar.network.colour.EditRefusals;
+import net.dumbcode.projectnublar.network.colour.EditAnswers;
+import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -55,8 +58,9 @@ import net.neoforged.fml.config.ModConfig;
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
  * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe,
- * species, animal card and gene data sync, the wire-spool repair and the power network tick, plus
- * the Fabric-only Team Reborn Energy switch. The client entry point is
+ * species, animal card and gene data sync, the wire-spool repair and the power network tick, the
+ * Sequencer's view and answer hooks and the count of the server file's loads, plus the Fabric-only
+ * Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
@@ -100,12 +104,16 @@ public class ProjectNublarFabric implements ModInitializer {
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
-        UpdateEditInfoPacket.setRefusalAnswer(EditRefusals::edit);
-        SaveColourPresetPacket.setRefusalAnswer(EditRefusals::preset);
+        SequencerMenu.setViewSender(EditViews::send);
+        UpdateEditInfoPacket.setServerAnswer(EditAnswers::edit);
+        SaveColourPresetPacket.setServerAnswer(EditAnswers::preset);
         SensorTypesInit.init();
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.
         TeamRebornEnergySwitch.init();
+        // Each load and reload of the server file counts as a reload of the Sequencer's rules.
+        ModConfigEvents.loading(Constants.MODID).register(ProjectNublarFabric::countRules);
+        ModConfigEvents.reloading(Constants.MODID).register(ProjectNublarFabric::countRules);
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.COMMON,
                 NublarConfig.COMMON_SPEC, NublarConfig.COMMON_FILE);
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.SERVER,
@@ -142,6 +150,16 @@ public class ProjectNublarFabric implements ModInitializer {
         // The power network manager of each server level runs at the end of the level's tick.
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
+    }
+
+    /**
+     * Counts a load or a reload of the server config file as a reload of the Sequencer's rules
+     * ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab.
+     */
+    private static void countRules(ModConfig config) {
+        if (config.getSpec() == NublarConfig.SERVER_SPEC) {
+            RuleReloads.changed();
+        }
     }
 
     /**

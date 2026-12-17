@@ -214,11 +214,11 @@ class SureGenderRandomEditsTest {
         /** What the rule says of the stored pick: clicked, and allowed by each drive since. */
         private boolean sureByTheRule;
 
-        /** {@code SequencerBlockEntity#applyEdit}. */
-        private void applyEdit(DinoData wish) {
+        /** {@code SequencerBlockEntity#applyEdit}; returns the verdict that the answer carries. */
+        private EditVerdict applyEdit(DinoData wish) {
             DriveData inSlot = this.drive;
             if (inSlot == null) {
-                return;
+                return EditVerdict.NO_DRIVE;
             }
             EditVerdict verdict = check(wish, inSlot);
             boolean keepsSure = this.sureByTheRule && isSamePick(this.genome, wish);
@@ -239,6 +239,7 @@ class SureGenderRandomEditsTest {
                         needed > slots(inSlot, wish.getBaseDino()),
                         "an edit that takes no slot was refused for the gender");
             }
+            return verdict;
         }
 
         /** The server's check of a genome against the stored one. */
@@ -260,11 +261,23 @@ class SureGenderRandomEditsTest {
         }
     }
 
+    /** An edit packet on its way to the server, with the number that its answer carries. */
+    private record Sent(DinoData wish, int number) {}
+
+    /** A packet from the server to one player; the player takes them in the order they went out. */
+    private sealed interface FromServer permits GenomeSync, NumberedAnswer {}
+
+    /** The Sequencer's genome, which the server syncs after each edit packet and slot change. */
+    private record GenomeSync(DinoData genome) implements FromServer {}
+
+    /** The answer to one edit packet: it goes to the sender before the genome sync. */
+    private record NumberedAnswer(int number, EditVerdict verdict) implements FromServer {}
+
     /** One player's Edit page: its candidate, what the client knows and the packets on the way. */
     private static final class Screen {
-        private final Deque<DinoData> genomesOnTheWay = new ArrayDeque<>();
+        private final Deque<FromServer> fromServer = new ArrayDeque<>();
         private final Deque<DriveData> drivesOnTheWay = new ArrayDeque<>();
-        private final Deque<DinoData> wishesOnTheWay = new ArrayDeque<>();
+        private final Deque<Sent> wishesOnTheWay = new ArrayDeque<>();
 
         /** True while a click on the gender control holds the candidate, set by that click. */
         private boolean genderClick;
@@ -278,13 +291,16 @@ class SureGenderRandomEditsTest {
         private ColourTry colourTry;
         private EditCandidate candidate;
 
+        /** The number of the screen's last edit packet. */
+        private int sends;
+
         private Screen(Server server) {
             open(server);
         }
 
         /** Opens the screen: a new page on what the server holds now. A packet sent still goes. */
         private void open(Server server) {
-            this.genomesOnTheWay.clear();
+            this.fromServer.clear();
             this.drivesOnTheWay.clear();
             this.clientGenome = synced(server.genome);
             this.clientDrive = server.drive == null ? DriveData.EMPTY : server.drive;
@@ -311,10 +327,22 @@ class SureGenderRandomEditsTest {
             }
         }
 
-        private void send(DinoData wish) {
+        private int send(DinoData wish, int viewVersion) {
             assertTrue(
                     this.genderClick || !wish.genderSure(), "an edit with no click asks for sure");
-            this.wishesOnTheWay.add(wish);
+            this.sends++;
+            this.wishesOnTheWay.add(new Sent(wish, this.sends));
+            return this.sends;
+        }
+
+        /** Takes one packet from the server, as the client's handlers do. */
+        private void receive(FromServer packet) {
+            if (packet instanceof GenomeSync sync) {
+                this.clientGenome = sync.genome();
+            } else if (packet instanceof NumberedAnswer answer) {
+                // EditPage#acceptEditAnswer: the try reads the genome that the client holds now.
+                this.colourTry.answered(answer.number(), answer.verdict(), this.clientGenome);
+            }
         }
 
         /** {@code EditPage#refresh}, which runs in each tick of the screen. */
@@ -361,7 +389,7 @@ class SureGenderRandomEditsTest {
         }
 
         private boolean hasNothingOnTheWay() {
-            return this.genomesOnTheWay.isEmpty()
+            return this.fromServer.isEmpty()
                     && this.drivesOnTheWay.isEmpty()
                     && this.wishesOnTheWay.isEmpty();
         }
@@ -475,14 +503,17 @@ class SureGenderRandomEditsTest {
             if (all || kind == 0) {
                 int most = all ? Integer.MAX_VALUE : 1;
                 for (int i = 0; i < most && !screen.wishesOnTheWay.isEmpty(); i++) {
-                    this.server.applyEdit(screen.wishesOnTheWay.remove());
+                    Sent sent = screen.wishesOnTheWay.remove();
+                    EditVerdict verdict = this.server.applyEdit(sent.wish());
+                    screen.fromServer.add(new NumberedAnswer(sent.number(), verdict));
                     syncGenome();
                 }
             }
-            if (!screen.genomesOnTheWay.isEmpty() && (all || kind == 1)) {
-                screen.clientGenome =
-                        all ? screen.genomesOnTheWay.getLast() : screen.genomesOnTheWay.getFirst();
-                removeUpTo(screen.genomesOnTheWay, all);
+            if (!screen.fromServer.isEmpty() && (all || kind == 1)) {
+                int most = all ? Integer.MAX_VALUE : 1;
+                for (int i = 0; i < most && !screen.fromServer.isEmpty(); i++) {
+                    screen.receive(screen.fromServer.remove());
+                }
                 screen.tick();
             }
             if (!screen.drivesOnTheWay.isEmpty() && (all || kind == 2)) {
@@ -505,7 +536,7 @@ class SureGenderRandomEditsTest {
         /** The server syncs the genome after an accepted and after a refused edit. */
         private void syncGenome() {
             for (Screen screen : this.screens) {
-                screen.genomesOnTheWay.add(synced(this.server.genome));
+                screen.fromServer.add(new GenomeSync(synced(this.server.genome)));
             }
         }
 

@@ -2173,7 +2173,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 
 #### Named variants
 
-- [ ] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
+- [x] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
 - [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), each −100 to +100. The six species ship none.
   - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
   - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
@@ -2184,9 +2184,9 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 #### Genes and the hatch roll
 
 - [x] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
-- [ ] Each species heals by itself in its own time (D922), and the health regen gene changes how fast. Today no animal heals by itself.
+- [x] Each species heals by itself in its own time (D922), and the health regen gene changes how fast. Today no animal heals by itself.
   - From empty to full: Gallimimus 8 min, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60.
-- [ ] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
+- [x] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
 
 #### Basic view
 

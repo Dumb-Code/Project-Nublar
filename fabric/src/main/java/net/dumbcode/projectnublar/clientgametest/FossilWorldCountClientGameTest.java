@@ -109,9 +109,8 @@ import org.jetbrains.annotations.Nullable;
  * wall.</li>
  * </ul>
  *
- * <p>F1.4c P5 (D591): in the default world the chunks with a fossil or amber ore touching air must
- * be more than {@link #CHUNKS_SHOWING_ORE_BEFORE}, the count of the same 100 chunks before the
- * veins moved to the cave walls. A cave block is air below the surface of its column.
+ * <p>F1.5b Task 13 (D591, D929): in the default world, 27 to 33 of 100 chunks must have a fossil
+ * or Amber Ore touching air. The total for each ore must be within 3% of its F1.4c count.
  */
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
     // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
@@ -136,13 +135,12 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     /** One second for anything that would fall or flow back into the pocket to show itself. */
     private static final int POCKET_SETTLE_TICKS = 20;
     private static final int MAX_LISTED_VIOLATIONS = 20;
-    /**
-     * The default world's chunks with a fossil or amber ore touching air before the veins moved
-     * to the cave walls (F1.4c Task 6). Source: {@code build/playtest/f1.4c/ore-count-before.txt},
-     * the line "default world (what a player sees) | fossil or amber ore | chunks with a block
-     * touching air: 21 of 100 chunks".
-     */
-    private static final int CHUNKS_SHOWING_ORE_BEFORE = 21;
+    private static final int MIN_CHUNKS_SHOWING_ORE = 27;
+    private static final int MAX_CHUNKS_SHOWING_ORE = 33;
+    // F1.4c totals for the same 100 chunks of the default world.
+    private static final int FOSSIL_BLOCK_BASELINE = 584;
+    private static final int AMBER_BLOCK_BASELINE = 52;
+    private static final int ORE_COUNT_TOLERANCE_PERCENT = 3;
     /** The most cave exposures of each ore kept as camera candidates. */
     private static final int MAX_CAVE_CANDIDATES = 200;
     /** The farthest the camera stands from the ore, in blocks of cave air. */
@@ -959,11 +957,14 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             }
             switch (scene) {
                 case DEFAULT -> {
-                    if (chunksWithExposedOre <= CHUNKS_SHOWING_ORE_BEFORE) {
-                        violation(chunksWithExposedOre + " of 100 chunks show a fossil or amber"
-                                + " ore, not more than the " + CHUNKS_SHOWING_ORE_BEFORE
-                                + " before the move to the cave walls");
+                    if (chunksWithExposedOre < MIN_CHUNKS_SHOWING_ORE
+                            || chunksWithExposedOre > MAX_CHUNKS_SHOWING_ORE) {
+                        violation(chunksWithExposedOre + " of " + CHUNK_COUNT
+                                + " chunks show a fossil or Amber Ore, expected "
+                                + MIN_CHUNKS_SHOWING_ORE + " to " + MAX_CHUNKS_SHOWING_ORE);
                     }
+                    checkOreCount("fossil", fossils, FOSSIL_BLOCK_BASELINE);
+                    checkOreCount("Amber Ore", amber, AMBER_BLOCK_BASELINE);
                 }
                 case FOREST, TAIGA, SWAMP -> {
                     // A world for the report only: the per-block checks apply.
@@ -988,6 +989,15 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                         violation("The jungle chunks hold no stone to test");
                     }
                 }
+            }
+        }
+
+        private void checkOreCount(String ore, int blocks, int baseline) {
+            int allowedDifference = baseline * ORE_COUNT_TOLERANCE_PERCENT / 100;
+            if (Math.abs(blocks - baseline) > allowedDifference) {
+                violation(blocks + " " + ore + " blocks, expected "
+                        + (baseline - allowedDifference) + " to " + (baseline + allowedDifference)
+                        + " (within " + ORE_COUNT_TOLERANCE_PERCENT + "% of " + baseline + ")");
             }
         }
 

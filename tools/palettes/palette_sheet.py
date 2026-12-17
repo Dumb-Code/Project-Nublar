@@ -15,7 +15,6 @@ import base64
 import io
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -27,7 +26,6 @@ import draft_palettes as drafter  # noqa: E402  (the UV mask and the palette wei
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 ASSETS = ROOT / "common/src/main/resources/assets/projectnublar"
-LAYERS_JAVA = ROOT / "common/src/main/java/net/dumbcode/projectnublar/client/CommonClientClass.java"
 OUT = ROOT / "build/concept/f1.5"
 ROLLS = json.loads((OUT / "palette-rolls.json").read_text(encoding="utf-8"))
 SEXES = ("male", "female")
@@ -38,24 +36,19 @@ TIER = {drafter.COMMON_WEIGHT: "common", drafter.UNCOMMON_WEIGHT: "uncommon", dr
 
 # ---------- the renderer's layer lists ----------
 def layer_lists():
-    """{species: {sex: [(name, tinted)]}} in draw order: list order, a .below(x) layer just before x."""
-    source = LAYERS_JAVA.read_text(encoding="utf-8")
-    puts = list(re.finditer(r"(MALE_)?LAYER_REGISTRY\.put\(EntityInit\.(\w+)\.get\(\)", source))
+    """{species: {sex: [(name, tinted)]}} in draw order, from the layer table (draft_palettes.table_lists): list
+    order, a layer with a below just before that layer. Of the twelve horn layers only horn1 stays: each animal
+    draws one horn set; the sheet shows set 1, brown."""
     lists = {}
-    for i, put in enumerate(puts):
-        end = puts[i + 1].start() if i + 1 < len(puts) else source.index("private static List<DinoLayer> withTriceratopsHorns")
-        body = source[put.end():end]
-        found = re.findall(r'new DinoLayer\("([^"]+)",\s*(-?\d+)[^)]*\)(?:\.below\("([^"]+)"\))?', body)
-        order = [(name, basic != "-1") for name, basic, _ in found]
-        for name, _, below in found:
-            if below:
-                entry = next(e for e in order if e[0] == name)
-                order.remove(entry)
-                order.insert(next(j for j, e in enumerate(order) if e[0] == below), entry)
-        if "withTriceratopsHorns" in body[:200] or put.group(2) == "TRICERATOPS":
-            order.append(("horn1", False))  # each animal draws one horn set; the sheet shows set 1, brown
-        species = put.group(2).lower()
-        for sex in (("male",) if put.group(1) else SEXES):
+    for species, sexes in drafter.table_lists().items():
+        for sex, rows in sexes.items():
+            rows = [row for row in rows if not row[0].startswith("horn") or row[0] == "horn1"]
+            order = [(name, index != -1) for name, index, _ in rows]
+            for name, _, below in rows:
+                if below:
+                    entry = next(e for e in order if e[0] == name)
+                    order.remove(entry)
+                    order.insert(next(j for j, e in enumerate(order) if e[0] == below), entry)
             lists.setdefault(species, {})[sex] = order
     return lists
 

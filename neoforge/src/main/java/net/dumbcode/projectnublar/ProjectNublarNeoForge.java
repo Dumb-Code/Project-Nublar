@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
@@ -21,7 +22,8 @@ import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
-import net.dumbcode.projectnublar.network.colour.EditRefusals;
+import net.dumbcode.projectnublar.network.colour.EditAnswers;
+import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.IdAliases;
@@ -31,6 +33,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -54,7 +57,9 @@ public class ProjectNublarNeoForge {
      * network hooks ({@link PowerNetworkManager#installHooks}), sets the power networks as the
      * machines' tab lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's
      * sensor types, the data-load condition type and the common and server config files, and adds
-     * the listeners of the id aliases and of the data generation. The power network classes are
+     * the listeners of the id aliases, of the data generation and of the server file's loads
+     * ({@link #countRules}). It sets the Sequencer menu's view hook and the answer hooks of the
+     * Edit tab's packets ({@link EditViews}, {@link EditAnswers}). The power network classes are
      * named only in the loader entry points, so no common block or machine class depends on them.
      *
      * <p>It also registers the client config file ({@code NublarConfig.CLIENT_SPEC}), which only
@@ -78,8 +83,9 @@ public class ProjectNublarNeoForge {
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
-        UpdateEditInfoPacket.setRefusalAnswer(EditRefusals::edit);
-        SaveColourPresetPacket.setRefusalAnswer(EditRefusals::preset);
+        SequencerMenu.setViewSender(EditViews::send);
+        UpdateEditInfoPacket.setServerAnswer(EditAnswers::edit);
+        SaveColourPresetPacket.setServerAnswer(EditAnswers::preset);
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
@@ -88,9 +94,21 @@ public class ProjectNublarNeoForge {
                 NublarConfig.SERVER_FILE);
         container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
                 NublarConfig.CLIENT_FILE);
+        modBus.addListener(ModConfigEvent.Loading.class, event -> countRules(event.getConfig()));
+        modBus.addListener(ModConfigEvent.Reloading.class, event -> countRules(event.getConfig()));
         modBus.addListener(RegisterEvent.class, ProjectNublarNeoForge::addIdAliases);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
+    }
+
+    /**
+     * Counts each load and each reload of the server config file as a reload of the Sequencer's
+     * rules ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab.
+     */
+    private static void countRules(ModConfig config) {
+        if (config.getSpec() == NublarConfig.SERVER_SPEC) {
+            RuleReloads.changed();
+        }
     }
 
     /**

@@ -17,7 +17,8 @@ import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
-import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
+import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -88,8 +89,10 @@ public final class NublarPayloads {
                     GeneDataReloadListener::acceptSyncPayload),
             new ClientboundEntry<>(ColourTrialPayload.TYPE, ColourTrialPayload.STREAM_CODEC,
                     NublarPayloads::acceptColourTrial),
-            new ClientboundEntry<>(EditRefusalPayload.TYPE, EditRefusalPayload.STREAM_CODEC,
-                    NublarPayloads::acceptEditRefusal));
+            new ClientboundEntry<>(EditAnswerPayload.TYPE, EditAnswerPayload.STREAM_CODEC,
+                    NublarPayloads::acceptEditAnswer),
+            new ClientboundEntry<>(EditViewPayload.TYPE, EditViewPayload.STREAM_CODEC,
+                    NublarPayloads::acceptEditView));
 
     /**
      * What the client does with each colour try from the server ({@link #acceptColourTrial});
@@ -99,10 +102,18 @@ public final class NublarPayloads {
     };
 
     /**
-     * What the client does with each refusal of an edit packet ({@link #acceptEditRefusal});
-     * nothing until the client set-up sets it. Set and read on the client thread only.
+     * What the client does with each answer to a packet of the Edit tab ({@link
+     * #acceptEditAnswer}); nothing until the client set-up sets it. Set and read on the client
+     * thread only.
      */
-    private static Consumer<EditRefusalPayload> editRefusalListener = payload -> {
+    private static Consumer<EditAnswerPayload> editAnswerListener = payload -> {
+    };
+
+    /**
+     * What the client does with each view of the Edit tab ({@link #acceptEditView}); nothing until
+     * the client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<EditViewPayload> editViewListener = payload -> {
     };
 
     private NublarPayloads() {
@@ -120,14 +131,17 @@ public final class NublarPayloads {
     }
 
     /**
-     * Sets what the client does with each refusal of an edit packet: each loader's client set-up
-     * hands it to the Sequencer screen, as {@link #setColourTrialListener} does. Call it on the
-     * client thread.
+     * Sets what the client does with the server's messages to the Edit tab (F1.5b Task 16): each
+     * loader's client set-up hands the answers and the views to the Sequencer screen, as {@link
+     * #setColourTrialListener} does. Call it on the client thread.
      *
-     * @param listener takes the refusal for the open Sequencer screen
+     * @param answers takes each answer to an edit packet or a "Save preset" of the open screen
+     * @param views takes each view of the open screen's menu
      */
-    public static void setEditRefusalListener(Consumer<EditRefusalPayload> listener) {
-        editRefusalListener = Objects.requireNonNull(listener, "listener");
+    public static void setEditListeners(
+            Consumer<EditAnswerPayload> answers, Consumer<EditViewPayload> views) {
+        editAnswerListener = Objects.requireNonNull(answers, "answers");
+        editViewListener = Objects.requireNonNull(views, "views");
     }
 
     /**
@@ -145,8 +159,13 @@ public final class NublarPayloads {
         colourTrialListener.accept(payload);
     }
 
-    /** Hands a refusal of an edit packet to the client listener, on the client thread. */
-    private static void acceptEditRefusal(EditRefusalPayload payload) {
-        editRefusalListener.accept(payload);
+    /** Hands an answer to a packet of the Edit tab to the client listener, on the client thread. */
+    private static void acceptEditAnswer(EditAnswerPayload payload) {
+        editAnswerListener.accept(payload);
+    }
+
+    /** Hands a view of the Edit tab to the client listener, on the client thread. */
+    private static void acceptEditView(EditViewPayload payload) {
+        editViewListener.accept(payload);
     }
 }

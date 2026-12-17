@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -36,7 +35,9 @@ import net.minecraft.world.entity.EntityTypes;
  *       editing.variation_percent} (D725). The factor sits apart from the gene values, so gene
  *       effects, breeding and the hunt-style input read the unvaried genes (BD-4, BD-5);
  *   <li>the size: a factor inside the same percent, times the species' {@code gender_size_weights}
- *       value of the rolled gender (decision 24);
+ *       value of the rolled gender (decision 24), held inside the height range of the animal's skin
+ *       set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a reload keep
+ *       the saved factor, and a size edit multiplies it;
  *   <li>the gender, by {@link EditRules#genderOutcome};
  *   <li>the morph: albino or melanistic at {@code editing.morph_chance}, and rabbit DNA adds an
  *       albino chance of up to {@code editing.rabbit_albino_chance} (D579);
@@ -100,7 +101,8 @@ public final class CloneRoll {
      * Rolls a hatch. A random-gene donor is an animal in {@link DonorEffects#RANDOM_GENE_DONOR}.
      *
      * @param genome the egg's genome; it does not change
-     * @param species the hatching animal's species record: its gender size weights and palettes
+     * @param species the hatching animal's species record: its gender size weights, height range
+     *     and palettes
      * @param gates the variation percent, the morph chances, the gender rule, the donor share and
      *     the random-gene range
      * @param coefficients the risk numbers, for the abnormal behaviour chance
@@ -148,7 +150,10 @@ public final class CloneRoll {
 
         Gender gender = rollGender(genome, gates, random);
         double sizeFactor =
-                rollFactor(gates.variationPercent(), random) * genderSizeWeight(species, gender);
+                heightRange(species, genome)
+                        .hold(
+                                rollFactor(gates.variationPercent(), random)
+                                        * genderSizeWeight(species, gender));
         Morph morph = rollMorph(genome, gates, random);
         Map<Genes.Gene, Double> statFactors = rollStatFactors(gates.variationPercent(), random);
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, coefficients, random);
@@ -247,6 +252,28 @@ public final class CloneRoll {
                 .genderSizeWeights()
                 .map(weights -> gender == Gender.MALE ? weights.male() : weights.female())
                 .orElse(NO_CHANGE);
+    }
+
+    /**
+     * The adult height of an animal's skin set: the one place that the size roll reads it from
+     * (D795). Today every animal has its species' {@code growth} values; F2.2 puts a skin set's
+     * overrides here, for the set that the genome draws. An end that the record does not give holds
+     * no size.
+     *
+     * @param species the animal's species record
+     * @param genome the animal's genome; F2.2 reads its skin set from it
+     * @return the base height and the range, in blocks
+     * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if the record breaks a height rule of {@link
+     *     SpeciesValidation}, which no loaded record does
+     */
+    static HeightRange heightRange(SpeciesData species, DinoData genome) {
+        Objects.requireNonNull(genome, "genome");
+        SpeciesData.Growth growth = species.growth();
+        return new HeightRange(
+                growth.baseHeightBlocks(),
+                growth.heightRangeMin().orElse(0.0),
+                growth.heightRangeMax().orElse(Double.POSITIVE_INFINITY));
     }
 
     /** A stat factor for each number gene but size, in the gene registry's order. */
@@ -387,11 +414,12 @@ public final class CloneRoll {
 
     /** Facts with the colour layers of a species record and nothing else, for the layer list. */
     private static BaseSpecies colourLayersOf(SpeciesData.Look look) {
-        List<BaseSpecies.ColourLayer> layers = new ArrayList<>(look.palettes().size());
-        for (Palette.Layer layer : look.palettes()) {
-            layers.add(new BaseSpecies.ColourLayer(layer.key(), layer.sex().orElse(null)));
-        }
-        return new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET), layers);
+        return new BaseSpecies(
+                true,
+                false,
+                false,
+                List.of(VariantLayer.OWN_SET),
+                BaseSpecies.colourLayersOf(look));
     }
 
     /**
@@ -440,5 +468,47 @@ public final class CloneRoll {
     /** Whether a layer still needs a colour and the genome has room for one more. */
     private static boolean hasRoom(Map<VariantLayer, LayerColour> colours, VariantLayer key) {
         return !colours.containsKey(key) && colours.size() < DinoData.MAX_LAYER_COLOURS;
+    }
+
+    /**
+     * The adult height of a skin set, in blocks: its base height and the range that a clone's size
+     * stays in ({@link #heightRange}).
+     *
+     * @param baseBlocks the base height, above 0
+     * @param minBlocks the lowest adult height; 0 when the data gives no lower end
+     * @param maxBlocks the highest adult height; endless when the data gives no upper end
+     */
+    record HeightRange(double baseBlocks, double minBlocks, double maxBlocks) {
+        /**
+         * Checks the heights. They are plain numbers, so there is nothing to copy.
+         *
+         * @throws IllegalArgumentException if the base is not above 0, or the lowest height is
+         *     above the highest
+         */
+        HeightRange {
+            if (!(baseBlocks > 0) || !(minBlocks <= maxBlocks)) {
+                throw new IllegalArgumentException(
+                        "a height range needs a base above 0 and its lowest height at most its"
+                                + " highest, not base "
+                                + baseBlocks
+                                + ", "
+                                + minBlocks
+                                + " to "
+                                + maxBlocks);
+            }
+        }
+
+        /**
+         * Returns a size factor held to {@code [min ÷ base, max ÷ base]}, so the clone's height
+         * stays in the range: the Tyrannosaurus (base 4, 3.78 to 6 blocks) turns 0.92 into 0.945
+         * and keeps 1.08. With no range the factor stays as it is.
+         *
+         * @param sizeFactor the drawn size factor, with the gender weight
+         * @return the held size factor
+         */
+        double hold(double sizeFactor) {
+            return Math.clamp(
+                    sizeFactor, this.minBlocks / this.baseBlocks, this.maxBlocks / this.baseBlocks);
+        }
     }
 }

@@ -2,8 +2,9 @@
   "_basis": "entity_type: the registered entity id. clade absent: no source names it.",
   "entity_type": "projectnublar:dilophosaurus",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart absent: the 11.16 draft is not approved.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 12 minutes.",
     "max_health": 40,
+    "health_regen_ticks_per_half_heart": 360,
     "attack_damage": 6,
     "defense": 3,
     "speed": 0.55,

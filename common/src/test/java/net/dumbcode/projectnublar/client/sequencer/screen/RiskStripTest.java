@@ -51,10 +51,11 @@ class RiskStripTest {
         DinoData male = new DinoData().withGenderChoice(GenderChoice.MALE, true);
         List<Component> summary = RiskStrip.summary(risk, male, EditGates.DEFAULTS);
         List<Component> texts = new ArrayList<>(summary);
-        texts.add(RiskStrip.tradeOffText(risk));
+        texts.add(RiskStrip.tradeOffText(risk, RiskCoefficients.DEFAULTS));
         texts.add(RiskStrip.narration(risk));
         assertEquals(
-                Component.translatable(RiskStrip.TRADE_OFF_KEY, 20), RiskStrip.tradeOffText(risk));
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 20, 10),
+                RiskStrip.tradeOffText(risk, RiskCoefficients.DEFAULTS));
         assertEquals(
                 List.of(
                         Component.translatable(
@@ -101,9 +102,7 @@ class RiskStripTest {
         Risk halved = riskWithSafeChicken(chicken);
         assertEquals(Component.literal("6%"), RiskStrip.percentText(halved.failureChance()));
         assertEquals(Component.literal("3%"), RiskStrip.percentText(halved.abnormalChance()));
-        assertEquals(
-                Component.translatable(RiskStrip.TRADE_OFF_KEY, 35),
-                RiskStrip.tradeOffText(halved));
+        assertEquals(35, tradeOffArguments(halved)[0], "the trade-off strength of half chicken");
         assertEquals(
                 List.of(
                         Component.translatable(
@@ -116,7 +115,46 @@ class RiskStripTest {
         assertEquals(Component.literal("25%"), RiskStrip.percentText(full.failureChance()));
         assertEquals(Component.literal("10%"), RiskStrip.percentText(full.abnormalChance()));
         assertEquals(
-                Component.translatable(RiskStrip.TRADE_OFF_KEY, 80), RiskStrip.tradeOffText(full));
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 80, 40),
+                RiskStrip.tradeOffText(full, RiskCoefficients.DEFAULTS));
+    }
+
+    /**
+     * The hover text gives the trade-off strength and the smaller cost of an intelligence gain in
+     * Composure: with the default weight of 0.5, "20%" and "10%"; with a weight of 1, the same
+     * number twice. The weight comes from the coefficients, as the gene values read it.
+     */
+    @Test
+    void theTradeOffTextGivesTheComposureCostOfTheWeight() {
+        Risk risk = new Risk(0.13, 0.03, 0.2);
+        RiskCoefficients defaults = RiskCoefficients.DEFAULTS;
+        RiskCoefficients fullWeight =
+                new RiskCoefficients(
+                        defaults.failurePerShareSquared(),
+                        defaults.failurePerEdit(),
+                        defaults.abnormalPerShareSquared(),
+                        defaults.abnormalPerEdit(),
+                        defaults.tradeOffBase(),
+                        defaults.tradeOffPerShareSquared(),
+                        defaults.tradeOffPerEdit(),
+                        defaults.stressThreshold(),
+                        defaults.lonerGroupMax(),
+                        defaults.aggressionPercent(),
+                        defaults.lowRiskShareFactor(),
+                        1.0);
+
+        assertEquals(
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 20, 10),
+                RiskStrip.tradeOffText(risk, defaults));
+        assertEquals(
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 20, 20),
+                RiskStrip.tradeOffText(risk, fullWeight));
+    }
+
+    /** The arguments of the hover text of {@code risk} with the default coefficients. */
+    private static Object[] tradeOffArguments(Risk risk) {
+        Component text = RiskStrip.tradeOffText(risk, RiskCoefficients.DEFAULTS);
+        return ((TranslatableContents) text.getContents()).getArgs();
     }
 
     /** A genome with no edit and a donor at half of the mix. */
@@ -141,10 +179,10 @@ class RiskStripTest {
     @Test
     void aNewChanceShowsItsNumberInTheFrameOfTheChange() {
         RiskStrip strip = new RiskStrip();
-        strip.show(new Risk(0, 0, 0.2));
+        strip.show(new Risk(0, 0, 0.2), RiskCoefficients.DEFAULTS);
         strip.step(1.0 / 60);
 
-        strip.show(new Risk(0.13, 0.03, 0.2));
+        strip.show(new Risk(0.13, 0.03, 0.2), RiskCoefficients.DEFAULTS);
 
         assertEquals(Component.literal("13%"), strip.hatchText(), "the hatch risk lags");
         assertEquals(Component.literal("3%"), strip.oddText(), "the odd behaviour chance lags");

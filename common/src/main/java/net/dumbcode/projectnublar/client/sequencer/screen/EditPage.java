@@ -30,7 +30,7 @@ import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
-import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
+import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -157,6 +157,7 @@ final class EditPage implements SequencerPage {
 
     @Override
     public void init(int left, int top, boolean narrow) {
+        EditView.open(this.menu.containerId, this::acceptEditAnswer);
         this.layout = EditLayout.forFrame(narrow);
         this.left = SequencerFrameLayout.frameLeft(left, this.screen.width);
         this.top = top;
@@ -312,6 +313,7 @@ final class EditPage implements SequencerPage {
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
      * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive or the
      * gene table changed. An Apply that the server accepted shows the new count of the edit slots.
+     * Last, the page has shown the last view of the Sequencer ({@link EditView#show}).
      */
     private void refresh() {
         DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
@@ -334,6 +336,7 @@ final class EditPage implements SequencerPage {
         if (used != null) {
             showEvent(used, SequencerSprites.MESSAGE_ACCENT);
         }
+        EditView.show();
     }
 
     /** Returns the Sequencer's genome as the client has it, or null when the block is gone. */
@@ -400,7 +403,7 @@ final class EditPage implements SequencerPage {
         this.donorRows.show(model, donors.count(), pool.gates());
         this.effects.show(EffectPanel.rowsOf(model, EditPage::isRandomGeneDonor));
         this.effects.showSwatches(EffectPanel.swatchesOf(model));
-        this.riskStrip.show(model.risk());
+        this.riskStrip.show(model.risk(), model.sources().risk());
         this.grid.show(model);
         var picked = this.grid.picked();
         if (picked != null && !this.grid.canOpen(picked)) {
@@ -894,9 +897,9 @@ final class EditPage implements SequencerPage {
 
     /**
      * Apply: sends the candidate with the colour try in the checked edit packet when no Apply waits
-     * and the server's check passes it ({@link ColourRules#apply}). The try ends when the server's
-     * genome holds its colours; a refusal, here or by the server, shows its reason and keeps the
-     * try.
+     * and the server's check passes it ({@link ColourRules#apply}). The try ends with the saved
+     * genome after the server's answer; a refusal, here or by the server, shows its reason and
+     * keeps the try.
      */
     void applyColours() {
         if (!this.colourTry.isActive() || !this.candidate.hasModel()) {
@@ -928,22 +931,18 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Takes the server's refusal of a packet of this menu: a refused edit shows its reason and ends
-     * a waiting Apply; the try stays ({@link ColourTry#refused}). A refused save is the waiting
-     * save's own (one at a time): it ends the wait and shows the reason, and with no save waiting
-     * it changes nothing ({@link ColourRules#serverRefusal}).
+     * Takes the server's answer to a packet of this menu, which {@link EditView#answer} hands on: a
+     * refused edit shows its reason, and the answer to the awaited Apply or save ends its wait
+     * ({@link ColourRules#serverAnswer}).
      *
-     * @param refusal the server's refusal
+     * @param answer the server's answer
      */
-    void acceptEditRefusal(EditRefusalPayload refusal) {
-        if (refusal.containerId() != this.menu.containerId) {
-            return;
-        }
-        Component reason =
-                ColourRules.serverRefusal(
-                        refusal, this.colour::presetRefused, this.colourTry, serverGenome());
-        if (reason != null) {
-            showEvent(reason, SequencerSprites.MESSAGE_ACCENT);
+    private void acceptEditAnswer(EditAnswerPayload answer) {
+        Component shown =
+                ColourRules.serverAnswer(
+                        answer, this.colour::presetAnswered, this.colourTry, serverGenome());
+        if (shown != null) {
+            showEvent(shown, SequencerSprites.MESSAGE_ACCENT);
         }
     }
 

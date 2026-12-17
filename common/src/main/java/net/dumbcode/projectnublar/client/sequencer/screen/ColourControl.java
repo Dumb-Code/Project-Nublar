@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
+import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -61,7 +62,6 @@ final class ColourControl {
     private static final Component TITLE = Component.translatable(KEY + "title");
     private static final Component HIDDEN_NONE = Component.translatable(KEY + "hidden_none");
     private static final Component UNAPPLIED = Component.translatable(KEY + "unapplied");
-    private static final Component SAVED = Component.translatable(KEY + "saved");
     private static final Component WIDEST_VALUE = Component.literal("100%");
     private static final int BUTTON_HEIGHT = 11;
     private static final int PIPS_IN_VIEW = 5;
@@ -432,10 +432,6 @@ final class ColourControl {
                             preset.equals(this.colours)));
         }
         this.presets.show(presetRows, this.font::width);
-        if (this.presetSave.landed(shown.sources().drive())) {
-            this.page.showEvent(SAVED, SequencerSprites.MESSAGE_ACCENT);
-            updateVisibility();
-        }
     }
 
     /** The three colours of a preset's swatch: its first three layers in the window's order. */
@@ -489,8 +485,8 @@ final class ColourControl {
 
     /**
      * Sends "Save preset" while nothing waits ({@link ColourRules#isBusy}) and the try has a colour
-     * ({@link PresetSave#isEmpty}); "Preset saved" shows once the same drive holds the sent colours
-     * as a new preset of the species ({@link PresetSave}).
+     * ({@link PresetSave#isEmpty}); "Preset saved" or the reason shows at the server's answer to
+     * this save ({@link #presetAnswered}).
      */
     private void savePreset() {
         EditModel shown = this.model;
@@ -503,16 +499,17 @@ final class ColourControl {
     }
 
     /**
-     * Takes the server's refusal of a save: it ends the wait of a sent save.
+     * Takes the server's answer to a save: the answer to the waiting save ends its wait.
      *
-     * @return true when a save waited, so the page shows the reason
+     * @return "Preset saved" or the reason, for the page to show; null for another save's answer
      */
-    boolean presetRefused() {
-        if (!this.presetSave.refused()) {
-            return false;
+    @Nullable
+    Component presetAnswered(EditAnswerPayload answer) {
+        Component shown = this.presetSave.answered(answer.number(), answer.verdict());
+        if (shown != null) {
+            updateVisibility();
         }
-        updateVisibility();
-        return true;
+        return shown;
     }
 
     /**
