@@ -121,18 +121,18 @@ Status words:
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 12 | 3 | 2 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
-| Lab power | 0 | 4 | 0 | 0 | 10 | 0 | 0 |
+| Lab power | 0 | 4 | 0 | 0 | 11 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **241** | **106** | **175** | **75** | **454** | **33** | **3** |
+| **Total (without guns)** | **241** | **106** | **175** | **75** | **455** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1084 (guns not included).
-- **Work left:** 810 rows (454 to make, 75 to export or convert, 175 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1085 (guns not included).
+- **Work left:** 811 rows (455 to make, 75 to export or convert, 175 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 241.
 - **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
