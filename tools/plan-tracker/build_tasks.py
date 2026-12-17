@@ -189,7 +189,8 @@ def add_package_status(packages, rows, art):
     """Give each package its task counts, its status and its art counts.
 
     The status rule is the same as the plan tracker page's "pkg_progress" calc:
-    Done, Blocked, In progress, Ready (every dependency done) or Waiting.
+    Done, Blocked, In progress (a task is in progress, or some are done and no dependency is
+    open), Ready (every dependency done) or Waiting.
     """
     counts = {}
     for r in rows:
@@ -209,7 +210,7 @@ def add_package_status(packages, rows, art):
             status = "Done"
         elif p["blocked_by"] or c["Blocked"]:
             status = "Blocked"
-        elif c["In progress"]:
+        elif c["In progress"] or (c["Done"] and not waiting):
             status = "In progress"
         else:
             status = "Waiting" if waiting else "Ready"
