@@ -2472,7 +2472,7 @@ Milestone: Park.
 
 **To import (12)**
 
-- Skins (5): Paddock sign shapes (9); Paddock sign shaded look and name plank; Paddock sign logos (75); Low post: lit and off; High post: lit and off.
+- Skins (5): Paddock sign shapes (9); Paddock sign shaded look and name plank; Paddock sign logos (74); Low post: lit and off; High post: lit and off.
 - Sounds (1): Hum loop.
 - Effects (1): Spark particle.
 - Sprites (5): Paddock sign item; Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
@@ -2505,9 +2505,9 @@ Milestone: Park.
 | Fence switch texture | Lever and metal post plate | Missing | F3.1 | None |
 | Paddock sign lettering | The name on the plank, in the outlined Jurassic Park style (D884) | Missing | F3.1 | Agent makes it: drawn in the approved mock-up. Eight letters are the artist's, from _common/old/ in REPO blocks/paddock_sign/textures. The other letters, the digits and the tall first letters are drawn to match |
 | Dye masks of the gate doors: modern, JP basic | The painted sheet of the door takes the dye colour. No sign, lettering or stripe. The modern gate also needs its lettering and stripes in dark navy, for a white and a yellow door | Missing | F3.5 | Agent makes it: a mask by code from the gate texture, as for the machines (D534, D856). No pixel of the texture changes. Look: docs/mockups/2026-12-15-dyes-modern-gate.png, 2026-12-15-dyes-jp-basic-gate.png |
-| Paddock sign shapes (9): eight islands and an octagon | The outline of the sign, which the player picks | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common: pdn_split/blank/red_paddock_sign_64x.png and its variants 1 to 7, arrow/arrow_sign_blank_64x.png. Code splits them into layers for the colours. The islands of variants 1 to 7 have no names yet |
+| Paddock sign shapes (9): eight islands and an octagon | The outline of the sign, which the player picks | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common: pdn_split/blank/red_paddock_sign_64x.png and its variants 1 to 7, arrow/arrow_sign_blank_64x.png. Code splits them into layers for the colours. Names: Isla Sorna, Isla Nublar (Jurassic World), Isla Muerta, Isla Tacaño, Isla Pena, Isla Matanceros and Lockwood's Sanctuary for variants 1 to 7, in this order (D886) |
 | Paddock sign shaded look and name plank | The shaded style, and the wooden plank under the sign | Ready to import | F3.1 | REPO blocks/paddock_sign/textures/_common/colour, six colours with and without the plank. They show Isla Nublar only. An agent carries the shading to the other seven islands by code and widens the plank from 60 × 16 to 78 × 22 px. The artist can replace any of them |
-| Paddock sign logos (75) | The picture on the disc | Ready to import | F3.1 | REPO blocks/paddock_sign/textures: 66 animals (<species>/<species>_icon.png and _common/pdn_split/silhouettes), 5 arrow signs (_common/arrow), 3 voltage signs (sprites/fence_signs), the PN logo. 55 of the animals have no species name yet, and the search needs the names |
+| Paddock sign logos (74) | The picture on the disc | Ready to import | F3.1 | REPO blocks/paddock_sign/textures: 65 animals (<species>/<species>_icon.png and _common/pdn_split/silhouettes), 5 arrow signs (_common/arrow), 3 voltage signs (sprites/fence_signs), the PN logo. The name of each picture: docs/mockups/2026-12-16-paddock-sign-names.png (D886) |
 | Low post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO electric_light_fence_lit.png, _unlit.png. The mod has one texture |
 | High post: lit and off | Lamp on when powered | Ready to import | F3.1 | REPO high_security_fence_lit.png, _off.png. The mod has one texture |
 

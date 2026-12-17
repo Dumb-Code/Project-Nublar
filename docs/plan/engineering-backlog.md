@@ -7074,6 +7074,62 @@ The approved mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html` (D879
 - **Reuse.** `ColourWheel`, `BrightnessStrip` and `EditBox` of `nublar-gui`, and the spring of the machine screens. New shared widgets: a connected button group and a switch.
 - **Nearby.** The screen lists the species of the animals within 32 blocks of the sign (D885), read on the client. Recent lists the last three logos of this player and stays on the client.
 - The species of Release 1 and later ship their logo with their species files.
+- **Names** (D886). The approved names of the 54 pictures in `_common/pdn_split/silhouettes` and of the islands are in the two tables below and in `docs/mockups/2026-12-16-paddock-sign-names.png`. The name goes into the file of each logo and shape. Pictures of one animal share its name. The nearby row takes the animal's own `<species>_icon.png`, or else its first picture in the table.
+- **Files to leave out.** `r04c05` and `r04c07` repeat the Compsognathus and Triceratops icons, and `r01c20` repeats `r05c04`.
+
+| Island file | Name |
+| --- | --- |
+| `red_paddock_sign_64x.png` | Isla Nublar (1993) |
+| `red_paddock_sign_variant1_64x.png` | Isla Sorna |
+| `red_paddock_sign_variant2_64x.png` | Isla Nublar (Jurassic World) |
+| `red_paddock_sign_variant3_64x.png` | Isla Muerta |
+| `red_paddock_sign_variant4_64x.png` | Isla Tacaño |
+| `red_paddock_sign_variant5_64x.png` | Isla Pena |
+| `red_paddock_sign_variant6_64x.png` | Isla Matanceros |
+| `red_paddock_sign_variant7_64x.png` | Lockwood's Sanctuary |
+
+| Animal | Pictures |
+| --- | --- |
+| Allosaurus | `r06c01` skull |
+| Ammonite | `r03c12` shell |
+| Ankylosaurus | `r01c09` skull, `r01c10` body |
+| Apatosaurus | `r09c07` two skulls |
+| Baryonyx | `r05c04` claw, `r05c05` skull |
+| Brachiosaurus | `r01c08` head |
+| Carnotaurus | `r05c01` skull |
+| Ceratosaurus | `r02c01` skull |
+| Compsognathus | `r04c04` skull |
+| Corythosaurus | `r08c07` skull, `r08c08` body |
+| Deinosuchus | `r08c01` jaws |
+| Dilophosaurus | `r01c05` frill |
+| Dimorphodon | `r03c04` skull |
+| Edmontosaurus | `r10c07` skull, `r10c08` body |
+| Gallimimus | `r05c07` skull |
+| Geosternbergia | `r09c04` skull |
+| Hadrosaurus | `r15c07` skull |
+| Herrerasaurus | `r06c04` skull |
+| Indominus rex | `r01c15` skull |
+| Lystrosaurus | `r07c09` skull |
+| Mamenchisaurus | `r07c07` skeleton, `r07c08` head |
+| Meganeura | `r08c09` body |
+| Metriacanthosaurus | `r07c04` skull |
+| Microceratus | `r03c08` head |
+| Monolophosaurus | `r11c04` skull |
+| Mosasaurus | `r01c12` skull, `r01c13` body |
+| Nasutoceratops | `r14c07` skull |
+| Ouranosaurus | `r02c09` skull |
+| Pachycephalosaurus | `r11c07` skull, `r11c08` body |
+| Parasaurolophus | `r02c08` body |
+| Pteranodon | `r08c04` skull, `r09c05` body, `r10c04` open beak, `r10c05` flying |
+| Sinoceratops | `r12c07` skull |
+| Smilodon | `r02c04` skull |
+| Spinosaurus | `r03c01` skeleton, `r03c02` body |
+| Stegosaurus | `r06c07` skeleton, `r06c08` body |
+| Stygimoloch | `r13c07` skull |
+| Therizinosaurus | `r12c04` claws, `r12c05` hand, `r13c05` hand 2 |
+| Triceratops | `r04c08` head |
+| Tylosaurus | `r02c12` skull |
+| Velociraptor | `r07c01` two skulls |
 
 ##### Power and light
 
@@ -10190,6 +10246,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D883 | F3.1 | What can the player colour, and which looks does a sign have? | Answered 2026-12-16 (lead): each part: disc, outline, island, logo, wood and text. Flat and shaded looks, and a name plank that switches on and off | Answered |
 | D884 | F3.1 | Which lettering does the plank use? | Answered 2026-12-16 (lead): lettering that follows Jurassic Park and Jurassic World, large on the plank. It follows the artist's old signs. The menus keep the game font | Answered |
 | D885 | F3.1, F3.4 | Four details: the recipe, copying a design, the support and the nearby range | Answered 2026-12-16 (lead, "Approved as written"): any wooden sign + iron ingot, shapeless. Sneak + click on a sign with a blank sign in the hand copies the design. The sign drops when the wall, post or gate behind it goes. The nearby row shows animals within 32 blocks | Answered |
+| D886 | F3.1 | What are the sign logos and the islands called? | Answered 2026-12-16 (lead): the 54 unnamed pictures and seven islands have names (`docs/mockups/2026-12-16-paddock-sign-names.png`). Pictures of one animal share its name | Answered |
 
 ## Change log
 
@@ -10354,4 +10411,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-15 (lead: F2.1 starts earlier):** D875. F2.1 waits only for F1.5, F1.4c, F1.5b and F1.9, not for all of M1.
 - **2026-12-15 (lead: F1.9 beside F1.6):** D876. F1.9 no longer waits for F1.6. It runs beside F1.6 in lane 2, and F1.11b follows it.
 - **2026-12-15 (lead: unfinished lines to F1.5b):** D877. F1.5b takes the 28 open lines of F1.5 and the ore rule of F1.4c, and now waits for F1.4c too. D878: a donor tints the animal by its share.
-- **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen.
+- **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.

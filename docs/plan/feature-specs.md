@@ -3484,7 +3484,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 The mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html`. It shows each view and the motion.
 
 - The sign is a flat cut-out of an island, about one block in size, with a disc and a logo on it. It hangs on a wall, a fence post or a gate, and faces the player who places it.
-- A new sign is a blank, shaded Isla Nublar.
+- A new sign is a blank, shaded Isla Nublar (1993).
 - An empty-hand click opens the sign screen. Done keeps the design, and Cancel drops the changes.
 - A broken sign drops as an item with its design. Sneak + click on a sign with a blank sign in the hand copies the design to that item.
 - The sign drops when the wall, post or gate behind it goes.
@@ -3499,6 +3499,8 @@ The mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html`. It shows each
 | Colour | Disc, outline, island, logo, wood and text, each in any colour |
 
 - **Logo tab.** A scrolling grid with a search box and five groups: All, Animals, Arrows, Warnings, Park. Two short rows on top show the animals within 32 blocks and the last three logos. A search gives a list with names.
+- **Islands.** Isla Nublar (1993), Isla Sorna, Isla Nublar (Jurassic World), Isla Muerta, Isla Tacaño, Isla Pena, Isla Matanceros and Lockwood's Sanctuary. The name shows when the mouse is over the shape.
+- **Names.** Some animals have more than one picture, for example a skull and a claw for the Baryonyx. All of them carry the plain name of the animal, so a search shows them together, and the plank shows only that name. The nearby row shows one picture for each animal.
 - **Usual colours.** A logo brings its own disc and outline colour, for example red for the Tyrannosaurus and green for the Triceratops. After the player picks a colour, a new logo leaves the colours alone. "Reset colours" brings the usual colours back.
 - **Colour tab.** A colour wheel, a brightness bar and eight ready colours. A click on a part of the big sign also picks that part. Warning signs and the Project Nublar logo keep their own colours.
 - **Name plank.** A wooden plank under the sign with the name of the logo. With the plank the sign is about 1.2 blocks wide, and on three islands and the octagon about 1.3 blocks high, so that the plank does not cover the logo.
