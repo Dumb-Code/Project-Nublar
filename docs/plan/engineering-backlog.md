@@ -2940,7 +2940,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 - [ ] Natural texture: one per species (laid in a nest, F2.5). A natural (bred) egg has the colours of its own species on the shared model.
 - [x] Printed texture: one per egg model, 5 in total, plus a species tint in code.
-- [ ] The artist questions on these models (shared cubes, missing `tall_3` texture, black QR textures) are Art list Q9. F1.9 is not done until the artist answers them.
+- [ ] The artist questions on these models (shared cubes, missing `tall_3` texture, black QR textures) are Art list Q9. The lead marked F1.9 done without the answers (2026-12-17).
 - [ ] The unincubated and incubated egg items have their own sprites.
 - [ ] The printer, the nest in the Incubator and the placed egg all use the same model registry.
 - [x] The creative tab holds one male and one female incubated egg per species with the species default genome, ready to place and hatch. An incubated egg is called "\<Species\> Egg", for example "Tyrannosaurus Egg", and its tooltip says male or female (D894).
@@ -3043,7 +3043,7 @@ See Art list → Eggs and hatching (egg models, natural and printed textures, it
 
 #### Today in the code
 
-- F1.9 is built and merged into `m1/fossil-to-egg` (2026-12-16), and waits for the lead's check in game. Its task plan: `docs/superpowers/plans/2026-12-16-f1.9-eggs-and-hatching.md`.
+- F1.9 is done: merged into `m1/fossil-to-egg` (2026-12-16) and marked done by the lead (2026-12-17). Its task plan: `docs/superpowers/plans/2026-12-16-f1.9-eggs-and-hatching.md`.
 - Open, with the reason:
   - The egg in the printer (F1.7), the wobble and the egg in the Incubator (F1.8), the natural textures (F2.5).
   - The chirps wait for the hatchling sounds (F2.3).
