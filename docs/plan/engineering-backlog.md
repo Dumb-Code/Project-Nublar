@@ -2340,7 +2340,7 @@ Matches video 7:00-7:45, with the section 11.7 changes.
   - Open, about 1.5 s: a thin, faint ring widens past the screen edges. The embryo and the rings grow back, the inner rings first. The rings lose speed, and the background and the logo come back.
   - Settle, 1.3 s: the light goes down to the real progress.
   - Each part eases in and out. Nothing overshoots, bounces, flashes white or pulses.
-- [ ] **While a run makes progress:** the embryo floats (D930): 2.5 px up and down in 4.5 s, with 1 px of slow side drift. The fill moves with it.
+- [ ] **While a run makes progress:** the embryo floats a little (D930): 1.25 px up and down from its place in 4.5 s, with 0.5 px of slow side drift. The fill moves with it.
   - The rings stay cyan. From the outer ring to the inner ring, one turn takes 31, 24, 20, 16 and 13 s.
   - The embryo stays still before Begin, during the gather, with no power and after the run. It goes back to its place with no jump.
 - The text, the status chip and the Cancel button change in the same frame as the click. A click on Cancel during the start animation ends it.
@@ -10480,7 +10480,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D916 | F1.6, Art list | What does the dinosaur-embryo syringe look like until the artist makes its sprite? | Answered 2026-12-17 (lead): the Embryo Syringe with a pale yellow fill, as the embryo vials in the film | Answered |
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
-| D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress". The layout of D915 stays | Answered |
+| D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress", then "reduce the float motion range". The layout of D915 stays | Answered |
 
 ## Change log
 
