@@ -3,12 +3,14 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,6 +59,7 @@ final class LegacyEntityPreview {
 
     /**
      * The entity's render state as 1.20.1 drew screen entities: no shadow, no outline, full light.
+     * A fish is in water, so it stands upright.
      */
     EntityRenderState renderState(LivingEntity entity) {
         EntityRenderState renderState =
@@ -67,6 +70,20 @@ final class LegacyEntityPreview {
         renderState.shadowPieces.clear();
         renderState.outlineColor = 0;
         renderState.lightCoords = LightCoordsUtil.FULL_BRIGHT;
+        showAsInWater(renderState, entity instanceof AbstractFish);
         return renderState;
+    }
+
+    /**
+     * Shows a fish as in water: vanilla's fish renderers lay a fish on its side out of it, and a
+     * preview entity is in no water. Any other animal keeps its state.
+     *
+     * @param state the animal's render state
+     * @param fish true for a fish
+     */
+    static void showAsInWater(EntityRenderState state, boolean fish) {
+        if (fish && state instanceof LivingEntityRenderState living) {
+            living.isInWater = true;
+        }
     }
 }

@@ -63,7 +63,8 @@ class SpeciesDataCodecTest {
                                         Optional.empty(),
                                         Optional.of(new Palette.Median(28.7F, 33.5F))),
                                 new Palette.Layer(VariantLayer.ownSet("outline"), List.of(),
-                                        Optional.of(new Palette.Offset("body", -10, 0, -8))))),
+                                        Optional.of(new Palette.Offset("body", -10, 0, -8)))),
+                        1.6),
                 new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
                         10, 100, 10));
     }
@@ -185,6 +186,37 @@ class SpeciesDataCodecTest {
             }
         }
         return records;
+    }
+
+    @Test
+    void aFileWithNoColourRangeReadsOne() {
+        JsonObject json = toJson(full());
+        assertEquals(1.6, parse(json).getOrThrow().look().colourRange(), DELTA);
+
+        json.getAsJsonObject("look").remove("colour_range");
+
+        assertEquals(1.0, parse(json).getOrThrow().look().colourRange(), DELTA);
+        assertEquals(1.0, SpeciesData.Look.NONE.colourRange(), DELTA);
+    }
+
+    @Test
+    void aColourRangeOutsideZeroToThreeIsRefused() {
+        for (double allowed : new double[] {0, 1, 3}) {
+            assertEquals(List.of(), colourRangeBreaks(allowed), allowed + " is allowed");
+        }
+        for (double refused : new double[] {-0.1, 3.1}) {
+            List<String> breaks = colourRangeBreaks(refused);
+            assertEquals(1, breaks.size(), refused + " breaks one rule: " + breaks);
+            assertTrue(breaks.getFirst().contains("field=look.colour_range value=" + refused),
+                    breaks.getFirst());
+        }
+    }
+
+    /** The rules that {@link #full()} breaks with a {@code look.colour_range} of {@code value}. */
+    private static List<String> colourRangeBreaks(double value) {
+        JsonObject json = toJson(full());
+        json.getAsJsonObject("look").addProperty("colour_range", value);
+        return SpeciesValidation.ruleBreaks(parse(json).getOrThrow());
     }
 
     /** {@code Codec.INT} would cut 45.5 to 45; a species file gets an error that names 45.5. */

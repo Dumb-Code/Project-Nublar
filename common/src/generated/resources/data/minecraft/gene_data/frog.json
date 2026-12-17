@@ -1,9 +1,21 @@
 {
   "colors": {
-    "base": []
+    "base": [],
+    "cold": [
+      4811550,
+      12496234
+    ],
+    "temperate": [
+      11231805,
+      15042647
+    ],
+    "warm": [
+      12368290,
+      9539967
+    ]
   },
   "genes": {
-    "projectnublar:egg_clutch": 25.0,
+    "projectnublar:fertility": 25.0,
     "projectnublar:jump": 43.0,
     "projectnublar:underwater_capacity": 15.0
   }

@@ -13,23 +13,15 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.narration.NarratedElementType;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -47,11 +39,12 @@ import org.joml.Quaternionf;
  * same scale ({@code preview} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The
  * player looks toward the mouse by the rule of vanilla's inventory player. The animal turns slowly
  * at the info card's speed ({@link CardModel}), and a drag turns it by hand; with reduced motion
- * only the drag turns it. The wheel zooms from 1x to 4x toward the pointer, a double-click resets
- * the view, and a corner button opens Inspect, the same preview over the whole page, which "‹ Back"
- * or Esc closes ({@code docs/mockups/2026-12-10-sequencer-phenotype-colour.png}). While a picker is
- * open, the box narrows on a spring to the room left of it, and the animal, the zoom, the clip and
- * the static follow the narrow box. The picker takes the pointer at once, the animal fits the box's
+ * only the drag turns it. The wheel zooms from 1x to 4x toward the pointer, a drag with the right
+ * button moves the zoomed picture (D910), a double-click resets the view ({@link PreviewHand}), and
+ * a corner button opens Inspect, the same preview over the whole page, which "‹ Back" or Esc closes
+ * ({@code docs/mockups/2026-12-10-sequencer-phenotype-colour.png}). While a picker is open, the box
+ * narrows on a spring to the room left of it, and the animal, the zoom, the clip and the static
+ * follow the narrow box. The picker takes the pointer at once, the animal fits the box's
  * whole-pixel width in each frame, and the models' picture keeps the wide box's size, cut to the
  * box ({@link PreviewFit}). The texts fit the narrow box until the box is wide again.
  *
@@ -105,25 +98,18 @@ final class EditPreview {
     /** The chips: 3 px inside the box, 11 high; a text starts 4 px in, after a swatch 12 px in. */
     private static final int CHIP_INSET = 3;
 
-    private static final int CHIP_HEIGHT = 11;
+    private static final int CHIP_HEIGHT = PreviewInspectButton.HEIGHT;
     private static final int CHIP_TEXT_X = 4;
     private static final int SWATCH_X = 3;
     private static final int SWATCH_CHIP_TEXT_X = 12;
     private static final int CHIP_TEXT_Y = 2;
     private static final int CHIP_GAP = 4;
 
-    /** The Inspect button: the chip button with the corner marks in its middle. */
-    private static final int INSPECT_BUTTON_WIDTH = 12;
-
-    private static final int INSPECT_ICON_WIDTH = 8;
-    private static final int INSPECT_ICON_HEIGHT = 7;
-
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
     private static final Identifier CENSOR_STATIC =
             Constants.modLoc("sequencer/edit/censor_static");
-    private static final Identifier ICON_INSPECT = Constants.modLoc("sequencer/edit/icon_inspect");
     private static final Identifier INSPECT_FRAME =
             Constants.modLoc("sequencer/edit/inspect_frame");
 
@@ -138,8 +124,10 @@ final class EditPreview {
     private final ExactSpring room = new ExactSpring(ExactSpring.MARKER, 0);
     private final Quaternionf animalTurn = new Quaternionf();
     private final Quaternionf playerTurn = new Quaternionf();
-    private final Area area = new Area();
-    private final InspectButton inspectButton = new InspectButton();
+    private final PreviewHand.Window window = new ScreenWindow();
+    private final PreviewHand hand = new PreviewHand(this.view, this.window, this::refitTexts);
+    private final PreviewInspectButton inspectButton =
+            new PreviewInspectButton(() -> setInspecting(true), this.window);
     private final BackLink backLink;
 
     private int left;
@@ -229,6 +217,17 @@ final class EditPreview {
     }
 
     /**
+     * Returns true when a click keeps the open gene control or colour window: a click on the
+     * preview is for the preview, any other click outside the panel closes it.
+     *
+     * @param geneOrColourOpen true while a gene control or the colour window is open
+     * @param pointerOnWindow true when the click is on the preview's window
+     */
+    static boolean keepsPanel(boolean geneOrColourOpen, boolean pointerOnWindow) {
+        return geneOrColourOpen && pointerOnWindow;
+    }
+
+    /**
      * Returns the frame of the censor static to show at a time, 0 to 3: a new one every 0.1 s.
      *
      * @param nowSeconds the frame time in seconds
@@ -258,7 +257,7 @@ final class EditPreview {
 
     /** Returns the controls in the order of their clicks: Back and Inspect over the room. */
     List<AbstractWidget> widgets() {
-        return List.of(this.backLink, this.inspectButton, this.area);
+        return List.of(this.backLink, this.inspectButton, this.hand);
     }
 
     /**
@@ -275,7 +274,7 @@ final class EditPreview {
     }
 
     private void forget() {
-        this.area.held = false;
+        this.hand.letGo();
         this.subject.hide();
         this.censored = false;
         this.species = Component.empty();
@@ -374,7 +373,7 @@ final class EditPreview {
                         this.windowBottom - this.windowTop);
         this.view.clampPan(this.windowLeft, this.windowTop, this.windowRight, this.windowBottom);
         this.inspectButton.setPosition(
-                this.left + this.windowRight - CHIP_INSET - INSPECT_BUTTON_WIDTH,
+                this.left + this.windowRight - CHIP_INSET - PreviewInspectButton.WIDTH,
                 this.top + bottomChipY());
     }
 
@@ -388,16 +387,16 @@ final class EditPreview {
     private void refitTexts() {
         int roomWidth = textWidth();
         this.textRoom = roomWidth;
-        int zoom = this.view.zoom();
+        boolean zoomed = this.view.zoom() > PreviewView.MIN_ZOOM;
         this.zoomChip =
-                zoom == PreviewView.MIN_ZOOM
-                        ? FittedText.EMPTY
-                        : FittedText.of(
-                                Component.translatable(KEY + "zoom", zoom),
+                zoomed
+                        ? FittedText.of(
+                                Component.translatable(KEY + "zoom", this.view.zoomText()),
                                 roomWidth,
                                 this.font,
-                                false);
-        int zoomRoom = zoom == PreviewView.MIN_ZOOM ? 0 : zoomChipWidth() + CHIP_GAP;
+                                false)
+                        : FittedText.EMPTY;
+        int zoomRoom = zoomed ? zoomChipWidth() + CHIP_GAP : 0;
         int chipRoom = roomWidth - chipInset() - SWATCH_CHIP_TEXT_X - CHIP_TEXT_X - CHIP_INSET;
         Component chipText =
                 this.inspecting
@@ -407,13 +406,15 @@ final class EditPreview {
                 this.subject.base() == null
                         ? FittedText.EMPTY
                         : FittedText.of(chipText, chipRoom - zoomRoom, this.font, false);
-        int buttonRoom = this.inspecting ? 0 : INSPECT_BUTTON_WIDTH + CHIP_GAP;
+        int buttonRoom = this.inspecting ? 0 : PreviewInspectButton.WIDTH + CHIP_GAP;
         this.hint =
                 FittedText.of(
                         this.inspecting ? INSPECT_HINT : HINT,
                         roomWidth - 2 * (CHIP_INSET + CHIP_TEXT_X) - buttonRoom,
                         this.font,
                         false);
+        this.hand.setMessage(this.chip.full());
+        this.hand.setUsage(this.hint.full());
     }
 
     private void setInspecting(boolean inspecting) {
@@ -432,8 +433,8 @@ final class EditPreview {
         this.backLink.active = this.backLink.visible;
         this.inspectButton.visible = this.shown && !this.inspecting;
         this.inspectButton.active = this.inspectButton.visible;
-        this.area.visible = this.shown;
-        this.area.active = this.shown;
+        this.hand.visible = this.shown;
+        this.hand.active = this.shown;
     }
 
     /**
@@ -486,7 +487,7 @@ final class EditPreview {
      */
     private void step(double stepSeconds) {
         boolean reducedMotion = MotionSettings.reducedMotion();
-        if (turnsByItself(reducedMotion, this.area.held)) {
+        if (turnsByItself(reducedMotion, this.hand.held())) {
             this.view.turn(stepSeconds);
         }
         boolean narrow = followSide();
@@ -741,7 +742,7 @@ final class EditPreview {
     /** Returns the whole text of a cut chip or hint under the mouse, in GUI px (D353), or null. */
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
-        if (!this.shown || !isPointerOn(mouseX, mouseY)) {
+        if (!this.shown || !isPointerOnWindow(mouseX, mouseY)) {
             return null;
         }
         int chipY = chipY();
@@ -765,7 +766,9 @@ final class EditPreview {
     }
 
     private boolean hintShows(int mouseX, int mouseY) {
-        return this.inspecting || isPointerOn(mouseX, mouseY) || this.inspectButton.isFocused();
+        return this.inspecting
+                || isPointerOnWindow(mouseX, mouseY)
+                || this.inspectButton.isFocused();
     }
 
     private int chipInset() {
@@ -803,149 +806,48 @@ final class EditPreview {
 
     /**
      * Returns true while the pointer is on the window of the preview, not on a panel beside it: an
-     * open panel takes its room at once, while the box still narrows ({@link EditLayout#hitRight}).
+     * open panel and the colour window take their room at once, while the box still moves ({@link
+     * EditLayout#hitRight}).
      */
-    private boolean isPointerOn(double mouseX, double mouseY) {
+    boolean isPointerOnWindow(double mouseX, double mouseY) {
+        int from = this.windowLeft;
+        if (!this.inspecting && this.colourOpen.getAsBoolean()) {
+            from = Math.max(from, this.layout.besideColour.left());
+        }
         int right =
                 this.layout.hitRight(
                         this.inspecting, this.panelOpen.getAsBoolean(), this.windowRight);
-        return mouseX >= this.left + this.windowLeft
+        return mouseX >= this.left + from
                 && mouseX < this.left + right
                 && mouseY >= this.top + this.windowTop
                 && mouseY < this.top + this.windowBottom;
     }
 
-    /**
-     * The preview's window as a control: a drag turns the animal, the wheel zooms, a double-click
-     * resets the view. It takes the pointer only over the window that shows, so a panel beside it
-     * keeps its clicks, and in the Inspect view it takes the whole page under the view. It is no
-     * stop of the Tab key: the Inspect button is the keyboard's way in. The preview draws it.
-     */
-    private final class Area extends AbstractWidget {
-        private boolean held;
-
-        Area() {
-            super(0, 0, 0, 0, Component.empty());
+    /** The preview's window on the screen, for its hand and its Inspect button. */
+    private final class ScreenWindow implements PreviewHand.Window {
+        @Override
+        public boolean isPointerOn(double mouseX, double mouseY) {
+            return isPointerOnWindow(mouseX, mouseY);
         }
 
         @Override
-        public boolean isMouseOver(double mouseX, double mouseY) {
-            return isActive() && isPointerOn(mouseX, mouseY);
+        public int left() {
+            return EditPreview.this.left + EditPreview.this.windowLeft;
         }
 
         @Override
-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
-            if (doubleClick) {
-                EditPreview.this.view.reset();
-                refitTexts();
-            }
-            this.held = true;
+        public int top() {
+            return EditPreview.this.top + EditPreview.this.windowTop;
         }
 
         @Override
-        protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
-            if (this.held) {
-                EditPreview.this.view.drag(dragX);
-            }
+        public int right() {
+            return EditPreview.this.left + EditPreview.this.windowRight;
         }
 
         @Override
-        public void onRelease(MouseButtonEvent event) {
-            this.held = false;
-        }
-
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-            if (!isMouseOver(mouseX, mouseY)) {
-                return false;
-            }
-            EditPreview preview = EditPreview.this;
-            boolean zoomed =
-                    preview.view.zoomAt(
-                            scrollY,
-                            mouseX - preview.left,
-                            mouseY - preview.top,
-                            preview.windowLeft,
-                            preview.windowTop,
-                            preview.windowRight,
-                            preview.windowBottom);
-            if (zoomed) {
-                refitTexts();
-            }
-            return true;
-        }
-
-        @Override
-        public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
-            return null;
-        }
-
-        /** Plays no sound: a press only takes hold of the animal. */
-        @Override
-        public void playDownSound(SoundManager soundManager) {
-            // A drag is no button press.
-        }
-
-        /** Draws nothing: the preview draws the room. */
-        @Override
-        protected void extractWidgetRenderState(
-                GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            // The preview draws.
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, EditPreview.this.chip.full());
-            Component usage = EditPreview.this.inspecting ? INSPECT_HINT : HINT;
-            output.add(NarratedElementType.USAGE, usage);
-        }
-    }
-
-    /** The corner button that opens the Inspect view: the chip button with the corner marks. */
-    private final class InspectButton extends AbstractButton {
-        InspectButton() {
-            super(0, 0, INSPECT_BUTTON_WIDTH, CHIP_HEIGHT, Component.translatable(KEY + "inspect"));
-        }
-
-        @Override
-        public void onPress(InputWithModifiers input) {
-            setInspecting(true);
-        }
-
-        /** Takes the pointer only on the preview: a panel beside it keeps its clicks at once. */
-        @Override
-        public boolean isMouseOver(double mouseX, double mouseY) {
-            return super.isMouseOver(mouseX, mouseY) && isPointerOn(mouseX, mouseY);
-        }
-
-        /** Draws the button: the contrast level's chip and the cyan corner marks in its middle. */
-        void extract(GuiGraphicsExtractor graphics, Identifier chipSprite) {
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    chipSprite,
-                    getX(),
-                    getY(),
-                    getWidth(),
-                    getHeight());
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    ICON_INSPECT,
-                    getX() + (getWidth() - INSPECT_ICON_WIDTH) / 2,
-                    getY() + (getHeight() - INSPECT_ICON_HEIGHT) / 2,
-                    INSPECT_ICON_WIDTH,
-                    INSPECT_ICON_HEIGHT);
-        }
-
-        /** Draws nothing: the preview draws the button while the pointer is on the preview. */
-        @Override
-        protected void extractContents(
-                GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            // The preview draws.
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
+        public int bottom() {
+            return EditPreview.this.top + EditPreview.this.windowBottom;
         }
     }
 

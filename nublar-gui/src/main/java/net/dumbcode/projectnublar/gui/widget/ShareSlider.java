@@ -48,6 +48,9 @@ public final class ShareSlider extends AbstractWidget {
     private int maximum = FULL_PERCENT;
     private boolean dragging;
     private boolean movable = true;
+    private int grabAbove;
+    private int grabBelow;
+    private int grabEnds;
 
     /**
      * Makes a slider at 0 % with a maximum of 100 % and no place. Place it with {@link
@@ -126,6 +129,34 @@ public final class ShareSlider extends AbstractWidget {
     @Override
     public boolean isActive() {
         return super.isActive() && this.movable;
+    }
+
+    /**
+     * Sets how far outside its box the slider still takes a press, so that its thin handle is easy
+     * to grab. The default is 0 on each side. The drawn parts do not move, and a press past an end
+     * of the track gives the value of that end.
+     *
+     * @param above the GUI pixels above the box
+     * @param below the GUI pixels below the box
+     * @param ends the GUI pixels past the left and the right end
+     */
+    public void setGrabMargin(int above, int below, int ends) {
+        this.grabAbove = above;
+        this.grabBelow = below;
+        this.grabEnds = ends;
+    }
+
+    /**
+     * Returns true while the slider takes input and the pointer is on its box or in its margin
+     * ({@link #setGrabMargin}).
+     */
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return isActive()
+                && mouseX >= getX() - this.grabEnds
+                && mouseX < getRight() + this.grabEnds
+                && mouseY >= getY() - this.grabAbove
+                && mouseY < getBottom() + this.grabBelow;
     }
 
     /**

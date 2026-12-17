@@ -23,17 +23,18 @@ import org.jetbrains.annotations.Nullable;
  * <p>While no control is held, the candidate follows the Sequencer's genome when the server syncs a
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
  * syncs it after a refusal ({@code SequencerBlockEntity#applyEdit}), so a refused candidate goes
- * back to the server's value. A genome that the server's check refuses for the drive in the slot,
- * such as a save of the legacy page or a genome of a larger drive, is no start for an edit: no
- * single step would lead out of it. The candidate then starts from a clean genome of its base, when
- * the check passes that one. A genome that only its sure gender pick takes over the edit slots
- * stays in view with the slot reason: the player frees a slot or picks Random. A genome whose base
- * is no dinosaur, such as that of a Sequencer that no edit has touched, which its save and sync
- * give the entity registry's default base, the pig ({@code DinoData.CODEC}, P131), starts from a
- * clean genome of the default base ({@code DefaultBase}): the dinosaur that the Sequence tab
- * selects, else the drive's first one, or no base when the drive has no dinosaur DNA. The page
- * never shows a base that is not a dinosaur, and when it shows, it sends that start, so the server
- * holds the base that the page shows ({@link #claimBase}). Not thread-safe: the client thread only.
+ * back to the server's value. A genome that the check refuses only for colours that the drive locks
+ * loses those colours and keeps its other edits. Any other genome that the check refuses, such as a
+ * save of the legacy page or a genome of a larger drive, is no start for an edit: no single step
+ * would lead out of it. The candidate then starts from a clean genome of its base, when the check
+ * passes that one. A genome that only its sure gender pick takes over the edit slots stays in view
+ * with the slot reason: the player frees a slot or picks Random. A genome whose base is no
+ * dinosaur, such as that of a Sequencer that no edit has touched, which its save and sync give the
+ * entity registry's default base, the pig ({@code DinoData.CODEC}, P131), starts from a clean
+ * genome of the default base ({@code DefaultBase}): the dinosaur that the Sequence tab selects,
+ * else the drive's first one, or no base when the drive has no dinosaur DNA. The page never shows a
+ * base that is not a dinosaur, and when it shows, it sends that start, so the server holds the base
+ * that the page shows ({@link #claimBase}). Not thread-safe: the client thread only.
  */
 final class EditCandidate {
     private final Function<DinoData, EditModel> modelOf;
@@ -134,14 +135,16 @@ final class EditCandidate {
 
     /**
      * Starts the candidate and its model from the Sequencer's genome: the genome in the page's form
-     * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot,
-     * else a clean genome of its base ({@link EditModel#cleanGenome}) when the check passes that.
-     * When neither passes, such as with no drive or too little DNA for the base, the form stays, so
-     * the page shows the genome that the server holds. A form that only its sure gender pick takes
-     * over the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page
-     * shows the slot reason, so the player knows to free a slot or pick Random. A form whose base
-     * is no dinosaur becomes a clean genome of the default base first ({@link #startWithoutBase}),
-     * which goes to the server while the page shows ({@link #claimBase}).
+     * ({@link EditModel#toNewForm}) when the server's check passes it for the drive in the slot;
+     * the form without its locked colours when they are all that the check refuses ({@link
+     * EditModel#isRefusedOnlyForLockedColours}), so an older save keeps its other edits; else a
+     * clean genome of its base ({@link EditModel#cleanGenome}) when the check passes that. When
+     * neither passes, such as with no drive or too little DNA for the base, the form stays, so the
+     * page shows the genome that the server holds. A form that only its sure gender pick takes over
+     * the edit slots ({@link EditModel#isOverSlotsOnlyBySurePick}) stays too, and the page shows
+     * the slot reason, so the player knows to free a slot or pick Random. A form whose base is no
+     * dinosaur becomes a clean genome of the default base first ({@link #startWithoutBase}), which
+     * goes to the server while the page shows ({@link #claimBase}).
      */
     private void startFrom(DinoData server, EditGates gates) {
         this.restartGates = null;
@@ -149,6 +152,9 @@ final class EditCandidate {
         this.withoutBase = !start.sources().base().dinosaur();
         if (this.withoutBase) {
             start = this.modelOf.apply(startWithoutBase());
+        }
+        if (start.isRefusedOnlyForLockedColours(server)) {
+            start = this.modelOf.apply(start.withoutLockedColours());
         }
         EntityType<?> base = start.candidate().getBaseDino();
         boolean overBySurePick = start.isOverSlotsOnlyBySurePick(server);

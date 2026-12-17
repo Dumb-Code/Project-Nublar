@@ -38,6 +38,8 @@ final class ProcessorScreens extends ScreenState {
     private static final int PAINTED_B = 3;
     private static final int COLUMN_STEP = 10; // D568 guess, in ticks.
     private static final int TEXTURE_SIZE = 128;
+    private static final float GHOST_ALPHA =
+            0.6f; // Guess: at 0.35 nobody saw a skull. The lead asked for "translucent".
 
     /** North glass depth in model pixels, {@code processor.geo.json} body cube 2, origin[2]. */
     private static final double RIGHT_GLASS_Z = -1.3;
@@ -174,6 +176,16 @@ final class ProcessorScreens extends ScreenState {
         return hasInput ? LeftPicture.ITEM : LeftPicture.SKULL;
     }
 
+    /** Returns whether plain glass covers the solid skull of the model, also at full size. */
+    static boolean coversModelSkull(LeftPicture picture) {
+        return picture != LeftPicture.NONE;
+    }
+
+    /** Returns the opacity of the painted skull: a ghost until a fossil takes its place. */
+    static float skullAlpha(boolean hasFossil) {
+        return hasFossil ? 0 : GHOST_ALPHA;
+    }
+
     void sampleInput(ProcessorBlockEntity machine, ItemModelResolver resolver) {
         int version = machine.shownInputVersion();
         if (this.inputVersion != version) {
@@ -196,8 +208,7 @@ final class ProcessorScreens extends ScreenState {
             light = pictureLight();
         }
         boolean changing = !powered() || height() < 1 || width() < 1;
-        // The fully open model already shows the skull. Cover it with plain glass for an item.
-        if (changing || this.picture == LeftPicture.ITEM) {
+        if (coversModelSkull(this.picture)) {
             this.fossil.submit(pass, tasks, order, light, LINE);
         }
         if (changing) {
@@ -338,24 +349,25 @@ final class ProcessorScreens extends ScreenState {
 
         private void paper(PoseStack.Pose pose, VertexConsumer buffer) {
             // The console's six rows of paper are already painted in the source texture.
-            copy(pose, buffer, this.glass, 0, 0);
+            copy(pose, buffer, this.glass, 0, 0, 1);
         }
 
         private void detail(PoseStack.Pose pose, VertexConsumer buffer) {
             if (this.glass == CONSOLE) {
                 readout(pose, buffer, row(), CONSOLE.height(), ReadoutScroll.ROWS);
             } else if (this.glass == LEFT) {
-                copy(pose, buffer, FOSSIL, 0, 0);
+                copy(pose, buffer, FOSSIL, 0, 0, skullAlpha(hasInput));
             } else if (showLevels) {
                 meter(pose, buffer, BAR_A, lastFrame);
                 meter(pose, buffer, BAR_B, lastFrame);
             } else {
-                copy(pose, buffer, FIRST, INSET_A.u(), INSET_A.v());
-                copy(pose, buffer, SECOND, INSET_B.u(), INSET_B.v());
+                copy(pose, buffer, FIRST, INSET_A.u(), INSET_A.v(), 1);
+                copy(pose, buffer, SECOND, INSET_B.u(), INSET_B.v(), 1);
             }
         }
 
-        private void copy(PoseStack.Pose pose, VertexConsumer buffer, Box box, int x, int y) {
+        private void copy(
+                PoseStack.Pose pose, VertexConsumer buffer, Box box, int x, int y, float opacity) {
             texture(
                     pose,
                     buffer,
@@ -367,7 +379,7 @@ final class ProcessorScreens extends ScreenState {
                     box.v(),
                     TEXTURE_SIZE,
                     TEXTURE_SIZE,
-                    1);
+                    opacity);
         }
     }
 

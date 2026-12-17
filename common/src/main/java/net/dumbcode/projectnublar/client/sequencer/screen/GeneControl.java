@@ -24,6 +24,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
@@ -45,7 +46,15 @@ final class GeneControl {
     private static final List<GenderChoice> CYCLE =
             List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM);
     private static final int CHIP_ROOM = 74;
-    private static final int PANEL_HEIGHT = 70;
+    static final int PANEL_HEIGHT = 70;
+
+    /** The rows of the sex panel under its chip, from the top of the panel. */
+    static final int SEX_LINE_TOP = 36;
+
+    static final int SEX_LOCK_TOP = 46;
+
+    private static final int SEX_LINE_WIDTH = 89;
+    private static final int NUMBER_LOCK_TOP = 58;
     private static final int PIP_STEP = 7;
     private static final int PIPS_IN_VIEW = 5;
 
@@ -83,6 +92,7 @@ final class GeneControl {
     private Component value = Component.empty();
     private Component usage = Component.empty();
     private @Nullable FittedText lock;
+    private @Nullable Component genderTooltip;
 
     GeneControl(
             EditPage page, SequencerScreen screen, ScreenRectangle box, ContrastLevel contrast) {
@@ -158,10 +168,18 @@ final class GeneControl {
         this.slider.setRectangle(100, CentredSlider.HEIGHT, x + 5, y + 46);
         this.gender.setRectangle(74, CycleChip.HEIGHT, x + 5, y + 18);
         this.reset.setPosition(x + 68, y + 30);
-        this.resetGender.setPosition(x + 5, y + 51);
+        this.resetGender.setPosition(x + 5, y + resetGenderTop(this.lock != null));
         this.donors.setRectangle(CHIP_ROOM, 11, x + 31, y + 15);
         this.choices.setPosition(x + 4, y + 16);
         this.pips.setPosition(x + this.pipStart, y + 2);
+    }
+
+    /**
+     * Returns the top of the sex panel's Reset button from the top of the panel: below the lock
+     * reason while that shows, and always clear of the panel's bottom edge.
+     */
+    static int resetGenderTop(boolean locked) {
+        return locked ? 56 : 51;
     }
 
     static boolean filled(EditModel model, int pip) {
@@ -214,16 +232,46 @@ final class GeneControl {
         return next;
     }
 
+    /** Returns what the pick gives: sure, the chance of a random sex, or empty for Random. */
     static Component genderHint(EditModel model) {
-        var gates = model.sources().gates();
         if (model.isGenderSure()) {
-            return Component.translatable(KEY + "sure", gates.genderSureThreshold());
+            return Component.translatable(
+                    KEY + "sure", model.sources().gates().genderSureThreshold());
         }
-        if (model.baseDnaPercent() >= gates.genderSureThreshold()) {
-            return Component.empty();
+        return isRandom(model) ? Component.empty() : randomChance(model, "chance");
+    }
+
+    /** Returns the {@link #genderHint} as the panel shows it: an unsure pick has a short text. */
+    static Component sexLine(EditModel model) {
+        return isRandom(model) || model.isGenderSure()
+                ? genderHint(model)
+                : randomChance(model, "unsure");
+    }
+
+    /**
+     * Returns the {@link #genderHint}, with the lock reason on a line of its own when locked; null
+     * when there is neither.
+     */
+    static @Nullable Component genderTooltip(EditModel model) {
+        boolean locked = isGenderLocked(model);
+        if (isRandom(model)) {
+            return locked ? NO_SLOT : null;
         }
-        return Component.translatable(
-                KEY + "chance", (int) Math.round(100 * gates.genderRandomChance()));
+        Component hint = genderHint(model);
+        return locked ? CommonComponents.joinLines(hint, NO_SLOT) : hint;
+    }
+
+    private static boolean isRandom(EditModel model) {
+        return model.candidate().genderChoice() == GenderChoice.RANDOM;
+    }
+
+    private static Component randomChance(EditModel model, String key) {
+        double chance = model.sources().gates().genderRandomChance();
+        return Component.translatable(KEY + key, (int) Math.round(100 * chance));
+    }
+
+    private static boolean isGenderLocked(EditModel model) {
+        return genders(model).size() == 1;
     }
 
     private void adjust(int percent) {
@@ -336,10 +384,13 @@ final class GeneControl {
             showNumber(bar.gene());
         } else {
             this.gender.setIndex(CYCLE.indexOf(model.candidate().genderChoice()));
-            if (genders(model).size() == 1) {
-                this.lock = fitLock(NO_SLOT);
+            if (isGenderLocked(model)) {
+                this.lock = fitLock(NO_SLOT, this.box.width(), this.font);
             }
-            this.hint = FittedText.of(genderHint(model), 89, this.font, false);
+            this.hint = fitSexLine(model, this.font);
+            this.genderTooltip = genderTooltip(model);
+            // The lock reason moves Reset.
+            place(this.slide);
         }
     }
 
@@ -356,14 +407,18 @@ final class GeneControl {
                     this.model.isGeneOpen(gene)
                             ? NO_SLOT
                             : GeneGrid.reason(this.picked, this.model);
-            this.lock = fitLock(reason);
+            this.lock = fitLock(reason, this.box.width(), this.font);
         }
         this.donors.show(gene);
     }
 
-    private FittedText fitLock(Component reason) {
+    static FittedText fitSexLine(EditModel model, Font font) {
+        return FittedText.of(sexLine(model), SEX_LINE_WIDTH, font, false);
+    }
+
+    static FittedText fitLock(Component reason, int panelWidth, Font font) {
         // The alert icon and its gap take 14 px. Keep the panel's 5 px right inset.
-        return FittedText.of(reason, this.box.width() - 14 - 5, this.font, false);
+        return FittedText.of(reason, panelWidth - 14 - 5, font, false);
     }
 
     void setShown(boolean shown) {
@@ -428,11 +483,13 @@ final class GeneControl {
         if (this.donors.isMouseOver(x, y)) {
             return this.donors.all;
         }
-        if (this.gender.visible && localY >= 14 && localY <= 48 && x >= this.box.left()) {
-            if (this.lock != null) {
-                return this.lock.full();
-            }
-            return this.hint.width() == 0 ? null : this.hint.full();
+        int left = this.box.left() + this.slide;
+        if (this.gender.visible
+                && localY >= 14
+                && localY < resetGenderTop(this.lock != null)
+                && x >= left
+                && x < left + this.box.width()) {
+            return this.genderTooltip;
         }
         if (this.lock != null && this.slider.isMouseOver(x, y)) {
             return this.lock.full();
@@ -476,22 +533,44 @@ final class GeneControl {
             this.resetGender.step(step, mouseX, mouseY, keyboard);
             this.gender.extract(graphics, this.font, mouseX, mouseY);
             this.resetGender.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
-            if (this.model.isGenderSure()) {
-                graphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
-                        SequencerSprites.CHIP_TICK,
-                        x + 5,
-                        y + 36,
-                        7,
-                        7,
-                        SequencerWidgetLooks.GAIN);
-                int dim = this.contrast.dimText();
-                graphics.text(this.font, this.hint.shown(), x + 15, y + 36, dim, true);
-            }
+            drawSexLine(graphics, x, y + SEX_LINE_TOP);
+            drawLock(graphics, x, y + SEX_LOCK_TOP);
         } else {
             this.choices.prepareFrame(now, step, mouseX, mouseY, 1);
             this.choices.extractRenderState(graphics, mouseX, mouseY, 0);
         }
+    }
+
+    private void drawSexLine(GuiGraphicsExtractor graphics, int x, int y) {
+        boolean sure = this.model.isGenderSure();
+        if (sure) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    SequencerSprites.CHIP_TICK,
+                    x + 5,
+                    y,
+                    7,
+                    7,
+                    SequencerWidgetLooks.GAIN);
+        }
+        int textX = sure ? x + 15 : x + 5;
+        graphics.text(this.font, this.hint.shown(), textX, y, this.contrast.dimText(), true);
+    }
+
+    /** Draws why the control is locked, after the alert icon; nothing while it is not locked. */
+    private void drawLock(GuiGraphicsExtractor graphics, int x, int y) {
+        if (this.lock == null) {
+            return;
+        }
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.CHIP_ALERT,
+                x + 5,
+                y,
+                7,
+                7,
+                SequencerWidgetLooks.NEXT_COLOUR);
+        graphics.text(this.font, this.lock.shown(), x + 14, y, this.contrast.dimText(), true);
     }
 
     private void drawPips(GuiGraphicsExtractor graphics, int x, int y) {
@@ -536,17 +615,8 @@ final class GeneControl {
                 true);
         this.reset.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
         this.slider.extract(graphics, this.font);
-        if (this.slider.isLocked() && this.lock != null) {
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    SequencerSprites.CHIP_ALERT,
-                    x + 5,
-                    y + 58,
-                    7,
-                    7,
-                    SequencerWidgetLooks.NEXT_COLOUR);
-            graphics.text(
-                    this.font, this.lock.shown(), x + 14, y + 58, this.contrast.dimText(), true);
+        if (this.slider.isLocked()) {
+            drawLock(graphics, x, y + NUMBER_LOCK_TOP);
         }
     }
 
@@ -600,7 +670,9 @@ final class GeneControl {
                 this.chips.add(
                         new Chip(
                                 FittedText.of(name, CHIP_ROOM - 12, font, false),
-                                model.sources().colours().apply(donor)));
+                                model.sources()
+                                        .colours()
+                                        .apply(new DinoData.EntityInfo(donor, null))));
             }
             this.all = names;
             setMessage(Component.translatable(KEY + "row", FROM, names));

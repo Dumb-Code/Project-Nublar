@@ -395,6 +395,17 @@ class SpeciesPalettesTest {
     }
 
     /**
+     * {@code draft_palettes.py} writes the whole {@code look} block again, so a new draft would
+     * drop the tuned factor unseen.
+     */
+    @Test
+    void eachSpeciesFileNamesItsColourRange() throws IOException {
+        for (String species : SPECIES) {
+            assertTrue(file(species).getAsJsonObject("look").has("colour_range"), species);
+        }
+    }
+
+    /**
      * The rolls of the lead's palette sheet ({@code tools/palettes/palette_sheet.py}): {@link
      * #SHEET_ROLLS} {@link CloneRoll#rollNatural} rolls per species and sex, written to {@code
      * build/concept/f1.5/palette-rolls.json} as each layer's HSL and the weight of the palette it
@@ -438,7 +449,7 @@ class SpeciesPalettesTest {
                 continue;
             }
             Palette picked = Palette.pick(layer.palettes(), replay).orElseThrow();
-            LayerColour colour = picked.roll(replay);
+            LayerColour colour = picked.roll(replay, layer.centre(), data.look().colourRange());
             assertEquals(rolled.get(layer.key()), colour, "the replay of " + layer.key());
             JsonArray value = hslArray(colour);
             value.add(picked.weight());

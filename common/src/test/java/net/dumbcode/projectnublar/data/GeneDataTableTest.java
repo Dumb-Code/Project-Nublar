@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.data;
 
+import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,7 +22,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.minecraft.client.color.ColorLerper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -56,8 +60,7 @@ class GeneDataTableTest {
                     new Row("turtle", "underwater_capacity", 125),
                     new Row("turtle", "speed", -50),
                     new Row("turtle", "immunity", 125),
-                    new Row("wolf", "herd_size", 75),
-                    new Row("wolf", "pack_size", 75),
+                    new Row("wolf", "social", 75),
                     new Row("wolf", "speed", 25),
                     new Row("wolf", "intelligence", 75),
                     new Row("wolf", "tamability", 100),
@@ -71,24 +74,20 @@ class GeneDataTableTest {
                     new Row("axolotl", "tamability", 15),
                     new Row("axolotl", "aggression", 15),
                     new Row("axolotl", "size", -35),
-                    new Row("goat", "herd_size", 25),
-                    new Row("goat", "pack_size", 25),
+                    new Row("goat", "social", 25),
                     new Row("goat", "intelligence", 25),
                     new Row("goat", "strength", 16),
                     new Row("goat", "speed", 10),
                     new Row("dolphin", "underwater_capacity", 75),
                     new Row("dolphin", "speed", 35),
                     new Row("dolphin", "intelligence", 75),
-                    new Row("dolphin", "herd_size", 20),
-                    new Row("dolphin", "pack_size", 20),
+                    new Row("dolphin", "social", 20),
                     new Row("fox", "speed", 70),
                     new Row("fox", "intelligence", 30),
                     new Row("sheep", "intelligence", -25),
-                    new Row("sheep", "herd_size", 50),
-                    new Row("sheep", "pack_size", 50),
+                    new Row("sheep", "social", 50),
                     new Row("sheep", "stress_tolerance", 20),
-                    new Row("cow", "herd_size", 50),
-                    new Row("cow", "pack_size", 50),
+                    new Row("cow", "social", 50),
                     new Row("pig", "defense", 20),
                     new Row("pig", "immunity", 25),
                     new Row("rabbit", "speed", 50),
@@ -150,7 +149,7 @@ class GeneDataTableTest {
                     new Row("sniffer", "speed", -30),
                     new Row("sniffer", "health_regen", 43),
                     new Row("frog", "jump", 43),
-                    new Row("frog", "egg_clutch", 25),
+                    new Row("frog", "fertility", 25),
                     new Row("frog", "underwater_capacity", 15),
                     new Row("camel", "thirst", -30),
                     new Row("camel", "stomach_capacity", -25),
@@ -177,12 +176,99 @@ class GeneDataTableTest {
                     "base", List.of(0xB2B2B2),
                     "ashen", List.of(0x948B93),
                     "black", List.of(0x39363C),
+                    "chestnut", List.of(0xE1C0AE),
                     "pale", List.of(0xD3CFCF),
                     "rusty", List.of(0x6B4234),
                     "snowy", List.of(0xD0D9DA),
                     "spotted", List.of(0x302F37),
                     "striped", List.of(0xBFA779),
                     "woods", List.of(0x493B2A));
+
+    /**
+     * The coats of the other animals whose variants' vanilla 26.2 textures give them: the most
+     * common opaque colour, then the most common one that is clearly another colour.
+     */
+    private static final Map<String, Map<String, List<Integer>>> MEASURED_COATS =
+            Map.of(
+                    "cat",
+                    Map.ofEntries(
+                            entry("base", List.of()),
+                            entry("tabby", List.of(0x74563E, 0xE9D9C2)),
+                            entry("black", List.of(0x1C1827, 0xEAEAEA)),
+                            entry("red", List.of(0xEAA939, 0xEAEAEA)),
+                            entry("siamese", List.of(0xE9DCC7, 0x312720)),
+                            entry("british_shorthair", List.of(0x999D9B)),
+                            entry("calico", List.of(0xDCDEDE, 0xDB9C3E)),
+                            entry("persian", List.of(0xFFE0B2, 0xD0A46E)),
+                            entry("ragdoll", List.of(0xDAD6D2, 0xAB9E94)),
+                            entry("white", List.of(0xFDF9FB, 0xD3D3D3)),
+                            entry("jellie", List.of(0x4B4A4A, 0xD7D7D7)),
+                            entry("all_black", List.of(0x161524))),
+                    "cow",
+                    Map.of(
+                            "base", List.of(),
+                            "temperate", List.of(0x443626, 0xB3B3B3),
+                            "warm", List.of(0x7B311F, 0xD19985),
+                            "cold", List.of(0xC77A48, 0x884A30)),
+                    "pig",
+                    Map.of(
+                            "base", List.of(0xB2B2B2),
+                            "temperate", List.of(0xE6918B, 0xC6615A),
+                            "warm", List.of(0xCE7439, 0x893B34),
+                            "cold", List.of(0xBF8C6D, 0xE6CB95)),
+                    "chicken",
+                    Map.of(
+                            "base", List.of(0xB2B2B2, 0xD40409),
+                            "temperate", List.of(0xD3D3D3, 0xFFFFFF),
+                            "warm", List.of(0xF3AC60, 0xFFDD95),
+                            "cold", List.of(0x81768A, 0x524D60)),
+                    "frog",
+                    Map.of(
+                            "base", List.of(),
+                            "temperate", List.of(0xAB623D, 0xE58857),
+                            "warm", List.of(0xBCB9A2, 0x91917F),
+                            "cold", List.of(0x496B1E, 0xBEAD6A)),
+                    "axolotl",
+                    Map.of(
+                            "base", List.of(),
+                            "lucy", List.of(0xFBC1E3, 0xC8629E),
+                            "wild", List.of(0xA27A56, 0x604C3B),
+                            "gold", List.of(0xFFD11B, 0xD69A1F),
+                            "cyan", List.of(0xE2EEFF, 0x8FBFF3),
+                            "blue", List.of(0xAFB2FF, 0x6874EC)),
+                    "llama",
+                    Map.of(
+                            "base", List.of(0xB2B2B2),
+                            "creamy", List.of(0xF5E2B8),
+                            "white", List.of(0xF4F4EB, 0xC8C8C8),
+                            "brown", List.of(0x774D1C),
+                            "gray", List.of(0xE6E6D5, 0xACAAA4)));
+
+    /** The variants of each vanilla animal that has any, by the coat name that its id gives. */
+    private static final Map<String, String> VARIANTS =
+            Map.ofEntries(
+                    entry("wolf", "ashen black chestnut pale rusty snowy spotted striped woods"),
+                    entry(
+                            "cat",
+                            "tabby black red siamese british_shorthair calico persian ragdoll white"
+                                    + " jellie all_black"),
+                    entry("cow", "temperate warm cold"),
+                    entry("pig", "temperate warm cold"),
+                    entry("chicken", "temperate warm cold"),
+                    entry("frog", "temperate warm cold"),
+                    entry("axolotl", "lucy wild gold cyan blue"),
+                    entry("parrot", "red_blue blue green yellow_blue gray"),
+                    entry("rabbit", "brown white black white_splotched gold salt evil"),
+                    entry("mooshroom", "red brown"),
+                    entry(
+                            "sheep",
+                            "white orange magenta light_blue yellow lime pink gray light_gray cyan"
+                                    + " purple blue brown green red black"),
+                    entry("horse", "white creamy chestnut brown black gray dark_brown"),
+                    entry("llama", "creamy white brown gray"));
+
+    /** The second colour of a wool coat: the first one, 25 % darker. */
+    private static final float DARKER_WOOL = 0.75F;
 
     @BeforeAll
     static void bootstrap() {
@@ -217,18 +303,19 @@ class GeneDataTableTest {
         Map<String, JsonObject> files = shippedFiles();
         for (String donor : NEW_DONORS) {
             assertTrue(files.containsKey(donor), donor + " has no gene data");
-            assertEquals(Map.of("base", List.of()), colours(files.get(donor)), donor);
+            assertEquals(
+                    MEASURED_COATS.getOrDefault(donor, Map.of("base", List.of())),
+                    colours(files.get(donor)),
+                    donor);
         }
     }
 
-    /** "Group size" of the table sets both group genes (decision 6). */
+    /** "Group size" of the table sets the one group gene (D889). */
     @Test
-    void groupSizeSetsHerdAndPackSize() throws IOException, URISyntaxException {
+    void groupSizeSetsSocial() throws IOException, URISyntaxException {
         Map<String, JsonObject> files = shippedFiles();
         for (String donor : List.of("wolf", "goat", "dolphin", "sheep", "cow")) {
-            Map<String, Double> genes = genes(files.get(donor));
-            assertTrue(genes.containsKey("herd_size"), donor);
-            assertEquals(genes.get("herd_size"), genes.get("pack_size"), donor);
+            assertTrue(genes(files.get(donor)).containsKey("social"), donor);
         }
     }
 
@@ -248,6 +335,42 @@ class GeneDataTableTest {
     @Test
     void wolfHasItsVariantPalettes() throws IOException, URISyntaxException {
         assertEquals(WOLF_COATS, colours(shippedFiles().get("wolf")));
+    }
+
+    @Test
+    void theMeasuredCoatsShip() throws IOException, URISyntaxException {
+        Map<String, JsonObject> files = shippedFiles();
+        for (Map.Entry<String, Map<String, List<Integer>>> animal : MEASURED_COATS.entrySet()) {
+            assertEquals(animal.getValue(), colours(files.get(animal.getKey())), animal.getKey());
+        }
+    }
+
+    /** A sheep's coat is the colour that the game draws the wool in, then that one darker. */
+    @Test
+    void aSheepsCoatIsItsWoolColour() throws IOException, URISyntaxException {
+        Map<String, List<Integer>> coats = colours(shippedFiles().get("sheep"));
+        for (DyeColor dye : DyeColor.values()) {
+            int wool = ARGB.transparent(ColorLerper.Type.SHEEP.getColor(dye));
+            assertEquals(
+                    List.of(wool, ARGB.scaleRGB(wool, DARKER_WOOL)),
+                    coats.get(dye.getName()),
+                    dye.getName());
+        }
+        assertEquals(List.of(0xB4947D, 0xB2B2B2), coats.get("base"));
+    }
+
+    /** The file itself holds a colour for each variant, so no donor falls back to another coat. */
+    @Test
+    void everyVariantHasItsOwnCoat() throws IOException, URISyntaxException {
+        Map<String, JsonObject> files = shippedFiles();
+        for (Map.Entry<String, String> animal : VARIANTS.entrySet()) {
+            Map<String, List<Integer>> coats = colours(files.get(animal.getKey()));
+            for (String variant : animal.getValue().split(" ")) {
+                assertFalse(
+                        coats.getOrDefault(variant, List.of()).isEmpty(),
+                        animal.getKey() + " has no coat for " + variant);
+            }
+        }
     }
 
     /** Reads every shipped gene data file, by entity path. */

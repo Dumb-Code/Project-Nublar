@@ -53,6 +53,8 @@ public final class SpeciesValidation {
     private static final double WEIGHT_SUM = 1;
     private static final double WEIGHT_SUM_TOLERANCE = 0.001;
     private static final double MAX_WEIGHT = 1;
+    /** A bound for a typing error, not a balance value (F1.4d). */
+    private static final double MAX_COLOUR_RANGE = 3;
     /**
      * The safety ceiling for a species' daily eat and drink rates. It bounds each animal's
      * hunger and thirst ticks per day, including one tick of each at day rollover.
@@ -145,7 +147,8 @@ public final class SpeciesValidation {
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1; each
      * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
      * its palettes weighing more than 0 in all, and an offset from a layer of the same variant
-     * that has palettes (not from a missing layer, not from another offset layer).
+     * that has palettes (not from a missing layer, not from another offset layer);
+     * {@code look.colour_range} 0 to 3.
      *
      * @param data a decoded species file
      * @return the messages, empty when the record breaks no rule; unmodifiable
@@ -161,6 +164,7 @@ public final class SpeciesValidation {
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
         checkPalettes(data.look().palettes(), breaks);
+        breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
         return breaks.messages();
     }
 

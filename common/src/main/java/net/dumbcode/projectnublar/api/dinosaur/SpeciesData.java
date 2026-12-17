@@ -604,16 +604,23 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code look} block, optional: the egg model, the colour variants and the natural colour
-     * palettes.
+     * The {@code look} block, optional: the egg model, the colour variants, the natural colour
+     * palettes and the spread of the colours that they roll.
      *
      * @param eggModel {@code egg_model}: the species' egg model
      * @param variants {@code variants}; empty when the key is absent
      * @param palettes {@code palettes}: the natural colours of each colour layer that the hatch
      *                 rolls ({@link CloneRoll}), one entry per layer; empty when the key is absent
+     * @param colourRange {@code colour_range}: how far each rolled colour lies from its layer's
+     *                    centre ({@link Palette.Layer#centre}), as a factor from 0 to 3: below 1
+     *                    narrows the species' colours, above 1 widens them;
+     *                    {@link #DEFAULT_COLOUR_RANGE} when the key is absent
      */
     public record Look(Optional<Identifier> eggModel, List<Variant> variants,
-                       List<Palette.Layer> palettes) {
+                       List<Palette.Layer> palettes, double colourRange) {
+        /** The factor of a file that names none: the rolled colours stay as they are. */
+        public static final double DEFAULT_COLOUR_RANGE = 1.0;
+
         /** A file with no {@code look} block: no egg model, no variant, no palette. */
         public static final Look NONE = new Look(Optional.empty(), List.of(), List.of());
 
@@ -628,7 +635,9 @@ public record SpeciesData(
                                 .forGetter(Look::variants),
                         Palette.Layer.CODEC.sizeLimitedListOf(DinoData.MAX_LAYER_COLOURS)
                                 .optionalFieldOf("palettes", List.of())
-                                .forGetter(Look::palettes)
+                                .forGetter(Look::palettes),
+                        Codec.DOUBLE.optionalFieldOf("colour_range", DEFAULT_COLOUR_RANGE)
+                                .forGetter(Look::colourRange)
                 ).apply(instance, Look::new));
 
         /** The {@code look} block as a JSON object. */
@@ -639,6 +648,12 @@ public record SpeciesData(
             Objects.requireNonNull(eggModel, "eggModel");
             variants = List.copyOf(Objects.requireNonNull(variants, "variants"));
             palettes = List.copyOf(Objects.requireNonNull(palettes, "palettes"));
+        }
+
+        /** A block that names no {@code colour_range}. */
+        public Look(Optional<Identifier> eggModel, List<Variant> variants,
+                    List<Palette.Layer> palettes) {
+            this(eggModel, variants, palettes, DEFAULT_COLOUR_RANGE);
         }
     }
 

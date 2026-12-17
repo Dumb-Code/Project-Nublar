@@ -1,26 +1,34 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.feline.Cat;
-import net.minecraft.world.entity.animal.parrot.Parrot;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
 /**
  * The turning animal of the info card: the game's own entity with the variant of the drive entry,
- * as large as the model area allows at every angle (D315), on a thin ring. It is the only 3D model
- * of the Sequence tab. With reduced motion it stands still.
+ * as large as the model area allows at every angle (D315, {@link CardFit}), on a thin ring. It is
+ * the only 3D model of the Sequence tab. The player's hand turns, zooms and moves it ({@link
+ * PreviewView}); with reduced motion only the hand turns it. A dinosaur shows the chosen sex
+ * (D911).
  *
  * <p>The card makes one entity for each animal that it shows and keeps only the last one. Client
  * thread only.
@@ -36,11 +44,8 @@ final class CardModel {
 
     private static final int ROOM_BESIDE = 2;
 
-    /** A vanilla animal is up to about two times as long as its hitbox is wide. */
-    private static final float LENGTH_PER_HITBOX = 2;
-
-    /** A vanilla animal's head or ears reach up to about one and a half times its hitbox. */
-    private static final float HEIGHT_PER_HITBOX = 1.5F;
+    /** The Inspect view's room above the animal: the row of "‹ Back", as {@link PreviewFit}'s. */
+    private static final int INSPECT_ROOM_ABOVE = 16;
 
     /** The speed of the animals of the screen before the framework: 5 degrees in a tick. */
     static final double TURN_DEGREES_PER_SECOND = 100;
@@ -54,6 +59,7 @@ final class CardModel {
     private static final int RING_COLOUR = 0x595FD3F3;
 
     private final LegacyEntityPreview previews;
+    private final PreviewView view;
 
     /** The half widths of the hole and of the outer edge for each pixel row below the middle. */
     private final int[] ringHole = new int[RING_RADIUS_Y + 1];
@@ -61,11 +67,31 @@ final class CardModel {
     private final int[] ringEdge = new int[RING_RADIUS_Y + 1];
     private Area area = Area.WIDE;
     private @Nullable LivingEntity animal;
+    private CardFit.Size size = new CardFit.Size(1, 1, 0);
     private float pixelsPerBlock;
-    private double shownSince;
 
-    /** Names the still picture of the shown animal in the current area; new at each change. */
-    private Object pictureKey;
+    /** The sex that a dinosaur shows: at first the look of a genome with no rolled sex. */
+    private Gender sex = Gender.FEMALE;
+
+    /** The genome of the shown dinosaur and what gives it another one; null for other animals. */
+    private @Nullable DinoData genome;
+
+    private @Nullable Consumer<DinoData> setGenome;
+
+    /** The frame time up to which the animal has turned, and whether it turns by itself. */
+    private double turnedUntil;
+
+    private boolean turns;
+
+    /** Names the still picture of the shown animal; new for another animal, area, sex or view. */
+    private Object pictureKey = new Object();
+
+    /** The view that {@link #pictureKey} was made for. */
+    private double pictureDegrees;
+
+    private float pictureZoom;
+    private float picturePanX;
+    private float picturePanY;
 
     /** The still picture that {@link #stillState} was made for, or null. */
     private @Nullable Object stillStateKey;
@@ -77,19 +103,78 @@ final class CardModel {
      * Makes a model area with no animal.
      *
      * @param previews what makes the preview animals of the screen
+     * @param view the player's hand on the animal: its turn, zoom and pan
      */
-    CardModel(LegacyEntityPreview previews) {
-        this.previews = previews;
+    CardModel(LegacyEntityPreview previews, PreviewView view) {
+        this.previews = Objects.requireNonNull(previews, "previews");
+        this.view = Objects.requireNonNull(view, "view");
         setArea(Area.WIDE);
     }
 
-    /** Sets the model area. Call it when the screen places its parts, on open and on resize. */
+    /**
+     * Returns true when the males and the females of a species look different: they differ in their
+     * colour layers, or in the median colour of one.
+     *
+     * @param species the client's record of the species, or null for an animal with none: every
+     *     vanilla animal, which has one look here
+     */
+    static boolean sexesLookDifferent(@Nullable SpeciesProjection species) {
+        return species != null
+                && !coloursOf(species, Gender.MALE).equals(coloursOf(species, Gender.FEMALE));
+    }
+
+    private static Map<VariantLayer, Palette.Median> coloursOf(
+            SpeciesProjection species, Gender sex) {
+        Map<VariantLayer, Palette.Median> colours = new HashMap<>();
+        for (SpeciesProjection.LayerMedian layer : species.layers()) {
+            if (layer.sex() == null || layer.sex() == sex) {
+                colours.put(layer.layer(), layer.median());
+            }
+        }
+        return colours;
+    }
+
+    /** Returns the sex that a dinosaur shows. */
+    Gender sex() {
+        return this.sex;
+    }
+
+    /**
+     * Shows the other sex from this frame on, also on the next animals. Only the preview animal
+     * changes: no drive and no sample does.
+     */
+    void swapSex() {
+        this.sex = this.sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
+        this.pictureKey = new Object();
+        showSex();
+    }
+
+    /**
+     * Shows the chosen sex on a dinosaur now and at each later change, until another animal shows.
+     *
+     * @param genome the dinosaur's genome, which does not change
+     * @param setGenome gives the dinosaur the copy to show
+     */
+    void followSex(DinoData genome, Consumer<DinoData> setGenome) {
+        this.genome = genome;
+        this.setGenome = setGenome;
+        showSex();
+    }
+
+    private void showSex() {
+        if (this.genome != null && this.setGenome != null) {
+            this.setGenome.accept(PreviewSubject.withShownGender(this.genome, this.sex));
+        }
+    }
+
+    /**
+     * Sets the model area. Call it when the screen places its parts, on open and on resize, and
+     * when the Inspect view opens or closes.
+     */
     void setArea(Area area) {
         this.area = area;
         this.pictureKey = new Object();
-        if (this.animal != null) {
-            this.pixelsPerBlock = fit(this.animal);
-        }
+        fit();
         for (int pixelRow = 0; pixelRow < this.ringEdge.length; pixelRow++) {
             this.ringHole[pixelRow] = ellipseHalfWidth(pixelRow, -0.5);
             this.ringEdge[pixelRow] = ellipseHalfWidth(pixelRow, 0.5);
@@ -110,62 +195,54 @@ final class CardModel {
     }
 
     /**
-     * Shows the animal of a row from this frame on.
+     * Shows the animal of a row from this frame on, in a new view and with the chosen sex.
      *
      * @param row the row, or null for no animal
      * @param nowSeconds the frame time in seconds
      */
     void show(@Nullable SpeciesRow row, double nowSeconds) {
-        this.shownSince = nowSeconds;
+        this.turnedUntil = nowSeconds;
+        this.view.reset();
         this.animal = null;
+        this.genome = null;
+        this.setGenome = null;
         this.pictureKey = new Object();
         if (row == null
                 || !(this.previews.createPreview(row.species()) instanceof LivingEntity living)) {
             return;
         }
         if (row.variant() != null) {
-            applyVariant(living, row.variant());
+            AnimalVariants.apply(living, row.variant(), living.registryAccess());
+        }
+        if (living instanceof Dinosaur dinosaur) {
+            followSex(dinosaur.getDinoData(), dinosaur::setDinoData);
         }
         this.animal = living;
-        this.pixelsPerBlock = fit(living);
-    }
-
-    /** Gives a parrot or a cat the variant that its sample had (the two that a syringe reads). */
-    private static void applyVariant(LivingEntity living, String variant) {
-        if (living instanceof Parrot) {
-            for (Parrot.Variant colour : Parrot.Variant.values()) {
-                if (colour.getSerializedName().equals(variant)) {
-                    living.setComponent(DataComponents.PARROT_VARIANT, colour);
-                }
-            }
-        } else if (living instanceof Cat) {
-            Identifier id = Identifier.tryParse(variant);
-            if (id != null) {
-                living.registryAccess()
-                        .lookupOrThrow(Registries.CAT_VARIANT)
-                        .get(id)
-                        .ifPresent(breed -> living.setComponent(DataComponents.CAT_VARIANT, breed));
-            }
-        }
+        this.size = sizeOf(living);
+        fit();
     }
 
     /**
-     * Returns the GUI pixels per block at which an animal fills the area and never leaves it while
-     * it turns. A dinosaur gives the bounds of its model; its hitbox is much smaller.
+     * Returns the size of an animal. A dinosaur gives the bounds of its model; a vanilla animal is
+     * measured as it draws, because its hitbox is much smaller.
      */
-    private float fit(LivingEntity living) {
-        float length;
-        float height;
+    private CardFit.Size sizeOf(LivingEntity living) {
         if (living instanceof Dinosaur dinosaur) {
-            EntityDimensions bounds = dinosaur.modelBounds();
-            length = bounds.width() * dinosaur.scaleFactor();
-            height = bounds.height() * dinosaur.scaleFactor();
-        } else {
-            length = living.getBbWidth() * LENGTH_PER_HITBOX;
-            height = living.getBbHeight() * HEIGHT_PER_HITBOX;
+            EntityDimensions bounds = dinosaur.modelBounds().scale(dinosaur.scaleFactor());
+            return new CardFit.Size(bounds.width(), bounds.height(), 0);
         }
-        return fitPixelsPerBlock(
-                length, height, this.area.width - ROOM_BESIDE, this.area.floorY - ROOM_ABOVE);
+        return CardFit.of(
+                this.previews.renderState(living), living.getBbWidth(), living.getBbHeight());
+    }
+
+    /** Sizes the animal so that it fills the area and never leaves it while it turns. */
+    private void fit() {
+        this.pixelsPerBlock =
+                fitPixelsPerBlock(
+                        this.size.length(),
+                        this.size.height() + this.size.below(),
+                        2 * (this.area.width / 2) - ROOM_BESIDE,
+                        this.area.floorY - this.area.roomAbove);
     }
 
     /**
@@ -182,61 +259,114 @@ final class CardModel {
     }
 
     /**
-     * Draws the ring and the animal.
+     * Turns the animal up to a frame's time while it turns by itself ({@link
+     * EditPreview#turnsByItself}). Call it once before {@link #extract}.
+     *
+     * @param nowSeconds the frame time in seconds
+     * @param held true while the player drags the animal
+     */
+    void turn(double nowSeconds, boolean held) {
+        this.turns = EditPreview.turnsByItself(MotionSettings.reducedMotion(), held);
+        if (this.turns) {
+            this.view.turn(nowSeconds - this.turnedUntil);
+        }
+        this.turnedUntil = nowSeconds;
+    }
+
+    /**
+     * Draws the ring and the animal. The zoomed animal has no ring, as on the Edit tab.
      *
      * @param graphics the graphics of the frame
      * @param areaX the left edge of the model area in GUI pixels
      * @param areaY the top edge of the model area in GUI pixels
      * @param slid how far below its place the animal is in GUI pixels
-     * @param nowSeconds the frame time in seconds
      * @param artAlpha the alpha of the ring, 0 to 1
      */
-    void extract(
-            GuiGraphicsExtractor graphics,
-            int areaX,
-            int areaY,
-            float slid,
-            double nowSeconds,
-            float artAlpha) {
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(areaX + this.area.width / 2F, areaY + this.area.floorY + slid);
-        extractRing(graphics, ARGB.multiplyAlpha(RING_COLOUR, artAlpha));
-        graphics.pose().popMatrix();
-
+    void extract(GuiGraphicsExtractor graphics, int areaX, int areaY, float slid, float artAlpha) {
+        if (this.area.ringRadiusX > 0 && this.view.zoom() == PreviewView.MIN_ZOOM) {
+            graphics.pose().pushMatrix();
+            graphics.pose()
+                    .translate(areaX + this.area.width / 2F, areaY + this.area.floorY + slid);
+            extractRing(graphics, ARGB.multiplyAlpha(RING_COLOUR, artAlpha));
+            graphics.pose().popMatrix();
+        }
         LivingEntity living = this.animal;
         if (living == null) {
             return;
         }
-        double turned =
-                MotionSettings.reducedMotion()
-                        ? 0
-                        : (nowSeconds - this.shownSince) * TURN_DEGREES_PER_SECOND;
-        Quaternionf pose =
-                new Quaternionf()
-                        .rotateZ((float) Math.PI)
-                        .rotateY((float) Math.toRadians((START_DEGREES + turned) % 360));
-        float belowMiddle = this.area.floorY + slid - this.area.height / 2F;
         // The game draws an entity in a texture of its own, which does not follow the page's slide.
         int x = areaX + Math.round(graphics.pose().m20());
-        Object still = stillPicture(this.pictureKey, turned, slid);
-        // The feet where vanilla's graphics.entity put them: belowMiddle below the area's middle.
+        Object still = picture(slid);
+        this.previews.extractEntityGroup(group(renderState(living, still), x, areaY, slid, still));
+    }
+
+    /**
+     * Returns the animal in its view as the picture of the model area, cut 1 px inside its edges.
+     * Its lowest point stands on the middle of the ring.
+     *
+     * @param state the animal's render state
+     * @param areaX the left edge of the model area on the screen
+     * @param areaY the top edge of the model area on the screen
+     * @param slid how far below its place the animal is in GUI pixels
+     * @param still the name of the still picture, or null
+     */
+    GuiEntityGroupRenderState group(
+            EntityRenderState state, int areaX, int areaY, float slid, @Nullable Object still) {
+        int right = areaX + this.area.width;
+        int bottom = areaY + this.area.height;
+        int middleX = PreviewView.middle(areaX, right);
+        float lifted = this.size.below() * this.pixelsPerBlock;
+        float feetY = areaY + this.area.floorY + slid - lifted;
         GuiEntityGroupRenderState.Entry entry =
                 new GuiEntityGroupRenderState.Entry(
-                        renderState(living, still),
-                        x + this.area.width / 2F,
-                        areaY + this.area.height / 2F + belowMiddle,
+                        state,
+                        this.view.screenX(middleX, middleX),
+                        this.view.screenY(feetY, PreviewView.middle(areaY, bottom)),
                         0,
-                        pose);
-        this.previews.extractEntityGroup(
-                new GuiEntityGroupRenderState(
-                        List.of(entry),
-                        x,
-                        areaY,
-                        x + this.area.width,
-                        areaY + this.area.height,
-                        this.pixelsPerBlock,
-                        null,
-                        still));
+                        new Quaternionf()
+                                .rotateZ((float) Math.PI)
+                                .rotateY((float) Math.toRadians(this.view.degrees())));
+        return new GuiEntityGroupRenderState(
+                List.of(entry),
+                areaX + 1,
+                areaY + 1,
+                right - 1,
+                bottom - 1,
+                this.pixelsPerBlock * this.view.zoom(),
+                null,
+                still);
+    }
+
+    /**
+     * Returns the name of this frame's still picture, or null while the animal turns by itself or
+     * slides. A zoom, a pan or a turn by hand since the last frame gives it a new name.
+     *
+     * @param slid how far below its place the animal is in GUI pixels
+     */
+    @Nullable
+    Object picture(float slid) {
+        if (!this.turns) {
+            followView();
+        }
+        return stillPicture(this.pictureKey, this.turns, slid);
+    }
+
+    private void followView() {
+        double degrees = this.view.degrees();
+        float zoom = this.view.zoom();
+        float panX = this.view.screenX(0, 0);
+        float panY = this.view.screenY(0, 0);
+        if (degrees == this.pictureDegrees
+                && zoom == this.pictureZoom
+                && panX == this.picturePanX
+                && panY == this.picturePanY) {
+            return;
+        }
+        this.pictureDegrees = degrees;
+        this.pictureZoom = zoom;
+        this.picturePanX = panX;
+        this.picturePanY = panY;
+        this.pictureKey = new Object();
     }
 
     /**
@@ -268,16 +398,16 @@ final class CardModel {
 
     /**
      * Returns the name of the animal's picture while it stays the same from frame to frame: {@code
-     * pictureKey} while the animal neither turns nor slides, else null, which draws it again in
-     * each frame. The entity of a card is not ticked, so its pose does not move by itself.
+     * pictureKey} while the animal neither turns by itself nor slides, else null, which draws it
+     * again in each frame. The entity of a card is not ticked, so its pose does not move by itself.
      *
-     * @param pictureKey names the still picture of the shown animal in the current area
-     * @param turnedDegrees how far the animal has turned since it was shown
+     * @param pictureKey names the still picture of the shown animal in the current area and view
+     * @param turns true while the animal turns by itself
      * @param slid how far below its place the animal is in GUI pixels
      * @return {@code pictureKey}, or null
      */
-    static @Nullable Object stillPicture(Object pictureKey, double turnedDegrees, float slid) {
-        return turnedDegrees == 0 && slid == 0 ? pictureKey : null;
+    static @Nullable Object stillPicture(Object pictureKey, boolean turns, float slid) {
+        return !turns && slid == 0 ? pictureKey : null;
     }
 
     /** Draws the ring around the origin of the pose: two short runs in each pixel row. */
@@ -299,7 +429,11 @@ final class CardModel {
         /** The wide frame: the area of {@code drawSeq} in the approved mock-up. */
         WIDE(136, 66, 57, 42),
         /** The narrow frame: the area of {@code drawSeqN}. */
-        NARROW(160, 86, 74, 52);
+        NARROW(160, 86, 74, 52),
+        /** The Inspect view over the page in the wide frame, as the Edit tab's: no ring. */
+        WIDE_INSPECT(new SequenceLayout(false).inspect()),
+        /** The Inspect view over the page in the narrow frame. */
+        NARROW_INSPECT(new SequenceLayout(true).inspect());
 
         private final int width;
         private final int height;
@@ -307,13 +441,25 @@ final class CardModel {
         /** The middle of the ring, where the animal stands, from the top of the area. */
         private final int floorY;
 
+        /** The free room above the animal. */
+        private final int roomAbove;
+
         private final int ringRadiusX;
 
         Area(int width, int height, int floorY, int ringRadiusX) {
             this.width = width;
             this.height = height;
             this.floorY = floorY;
+            this.roomAbove = ROOM_ABOVE;
             this.ringRadiusX = ringRadiusX;
+        }
+
+        Area(ScreenRectangle inspect) {
+            this.width = inspect.width();
+            this.height = inspect.height();
+            this.floorY = (int) PreviewFit.floorY(inspect.height(), PreviewFit.Stage.INSPECT);
+            this.roomAbove = INSPECT_ROOM_ABOVE;
+            this.ringRadiusX = 0;
         }
 
         /** Returns the width of the area. */

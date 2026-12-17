@@ -165,7 +165,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
-        BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider, PowerConsumer {
+        BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider, PowerConsumer,
+        InstantFinish {
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
     /**
@@ -669,6 +670,32 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.tasks = made;
         }
         return made;
+    }
+
+    /**
+     * Moves every running task to its last tick: the next tick that the machine has power for ends
+     * the runs. A task whose rules wait for a check is asked first: after the end of a run it
+     * counts as running until the next tick, and a skip then would go to a run that has not begun.
+     * The rules stay dirty, so the next tick does its whole check.
+     */
+    @Override
+    public int finishRunsNow() {
+        boolean askAgain = this.rulesDirty && isAssembled();
+        int moved = 0;
+        for (MachineTask task : tasks()) {
+            if (askAgain) {
+                task.checkRules();
+            }
+            if (task.skipToLastTick()) {
+                moved++;
+            }
+        }
+        if (moved > 0 && this.level != null) {
+            // A machine with no power has no energy change that marks its chunk for saving.
+            this.level.blockEntityChanged(this.worldPosition);
+            markSyncDirty();
+        }
+        return moved;
     }
 
     /**

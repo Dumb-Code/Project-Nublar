@@ -44,6 +44,9 @@ final class SequencerFrameLayout {
     /** The height of a tab's click box. */
     static final int TAB_HIT_HEIGHT = 13;
 
+    /** What {@link #tabAt} returns for a point on no tab. */
+    static final int NO_TAB = -1;
+
     /** The widest name that fits the lower edge of a tab shape, where the name ends. */
     static final int TAB_NAME_WIDTH = 65;
 
@@ -66,6 +69,24 @@ final class SequencerFrameLayout {
     private static final double RING_TURN_SECONDS = 20;
 
     private static final double FULL_TURN_DEGREES = 360;
+
+    /** The room between the inventory of an open slot pop-up and the left and right edges. */
+    private static final int INVENTORY_INSET_X = 87;
+
+    /** The room between the inventory of an open slot pop-up and the top and bottom edges. */
+    private static final int INVENTORY_INSET_Y = 31;
+
+    /** What a click does while a slot pop-up is open. */
+    enum PopupClick {
+        /** The pop-up's slots take the click. */
+        TO_POPUP,
+        /** The pop-up closes and the tab under the pointer opens. */
+        OPEN_TAB,
+        /** The pop-up closes and the click ends: what it hit is under the dim. */
+        CLOSE,
+        /** The pop-up closes and the click goes on, to drop a stack or open a linked machine. */
+        CLOSE_AND_PASS
+    }
 
     private SequencerFrameLayout() {
         throw new AssertionError("no instances");
@@ -159,6 +180,66 @@ final class SequencerFrameLayout {
      */
     static int tabHitX(int tab, boolean narrow) {
         return tabCentre(tab, narrow) - TAB_HIT_WIDTH / 2;
+    }
+
+    /**
+     * Returns the tab whose click box holds a point of the frame, or {@link #NO_TAB}.
+     *
+     * @param frameX the x from the frame's left edge
+     * @param frameY the y from the frame's top edge
+     * @param narrow true for the narrow frame
+     */
+    static int tabAt(int frameX, int frameY, boolean narrow) {
+        if (frameY < TAB_HIT_TOP || frameY >= TAB_HIT_TOP + TAB_HIT_HEIGHT) {
+            return NO_TAB;
+        }
+        for (int tab = 0; tab < TAB_COUNT; tab++) {
+            int left = tabHitX(tab, narrow);
+            if (frameX >= left && frameX < left + TAB_HIT_WIDTH) {
+                return tab;
+            }
+        }
+        return NO_TAB;
+    }
+
+    /**
+     * Returns true for a point outside the inventory of an open slot pop-up.
+     *
+     * @param x the x from the left edge of the 351 px screen
+     * @param y the y from the screen's top edge
+     */
+    static boolean isOutsideInventory(double x, double y) {
+        return x < INVENTORY_INSET_X
+                || x > WIDE_WIDTH - INVENTORY_INSET_X
+                || y < INVENTORY_INSET_Y
+                || y > HEIGHT - INVENTORY_INSET_Y;
+    }
+
+    /**
+     * Returns true for a point inside the 351 px area of the frame and the page's slots.
+     *
+     * @param x the x from the left edge of the 351 px screen
+     * @param y the y from the screen's top edge
+     */
+    static boolean isInFrame(double x, double y) {
+        return x >= 0 && x < WIDE_WIDTH && y >= 0 && y < HEIGHT;
+    }
+
+    /**
+     * Returns what a click does while a slot pop-up is open.
+     *
+     * @param outsideInventory true when the click is outside the pop-up's inventory
+     * @param inFrame true when the click is inside the frame
+     * @param tab the tab under the pointer, or {@link #NO_TAB}
+     */
+    static PopupClick popupClick(boolean outsideInventory, boolean inFrame, int tab) {
+        if (!outsideInventory) {
+            return PopupClick.TO_POPUP;
+        }
+        if (tab != NO_TAB) {
+            return PopupClick.OPEN_TAB;
+        }
+        return inFrame ? PopupClick.CLOSE : PopupClick.CLOSE_AND_PASS;
     }
 
     /**

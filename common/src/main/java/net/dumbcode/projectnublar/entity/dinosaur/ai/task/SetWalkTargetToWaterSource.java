@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -53,7 +54,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        this.target = BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        this.target = WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
         return this.target != null;
     }
 

@@ -1,9 +1,20 @@
 {
   "colors": {
-    "base": []
+    "base": [],
+    "cold": [
+      13072968,
+      8931888
+    ],
+    "temperate": [
+      4470310,
+      11776947
+    ],
+    "warm": [
+      8073503,
+      13736325
+    ]
   },
   "genes": {
-    "projectnublar:herd_size": 50.0,
-    "projectnublar:pack_size": 50.0
+    "projectnublar:social": 50.0
   }
 }

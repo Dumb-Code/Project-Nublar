@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 /**
  * The base of every framework machine's block entity renderer. A machine package extends it once,
@@ -65,10 +66,10 @@ import org.jetbrains.annotations.Nullable;
  * <b>Face lighting.</b> Each face gets the level's block face shade (in the Overworld 1.0 up,
  * 0.8 north and south, 0.6 east and west, 0.5 down). The entity shader's own directional light
  * is turned off. Each machine's idle block model sets {@code "ambientocclusion": false} and
- * keeps {@code "shade": true} for the same flat shading. Vanilla samples the master cell for
- * inset faces and the adjacent cell for boundary faces. Here {@link BlockFaceLighting#sample}
- * uses the adjacent cell for the whole side and falls back to available light when a solid
- * block would black out the exposed part of the model.
+ * keeps {@code "shade": true} for the same flat shading. {@link BlockFaceLighting} follows
+ * vanilla here too: an inset face takes the master cell's light and a boundary face the adjacent
+ * cell's, so a machine keeps its brightness when the renderer takes over. It falls back to
+ * available light when a solid block would black out the exposed part of the model.
  * <p>
  * <b>Status panel.</b> Each machine that has all its parts and stands within
  * {@code status_display.range} blocks of the camera shows its {@link StatusDisplay} above it
@@ -305,6 +306,29 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * @param snapshots the bones' snapshots of this frame
      */
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
+    }
+
+    /**
+     * Keeps the light of a bone that {@link #poseBones} turns about y, such as a swinging door:
+     * each of its faces is lit from the cell that it has unturned, so its brightness does not jump
+     * on the way. The model must draw the bone last, since every vertex after it counts as turned
+     * too.
+     *
+     * @param pass the render pass that {@link #poseBones} got
+     * @param bone the snapshot of the turned bone, with its turn set
+     */
+    protected static void keepLightWhileTurned(RenderPassInfo<BlockEntityRenderState> pass,
+            BoneSnapshot bone) {
+        MachineView view = pass.getGeckolibData(LIT_VIEW);
+        if (view == null) {
+            return;
+        }
+        float angle = bone.getRotY();
+        // GeckoLib calls this at the bone's pivot, just before it draws the bone.
+        pass.addBonePositionListener(bone.getBone(), (_, _, _) -> {
+            Matrix4f pivot = pass.poseStack().last().pose();
+            view.lighting.turned(pivot.m30(), pivot.m32(), angle);
+        });
     }
 
     /**
@@ -878,7 +902,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             stack.pushPose();
             try {
                 stack.last().set(pose);
-                this.view.lighting.wrap(buffer);
+                this.view.lighting.wrap(buffer, frame.getPreRenderMatrixState());
                 frame.renderPosed(this);
             } finally {
                 stack.popPose();

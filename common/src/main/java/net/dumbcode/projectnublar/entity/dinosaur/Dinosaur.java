@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.DinosaurLookAtTarget;
@@ -72,7 +73,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -1040,7 +1040,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return false;
         }
 
-           return entity.is(Blocks.WATER);
+        return WaterSpots.isWater(entity);
     }
 
     @Override

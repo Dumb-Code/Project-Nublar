@@ -10,6 +10,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4fc;
 
 /**
  * Lights a machine's GeckoLib model the way the game lights the machine's idle block model when
@@ -22,8 +23,9 @@ import org.jetbrains.annotations.Nullable;
  *     Overworld 1.0 up, 0.8 north and south, 0.6 east and west, 0.5 down), which the block lighter
  *     bakes into a block model's vertex colour. A normal between faces gets a blend weighted by
  *     the squares of its parts, so a turning bone changes its shade smoothly ({@link #shade}).</li>
- * <li>The light comes from the cell next to the master on that side, with a fallback for
- *     neighbours that give no light (see {@link #sample}).</li>
+ * <li>The light comes from the cell that the block lighter asks: the cell next to the master on
+ *     that side for a straight face at or past the master cell's edge, the master cell for every
+ *     other face. A neighbour that gives no light has a fallback (see {@link #sample}).</li>
  * <li>The normal is the direction of the level's first diffuse light ({@code Lighting}'s
  *     {@code DIFFUSE_LIGHT_0}, the same in the Nether), so the entity shader's own directional
  *     light gives 1.0 and adds nothing. In the Nether it gives about 0.995 after the normal is
@@ -35,8 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * unchanged.
  * <p>
  * One instance per machine: {@link #sample} reads its lights at most once per game tick, as
- * lights change only with ticks, and {@link #wrap} hands it the frame's buffer. Client render
- * thread only.
+ * lights change only with ticks, and {@link #wrap} hands it the frame's buffer and the place of
+ * the master cell. Client render thread only.
  */
 final class BlockFaceLighting implements VertexConsumer {
     /** The length of the diffuse light's direction (0.2, 1.0, -0.7) before it is made unit. */
@@ -48,20 +50,39 @@ final class BlockFaceLighting implements VertexConsumer {
     /** The z part of the normal that every vertex gets. */
     private static final float LIGHT_Z = -0.7F / LIGHT_LENGTH;
     private static final Direction[] DIRECTIONS = Direction.values();
+    /**
+     * How close to the master cell's edge, in blocks, a face counts as on it. The block lighter
+     * takes 0.0001; a vertex here is relative to the camera, so it also has the rounding of a far
+     * machine.
+     */
+    private static final float EDGE_TOLERANCE = 1.0E-3F;
+    /** The least share of a normal's squared length along one axis for a straight face. */
+    private static final float STRAIGHT_SHARE = 0.9999F;
 
     /** The packed light of each face direction, by {@link Direction#get3DDataValue}. */
     private final int[] faceLight = new int[DIRECTIONS.length];
+    /** The packed light of the master cell. */
+    private int masterLight;
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private CardinalLighting lighting = CardinalLighting.DEFAULT;
     /** The game tick of the last {@link #sample}; none before the first. */
     private long sampledTick = Long.MIN_VALUE;
     /** The frame buffer that {@link #wrap} gave last; null before the first frame. */
     private @Nullable VertexConsumer buffer;
+    /** The master cell's lowest corner in the space of the frame's vertices. */
+    private float cornerX;
+    private float cornerY;
+    private float cornerZ;
+    /** The upright line that the vertices are turned about ({@link #turned}), by their angle. */
+    private float hingeX;
+    private float hingeZ;
+    private float turnSin;
+    private float turnCos = 1.0F;
 
     /**
-     * Samples the six neighbours once per tick with the master's state, like the flat block
-     * lighter. Vanilla can cull a face against a solid block. A machine face can extend beyond
-     * that block, so a zero sample would black out the exposed part too.
+     * Samples the master cell and the six neighbours once per tick with the master's state, like
+     * the flat block lighter. Vanilla can cull a face against a solid block. A machine face can
+     * extend beyond that block, so a zero sample would black out the exposed part too.
      *
      * <p>Only zero samples inherit the highest sky and block light across the six neighbours.
      * This keeps an exposed side as bright as open sky without flattening shaded faces. If all
@@ -79,6 +100,8 @@ final class BlockFaceLighting implements VertexConsumer {
             return;
         }
         this.sampledTick = gameTime;
+        this.masterLight = LightCoordsUtil.getLightCoords(
+                LightCoordsUtil.BrightnessGetter.DEFAULT, level, masterState, master);
         int brightest = 0;
         for (Direction direction : DIRECTIONS) {
             this.probe.setWithOffset(master, direction);
@@ -88,8 +111,7 @@ final class BlockFaceLighting implements VertexConsumer {
             brightest = LightCoordsUtil.max(brightest, light);
         }
         if (brightest == 0) {
-            brightest = LightCoordsUtil.getLightCoords(
-                    LightCoordsUtil.BrightnessGetter.DEFAULT, level, masterState, master);
+            brightest = this.masterLight;
         }
         for (int i = 0; i < this.faceLight.length; i++) {
             if (this.faceLight[i] == 0) {
@@ -100,14 +122,37 @@ final class BlockFaceLighting implements VertexConsumer {
     }
 
     /**
-     * Returns this lighting, which writes into {@code buffer} until the next call.
+     * Returns this lighting, which writes into {@code buffer} until the next call. The vertices
+     * are not turned until {@link #turned} says so.
      *
-     * @param buffer the frame's buffer
+     * @param buffer     the frame's buffer
+     * @param masterPose the pose of the master cell before the model is turned: it only moves, so
+     *                   its translation is the cell's lowest corner; not kept
      * @return this
      */
-    VertexConsumer wrap(VertexConsumer buffer) {
+    VertexConsumer wrap(VertexConsumer buffer, Matrix4fc masterPose) {
         this.buffer = Objects.requireNonNull(buffer, "buffer");
+        this.cornerX = masterPose.m30();
+        this.cornerY = masterPose.m31();
+        this.cornerZ = masterPose.m32();
+        turned(0.0F, 0.0F, 0.0F);
         return this;
+    }
+
+    /**
+     * Says that the next vertices, until the next {@link #wrap}, are drawn turned about an upright
+     * line, as a swinging door is. Each of them takes the light of the cell that it has unturned,
+     * so the part keeps its light while it swings; its shade follows the turned normal.
+     *
+     * @param x     the line's x in the space of the frame's vertices
+     * @param z     the line's z in that space
+     * @param angle the turn about y in radians, 0 for none
+     */
+    void turned(float x, float z, float angle) {
+        this.hingeX = x;
+        this.hingeZ = z;
+        this.turnSin = (float) Math.sin(angle);
+        this.turnCos = (float) Math.cos(angle);
     }
 
     /**
@@ -170,15 +215,40 @@ final class BlockFaceLighting implements VertexConsumer {
         return z >= 0.0F ? Direction.SOUTH : Direction.NORTH;
     }
 
+    /**
+     * Returns the light of the cell that the block lighter asks for a face
+     * ({@code BlockModelLighter.prepareQuadFlat}): the neighbour on the face's side for a straight
+     * face at or past the master cell's edge, else the master cell. A vertex of a turned part
+     * ({@link #turned}) counts at its unturned place.
+     */
+    private int light(float x, float y, float z, float normalX, float normalY, float normalZ) {
+        float restNormalX = this.turnCos * normalX - this.turnSin * normalZ;
+        float restNormalZ = this.turnSin * normalX + this.turnCos * normalZ;
+        Direction face = nearestFace(restNormalX, normalY, restNormalZ);
+        Direction.Axis axis = face.getAxis();
+        double along = axis.choose(restNormalX, normalY, restNormalZ);
+        double lengthSqr = normalX * normalX + normalY * normalY + normalZ * normalZ;
+        if (along * along < STRAIGHT_SHARE * lengthSqr) {
+            return this.masterLight;
+        }
+        float fromHingeX = x - this.hingeX;
+        float fromHingeZ = z - this.hingeZ;
+        float restX = this.hingeX + this.turnCos * fromHingeX - this.turnSin * fromHingeZ;
+        float restZ = this.hingeZ + this.turnSin * fromHingeX + this.turnCos * fromHingeZ;
+        double place = axis.choose(restX - this.cornerX, y - this.cornerY,
+                restZ - this.cornerZ);
+        boolean onEdge = face.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                ? place > 1.0F - EDGE_TOLERANCE : place < EDGE_TOLERANCE;
+        return onEdge ? this.faceLight[face.get3DDataValue()] : this.masterLight;
+    }
+
     /** Writes the vertex with its face's shade, its face's light and the light's normal. */
     @Override
     public void addVertex(float x, float y, float z, int color, float u, float v, int overlay,
             int light, float normalX, float normalY, float normalZ) {
         int shaded = ARGB.scaleRGB(color, shade(this.lighting, normalX, normalY, normalZ));
-        int faceLightCoords =
-                this.faceLight[nearestFace(normalX, normalY, normalZ).get3DDataValue()];
-        buffer().addVertex(x, y, z, shaded, u, v, overlay, faceLightCoords, LIGHT_X, LIGHT_Y,
-                LIGHT_Z);
+        buffer().addVertex(x, y, z, shaded, u, v, overlay,
+                light(x, y, z, normalX, normalY, normalZ), LIGHT_X, LIGHT_Y, LIGHT_Z);
     }
 
     @Override

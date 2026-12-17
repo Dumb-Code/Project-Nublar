@@ -105,14 +105,26 @@ final class PreviewSubject<A> {
         if (choice == GenderChoice.RANDOM) {
             return candidate;
         }
-        Gender shown = choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
-        CloneVariation rolled = candidate.variation();
-        return candidate.withVariation(
+        return withShownGender(
+                candidate, choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE);
+    }
+
+    /**
+     * Returns a copy of a genome whose rolled gender is the given one, so a preview animal that
+     * holds it draws with the look of that sex. The genome itself does not change.
+     *
+     * @param genome the genome to copy
+     * @param gender the gender to show
+     * @return the genome to show
+     */
+    static DinoData withShownGender(DinoData genome, Gender gender) {
+        CloneVariation rolled = genome.variation();
+        return genome.withVariation(
                 new CloneVariation(
                         rolled.statFactors(),
                         rolled.sizeFactor(),
                         rolled.morph(),
-                        Optional.of(shown),
+                        Optional.of(gender),
                         rolled.riskBehaviour(),
                         rolled.randomGenePercents(),
                         rolled.layerColours()));

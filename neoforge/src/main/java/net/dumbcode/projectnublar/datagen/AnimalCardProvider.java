@@ -127,8 +127,10 @@ public final class AnimalCardProvider extends JsonCodecProvider<AnimalCard> {
                 set(EntityTypes.FROG, 0x8F_D4_5A, 0x5E_9E_3A, 0xD9_C2_7A),
                 set(EntityTypes.PARROT, 0xE2_3B_2E, 0x3B_7B_E2, 0xF2_D2_3A),
                 // By rule from the gene-data colours.
+                set(EntityTypes.AXOLOTL, 0xAF_B2_FF, 0x68_74_EC, 0x60_61_8C),
                 set(EntityTypes.BAT, 0x1C_19_12, 0x15_12_0D, 0x0F_0D_09),
                 set(EntityTypes.BEE, 0xE6_C1_5E, 0x5A_30_23, 0x7E_6A_33),
+                set(EntityTypes.CAT, 0x16_15_24, 0x10_0F_1B, 0x0C_0B_13),
                 set(EntityTypes.CAVE_SPIDER, 0x15_38_33, 0x0F_2A_26, 0x0B_1E_1C),
                 set(EntityTypes.COD, 0xAF_98_78, 0x77_5B_49, 0x60_53_42),
                 set(EntityTypes.DOLPHIN, 0x73_73_7D, 0x56_56_5D, 0x3F_3F_44),

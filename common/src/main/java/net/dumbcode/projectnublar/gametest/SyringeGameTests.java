@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.gametest;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.ProjectNublar;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -16,7 +18,11 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -24,6 +30,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.sounds.SoundEvents;
@@ -32,10 +39,24 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.chicken.ChickenVariants;
+import net.minecraft.world.entity.animal.cow.CowVariants;
+import net.minecraft.world.entity.animal.cow.MushroomCow;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.Llama;
+import net.minecraft.world.entity.animal.equine.Markings;
+import net.minecraft.world.entity.animal.equine.Variant;
+import net.minecraft.world.entity.animal.feline.CatVariants;
+import net.minecraft.world.entity.animal.frog.FrogVariants;
 import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.animal.pig.PigVariants;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.animal.wolf.WolfVariants;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
@@ -47,6 +68,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.Nullable;
 
 /** Survival draws with an empty syringe and the syringes available in creative mode. */
 public final class SyringeGameTests {
@@ -207,6 +229,263 @@ public final class SyringeGameTests {
                 cat.getVariant().getRegisteredName(),
                 "sample cat breed");
         helper.succeed();
+    }
+
+    /** A wolf's coat is stored by its registry id. */
+    public static void aWolfDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.WOLF,
+                DataComponents.WOLF_VARIANT,
+                registered(helper, Registries.WOLF_VARIANT, WolfVariants.SPOTTED),
+                "minecraft:spotted");
+        helper.succeed();
+    }
+
+    /** A cow's climate variant is stored by its registry id. */
+    public static void aCowDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.COW,
+                DataComponents.COW_VARIANT,
+                registered(helper, Registries.COW_VARIANT, CowVariants.COLD),
+                "minecraft:cold");
+        helper.succeed();
+    }
+
+    /** A pig's climate variant is stored by its registry id. */
+    public static void aPigDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.PIG,
+                DataComponents.PIG_VARIANT,
+                registered(helper, Registries.PIG_VARIANT, PigVariants.WARM),
+                "minecraft:warm");
+        helper.succeed();
+    }
+
+    /** A chicken's climate variant is stored by its registry id. */
+    public static void aChickenDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.CHICKEN,
+                DataComponents.CHICKEN_VARIANT,
+                registered(helper, Registries.CHICKEN_VARIANT, ChickenVariants.COLD),
+                "minecraft:cold");
+        helper.succeed();
+    }
+
+    /** A frog's climate variant is stored by its registry id. */
+    public static void aFrogDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.FROG,
+                DataComponents.FROG_VARIANT,
+                registered(helper, Registries.FROG_VARIANT, FrogVariants.WARM),
+                "minecraft:warm");
+        helper.succeed();
+    }
+
+    /** An axolotl's colour is stored by its name. */
+    public static void anAxolotlDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.AXOLOTL,
+                DataComponents.AXOLOTL_VARIANT,
+                Axolotl.Variant.BLUE,
+                "blue");
+        helper.succeed();
+    }
+
+    /** A rabbit's coat is stored by its name. */
+    public static void aRabbitDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.RABBIT,
+                DataComponents.RABBIT_VARIANT,
+                Rabbit.Variant.WHITE_SPLOTCHED,
+                "white_splotched");
+        helper.succeed();
+    }
+
+    /** A mooshroom's colour is stored by its name. */
+    public static void aMooshroomDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.MOOSHROOM,
+                DataComponents.MOOSHROOM_VARIANT,
+                MushroomCow.Variant.BROWN,
+                "brown");
+        helper.succeed();
+    }
+
+    /** A sheep's wool colour is stored by its name. */
+    public static void aSheepDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper, EntityTypes.SHEEP, DataComponents.SHEEP_COLOR, DyeColor.PINK, "pink");
+        helper.succeed();
+    }
+
+    /** A horse with no marking is stored by its coat only. */
+    public static void aHorseDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.HORSE,
+                DataComponents.HORSE_VARIANT,
+                Variant.CHESTNUT,
+                "chestnut");
+        helper.succeed();
+    }
+
+    /** A llama's coat is stored by its name. */
+    public static void aLlamaDrawRecordsItsVariant(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.LLAMA,
+                DataComponents.LLAMA_VARIANT,
+                Llama.Variant.GRAY,
+                "gray");
+        helper.succeed();
+    }
+
+    private static <T> Holder<T> registered(
+            GameTestHelper helper, ResourceKey<Registry<T>> registry, ResourceKey<T> variant) {
+        return helper.getLevel().registryAccess().lookupOrThrow(registry).getOrThrow(variant);
+    }
+
+    private static <T> void assertVariantDraw(
+            GameTestHelper helper,
+            EntityType<? extends LivingEntity> type,
+            DataComponentType<T> component,
+            T variant,
+            String expectedId) {
+        var animal = helper.spawn(type, DRAW_POS);
+        animal.setComponent(component, variant);
+        helper.assertValueEqual(
+                variantDraw(helper, animal, type), expectedId, "variant in the sample of " + type);
+    }
+
+    /** Returns the variant that one draw from the animal stores on its sample, or null for none. */
+    private static @Nullable String variantDraw(
+            GameTestHelper helper, LivingEntity animal, EntityType<?> sampleType) {
+        if (animal instanceof AbstractHorse horse) {
+            // Vanilla's click makes an untamed one mad before it uses the item.
+            horse.setTamed(true);
+        }
+        Player player = player(helper, 1);
+        draw(player, animal);
+        return onlySample(helper, player, sampleType).getVariant();
+    }
+
+    /** The marking of a horse is a second part of its id. */
+    public static void aHorseDrawRecordsCoatAndMarking(GameTestHelper helper) {
+        var horse = helper.spawn(EntityTypes.HORSE, DRAW_POS);
+        AnimalVariants.apply(horse, "chestnut.white_dots", helper.getLevel().registryAccess());
+        helper.assertValueEqual(horse.getVariant(), Variant.CHESTNUT, "horse coat");
+        helper.assertValueEqual(horse.getMarkings(), Markings.WHITE_DOTS, "horse marking");
+        helper.assertValueEqual(
+                variantDraw(helper, horse, EntityTypes.HORSE),
+                "chestnut.white_dots",
+                "sample horse coat and marking");
+        helper.succeed();
+    }
+
+    /** What a llama carries and wears is not part of its variant. */
+    public static void aLlamaWithACarpetAndAChestRecordsOnlyItsCoat(GameTestHelper helper) {
+        var llama = helper.spawn(EntityTypes.LLAMA, DRAW_POS);
+        llama.setComponent(DataComponents.LLAMA_VARIANT, Llama.Variant.WHITE);
+        llama.setChest(true);
+        llama.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.CARPET.pick(DyeColor.CYAN)));
+        helper.assertValueEqual(
+                variantDraw(helper, llama, EntityTypes.LLAMA), "white", "sample llama coat");
+        helper.succeed();
+    }
+
+    /** A donkey has one look, so its chest gives its sample no variant. */
+    public static void aDonkeyWithAChestRecordsNoVariant(GameTestHelper helper) {
+        var donkey = helper.spawn(EntityTypes.DONKEY, DRAW_POS);
+        donkey.setChest(true);
+        helper.assertTrue(
+                variantDraw(helper, donkey, EntityTypes.DONKEY) == null, "donkey variant");
+        helper.succeed();
+    }
+
+    /** A trader llama fills the drive entry of a llama with the same coat. */
+    public static void aTraderLlamaDrawGivesALlamaSampleWithItsCoat(GameTestHelper helper) {
+        var llama = helper.spawn(EntityTypes.TRADER_LLAMA, DRAW_POS);
+        llama.setComponent(DataComponents.LLAMA_VARIANT, Llama.Variant.BROWN);
+        helper.assertValueEqual(
+                variantDraw(helper, llama, EntityTypes.LLAMA), "brown", "sample llama coat");
+        helper.succeed();
+    }
+
+    /** Drives of older worlds hold these two id forms, so a new draw must give the same ones. */
+    public static void aParrotAndACatDrawKeepTheirOldVariantIds(GameTestHelper helper) {
+        assertVariantDraw(
+                helper,
+                EntityTypes.PARROT,
+                DataComponents.PARROT_VARIANT,
+                Parrot.Variant.YELLOW_BLUE,
+                "yellow_blue");
+        assertVariantDraw(
+                helper,
+                EntityTypes.CAT,
+                DataComponents.CAT_VARIANT,
+                registered(helper, Registries.CAT_VARIANT, CatVariants.SIAMESE),
+                "minecraft:siamese");
+        helper.succeed();
+    }
+
+    /** Each id form has its own language line; an id with no line still shows the species. */
+    public static void theTooltipNamesTheVariantForARegistryIdAndForAnEnumId(
+            GameTestHelper helper) {
+        assertDonorLabel(helper, EntityTypes.WOLF, "minecraft:pale", "wolf.minecraft.pale");
+        assertDonorLabel(helper, EntityTypes.PARROT, "red_blue", "parrot.minecraft.red_blue");
+        assertDonorLabel(helper, EntityTypes.SHEEP, "pink", "sheep.minecraft.pink");
+        assertDonorLabel(helper, EntityTypes.HORSE, "chestnut", "horse.minecraft.chestnut");
+        assertTooltip(
+                helper,
+                variantSyringe(EntityTypes.HORSE, "chestnut.white_dots"),
+                "item.projectnublar.syringe.dna",
+                containsLine(
+                        donorLabel(
+                                "horse.marking.minecraft.white_dots",
+                                donorLabel(
+                                        "horse.minecraft.chestnut",
+                                        EntityTypes.HORSE.getDescription()))));
+        helper.succeed();
+    }
+
+    private static void assertDonorLabel(
+            GameTestHelper helper, EntityType<?> type, String variant, String key) {
+        assertTooltip(
+                helper,
+                variantSyringe(type, variant),
+                "item.projectnublar.syringe.dna",
+                containsLine(donorLabel(key, type.getDescription())));
+    }
+
+    private static ItemStack variantSyringe(EntityType<?> type, String variant) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(type);
+        sample.setVariant(variant);
+        sample.setDnaPercentage(0.5);
+        ItemStack stack = new ItemStack(ItemInit.SYRINGE.get());
+        sample.saveTo(stack);
+        return stack;
+    }
+
+    private static Component donorLabel(String key, Component animal) {
+        // A coat or variant with no line shows the words of its id; a marking shows its coat alone.
+        String words = ProjectNublar.checkReplace(key.substring(key.lastIndexOf('.') + 1));
+        String fallback = key.contains(".marking.") ? "%s" : words + " %s";
+        return Component.translatableWithFallback(
+                "tooltip.projectnublar.syringe." + key, fallback, animal);
+    }
+
+    private static Component containsLine(Component donor) {
+        return Component.translatable(
+                "tooltip.projectnublar.syringe.contains", DNAData.percentText(0.5), donor);
     }
 
     /** Ineligible targets leave the syringe in hand and take no damage. */

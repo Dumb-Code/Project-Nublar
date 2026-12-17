@@ -381,6 +381,18 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "replacingaconduitkeepsanoverloadedlinetripped",
                 () -> PowerOverloadGameTests::replacingAConduitKeepsAnOverloadedLineTripped);
+        TEST_FUNCTIONS.register(
+                "anoldconduitblockidgivesthecable",
+                () -> IdAliasGameTests::anOldConduitBlockIdGivesTheCable);
+        TEST_FUNCTIONS.register(
+                "anoldconduititemstackloadsasthecable",
+                () -> IdAliasGameTests::anOldConduitItemStackLoadsAsTheCable);
+        TEST_FUNCTIONS.register(
+                "anoldconduitblockstateloadswithitsarms",
+                () -> IdAliasGameTests::anOldConduitBlockStateLoadsWithItsArms);
+        TEST_FUNCTIONS.register(
+                "anoldconduitblockentityloadsonthecable",
+                () -> IdAliasGameTests::anOldConduitBlockEntityLoadsOnTheCable);
     }
 
     private PowerTestInit() {

@@ -230,6 +230,12 @@ public record AnimalCard(Diet diet, Optional<ColourSet> colours) {
         /** The number of colours in a set. */
         private static final int SIZE = 3;
 
+        /** The second colour of a coat with one colour: the first one, 25 % darker. */
+        private static final float SECOND_SHADE = 0.75F;
+
+        /** The third colour of a coat's set: the first one, 45 % darker. */
+        private static final float THIRD_SHADE = 0.55F;
+
         /** A list of exactly three numbers, each 0 to {@link #MAX_RGB}; else a decode error. */
         public static final Codec<ColourSet> CODEC =
                 Codec.intRange(0, MAX_RGB)
@@ -260,6 +266,22 @@ public record AnimalCard(Diet diet, Optional<ColourSet> colours) {
             checkRgb("first", first);
             checkRgb("second", second);
             checkRgb("third", third);
+        }
+
+        /**
+         * Returns the set of one coat of an animal's gene data, by the rule of the card files: the
+         * first colour; the second colour, or the first one 25 % darker when the coat has one
+         * colour only; the first one 45 % darker.
+         *
+         * @param coat the coat's colours, at least one; only the RGB part of a colour counts
+         * @return the set
+         * @throws java.util.NoSuchElementException if the coat has no colour
+         */
+        public static ColourSet ofCoat(List<Integer> coat) {
+            int first = coat.getFirst() & MAX_RGB;
+            int second =
+                    coat.size() > 1 ? coat.get(1) & MAX_RGB : ARGB.scaleRGB(first, SECOND_SHADE);
+            return new ColourSet(first, second, ARGB.scaleRGB(first, THIRD_SHADE));
         }
 
         private static void checkRgb(String name, int rgb) {

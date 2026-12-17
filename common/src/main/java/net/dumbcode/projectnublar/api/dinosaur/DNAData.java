@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -28,6 +29,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.fish.TropicalFish;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -39,11 +41,15 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Items carry it as the {@link DataComponentInit#DNA_DATA} component, saved through
  * {@link #CODEC}; a storage drive adds its DNA to the drive's {@link DriveData}. Every key name
- * below is a frozen save contract. Missing tropical-fish colours read as black. The saved
+ * below is a frozen save contract. Missing tropical-fish colours read as black. A creative sample
+ * can hold every variant of its species at once ({@link #getAllVariants}). The saved
  * {@code version} is excluded from equality (ruling P122). The syringe's embryo flag is a
  * separate flag on the stack, not {@link #isEmbryo()}.
  */
 public class DNAData {
+    /** The end of the key of a variant's name with no animal ("Tabby"), beside "Tabby Cat". */
+    public static final String SHORT_LABEL_SUFFIX = ".short";
+
     /** The key of the entity type id, which {@link DriveData} reads from an old drive too. */
     static final String ENTITY_TYPE_KEY = "entityType";
     private static final String DNA_PERCENTAGE_KEY = "dnaPercentage";
@@ -56,10 +62,18 @@ public class DNAData {
     private static final String STATE_KEY = "state";
     private static final String FISH_PATTERN_COLOR_KEY = "fishPatternColor";
     private static final String FISH_BASE_COLOR_KEY = "fishBaseColor";
+    private static final String ALL_VARIANTS_KEY = "all_variants";
+
+    /** The most variants that one sample can list: far above any animal's, also with data packs. */
+    static final int MAX_VARIANTS = 1_024;
+
+    /** The most characters of one listed variant id. */
+    static final int MAX_VARIANT_LENGTH = 256;
 
     private static final String QUALITY_TRANSLATION_PREFIX = "quality.";
     private static final String TROPICAL_TOOLTIP_KEY = "tooltip." + Constants.MODID + ".tropical";
     private static final String COLOR_TRANSLATION_PREFIX = "color.minecraft.";
+    private static final String DONOR_LABEL_PREFIX = "tooltip." + Constants.MODID + ".syringe.";
 
     /**
      * {@code entityType} as 1.20.1's saveToNBT and loadFromNBT had it: both use the defaulted entity
@@ -93,7 +107,10 @@ public class DNAData {
             DyeColor.CODEC.optionalFieldOf(FISH_PATTERN_COLOR_KEY, DyeColor.BLACK)
                     .forGetter(DNAData::gettFish1),
             DyeColor.CODEC.optionalFieldOf(FISH_BASE_COLOR_KEY, DyeColor.BLACK)
-                    .forGetter(DNAData::gettFish2)
+                    .forGetter(DNAData::gettFish2),
+            Codec.string(1, MAX_VARIANT_LENGTH).sizeLimitedListOf(MAX_VARIANTS)
+                    .optionalFieldOf(ALL_VARIANTS_KEY, List.of())
+                    .forGetter(DNAData::getAllVariants)
     ).apply(instance, DNAData::decoded));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
@@ -113,6 +130,7 @@ public class DNAData {
     /** Tropical-fish pattern/base colors; BLACK doubles as the "not a tropical fish" sentinel. */
     private DyeColor tFish1 = DyeColor.BLACK;
     private DyeColor tFish2 = DyeColor.BLACK;
+    private List<String> allVariants = List.of();
 
     public DNAData() {
     }
@@ -122,7 +140,8 @@ public class DNAData {
                                    Optional<String> fossilPiece, Optional<String> quality,
                                    boolean isEmbryo, Optional<String> biomeGroup,
                                    Optional<String> source, String state,
-                                   DyeColor patternColor, DyeColor baseColor) {
+                                   DyeColor patternColor, DyeColor baseColor,
+                                   List<String> allVariants) {
         DNAData data = new DNAData();
         data.version = version;
         data.entityType = entityType;
@@ -136,6 +155,7 @@ public class DNAData {
         data.state = DnaState.byName(state);
         data.tFish1 = patternColor;
         data.tFish2 = baseColor;
+        data.setAllVariants(allVariants);
         return data;
     }
 
@@ -182,6 +202,34 @@ public class DNAData {
 
     public void setVariant(String variant) {
         this.variant = variant;
+    }
+
+    /**
+     * Returns every variant that the sample holds at once, read only: variant ids, or colour names
+     * for a tropical fish. Empty for a normal sample, which has at most {@link #getVariant()}.
+     */
+    public List<String> getAllVariants() {
+        return allVariants;
+    }
+
+    /**
+     * Makes this a sample of every listed variant, each at the sample's percent. An empty list
+     * makes it a normal sample.
+     *
+     * @param variants the variant ids, or the colour names for a tropical fish
+     * @throws IllegalArgumentException if the list or an id is longer than a save can hold
+     */
+    public void setAllVariants(List<String> variants) {
+        List<String> copy = List.copyOf(variants);
+        if (copy.size() > MAX_VARIANTS) {
+            throw new IllegalArgumentException("too many variants: " + copy.size());
+        }
+        for (String id : copy) {
+            if (id.isEmpty() || id.length() > MAX_VARIANT_LENGTH) {
+                throw new IllegalArgumentException("bad variant id length: " + id.length());
+            }
+        }
+        this.allVariants = copy;
     }
 
     public boolean isEmbryo() {
@@ -250,31 +298,96 @@ public class DNAData {
         return createStorageKey(entityType, variant);
     }
 
-    /** Adds sample labels in display order, hiding species details until identification. */
+    /**
+     * Returns the name of a test tube with this sample: the species without its variant, or the
+     * unidentified name that hides the species.
+     */
+    public Component getTubeName() {
+        return state == DnaState.UNIDENTIFIED
+                ? Component.translatable("item.projectnublar.test_tube_unidentified")
+                : Component.translatable("item.projectnublar.test_tube2",
+                        entityType.getDescription());
+    }
+
+    /** Adds the tooltip lines of the stack's sample, or none when the stack has no sample. */
     public static void createTooltip(ItemStack stack, Consumer<Component> tooltip) {
         // read only: component values are shared between stack copies
         DNAData dnaData = stack.get(DataComponentInit.DNA_DATA.get());
-        if (dnaData == null) {
-            return;
+        if (dnaData != null) {
+            dnaData.createTooltip(tooltip);
         }
-        boolean identified = dnaData.state != DnaState.UNIDENTIFIED;
-        tooltip.accept(identified ? dnaData.getFormattedType()
-                : Component.translatable("tooltip.projectnublar.unknown_species"));
-        if (dnaData.getDnaPercentage() > 0) {
-            tooltip.accept(dnaData.getFormattedDNA());
+    }
+
+    /**
+     * Adds the facts that the tube's name does not give: DNA percent, quality, variant (one line
+     * for a sample of every variant), fish colours and a full sample's state. An unidentified
+     * sample hides its variant and colours.
+     */
+    void createTooltip(Consumer<Component> tooltip) {
+        if (getDnaPercentage() > 0) {
+            tooltip.accept(getFormattedDNA());
         }
-        if (dnaData.quality != null) {
+        if (quality != null) {
             tooltip.accept(Component.translatable(QUALITY_TRANSLATION_PREFIX + Constants.MODID
-                    + "." + dnaData.quality.getName()));
+                    + "." + quality.getName()));
         }
-        if (identified) {
-            if (dnaData.variant != null && !dnaData.variant.isBlank()) {
-                tooltip.accept(Component.literal(ProjectNublar.checkReplace(dnaData.variant)));
+        if (state != DnaState.UNIDENTIFIED) {
+            if (!allVariants.isEmpty()) {
+                tooltip.accept(Component.translatable("tooltip.projectnublar.dna.all_variants"));
+            } else if (variant != null && !variant.isBlank()) {
+                tooltip.accept(getVariantLabel());
             }
-            dnaData.addTFishTT(tooltip);
+            addTFishTT(tooltip);
         }
-        tooltip.accept(Component.translatable("dna_state.projectnublar."
-                + dnaData.state.getSerializedName()));
+        if (state == DnaState.FULL) {
+            tooltip.accept(Component.translatable("dna_state.projectnublar.full"));
+        }
+    }
+
+    /**
+     * Returns the animal of the sample with its variant, as the syringe names it ("Tabby Cat");
+     * only the species for a sample with no variant. The words of the id stand for a variant that
+     * the language has no line for, so two variants of a data pack do not share one name.
+     */
+    public Component getDonorLabel() {
+        Component species = entityType.getDescription();
+        Identifier id = variant == null ? null : Identifier.tryParse(variant);
+        if (id == null) {
+            return species;
+        }
+        String words = ProjectNublar.checkReplace(AnimalVariants.coatKey(variant));
+        return variantLabel(id, "", words + " %s", species);
+    }
+
+    /**
+     * Returns the variant alone ("Tabby"), because the tube's name has the species (D890); the
+     * words of its id when the language has no line for it.
+     */
+    private Component getVariantLabel() {
+        String words = ProjectNublar.checkReplace(AnimalVariants.coatKey(variant));
+        Identifier id = Identifier.tryParse(variant);
+        return id == null ? Component.literal(words)
+                : variantLabel(id, SHORT_LABEL_SUFFIX, words);
+    }
+
+    /**
+     * Returns the line of the variant whose key ends with the suffix. The line of a horse's marking
+     * goes around the line of its coat.
+     */
+    private Component variantLabel(
+            Identifier id, String suffix, String fallback, Object... arguments) {
+        String prefix = DONOR_LABEL_PREFIX + getPath();
+        String coat = AnimalVariants.coatKey(variant);
+        boolean hasMarking = entityType == EntityTypes.HORSE && !coat.equals(id.getPath());
+        Identifier look = hasMarking ? id.withPath(coat) : id;
+        Component label = Component.translatableWithFallback(
+                look.toLanguageKey(prefix) + suffix, fallback, arguments);
+        if (!hasMarking) {
+            return label;
+        }
+        Identifier marking = id.withPath(id.getPath().substring(coat.length() + 1));
+        return Component.translatableWithFallback(
+                marking.toLanguageKey(prefix + ".marking"), "%s", label);
     }
 
     /** Adds the tropical-fish colour line when the sample came from a tropical fish. */
@@ -403,6 +516,7 @@ public class DNAData {
         data.state = state;
         data.tFish1 = tFish1;
         data.tFish2 = tFish2;
+        data.allVariants = allVariants;
         return data;
     }
 
@@ -433,12 +547,13 @@ public class DNAData {
                 && state == other.state
                 && tFish1 == other.tFish1
                 && tFish2 == other.tFish2
+                && allVariants.equals(other.allVariants)
                 && isEmbryo == other.isEmbryo;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(entityType, dnaPercentage, variant, fossilPiece, quality, isEmbryo,
-                biomeGroup, source, state, tFish1, tFish2);
+                biomeGroup, source, state, tFish1, tFish2, allVariants);
     }
 }

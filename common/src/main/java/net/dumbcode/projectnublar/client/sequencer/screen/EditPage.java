@@ -367,20 +367,13 @@ final class EditPage implements SequencerPage {
         return BaseSpecies.of(base, base == null ? null : SpeciesRegistry.projection(base));
     }
 
-    /** Returns the three colours of a donor: its animal card's set, else the dim set. */
-    private ColourSwatch coloursOf(EntityType<?> animal) {
-        AnimalCard card = AnimalCard.of(animal);
-        int dim = this.contrast.dimText();
-        if (card == null) {
-            return new ColourSwatch(dim, dim, dim);
-        }
-        return card.colours()
-                .map(set ->
-                        new ColourSwatch(
-                                ARGB.opaque(set.first()),
-                                ARGB.opaque(set.second()),
-                                ARGB.opaque(set.third())))
-                .orElseGet(() -> new ColourSwatch(dim, dim, dim));
+    /** Returns the three colours of a donor ({@link ColourRules#donorColours}). */
+    private ColourSwatch coloursOf(DinoData.EntityInfo donor) {
+        return ColourRules.donorColours(
+                donor.variant(),
+                GeneTable.current().of(donor.type()),
+                AnimalCard.of(donor.type()),
+                this.contrast.dimText());
     }
 
     /**
@@ -536,10 +529,12 @@ final class EditPage implements SequencerPage {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
-        // Apply beside the preview takes its click before an open panel's click outside closes it.
+        // Apply, then the preview, take a click before the click outside a gene panel closes it.
+        boolean onPreview = this.preview.isPointerOnWindow(event.x(), event.y());
+        boolean keeps = EditPreview.keepsPanel(this.grid.picked() != null, onPreview);
         if (this.colour.clickOutsideApply(event)
-                || this.colour.mouseClicked(event, this.nowSeconds)
-                || this.geneControl.mouseClicked(event, this.nowSeconds)) {
+                || !keeps && this.colour.mouseClicked(event, this.nowSeconds)
+                || !keeps && this.geneControl.mouseClicked(event, this.nowSeconds)) {
             return true;
         }
         if (!this.picker.isOpen()) {

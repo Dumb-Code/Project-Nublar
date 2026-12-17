@@ -73,6 +73,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -808,7 +809,7 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
-    /** Checks the species, decimal percentage and identification state on a fossil tube. */
+    /** Checks that a fossil tube names its species once and lists its decimal percentage only. */
     public static void aFossilTubeShowsSpeciesPercentAndState(GameTestHelper helper) {
         DNAData sample = new DNAData();
         sample.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
@@ -819,14 +820,50 @@ public final class FossilGameTests {
         sample.saveTo(tube);
         var lines = tube.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
                 TooltipFlag.NORMAL);
-        String species = EntityInit.TYRANNOSAURUS_REX.get().getDescription().getString();
-        helper.assertTrue(lines.size() == 4 && lines.get(1).getString().equals(species)
-                        && lines.get(2).equals(Component.translatable(
-                                "tooltip.projectnublar.dna_percent", "34.5"))
-                        && lines.get(3).equals(Component.translatable(
-                                "dna_state.projectnublar.identified")),
-                "Unexpected fossil tube tooltip " + lines);
+        var name = Component.translatable("item.projectnublar.test_tube2",
+                EntityInit.TYRANNOSAURUS_REX.get().getDescription());
+        helper.assertTrue(tube.getHoverName().equals(name) && lines.size() == 2
+                        && lines.getFirst().getString().equals(name.getString())
+                        && lines.get(1).equals(Component.translatable(
+                                "tooltip.projectnublar.dna_percent", "34.5")),
+                "Unexpected fossil tube name or tooltip " + lines);
+
+        var loaded = loadTube(helper, sampleSavedBy0033("projectnublar:tyrannosaurus_rex"));
+        helper.assertTrue(ItemStack.isSameItemSameComponents(loaded, tube)
+                        && loaded.getHoverName().equals(name),
+                "A tube saved by 0.0.33 loads as " + loaded.getHoverName().getString() + " with "
+                        + loaded.getComponentsPatch());
+
+        var savedParrot = sampleSavedBy0033("minecraft:parrot");
+        savedParrot.putString("variant", "red_blue");
+        var parrot = loadTube(helper, savedParrot);
+        helper.assertTrue(parrot.getHoverName().equals(Component.translatable(
+                        "item.projectnublar.test_tube2", EntityTypes.PARROT.getDescription())),
+                "A red parrot's tube is named " + parrot.getHoverName().getString());
         helper.succeed();
+    }
+
+    /** Returns the saved form of an identified 34.5 % fossil sample, with the keys of 0.0.33. */
+    private static CompoundTag sampleSavedBy0033(String entityType) {
+        var sample = new CompoundTag();
+        sample.putInt("version", 1);
+        sample.putString("entityType", entityType);
+        sample.putDouble("dnaPercentage", 0.345);
+        sample.putString("source", "fossil");
+        sample.putString("state", "identified");
+        return sample;
+    }
+
+    /** Loads a saved test tube stack that holds the saved sample. */
+    private static ItemStack loadTube(GameTestHelper helper, CompoundTag sample) {
+        var components = new CompoundTag();
+        components.put("projectnublar:dna_data", sample);
+        var stack = new CompoundTag();
+        stack.putString("id", "projectnublar:test_tube");
+        stack.putInt("count", 1);
+        stack.put("components", components);
+        var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        return ItemStack.CODEC.parse(ops, stack).getOrThrow();
     }
 
     /** Checks that even a species-bearing variant cannot reveal an unidentified amber sample. */
@@ -842,14 +879,10 @@ public final class FossilGameTests {
         var name = Component.translatable("item.projectnublar.test_tube_unidentified");
         var lines = tube.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
                 TooltipFlag.NORMAL);
-        helper.assertTrue(tube.getHoverName().equals(name) && lines.size() == 4
+        helper.assertTrue(tube.getHoverName().equals(name) && lines.size() == 2
                         && lines.getFirst().getString().equals(name.getString())
                         && lines.get(1).equals(Component.translatable(
-                                "tooltip.projectnublar.unknown_species"))
-                        && lines.get(2).equals(Component.translatable(
-                                "tooltip.projectnublar.dna_percent", "51.75"))
-                        && lines.get(3).equals(Component.translatable(
-                                "dna_state.projectnublar.unidentified")),
+                                "tooltip.projectnublar.dna_percent", "51.75")),
                 "Unexpected unidentified tube name or tooltip " + lines);
         helper.succeed();
     }

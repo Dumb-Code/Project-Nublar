@@ -238,7 +238,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                             animal,
                             SpeciesRow.nameOf(entry),
                             detail,
-                            pool.colours().apply(type),
+                            pool.colours().apply(animal),
                             state,
                             false));
         }
@@ -650,14 +650,15 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
      * @param table the gene table: a donor needs gene data
      * @param isDinosaur true for a dinosaur of the mod, which only the base row lists
      * @param gates the editing values
-     * @param colours the three colours of a donor animal: its animal card's set, or the dim set
+     * @param colours the three colours of a donor: its variant's coat, its animal card's set, or
+     *     the dim set
      */
     record Pool(
             DriveData drive,
             GeneTable table,
             Predicate<EntityType<?>> isDinosaur,
             EditGates gates,
-            Function<EntityType<?>, ColourSwatch> colours) {
+            Function<DinoData.EntityInfo, ColourSwatch> colours) {
         /** Checks that no component is null. */
         Pool {
             Objects.requireNonNull(drive, "drive");

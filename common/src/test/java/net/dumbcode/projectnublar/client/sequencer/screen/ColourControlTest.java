@@ -1066,7 +1066,7 @@ class ColourControlTest {
     void aDonorSwatchPutsItsColourOnTheFirstListedLayer() {
         DinoData genome = genome();
         List<Integer> swatches =
-                ColourRules.swatchColours(GeneTable.current().of(EntityTypes.TURTLE));
+                ColourRules.swatchColours(GeneTable.current().of(EntityTypes.TURTLE), null);
         assertEquals(List.of(TURTLE_GREEN, TURTLE_OLIVE), swatches);
         List<VariantLayer> targets = EditRules.donorSwatchLayers(genome, SPECIES);
         assertEquals(List.of(BASE, BELLY), targets);
@@ -1096,5 +1096,29 @@ class ColourControlTest {
         assertEquals(EditVerdict.OK, model(genome.withLayerColours(tried), SPECIES).verdict());
         colourTry.swap();
         assertFalse(colourTry.isSwapped());
+    }
+
+    /**
+     * A swap stays while a donor has two swatches. It ends when the Turtle gives way to a Green
+     * Parrot, whose coat has one colour: the swap mark hides, so the swap may not go on unseen.
+     */
+    @Test
+    void theSwapEndsWhenNoDonorHasTwoSwatches() {
+        GeneData turtle = GeneTable.current().of(EntityTypes.TURTLE);
+        GeneData parrot = new GeneData(Map.of(), Map.of("green", List.of(0x9CDA00)));
+        GeneTable.publishLoaded(Map.of(EntityTypes.TURTLE, turtle, EntityTypes.PARROT, parrot));
+        DinoData parrotMix = new DinoData();
+        parrotMix.setBaseDino(EntityTypes.HORSE);
+        parrotMix.setBasePercentage(90);
+        parrotMix.addEntity(new DinoData.EntityInfo(EntityTypes.PARROT, "green"), 10);
+        ColourTry colourTry = new ColourTry();
+        colourTry.swap();
+
+        assertTrue(ColourRules.followSwap(colourTry, model(genome(), SPECIES)));
+        assertTrue(colourTry.isSwapped(), "the swap ended while the Turtle has two swatches");
+        assertFalse(ColourRules.followSwap(colourTry, model(parrotMix, SPECIES)));
+        assertFalse(colourTry.isSwapped(), "the swap goes on with its mark hidden");
+        assertTrue(ColourRules.followSwap(colourTry, model(genome(), SPECIES)));
+        assertFalse(colourTry.isSwapped(), "the swap came back with the Turtle");
     }
 }

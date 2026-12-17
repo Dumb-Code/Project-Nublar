@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 class GeneRegistryTest {
     private static final String EN_US = "/assets/projectnublar/lang/en_us.json";
     private static final List<String> NEW_GENES =
-            List.of("thirst", "energy", "egg_clutch", "gestation_time", "stress_tolerance");
+            List.of("thirst", "energy", "gestation_time", "stress_tolerance");
 
     /** Every gene in register order, with its group and kind: the old genes, then the new ones. */
     private static final List<Row> GENES =
@@ -45,8 +45,7 @@ class GeneRegistryTest {
                     number("health", GeneGroup.CORE),
                     number("health_regen", GeneGroup.CORE),
                     number("heat_resistance", GeneGroup.BREEDING_SURVIVAL),
-                    number("herd_size", GeneGroup.BEHAVIOUR),
-                    number("pack_size", GeneGroup.BEHAVIOUR),
+                    number("social", GeneGroup.BEHAVIOUR),
                     number("immunity", GeneGroup.BREEDING_SURVIVAL),
                     number("intelligence", GeneGroup.BEHAVIOUR),
                     number("jump", GeneGroup.BREEDING_SURVIVAL),
@@ -62,7 +61,6 @@ class GeneRegistryTest {
                     new Row("gender", GeneGroup.LOOK, GeneKind.GENDER),
                     number("thirst", GeneGroup.NEEDS),
                     number("energy", GeneGroup.NEEDS),
-                    number("egg_clutch", GeneGroup.BREEDING_SURVIVAL),
                     number("gestation_time", GeneGroup.BREEDING_SURVIVAL),
                     number("stress_tolerance", GeneGroup.BEHAVIOUR),
                     number("agility", GeneGroup.CORE));
@@ -92,9 +90,9 @@ class GeneRegistryTest {
         return rows;
     }
 
-    /** The old ids keep their place, so their raw ids stay; the five new ones come after them. */
+    /** The old genes first, then the four that F1.5 added; D889 left no Egg clutch. */
     @Test
-    void theFiveNewGenesAreRegistered() {
+    void theFourNewGenesAreRegistered() {
         List<Identifier> expected = new ArrayList<>();
         for (Row row : GENES) {
             expected.add(Constants.modLoc(row.name()));
@@ -108,7 +106,7 @@ class GeneRegistryTest {
         }
     }
 
-    /** Agility (D757) is the last gene, so the raw ids of the others stay; a core number gene. */
+    /** Agility (D757) is the last gene; a core number gene. */
     @Test
     void agilityIsRegisteredInCoreStats() {
         List<Identifier> ids = registeredIds();
@@ -158,6 +156,14 @@ class GeneRegistryTest {
             for (String word : List.of("vision", "sight", "scent", "smell")) {
                 assertFalse(id.getPath().contains(word), id + " is a " + word + " gene");
             }
+        }
+    }
+
+    /** D889: one gene sizes the group, and Fertility took Egg clutch. */
+    @Test
+    void theMergedGenesLeaveNoOldId() {
+        for (String old : List.of("herd_size", "pack_size", "egg_clutch")) {
+            assertFalse(registeredIds().contains(Constants.modLoc(old)), old);
         }
     }
 

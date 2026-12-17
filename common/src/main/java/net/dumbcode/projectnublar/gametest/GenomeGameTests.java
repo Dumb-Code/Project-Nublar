@@ -113,8 +113,8 @@ public final class GenomeGameTests {
     private static final double FIFTY_PERCENT = 50D;
     private static final double FORTY_PERCENT = 40D;
 
-    /** The herd size edit at the slider's low end at 100 % DNA ({@code editing.slider_range}). */
-    private static final double HERD_EDIT = -30D;
+    /** The Social edit at the slider's low end at 100 % DNA ({@code editing.slider_range}). */
+    private static final double SOCIAL_EDIT = -30D;
 
     /** The highest rolled stat factor: 1 + {@code editing.variation_percent} 8 ÷ 100 (D725). */
     private static final double HIGHEST_ROLL = 1.08D;
@@ -163,13 +163,16 @@ public final class GenomeGameTests {
     /** An adult: growth stage 4. */
     private static final int ADULT_STAGE = 4;
 
-    /** The Velociraptors of the pack size test: one more than the pack's room. */
-    private static final int PACK_RAPTORS = 5;
+    /** The animals of each small group of the Social test: one more than the group's room. */
+    private static final int SMALL_GROUP = 5;
 
-    /** The pack's room: Velociraptor {@code group_size_max} 6 × the pack size factor 0.7, 4.2. */
-    private static final int PACK_ROOM = 4;
+    /**
+     * The small group's room: {@code group_size_max} 6 of the Velociraptor and the Triceratops ×
+     * the Social factor 0.7, 4.2.
+     */
+    private static final int SMALL_GROUP_ROOM = 4;
 
-    private static final int PACK_STEP_X = 3;
+    private static final int SMALL_GROUP_STEP_X = 3;
 
     private GenomeGameTests() {
         throw new AssertionError("No GenomeGameTests instances");
@@ -412,13 +415,12 @@ public final class GenomeGameTests {
     }
 
     /**
-     * Behaviour, today's reader: a -30 % herd size edit and the highest rolled herd size factor
-     * give a Gallimimus herd room for exactly 15 ({@code group_size_max} 20 × 0.7 × 1.08 = 15.12):
-     * fifteen such animals end in one herd, and a sixteenth beside it is refused. Two wrong readers
-     * give room for 14 only, so the fifteen are no herd: the genome's gene value alone, which the
-     * group capacity read before Task 7, and the pack size factor (a -30 % pack size edit with no
-     * roll), which only a carnivore's group reads. A reader that ignores the gene gives room for
-     * 20, so the sixteenth joins. The animals stand and start as in {@code
+     * Behaviour, today's reader: a -30 % Social edit and the highest rolled Social factor give a
+     * Gallimimus herd room for exactly 15 ({@code group_size_max} 20 × 0.7 × 1.08 = 15.12): fifteen
+     * such animals end in one herd, and a sixteenth beside it is refused. A reader of the genome's
+     * gene value alone, which the group capacity read before Task 7, gives room for 14 only, so the
+     * fifteen are no herd. A reader that ignores the gene gives room for 20, so the sixteenth
+     * joins. The animals stand and start as in {@code
      * HerdGameTests.twentyGallimimusFormOneHerdOfTwenty}; the sixteenth runs the herd's own join
      * step ({@link JoinGroup}) once, as {@code HerdGameTests} does for a leftover herd.
      */
@@ -431,7 +433,7 @@ public final class GenomeGameTests {
                 animals.add(hatchHerdMember(helper, pos));
             }
         }
-        double expectedFactor = (1 + HERD_EDIT / FULL_BAR) * HIGHEST_ROLL;
+        double expectedFactor = (1 + SOCIAL_EDIT / FULL_BAR) * HIGHEST_ROLL;
         Dinosaur[] extra = new Dinosaur[1];
         helper.startSequence()
                 .thenExecuteAfter(
@@ -439,11 +441,9 @@ public final class GenomeGameTests {
                         () ->
                                 assertNear(
                                         helper,
-                                        animals.get(0)
-                                                .geneFactors()
-                                                .factor(GeneInit.HERD_SIZE.get()),
+                                        animals.get(0).geneFactors().factor(GeneInit.SOCIAL.get()),
                                         expectedFactor,
-                                        "the herd size factor"))
+                                        "the Social factor"))
                 .thenWaitUntil(() -> {
                     DinoGroup first = GroupManager.groupOf(animals.get(0));
                     helper.assertTrue(
@@ -487,53 +487,64 @@ public final class GenomeGameTests {
     }
 
     /**
-     * Behaviour, the founder's reader: a carnivore starts a pack and reads its pack size gene
-     * (reconciliation G21). Five Velociraptors with a -30 % pack size edit and a +30 % herd size
-     * edit give a pack room for 4 ({@code group_size_max} 6 × 0.7 = 4.2). Each runs the pack's own
-     * join step ({@link JoinGroup}) once, in a row, before any tick, so four end in one pack and
-     * the fifth stays out. The herd size gene would give room for 8, and a reader that ignores the
-     * gene room for 6, so the fifth would join.
+     * Behaviour, the founder's reader: Social sizes the pack of a carnivore and the herd of a
+     * herbivore. Five Velociraptors, then five Triceratops, with a -30 % Social edit get a group
+     * with room for 4 ({@code group_size_max} 6 × 0.7 = 4.2). A reader that ignores the gene for
+     * one of the two gives it room for 6, so its fifth animal would join.
      */
     public static void aPackSizeEditChangesAVelociraptorPackCapacity(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
-        List<Dinosaur> raptors = new ArrayList<>();
-        for (int i = 0; i < PACK_RAPTORS; i++) {
-            raptors.add(
-                    hatchPackMember(
-                            helper, ANIMAL_POS.offset(PACK_STEP_X * (i - PACK_RAPTORS / 2), 0, 0)));
-        }
-        assertNear(
-                helper,
-                raptors.get(0).geneFactors().factor(GeneInit.PACK_SIZE.get()),
-                1 + HERD_EDIT / FULL_BAR,
-                "the pack size factor");
-
-        ServerLevel level = helper.getLevel();
-        for (Dinosaur raptor : raptors) {
-            new JoinGroup<Dinosaur>().tryStart(level, raptor, level.getGameTime());
-        }
-
-        DinoGroup pack = GroupManager.groupOf(raptors.get(0));
-        helper.assertValueEqual(pack == null ? 0 : pack.size(), PACK_ROOM, "the pack's members");
-        helper.assertTrue(
-                GroupManager.groupOf(raptors.get(PACK_RAPTORS - 1)) == null,
-                "a fifth raptor joined a pack whose room is " + PACK_ROOM);
+        checkSmallGroupRoom(helper, EntityInit.VELOCIRAPTOR.get());
+        checkSmallGroupRoom(helper, EntityInit.TRICERATOPS.get());
         helper.succeed();
     }
 
     /**
-     * Spawns a Velociraptor of the pack size test as {@link #hatchHerdMember} spawns a herd member,
-     * with a -30 % pack size edit, a +30 % herd size edit and no roll.
+     * Checks the group of five animals of one species. Each runs the group's own join step ({@link
+     * JoinGroup}) once, in a row, before any tick, so four end in one group and the fifth stays
+     * out.
      */
-    private static Dinosaur hatchPackMember(GameTestHelper helper, BlockPos pos) {
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+    private static void checkSmallGroupRoom(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+        String species = EntityType.getKey(type).getPath();
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int i = 0; i < SMALL_GROUP; i++) {
+            BlockPos pos = ANIMAL_POS.offset(SMALL_GROUP_STEP_X * (i - SMALL_GROUP / 2), 0, 0);
+            animals.add(hatchGroupMember(helper, type, pos));
+        }
+        assertNear(
+                helper,
+                animals.get(0).geneFactors().factor(GeneInit.SOCIAL.get()),
+                1 + SOCIAL_EDIT / FULL_BAR,
+                "the Social factor of " + species);
+
+        ServerLevel level = helper.getLevel();
+        for (Dinosaur animal : animals) {
+            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
+        }
+
+        DinoGroup group = GroupManager.groupOf(animals.get(0));
+        helper.assertValueEqual(
+                group == null ? 0 : group.size(),
+                SMALL_GROUP_ROOM,
+                "the members of the group of " + species);
+        helper.assertTrue(
+                GroupManager.groupOf(animals.get(SMALL_GROUP - 1)) == null,
+                "a fifth " + species + " joined a group whose room is " + SMALL_GROUP_ROOM);
+    }
+
+    /**
+     * Spawns an animal of the small group test as {@link #hatchHerdMember} spawns a herd member,
+     * with a -30 % Social edit and no roll.
+     */
+    private static Dinosaur hatchGroupMember(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos) {
         Dinosaur dinosaur = helper.spawn(type, pos);
         DinoData genome = new DinoData();
         genome.setBaseDino(type);
         genome.setBasePercentage(FULL_BAR);
         genome.setGeneValue(GeneInit.GENDER.get(), 1D);
-        genome.setGeneValue(GeneInit.PACK_SIZE.get(), HERD_EDIT);
-        genome.setGeneValue(GeneInit.HERD_SIZE.get(), -HERD_EDIT);
+        genome.setGeneValue(GeneInit.SOCIAL.get(), SOCIAL_EDIT);
         dinosaur.setDinoData(genome);
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
         dinosaur.setStartingNeeds((float) FULL_BAR, (float) FULL_BAR, energy);
@@ -790,8 +801,7 @@ public final class GenomeGameTests {
 
     /**
      * Spawns a Gallimimus of the herd size test as {@code HerdGameTests.hatch} spawns a herd member
-     * (gender gene 1, full needs), with the -30 % herd and pack size edits and the highest rolled
-     * herd size factor.
+     * (gender gene 1, full needs), with the -30 % Social edit and the highest rolled Social factor.
      */
     private static Dinosaur hatchHerdMember(GameTestHelper helper, BlockPos pos) {
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
@@ -800,11 +810,10 @@ public final class GenomeGameTests {
         genome.setBaseDino(type);
         genome.setBasePercentage(FULL_BAR);
         genome.setGeneValue(GeneInit.GENDER.get(), 1D);
-        genome.setGeneValue(GeneInit.HERD_SIZE.get(), HERD_EDIT);
-        genome.setGeneValue(GeneInit.PACK_SIZE.get(), HERD_EDIT);
+        genome.setGeneValue(GeneInit.SOCIAL.get(), SOCIAL_EDIT);
         CloneVariation roll =
                 new CloneVariation(
-                        Map.of(GeneInit.HERD_SIZE.get(), HIGHEST_ROLL),
+                        Map.of(GeneInit.SOCIAL.get(), HIGHEST_ROLL),
                         1,
                         Morph.NONE,
                         Optional.empty(),

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots",
+  "function": "projectnublar:astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

@@ -24,7 +24,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -98,10 +100,37 @@ class BlockFaceLightingTest {
         assertEquals(0, vertexLight(lighting, Direction.WEST));
     }
 
+    /** A face inside the master cell, or a sloped one, is lit from the master cell. */
+    @Test
+    void anInsetOrSlopedFaceTakesTheMasterCellsLight() {
+        BlockPos master = BlockPos.ZERO;
+        int inside = LightCoordsUtil.pack(0, 14);
+        var level = new LightLevel(Map.of(master, inside), master.above(2),
+                LightCoordsUtil.FULL_SKY);
+        var lighting = new BlockFaceLighting();
+        lighting.sample(level, master, level.getBlockState(master), 0);
+        for (Direction face : Direction.values()) {
+            assertEquals(inside, vertexLight(lighting, new Vector3f(0.5F), face.getUnitVec3f()),
+                    "inset " + face);
+            assertEquals(LightCoordsUtil.FULL_SKY, vertexLight(lighting, face), "edge " + face);
+        }
+        float half = (float) Math.sqrt(0.5);
+        assertEquals(inside, vertexLight(lighting, new Vector3f(0.0F),
+                new Vector3f(-half, 0.0F, -half)), "sloped");
+    }
+
+    /** Returns the light of a vertex on the master cell's edge on the face's side. */
     private static int vertexLight(BlockFaceLighting lighting, Direction face) {
+        return vertexLight(lighting, new Vector3f(Math.max(face.getStepX(), 0),
+                Math.max(face.getStepY(), 0), Math.max(face.getStepZ(), 0)),
+                face.getUnitVec3f());
+    }
+
+    private static int vertexLight(BlockFaceLighting lighting, Vector3fc place,
+            Vector3fc normal) {
         Recorder recorder = new Recorder();
-        lighting.wrap(recorder).addVertex(0, 0, 0, -1, 0, 0, 0, LightCoordsUtil.FULL_BRIGHT,
-                face.getStepX(), face.getStepY(), face.getStepZ());
+        lighting.wrap(recorder, new Matrix4f()).addVertex(place.x(), place.y(), place.z(), -1, 0,
+                0, 0, LightCoordsUtil.FULL_BRIGHT, normal.x(), normal.y(), normal.z());
         return recorder.light;
     }
 
@@ -158,7 +187,7 @@ class BlockFaceLightingTest {
     @Test
     void aVertexTakesItsFaceShadeAndTheLightsNormal() {
         Recorder recorder = new Recorder();
-        VertexConsumer lit = new BlockFaceLighting().wrap(recorder);
+        VertexConsumer lit = new BlockFaceLighting().wrap(recorder, new Matrix4f());
 
         lit.addVertex(1.0F, 2.0F, 3.0F, -1, 0.25F, 0.5F, 7, 0xF000F0, 1.0F, 0.0F, 0.0F);
 
@@ -187,9 +216,9 @@ class BlockFaceLightingTest {
     }
 
     /** One opaque cell, with specified light levels inside the footprint and outside it. */
-    private record LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside)
+    record LightLevel(Map<BlockPos, Integer> cells, BlockPos solid, int outside)
             implements BlockAndTintGetter {
-        private LightLevel {
+        LightLevel {
             cells = Map.copyOf(cells);
         }
 
@@ -242,9 +271,9 @@ class BlockFaceLightingTest {
     }
 
     /** Keeps the one vertex written in one call. */
-    private static final class Recorder implements VertexConsumer {
+    static final class Recorder implements VertexConsumer {
         private int color;
-        private int light;
+        int light;
         private int overlay;
         private float u;
         private final Vector3f normal = new Vector3f();

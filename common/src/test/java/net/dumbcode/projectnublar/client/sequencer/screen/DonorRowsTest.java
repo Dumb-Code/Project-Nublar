@@ -358,6 +358,27 @@ class DonorRowsTest {
         assertSame(rows.widgets().get(0), firstUnder(rows, ROW_MIDDLE_X, ROW_MIDDLE_Y));
     }
 
+    /**
+     * The lead's note on 0.0.33: the slider handles are hard to grab. A press up to 3 px below the
+     * slider moves it and does not open the picker of the row; the name line still opens it.
+     */
+    @Test
+    void aPressJustBelowASliderTakesTheSliderAndTheNameLineTheRow() {
+        DinoData withTurtle = EditModel.withDonorShare(baseOnly(), turtle(), 10, GATES);
+        DonorRows rows = shownRows(new PickingHost(model(withTurtle, drive(100))));
+        AbstractWidget donorSlider = rows.widgets().get(1);
+        int donorTop = SLIDER_DOWN + DonorRows.ROW_PITCH;
+        donorSlider.setRectangle(SLIDER_WIDTH, ShareSlider.HEIGHT, SLIDER_X, donorTop);
+
+        int below = SLIDER_DOWN + ShareSlider.HEIGHT;
+        assertSame(rows.widgets().get(0), firstUnder(rows, ROW_MIDDLE_X, below), "the base");
+        int donorBelow = donorTop + ShareSlider.HEIGHT;
+        assertSame(donorSlider, firstUnder(rows, ROW_MIDDLE_X, donorBelow + 2), "the donor");
+        assertNull(firstUnder(rows, ROW_MIDDLE_X, donorBelow + 3), "past the margin");
+        assertInstanceOf(
+                DonorRowWidget.class, firstUnder(rows, ROW_MIDDLE_X, SLIDER_DOWN - 1), "the name");
+    }
+
     // The share rules.
 
     @Test

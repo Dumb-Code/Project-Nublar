@@ -18,10 +18,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The gene lines of a test tube's and an egg's tooltip ({@link DinoData#createToolTip}): the {@link
- * GeneValues} percents that the Edit tab's effect panel shows, trade-off costs included.
+ * GeneValues} percents that the Edit tab's effect panel shows, trade-off costs included. The test
+ * JVM has no text of the mod, so a gene shows as its language key.
  */
 class DinoDataTooltipTest {
     private static final Genes.Gene SPEED = Objects.requireNonNull(Genes.byName("speed"), "speed");
+
+    private static final String HEALTH_NAME = "gene.projectnublar.health";
+    private static final String SPEED_NAME = "gene.projectnublar.speed";
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -47,7 +51,7 @@ class DinoDataTooltipTest {
         DinoData genome = new DinoData();
         genome.setGeneValue(SPEED, 30);
 
-        assertEquals(List.of("Health: -7%", "Speed: 30%"), linesOf(genome));
+        assertEquals(List.of(HEALTH_NAME + ": -7%", SPEED_NAME + ": 30%"), linesOf(genome));
     }
 
     @Test
@@ -56,7 +60,7 @@ class DinoDataTooltipTest {
         DinoData genome = new DinoData();
         genome.setGeneValue(SPEED, 15);
 
-        assertEquals(List.of("Health: -4%", "Speed: 15%"), linesOf(genome));
+        assertEquals(List.of(HEALTH_NAME + ": -4%", SPEED_NAME + ": 15%"), linesOf(genome));
     }
 
     @Test

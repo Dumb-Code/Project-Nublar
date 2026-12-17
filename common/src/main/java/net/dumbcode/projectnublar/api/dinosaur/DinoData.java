@@ -125,7 +125,7 @@ public class DinoData {
     /**
      * {@code genes}: gene name to value. A name passes through {@link IdRedirects#gene}, then
      * resolves through {@link Genes#byName} as in 1.20.1's fromNBT; an unknown name is dropped
-     * (ruling P129).
+     * (ruling P129). {@link IdRedirects#putMerged} joins two old names of one gene.
      */
     private static final MapCodec<Map<Genes.Gene, Double>> GENES_FIELD =
             Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf(GENES_KEY, Map.of()).xmap(
@@ -134,7 +134,7 @@ public class DinoData {
                         names.forEach((name, value) -> {
                             Genes.Gene gene = Genes.byName(IdRedirects.gene(name));
                             if (gene != null) {
-                                genes.put(gene, value);
+                                IdRedirects.putMerged(genes, gene, value);
                             }
                         });
                         return genes;

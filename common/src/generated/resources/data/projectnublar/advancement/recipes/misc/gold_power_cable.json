@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_power_cable": {
+      "conditions": {
+        "items": [
+          {
+            "items": "projectnublar:power_cable"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "projectnublar:gold_power_cable"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_power_cable"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "projectnublar:gold_power_cable"
+    ]
+  }
+}

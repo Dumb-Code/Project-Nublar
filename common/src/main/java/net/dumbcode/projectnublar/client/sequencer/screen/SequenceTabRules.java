@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -84,15 +85,21 @@ final class SequenceTabRules {
     }
 
     /**
-     * Returns the one entry that grew between two values of the same drive, or null. A run adds one
-     * sample, so exactly one entry grows and none shrinks or goes. Any other difference (no change,
-     * a second entry that grew, an entry that went: another drive) gives null.
+     * Returns what one run added between two values of the same drive, or null. A run adds one
+     * sample, so the entries that grow are all of one animal and none shrinks or goes. When several
+     * grow (a sample of every variant), the gain names the animal alone and has the largest gain of
+     * one entry. Any other difference (no change, two animals that grew, an entry that went, two
+     * drive ids: another drive) gives null.
      *
      * @param before the drive's data before the slot update
      * @param after the drive's data after it
      * @return the gain, or null when the update makes no message
      */
     static @Nullable DriveGain gain(DriveData before, DriveData after) {
+        // A drive gets its id when a player opens the screen, so the same drive can gain one here.
+        if (before.hasId() && !before.id().equals(after.id())) {
+            return null;
+        }
         for (String id : before.ids()) {
             if (after.percentHundredths(id) < before.percentHundredths(id)
                     || after.entry(id) == null) {
@@ -105,10 +112,19 @@ final class SequenceTabRules {
             if (grown <= 0) {
                 continue;
             }
-            if (found != null) {
+            DriveData.Entry entry = Objects.requireNonNull(after.entry(id));
+            if (found == null) {
+                found = new DriveGain(entry, grown);
+                continue;
+            }
+            EntityType<?> animal = entry.entityType();
+            if (found.entry().entityType() != animal) {
                 return null;
             }
-            found = new DriveGain(Objects.requireNonNull(after.entry(id)), grown);
+            found =
+                    new DriveGain(
+                            new DriveData.Entry(animal, null, after.speciesHundredths(animal)),
+                            Math.max(found.gainedHundredths(), grown));
         }
         return found;
     }
@@ -162,9 +178,10 @@ final class SequenceTabRules {
     }
 
     /**
-     * The DNA that one entry gained on the drive.
+     * The DNA that one animal gained on the drive.
      *
-     * @param entry the entry that grew, after the gain
+     * @param entry the entry that grew, after the gain; the animal alone, with the percent of its
+     *     species, when several of its variants grew
      * @param gainedHundredths the gain in hundredths of a percent, 1 or more
      */
     record DriveGain(DriveData.Entry entry, int gainedHundredths) {}

@@ -2,16 +2,23 @@ package net.dumbcode.projectnublar.item;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -168,5 +175,31 @@ class SyringeTextTest {
             String id = "minecraft:" + breed.toLowerCase(Locale.ROOT).replace(' ', '_');
             assertEquals("64% " + breed + " Cat DNA", text(sample(EntityTypes.CAT, id)).getLast());
         }
+    }
+
+    /** A variant with no line of its own would show the name of the species, or of its coat. */
+    @Test
+    void everyVariantOfEveryAnimalHasItsOwnEnglishName() {
+        HolderLookup.Provider registries = VanillaRegistries.createLookup();
+        int animals = 0;
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            List<String> variants = AnimalVariants.all(type, registries);
+            if (variants.isEmpty()) {
+                continue;
+            }
+            animals++;
+            Set<String> names = new HashSet<>(text(sample(type, null)));
+            for (String variant : variants) {
+                String name = text(sample(type, variant)).getLast();
+                assertTrue(names.add(name), type + " " + variant + " shows only: " + name);
+            }
+        }
+        assertEquals(13, animals, "animals with variants");
+        assertEquals(
+                "64% Spotted Wolf DNA",
+                text(sample(EntityTypes.WOLF, "minecraft:spotted")).getLast());
+        assertEquals(
+                "64% Chestnut Horse with White Dots DNA",
+                text(sample(EntityTypes.HORSE, "chestnut.white_dots")).getLast());
     }
 }

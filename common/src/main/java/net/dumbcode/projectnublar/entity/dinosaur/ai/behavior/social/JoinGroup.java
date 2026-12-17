@@ -1,7 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
-import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.server.level.ServerLevel;
@@ -99,7 +97,7 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
         int capacity = capacity(entity);
-        // A capacity of 1 (a low herd or pack size gene) starts no group: two would be over it.
+        // A capacity of 1 (a low social gene) starts no group: two would be over it.
         if (capacity > 1) {
             manager.create(entity.getUUID(), partner.getUUID(), capacity, roster);
         }
@@ -134,15 +132,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 groupSizeFactor(founder));
     }
 
-    /**
-     * The factor of the gene that sizes the group an animal starts: a carnivore starts a pack and
-     * reads its pack size gene, any other animal starts a herd and reads its herd size gene
-     * (reconciliation G21).
-     */
+    /** The factor of the social gene, which sizes the herd or the pack that an animal starts. */
     private static double groupSizeFactor(Dinosaur founder) {
-        GeneFactors factors = founder.geneFactors();
-        return founder instanceof CarnivoreDinosaur
-                ? factors.factor(GeneInit.PACK_SIZE.get())
-                : factors.factor(GeneInit.HERD_SIZE.get());
+        return founder.geneFactors().factor(GeneInit.SOCIAL.get());
     }
 }

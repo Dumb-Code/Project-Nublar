@@ -5,12 +5,16 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.minecraft.core.HolderLookup;
@@ -19,9 +23,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
-import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -135,6 +139,9 @@ public class CreativeTabInit {
                             .displayItems((itemDisplayParameters, output) -> {
                                 output.accept(ItemInit.TEST_TUBE_ITEM.get());
                                 EntityInit.ENTITIES.forEach(type -> {
+                                    if (!DefaultBase.isDinosaur(type.get())) {
+                                        return;
+                                    }
                                     ItemStack stack = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
                                     DNAData dnaData = new DNAData();
                                     dnaData.setEntityType(type.get());
@@ -142,8 +149,32 @@ public class CreativeTabInit {
                                     dnaData.saveTo(stack);
                                     output.accept(stack);
                                 });
+                                addAllVariantTubes(itemDisplayParameters.holders(), output);
                             })
                             .build());
+
+    /** Adds one full tube of every variant per animal with variants and for the tropical fish. */
+    private static void addAllVariantTubes(
+            HolderLookup.Provider registries, CreativeModeTab.Output output) {
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            if (!hasDnaItem(type)) {
+                continue;
+            }
+            List<String> variants =
+                    type == EntityTypes.TROPICAL_FISH
+                            ? DriveData.GENE_COLOURS.stream().map(DyeColor::getName).toList()
+                            : AnimalVariants.all(type, registries);
+            if (!variants.isEmpty()) {
+                ItemStack stack = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+                DNAData sample = new DNAData();
+                sample.setEntityType(type);
+                sample.setDnaPercentage(1.0);
+                sample.setAllVariants(variants);
+                sample.saveTo(stack);
+                output.accept(stack);
+            }
+        }
+    }
 
     public static final DeferredSupplier<CreativeModeTab> SYRINGE_TAB =
             CREATIVE_MODE_TABS.register(Constants.MODID + "_syringe",
@@ -151,7 +182,7 @@ public class CreativeTabInit {
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".syringe"))
                             .icon(() -> new ItemStack(ItemInit.SYRINGE.get()))
                             .displayItems((itemDisplayParameters, output) ->
-                                    addSyringesForAllEntities(itemDisplayParameters.holders(), output))
+                                    addSyringes(itemDisplayParameters.holders(), output))
                             .build());
 
     public static final DeferredSupplier<CreativeModeTab> EGG_TAB =
@@ -181,29 +212,42 @@ public class CreativeTabInit {
 
     /**
      * Adds the empty syringe, one embryo syringe per tagged donor, then the DNA syringes.
-     * Parrots and cats have one DNA syringe per variant.
+     * An animal with variants has one DNA syringe per variant. A horse has one per coat: one per
+     * coat and marking would flood the tab.
      */
-    private static void addSyringesForAllEntities(HolderLookup.Provider registries, CreativeModeTab.Output output) {
+    private static void addSyringes(
+            HolderLookup.Provider registries, CreativeModeTab.Output output) {
         output.accept(ItemInit.SYRINGE.get());
         for (var donor : registries.getOrThrow(TagInit.EMBRYO_ENTITY)) {
             output.accept(createEmbryoSyringe(donor.value()));
         }
         for (Identifier entry : BuiltInRegistries.ENTITY_TYPE.keySet()) {
-            if (entry.getPath().contains("parrot")) {
-                for (Parrot.Variant variant : Parrot.Variant.values()) {
-                    output.accept(createSyringe(entry, variant.getSerializedName(), 1.0));
-                }
-            } else if (entry.getPath().contains("cat")) {
-                registries.lookupOrThrow(Registries.CAT_VARIANT).listElementIds().forEach(
-                        catVariant -> output.accept(createSyringe(entry, catVariant.identifier().toString(), 0.5)));
-            } else {
-                // Living entity types are the ones with default attributes; this needs no level,
-                // so the dedicated server can load this class.
-                if (DefaultAttributes.hasSupplier(BuiltInRegistries.ENTITY_TYPE.getValue(entry))) {
-                    output.accept(createSyringe(entry, null, 0.5));
-                }
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(entry);
+            if (!hasDnaItem(type)) {
+                continue;
+            }
+            List<String> variants = AnimalVariants.all(type, registries);
+            if (type == EntityTypes.HORSE) {
+                variants = variants.stream().map(AnimalVariants::coatKey).distinct().toList();
+            }
+            double dnaPercentage = type == EntityTypes.CAT ? 0.5 : 1.0;
+            for (String variant : variants) {
+                output.accept(createSyringe(entry, variant, dnaPercentage));
+            }
+            if (variants.isEmpty()) {
+                output.accept(createSyringe(entry, null, 0.5));
             }
         }
+    }
+
+    /**
+     * Returns true for an entity that has DNA items in the tabs: a dinosaur of the mod, or an
+     * entity that gives DNA in the game, which is one with a row in the gene table. The trader
+     * llama has none, also when a data pack gives it a row: its samples are llama samples.
+     */
+    private static boolean hasDnaItem(EntityType<?> type) {
+        return type != EntityTypes.TRADER_LLAMA
+                && (DefaultBase.isDinosaur(type) || GeneTable.current().of(type) != null);
     }
 
     private static ItemStack createEmbryoSyringe(EntityType<?> donor) {

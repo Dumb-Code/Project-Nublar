@@ -124,14 +124,18 @@ public class BlockInit {
             BLOCK_ENTITIES.register("carrnivore_feeder_one",
                     () -> new BlockEntityType<>(DinosaurFeederBlockEntity::new, Set.of(CARNIVORE_FEEDER_ONE.get())));
 
-    /** The Power Conduit (F1.11): the mod's thin cable; it drops itself. */
-    public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_conduit",
+    /**
+     * The Power Cable (F1.11): the mod's thin cable; it drops itself. It was the Power Conduit up
+     * to 0.0.33; {@link IdAliases} maps the old ids of both tiers.
+     */
+    public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_cable",
             properties -> new ConduitBlock(properties.noOcclusion(), ConduitBlock.Tier.COPPER));
-    /** The Gold Power Conduit, also used to upgrade a placed copper conduit. */
+    /** The Gold Power Cable, also used to upgrade a placed copper cable. */
     public static final DeferredSupplier<Block> GOLD_POWER_CONDUIT =
-            registerBlock("gold_power_conduit",
+            registerBlock("gold_power_cable",
                     props -> new ConduitBlock(props.noOcclusion(), ConduitBlock.Tier.GOLD));
-    /** The block entity type shared by both conduits, with no ticker or save data. */
+    // The id "power_conduit" is a frozen registry id: chunks save it and no player sees it.
+    /** The block entity type shared by both cables, with no ticker or save data. */
     public static final DeferredSupplier<BlockEntityType<ConduitBlockEntity>>
             POWER_CONDUIT_BLOCK_ENTITY = BLOCK_ENTITIES.register("power_conduit",
                     () -> new BlockEntityType<>(ConduitBlockEntity::new,

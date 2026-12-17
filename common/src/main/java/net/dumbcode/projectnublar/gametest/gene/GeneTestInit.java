@@ -94,6 +94,45 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "abasepicktakestheselectiononlywhilethegenomehasnone",
                 () -> EditCheckGameTests::aBasePickTakesTheSelectionOnlyWhileTheGenomeHasNone);
+        // A donor's swatch colours follow its variant (F1.4d A9d).
+        TEST_FUNCTIONS.register(
+                "aswatchofthedonorsownvariantisaccepted",
+                () -> EditCheckGameTests::aSwatchOfTheDonorsOwnVariantIsAccepted);
+        TEST_FUNCTIONS.register(
+                "aswatchonlyanothervarianthasisrefused",
+                () -> EditCheckGameTests::aSwatchOnlyAnotherVariantHasIsRefused);
+        // The tester commands machine finish and drive (F1.4d A5).
+        TEST_FUNCTIONS.register(
+                "finishendsaprocessorrun", () -> MachineFinishGameTests::finishEndsAProcessorRun);
+        TEST_FUNCTIONS.register(
+                "finishendsasequencingrun", () -> MachineFinishGameTests::finishEndsASequencingRun);
+        TEST_FUNCTIONS.register(
+                "finishendsasynthesisrun", () -> MachineFinishGameTests::finishEndsASynthesisRun);
+        TEST_FUNCTIONS.register(
+                "finishsavesarunwithnopower",
+                () -> MachineFinishGameTests::finishSavesARunWithNoPower);
+        TEST_FUNCTIONS.register(
+                "finishendsaneggprint", () -> MachineFinishGameTests::finishEndsAnEggPrint);
+        TEST_FUNCTIONS.register(
+                "finishmakesanincubatedeggatonce",
+                () -> MachineFinishGameTests::finishMakesAnIncubatedEggAtOnce);
+        TEST_FUNCTIONS.register(
+                "finishonaprocessorpartfindsitsmaster",
+                () -> MachineFinishGameTests::finishOnAProcessorPartFindsItsMaster);
+        TEST_FUNCTIONS.register(
+                "finishonaneggprinterpartfindsitscore",
+                () -> MachineFinishGameTests::finishOnAnEggPrinterPartFindsItsCore);
+        TEST_FUNCTIONS.register(
+                "finishonanincubatorpartfindsitscore",
+                () -> MachineFinishGameTests::finishOnAnIncubatorPartFindsItsCore);
+        TEST_FUNCTIONS.register(
+                "finishchangesnothingonanidlemachine",
+                () -> MachineFinishGameTests::finishChangesNothingOnAnIdleMachine);
+        TEST_FUNCTIONS.register(
+                "thedriveopenseveryedit", () -> TesterDriveGameTests::theDriveOpensEveryEdit);
+        TEST_FUNCTIONS.register(
+                "thesyringetabhasonlydinosaursanddonors",
+                () -> SyringeTabGameTests::theSyringeTabHasOnlyDinosaursAndDonors);
     }
 
     private GeneTestInit() {

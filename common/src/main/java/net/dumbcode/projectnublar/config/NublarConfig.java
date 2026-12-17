@@ -328,12 +328,12 @@ public final class NublarConfig {
         return common.overloadTrips.getAsBoolean();
     }
 
-    /** Returns the loss of one copper Power Conduit in ten-thousandths. */
+    /** Returns the loss of one copper Power Cable in ten-thousandths. */
     public static int copperConduitLoss() {
         return common.copperConduitLoss.getAsInt();
     }
 
-    /** Returns the loss of one Gold Power Conduit in ten-thousandths. */
+    /** Returns the loss of one Gold Power Cable in ten-thousandths. */
     public static int goldConduitLoss() {
         return common.goldConduitLoss.getAsInt();
     }
@@ -786,10 +786,10 @@ public final class NublarConfig {
                             "nothing trips and the running machines share the supply.")
                     .define("overload_trips", true);
             copperConduitLoss = builder
-                    .comment("Loss per copper Power Conduit in ten-thousandths (25 = 0.25%).")
+                    .comment("Loss per copper Power Cable in ten-thousandths (25 = 0.25%).")
                     .defineInRange("conduit_loss.copper", 25, 0, 10_000);
             goldConduitLoss = builder
-                    .comment("Loss per Gold Power Conduit in ten-thousandths (10 = 0.10%).")
+                    .comment("Loss per Gold Power Cable in ten-thousandths (10 = 0.10%).")
                     .defineInRange("conduit_loss.gold", 10, 0, 10_000);
             conduitLossCap = builder
                     .comment("Maximum loss of a whole line in ten-thousandths (5000 = 50%).")

@@ -3,10 +3,12 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.client.color.ColorLerper;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -24,9 +26,17 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>A gene value is a percent delta from the column "Current table (wins)" of the donor catalogue
  * ({@code docs/ai-behaviour-genetics-reconciliation.md}): +75 is "plus 75 %", and a donor with no
- * value for a gene gives nothing. "Group size" sets both {@code herd_size} and {@code pack_size}.
+ * value for a gene gives nothing. "Group size" sets {@code social}.
  * Scent and vision values have no gene in Beta and are left out. The values are tuned in playtest.
  * The agility values are not in the catalogue: they are the lead's donor values of D757.
+ *
+ * <p>A coat has the name of the vanilla variant without its namespace; {@code base} is the coat of
+ * an animal with no variant. No source gives the colours of the cat, cow, pig, chicken, frog,
+ * axolotl and llama variants: they are measured in the variant's 26.2 texture
+ * ({@code textures/entity/<animal>/<animal>_<variant>.png}) and tuned in playtest. The first colour
+ * is the most common opaque one. The second is the most common one that is clearly another colour
+ * (60 or more apart in RGB) on 5 % or more of the opaque pixels; a coat with none has one colour.
+ * The chest on the llama's texture does not count.
  *
  * <p>Note: the provider intentionally writes into the {@code minecraft} namespace (frozen
  * contract - {@code GeneDataReloadListener} resolves file names as entity ids).
@@ -36,6 +46,8 @@ import java.util.concurrent.CompletableFuture;
  * those entities simply have no gene data.
  */
 public class GeneDataProvider extends JsonCodecProvider<GeneData> {
+    /** The brightness of a wool coat's second colour against its first. */
+    private static final float DARKER_WOOL = 0.75F;
 
     public GeneDataProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
         super(output, PackOutput.Target.DATA_PACK, "gene_data", GeneData.CODEC, registries, "minecraft");
@@ -55,7 +67,14 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.TAMABILITY.get(), 15d,
                 GeneInit.AGGRESSION.get(), 15d,
                 GeneInit.SIZE.get(), -35d
-        ), Map.of("base", List.of())));
+        ), Map.of(
+                "base", List.of(),
+                "lucy", List.of(0xFBC1E3, 0xC8629E),
+                "wild", List.of(0xA27A56, 0x604C3B),
+                "gold", List.of(0xFFD11B, 0xD69A1F),
+                "cyan", List.of(0xE2EEFF, 0x8FBFF3),
+                "blue", List.of(0xAFB2FF, 0x6874EC)
+        )));
         geneData.put(loc(EntityTypes.BAT), new GeneData(Map.of(
                 GeneInit.SIZE.get(), -25d,
                 GeneInit.NOCTURNAL.get(), 25d
@@ -71,23 +90,34 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.SIZE.get(), -60d,
                 GeneInit.STRESS_TOLERANCE.get(), 30d,
                 GeneInit.AGILITY.get(), 20d
-        ), Map.of("base", List.of())));
+        ), catCoats()));
 
         geneData.put(loc(EntityTypes.CAVE_SPIDER), new GeneData(Map.of(
                 GeneInit.SIZE.get(), -50d
         ), Map.of("base", List.of(0x153833))));
         geneData.put(loc(EntityTypes.CHICKEN), new GeneData(Map.of(
                 GeneInit.INTELLIGENCE.get(), -50d
-        ), Map.of("base", List.of(0xB2B2B2, 0xD40409))));
+        ), Map.of(
+                "base", List.of(0xB2B2B2, 0xD40409),
+                "temperate", List.of(0xD3D3D3, 0xFFFFFF),
+                "warm", List.of(0xF3AC60, 0xFFDD95),
+                "cold", List.of(0x81768A, 0x524D60)
+        )));
         geneData.put(loc(EntityTypes.COD),
                 new GeneData(fish(), Map.of("base", List.of(0xAF9878, 0x775B49))));
-        geneData.put(loc(EntityTypes.COW), new GeneData(groupSize(50d), Map.of("base", List.of())));
+        geneData.put(loc(EntityTypes.COW), new GeneData(Map.of(
+                GeneInit.SOCIAL.get(), 50d
+        ), Map.of(
+                "base", List.of(),
+                "temperate", List.of(0x443626, 0xB3B3B3),
+                "warm", List.of(0x7B311F, 0xD19985),
+                "cold", List.of(0xC77A48, 0x884A30)
+        )));
         geneData.put(loc(EntityTypes.DOLPHIN), new GeneData(Map.of(
                 GeneInit.UNDERWATER_CAPACITY.get(), 75d,
                 GeneInit.SPEED.get(), 35d,
                 GeneInit.INTELLIGENCE.get(), 75d,
-                GeneInit.HERD_SIZE.get(), 20d,
-                GeneInit.PACK_SIZE.get(), 20d
+                GeneInit.SOCIAL.get(), 20d
         ), Map.of("base", List.of(0x73737D))));
         geneData.put(loc(EntityTypes.DONKEY), new GeneData(Map.of(
                 GeneInit.SPEED.get(), -20d,
@@ -104,8 +134,7 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.HEALTH.get(), -30d
         ), Map.of("base", List.of())));
         geneData.put(loc(EntityTypes.GOAT), new GeneData(Map.of(
-                GeneInit.HERD_SIZE.get(), 25d,
-                GeneInit.PACK_SIZE.get(), 25d,
+                GeneInit.SOCIAL.get(), 25d,
                 GeneInit.INTELLIGENCE.get(), 25d,
                 GeneInit.STRENGTH.get(), 16d,
                 GeneInit.SPEED.get(), 10d
@@ -135,7 +164,13 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.STOMACH_CAPACITY.get(), 30d,
                 GeneInit.DEFENSE.get(), 25d,
                 GeneInit.TAMABILITY.get(), 25d
-        ), Map.of("base", List.of(0xB2B2B2))));
+        ), Map.of(
+                "base", List.of(0xB2B2B2),
+                "creamy", List.of(0xF5E2B8),
+                "white", List.of(0xF4F4EB, 0xC8C8C8),
+                "brown", List.of(0x774D1C),
+                "gray", List.of(0xE6E6D5, 0xACAAA4)
+        )));
         geneData.put(loc(EntityTypes.MOOSHROOM), new GeneData(Map.of(
                 GeneInit.IMMUNITY.get(), 50d
         ), Map.of(
@@ -175,7 +210,12 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
         geneData.put(loc(EntityTypes.PIG), new GeneData(Map.of(
                 GeneInit.IMMUNITY.get(), 25d,
                 GeneInit.DEFENSE.get(), 20d
-        ), Map.of("base", List.of(0xB2B2B2))));
+        ), Map.of(
+                "base", List.of(0xB2B2B2),
+                "temperate", List.of(0xE6918B, 0xC6615A),
+                "warm", List.of(0xCE7439, 0x893B34),
+                "cold", List.of(0xBF8C6D, 0xE6CB95)
+        )));
         geneData.put(loc(EntityTypes.POLAR_BEAR), new GeneData(Map.of(
                 GeneInit.SIZE.get(), 50d,
                 GeneInit.SPEED.get(), 20d,
@@ -203,10 +243,9 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 new GeneData(fish(), Map.of("base", List.of(0xA83A38, 0x4C6E52))));
         geneData.put(loc(EntityTypes.SHEEP), new GeneData(Map.of(
                 GeneInit.INTELLIGENCE.get(), -25d,
-                GeneInit.HERD_SIZE.get(), 50d,
-                GeneInit.PACK_SIZE.get(), 50d,
+                GeneInit.SOCIAL.get(), 50d,
                 GeneInit.STRESS_TOLERANCE.get(), 20d
-        ), Map.of("base", List.of(0xB4947D, 0xB2B2B2))));
+        ), sheepCoats()));
         // The lead set these percent changes (guess G3: the Bee's size and speed); the donor
         // catalogue has no Silverfish row. Stone grey is the most common opaque colour in the 26.2
         // client texture assets/minecraft/textures/entity/silverfish/silverfish.png.
@@ -252,14 +291,16 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.INTELLIGENCE.get(), 75d,
                 GeneInit.TAMABILITY.get(), 100d,
                 GeneInit.SPEED.get(), 25d,
-                GeneInit.HERD_SIZE.get(), 75d,
-                GeneInit.PACK_SIZE.get(), 75d
+                GeneInit.SOCIAL.get(), 75d
         ), wolfCoats()));
         addNewDonors(geneData);
         return geneData;
     }
 
-    /** The donors that F1.5 adds, with no colour source yet; the villager has no gene value. */
+    /**
+     * The donors that F1.5 adds. Only the frog has a colour source, its variants' textures; the
+     * villager has no gene value.
+     */
     private static void addNewDonors(Map<Identifier, GeneData> geneData) {
         geneData.put(loc(EntityTypes.ARMADILLO), new GeneData(Map.of(
                 GeneInit.IMMUNITY.get(), 15d,
@@ -274,9 +315,14 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
         ), Map.of("base", List.of())));
         geneData.put(loc(EntityTypes.FROG), new GeneData(Map.of(
                 GeneInit.JUMP.get(), 43d,
-                GeneInit.EGG_CLUTCH.get(), 25d,
+                GeneInit.FERTILITY.get(), 25d,
                 GeneInit.UNDERWATER_CAPACITY.get(), 15d
-        ), Map.of("base", List.of())));
+        ), Map.of(
+                "base", List.of(),
+                "temperate", List.of(0xAB623D, 0xE58857),
+                "warm", List.of(0xBCB9A2, 0x91917F),
+                "cold", List.of(0x496B1E, 0xBEAD6A)
+        )));
         geneData.put(loc(EntityTypes.NAUTILUS), new GeneData(Map.of(
                 GeneInit.UNDERWATER_CAPACITY.get(), 35d,
                 GeneInit.HEALTH_REGEN.get(), 25d,
@@ -298,9 +344,36 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.HEALTH.get(), -50d);
     }
 
-    /** "Group size" of the catalogue: both group genes; the animal reads the one that fits it. */
-    private static Map<Genes.Gene, Double> groupSize(double percent) {
-        return Map.of(GeneInit.HERD_SIZE.get(), percent, GeneInit.PACK_SIZE.get(), percent);
+    /** The cat's coats, measured as the class comment says. */
+    private static Map<String, List<Integer>> catCoats() {
+        return Map.ofEntries(
+                Map.entry("base", List.of()),
+                Map.entry("tabby", List.of(0x74563E, 0xE9D9C2)),
+                Map.entry("black", List.of(0x1C1827, 0xEAEAEA)),
+                Map.entry("red", List.of(0xEAA939, 0xEAEAEA)),
+                Map.entry("siamese", List.of(0xE9DCC7, 0x312720)),
+                Map.entry("british_shorthair", List.of(0x999D9B)),
+                Map.entry("calico", List.of(0xDCDEDE, 0xDB9C3E)),
+                Map.entry("persian", List.of(0xFFE0B2, 0xD0A46E)),
+                Map.entry("ragdoll", List.of(0xDAD6D2, 0xAB9E94)),
+                Map.entry("white", List.of(0xFDF9FB, 0xD3D3D3)),
+                Map.entry("jellie", List.of(0x4B4A4A, 0xD7D7D7)),
+                Map.entry("all_black", List.of(0x161524)));
+    }
+
+    /**
+     * The sheep's {@code base} colours, and one coat per wool colour: the colour that vanilla draws
+     * the wool in, then that colour 25 % darker.
+     */
+    private static Map<String, List<Integer>> sheepCoats() {
+        DyeColor[] dyes = DyeColor.values();
+        Map<String, List<Integer>> coats = HashMap.newHashMap(dyes.length + 1);
+        coats.put("base", List.of(0xB4947D, 0xB2B2B2));
+        for (DyeColor dye : dyes) {
+            int wool = ARGB.transparent(ColorLerper.Type.SHEEP.getColor(dye));
+            coats.put(dye.getName(), List.of(wool, ARGB.scaleRGB(wool, DARKER_WOOL)));
+        }
+        return coats;
     }
 
     /**
@@ -313,6 +386,7 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 "base", List.of(0xB2B2B2),
                 "ashen", List.of(0x948B93),
                 "black", List.of(0x39363C),
+                "chestnut", List.of(0xE1C0AE),
                 "pale", List.of(0xD3CFCF),
                 "rusty", List.of(0x6B4234),
                 "snowy", List.of(0xD0D9DA),

@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
 
-import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.minecraft.core.BlockPos;
@@ -10,13 +10,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.base.PredicateSensor;
 import net.tslat.smartbrainlib.library.object.SquareRadius;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
-import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class NearestWaterSourceSensor<E extends Dinosaur> extends PredicateSensor<E, BlockState> {
@@ -40,34 +38,39 @@ protected SquareRadius radius = new SquareRadius(10, 3);
 
         return this;
     }
-    @Nullable BlockPos nearestWater;
 
+    /**
+     * Sets the drink spot to the nearest block that passes the predicate, or clears it when no
+     * block does, so the brain holds no spot longer than one scan after its water is gone.
+     */
     @Override
     protected void doTick(ServerLevel level, E entity) {
+        // Before the scan replaces the old spot: a walk to it must end with its water.
+        WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
 
-            List<Pair<BlockPos, BlockState>> blocks = new ObjectArrayList<>();
+        BlockPos from = entity.blockPosition().subtract(this.radius.toVec3i());
+        BlockPos to = entity.blockPosition().offset(this.radius.toVec3i());
+        // A block read loads the block's chunk. One test of the whole box saves a test per block.
+        boolean allLoaded = level.hasChunksAt(from, to);
+        BlockPos nearestWater = null;
+        double nearestDistance = Double.MAX_VALUE;
 
-            for (BlockPos pos : BlockPos.betweenClosed(entity.blockPosition().subtract(this.radius.toVec3i()), entity.blockPosition().offset(this.radius.toVec3i()))) {
-                BlockState state = level.getBlockState(pos);
-
-                if (this.predicate().test(entity, state))
-                    blocks.add(Pair.of(pos.immutable(), state));
-            }
-
-
-            for (int i = 0; i < blocks.size(); i++) {
-                BlockPos currentTarget = blocks.get(i).getFirst();
-                if (nearestWater == null) {
-                    nearestWater = currentTarget;
-                } else if (entity.distanceToSqr(Vec3.atCenterOf(nearestWater))
-                        > entity.distanceToSqr(Vec3.atCenterOf(currentTarget))) {
-                    nearestWater = currentTarget;
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if ((allLoaded || level.isLoaded(pos))
+                    && this.predicate().test(entity, level.getBlockState(pos))) {
+                double distance = pos.distToCenterSqr(entity.position());
+                if (distance < nearestDistance) {
+                    nearestWater = pos.immutable();
+                    nearestDistance = distance;
                 }
             }
-
-            if (nearestWater != null) {
-                BrainUtil.setMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get(), nearestWater);
-            }
         }
+
+        if (nearestWater == null) {
+            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        } else {
+            BrainUtil.setMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get(), nearestWater);
+        }
+    }
 
 }

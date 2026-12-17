@@ -36,10 +36,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The effect rows of the Edit tab (F1.5 Task 18): one row per gene whose percent is not 0, the
- * largest effect first; the sign and the colour of the value; the bar parts in the donors' colours
- * that never pass the bar; the scroll to the rows after the sixth; the picked gene's mark; and the
- * "Random" rows of a villager donor (D578). A unit test has no dinosaur of the mod, so the horse
- * stands in as the base species.
+ * largest effect first; the sign and the colour of the value; the bar parts, a gain in its donor's
+ * colours and a loss red (D888), that never pass the bar; the scroll to the rows after the sixth;
+ * the picked gene's mark; and the "Random" rows of a villager donor (D578). A unit test has no
+ * dinosaur of the mod, so the horse stands in as the base species.
  */
 class EffectPanelTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
@@ -93,7 +93,9 @@ class EffectPanelTest {
                                         gene("intelligence"), 5.0,
                                         gene("eat_rate"), 4.0,
                                         gene("stomach_capacity"), 3.0),
-                                Map.of())));
+                                Map.of()),
+                        EntityTypes.CHICKEN,
+                        new GeneData(Map.of(gene("intelligence"), -50.0), Map.of())));
     }
 
     @AfterEach
@@ -143,8 +145,68 @@ class EffectPanelTest {
         EffectPanel.BarPart last = speed.parts().get(speed.parts().size() - 1);
         assertEquals(EffectPanel.COST_COLOURS, last.colours());
         assertTrue(last.percent() < 0, "the cost does not lower speed: " + last);
-        assertEquals(TURTLE_COLOURS, speed.parts().get(0).colours());
-        assertEquals(WOLF_COLOURS, speed.parts().get(1).colours());
+        assertEquals(EffectPanel.COST_COLOURS, speed.parts().get(0).colours(), "the turtle's loss");
+        assertEquals(WOLF_COLOURS, speed.parts().get(1).colours(), "the wolf's gain");
+    }
+
+    @Test
+    void aLossIsRedWhicheverDonorCausesIt() {
+        DinoData turtle = EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 50, GATES);
+
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(turtle), type -> false);
+
+        EffectPanel.Row speed = rowOf(rows, "speed");
+        assertEquals(2, speed.parts().size(), "the turtle's own loss and its defense's cost");
+        for (EffectPanel.BarPart part : speed.parts()) {
+            assertTrue(part.percent() < 0, "no loss: " + part);
+            assertEquals(EffectPanel.COST_COLOURS, part.colours(), "not red: " + part);
+        }
+        EffectPanel.BarPart own = speed.parts().get(0);
+        assertEquals(EntityTypes.TURTLE, own.key(), "the red part no longer names its donor");
+        assertEquals(TURTLE_COLOURS, rowOf(rows, "defense").parts().get(0).colours());
+    }
+
+    @Test
+    void aLossPartHasNoDonorSwatchesAndAGainKeepsThem() {
+        DinoData turtle = EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 50, GATES);
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(turtle), type -> false);
+        List<Integer> colours = List.of(0x4E9E40, 0x8FA84A);
+        EffectPanel panel = new EffectPanel();
+        panel.show(rows);
+        panel.showSwatches(Map.of(EntityTypes.TURTLE, colours));
+
+        for (EffectPanel.BarPart part : rowOf(rows, "speed").parts()) {
+            assertEquals(List.of(), panel.swatchColoursOf(part), "a swatch on a loss: " + part);
+        }
+        assertEquals(colours, panel.swatchColoursOf(rowOf(rows, "defense").parts().get(0)));
+    }
+
+    @Test
+    void aDonorWithLossesOnlyKeepsItsSwatchesOnItsRedBar() {
+        DinoData mix =
+                EditModel.withDonorShare(turtleAndWolf(), info(EntityTypes.CHICKEN), 10, GATES);
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(mix), type -> false);
+        List<Integer> colours = List.of(0xB2B2B2, 0xD40409);
+        EffectPanel panel = new EffectPanel();
+        panel.show(rows);
+        panel.showSwatches(Map.of(EntityTypes.CHICKEN, colours));
+
+        EffectPanel.BarPart loss = rowOf(rows, "intelligence").parts().get(0);
+        assertEquals(EntityTypes.CHICKEN, loss.key());
+        assertEquals(EffectPanel.COST_COLOURS, loss.colours(), "the bar is not red");
+        assertEquals(colours, panel.swatchColoursOf(loss), "the chicken cannot give its colours");
+    }
+
+    @Test
+    void aLossOfThePlayersOwnEditIsRedAndItsGainIsPurple() {
+        DinoData edited = baseOnly();
+        edited.setGeneValue(gene("immunity"), -10);
+        edited.setGeneValue(gene("tamability"), 10);
+
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(edited), type -> false);
+
+        assertEquals(EffectPanel.COST_COLOURS, rowOf(rows, "immunity").parts().get(0).colours());
+        assertEquals(EffectPanel.EDIT_COLOURS, rowOf(rows, "tamability").parts().get(0).colours());
     }
 
     @Test
@@ -327,11 +389,11 @@ class EffectPanelTest {
                         EffectPanelTest::coloursOf));
     }
 
-    private static ColourSwatch coloursOf(EntityType<?> type) {
-        if (type == EntityTypes.TURTLE) {
+    private static ColourSwatch coloursOf(DinoData.EntityInfo donor) {
+        if (donor.type() == EntityTypes.TURTLE) {
             return TURTLE_COLOURS;
         }
-        return type == EntityTypes.WOLF ? WOLF_COLOURS : GREY;
+        return donor.type() == EntityTypes.WOLF ? WOLF_COLOURS : GREY;
     }
 
     private static DinoData baseOnly() {

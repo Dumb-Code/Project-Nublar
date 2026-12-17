@@ -6,6 +6,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
@@ -13,6 +15,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditRefusalPayload;
@@ -202,15 +205,73 @@ final class ColourRules {
     }
 
     /**
-     * Returns the colours of a donor's swatches: the first two colours of its {@code base} coat,
-     * else of its first coat with a colour; none for an animal with no gene data or no colour. The
-     * server's check takes the same two colours ({@link EditRules#donorSwatchColours}).
+     * Returns the colours of a donor's swatches: the first two colours of its variant's coat, else
+     * of its {@code base} coat, else of its first coat with a colour; none for an animal with no
+     * gene data or no colour. The server's check takes the same two colours ({@link
+     * EditRules#donorSwatchColours}).
      *
      * @param data the donor's gene data, or null
+     * @param variant the donor's variant id, or null
      * @return the colours as {@code 0xRRGGBB}; immutable
      */
-    static List<Integer> swatchColours(@Nullable GeneData data) {
-        return EditRules.donorSwatchColours(data);
+    static List<Integer> swatchColours(@Nullable GeneData data, @Nullable String variant) {
+        return EditRules.donorSwatchColours(data, variant);
+    }
+
+    /**
+     * Ends the swap of the donor swatches when no donor of the mix has two of them: the swap mark
+     * hides then, so a swap that stayed would send the next swatch to the wrong layer unseen.
+     *
+     * @param colourTry the page's try, which holds the swap
+     * @param model the model of the page
+     * @return true when a donor has two swatches, so the swap mark may show
+     */
+    static boolean followSwap(ColourTry colourTry, EditModel model) {
+        boolean useful = hasTwoSwatches(model);
+        if (!useful && colourTry.isSwapped()) {
+            colourTry.swap();
+        }
+        return useful;
+    }
+
+    private static boolean hasTwoSwatches(EditModel model) {
+        for (EditModel.MixRow row : model.mixRows()) {
+            List<Integer> swatches =
+                    swatchColours(model.sources().table().of(row.animal()), row.variant());
+            if (!row.base() && swatches.size() == SWATCHES) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the three colours of a donor for its row, its slider and its bar parts: those of its
+     * variant's coat when the gene data gives that coat a colour, else its animal card's set, else
+     * the dim colour three times.
+     *
+     * @param variant the donor's variant id, or null
+     * @param data the donor's gene data, or null
+     * @param card the donor's animal card, or null
+     * @param dim the ARGB colour of a donor with no colours of its own
+     * @return the colours, opaque
+     */
+    static ColourSwatch donorColours(
+            @Nullable String variant, @Nullable GeneData data, @Nullable AnimalCard card, int dim) {
+        AnimalCard.ColourSet set = card == null ? null : card.colours().orElse(null);
+        if (variant != null && data != null) {
+            List<Integer> coat =
+                    data.colors().getOrDefault(AnimalVariants.coatKey(variant), List.of());
+            if (!coat.isEmpty()) {
+                set = AnimalCard.ColourSet.ofCoat(coat);
+            }
+        }
+        return set == null
+                ? new ColourSwatch(dim, dim, dim)
+                : new ColourSwatch(
+                        ARGB.opaque(set.first()),
+                        ARGB.opaque(set.second()),
+                        ARGB.opaque(set.third()));
     }
 
     /**

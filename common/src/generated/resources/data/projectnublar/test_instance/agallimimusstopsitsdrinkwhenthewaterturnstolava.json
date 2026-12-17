@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agallimimusstopsitsdrinkwhenthewaterturnstolava",
+  "function": "projectnublar:agallimimusstopsitsdrinkwhenthewaterturnstolava",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

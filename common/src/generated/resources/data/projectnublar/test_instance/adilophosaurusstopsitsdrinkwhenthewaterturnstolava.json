@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:adilophosaurusstopsitsdrinkwhenthewaterturnstolava",
+  "function": "projectnublar:adilophosaurusstopsitsdrinkwhenthewaterturnstolava",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

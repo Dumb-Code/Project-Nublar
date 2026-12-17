@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,13 +12,19 @@ import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
 /**
  * {@link Palette}: one natural colour range of a colour layer, and the {@code look.palettes} entry
- * of a species file that holds a layer's palettes or its offset from another layer.
+ * of a species file that holds a layer's palettes or its offset from another layer. A species'
+ * colour range scales a rolled colour's distance from the layer's centre.
  */
 class PaletteTest {
+    private static final float HSL_TOLERANCE = 0.001F;
+
+    private static final int ROLLS = 1000;
+
     private static Palette palette(int hueMin, int hueMax, int weight) {
         return new Palette(
                 new InclusiveRange<>(hueMin, hueMax),
@@ -171,5 +178,142 @@ class PaletteTest {
                                                 + " \"lightness\": 0}"))
                         .isError());
         assertThrows(IllegalArgumentException.class, () -> new Palette.Offset("body", 0, 101, 0));
+    }
+
+    private static Palette.HslPoint hsl(float hue, float saturation, float lightness) {
+        return new Palette.HslPoint(hue, saturation, lightness);
+    }
+
+    private static void assertHsl(Palette.HslPoint expected, Palette.HslPoint actual) {
+        assertEquals(expected.hue(), actual.hue(), HSL_TOLERANCE, "hue");
+        assertEquals(expected.saturation(), actual.saturation(), HSL_TOLERANCE, "saturation");
+        assertEquals(expected.lightness(), actual.lightness(), HSL_TOLERANCE, "lightness");
+    }
+
+    /** A layer with palettes and no median. */
+    private static Palette.Layer layer(Palette... palettes) {
+        return new Palette.Layer(VariantLayer.ownSet("body"), List.of(palettes), Optional.empty());
+    }
+
+    @Test
+    void aRangeOfOneKeepsTheRolledColour() {
+        Palette wide =
+                new Palette(
+                        new InclusiveRange<>(0, 359),
+                        new InclusiveRange<>(0, 100),
+                        new InclusiveRange<>(0, 100),
+                        10);
+        Palette.HslPoint centre = hsl(82.5F, 28.7F, 33.1F);
+        RandomSource unscaled = RandomSource.create(1);
+        RandomSource scaled = RandomSource.create(1);
+
+        for (int i = 0; i < ROLLS; i++) {
+            assertEquals(wide.roll(unscaled), wide.roll(scaled, centre, 1.0), "roll " + i);
+        }
+    }
+
+    @Test
+    void aRangeOfZeroGivesTheCentre() {
+        Palette.HslPoint centre = hsl(82.5F, 28.7F, 33.1F);
+
+        assertEquals(centre, Palette.scaled(hsl(200, 90, 5), centre, 0));
+    }
+
+    @Test
+    void aRangeOfTwoDoublesTheDistanceAndStaysInBounds() {
+        assertHsl(hsl(60, 70, 35), Palette.scaled(hsl(50, 60, 40), hsl(40, 50, 45), 2));
+        assertHsl(hsl(60, 100, 0), Palette.scaled(hsl(50, 90, 5), hsl(40, 40, 60), 2));
+        assertHsl(hsl(60, 0, 100), Palette.scaled(hsl(50, 5, 90), hsl(40, 60, 40), 2));
+    }
+
+    @Test
+    void theHueWrapsAtTheTurn() {
+        // From 359 to 1 is 2 degrees up, not 358 down.
+        assertHsl(hsl(359, 50, 50), Palette.scaled(hsl(1, 50, 50), hsl(359, 50, 50), 0));
+        assertHsl(hsl(0, 50, 50), Palette.scaled(hsl(1, 50, 50), hsl(359, 50, 50), 0.5));
+        assertHsl(hsl(1, 50, 50), Palette.scaled(hsl(1, 50, 50), hsl(359, 50, 50), 1));
+        assertHsl(hsl(3, 50, 50), Palette.scaled(hsl(1, 50, 50), hsl(359, 50, 50), 2));
+        assertHsl(hsl(357, 50, 50), Palette.scaled(hsl(359, 50, 50), hsl(1, 50, 50), 2));
+    }
+
+    /** Most Tyrannosaurus rolls lie within 1 percent of the centre: rounding would undo them. */
+    @Test
+    void aScaledMoveBelowOnePercentStillChangesTheColour() {
+        Palette one =
+                new Palette(
+                        new InclusiveRange<>(83, 83),
+                        new InclusiveRange<>(28, 28),
+                        new InclusiveRange<>(33, 33),
+                        10);
+        Palette.HslPoint centre = hsl(83, 28.7F, 33.5F);
+
+        assertNotEquals(
+                one.roll(RandomSource.create(1)), one.roll(RandomSource.create(1), centre, 1.6));
+    }
+
+    /** Black has no hue and no saturation: a roll that became RGB first would lose both. */
+    @Test
+    void theScalingRunsBeforeTheRgbConversion() {
+        Palette black =
+                new Palette(
+                        new InclusiveRange<>(120, 120),
+                        new InclusiveRange<>(100, 100),
+                        new InclusiveRange<>(0, 0),
+                        10);
+
+        assertEquals(
+                LayerColour.of(0xFFFF00),
+                black.roll(RandomSource.create(1), hsl(0, 100, 100), 0.5));
+    }
+
+    @Test
+    void theCentreIsTheMedianAndTheMiddleHueOfTheHeaviestPalettes() {
+        Palette.Layer layer =
+                new Palette.Layer(
+                        VariantLayer.ownSet("body"),
+                        Optional.empty(),
+                        List.of(palette(82, 83, 40), palette(83, 86, 40), palette(100, 200, 3)),
+                        Optional.empty(),
+                        Optional.of(new Palette.Median(28.7F, 33.5F)));
+
+        assertEquals(hsl(84, 28.7F, 33.5F), layer.centre());
+    }
+
+    @Test
+    void aLayerWithoutAMedianCentresOnItsHeaviestPalettes() {
+        Palette rare =
+                new Palette(
+                        new InclusiveRange<>(100, 200),
+                        new InclusiveRange<>(80, 90),
+                        new InclusiveRange<>(5, 10),
+                        3);
+
+        assertEquals(hsl(30, 25, 30), layer(palette(20, 40, 40), rare).centre());
+    }
+
+    @Test
+    void theCentreOfHuesOnBothSidesOfZeroLiesBetweenThem() {
+        Palette below = palette(350, 359, 40);
+        Palette above = palette(0, 10, 40);
+
+        assertEquals(hsl(0, 25, 30), layer(below, above).centre());
+        assertEquals(hsl(0, 25, 30), layer(above, below).centre());
+    }
+
+    /** 200 to 299 is the one wide gap, so the covered arc runs from 300 over 0 to 199. */
+    @Test
+    void theHueCentreDoesNotDependOnThePaletteOrder() {
+        Palette top = palette(300, 359, 40);
+        Palette low = palette(0, 139, 40);
+        Palette middle = palette(140, 199, 40);
+
+        assertEquals(hsl(69.5F, 25, 30), layer(top, low, middle).centre());
+        assertEquals(hsl(69.5F, 25, 30), layer(low, top, middle).centre());
+        assertEquals(hsl(69.5F, 25, 30), layer(middle, low, top).centre());
+    }
+
+    @Test
+    void aLayerWithoutPalettesHasNoCentre() {
+        assertThrows(IllegalStateException.class, () -> layer().centre());
     }
 }

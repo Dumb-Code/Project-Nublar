@@ -153,6 +153,38 @@ class CloneRollTest {
     }
 
     @Test
+    void theSpeciesColourRangeScalesTheRoll() {
+        // WIDE has its centre at hue 30, saturation 50 and lightness 50.
+        SpeciesData asRolled = species(1, layer(BODY, WIDE));
+        SpeciesData doubled = species(2, layer(BODY, WIDE));
+        SpeciesData centred = species(0, layer(BODY, WIDE));
+
+        for (int seed = 0; seed < ROLLS; seed++) {
+            double[] one = hslOf(naturalBody(asRolled, seed).rgb());
+            double[] two = hslOf(naturalBody(doubled, seed).rgb());
+            assertEquals(2 * (one[0] - 30), two[0] - 30, 3 * HUE_TOLERANCE, "hue, seed " + seed);
+            assertEquals(
+                    2 * (one[1] - 50),
+                    two[1] - 50,
+                    3 * SATURATION_TOLERANCE,
+                    "saturation, seed " + seed);
+            assertEquals(
+                    2 * (one[2] - 50),
+                    two[2] - 50,
+                    3 * LIGHTNESS_TOLERANCE,
+                    "lightness, seed " + seed);
+            assertHsl(naturalBody(centred, seed), 30, 50, 50);
+        }
+
+        DinoData hatched = rollWithoutMorph(egg(), centred, 9);
+        assertHsl(hatched.variation().layerColours().get(BODY), 30, 50, 50);
+    }
+
+    private static LayerColour naturalBody(SpeciesData species, long seed) {
+        return CloneRoll.rollNatural(species, Gender.FEMALE, RandomSource.create(seed)).get(BODY);
+    }
+
+    @Test
     void theHatchRollsThePalettesOfTheRolledGender() {
         Palette male = palette(80, 85, 28, 30, 33, 35, 10);
         Palette female = palette(30, 35, 27, 28, 38, 40, 10);
@@ -639,10 +671,18 @@ class CloneRollTest {
      * {@link SpeciesDataCodecTest#full()} with {@code palettes}; its gender weights are 1.0, 1.1.
      */
     private static SpeciesData species(Palette.Layer... palettes) {
+        return species(SpeciesData.Look.DEFAULT_COLOUR_RANGE, palettes);
+    }
+
+    /** {@link #species(Palette.Layer...)} with a {@code look.colour_range}. */
+    private static SpeciesData species(double colourRange, Palette.Layer... palettes) {
         SpeciesData full = SpeciesDataCodecTest.full();
         SpeciesData.Look look =
                 new SpeciesData.Look(
-                        full.look().eggModel(), full.look().variants(), List.of(palettes));
+                        full.look().eggModel(),
+                        full.look().variants(),
+                        List.of(palettes),
+                        colourRange);
         return new SpeciesData(
                 full.entityType(),
                 full.clade(),

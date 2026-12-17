@@ -19,7 +19,7 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 public record GeneData(Map<Genes.Gene, Double> genes, Map<String, List<Integer>> colors) {
     public static Codec<GeneData> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
-                    Codec.unboundedMap(GeneInit.byNameCodec(), Codec.DOUBLE)
+                    GeneInit.geneValuesCodec()
                             .fieldOf("genes")
                             .forGetter(GeneData::genes),
                     Codec.unboundedMap(Codec.STRING, Codec.INT.listOf())

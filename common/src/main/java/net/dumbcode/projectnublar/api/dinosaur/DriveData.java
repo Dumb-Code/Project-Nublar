@@ -36,6 +36,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -534,10 +535,11 @@ public final class DriveData {
     /**
      * Returns this drive with the DNA of {@code sample} added. The sample's fraction, rounded half
      * up once to whole hundredths of a percent, goes onto the entry of its species and variant,
-     * capped at {@link #FULL_HUNDREDTHS}. The DNA that the entry gained also goes onto the sample's
-     * biome group, when it has one, under its species. Each fish colour of the sample that is not
-     * black is recorded. The sample's state is not kept: an entry always names its species, so
-     * sequencing identifies an amber sample.
+     * capped at {@link #FULL_HUNDREDTHS}; a sample of every variant ({@link
+     * DNAData#getAllVariants}) puts that fraction onto the entry of each one. The DNA that the
+     * entries gained also goes onto the sample's biome group, when it has one, under its species.
+     * Each fish colour of the sample that is not black is recorded. The sample's state is not kept:
+     * an entry always names its species, so sequencing identifies an amber sample.
      *
      * @param sample the sample; it is read, not kept
      * @throws NullPointerException when the sample has no entity type
@@ -545,26 +547,75 @@ public final class DriveData {
     public DriveData withSample(DNAData sample) {
         EntityType<?> species =
                 Objects.requireNonNull(sample.getEntityType(), "sample entity type");
-        String variant = sample.getVariant();
-        String id = DNAData.createStorageKey(species, variant);
-        int before = percentHundredths(id);
-        int after = Math.min(FULL_HUNDREDTHS, before + toHundredths(sample.getDnaPercentage()));
-
+        int added = toHundredths(sample.getDnaPercentage());
         Map<String, Entry> changedEntries = new LinkedHashMap<>(entries);
-        changedEntries.put(id, new Entry(species, variant, after));
+        int gained = 0;
+        for (String variant : variantsOf(sample)) {
+            String id = DNAData.createStorageKey(species, variant);
+            int before = percentHundredths(id);
+            int after = Math.min(FULL_HUNDREDTHS, before + added);
+            changedEntries.put(id, new Entry(species, variant, after));
+            gained += after - before;
+        }
 
         Map<EntityType<?>, SpeciesTally> changedTallies = tallies;
         BiomeGroup group = sample.getBiomeGroup();
-        if (group != null && after > before) {
+        if (group != null && gained > 0) {
             changedTallies = new LinkedHashMap<>(tallies);
-            changedTallies.put(species, tally(species).withBiomeDna(group, after - before));
+            changedTallies.put(species, tally(species).withBiomeDna(group, gained));
         }
 
         Set<DyeColor> changedColours = EnumSet.noneOf(DyeColor.class);
         changedColours.addAll(fishColours);
-        addFishColour(changedColours, sample.gettFish1());
-        addFishColour(changedColours, sample.gettFish2());
+        for (DyeColor colour : coloursOf(sample)) {
+            addFishColour(changedColours, colour);
+        }
         return new DriveData(this.id, changedEntries, changedTallies, changedColours);
+    }
+
+    /**
+     * Returns true when {@code sample} has nothing left to add: each entry that {@link #withSample}
+     * would raise is at {@link #FULL_HUNDREDTHS}, and each of its fish colours is black or recorded
+     * (D562).
+     *
+     * @param sample the sample; it is read, not kept
+     */
+    public boolean hasAllOf(DNAData sample) {
+        for (String variant : variantsOf(sample)) {
+            String id = DNAData.createStorageKey(sample.getEntityType(), variant);
+            if (percentHundredths(id) < FULL_HUNDREDTHS) {
+                return false;
+            }
+        }
+        for (DyeColor colour : coloursOf(sample)) {
+            if (colour != DyeColor.BLACK && !fishColours.contains(colour)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns the variants whose entries the sample raises; null stands for the species itself. */
+    private static List<@Nullable String> variantsOf(DNAData sample) {
+        return sample.getAllVariants().isEmpty() || listsColours(sample)
+                ? Collections.singletonList(sample.getVariant())
+                : sample.getAllVariants();
+    }
+
+    /** Returns the fish colours of the sample; black, also for an unknown name, stands for none. */
+    private static List<DyeColor> coloursOf(DNAData sample) {
+        if (!listsColours(sample)) {
+            return List.of(sample.gettFish1(), sample.gettFish2());
+        }
+        return sample.getAllVariants().stream()
+                .map(name -> DyeColor.byName(name, DyeColor.BLACK))
+                .toList();
+    }
+
+    /** Returns true for a tropical-fish sample of every colour: one entry, many colours. */
+    private static boolean listsColours(DNAData sample) {
+        return sample.getEntityType() == EntityTypes.TROPICAL_FISH
+                && !sample.getAllVariants().isEmpty();
     }
 
     /**

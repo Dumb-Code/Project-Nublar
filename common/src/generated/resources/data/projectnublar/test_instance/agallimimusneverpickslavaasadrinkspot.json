@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agallimimusneverpickslavaasadrinkspot",
+  "function": "projectnublar:agallimimusneverpickslavaasadrinkspot",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

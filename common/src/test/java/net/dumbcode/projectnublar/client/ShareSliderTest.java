@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 class ShareSliderTest {
     private static final int X = 12;
     private static final int WIDTH = 86;
+    private static final int BOTTOM = 60 + ShareSlider.HEIGHT;
     private static final int GLFW_KEY_RIGHT = 262;
     private static final int GLFW_KEY_LEFT = 263;
 
@@ -43,7 +44,11 @@ class ShareSliderTest {
     }
 
     private static MouseButtonEvent mouse(double x) {
-        return new MouseButtonEvent(x, 64, new MouseButtonInfo(0, 0));
+        return mouse(x, 64);
+    }
+
+    private static MouseButtonEvent mouse(double x, double y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
     }
 
     @Test
@@ -160,5 +165,67 @@ class ShareSliderTest {
 
         slider.setMovable(true);
         assertTrue(slider.isMouseOver(X + 10, 64), "a movable slider is not under the pointer");
+    }
+
+    /** A slider with the margin of a donor row: none above, 3 px below and past the ends. */
+    private ShareSlider sliderWithMargin() {
+        ShareSlider slider = slider();
+        slider.setGrabMargin(0, 3, 3);
+        return slider;
+    }
+
+    /** The lead's note on 0.0.33: the slider handles are hard to grab. */
+    @Test
+    void aDonorSliderIsGrabbedJustBelowItsTrackAndPastItsEnds() {
+        ShareSlider slider = sliderWithMargin();
+
+        assertTrue(slider.isMouseOver(X + 10, BOTTOM + 2), "just below");
+        assertTrue(slider.isMouseOver(X - 3, 64), "past the left end");
+        assertTrue(slider.isMouseOver(X + WIDTH + 2, 64), "past the right end");
+
+        slider.onClick(mouse(X + WIDTH + 2), false);
+        assertEquals(100, slider.value(), "a press past the end gives the end's value");
+    }
+
+    @Test
+    void aSliderWithNoMarginKeepsItsHitBox() {
+        ShareSlider slider = slider();
+
+        assertTrue(slider.isMouseOver(X, 60));
+        assertTrue(slider.isMouseOver(X + WIDTH - 1, BOTTOM - 1));
+        assertFalse(slider.isMouseOver(X + 10, 59), "above");
+        assertFalse(slider.isMouseOver(X + 10, BOTTOM), "below");
+        assertFalse(slider.isMouseOver(X - 1, 64), "left");
+        assertFalse(slider.isMouseOver(X + WIDTH, 64), "right");
+    }
+
+    /** The line above the slider is the row's name: its click opens the animal picker. */
+    @Test
+    void aPressPastTheMarginDoesNothing() {
+        ShareSlider slider = sliderWithMargin();
+        assertTrue(slider.isMouseOver(X + 10, BOTTOM + 2), "the margin is not set");
+
+        for (MouseButtonEvent press :
+                List.of(
+                        mouse(X + 10, 59),
+                        mouse(X + 10, BOTTOM + 3),
+                        mouse(X - 4, 64),
+                        mouse(X + WIDTH + 3, 64))) {
+            assertFalse(slider.mouseClicked(press, false), "took the press at " + press);
+        }
+        assertEquals(List.of(), changes);
+    }
+
+    @Test
+    void aSliderThatCannotMoveIsNotGrabbedInItsMargin() {
+        ShareSlider slider = sliderWithMargin();
+        assertTrue(slider.isMouseOver(X + 10, BOTTOM + 2), "the margin is not set");
+
+        slider.setMovable(false);
+        assertFalse(slider.isMouseOver(X + 10, BOTTOM + 2), "a fixed slider");
+
+        slider.setMovable(true);
+        slider.visible = false;
+        assertFalse(slider.isMouseOver(X + 10, BOTTOM + 2), "a hidden slider");
     }
 }

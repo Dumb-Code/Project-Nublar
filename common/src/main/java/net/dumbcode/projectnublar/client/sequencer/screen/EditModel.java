@@ -134,14 +134,16 @@ final class EditModel {
     }
 
     private static List<MixRow> mixRowsOf(
-            DinoData candidate, Function<EntityType<?>, ColourSwatch> colours) {
+            DinoData candidate, Function<DinoData.EntityInfo, ColourSwatch> colours) {
         List<MixRow> donors = new ArrayList<>();
         for (Map.Entry<DinoData.EntityInfo, Double> entry :
                 candidate.getEntityPercentages().entrySet()) {
-            EntityType<?> animal = entry.getKey().type();
-            if (animal != null) {
+            DinoData.EntityInfo donor = entry.getKey();
+            if (donor.type() != null) {
                 int share = (int) Math.round(entry.getValue());
-                donors.add(new MixRow(animal, share, colours.apply(animal), false));
+                donors.add(
+                        new MixRow(
+                                donor.type(), donor.variant(), share, colours.apply(donor), false));
             }
         }
         donors.sort(DONOR_ORDER);
@@ -149,7 +151,7 @@ final class EditModel {
         EntityType<?> base = candidate.getBaseDino();
         if (base != null) {
             int share = (int) Math.round(candidate.getBasePercentage());
-            rows.add(new MixRow(base, share, BASE_COLOURS, true));
+            rows.add(new MixRow(base, null, share, BASE_COLOURS, true));
         }
         rows.addAll(donors);
         return List.copyOf(rows);
@@ -589,6 +591,30 @@ final class EditModel {
         return EditRules.checkWithStoredSure(this.candidate, context(), stored) == EditVerdict.OK;
     }
 
+    /**
+     * Returns true when locked colours are the only thing that the server's check refuses, with the
+     * slot of a sure gender pick counted as the stored genome holds it ({@link
+     * EditRules#checkWithStoredSure}): such as a colour that its donor gave in an older version but
+     * not by its own variant, or a colour of the player's own on a drive with no Colour gene.
+     *
+     * @param serverGenome the Sequencer's genome as the client has it
+     */
+    boolean isRefusedOnlyForLockedColours(DinoData serverGenome) {
+        GenderChoice stored = serverGenome.genderChoice();
+        return EditRules.checkWithStoredSure(this.candidate, context(), stored)
+                == EditVerdict.COLOUR_LOCKED;
+    }
+
+    /**
+     * Returns the candidate without the colours that the drive locks ({@link
+     * EditRules#withoutLockedColours}); every other edit stays.
+     *
+     * @return a new candidate
+     */
+    DinoData withoutLockedColours() {
+        return EditRules.withoutLockedColours(this.candidate.copy(), context());
+    }
+
     /** The context of the server's check: the same snapshot that the open bars read. */
     private EditContext context() {
         return new EditContext(
@@ -726,7 +752,8 @@ final class EditModel {
      * @param gates the editing values of the server file
      * @param risk the risk numbers of the server file
      * @param base the facts of the candidate's base species
-     * @param colours the three colours of a donor animal: its animal card's set, or the dim set
+     * @param colours the three colours of a donor: its variant's coat, its animal card's set, or
+     *     the dim set; an animal with no chosen variant has a null variant
      */
     record Sources(
             DriveData drive,
@@ -734,7 +761,7 @@ final class EditModel {
             EditGates gates,
             RiskCoefficients risk,
             BaseSpecies base,
-            Function<EntityType<?>, ColourSwatch> colours) {
+            Function<DinoData.EntityInfo, ColourSwatch> colours) {
         /**
          * Checks that no component is null.
          *
@@ -754,11 +781,17 @@ final class EditModel {
      * One animal of the mix: the base dinosaur or a donor.
      *
      * @param animal the animal
+     * @param variant its variant id, or null for an animal with none, as the base dinosaur
      * @param share its share of the mix in whole percent
      * @param colours its three colours for the swatch, the slider and the mix part
      * @param base true for the base dinosaur's row
      */
-    record MixRow(EntityType<?> animal, int share, ColourSwatch colours, boolean base) {
+    record MixRow(
+            EntityType<?> animal,
+            @Nullable String variant,
+            int share,
+            ColourSwatch colours,
+            boolean base) {
         /**
          * Checks the animal and the colours.
          *

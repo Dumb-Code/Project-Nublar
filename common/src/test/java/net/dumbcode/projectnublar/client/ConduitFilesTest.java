@@ -20,22 +20,22 @@ import net.dumbcode.projectnublar.block.ConduitBlock;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the generated files of the Power Conduit's placeholder look (F1.11 Task 17): a thin copper
+ * Checks the generated files of the Power Cable's placeholder look (F1.11 Task 17): a thin copper
  * cable, 4 px across, from one core model and one arm model. Toward a Basic Generator the arm runs
  * on into the generator's block through one extension model, so it meets the generator (D555).
  */
 final class ConduitFilesTest {
     private static final Path GENERATED =
             RepositoryFiles.resolve(Path.of("common/src/generated/resources/assets/projectnublar"));
-    private static final String CORE = "projectnublar:block/power_conduit_core";
-    private static final String ARM = "projectnublar:block/power_conduit_arm";
-    private static final String EXTENSION = "projectnublar:block/power_conduit_arm_extension";
-    private static final String EXTENSION_FILE = "models/block/power_conduit_arm_extension.json";
+    private static final String CORE = "projectnublar:block/power_cable_core";
+    private static final String ARM = "projectnublar:block/power_cable_arm";
+    private static final String EXTENSION = "projectnublar:block/power_cable_arm_extension";
+    private static final String EXTENSION_FILE = "models/block/power_cable_arm_extension.json";
     private static final String EXTENSION_UP_FILE =
-            "models/block/power_conduit_arm_extension_up.json";
+            "models/block/power_cable_arm_extension_up.json";
     private static final String EXTENSION_DOWN_FILE =
-            "models/block/power_conduit_arm_extension_down.json";
-    private static final String ITEM_MODEL = "projectnublar:item/power_conduit";
+            "models/block/power_cable_arm_extension_down.json";
+    private static final String ITEM_MODEL = "projectnublar:item/power_cable";
     private static final String COPPER = "minecraft:block/copper_block";
     private static final List<String> SIDES =
             List.of("north", "east", "south", "west", "up", "down");
@@ -60,7 +60,7 @@ final class ConduitFilesTest {
 
     @Test
     void blockStateHasTheCoreAndOneArmPerConnection() throws IOException {
-        JsonArray parts = read("blockstates/power_conduit.json").getAsJsonArray("multipart");
+        JsonArray parts = read("blockstates/power_cable.json").getAsJsonArray("multipart");
         assertEquals(1 + 2 * SIDES.size(), parts.size());
 
         Map<String, Integer> armsBySide = new HashMap<>();
@@ -130,19 +130,19 @@ final class ConduitFilesTest {
     void goldUsesTheSameCableAndItemOnTheGoldBlockTexture() throws IOException {
         for (String file :
                 List.of(
-                        "blockstates/power_conduit.json",
-                        "items/power_conduit.json",
-                        "models/block/power_conduit_core.json",
-                        "models/block/power_conduit_arm.json",
+                        "blockstates/power_cable.json",
+                        "items/power_cable.json",
+                        "models/block/power_cable_core.json",
+                        "models/block/power_cable_arm.json",
                         EXTENSION_FILE,
                         EXTENSION_UP_FILE,
                         EXTENSION_DOWN_FILE,
-                        "models/item/power_conduit.json")) {
-            String goldFile = file.replace("power_conduit", "gold_power_conduit");
+                        "models/item/power_cable.json")) {
+            String goldFile = file.replace("power_cable", "gold_power_cable");
             String expected =
                     read(file)
                             .toString()
-                            .replace("power_conduit", "gold_power_conduit")
+                            .replace("power_cable", "gold_power_cable")
                             .replace(COPPER, "minecraft:block/gold_block");
             assertEquals(JsonParser.parseString(expected), read(goldFile), goldFile);
         }
@@ -155,7 +155,7 @@ final class ConduitFilesTest {
                         Path.of(
                                 "common/src/generated/resources/data/projectnublar",
                                 "loot_table/blocks"));
-        for (String id : List.of("power_conduit", "gold_power_conduit")) {
+        for (String id : List.of("power_cable", "gold_power_cable")) {
             JsonObject table =
                     JsonParser.parseString(Files.readString(loot.resolve(id + ".json")))
                             .getAsJsonObject();
@@ -171,7 +171,7 @@ final class ConduitFilesTest {
 
     @Test
     void itemUsesTheItemModel() throws IOException {
-        JsonObject model = read("items/power_conduit.json").getAsJsonObject("model");
+        JsonObject model = read("items/power_cable.json").getAsJsonObject("model");
         assertEquals("minecraft:model", model.get("type").getAsString());
         assertEquals(ITEM_MODEL, model.get("model").getAsString());
     }
@@ -214,15 +214,15 @@ final class ConduitFilesTest {
 
     @Test
     void armReachesTheBlockFaceAndItemIsTheCoreWithTwoArms() throws IOException {
-        JsonArray arm = read("models/block/power_conduit_arm.json").getAsJsonArray("elements");
+        JsonArray arm = read("models/block/power_cable_arm.json").getAsJsonArray("elements");
         assertEquals(1, arm.size());
         assertEquals(0.0, vector(arm.get(0).getAsJsonObject(), "from")[2], EPSILON);
 
-        JsonArray core = read("models/block/power_conduit_core.json").getAsJsonArray("elements");
+        JsonArray core = read("models/block/power_cable_core.json").getAsJsonArray("elements");
         assertEquals(1, core.size());
-        assertEquals(6, faces(read("models/block/power_conduit_core.json")).size());
+        assertEquals(6, faces(read("models/block/power_cable_core.json")).size());
 
-        JsonArray item = read("models/item/power_conduit.json").getAsJsonArray("elements");
+        JsonArray item = read("models/item/power_cable.json").getAsJsonArray("elements");
         assertEquals(3, item.size());
         double minZ = BLOCK_SIZE;
         double maxZ = 0.0;
@@ -489,9 +489,9 @@ final class ConduitFilesTest {
 
     private static List<JsonObject> modelsInsideTheBlock() throws IOException {
         return List.of(
-                read("models/block/power_conduit_core.json"),
-                read("models/block/power_conduit_arm.json"),
-                read("models/item/power_conduit.json"));
+                read("models/block/power_cable_core.json"),
+                read("models/block/power_cable_arm.json"),
+                read("models/item/power_cable.json"));
     }
 
     private static List<JsonObject> faces(JsonObject model) {

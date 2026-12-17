@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.IdAliases;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.fabricmc.api.ModInitializer;
@@ -40,6 +41,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
@@ -76,6 +78,11 @@ public class ProjectNublarFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         ProjectNublar.init();
+        // After the blocks and items, because Fabric API warns about an alias of an unknown id.
+        IdAliases.BLOCKS_AND_ITEMS.forEach((oldId, newId) -> {
+            BuiltInRegistries.BLOCK.addAlias(oldId, newId);
+            BuiltInRegistries.ITEM.addAlias(oldId, newId);
+        });
         // The GameTests of the gene data sync; only the loader entry points name them.
         GeneTestInit.loadClass();
         // The Sequencer's pipe GameTest, with this loader's item transfer API.

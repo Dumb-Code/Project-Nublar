@@ -2,17 +2,26 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -32,6 +41,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>In the narrow frame ({@code drawSeqN}) the card fills the width: the texts are right of a
  * larger animal, and the link back to the list has the room above it ({@link BackLink}). The whole
  * card slides in there, so a new animal has no slide of its own.
+ *
+ * <p>The animal has the controls of the Edit tab's preview ({@link PreviewHand}): a drag turns it,
+ * the wheel zooms, a right drag moves it, and the button in the bottom right corner opens the
+ * Inspect view over the page, which "‹ Back" or Esc closes. An animal whose sexes look different
+ * has a small button in the top right corner, which shows the other sex (D911, option C of {@code
+ * docs/mockups/2026-12-16-sequence-preview-sex-button.png}).
  *
  * <p>The card makes its texts when the row, the drive data or the species data changes, not in each
  * frame. Client thread only.
@@ -89,11 +104,60 @@ final class InfoCard {
 
     private static final int SLIDE_PIXELS = 3;
 
+    /** The free room between the name's chip and the sex button. No source: a guess. */
+    private static final int NAME_GAP = 2;
+
+    /** The free room under the Inspect button: the mock-up's. */
+    private static final int BUTTON_ROOM_BELOW = 3;
+
+    /** The controls' room to the edge of the Inspect view, and its name right of "‹ Back". */
+    private static final int INSPECT_INSET = 3;
+
+    private static final int INSPECT_NAME_X = 54;
+
+    private static final Identifier INSPECT_FRAME =
+            Constants.modLoc("sequencer/edit/inspect_frame");
+    private static final String PREVIEW_KEY = "gui." + Constants.MODID + ".sequencer.edit.preview.";
+
+    private final PreviewView view = new PreviewView();
     private final CardModel model;
+    private final PreviewHand.Window window = new ModelWindow();
+
+    /** The model sees each change of the view by itself, so the hand has nothing to tell. */
+    private final PreviewHand hand = new PreviewHand(this.view, this.window, () -> {});
+
+    private final PreviewInspectButton inspectButton =
+            new PreviewInspectButton(() -> openInspect(true), this.window);
+    private final SexButton sexButton;
+    private final BackLink inspectBack;
+    private final Runnable onInspectChange;
     private Places places = Places.WIDE;
     private int x;
     private int y;
+
+    /** The model area, and the Inspect view that it grows to, on the screen. */
+    private ScreenRectangle modelBox = ScreenRectangle.empty();
+
+    private ScreenRectangle inspectBox = ScreenRectangle.empty();
+    private boolean inspecting;
+
+    /** The pan of the card while the Inspect view is open: closing the view gives it back. */
+    private float cardPanX;
+
+    private float cardPanY;
+
+    /** True while the page shows the card, and while the animal's two sexes look different. */
+    private boolean onPage;
+
+    private boolean hasSexes;
+
+    /** The left top corner of the name's chip. */
+    private int nameX;
+
+    private int nameY;
     private Identifier panel = SequencerSprites.CARD_PANEL;
+    private Identifier inspectFrame = INSPECT_FRAME;
+    private Identifier chipButton = SequencerSprites.EDIT_CHIP_BUTTON;
     private int dimColour = ContrastLevel.STANDARD.dimText();
     private int lineColour = ContrastLevel.STANDARD.line();
     private @Nullable SpeciesRow row;
@@ -120,9 +184,20 @@ final class InfoCard {
      * Makes a card with no animal.
      *
      * @param previews the preview animals of the screen
+     * @param onInspectChange runs after the Inspect view opened or closed, so that the page shows
+     *     or hides what it covers
      */
-    InfoCard(LegacyEntityPreview previews) {
-        this.model = new CardModel(previews);
+    InfoCard(LegacyEntityPreview previews, Runnable onInspectChange) {
+        this.model = new CardModel(previews, this.view);
+        this.sexButton = new SexButton(this.model);
+        this.onInspectChange = Objects.requireNonNull(onInspectChange, "onInspectChange");
+        this.inspectBack =
+                new BackLink(
+                        Component.translatable(PREVIEW_KEY + "back"),
+                        Component.translatable(PREVIEW_KEY + "back.narration"),
+                        this::closeInspect);
+        this.hand.setUsage(Component.translatable(PREVIEW_KEY + "hint"));
+        setShown(false, false);
     }
 
     /**
@@ -175,23 +250,156 @@ final class InfoCard {
 
     /**
      * Places the card and takes the player's contrast level. Call it when the screen places its
-     * parts, on open and on resize.
+     * parts, on open and on resize. An open Inspect view stays open.
      *
-     * @param x the left edge of the panel in GUI pixels
-     * @param y the top edge of the panel in GUI pixels
+     * @param panelBox the panel of the card on the screen
+     * @param inspectBox the Inspect view on the screen
      * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
+     * @param font the screen's font
      */
-    void place(int x, int y, boolean narrow, ContrastLevel contrast) {
+    void place(
+            ScreenRectangle panelBox,
+            ScreenRectangle inspectBox,
+            boolean narrow,
+            ContrastLevel contrast,
+            Font font) {
         this.places = narrow ? Places.NARROW : Places.WIDE;
-        this.model.setArea(this.places.modelArea);
-        this.x = x;
-        this.y = y;
+        this.x = panelBox.left();
+        this.y = panelBox.top();
+        this.inspectBox = inspectBox;
         this.panel = contrast.sprite(SequencerSprites.CARD_PANEL);
+        this.inspectFrame = contrast.sprite(INSPECT_FRAME);
+        this.chipButton = contrast.sprite(SequencerSprites.EDIT_CHIP_BUTTON);
+        this.sexButton.setLook(font, this.chipButton);
         this.dimColour = contrast.dimText();
         this.lineColour = contrast.line();
+        this.inspectBack.place(inspectBox.left(), inspectBox.top(), font);
         // The font can be another one.
+        layOut();
+    }
+
+    /** Places the model area or the Inspect view, its buttons and the name; fits the texts next. */
+    private void layOut() {
+        CardModel.Area area = this.inspecting ? this.places.inspectArea : this.places.modelArea;
+        this.modelBox =
+                this.inspecting
+                        ? this.inspectBox
+                        : new ScreenRectangle(
+                                this.x + this.places.modelX,
+                                this.y + this.places.modelY,
+                                area.width(),
+                                area.height());
+        this.model.setArea(area);
+        this.view.clampPan(
+                this.modelBox.left(),
+                this.modelBox.top(),
+                this.modelBox.right(),
+                this.modelBox.bottom());
+        int nameInset = this.inspecting ? INSPECT_INSET : this.places.nameStep;
+        this.nameX = this.modelBox.left() + (this.inspecting ? INSPECT_NAME_X : nameInset);
+        this.nameY = this.modelBox.top() + nameInset;
+        int buttonRight = this.modelBox.right() - (this.inspecting ? INSPECT_INSET : 0);
+        int buttonX = buttonRight - PreviewInspectButton.WIDTH;
+        this.sexButton.setPosition(buttonX, this.nameY);
+        this.inspectButton.setPosition(
+                buttonX, this.modelBox.bottom() - BUTTON_ROOM_BELOW - PreviewInspectButton.HEIGHT);
         refresh();
+    }
+
+    /** Returns the controls in the order of their clicks: the buttons over the hand. */
+    List<AbstractWidget> widgets() {
+        return List.of(this.inspectBack, this.sexButton, this.inspectButton, this.hand);
+    }
+
+    /**
+     * Shows or hides the card's controls with the card.
+     *
+     * @param shown true while the card is on the page
+     * @param active false while a slot pop-up lies over the page
+     */
+    void setShown(boolean shown, boolean active) {
+        this.onPage = shown;
+        if (!shown) {
+            this.hand.letGo();
+        }
+        for (AbstractWidget widget : widgets()) {
+            widget.active = active;
+        }
+        showControls();
+    }
+
+    /** Hides the controls with the page, and closes the Inspect view. */
+    void hide() {
+        setInspecting(false);
+        setShown(false, false);
+    }
+
+    private void showControls() {
+        boolean hasAnimal = this.onPage && this.row != null;
+        this.hand.visible = hasAnimal;
+        this.sexButton.visible = hasAnimal && this.hasSexes;
+        this.inspectButton.visible = hasAnimal && !this.inspecting;
+        this.inspectBack.visible = hasAnimal && this.inspecting;
+    }
+
+    /** Returns the player's view of the animal: its turn, zoom and pan. */
+    PreviewView view() {
+        return this.view;
+    }
+
+    /** Returns true while the Inspect view covers the page. */
+    boolean isInspecting() {
+        return this.inspecting;
+    }
+
+    /** Closes the Inspect view when it is open: the page shows its parts again as they were. */
+    void closeInspect() {
+        openInspect(false);
+    }
+
+    private void openInspect(boolean open) {
+        if (setInspecting(open)) {
+            this.onInspectChange.run();
+        }
+    }
+
+    /**
+     * Opens or closes the Inspect view. The turn and the zoom stay; the view opens centred, and the
+     * card gets its own pan back, up to the edges of the zoomed animal. Returns true for a change.
+     */
+    private boolean setInspecting(boolean inspecting) {
+        if (inspecting == this.inspecting) {
+            return false;
+        }
+        this.inspecting = inspecting;
+        this.slide = null;
+        if (inspecting) {
+            this.cardPanX = this.view.screenX(0, 0);
+            this.cardPanY = this.view.screenY(0, 0);
+        }
+        this.view.centre();
+        layOut();
+        if (!inspecting) {
+            this.view.pan(
+                    this.cardPanX,
+                    this.cardPanY,
+                    this.modelBox.left(),
+                    this.modelBox.top(),
+                    this.modelBox.right(),
+                    this.modelBox.bottom());
+        }
+        showControls();
+        return true;
+    }
+
+    /** Takes Esc while the Inspect view is open, closes the view and returns true; else false. */
+    boolean keyPressed(KeyEvent event) {
+        if (this.inspecting && event.isEscape()) {
+            closeInspect();
+            return true;
+        }
+        return false;
     }
 
     /** Makes the texts again at the next frame, because the facts of the animals can be others. */
@@ -202,7 +410,7 @@ final class InfoCard {
     /**
      * Shows a row of the species list from this frame on. Another animal slides up 3 px in 0.15 s
      * in the wide frame; a change of the drive data changes the texts in place. The same row and
-     * data do nothing.
+     * data do nothing. No animal closes the Inspect view.
      *
      * @param shown the row, or null for no animal
      * @param shownDrive the data of the drive in the slot
@@ -211,7 +419,7 @@ final class InfoCard {
      */
     void show(@Nullable SpeciesRow shown, DriveData shownDrive, Font font, double nowSeconds) {
         if (shown != this.row) {
-            boolean still = this.row == null || this.places == Places.NARROW;
+            boolean still = this.row == null || this.places == Places.NARROW || this.inspecting;
             this.row = shown;
             this.slide =
                     still
@@ -220,20 +428,46 @@ final class InfoCard {
                                     nowSeconds,
                                     Easing.VALUE_CHANGE_SECONDS,
                                     Easing.EMPHASIZED_DECELERATE);
+            this.cardPanX = 0;
+            this.cardPanY = 0;
             this.model.show(shown, nowSeconds);
         } else if (shownDrive == this.drive) {
             return;
         }
-        this.drive = shownDrive;
-        if (shown != null) {
+        if (shown == null) {
+            closeInspect();
+        } else {
             updateTexts(shown, shownDrive, font);
         }
+        this.drive = shownDrive;
+        showControls();
+    }
+
+    /**
+     * Fits the name to its room: up to the sex button, or to the end of the model area with none.
+     *
+     * @param full the whole name
+     * @param hasSexes true for an animal whose sexes look different: it has the sex button
+     * @param font the screen's font
+     */
+    void fitName(Component full, boolean hasSexes, Font font) {
+        this.hasSexes = hasSexes;
+        int right =
+                hasSexes
+                        ? this.sexButton.getX() - NAME_GAP
+                        : this.modelBox.right() - this.places.nameStep;
+        this.name = FittedText.of(full, right - this.nameX - 2 * NAME_ROOM, font, true);
+        this.hand.setMessage(full);
+    }
+
+    /** Returns the right edge of the name's chip. */
+    int nameRight() {
+        return this.nameX + this.name.width() + 2 * NAME_ROOM;
     }
 
     private void updateTexts(SpeciesRow shown, DriveData shownDrive, Font font) {
-        int nameRoom = this.places.modelArea.width() - 2 * (this.places.nameStep + NAME_ROOM);
-        this.name = FittedText.of(shown.name(), nameRoom, font, true);
         SpeciesProjection species = SpeciesRegistry.projection(shown.species());
+        fitName(shown.name(), CardModel.sexesLookDifferent(species), font);
         AnimalCard animalCard = AnimalCard.of(shown.species());
         this.facts = facts(species, animalCard);
         this.stats = stats(shownDrive, shown.species());
@@ -271,10 +505,12 @@ final class InfoCard {
     }
 
     /**
-     * Draws the card.
+     * Draws the card, but not in its Inspect view ({@link #extractInspect}).
      *
      * @param graphics the graphics of the frame
      * @param font the screen's font
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
      * @param nowSeconds the frame time in seconds
      * @param panelAlpha the alpha of the panel and its corner brackets, 0 to 1
      * @param artAlpha the alpha of the other art, 0 to 1; the text keeps its full alpha
@@ -282,6 +518,8 @@ final class InfoCard {
     void extract(
             GuiGraphicsExtractor graphics,
             Font font,
+            int mouseX,
+            int mouseY,
             double nowSeconds,
             float panelAlpha,
             float artAlpha) {
@@ -299,16 +537,14 @@ final class InfoCard {
                     font, NONE_SELECTED, this.x + width / 2, this.y + HINT_Y, this.dimColour);
             return;
         }
-        int areaX = areaX();
-        int areaY = areaY();
         graphics.fill(
-                areaX,
-                areaY,
-                areaX + this.places.modelArea.width(),
-                areaY + this.places.modelArea.height(),
+                this.modelBox.left(),
+                this.modelBox.top(),
+                this.modelBox.right(),
+                this.modelBox.bottom(),
                 ARGB.multiplyAlpha(MODEL_AREA_COLOUR, artAlpha));
         float slid = slideOffset(nowSeconds);
-        this.model.extract(graphics, areaX, areaY, slid, nowSeconds, artAlpha);
+        extractModel(graphics, nowSeconds, slid, artAlpha);
         int line = ARGB.multiplyAlpha(this.lineColour, artAlpha);
         if (this.places == Places.WIDE) {
             extractLines(graphics, line);
@@ -322,14 +558,50 @@ final class InfoCard {
             extractSideTexts(graphics, font, line);
         }
         graphics.pose().popMatrix();
+        this.sexButton.extractRenderState(graphics, mouseX, mouseY, 0);
+        this.inspectButton.extract(graphics, this.chipButton);
     }
 
-    private int areaX() {
-        return this.x + this.places.modelX;
+    /**
+     * Draws the Inspect view over the page: the frame, the animal, its name, the link back and the
+     * sex button.
+     *
+     * @param graphics the graphics of the frame
+     * @param font the screen's font
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param nowSeconds the frame time in seconds
+     * @param stepSeconds the time since the last frame in seconds
+     * @param artAlpha the alpha of the art, 0 to 1; the text keeps its full alpha
+     */
+    void extractInspect(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            int mouseX,
+            int mouseY,
+            double nowSeconds,
+            double stepSeconds,
+            float artAlpha) {
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                this.inspectFrame,
+                this.inspectBox.left(),
+                this.inspectBox.top(),
+                this.inspectBox.width(),
+                this.inspectBox.height(),
+                ARGB.white(artAlpha));
+        extractModel(graphics, nowSeconds, 0, artAlpha);
+        extractName(graphics, font, artAlpha);
+        this.sexButton.extractRenderState(graphics, mouseX, mouseY, 0);
+        boolean keyboard = Minecraft.getInstance().getLastInputType().isKeyboard();
+        this.inspectBack.step(stepSeconds, mouseX, mouseY, keyboard);
+        this.inspectBack.extract(graphics, font, artAlpha);
     }
 
-    private int areaY() {
-        return this.y + this.places.modelY;
+    private void extractModel(
+            GuiGraphicsExtractor graphics, double nowSeconds, float slid, float artAlpha) {
+        this.model.turn(nowSeconds, this.hand.held());
+        this.model.extract(graphics, this.modelBox.left(), this.modelBox.top(), slid, artAlpha);
     }
 
     /** Draws the two lines of the wide frame, which do not slide with the texts. */
@@ -342,21 +614,23 @@ final class InfoCard {
     }
 
     /**
-     * Returns the full name or the full facts when the pointer is on the one that the card cuts,
-     * else null.
+     * Returns the shown sex while the pointer is on the sex button, the full name or the full facts
+     * when it is on the one that the card cuts, else null.
      *
      * @param mouseX the mouse x in GUI pixels
      * @param mouseY the mouse y in GUI pixels
      */
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
+        if (this.sexButton.isMouseOver(mouseX, mouseY)) {
+            return this.sexButton.getMessage();
+        }
         if (this.row == null) {
             return null;
         }
-        int nameX = areaX() + this.places.nameStep + NAME_ROOM;
-        int nameY = areaY() + this.places.nameStep + NAME_TEXT_Y;
-        if (isOverCut(this.name, nameX, nameY, mouseX, mouseY)) {
-            return this.name.full();
+        Component cutName = nameTooltip(mouseX, mouseY);
+        if (cutName != null || this.inspecting) {
+            return cutName;
         }
         if (this.places == Places.WIDE) {
             int factsY = this.y + FACTS_Y;
@@ -365,6 +639,15 @@ final class InfoCard {
                     : null;
         }
         return sideTooltip(mouseX, mouseY);
+    }
+
+    /** Returns the full name while the pointer is on the text of a cut one, else null. */
+    @Nullable
+    Component nameTooltip(int mouseX, int mouseY) {
+        int textX = this.nameX + NAME_ROOM;
+        return isOverCut(this.name, textX, this.nameY + NAME_TEXT_Y, mouseX, mouseY)
+                ? this.name.full()
+                : null;
     }
 
     private @Nullable Component sideTooltip(int mouseX, int mouseY) {
@@ -437,18 +720,21 @@ final class InfoCard {
     }
 
     private void extractName(GuiGraphicsExtractor graphics, Font font, float artAlpha) {
-        int nameX = areaX() + this.places.nameStep;
-        int nameY = areaY() + this.places.nameStep;
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 SequencerSprites.CHIP_FRAME,
-                nameX,
-                nameY,
-                this.name.width() + 2 * NAME_ROOM,
+                this.nameX,
+                this.nameY,
+                nameRight() - this.nameX,
                 NAME_HEIGHT,
                 ARGB.multiplyAlpha(SequencerWidgetLooks.CHIP_PLATE, artAlpha));
         graphics.text(
-                font, this.name.shown(), nameX + NAME_ROOM, nameY + NAME_TEXT_Y, TEXT_COLOUR, true);
+                font,
+                this.name.shown(),
+                this.nameX + NAME_ROOM,
+                this.nameY + NAME_TEXT_Y,
+                TEXT_COLOUR,
+                true);
     }
 
     /** Draws the facts and the stats of the wide frame, under the animal. */
@@ -497,24 +783,144 @@ final class InfoCard {
      */
     record Stat(Component label, Component value, int colour) {}
 
+    /** The model area on the screen, for the hand and the Inspect button. */
+    private final class ModelWindow implements PreviewHand.Window {
+        @Override
+        public boolean isPointerOn(double mouseX, double mouseY) {
+            return mouseX >= left() && mouseX < right() && mouseY >= top() && mouseY < bottom();
+        }
+
+        @Override
+        public int left() {
+            return InfoCard.this.modelBox.left();
+        }
+
+        @Override
+        public int top() {
+            return InfoCard.this.modelBox.top();
+        }
+
+        @Override
+        public int right() {
+            return InfoCard.this.modelBox.right();
+        }
+
+        @Override
+        public int bottom() {
+            return InfoCard.this.modelBox.bottom();
+        }
+    }
+
+    /**
+     * The button that shows the other sex of the animal (D911): the chip button with the symbol of
+     * the shown sex in its middle. Its message, which is also its hover text, names that sex.
+     */
+    static final class SexButton extends AbstractButton {
+        /** The symbols: 26.2's default font has both in its own pixel glyphs. */
+        private static final String MALE_SYMBOL = "\u2642";
+
+        private static final String FEMALE_SYMBOL = "\u2640";
+
+        /** The top of the symbol's text: the glyphs start 1 px below it. */
+        private static final int SYMBOL_Y = 2;
+
+        private final CardModel model;
+        private @Nullable Font font;
+        private Identifier chipSprite = SequencerSprites.EDIT_CHIP_BUTTON;
+
+        /**
+         * Makes the button of a model.
+         *
+         * @param model the model whose animal shows the sex
+         */
+        SexButton(CardModel model) {
+            super(
+                    0,
+                    0,
+                    PreviewInspectButton.WIDTH,
+                    PreviewInspectButton.HEIGHT,
+                    nameOf(model.sex()));
+            this.model = model;
+        }
+
+        private static Component nameOf(Gender sex) {
+            return Component.translatable(RiskStrip.GENDER_KEY + sex.getSerializedName());
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            this.model.swapSex();
+            setMessage(nameOf(this.model.sex()));
+        }
+
+        /**
+         * Sets the look. Call it when the card is placed, before the button draws.
+         *
+         * @param font the screen's font
+         * @param chipSprite the chip button of the contrast level
+         */
+        void setLook(Font font, Identifier chipSprite) {
+            this.font = font;
+            this.chipSprite = chipSprite;
+        }
+
+        @Override
+        protected void extractContents(
+                GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            Font symbolFont = Objects.requireNonNull(this.font, "the button has no look");
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    this.chipSprite,
+                    getX(),
+                    getY(),
+                    getWidth(),
+                    getHeight());
+            String symbol = this.model.sex() == Gender.MALE ? MALE_SYMBOL : FEMALE_SYMBOL;
+            int symbolX = getX() + (getWidth() - symbolFont.width(symbol)) / 2;
+            graphics.text(symbolFont, symbol, symbolX, getY() + SYMBOL_Y, TEXT_COLOUR, false);
+        }
+
+        /** Keeps the arrow: no control of the page changes the cursor, also not under a pop-up. */
+        @Override
+        protected void handleCursor(GuiGraphicsExtractor graphics) {
+            // The cursor stays.
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
+    }
+
     /** The places of the card in GUI pixels from the left top corner of its panel. */
     private enum Places {
         /** The wide frame: the places of {@code drawSeq}. */
-        WIDE(142, CardModel.Area.WIDE, 3, 2, 2),
+        WIDE(142, CardModel.Area.WIDE, CardModel.Area.WIDE_INSPECT, 3, 2, 2),
         /** The narrow frame: the places of {@code drawSeqN}. */
-        NARROW(264, CardModel.Area.NARROW, 4, 17, 3);
+        NARROW(264, CardModel.Area.NARROW, CardModel.Area.NARROW_INSPECT, 4, 17, 3);
 
         private final int width;
         private final CardModel.Area modelArea;
+
+        /** The size of the Inspect view. */
+        private final CardModel.Area inspectArea;
+
         private final int modelX;
         private final int modelY;
 
         /** The place of the name's chip from the left and from the top of the model area. */
         private final int nameStep;
 
-        Places(int width, CardModel.Area modelArea, int modelX, int modelY, int nameStep) {
+        Places(
+                int width,
+                CardModel.Area modelArea,
+                CardModel.Area inspectArea,
+                int modelX,
+                int modelY,
+                int nameStep) {
             this.width = width;
             this.modelArea = modelArea;
+            this.inspectArea = inspectArea;
             this.modelX = modelX;
             this.modelY = modelY;
             this.nameStep = nameStep;

@@ -10,7 +10,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.ColourSet;
@@ -118,6 +120,25 @@ class AnimalCardTest {
         assertEquals(0x7F_7F_7F, set.third());
         assertFalse(
                 parse("{\"diet\": \"omnivore\", \"colours\": [0, 16777215, 8355711]}").isError());
+    }
+
+    /**
+     * The set of a coat by the rule of the card files: the second colour, or the first one 25 %
+     * darker; the first one 45 % darker. The donkey's and the cod's sets are the card files' own.
+     */
+    @Test
+    void ofCoatFollowsTheProvidersRule() {
+        assertEquals(
+                new ColourSet(0x8A_76_66, 0x67_58_4C, 0x4B_40_38),
+                ColourSet.ofCoat(List.of(0x8A_76_66)));
+        assertEquals(
+                new ColourSet(0xAF_98_78, 0x77_5B_49, 0x60_53_42),
+                ColourSet.ofCoat(List.of(0xAF_98_78, 0x77_5B_49)));
+        assertEquals(
+                new ColourSet(0xAF_98_78, 0x77_5B_49, 0x60_53_42),
+                ColourSet.ofCoat(List.of(0xFF_AF_98_78, 0xFF_77_5B_49, 0x11_22_33)),
+                "opaque colours and a third one");
+        assertThrows(NoSuchElementException.class, () -> ColourSet.ofCoat(List.of()));
     }
 
     private static DataResult<AnimalCard> parse(String json) {

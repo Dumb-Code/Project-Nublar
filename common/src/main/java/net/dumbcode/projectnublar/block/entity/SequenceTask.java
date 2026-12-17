@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -11,8 +12,6 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.LeftoverRule;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -288,26 +287,13 @@ final class SequenceTask extends MachineTask {
         return drive.getItem() instanceof DiskStorageItem && SequencerMachine.isSample(sample);
     }
 
-    /**
-     * Returns true when the drive holds 100 % of the sample's entry and, for a tropical fish, both
-     * colours are black or already recorded (D562).
-     */
+    /** Returns true when the sample has nothing left to add ({@link DriveData#hasAllOf}). */
     private static boolean isFull(ItemStack drive, ItemStack sample) {
         if (!hasInputs(drive, sample)) {
             return false;
         }
-        DriveData data = DriveData.fromStack(drive);
         DNAData dna = sample.get(DataComponentInit.DNA_DATA.get());
-        if (dna == null
-                || data.percentHundredths(dna.getStorageName()) < DriveData.FULL_HUNDREDTHS) {
-            return false;
-        }
-        return dna.getEntityType() != EntityTypes.TROPICAL_FISH
-                || knownColour(data, dna.gettFish1()) && knownColour(data, dna.gettFish2());
-    }
-
-    private static boolean knownColour(DriveData drive, DyeColor colour) {
-        return colour == DyeColor.BLACK || drive.fishColours().contains(colour);
+        return dna != null && DriveData.fromStack(drive).hasAllOf(dna);
     }
 
     /** Returns true when the leftover slot can take one more empty item of the sample. */
@@ -325,11 +311,21 @@ final class SequenceTask extends MachineTask {
         return new ItemStack(sample.getItem());
     }
 
-    /** Returns the drive entry id (species and variant) of a sample with DNA data. */
+    /**
+     * Returns the drive entry id (species and variant) of a sample with DNA data. A sample of every
+     * variant also has the hash of its list, so it is another sample than a plain one of its
+     * species. Java defines the hash of a list of strings, so a saved id stays valid.
+     */
     private static String sampleId(ItemStack sample) {
         // Read only: component values are shared between stack copies.
         DNAData dna = sample.get(DataComponentInit.DNA_DATA.get());
-        return dna == null ? "" : dna.getStorageName();
+        if (dna == null) {
+            return "";
+        }
+        List<String> variants = dna.getAllVariants();
+        return variants.isEmpty()
+                ? dna.getStorageName()
+                : dna.getStorageName() + "#" + Integer.toHexString(variants.hashCode());
     }
 
     /**

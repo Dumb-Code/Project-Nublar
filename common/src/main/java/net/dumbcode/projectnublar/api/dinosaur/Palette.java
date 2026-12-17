@@ -4,9 +4,12 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.Mth;
@@ -18,6 +21,9 @@ import net.minecraft.util.RandomSource;
  * picks one palette of a layer by weight, then a hue, a saturation and a lightness inside its
  * ranges. A species lists its palettes under {@code look.palettes}, one {@link Layer} entry per
  * colour layer. Immutable.
+ *
+ * <p>A species' {@code look.colour_range} then moves the rolled colour toward or away from its
+ * layer's centre ({@link Layer#centre}).
  *
  * <p>A range is a vanilla {@link InclusiveRange}: {@code [20, 40]} in a file, or one number for a
  * range of one value. A hue range does not wrap past 359: a red that crosses 0 is two palettes.
@@ -128,13 +134,55 @@ public record Palette(
      * @return the colour, at full saturation, opacity and tint strength ({@link LayerColour#of})
      */
     public LayerColour roll(RandomSource random) {
+        return rollHsl(random).toColour();
+    }
+
+    /**
+     * Rolls one colour as {@link #roll(RandomSource)} does, with the same draws, then scales its
+     * distance from the layer's centre. The scaling runs on the rolled HSL values, so no step is
+     * lost to the 8 bits of an RGB channel.
+     *
+     * @param random the random source
+     * @param centre the centre of the palette's layer
+     * @param colourRange the species' factor: 0 gives the centre, 1 the rolled colour itself
+     * @return the colour, at full saturation, opacity and tint strength ({@link LayerColour#of})
+     */
+    LayerColour roll(RandomSource random, HslPoint centre, double colourRange) {
+        return scaled(rollHsl(random), centre, colourRange).toColour();
+    }
+
+    private HslPoint rollHsl(RandomSource random) {
         int rolledHue = random.nextIntBetweenInclusive(hue.minInclusive(), hue.maxInclusive());
         int rolledSaturation =
                 random.nextIntBetweenInclusive(
                         saturation.minInclusive(), saturation.maxInclusive());
         int rolledLightness =
                 random.nextIntBetweenInclusive(lightness.minInclusive(), lightness.maxInclusive());
-        return LayerColour.of(rgbOf(rolledHue, rolledSaturation, rolledLightness));
+        return new HslPoint(rolledHue, rolledSaturation, rolledLightness);
+    }
+
+    /**
+     * Moves a rolled colour toward or away from a centre: {@code centre + (rolled − centre) ×
+     * colourRange} for each part. The hue goes the short way round the colour wheel; the saturation
+     * and lightness stop at 0 and 100.
+     *
+     * @param rolled the rolled colour
+     * @param centre the colour that a factor of 0 gives
+     * @param colourRange the factor, 0 or more; 1 keeps the rolled colour
+     * @return the moved colour
+     */
+    static HslPoint scaled(HslPoint rolled, HslPoint centre, double colourRange) {
+        // Cast before the modulo: a double just below 360 would round up to a hue of 360.
+        float hue = (float) Mth.rotLerp(colourRange, (double) centre.hue(), (double) rolled.hue());
+        return new HslPoint(
+                Mth.positiveModulo(hue, HUE_TURN),
+                scaledPercent(rolled.saturation(), centre.saturation(), colourRange),
+                scaledPercent(rolled.lightness(), centre.lightness(), colourRange));
+    }
+
+    /** Doubles, so that a factor of 1 gives back the rolled whole number exactly. */
+    private static float scaledPercent(double rolled, double centre, double colourRange) {
+        return (float) Math.clamp(Mth.lerp(colourRange, centre, rolled), 0.0, MAX_PERCENT);
     }
 
     /**
@@ -168,15 +216,14 @@ public record Palette(
      * The RGB colour of an HSL one, through vanilla's HSV conversion ({@link Mth#hsvToRgb}): HSL
      * becomes HSV by value = L + S × min(L, 1 − L) and HSV saturation = 2 × (1 − L ÷ value).
      */
-    static int rgbOf(int hueDegrees, int saturationPercent, int lightnessPercent) {
+    static int rgbOf(float hueDegrees, float saturationPercent, float lightnessPercent) {
         float saturationFraction = saturationPercent / PERCENT;
         float lightnessFraction = lightnessPercent / PERCENT;
         float value =
                 lightnessFraction
                         + saturationFraction * Math.min(lightnessFraction, 1 - lightnessFraction);
         float valueSaturation = value == 0 ? 0 : 2 * (1 - lightnessFraction / value);
-        return Mth.hsvToRgb(hueDegrees / (float) HUE_TURN, valueSaturation, value)
-                & LayerColour.MAX_RGB;
+        return Mth.hsvToRgb(hueDegrees / HUE_TURN, valueSaturation, value) & LayerColour.MAX_RGB;
     }
 
     /** The HSL form of an RGB colour, each part rounded to a whole degree or percent. */
@@ -218,6 +265,19 @@ public record Palette(
      * @param lightness percent
      */
     record Hsl(int hue, int saturation, int lightness) {}
+
+    /**
+     * An HSL colour with fractions: a roll, a scaled roll, or the centre of a layer.
+     *
+     * @param hue degrees, 0 to below 360
+     * @param saturation percent, 0 to 100
+     * @param lightness percent, 0 to 100
+     */
+    record HslPoint(float hue, float saturation, float lightness) {
+        private LayerColour toColour() {
+            return LayerColour.of(rgbOf(hue, saturation, lightness));
+        }
+    }
 
     /**
      * One entry of a species' {@code look.palettes} list: a colour layer of one variant, and either
@@ -318,6 +378,75 @@ public record Palette(
          */
         public boolean isFor(Gender gender) {
             return sex.orElse(gender) == gender;
+        }
+
+        /**
+         * The colour that the species' {@code colour_range} scales this layer's rolls from. Its hue
+         * is the middle of the hue ranges of the layer's heaviest palettes, also when those ranges
+         * meet across 0 (a technical default: a median has no hue). Its saturation and lightness
+         * are the layer's {@link #median()}; without one, the middle of the same palettes' ranges.
+         *
+         * @return the centre
+         * @throws IllegalStateException if the layer has no palettes
+         */
+        HslPoint centre() {
+            List<Palette> heaviest = heaviest();
+            Median middle =
+                    median.orElseGet(() ->
+                            new Median(
+                                    middleOf(heaviest, Palette::saturation),
+                                    middleOf(heaviest, Palette::lightness)));
+            return new HslPoint(middleHue(heaviest), middle.saturation(), middle.lightness());
+        }
+
+        /** The palettes of the largest weight: at least one. */
+        private List<Palette> heaviest() {
+            int largest =
+                    palettes.stream()
+                            .mapToInt(Palette::weight)
+                            .max()
+                            .orElseThrow(() -> new IllegalStateException("No palettes: " + key));
+            return palettes.stream().filter(palette -> palette.weight() == largest).toList();
+        }
+
+        /** The middle between the lowest and the highest value of one percent range. */
+        private static float middleOf(
+                List<Palette> palettes, Function<Palette, InclusiveRange<Integer>> part) {
+            int low = MAX_PERCENT;
+            int high = 0;
+            for (Palette palette : palettes) {
+                InclusiveRange<Integer> range = part.apply(palette);
+                low = Math.min(low, range.minInclusive());
+                high = Math.max(high, range.maxInclusive());
+            }
+            return (low + high) / 2F;
+        }
+
+        /**
+         * The middle of the hue ranges, whatever their order: opposite the middle of the widest arc
+         * of the colour wheel that no range covers. So 350 to 359 and 0 to 10 have their middle at
+         * 0, not at 180.
+         */
+        private static float middleHue(List<Palette> palettes) {
+            List<Palette> byStart = new ArrayList<>(palettes);
+            byStart.sort(Comparator.comparingInt(palette -> palette.hue().minInclusive()));
+
+            // The highest covered hue, one turn back: the first gap is the one across 0.
+            int covered = -HUE_TURN;
+            for (Palette palette : byStart) {
+                covered = Math.max(covered, palette.hue().maxInclusive() - HUE_TURN);
+            }
+            int widestGap = 0;
+            float gapMiddle = 0;
+            for (Palette palette : byStart) {
+                int start = palette.hue().minInclusive();
+                if (start - covered > widestGap) {
+                    widestGap = start - covered;
+                    gapMiddle = (start + covered) / 2F;
+                }
+                covered = Math.max(covered, palette.hue().maxInclusive());
+            }
+            return Mth.positiveModulo(gapMiddle + HUE_TURN / 2F, HUE_TURN);
         }
     }
 

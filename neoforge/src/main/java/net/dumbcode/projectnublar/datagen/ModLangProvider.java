@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.datagen;
 import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
@@ -53,6 +54,7 @@ import java.util.stream.Stream;
 public class ModLangProvider extends LanguageProvider {
     protected static final Map<String, String> REPLACE_LIST = ImmutableMap.of(
             "tnt", "TNT",
+            "ssd", "SSD",
             "sus", "",
             "incubator", "Incubator Base"
     );
@@ -119,10 +121,10 @@ public class ModLangProvider extends LanguageProvider {
         }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("tooltip.projectnublar.dna_percent", "%s%% DNA");
+        add("tooltip.projectnublar.dna.all_variants", "Every variant");
         add("dna_state.projectnublar.unidentified", "Unidentified");
-        add("dna_state.projectnublar.identified", "Identified");
         add("dna_state.projectnublar.full", "Full");
-        add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
+        add("item.projectnublar.test_tube_unidentified", "Unidentified DNA");
         var processor = BlockInit.PROCESSOR_MACHINE;
         addItem(processor.partItems().get(ProcessorMachine.BASE), "Fossil Processor Base");
         addItem(processor.partItems().get(ProcessorMachine.BODY), "Fossil Processor Body");
@@ -199,7 +201,7 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "back.species.narration", "Back to the species list");
         add(sequencerGui + "back.genes", "Genes");
         add(sequencerGui + "back.genes.narration", "Back to the gene list");
-        add("item."+Constants.MODID+".test_tube2","%s Test Tube");
+        add("item."+Constants.MODID+".test_tube2","%s DNA");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");
         Stream.of(
@@ -244,26 +246,130 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.projectnublar.tropical", "Fish colours: %s, %s");
 
         String parrot = "tooltip.projectnublar.syringe.parrot.minecraft.";
-        add(parrot + "red_blue", "Red Parrot");
-        add(parrot + "blue", "Blue Parrot");
-        add(parrot + "green", "Green Parrot");
-        add(parrot + "yellow_blue", "Yellow Parrot");
-        add(parrot + "gray", "Gray Parrot");
+        addVariant(parrot + "red_blue", "Red", "Parrot");
+        addVariant(parrot + "blue", "Blue", "Parrot");
+        addVariant(parrot + "green", "Green", "Parrot");
+        addVariant(parrot + "yellow_blue", "Yellow", "Parrot");
+        addVariant(parrot + "gray", "Gray", "Parrot");
 
         String cat = "tooltip.projectnublar.syringe.cat.minecraft.";
-        add(cat + "tabby", "Tabby Cat");
-        add(cat + "black", "Black Cat");
-        add(cat + "red", "Red Cat");
-        add(cat + "siamese", "Siamese Cat");
-        add(cat + "british_shorthair", "British Shorthair Cat");
-        add(cat + "calico", "Calico Cat");
-        add(cat + "persian", "Persian Cat");
-        add(cat + "ragdoll", "Ragdoll Cat");
-        add(cat + "white", "White Cat");
-        add(cat + "jellie", "Jellie Cat");
-        add(cat + "all_black", "All Black Cat");
+        addVariant(cat + "tabby", "Tabby", "Cat");
+        addVariant(cat + "black", "Black", "Cat");
+        addVariant(cat + "red", "Red", "Cat");
+        addVariant(cat + "siamese", "Siamese", "Cat");
+        addVariant(cat + "british_shorthair", "British Shorthair", "Cat");
+        addVariant(cat + "calico", "Calico", "Cat");
+        addVariant(cat + "persian", "Persian", "Cat");
+        addVariant(cat + "ragdoll", "Ragdoll", "Cat");
+        addVariant(cat + "white", "White", "Cat");
+        addVariant(cat + "jellie", "Jellie", "Cat");
+        addVariant(cat + "all_black", "All Black", "Cat");
+        addSyringeAnimals();
         add("item.projectnublar.syringe.embryo_of", "Embryo Syringe (%s)");
         add("item.projectnublar.syringe.embryo", "Embryo Syringe");
+    }
+
+    /**
+     * Names a variant with its animal, and alone for the tooltip of a tube: the tube's own name has
+     * the animal (D890).
+     */
+    private void addVariant(String key, String look, String animal) {
+        add(key, look + " " + animal);
+        add(key + DNAData.SHORT_LABEL_SUFFIX, look);
+    }
+
+    /** Names each variant that {@code AnimalVariants} reads, beside the parrot's and the cat's. */
+    private void addSyringeAnimals() {
+        String wolf = "tooltip.projectnublar.syringe.wolf.minecraft.";
+        addVariant(wolf + "pale", "Pale", "Wolf");
+        addVariant(wolf + "spotted", "Spotted", "Wolf");
+        addVariant(wolf + "snowy", "Snowy", "Wolf");
+        addVariant(wolf + "black", "Black", "Wolf");
+        addVariant(wolf + "ashen", "Ashen", "Wolf");
+        addVariant(wolf + "rusty", "Rusty", "Wolf");
+        addVariant(wolf + "woods", "Woods", "Wolf");
+        addVariant(wolf + "chestnut", "Chestnut", "Wolf");
+        addVariant(wolf + "striped", "Striped", "Wolf");
+
+        String cow = "tooltip.projectnublar.syringe.cow.minecraft.";
+        addVariant(cow + "temperate", "Temperate", "Cow");
+        addVariant(cow + "warm", "Warm", "Cow");
+        addVariant(cow + "cold", "Cold", "Cow");
+
+        String pig = "tooltip.projectnublar.syringe.pig.minecraft.";
+        addVariant(pig + "temperate", "Temperate", "Pig");
+        addVariant(pig + "warm", "Warm", "Pig");
+        addVariant(pig + "cold", "Cold", "Pig");
+
+        String chicken = "tooltip.projectnublar.syringe.chicken.minecraft.";
+        addVariant(chicken + "temperate", "Temperate", "Chicken");
+        addVariant(chicken + "warm", "Warm", "Chicken");
+        addVariant(chicken + "cold", "Cold", "Chicken");
+
+        String frog = "tooltip.projectnublar.syringe.frog.minecraft.";
+        addVariant(frog + "temperate", "Temperate", "Frog");
+        addVariant(frog + "warm", "Warm", "Frog");
+        addVariant(frog + "cold", "Cold", "Frog");
+
+        String axolotl = "tooltip.projectnublar.syringe.axolotl.minecraft.";
+        addVariant(axolotl + "lucy", "Lucy", "Axolotl");
+        addVariant(axolotl + "wild", "Wild", "Axolotl");
+        addVariant(axolotl + "gold", "Gold", "Axolotl");
+        addVariant(axolotl + "cyan", "Cyan", "Axolotl");
+        addVariant(axolotl + "blue", "Blue", "Axolotl");
+
+        String rabbit = "tooltip.projectnublar.syringe.rabbit.minecraft.";
+        addVariant(rabbit + "brown", "Brown", "Rabbit");
+        addVariant(rabbit + "white", "White", "Rabbit");
+        addVariant(rabbit + "black", "Black", "Rabbit");
+        addVariant(rabbit + "white_splotched", "White Splotched", "Rabbit");
+        addVariant(rabbit + "gold", "Gold", "Rabbit");
+        addVariant(rabbit + "salt", "Salt", "Rabbit");
+        addVariant(rabbit + "evil", "Evil", "Rabbit");
+
+        String mooshroom = "tooltip.projectnublar.syringe.mooshroom.minecraft.";
+        addVariant(mooshroom + "red", "Red", "Mooshroom");
+        addVariant(mooshroom + "brown", "Brown", "Mooshroom");
+
+        String sheep = "tooltip.projectnublar.syringe.sheep.minecraft.";
+        addVariant(sheep + "white", "White", "Sheep");
+        addVariant(sheep + "orange", "Orange", "Sheep");
+        addVariant(sheep + "magenta", "Magenta", "Sheep");
+        addVariant(sheep + "light_blue", "Light Blue", "Sheep");
+        addVariant(sheep + "yellow", "Yellow", "Sheep");
+        addVariant(sheep + "lime", "Lime", "Sheep");
+        addVariant(sheep + "pink", "Pink", "Sheep");
+        addVariant(sheep + "gray", "Gray", "Sheep");
+        addVariant(sheep + "light_gray", "Light Gray", "Sheep");
+        addVariant(sheep + "cyan", "Cyan", "Sheep");
+        addVariant(sheep + "purple", "Purple", "Sheep");
+        addVariant(sheep + "blue", "Blue", "Sheep");
+        addVariant(sheep + "brown", "Brown", "Sheep");
+        addVariant(sheep + "green", "Green", "Sheep");
+        addVariant(sheep + "red", "Red", "Sheep");
+        addVariant(sheep + "black", "Black", "Sheep");
+
+        String horse = "tooltip.projectnublar.syringe.horse.minecraft.";
+        addVariant(horse + "white", "White", "Horse");
+        addVariant(horse + "creamy", "Creamy", "Horse");
+        addVariant(horse + "chestnut", "Chestnut", "Horse");
+        addVariant(horse + "brown", "Brown", "Horse");
+        addVariant(horse + "black", "Black", "Horse");
+        addVariant(horse + "gray", "Gray", "Horse");
+        addVariant(horse + "dark_brown", "Dark Brown", "Horse");
+
+        String llama = "tooltip.projectnublar.syringe.llama.minecraft.";
+        addVariant(llama + "creamy", "Creamy", "Llama");
+        addVariant(llama + "white", "White", "Llama");
+        addVariant(llama + "brown", "Brown", "Llama");
+        addVariant(llama + "gray", "Gray", "Llama");
+
+        // The argument is the coat's own line: "Chestnut Horse", or "Chestnut" on a tube.
+        String marking = "tooltip.projectnublar.syringe.horse.marking.minecraft.";
+        add(marking + "white", "%s with White Markings");
+        add(marking + "white_field", "%s with a White Field");
+        add(marking + "white_dots", "%s with White Dots");
+        add(marking + "black_dots", "%s with Black Dots");
     }
 
     /**
@@ -348,12 +454,11 @@ public class ModLangProvider extends LanguageProvider {
         String gene = "gene." + Constants.MODID + ".";
         add(gene + "aggression", "Aggression");
         add(gene + "defense", "Defense");
-        add(gene + "eat_rate", "Eat rate");
+        add(gene + "eat_rate", "Appetite");
         add(gene + "health", "Health");
-        add(gene + "health_regen", "Health regen");
-        add(gene + "heat_resistance", "Heat resistance");
-        add(gene + "herd_size", "Herd size");
-        add(gene + "pack_size", "Pack size");
+        add(gene + "health_regen", "Regen");
+        add(gene + "heat_resistance", "Heat");
+        add(gene + "social", "Social");
         add(gene + "immunity", "Immunity");
         add(gene + "intelligence", "Intelligence");
         add(gene + "jump", "Jump");
@@ -361,23 +466,53 @@ public class ModLangProvider extends LanguageProvider {
         add(gene + "fertility", "Fertility");
         add(gene + "size", "Size");
         add(gene + "speed", "Speed");
-        add(gene + "stomach_capacity", "Stomach capacity");
+        add(gene + "stomach_capacity", "Stomach");
         add(gene + "strength", "Strength");
         add(gene + "tamability", "Tamability");
-        add(gene + "underwater_capacity", "Underwater capacity");
+        add(gene + "underwater_capacity", "Breath");
         add(gene + "color", "Color");
         add(gene + "gender", "Gender");
         add(gene + "thirst", "Thirst");
         add(gene + "energy", "Energy");
-        add(gene + "egg_clutch", "Egg clutch");
-        add(gene + "gestation_time", "Gestation time");
-        add(gene + "stress_tolerance", "Stress tolerance");
+        add(gene + "gestation_time", "Gestation");
+        add(gene + "stress_tolerance", "Composure");
         add(gene + "agility", "Agility");
+        addFullGeneNames(gene);
         add(GeneGroup.CORE.translationKey(), "Core stats");
         add(GeneGroup.NEEDS.translationKey(), "Needs");
         add(GeneGroup.BEHAVIOUR.translationKey(), "Behavior");
         add(GeneGroup.BREEDING_SURVIVAL.translationKey(), "Breeding and survival");
         add(GeneGroup.LOOK.translationKey(), "Look");
+    }
+
+    /** The full name of each gene, which the tooltip of its short name shows. */
+    private void addFullGeneNames(String gene) {
+        String full = ".full";
+        add(gene + "aggression" + full, "Aggression");
+        add(gene + "defense" + full, "Defense");
+        add(gene + "eat_rate" + full, "Eat rate");
+        add(gene + "health" + full, "Health");
+        add(gene + "health_regen" + full, "Health regen");
+        add(gene + "heat_resistance" + full, "Heat resistance");
+        add(gene + "social" + full, "Group size");
+        add(gene + "immunity" + full, "Immunity");
+        add(gene + "intelligence" + full, "Intelligence");
+        add(gene + "jump" + full, "Jump");
+        add(gene + "nocturnal" + full, "Nocturnal");
+        add(gene + "fertility" + full, "Breeding chance and eggs per clutch");
+        add(gene + "size" + full, "Size");
+        add(gene + "speed" + full, "Speed");
+        add(gene + "stomach_capacity" + full, "Stomach capacity");
+        add(gene + "strength" + full, "Strength");
+        add(gene + "tamability" + full, "Tamability");
+        add(gene + "underwater_capacity" + full, "Underwater capacity");
+        add(gene + "color" + full, "Color");
+        add(gene + "gender" + full, "Gender");
+        add(gene + "thirst" + full, "Thirst");
+        add(gene + "energy" + full, "Energy");
+        add(gene + "gestation_time" + full, "Gestation time");
+        add(gene + "stress_tolerance" + full, "Stress tolerance");
+        add(gene + "agility" + full, "Agility");
     }
 
     /**
@@ -443,6 +578,11 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineCommand.RIG_NONE_KEY, "No %s within %s blocks");
         add(MachineCommand.KIT_KEY, "Gave %s machine test items");
         add(MachineCommand.UNKNOWN_KEY, "No machine is named %s");
+        add(MachineCommand.FINISH_DONE_KEY, "Runs finished: %s");
+        add(MachineCommand.FINISH_NOTHING_KEY, "This machine runs nothing now");
+        add(MachineCommand.FINISH_NO_MACHINE_KEY, "Look at a machine in reach");
+        add(MachineCommand.DRIVE_KEY, "Gave a Hard Drive with every edit open for the %s");
+        add(MachineCommand.UNKNOWN_DINOSAUR_KEY, "No dinosaur is named %s");
         add(GeneratorBlockEntity.OVERLOAD_KEY, "Overload");
         add(GeneratorBlockEntity.OFF_KEY, "Off");
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
@@ -489,7 +629,8 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.preview.chip", "%s · %s%% DNA");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_chip", "%s · Inspect");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.zoom", "Zoom %sx");
-        add("gui." + Constants.MODID + ".sequencer.edit.preview.hint", "Wheel: zoom · Drag: turn");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.hint",
+                "Wheel: zoom · Drag: turn · Right drag: pan");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_hint",
                 "Wheel: zoom · Drag: turn · Double-click: reset");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect", "Inspect");
@@ -527,6 +668,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "cycle", "‹ %s ›");
         add(advanced + "sure", "Sure at %s%% DNA");
         add(advanced + "chance", "%s%% chance of a random result");
+        add(advanced + "unsure", "%s%% random");
         add(advanced + "back", "‹ Phenotype");
         add(advanced + "variant", "Variant");
         add(advanced + "layers", "Layers");

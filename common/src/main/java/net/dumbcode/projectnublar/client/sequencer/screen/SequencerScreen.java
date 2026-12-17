@@ -110,6 +110,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private final List<AbstractWidget> pageWidgets = new ArrayList<>();
 
     private final SlotPopup popup = new SlotPopup(SequencerWidgetLooks.POPUP);
+    private final RightDrag rightDrag = new RightDrag();
 
     /** The screen's corner, which the menu's slot places are relative to; set in init. */
     private ScreenRectangle slotOrigin = ScreenRectangle.empty();
@@ -573,32 +574,52 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Closes an open pop-up on a click outside it. Inside the frame the click does nothing else:
-     * what it hit is under the dim. A click outside the frame goes on, so it drops a carried stack
-     * or opens a linked machine. With no pop-up open, the shown page and the widgets take the
-     * click.
+     * Gives a click to the open pop-up first ({@link #endsAtPopup}). With no pop-up open, the shown
+     * page and the widgets take the click, and a widget under a right press holds its drag.
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         // A new press of the button: the release of the last one never came (a loading overlay).
+        this.rightDrag.press(event, null);
         if (event.button() == this.swallowedButton) {
             this.swallowedButton = NO_BUTTON;
         }
         if (showInventory()) {
-            if (isOutsideInventory(event.x(), event.y())) {
-                closePopup();
-                this.pages.get(this.currentTab).onShown();
-                if (isInFrame(event.x(), event.y())) {
-                    this.swallowedButton = event.button();
-                    return true;
-                }
-            }
-            return super.mouseClicked(event, doubleClick);
+            return endsAtPopup(event) || super.mouseClicked(event, doubleClick);
         }
         if (this.pages.get(this.currentTab).mouseClicked(event)) {
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        boolean taken = super.mouseClicked(event, doubleClick);
+        this.rightDrag.press(event, getFocused());
+        return taken;
+    }
+
+    /** Applies {@link SequencerFrameLayout#popupClick}; returns true when the click ends here. */
+    private boolean endsAtPopup(MouseButtonEvent event) {
+        double x = event.x() - this.leftPos;
+        double y = event.y() - this.topPos;
+        int frameX = Mth.floor(event.x()) - this.frameX;
+        int hit = SequencerFrameLayout.tabAt(frameX, Mth.floor(y), this.narrow);
+        int tab = event.button() == 0 ? hit : SequencerFrameLayout.NO_TAB;
+        boolean outside = SequencerFrameLayout.isOutsideInventory(x, y);
+        boolean inFrame = SequencerFrameLayout.isInFrame(x, y);
+        var click = SequencerFrameLayout.popupClick(outside, inFrame, tab);
+        switch (click) {
+            case TO_POPUP -> {
+                return false;
+            }
+            case OPEN_TAB -> selectTab(tab);
+            case CLOSE, CLOSE_AND_PASS -> {
+                closePopup();
+                this.pages.get(this.currentTab).onShown();
+            }
+        }
+        if (click == SequencerFrameLayout.PopupClick.CLOSE_AND_PASS) {
+            return false;
+        }
+        this.swallowedButton = event.button();
+        return true;
     }
 
     /**
@@ -611,31 +632,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         SequencerMenu menu = this.menu;
         this.covered.uncover();
         menu.inventorySlots.forEach(slot -> menu.setActive(slot, false));
-        menu.setActive(menu.storageSlot, false);
-        menu.setActive(menu.dnaInputSlot, false);
-        menu.setActive(menu.emptyVialOutputSlot, false);
-        menu.setActive(menu.waterInputSlot, false);
-        menu.setActive(menu.boneMatterInputSlot, false);
-        menu.setActive(menu.sugarInputSlot, false);
-        menu.setActive(menu.plantMatterInputSlot, false);
-        menu.setActive(menu.emptyVialInputSlot, false);
-        menu.setActive(menu.dnaTestTubeOutputSlot, false);
+        for (Slot display : this.displaySlots) {
+            menu.setActive(menu.getSlot(display.getContainerSlot()), false);
+        }
         this.popup.close(this.frameSeconds);
-    }
-
-    /** Returns true inside the 351 px area of the frame and the page's slots. */
-    private boolean isInFrame(double mouseX, double mouseY) {
-        return mouseX >= this.leftPos
-                && mouseX < this.leftPos + this.imageWidth
-                && mouseY >= this.topPos
-                && mouseY < this.topPos + this.imageHeight;
-    }
-
-    private boolean isOutsideInventory(double mouseX, double mouseY) {
-        return mouseX < this.leftPos + 87
-                || mouseX > this.leftPos + this.imageWidth - 87
-                || mouseY < this.topPos + 31
-                || mouseY > this.topPos + this.imageHeight - 31;
     }
 
     /** Gives a key to the shown page first: vanilla's Esc would close the screen at once. */
@@ -646,13 +646,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (this.getFocused() != null
-                && this.isDragging()
-                && event.button() == 0
-                && this.getFocused().mouseDragged(event, dragX, dragY)) {
-            return true;
-        }
-        return super.mouseDragged(event, dragX, dragY);
+        return this.rightDrag.drag(event, dragX, dragY)
+                || (this.getFocused() != null
+                        && this.isDragging()
+                        && event.button() == 0
+                        && this.getFocused().mouseDragged(event, dragX, dragY))
+                || super.mouseDragged(event, dragX, dragY);
     }
 
     /**
@@ -661,6 +660,9 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (this.rightDrag.release(event)) {
+            return true;
+        }
         if (event.button() == this.swallowedButton) {
             this.swallowedButton = NO_BUTTON;
             return true;
@@ -900,16 +902,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     /** Returns true while a machine slot is open, so the player inventory shows over the page. */
     boolean showInventory() {
-        SequencerMenu menu = this.menu;
-        return menu.storageSlot.isActive()
-                || menu.dnaInputSlot.isActive()
-                || menu.emptyVialOutputSlot.isActive()
-                || menu.waterInputSlot.isActive()
-                || menu.boneMatterInputSlot.isActive()
-                || menu.sugarInputSlot.isActive()
-                || menu.plantMatterInputSlot.isActive()
-                || menu.emptyVialInputSlot.isActive()
-                || menu.dnaTestTubeOutputSlot.isActive();
+        for (Slot display : this.displaySlots) {
+            if (this.menu.getSlot(display.getContainerSlot()).isActive()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

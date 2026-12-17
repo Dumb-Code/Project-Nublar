@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrachiosaurusdoesnotdrinkwherewaterturnedtolava",
+  "function": "projectnublar:abrachiosaurusdoesnotdrinkwherewaterturnedtolava",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

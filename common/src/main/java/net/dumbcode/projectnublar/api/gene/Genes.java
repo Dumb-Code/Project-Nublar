@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.api.gene;
 
 import com.mojang.serialization.Codec;
 import java.util.Objects;
-import net.dumbcode.projectnublar.ProjectNublar;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -28,6 +28,7 @@ public class Genes {
      * @param kind the kind of value that the gene holds
      */
     public record Gene(String name, GeneGroup group, GeneKind kind) {
+        private static final String NAME_KEY = "gene." + Constants.MODID + ".";
         private static final String STRENGTH = "strength";
         private static final String DEFENSE = "defense";
 
@@ -59,15 +60,16 @@ public class Genes {
          */
         public Component getTooltip(double value) {
             long whole = Math.round(value);
-            return Component.literal(ProjectNublar.checkReplace(name()))
+            return Component.translatable(NAME_KEY + name())
                     .append(Component.literal(": "))
                     .append(Component.literal(String.valueOf(whole))
                             .withStyle(whole > 0 ? ChatFormatting.GREEN : ChatFormatting.RED)
                             .append(Component.literal("%")));
         }
 
+        /** Returns the gene's short name, as the gene views show it. */
         public Component getTooltip() {
-            return Component.literal(ProjectNublar.checkReplace(name()));
+            return Component.translatable(NAME_KEY + name());
         }
 
 

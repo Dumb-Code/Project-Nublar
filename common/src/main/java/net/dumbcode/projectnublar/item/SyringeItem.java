@@ -5,6 +5,7 @@ import dev.architectury.event.events.common.InteractionEvent;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
@@ -13,7 +14,6 @@ import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.syringe.rule.DrawKind;
 import net.dumbcode.projectnublar.syringe.rule.DrawYield;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -25,9 +25,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.fish.TropicalFish;
-import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -136,11 +134,8 @@ public class SyringeItem extends DNADataItem {
         sample.setSource(DnaSource.SYRINGE);
         sample.setEntityType(donor);
         sample.setDnaPercentage(DrawYield.fraction(level.getRandom().nextDouble()));
-        if (target instanceof Parrot parrot) {
-            sample.setVariant(parrot.getVariant().getSerializedName());
-        } else if (target instanceof Cat cat) {
-            sample.setVariant(cat.getVariant().getRegisteredName());
-        } else if (target instanceof TropicalFish fish) {
+        sample.setVariant(AnimalVariants.of(target));
+        if (target instanceof TropicalFish fish) {
             sample.addTFish(fish);
         }
         sample.saveTo(filled);
@@ -202,25 +197,9 @@ public class SyringeItem extends DNADataItem {
 
     static void appendSampleTooltip(DNAData sample, Consumer<Component> tooltips) {
         tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.contains",
-                DNAData.percentText(sample.getDnaPercentage()), donorLabel(sample)));
+                DNAData.percentText(sample.getDnaPercentage()), sample.getDonorLabel()));
         if (sample.getEntityType() == EntityTypes.TROPICAL_FISH) {
             tooltips.accept(sample.getFormattedFishColours());
         }
-    }
-
-    private static Component donorLabel(DNAData sample) {
-        EntityType<?> type = sample.getEntityType();
-        Component species = type.getDescription();
-        String variant = sample.getVariant();
-        if (variant == null || (type != EntityTypes.PARROT && type != EntityTypes.CAT)) {
-            return species;
-        }
-        Identifier id = Identifier.tryParse(variant);
-        if (id == null) {
-            return species;
-        }
-        String prefix = type == EntityTypes.PARROT ? "tooltip.projectnublar.syringe.parrot"
-                : "tooltip.projectnublar.syringe.cat";
-        return Component.translatableWithFallback(id.toLanguageKey(prefix), "%s", species);
     }
 }

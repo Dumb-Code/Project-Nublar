@@ -12,10 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The survival recipe for upgrading a batch of Power Conduits. */
+/** The survival recipe for upgrading a batch of Power Cables. */
 final class ConduitRecipesTest {
-    private static final String COPPER = "projectnublar:power_conduit";
-    private static final String GOLD = "projectnublar:gold_power_conduit";
+    private static final String COPPER = "projectnublar:power_cable";
+    private static final String GOLD = "projectnublar:gold_power_cable";
 
     @Test
     void eightPowerConduitsAroundAGoldIngotGiveEightGoldPowerConduits() throws IOException {
@@ -39,7 +39,7 @@ final class ConduitRecipesTest {
     void aPowerConduitUnlocksTheGoldRecipe() throws IOException {
         JsonObject advancement = read("advancement/recipes/misc");
         JsonObject criterion =
-                advancement.getAsJsonObject("criteria").getAsJsonObject("has_power_conduit");
+                advancement.getAsJsonObject("criteria").getAsJsonObject("has_power_cable");
         assertEquals("minecraft:inventory_changed", criterion.get("trigger").getAsString());
         JsonElement items = criterion.getAsJsonObject("conditions").getAsJsonArray("items").get(0);
         assertEquals(COPPER, items.getAsJsonObject().get("items").getAsString());
@@ -48,7 +48,7 @@ final class ConduitRecipesTest {
     }
 
     private static JsonObject read(String folder) throws IOException {
-        String path = "/data/projectnublar/" + folder + "/gold_power_conduit.json";
+        String path = "/data/projectnublar/" + folder + "/gold_power_cable.json";
         var stream = ConduitRecipesTest.class.getResourceAsStream(path);
         assertNotNull(stream, path);
         try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {

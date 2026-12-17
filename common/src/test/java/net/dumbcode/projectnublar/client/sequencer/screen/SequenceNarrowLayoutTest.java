@@ -389,21 +389,19 @@ class SequenceNarrowLayoutTest {
         return entry;
     }
 
-    /** D353: the squares leave their place of the mock-up only for a name that needs the room. */
+    /** D353: the squares of the rows line up, so a long name is cut and moves no square. */
     @Test
-    void theSquaresOfALongGeneNameMoveRight() {
+    void aLongGeneNameIsCutAndItsSquaresStayInPlace() {
         assertEquals(82, rowOf("heat", 2, GeneRow.Places.WIDE).grid().x());
 
-        // 16 characters: 4 + 96 + 2. The count "0/2" starts at 121.
-        GeneRow moved = rowOf("stomach_capacity", 1, GeneRow.Places.WIDE);
-        assertEquals(102, moved.grid().x());
-        assertNull(moved.cutText());
+        // 16 characters are 96 px; the name has 82 - 4 - 2.
+        GeneRow cut = rowOf("stomach_capacity", 1, GeneRow.Places.WIDE);
+        assertEquals(82, cut.grid().x());
+        assertNotNull(cut.cutText());
 
-        GeneRow full = rowOf("a_name_that_is_far_too_long", 2, GeneRow.Places.WIDE);
-        assertEquals(139 - 18 - 4 - 10, full.grid().x(), "as far as the count allows");
-        assertNotNull(full.cutText());
-
-        assertEquals(162, rowOf("stomach_capacity", 2, GeneRow.Places.NARROW).grid().x());
+        GeneRow narrow = rowOf("stomach_capacity", 2, GeneRow.Places.NARROW);
+        assertEquals(162, narrow.grid().x());
+        assertNull(narrow.cutText());
     }
 
     /** Makes the fitted row of a gene, whose name has the length of its id. */

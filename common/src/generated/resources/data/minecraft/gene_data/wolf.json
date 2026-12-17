@@ -9,6 +9,9 @@
     "black": [
       3749436
     ],
+    "chestnut": [
+      14794926
+    ],
     "pale": [
       13881295
     ],
@@ -29,9 +32,8 @@
     ]
   },
   "genes": {
-    "projectnublar:herd_size": 75.0,
     "projectnublar:intelligence": 75.0,
-    "projectnublar:pack_size": 75.0,
+    "projectnublar:social": 75.0,
     "projectnublar:speed": 25.0,
     "projectnublar:tamability": 100.0
   }

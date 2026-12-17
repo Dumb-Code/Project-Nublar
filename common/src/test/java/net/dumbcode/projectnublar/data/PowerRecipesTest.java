@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** The shipped crafting recipes for the Basic Generator and Power Conduit. */
+/** The shipped crafting recipes for the Basic Generator and Power Cable. */
 class PowerRecipesTest {
     private static final String FOLDER = "/data/projectnublar/recipe/";
     private static final String IRON = "#c:ingots/iron";
@@ -30,7 +30,7 @@ class PowerRecipesTest {
                             Map.of("I", IRON, "C", COPPER, "R", REDSTONE, "F", FURNACE),
                             1),
                     new ShapedRow(
-                            "power_conduit",
+                            "power_cable",
                             List.of("CCC", "RRR", "CCC"),
                             Map.of("C", COPPER, "R", REDSTONE),
                             16));

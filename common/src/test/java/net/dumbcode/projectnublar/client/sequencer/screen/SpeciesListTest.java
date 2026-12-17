@@ -8,12 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.jetbrains.annotations.Nullable;
@@ -138,17 +147,85 @@ class SpeciesListTest {
         assertEquals(0, scroll.target(), TOLERANCE);
     }
 
+    /** The shipped English for the labels, over the game's own names of the animals. */
+    private static void inShippedEnglish(Runnable test) throws IOException {
+        Language game = Language.getInstance();
+        Map<String, String> texts = new HashMap<>();
+        try (InputStream stream =
+                SpeciesListTest.class.getResourceAsStream(
+                        "/assets/projectnublar/lang/en_us.json")) {
+            assertNotNull(stream);
+            Language.loadFromJson(stream, texts::put);
+        }
+        Language.inject(
+                new Language() {
+                    @Override
+                    public String getOrDefault(String key, String fallback) {
+                        return texts.getOrDefault(key, game.getOrDefault(key, fallback));
+                    }
+
+                    @Override
+                    public boolean has(String key) {
+                        return texts.containsKey(key) || game.has(key);
+                    }
+
+                    @Override
+                    public boolean isDefaultRightToLeft() {
+                        return false;
+                    }
+
+                    @Override
+                    public FormattedCharSequence getVisualOrder(FormattedText text) {
+                        return game.getVisualOrder(text);
+                    }
+                });
+        try {
+            test.run();
+        } finally {
+            Language.inject(game);
+        }
+    }
+
     @Test
-    void theRowsAreSortedByNameAndAVariantIsPartOfTheName() {
+    void theRowsAreSortedByNameAndAVariantIsPartOfTheName() throws IOException {
+        inShippedEnglish(SpeciesListTest::checkSortedNames);
+    }
+
+    private static void checkSortedNames() {
         DriveData drive = add(DriveData.EMPTY, EntityTypes.PIG, null, 0.3);
         drive = add(drive, EntityTypes.PARROT, "red_blue", 0.2);
         drive = add(drive, EntityTypes.CAT, "minecraft:tabby", 0.4);
         drive = add(drive, EntityTypes.COW, null, 0.5);
 
-        List<String> names =
-                list(drive).rows().stream().map(row -> row.name().getString()).toList();
+        List<SpeciesRow> rows = list(drive).rows();
 
-        assertEquals(List.of("Cow", "Pig", "Red Blue Parrot", "Tabby Cat"), names);
+        assertEquals(
+                List.of("Cow", "Pig", "Red Parrot", "Tabby Cat"),
+                rows.stream().map(row -> row.name().getString()).toList());
+        SpeciesRow cat = rows.getLast();
+        assertNull(cat.cutText(), "a short name is whole");
+        cat.fit(text -> 100 * text.length());
+        assertEquals("Tabby Cat", cat.cutText().getString(), "a cut name shows whole on demand");
+    }
+
+    /** Compared as components: the text of a new label is not needed to prove the shared rule. */
+    @Test
+    void aRowNamesAHorseByItsCoatAndItsMarking() {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.HORSE, "chestnut.white_dots", 0.2);
+
+        Component coat = label("horse.minecraft.chestnut", EntityTypes.HORSE.getDescription());
+
+        assertEquals(
+                label("horse.marking.minecraft.white_dots", coat),
+                list(drive).rows().getFirst().name());
+    }
+
+    private static Component label(String key, Component animal) {
+        // A coat or variant with no line shows the words of its id; a marking shows its coat alone.
+        String words = ProjectNublar.checkReplace(key.substring(key.lastIndexOf('.') + 1));
+        String fallback = key.contains(".marking.") ? "%s" : words + " %s";
+        return Component.translatableWithFallback(
+                "tooltip.projectnublar.syringe." + key, fallback, animal);
     }
 
     @Test

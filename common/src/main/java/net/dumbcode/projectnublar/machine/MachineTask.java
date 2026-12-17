@@ -176,6 +176,21 @@ public abstract class MachineTask {
     }
 
     /**
+     * Moves the current run to its last tick, so that the next paid tick ends it on the normal path
+     * ({@link #advance}). A task that does not run, or that is at its last tick, stays as it is.
+     *
+     * @return true when the progress moved
+     */
+    final boolean skipToLastTick() {
+        int lastTick = currentRunTimeTicks() - 1;
+        if (!this.running || this.progressTicks >= lastTick) {
+            return false;
+        }
+        this.progressTicks = lastTick;
+        return true;
+    }
+
+    /**
      * Sets the progress from a save.
      *
      * @param ticks the saved progress; a value below 0 counts as 0, and a value above

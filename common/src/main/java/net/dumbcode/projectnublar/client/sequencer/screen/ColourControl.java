@@ -403,7 +403,7 @@ final class ColourControl {
         if (selected == null || !this.keys.contains(selected)) {
             this.state.select(this.keys.isEmpty() ? null : this.keys.getFirst());
         }
-        this.swapUseful = hasTwoSwatches(shown);
+        this.swapUseful = ColourRules.followSwap(this.state, shown);
         int extra = shown.editSlots() - PIPS_IN_VIEW;
         this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
         this.usage = GeneGrid.usage(shown);
@@ -411,17 +411,6 @@ final class ColourControl {
         this.tools.follow(selectedColour());
         place(this.slide);
         updateVisibility();
-    }
-
-    private static boolean hasTwoSwatches(EditModel model) {
-        for (EditModel.MixRow row : model.mixRows()) {
-            List<Integer> swatches =
-                    ColourRules.swatchColours(model.sources().table().of(row.animal()));
-            if (!row.base() && swatches.size() == ColourRules.SWATCHES) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void showRows(EditModel shown) {

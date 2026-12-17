@@ -40,6 +40,9 @@ class EditPreviewTest {
     /** More frames than the box's spring takes to come to rest. */
     private static final int SPRING_FRAMES = 120;
 
+    /** The steps of the wheel from one whole zoom to the next. */
+    private static final int WHEEL_STEPS_PER_ZOOM = Math.round(1 / PreviewView.ZOOM_STEP);
+
     /** The censor value of the default config, and the model and the drive of a show. */
     private static final int CENSOR_BELOW = 30;
 
@@ -170,6 +173,21 @@ class EditPreviewTest {
     }
 
     @Test
+    void aClickOnThePreviewKeepsAnOpenGenePanel() {
+        assertTrue(EditPreview.keepsPanel(true, true));
+        // With no panel open there is nothing to keep: the page goes on as before.
+        assertFalse(EditPreview.keepsPanel(false, true));
+    }
+
+    @Test
+    void aClickBesideThePreviewStillClosesIt() {
+        // The same open panel: a click on the preview keeps it, a click beside it does not.
+        assertTrue(EditPreview.keepsPanel(true, true));
+        assertFalse(EditPreview.keepsPanel(true, false));
+        assertFalse(EditPreview.keepsPanel(false, false));
+    }
+
+    @Test
     void belowThirtyPercentTheAnimalIsCensoredAndAtThirtyItIsNot() {
         int below = EditGates.DEFAULTS.previewCensorBelow();
         assertEquals(30, below);
@@ -277,8 +295,9 @@ class EditPreviewTest {
         PreviewView view = new PreviewView();
         // Zoomed toward the right side of the wide box, before the picker opens.
         for (int step = 0; step < 3; step++) {
-            zoomAt(view, 1, wideBox.right() - 10, wideBox.top() + 50, wideBox);
+            zoomAt(view, WHEEL_STEPS_PER_ZOOM, wideBox.right() - 10, wideBox.top() + 50, wideBox);
         }
+        assertEquals(PreviewView.MAX_ZOOM, view.zoom());
 
         // The box narrows: the pan is cut to it, so the zoomed preview still covers the box.
         clampPan(view, narrowBox);
@@ -312,40 +331,17 @@ class EditPreviewTest {
     }
 
     @Test
-    void theWheelZoomsOneStepAtATimeFromOneToFourTimes() {
-        PreviewView view = new PreviewView();
-        ScreenRectangle window = EditLayout.previewBox(false);
-        double x = window.left() + window.width() / 2.0;
-        double y = window.top() + window.height() / 2.0;
-
-        assertFalse(zoomAt(view, -1, x, y, window));
-        assertTrue(zoomAt(view, 1, x, y, window));
-        assertTrue(zoomAt(view, 1, x, y, window));
-        assertTrue(zoomAt(view, 1, x, y, window));
-        assertEquals(4, view.zoom());
-        assertFalse(zoomAt(view, 1, x, y, window));
-        assertEquals(PreviewView.MAX_ZOOM, view.zoom());
-        assertTrue(zoomAt(view, -1, x, y, window));
-        assertEquals(3, view.zoom());
-        // A fast wheel gives two steps at once; the zoom stops at 1x.
-        assertTrue(zoomAt(view, -2, x, y, window));
-        assertEquals(1, view.zoom());
-        assertTrue(zoomAt(view, 9, x, y, window));
-        assertEquals(PreviewView.MAX_ZOOM, view.zoom());
-    }
-
-    @Test
     void aZoomKeepsThePointUnderThePointerInPlace() {
         PreviewView view = new PreviewView();
         ScreenRectangle window = EditLayout.previewBox(false);
         float pointerX = 150;
         float pointerY = 50;
 
-        zoomAt(view, 1, pointerX, pointerY, window);
+        zoomAt(view, WHEEL_STEPS_PER_ZOOM, pointerX, pointerY, window);
         assertEquals(pointerX, screenX(view, pointerX, window), TOLERANCE);
         assertEquals(pointerY, screenY(view, pointerY, window), TOLERANCE);
         // The point under the pointer at 2x stays there at 3x as well.
-        zoomAt(view, 1, pointerX, pointerY, window);
+        zoomAt(view, WHEEL_STEPS_PER_ZOOM, pointerX, pointerY, window);
         assertEquals(pointerX, screenX(view, pointerX, window), TOLERANCE);
         assertEquals(pointerY, screenY(view, pointerY, window), TOLERANCE);
     }
@@ -356,14 +352,19 @@ class EditPreviewTest {
         for (ScreenRectangle window :
                 new ScreenRectangle[] {EditLayout.previewBox(false), INSPECT}) {
             for (int step = 0; step < 3; step++) {
-                zoomAt(view, 1, window.left() - 40, window.bottom() + 40, window);
+                zoomAt(
+                        view,
+                        WHEEL_STEPS_PER_ZOOM,
+                        window.left() - 40,
+                        window.bottom() + 40,
+                        window);
             }
             assertTrue(screenX(view, window.left(), window) <= window.left() + TOLERANCE);
             assertTrue(screenX(view, window.right(), window) >= window.right() - TOLERANCE);
             assertTrue(screenY(view, window.top(), window) <= window.top() + TOLERANCE);
             assertTrue(screenY(view, window.bottom(), window) >= window.bottom() - TOLERANCE);
             // Back at 1x every point is where it was.
-            zoomAt(view, -3, 0, 0, window);
+            zoomAt(view, -3 * WHEEL_STEPS_PER_ZOOM, 0, 0, window);
             assertEquals(window.left(), screenX(view, window.left(), window), TOLERANCE);
             assertEquals(window.top(), screenY(view, window.top(), window), TOLERANCE);
         }

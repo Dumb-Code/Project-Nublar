@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -35,20 +36,31 @@ final class SyringeItemFilesTest {
     private static final String DEFINITION = "assets/projectnublar/items/syringe.json";
     private static final String MODELS = "assets/projectnublar/models/item/";
     private static final int SIZE = 16;
+
+    /** The whole syringes; {@code syringe_fill_glow} is a fill without a needle. */
+    private static final List<String> SYRINGES =
+            List.of(
+                    "syringe",
+                    "syringe_blood",
+                    "syringe_blood_blue",
+                    "syringe_blood_glow",
+                    "syringe_blood_yellow",
+                    "syringe_embryo");
+
     private static final Set<Pixel> FILL =
             Set.of(
-                    new Pixel(8, 6),
+                    new Pixel(5, 5),
+                    new Pixel(6, 5),
+                    new Pixel(5, 6),
+                    new Pixel(6, 6),
+                    new Pixel(7, 6),
+                    new Pixel(6, 7),
                     new Pixel(7, 7),
                     new Pixel(8, 7),
-                    new Pixel(9, 7),
-                    new Pixel(6, 8),
                     new Pixel(7, 8),
                     new Pixel(8, 8),
-                    new Pixel(5, 9),
-                    new Pixel(6, 9),
-                    new Pixel(7, 9),
-                    new Pixel(5, 10),
-                    new Pixel(6, 10));
+                    new Pixel(9, 8),
+                    new Pixel(8, 9));
     private static final Map<Integer, Shades> SHADES =
             Map.of(
                     0xFF96_2C1C, new Shades(0xFF4A_90B8, 0xFF6E_C8F0, 0xFFDE_CE78),
@@ -57,12 +69,44 @@ final class SyringeItemFilesTest {
                     0xFF3E_0812, new Shades(0xFF1E_3B4C, 0xFF2D_5263, 0xFF5B_5531));
 
     @Test
-    void embryoSpriteIsTheAssetRepoSprite() throws IOException, NoSuchAlgorithmException {
-        Path sprite = ITEM.resolve("syringe_embryo.png");
-        byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(sprite));
+    void embryoSpriteIsTheAssetRepoSpriteTurnedClockwise()
+            throws IOException, NoSuchAlgorithmException {
+        BufferedImage embryo = sprite("syringe_embryo");
+        ByteBuffer turnedBack = ByteBuffer.allocate(SIZE * SIZE * Integer.BYTES);
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                turnedBack.putInt(embryo.getRGB(SIZE - 1 - y, x));
+            }
+        }
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(turnedBack.array());
         assertEquals(
-                "5becc92ca8b44eefc75ea9a0485fa47eb598d3369323a309da0fbfd6053d58ad",
+                "627d264c400def0fd0b0fc642ea16ce1f46c4a7711ca9369bfe94f9826758fe1",
                 HexFormat.of().formatHex(hash));
+    }
+
+    @Test
+    void theNeedleTipIsAtTheTopLeftOfEverySyringeSprite() throws IOException {
+        int far = SIZE - 1;
+        for (String name : SYRINGES) {
+            BufferedImage syringe = sprite(name);
+            int tip = cornerDistance(syringe, 0, 0);
+            assertTrue(tip < cornerDistance(syringe, far, 0), name);
+            assertTrue(tip < cornerDistance(syringe, 0, far), name);
+            assertTrue(tip < cornerDistance(syringe, far, far), name);
+        }
+    }
+
+    /** Returns the steps from a corner to the nearest opaque pixel. */
+    private static int cornerDistance(BufferedImage image, int cornerX, int cornerY) {
+        int nearest = Integer.MAX_VALUE;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (image.getRGB(x, y) >>> 24 == 255) {
+                    nearest = Math.min(nearest, Math.abs(x - cornerX) + Math.abs(y - cornerY));
+                }
+            }
+        }
+        return nearest;
     }
 
     @Test
@@ -150,23 +194,95 @@ final class SyringeItemFilesTest {
     }
 
     @Test
-    void theFullBrightFillIsOneElementAtLightFifteen() throws IOException {
-        JsonObject model = read(MAIN.resolve(MODELS + "syringe_fill_glow.json"));
-        JsonArray elements = model.getAsJsonArray("elements");
-        assertEquals(1, elements.size());
-        JsonObject fill = elements.get(0).getAsJsonObject();
-        assertEquals(15, fill.get("light_emission").getAsInt());
-        assertEquals(JsonParser.parseString("[0, 0, 7.49]"), fill.get("from"));
-        assertEquals(JsonParser.parseString("[16, 16, 8.51]"), fill.get("to"));
-        JsonObject faces = fill.getAsJsonObject("faces");
-        assertEquals(Set.of("north", "south"), faces.keySet());
-        for (String face : faces.keySet()) {
-            assertEquals("#layer0", faces.getAsJsonObject(face).get("texture").getAsString());
+    void everyGlowElementHasSixFacesAndFullEmission() throws IOException {
+        for (JsonObject element : glowElements()) {
+            assertEquals(15, element.get("light_emission").getAsInt());
+            JsonObject faces = element.getAsJsonObject("faces");
+            assertEquals(Set.of("north", "south", "west", "east", "up", "down"), faces.keySet());
+            for (String face : faces.keySet()) {
+                assertEquals("#layer0", faces.getAsJsonObject(face).get("texture").getAsString());
+            }
         }
+    }
+
+    @Test
+    void theGlowElementsCoverEveryFillPixelAndNoOther() throws IOException {
+        Set<Pixel> covered = new HashSet<>();
+        for (JsonObject element : glowElements()) {
+            GlowRow row = GlowRow.of(element);
+            for (int x = row.left(); x < row.right(); x++) {
+                assertTrue(covered.add(new Pixel(x, row.y())), "Two elements at " + x + " " + row);
+            }
+            JsonObject faces = element.getAsJsonObject("faces");
+            assertUv(faces, "north", row.right(), row.y(), row.left());
+            assertUv(faces, "up", row.left(), row.y(), row.right());
+            assertUv(faces, "down", row.left(), row.y(), row.right());
+            assertUv(faces, "west", row.left(), row.y(), row.left() + 1);
+            assertUv(faces, "east", row.right() - 1, row.y(), row.right());
+        }
+        assertEquals(FILL, covered);
+    }
+
+    /** The unlit fill of the sprite below ends on whole pixels and at depths 7.5 and 8.5. */
+    @Test
+    void theGlowLiesOutsideTheUnlitFillOnEverySide() throws IOException {
+        for (JsonObject element : glowElements()) {
+            GlowRow row = GlowRow.of(element);
+            double[] from = corner(element, "from");
+            double[] to = corner(element, "to");
+            double[] unlitFrom = {row.left(), SIZE - 1 - row.y(), 7.5};
+            double[] unlitTo = {row.right(), SIZE - row.y(), 8.5};
+            for (int axis = 0; axis < from.length; axis++) {
+                assertGap(unlitFrom[axis] - from[axis], row);
+                assertGap(to[axis] - unlitTo[axis], row);
+            }
+        }
+    }
+
+    @Test
+    void noTwoGlowElementsOfAdjacentRowsShareAPlane() throws IOException {
+        List<JsonObject> elements = glowElements();
         assertEquals(
-                JsonParser.parseString("[16, 0, 0, 16]"), faces.getAsJsonObject("north").get("uv"));
-        assertEquals(
-                JsonParser.parseString("[0, 0, 16, 16]"), faces.getAsJsonObject("south").get("uv"));
+                List.of(
+                        new GlowRow(5, 7, 5),
+                        new GlowRow(5, 8, 6),
+                        new GlowRow(6, 9, 7),
+                        new GlowRow(7, 10, 8),
+                        new GlowRow(8, 9, 9)),
+                elements.stream().map(GlowRow::of).toList());
+        for (int i = 1; i < elements.size(); i++) {
+            for (String end : List.of("from", "to")) {
+                double[] above = corner(elements.get(i - 1), end);
+                double[] below = corner(elements.get(i), end);
+                for (int axis = 0; axis < above.length; axis++) {
+                    assertTrue(Math.abs(above[axis] - below[axis]) > 0.005, end + " of row " + i);
+                }
+            }
+        }
+    }
+
+    /** Requires a gap that separates two faces and stays too small to see. */
+    private static void assertGap(double gap, GlowRow row) {
+        assertTrue(gap > 0.005 && gap < 0.025, "Gap " + gap + " at " + row);
+    }
+
+    private static void assertUv(JsonObject faces, String face, int startU, int y, int endU) {
+        JsonArray expected = new JsonArray();
+        List.of(startU, y, endU, y + 1).forEach(expected::add);
+        assertEquals(expected, faces.getAsJsonObject(face).get("uv"), face);
+    }
+
+    private static List<JsonObject> glowElements() throws IOException {
+        JsonObject model = read(MAIN.resolve(MODELS + "syringe_fill_glow.json"));
+        return model.getAsJsonArray("elements").asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .toList();
+    }
+
+    private static double[] corner(JsonObject element, String end) {
+        return element.getAsJsonArray(end).asList().stream()
+                .mapToDouble(JsonElement::getAsDouble)
+                .toArray();
     }
 
     @Test
@@ -323,6 +439,17 @@ final class SyringeItemFilesTest {
     }
 
     private record Pixel(int x, int y) {}
+
+    /** The run of sprite pixels that one glow element shows on its south face. */
+    private record GlowRow(int left, int right, int y) {
+        static GlowRow of(JsonObject element) {
+            JsonArray uv =
+                    element.getAsJsonObject("faces").getAsJsonObject("south").getAsJsonArray("uv");
+            int y = uv.get(1).getAsInt();
+            assertEquals(y + 1, uv.get(3).getAsInt(), "An element shows one row");
+            return new GlowRow(uv.get(0).getAsInt(), uv.get(2).getAsInt(), y);
+        }
+    }
 
     private record Shades(int blue, int glow, int yellow) {}
 }

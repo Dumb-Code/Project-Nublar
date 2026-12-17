@@ -39,8 +39,9 @@ import net.minecraft.world.entity.EntityTypes;
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
  *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578);
  *   <li>a natural colour for each layer that the player did not colour, from the species' palettes
- *       (an offset layer follows its source); a morph replaces that palette roll. The colours sit
- *       in the variation, apart from the player's, so they use no edit slot.
+ *       (an offset layer follows its source), spread by the species' {@code look.colour_range}; a
+ *       morph replaces that palette roll. The colours sit in the variation, apart from the
+ *       player's, so they use no edit slot.
  * </ul>
  *
  * <p>The colour buttons of the Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every
@@ -139,8 +140,7 @@ public final class CloneRoll {
         // A morph replaces the palette roll.
         Map<VariantLayer, LayerColour> colours =
                 morph == Morph.NONE
-                        ? naturalColours(
-                                species.look().palettes(), gender, genome.layerColours(), random)
+                        ? naturalColours(species.look(), gender, genome.layerColours(), random)
                         : Map.of();
         return genome.withVariation(
                 new CloneVariation(
@@ -168,7 +168,7 @@ public final class CloneRoll {
             SpeciesData species, Gender gender, RandomSource random) {
         Objects.requireNonNull(gender, "gender");
         Objects.requireNonNull(random, "random");
-        return Map.copyOf(naturalColours(species.look().palettes(), gender, Map.of(), random));
+        return Map.copyOf(naturalColours(species.look(), gender, Map.of(), random));
     }
 
     /**
@@ -348,28 +348,29 @@ public final class CloneRoll {
     }
 
     /**
-     * The palette roll, over the entries of {@code gender} and of both sexes: a colour for each
-     * layer that has palettes and is not in {@code kept} (the player's colours), then for each
-     * offset layer not in {@code kept} whose source has a colour, the player's or a rolled one. It
-     * returns the rolled colours only, and none past {@link DinoData#MAX_LAYER_COLOURS} with {@code
-     * kept}.
+     * The palette roll, over the entries of {@code gender} and of both sexes: a colour, scaled by
+     * the species' {@link SpeciesData.Look#colourRange()}, for each layer that has palettes and is
+     * not in {@code kept} (the player's colours), then for each offset layer not in {@code kept}
+     * whose source has a colour, the player's or a rolled one. It returns the rolled colours only,
+     * and none past {@link DinoData#MAX_LAYER_COLOURS} with {@code kept}.
      */
     private static Map<VariantLayer, LayerColour> naturalColours(
-            List<Palette.Layer> all,
+            SpeciesData.Look look,
             Gender gender,
             Map<VariantLayer, LayerColour> kept,
             RandomSource random) {
         Map<VariantLayer, LayerColour> colours = new HashMap<>(kept);
-        for (Palette.Layer layer : all) {
+        for (Palette.Layer layer : look.palettes()) {
             if (!layer.isFor(gender)
                     || layer.palettes().isEmpty()
                     || !hasRoom(colours, layer.key())) {
                 continue;
             }
             Palette.pick(layer.palettes(), random)
-                    .ifPresent(palette -> colours.put(layer.key(), palette.roll(random)));
+                    .map(palette -> palette.roll(random, layer.centre(), look.colourRange()))
+                    .ifPresent(colour -> colours.put(layer.key(), colour));
         }
-        for (Palette.Layer layer : all) {
+        for (Palette.Layer layer : look.palettes()) {
             if (!layer.isFor(gender)
                     || layer.offset().isEmpty()
                     || !hasRoom(colours, layer.key())) {

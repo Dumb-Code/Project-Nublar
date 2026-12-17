@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -13,7 +17,13 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityTypes;
@@ -22,8 +32,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The texts of the info card in the shipped English: time period, diet and clone stats. */
+/**
+ * The texts of the info card in the shipped English: time period, diet and clone stats, and the
+ * room of the name beside the sex button (F1.4d, D911).
+ */
 class InfoCardTextTest {
+    /** The place of the name's tag from the model area's corner in the two frames. */
+    private static final int WIDE_NAME_STEP = 2;
+
+    private static final int NARROW_NAME_STEP = 3;
+
     private static final String EN_US = "/assets/projectnublar/lang/en_us.json";
     private static final AnimalCard CARNIVORE = new AnimalCard(AnimalCard.Diet.CARNIVORE);
     private static final AnimalCard HERBIVORE = new AnimalCard(AnimalCard.Diet.HERBIVORE);
@@ -98,6 +116,148 @@ class InfoCardTextTest {
         assertEquals(0xFFE08080, cow.get(1).colour(), "a failure is red");
         assertEquals(
                 "0", InfoCard.stats(DriveData.EMPTY, EntityTypes.COW).get(1).value().getString());
+    }
+
+    /**
+     * Every name with a sex button is in front of it: the longest one of the mod's dinosaurs whole,
+     * and a longer one, as another language may have, with its start and its whole name on hover.
+     */
+    @Test
+    void theNameEndsBeforeTheSexButton() {
+        for (boolean narrow : new boolean[] {false, true}) {
+            InfoCard card = placed(narrow);
+            AbstractWidget sexButton = card.widgets().get(1);
+            card.fitName(Component.literal("Tyrannosaurus"), true, new FixedWidths());
+            assertTrue(card.nameRight() < sexButton.getX());
+            assertNull(nameTooltip(card, narrow, 10), "not cut");
+
+            card.fitName(Component.literal("Velociraptor Mongoliensis"), true, new FixedWidths());
+            assertTrue(card.nameRight() < sexButton.getX());
+            Component full = nameTooltip(card, narrow, 10);
+            assertNotNull(full);
+            assertEquals("Velociraptor Mongoliensis", full.getString());
+            int textEnd = card.nameRight() - modelArea(narrow).left();
+            assertNull(nameTooltip(card, narrow, textEnd), "the hover text ends with the tag");
+        }
+    }
+
+    /** The room of the tag before the button came: 136 and 160 px less both margins. */
+    @Test
+    void aNameWithNoSexButtonKeepsItsRoom() {
+        Font font = new FixedWidths();
+        InfoCard wide = placed(false);
+        InfoCard narrow = placed(true);
+        // 20 letters are 120 of 124 px, 24 letters are 144 of 146 px.
+        Component twenty = Component.literal("a".repeat(20));
+        Component twentyFour = Component.literal("a".repeat(24));
+
+        wide.fitName(twenty, false, font);
+        narrow.fitName(twentyFour, false, font);
+        assertNull(nameTooltip(wide, false, 10));
+        assertNull(nameTooltip(narrow, true, 10));
+
+        wide.fitName(twenty, true, font);
+        narrow.fitName(twentyFour, true, font);
+        assertNotNull(nameTooltip(wide, false, 10));
+        assertNotNull(nameTooltip(narrow, true, 10));
+    }
+
+    @Test
+    void theSexButtonIsInTheTopRightCornerAndTheInspectButtonInTheBottomRight() {
+        for (boolean narrow : new boolean[] {false, true}) {
+            ScreenRectangle area = modelArea(narrow);
+            List<AbstractWidget> widgets = placed(narrow).widgets();
+            ScreenRectangle sexButton = widgets.get(1).getRectangle();
+            ScreenRectangle inspectButton = widgets.get(2).getRectangle();
+
+            assertEquals(area.right(), sexButton.right());
+            assertEquals(area.top() + nameStep(narrow), sexButton.top(), "the name's row");
+            assertEquals(area.right(), inspectButton.right());
+            assertTrue(area.encompasses(inspectButton));
+            assertTrue(inspectButton.top() > area.top() + area.height() / 2);
+            assertFalse(sexButton.overlaps(inspectButton));
+        }
+    }
+
+    /** A zoomed and moved animal is at the same place after Inspect, by Back and by Esc. */
+    @Test
+    void closingTheInspectViewGivesTheCardItsPanBack() {
+        InfoCard card = placed(false);
+        PreviewView view = card.view();
+        ScreenRectangle area = modelArea(false);
+        int middleX = PreviewView.middle(area.left(), area.right());
+        int middleY = PreviewView.middle(area.top(), area.bottom());
+        view.zoomAt(4, middleX, middleY, area.left(), area.top(), area.right(), area.bottom());
+        view.pan(20, -9, area.left(), area.top(), area.right(), area.bottom());
+        PreviewInspectButton inspect = (PreviewInspectButton) card.widgets().get(2);
+        BackLink back = (BackLink) card.widgets().get(0);
+
+        for (boolean byEsc : new boolean[] {false, true}) {
+            inspect.onPress(null);
+            assertTrue(card.isInspecting());
+            assertEquals(0, view.screenX(0, 0), "the view opens centred");
+            assertEquals(0, view.screenY(0, 0));
+            if (byEsc) {
+                assertTrue(card.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+            } else {
+                back.onPress(null);
+            }
+            assertFalse(card.isInspecting());
+            assertEquals(2, view.zoom());
+            assertEquals(20, view.screenX(0, 0));
+            assertEquals(-9, view.screenY(0, 0));
+        }
+    }
+
+    /** Returns a card with no animal at its place in a frame at the screen's corner. */
+    static InfoCard placed(boolean narrow) {
+        InfoCard card = new InfoCard(new LegacyEntityPreview(), () -> {});
+        SequenceLayout layout = new SequenceLayout(narrow);
+        card.place(
+                layout.cardPanel(),
+                layout.inspect(),
+                narrow,
+                ContrastLevel.STANDARD,
+                new FixedWidths());
+        return card;
+    }
+
+    /** The model area of the mock-up in the card's panel. */
+    private static ScreenRectangle modelArea(boolean narrow) {
+        ScreenRectangle panel = new SequenceLayout(narrow).cardPanel();
+        CardModel.Area area = narrow ? CardModel.Area.NARROW : CardModel.Area.WIDE;
+        return new ScreenRectangle(
+                panel.left() + (narrow ? 4 : 3),
+                panel.top() + (narrow ? 17 : 2),
+                area.width(),
+                area.height());
+    }
+
+    private static int nameStep(boolean narrow) {
+        return narrow ? NARROW_NAME_STEP : WIDE_NAME_STEP;
+    }
+
+    /** Returns the hover text of the name's row at a step from the model area's left edge. */
+    private static Component nameTooltip(InfoCard card, boolean narrow, int stepX) {
+        ScreenRectangle area = modelArea(narrow);
+        return card.nameTooltip(area.left() + stepX, area.top() + nameStep(narrow) + 5);
+    }
+
+    /** Fixed advances for places without the game's glyphs. */
+    private static final class FixedWidths extends Font {
+        FixedWidths() {
+            super(null);
+        }
+
+        @Override
+        public int width(FormattedText text) {
+            return width(text.getString());
+        }
+
+        @Override
+        public int width(String text) {
+            return text.length() * 6;
+        }
     }
 
     /** A language that reads the shipped texts. */

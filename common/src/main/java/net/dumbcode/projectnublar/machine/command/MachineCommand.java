@@ -6,16 +6,28 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
+import dev.architectury.registry.registries.RegistrySupplier;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.InstantFinish;
+import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachineDefinitions;
+import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -25,17 +37,23 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The tester commands of the machine framework (T11), all under {@code /projectnublar machine}
- * and all for permission level 2 (game masters; the requirement sits on {@code machine}, so a
- * later {@code /projectnublar} subcommand of another package keeps its own):
+ * The tester commands, all for permission level 2 (game masters; the requirement sits on each
+ * subcommand of {@code /projectnublar}, so a later one of another package keeps its own). Under
+ * {@code /projectnublar machine} (the machine framework, T11):
  * <ul>
  * <li>{@code turbo on|off}: turns {@link MachineTurbo} on or off; the answer names the new
  * state.</li>
@@ -47,8 +65,15 @@ import org.jetbrains.annotations.Nullable;
  * player.</li>
  * <li>{@code layout <machine>}: sends the machine's slot layout
  * ({@code MachineLayout.describe()}) to the source.</li>
+ * <li>{@code finish}: ends the runs of the machine that the player looks at
+ * ({@link InstantFinish}); any block of the machine will do.</li>
  * </ul>
  * {@code <machine>} is a machine name of {@link MachineDefinitions}, which the command suggests.
+ * <p>
+ * {@code /projectnublar drive <dinosaur>} gives the player who runs it a Hard Drive that opens
+ * every edit of that dinosaur ({@link TesterDrive}). {@code <dinosaur>} is the entity id's path,
+ * such as {@code gallimimus}, which the command suggests.
+ * <p>
  * Each loader calls {@link #register} from its command registration event.
  */
 public final class MachineCommand {
@@ -66,18 +91,34 @@ public final class MachineCommand {
     public static final String KIT_KEY = "commands.projectnublar.machine.kit.success";
     /** The failure for a machine name that no machine has; its argument is the name. */
     public static final String UNKNOWN_KEY = "commands.projectnublar.machine.unknown";
+    /** The answer to {@code finish}; its argument is the number of runs. */
+    public static final String FINISH_DONE_KEY = "commands.projectnublar.machine.finish.done";
+    /** The failure of {@code finish} on a machine that runs nothing. */
+    public static final String FINISH_NOTHING_KEY = "commands.projectnublar.machine.finish.nothing";
+    /** The failure of {@code finish} when the player looks at no machine in reach. */
+    public static final String FINISH_NO_MACHINE_KEY =
+            "commands.projectnublar.machine.finish.no_machine";
+    /** The answer to {@code drive}; its argument is the dinosaur's name. */
+    public static final String DRIVE_KEY = "commands.projectnublar.drive.success";
+    /** The failure for a name that no dinosaur has; its argument is the name. */
+    public static final String UNKNOWN_DINOSAUR_KEY = "commands.projectnublar.drive.unknown";
 
     private static final String MACHINE_ARGUMENT = "machine";
+    private static final String DINOSAUR_ARGUMENT = "dinosaur";
     private static final double RIG_REACH_SQUARED = (double) RIG_REACH_BLOCKS * RIG_REACH_BLOCKS;
     private static final DynamicCommandExceptionType UNKNOWN_MACHINE =
             new DynamicCommandExceptionType(name -> Component.translatable(UNKNOWN_KEY, name));
+    private static final DynamicCommandExceptionType UNKNOWN_DINOSAUR =
+            new DynamicCommandExceptionType(
+                    name -> Component.translatable(UNKNOWN_DINOSAUR_KEY, name));
 
     private MachineCommand() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Registers {@code /projectnublar machine} with its four subcommands.
+     * Registers {@code /projectnublar machine} with its five subcommands, and
+     * {@code /projectnublar drive}.
      *
      * @param dispatcher the server's command dispatcher
      */
@@ -95,7 +136,12 @@ public final class MachineCommand {
                         .then(Commands.literal("kit")
                                 .executes(MachineCommand::giveKit))
                         .then(Commands.literal("layout")
-                                .then(machineArgument().executes(MachineCommand::sendLayout)))));
+                                .then(machineArgument().executes(MachineCommand::sendLayout)))
+                        .then(Commands.literal("finish")
+                                .executes(MachineCommand::finish)))
+                .then(Commands.literal("drive")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(dinosaurArgument().executes(MachineCommand::giveDrive))));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> machineArgument() {
@@ -222,6 +268,92 @@ public final class MachineCommand {
             throws CommandSyntaxException {
         String layout = machine(context).definition().layout().describe();
         context.getSource().sendSuccess(() -> Component.literal(layout), false);
+        return 1;
+    }
+
+    private static int finish(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        HitResult look = player.pick(player.blockInteractionRange(), 1, false);
+        OptionalInt runs = look instanceof BlockHitResult hit
+                        && hit.getType() == HitResult.Type.BLOCK
+                ? finishRuns(player.level(), hit.getBlockPos())
+                : OptionalInt.empty();
+        if (runs.isEmpty()) {
+            source.sendFailure(Component.translatable(FINISH_NO_MACHINE_KEY));
+            return 0;
+        }
+        int count = runs.getAsInt();
+        if (count == 0) {
+            source.sendFailure(Component.translatable(FINISH_NOTHING_KEY));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable(FINISH_DONE_KEY, count), true);
+        return count;
+    }
+
+    /**
+     * Ends the runs of the machine that the block at {@code pos} belongs to: the work of
+     * {@code machine finish} for the block that the player looks at.
+     *
+     * @param level the server level
+     * @param pos   any block of the machine, also a part
+     * @return how many runs it moved to their end ({@link InstantFinish#finishRunsNow}); empty
+     *         when the block belongs to no machine with timed runs
+     */
+    public static OptionalInt finishRuns(Level level, BlockPos pos) {
+        BlockPos owner = ownerOf(level, pos);
+        return owner != null && level.getBlockEntity(owner) instanceof InstantFinish machine
+                ? OptionalInt.of(machine.finishRunsNow())
+                : OptionalInt.empty();
+    }
+
+    /**
+     * Returns the block that holds the block entity for {@code pos}: the master of a framework
+     * part, the core of an Egg Printer or Incubator block, else {@code pos}; null when the master
+     * or the core is gone or not loaded.
+     */
+    private static @Nullable BlockPos ownerOf(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        Block block = state.getBlock();
+        if (block instanceof MachinePartBlock) {
+            return MachineBlock.findMaster(level, pos, state);
+        }
+        return block instanceof MultiEntityBlock
+                ? MultiEntityBlock.findCore(level, pos, state)
+                : pos;
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> dinosaurArgument() {
+        return Commands.argument(DINOSAUR_ARGUMENT, StringArgumentType.word())
+                .suggests((context, builder) ->
+                        SharedSuggestionProvider.suggest(dinosaurs().keySet(), builder));
+    }
+
+    /** Returns the mod's dinosaurs by the path of their entity id, in register order. */
+    private static Map<String, EntityType<?>> dinosaurs() {
+        Map<String, EntityType<?>> byName = new LinkedHashMap<>();
+        for (RegistrySupplier<EntityType<?>> entry : EntityInit.ENTITIES) {
+            if (DefaultBase.isDinosaur(entry.get())) {
+                byName.put(entry.getId().getPath(), entry.get());
+            }
+        }
+        return byName;
+    }
+
+    private static int giveDrive(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        String name = StringArgumentType.getString(context, DINOSAUR_ARGUMENT);
+        EntityType<?> dinosaur = dinosaurs().get(name);
+        if (dinosaur == null) {
+            throw UNKNOWN_DINOSAUR.create(name);
+        }
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        player.getInventory().placeItemBackInInventory(
+                TesterDrive.of(dinosaur, GeneTable.current(), NublarConfig.editing().gates()));
+        context.getSource().sendSuccess(
+                () -> Component.translatable(DRIVE_KEY, dinosaur.getDescription()), true);
         return 1;
     }
 }

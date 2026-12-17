@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The block entity of a Power Conduit. It has no ticker and saves nothing: it only tells the power
+ * The block entity of a Power Cable. It has no ticker and saves nothing: it only tells the power
  * networks ({@link PowerHooks#memberChanged}) when the conduit is placed or broken and when its
  * chunk loads or unloads. The game calls {@link #clearRemoved} for a placed block and for a chunk
  * that loads (before the chunk is in the level), and {@link #setRemoved} for a broken block and for

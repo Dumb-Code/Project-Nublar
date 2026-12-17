@@ -27,9 +27,8 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.narration.NarratedElementType;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
@@ -61,6 +60,9 @@ import org.jetbrains.annotations.Nullable;
  * fills the width. A click on a row opens its card in the place of the list, with a link back
  * ({@link ListCardSwitch}, {@link BackLink}). Another view, another tab and a drive without the
  * species of the card go back to the list.
+ *
+ * <p>The Inspect view of the card covers the page: while it is open, the list, the view labels, the
+ * links and the display slots are off, and "‹ Back" or Esc shows them again.
  */
 final class SequencePage implements SequencerPage {
     private static final Identifier PAGE = Constants.modLoc("textures/gui/sequencer_page.png");
@@ -104,10 +106,6 @@ final class SequencePage implements SequencerPage {
 
     private static final int HINT_TEXT_STEP = 48;
 
-    /** The click boxes of the two view labels have 4 px of room around the text. */
-    private static final int VIEW_BOX_Y = 19;
-
-    private static final int VIEW_BOX_ROOM = 4;
     private static final int VIEW_LINE_Y = 30;
     private static final int VIEW_LINE_HEIGHT = 2;
 
@@ -200,7 +198,7 @@ final class SequencePage implements SequencerPage {
     SequencePage(SequencerScreen screen, LegacyEntityPreview previews) {
         this.screen = screen;
         this.menu = screen.getMenu();
-        this.card = new InfoCard(previews);
+        this.card = new InfoCard(previews, this::onShown);
         this.isolatedView = new IsolatedView(screen::openGeneEditor, this::openCard);
     }
 
@@ -217,6 +215,9 @@ final class SequencePage implements SequencerPage {
         this.top = top;
         this.layout = new SequenceLayout(narrow);
         this.panels.setNarrow(narrow);
+        if (!this.panels.showsCard()) {
+            this.card.hide();
+        }
         this.contrast = MotionSettings.contrast();
         Font font = this.screen.getFont();
         placeSlots(left);
@@ -239,6 +240,9 @@ final class SequencePage implements SequencerPage {
         this.screen.addPageWidget(this.genesBack);
         this.screen.addPageWidget(this.list);
         for (AbstractWidget widget : this.isolatedView.widgets()) {
+            this.screen.addPageWidget(widget);
+        }
+        for (AbstractWidget widget : this.card.widgets()) {
             this.screen.addPageWidget(widget);
         }
     }
@@ -296,7 +300,7 @@ final class SequencePage implements SequencerPage {
         this.list.place(listX, listY, narrow, this.contrast, font::width);
         this.isolatedView.placeList(listX, listY, narrow, this.contrast, font);
         ScreenRectangle cardBox = inWindow(this.layout.cardPanel());
-        this.card.place(cardBox.left(), cardBox.top(), narrow, this.contrast);
+        this.card.place(cardBox, inWindow(this.layout.inspect()), narrow, this.contrast, font);
         this.isolatedView.placeCard(cardBox.left(), cardBox.top(), narrow, this.contrast, font);
         this.isolatedView.show(this.lastDrive, this.driveAfterRun, font);
         this.speciesBack.place(cardBox.left(), cardBox.top(), font);
@@ -363,6 +367,7 @@ final class SequencePage implements SequencerPage {
      * only from the link, which goes.
      */
     private void closeCard() {
+        this.card.closeInspect();
         boolean linkHadFocus = this.screen.getFocused() == backLink();
         this.panels.closeCard(this.screen.frameSeconds());
         showViewWidgets();
@@ -381,14 +386,19 @@ final class SequencePage implements SequencerPage {
         return this.view == View.REGULAR ? this.speciesBack : this.genesBack;
     }
 
-    /** Shows the widgets of the chosen view; under an open slot pop-up they take no input. */
+    /**
+     * Shows the widgets of the chosen view; under an open slot pop-up they take no input. Only the
+     * Regular view has the card with the Inspect view, which covers the list and the link.
+     */
     private void showViewWidgets() {
         boolean regular = this.view == View.REGULAR;
+        boolean uncovered = regular && !this.card.isInspecting();
         boolean active = !this.screen.showInventory();
-        this.list.visible = regular && this.panels.showsList();
+        this.card.setShown(regular && this.panels.showsCard(), active);
+        this.list.visible = uncovered && this.panels.showsList();
         this.list.active = active;
         this.list.endDrag();
-        this.speciesBack.visible = regular && this.panels.isCardOpen();
+        this.speciesBack.visible = uncovered && this.panels.isCardOpen();
         this.speciesBack.active = active;
         this.genesBack.visible = !regular && this.panels.isCardOpen();
         this.genesBack.active = active;
@@ -396,16 +406,18 @@ final class SequencePage implements SequencerPage {
                 !regular && this.panels.showsList(), !regular && this.panels.showsCard(), active);
     }
 
+    /** Shows the page, or only the Inspect view of the card while it covers the page. */
     @Override
     public void onShown() {
-        this.regularLabel.visible = true;
-        this.regularLabel.active = true;
-        this.isolatedLabel.visible = true;
-        this.isolatedLabel.active = true;
+        boolean uncovered = !this.card.isInspecting();
+        this.regularLabel.visible = uncovered;
+        this.regularLabel.active = uncovered;
+        this.isolatedLabel.visible = uncovered;
+        this.isolatedLabel.active = uncovered;
         showViewWidgets();
-        this.menu.dnaInputDisplaySlot.setActive(true);
-        this.menu.emptyVialOutputDisplaySlot.setActive(true);
-        this.menu.storageDisplaySlot.setActive(true);
+        this.menu.dnaInputDisplaySlot.setActive(uncovered);
+        this.menu.emptyVialOutputDisplaySlot.setActive(uncovered);
+        this.menu.storageDisplaySlot.setActive(uncovered);
     }
 
     /** Hides the page and goes back to the Regular view, which its tab opens with. */
@@ -422,6 +434,7 @@ final class SequencePage implements SequencerPage {
         this.list.visible = false;
         this.list.endDrag();
         this.isolatedView.setVisible(false, false, false);
+        this.card.hide();
         this.menu.slots.forEach(slot -> this.menu.setActive(slot, false));
     }
 
@@ -429,6 +442,12 @@ final class SequencePage implements SequencerPage {
     public void mouseReleased(MouseButtonEvent event) {
         this.list.endDrag();
         this.isolatedView.endDrag();
+    }
+
+    /** Takes Esc while the Inspect view is open, which closes the view and not the screen. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return this.card.keyPressed(event);
     }
 
     @Override
@@ -439,20 +458,33 @@ final class SequencePage implements SequencerPage {
         updateGuidance();
         extractPageArt(graphics);
         extractHelix(graphics);
-        extractView(graphics, mouseX, mouseY, partialTick);
         Font font = this.screen.getFont();
-        extractGuidance(graphics, font);
-        extractViewLabels(graphics, font, mouseX, mouseY);
+        if (this.card.isInspecting()) {
+            // With no animal left, the card closes its Inspect view before anything draws.
+            this.card.show(this.list.cardRow(), this.lastDrive, font, this.nowSeconds);
+        }
+        if (this.card.isInspecting()) {
+            extractInspect(graphics, font, mouseX, mouseY);
+        } else {
+            extractView(graphics, mouseX, mouseY, partialTick);
+            extractGuidance(graphics, font);
+            extractViewLabels(graphics, font, mouseX, mouseY);
+        }
+        this.message.extract(graphics, font, this.nowSeconds);
         // Last, so the dim covers the whole page.
         this.screen.extractSlotPopup(graphics);
     }
 
     /**
      * Returns the whole text of a cut chip under the pointer, or of a cut text of the list or the
-     * card, or on the helix the time left and the percent of the run.
+     * card, or on the helix the time left and the percent of the run. The Inspect view covers all
+     * but its own texts.
      */
     @Override
     public @Nullable Component tooltip(int mouseX, int mouseY) {
+        if (this.card.isInspecting()) {
+            return this.card.tooltip(mouseX, mouseY);
+        }
         if (this.chipCut && isOverChip(mouseX, mouseY)) {
             return this.chipText;
         }
@@ -548,6 +580,13 @@ final class SequencePage implements SequencerPage {
         graphics.pose().popMatrix();
     }
 
+    /** Draws the Inspect view of the card over the page. */
+    private void extractInspect(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        float artAlpha = ARGB.alphaFloat(this.screen.pageArtColour());
+        this.card.extractInspect(
+                graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds, artAlpha);
+    }
+
     private void extractIsolatedView(
             GuiGraphicsExtractor graphics,
             int mouseX,
@@ -584,7 +623,8 @@ final class SequencePage implements SequencerPage {
         this.list.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (this.panels.showsCard()) {
             this.card.show(this.list.cardRow(), this.lastDrive, font, this.nowSeconds);
-            this.card.extract(graphics, font, this.nowSeconds, panelAlpha, artAlpha);
+            this.card.extract(
+                    graphics, font, mouseX, mouseY, this.nowSeconds, panelAlpha, artAlpha);
         }
     }
 
@@ -634,8 +674,8 @@ final class SequencePage implements SequencerPage {
     }
 
     /**
-     * Draws the glow on the input needed next, the faint icons of the empty slots, the status chip
-     * and the event message, over the view and under the pop-up.
+     * Draws the glow on the input needed next, the faint icons of the empty slots and the status
+     * chip, over the view and under the pop-up.
      */
     private void extractGuidance(GuiGraphicsExtractor graphics, Font font) {
         this.glow.extract(graphics, this.nowSeconds);
@@ -658,7 +698,6 @@ final class SequencePage implements SequencerPage {
                             this.nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
         }
         this.chip.extract(graphics, font, this.nowSeconds, this.sampleRuns);
-        this.message.extract(graphics, font, this.nowSeconds);
     }
 
     /** Returns true while the sequencing job works; a synthesis run does not count. */
@@ -957,39 +996,5 @@ final class SequencePage implements SequencerPage {
         REGULAR,
         /** The genes that the species of the drive give. */
         ISOLATED
-    }
-
-    /** The label of a view: a click or Enter on it shows the view. */
-    private static final class ViewLabel extends TextButton {
-        ViewLabel(String key, Runnable onChoose) {
-            super(Component.translatable(key), VIEW_BOX_ROOM, onChoose);
-        }
-
-        /** Puts the click box around a label that starts at a place. */
-        void place(int textX, int pageTop, int textWidth, Font font) {
-            setRectangle(
-                    textWidth + 2 * VIEW_BOX_ROOM,
-                    HEIGHT,
-                    textX - VIEW_BOX_ROOM,
-                    pageTop + VIEW_BOX_Y);
-            fit(textWidth, font);
-        }
-
-        /** Returns the left edge of the line under the label: 1 px left of the text. */
-        int lineX() {
-            return getX() + VIEW_BOX_ROOM - 1;
-        }
-
-        /** Returns the width of the line under the label: 1 px wider than the text at each end. */
-        int lineWidth() {
-            return getWidth() - 2 * VIEW_BOX_ROOM + 2;
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(
-                    NarratedElementType.TITLE,
-                    Component.translatable("gui.narrate.tab", getMessage()));
-        }
     }
 }

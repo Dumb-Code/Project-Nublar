@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -23,6 +24,7 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -156,5 +158,55 @@ class GeneGridTest {
         grid.pick(bar("strength"));
         assertNull(chosen.get());
         assertEquals(Constants.modLoc("sequencer/edit/gene_bar"), grid.sprite(bar("strength")));
+    }
+
+    /** The label says "Stomach" and the tip "Stomach capacity" ({@code GeneNamesTest}). */
+    @Test
+    void aGeneBarShowsTheShortNameAndItsTipTheFullName() {
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.TURTLE,
+                        new GeneData(Map.of(Genes.byName("stomach_capacity"), 30D), Map.of())));
+        GeneGrid grid = shownGrid();
+        GeneGridLayout.Bar stomach = bar("stomach_capacity");
+
+        assertEquals(
+                Component.translatable("gene.projectnublar.stomach_capacity"),
+                GeneGrid.name(stomach));
+        assertEquals(
+                Component.translatable("gene.projectnublar.stomach_capacity.full"),
+                grid.tooltip(stomach.x(), stomach.y()));
+    }
+
+    /**
+     * The bar of a look has one name and the bar of a locked gene says why it is locked, while the
+     * bar of an open gene beside them gives the full name.
+     */
+    @Test
+    void aLookBarKeepsItsTip() {
+        GeneGrid grid = shownGrid();
+        GeneGridLayout.Bar phenotype =
+                GeneGridLayout.BARS.stream()
+                        .filter(b -> b.look() == LookChoice.PHENOTYPE)
+                        .findFirst()
+                        .orElseThrow();
+        GeneGridLayout.Bar locked = bar("health");
+        GeneGridLayout.Bar open = bar("speed");
+
+        assertEquals(
+                Component.translatable("gene.projectnublar.speed.full"),
+                grid.tooltip(open.x(), open.y()));
+        assertEquals(GeneGrid.name(phenotype), grid.tooltip(phenotype.x(), phenotype.y()));
+        assertEquals(
+                Component.translatable(GeneGrid.KEY + "locked", GeneGrid.name(locked)),
+                grid.tooltip(locked.x(), locked.y()));
+    }
+
+    /** The grid at the top left corner, with a genome at 100 % DNA. */
+    private static GeneGrid shownGrid() {
+        GeneGrid grid = new GeneGrid(picked -> {});
+        grid.visible = true;
+        grid.show(model(100, genome()));
+        return grid;
     }
 }

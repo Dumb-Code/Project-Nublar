@@ -140,6 +140,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         BoneSnapshot door = snapshots.get(DOOR_BONE).orElse(null);
         if (door != null) {
             door.setRotY(door.getRotY() + screens.doorAngle * Mth.DEG_TO_RAD);
+            keepLightWhileTurned(pass, door);
         }
     }
 }

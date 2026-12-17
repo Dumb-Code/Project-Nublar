@@ -236,6 +236,17 @@ class ProcessorScreensTest {
     }
 
     @Test
+    void anEmptyProcessorDrawsTheSkullSeeThrough() {
+        // Fully open with an empty slot: without the cover the model's solid skull shows.
+        var open = ProcessorScreens.leftPicture(true, 1, false);
+        assertTrue(ProcessorScreens.coversModelSkull(open));
+        float ghost = ProcessorScreens.skullAlpha(false);
+        // Vanilla's entity shader drops a pixel below a tenth.
+        assertTrue(ghost > .1f && ghost < .75f);
+        assertEquals(0, ProcessorScreens.skullAlpha(true));
+    }
+
+    @Test
     void aDarkScreenShowsNeither() {
         assertEquals(
                 ProcessorScreens.LeftPicture.NONE, ProcessorScreens.leftPicture(false, 0, true));

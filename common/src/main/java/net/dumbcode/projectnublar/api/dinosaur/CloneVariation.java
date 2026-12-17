@@ -45,7 +45,8 @@ public record CloneVariation(
 
     /**
      * Gene name to value. A name passes through {@link IdRedirects#gene}, then resolves through
-     * {@link Genes#byName}; an unknown name is dropped, as in the genome's {@code genes} key.
+     * {@link Genes#byName}; an unknown name is dropped and two old names of one gene are joined, as
+     * in the genome's {@code genes} key.
      */
     private static final Codec<Map<Genes.Gene, Double>> GENE_VALUES =
             Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)
@@ -109,7 +110,7 @@ public record CloneVariation(
         for (Map.Entry<String, Double> entry : names.entrySet()) {
             Genes.Gene gene = Genes.byName(IdRedirects.gene(entry.getKey()));
             if (gene != null) {
-                genes.put(gene, entry.getValue());
+                IdRedirects.putMerged(genes, gene, entry.getValue());
             }
         }
         return genes;

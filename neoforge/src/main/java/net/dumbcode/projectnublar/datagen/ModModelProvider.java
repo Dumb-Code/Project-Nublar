@@ -93,9 +93,9 @@ public class ModModelProvider extends ModelProvider {
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
     private static final Identifier MACHINE_PARTICLE =
             Identifier.withDefaultNamespace("block/iron_block");
-    /** The Power Conduit's vanilla copper block placeholder (lead, 2026-12-02, D511). */
+    /** The Power Cable's vanilla copper block placeholder (lead, 2026-12-02, D511). */
     private static final String COPPER_CONDUIT_TEXTURE = "minecraft:block/copper_block";
-    /** The Gold Power Conduit's vanilla gold block placeholder (D823). */
+    /** The Gold Power Cable's vanilla gold block placeholder (D823). */
     private static final String GOLD_CONDUIT_TEXTURE = "minecraft:block/gold_block";
     /** The low edge of the conduit's cross-section, in pixels; the block's shape uses the same. */
     private static final float CONDUIT_LOW = 8.0F - ConduitBlock.THICKNESS_PIXELS / 2.0F;
@@ -488,7 +488,7 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /**
-     * The Power Conduit's placeholder look (F1.11 Task 17): a core cube and an arm cube from the
+     * The Power Cable's placeholder look (F1.11 Task 17): a core cube and an arm cube from the
      * core to the north face, both {@value ConduitBlock#THICKNESS_PIXELS} px across like the
      * block's shape, on the tier's vanilla block texture. The block state shows the core always
      * and the arm, turned in quarter turns, for each connected side, as vanilla's chorus plant

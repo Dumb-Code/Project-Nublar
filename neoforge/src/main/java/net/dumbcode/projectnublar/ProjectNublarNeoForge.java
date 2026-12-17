@@ -24,20 +24,24 @@ import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.colour.EditRefusals;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.registry.IdAliases;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
+import net.minecraft.core.registries.Registries;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * The NeoForge entry point. FML constructs it once; the event listeners live in
  * {@code NeoForgeModEvents}, {@code NeoForgeGameEvents}, {@code NeoForgeClientEvents},
  * {@code NeoForgeClientGameEvents} and {@code NeoForgeMachineEnergy} (the energy lookup at every
- * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. Only two
- * things are added to the mod bus here: the data generation listener and the deferred register of
- * the load condition type ({@code FeatureEnabledCondition}).
+ * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. Only three
+ * things are added to the mod bus here: the data generation listener, the deferred register of
+ * the load condition type ({@code FeatureEnabledCondition}) and the listener that adds the old ids
+ * of renamed blocks and items ({@link IdAliases}).
  */
 @Mod(Constants.MODID)
 public class ProjectNublarNeoForge {
@@ -50,15 +54,15 @@ public class ProjectNublarNeoForge {
      * network hooks ({@link PowerNetworkManager#installHooks}), sets the power networks as the
      * machines' tab lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's
      * sensor types, the data-load condition type and the common and server config files, and adds
-     * the data generation listener. The power network classes are named only in the loader entry points,
-     * so no common block or machine class depends on them.
+     * the listeners of the id aliases and of the data generation. The power network classes are
+     * named only in the loader entry points, so no common block or machine class depends on them.
      *
      * <p>It also registers the client config file ({@code NublarConfig.CLIENT_SPEC}), which only
      * the physical client loads.
      *
      * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client} and the
-     *                  registry events, so the data generation listener and the condition type's
-     *                  deferred register attach to it
+     *                  registry events, so the data generation listener, the condition type's
+     *                  deferred register and the id alias listener attach to it
      * @param container this mod's container, which owns the config files
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
@@ -84,8 +88,21 @@ public class ProjectNublarNeoForge {
                 NublarConfig.SERVER_FILE);
         container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
                 NublarConfig.CLIENT_FILE);
+        modBus.addListener(RegisterEvent.class, ProjectNublarNeoForge::addIdAliases);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
+    }
+
+    /**
+     * Adds the {@link IdAliases} to the block registry and to the item registry. It runs in the
+     * registry event, as NeoForge's own deferred register adds its aliases: the mod constructors
+     * run on several threads, and a registry's alias map is not thread-safe.
+     */
+    private static void addIdAliases(RegisterEvent event) {
+        if (event.getRegistryKey().equals(Registries.BLOCK)
+                || event.getRegistryKey().equals(Registries.ITEM)) {
+            IdAliases.BLOCKS_AND_ITEMS.forEach(event.getRegistry()::addAlias);
+        }
     }
 
     /**

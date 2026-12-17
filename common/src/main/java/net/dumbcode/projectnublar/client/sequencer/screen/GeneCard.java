@@ -79,6 +79,10 @@ final class GeneCard {
 
     private boolean isolated;
     private FittedText name = FittedText.EMPTY;
+
+    /** The name again, for its tooltip: the same object each frame, so it is wrapped once. */
+    private FittedText nameTip = FittedText.EMPTY;
+
     private FittedText badge = FittedText.EMPTY;
     private FittedText hint = FittedText.EMPTY;
     private FittedText next = FittedText.EMPTY;
@@ -160,6 +164,7 @@ final class GeneCard {
         int textWidth = this.places.textWidth;
         int width = this.badge.width() + 2 * BADGE_ROOM + (this.isolated ? 0 : LOCK_STEP);
         this.name = FittedText.of(gene.name(), textWidth - width - NAME_GAP, font, true);
+        this.nameTip = withFullName(this.name, GeneGrid.fullName(gene.gene()));
         this.hint = FittedText.of(hintOf(gene), textWidth, font, false);
         this.next = FittedText.of(nextStepOf(gene), textWidth, font, false);
         this.animals.show(gene, font::width);
@@ -170,6 +175,18 @@ final class GeneCard {
             this.badgeWidth.snap(width);
             this.isolation.snap(this.isolated ? 1 : 0);
         }
+    }
+
+    /**
+     * Returns the name with its full name to show in the tooltip. It counts as cut when the full
+     * name differs from the shown one, so a short name has a tooltip too.
+     *
+     * @param name the name as the card shows it
+     * @param fullName the full name of the gene
+     */
+    static FittedText withFullName(FittedText name, Component fullName) {
+        boolean saysMore = !fullName.getString().equals(name.shown().getString());
+        return new FittedText(fullName, name.shown(), name.width(), saysMore);
     }
 
     private static Component hintOf(GeneProgress gene) {
@@ -306,7 +323,8 @@ final class GeneCard {
     }
 
     /**
-     * Returns the whole text of the cut one under the pointer, else null.
+     * Returns the whole text of the cut one under the pointer, for the name the full name of the
+     * gene ({@link #withFullName}), else null.
      *
      * @param mouseX the mouse x in GUI pixels
      * @param mouseY the mouse y in GUI pixels
@@ -318,8 +336,8 @@ final class GeneCard {
         }
         int textX = this.places.textX;
         int nameY = this.places.nameY;
-        if (isOverCut(this.name, textX, nameY, mouseX, mouseY)) {
-            return this.name.full();
+        if (isOverCut(this.nameTip, textX, nameY, mouseX, mouseY)) {
+            return this.nameTip.full();
         }
         int badgeTextX = this.places.textRight() - BADGE_ROOM - this.badge.width();
         if (isOverCut(this.badge, badgeTextX, nameY, mouseX, mouseY)) {

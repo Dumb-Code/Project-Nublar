@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.function.ToIntFunction;
-import net.dumbcode.projectnublar.ProjectNublar;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.TextFit;
@@ -76,15 +76,12 @@ final class SpeciesRow implements ScrollingRows.Row {
         this.bar = new PercentBar(percentOf(entry), isDone(entry));
     }
 
-    /** Returns the name of an entry: the species, with its variant in front ("Tabby Cat"). */
+    /** Returns the name of an entry: its animal as the syringe names it ("Tabby Cat"). */
     static Component nameOf(DriveData.Entry entry) {
-        Component species = entry.entityType().getDescription();
-        String variant = entry.variant();
-        if (variant == null || variant.isBlank()) {
-            return species;
-        }
-        String path = variant.substring(variant.indexOf(Identifier.NAMESPACE_SEPARATOR) + 1);
-        return Component.literal(ProjectNublar.checkReplace(path) + " ").append(species);
+        DNAData animal = new DNAData();
+        animal.setEntityType(entry.entityType());
+        animal.setVariant(entry.variant());
+        return animal.getDonorLabel();
     }
 
     private static double percentOf(DriveData.Entry entry) {

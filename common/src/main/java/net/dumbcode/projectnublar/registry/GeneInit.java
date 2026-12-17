@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.IdRedirects;
 import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -15,14 +16,17 @@ import net.minecraft.util.ExtraCodecs;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Defines the custom {@code projectnublar:gene} registry and registers every gene.
  *
- * <p>The registry key and the gene id strings are frozen contracts. A new gene goes at the end of
- * the list, so the raw ids of the others stay.
+ * <p>The registry key and the gene id strings are frozen contracts; a renamed gene gets a line in
+ * {@link IdRedirects}. The order of the list is free: only the compressed form of {@link
+ * #byNameCodec} uses the raw ids, on the wire within one session, never in a save.
  */
 public class GeneInit {
 
@@ -43,10 +47,9 @@ public class GeneInit {
             register("health_regen", GeneGroup.CORE);
     public static final DeferredSupplier<Genes.Gene> HEAT_RESISTANCE =
             register("heat_resistance", GeneGroup.BREEDING_SURVIVAL);
-    public static final DeferredSupplier<Genes.Gene> HERD_SIZE =
-            register("herd_size", GeneGroup.BEHAVIOUR);
-    public static final DeferredSupplier<Genes.Gene> PACK_SIZE =
-            register("pack_size", GeneGroup.BEHAVIOUR);
+    /** The size of the group that the animal starts: a herd, or the pack of a carnivore (D889). */
+    public static final DeferredSupplier<Genes.Gene> SOCIAL =
+            register("social", GeneGroup.BEHAVIOUR);
     public static final DeferredSupplier<Genes.Gene> IMMUNITY =
             register("immunity", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> INTELLIGENCE =
@@ -55,6 +58,7 @@ public class GeneInit {
             register("jump", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> NOCTURNAL =
             register("nocturnal", GeneGroup.BEHAVIOUR);
+    /** The breeding chance; the eggs per clutch land with F2.5 (D889). */
     public static final DeferredSupplier<Genes.Gene> FERTILITY =
             register("fertility", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> SIZE = register("size", GeneGroup.CORE);
@@ -73,8 +77,6 @@ public class GeneInit {
             register("gender", GeneGroup.LOOK, GeneKind.GENDER);
     public static final DeferredSupplier<Genes.Gene> THIRST = register("thirst", GeneGroup.NEEDS);
     public static final DeferredSupplier<Genes.Gene> ENERGY = register("energy", GeneGroup.NEEDS);
-    public static final DeferredSupplier<Genes.Gene> EGG_CLUTCH =
-            register("egg_clutch", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> GESTATION_TIME =
             register("gestation_time", GeneGroup.BREEDING_SURVIVAL);
     public static final DeferredSupplier<Genes.Gene> STRESS_TOLERANCE =
@@ -126,5 +128,32 @@ public class GeneInit {
                 value -> GENES.getRegistrar().byRawId(value),
                 -1);
         return ExtraCodecs.orCompressed(nameCodec, idCodec);
+    }
+
+    /**
+     * Codec of the gene values of a {@code gene_data} file: gene id to value, in the order of the
+     * file. The read passes each name through {@link IdRedirects#gene}, so a file with an old name
+     * loads, and {@link IdRedirects#putMerged} joins two old names of one gene. A gene that the
+     * mod does not have fails the read. The read needs no built registry.
+     */
+    public static Codec<Map<Genes.Gene, Double>> geneValuesCodec() {
+        return Codec.of(
+                Codec.unboundedMap(byNameCodec(), Codec.DOUBLE),
+                Codec.unboundedMap(Identifier.CODEC, Codec.DOUBLE).flatMap(GeneInit::byGene));
+    }
+
+    private static DataResult<Map<Genes.Gene, Double>> byGene(Map<Identifier, Double> saved) {
+        Map<Genes.Gene, Double> genes = LinkedHashMap.newLinkedHashMap(saved.size());
+        for (Map.Entry<Identifier, Double> entry : saved.entrySet()) {
+            Identifier id = entry.getKey();
+            Genes.Gene gene = id.getNamespace().equals(Constants.MODID)
+                    ? Genes.byName(IdRedirects.gene(id.getPath()))
+                    : null;
+            if (gene == null) {
+                return DataResult.error(() -> "Unknown registry key in " + GENE_KEY + ": " + id);
+            }
+            IdRedirects.putMerged(genes, gene, entry.getValue());
+        }
+        return DataResult.success(genes);
     }
 }

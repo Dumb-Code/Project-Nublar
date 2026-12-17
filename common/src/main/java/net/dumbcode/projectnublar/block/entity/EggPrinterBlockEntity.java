@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
+import net.dumbcode.projectnublar.machine.InstantFinish;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -38,7 +39,7 @@ import com.geckolib.util.GeckoLibUtil;
  * are intentionally <b>not</b> persisted (original behavior - they are lost on reload).
  */
 public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
+        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider, InstantFinish {
 
     // Container slot indices (frozen contract with EggPrinterMenu).
     public static final int SLOT_EMBRYO_INPUT = 0;
@@ -371,5 +372,16 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
     @Override
     public NonNullList<ItemStack> getMachineParts() {
         return NonNullList.of(ItemStack.EMPTY, sensor, chip);
+    }
+
+    /** Moves a running print to its last tick; the next tick makes the egg. */
+    @Override
+    public int finishRunsNow() {
+        int lastTick = getMaxProgress() - 1;
+        if (!isPrinting || progress >= lastTick) {
+            return 0;
+        }
+        progress = lastTick;
+        return 1;
     }
 }

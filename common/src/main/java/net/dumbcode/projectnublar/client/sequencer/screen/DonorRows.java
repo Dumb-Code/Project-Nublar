@@ -77,6 +77,13 @@ final class DonorRows {
     private static final int SLIDER_X = 12;
     private static final int SLIDER_DOWN = 9;
     private static final int SLIDER_WIDTH = 86;
+
+    /**
+     * How far below its box and past its ends a slider takes a press. The line above the box is the
+     * row's name, whose click opens the picker, so the slider takes none of it.
+     */
+    private static final int SLIDER_GRAB = 3;
+
     private static final int MIX_LABEL_X = 12;
     private static final int MIX_LABEL_Y = 142;
     private static final int MIX_RIGHT = 98;
@@ -125,6 +132,7 @@ final class DonorRows {
             this.sliders[slot] =
                     new ShareSlider(
                             look, name, value -> changed(index, value), value -> released(index));
+            this.sliders[slot].setGrabMargin(0, SLIDER_GRAB, SLIDER_GRAB);
             this.sliders[slot].visible = false;
             this.rows[slot] = new DonorRowWidget(host::openPicker);
         }

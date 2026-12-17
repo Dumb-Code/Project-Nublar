@@ -71,6 +71,11 @@ record SequenceLayout(boolean narrow) {
                 this.narrow ? 36 : 197, CARD_PANEL_Y, this.narrow ? 264 : 142, CARD_PANEL_HEIGHT);
     }
 
+    /** Returns the box of the card's Inspect view over the page: the one of the Edit tab. */
+    ScreenRectangle inspect() {
+        return EditLayout.forFrame(this.narrow).inspect;
+    }
+
     /** Returns where the text "Regular" ends. */
     int regularRight() {
         return this.narrow ? 158 : 174;

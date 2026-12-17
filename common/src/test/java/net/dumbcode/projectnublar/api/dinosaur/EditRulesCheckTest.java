@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -1024,7 +1025,57 @@ class EditRulesCheckTest {
                 EditVerdict.COLOUR_LOCKED, check(baseColour(cat, CAT_STRIPE), withCat, ONE_SET));
         assertEquals(
                 List.of(CAT_FIRST, CAT_SECOND),
-                EditRules.donorSwatchColours(GeneTable.current().of(EntityTypes.CAT)));
+                EditRules.donorSwatchColours(GeneTable.current().of(EntityTypes.CAT), null));
+    }
+
+    // The swatch colours of a donor's variant (F1.4d A9d).
+
+    /** The rule gives the variant's coat, and the check takes that coat's colours only. */
+    @Test
+    void aVariantWithACoatGivesThatCoat() {
+        String striped = "minecraft:stripes";
+        DriveData withCat = drive(100).withSample(dna(EntityTypes.CAT, striped, 1.0));
+        DinoData cat = mix(70, new Share(new DinoData.EntityInfo(EntityTypes.CAT, striped), 30));
+
+        assertEquals(
+                List.of(CAT_STRIPE),
+                EditRules.donorSwatchColours(GeneTable.current().of(EntityTypes.CAT), striped));
+        assertEquals(EditVerdict.OK, check(baseColour(cat, CAT_STRIPE), withCat, ONE_SET));
+        assertEquals(
+                EditVerdict.COLOUR_LOCKED, check(baseColour(cat, CAT_FIRST), withCat, ONE_SET));
+    }
+
+    @Test
+    void aRegistryIdAndAHorseMarkingFindTheirCoat() {
+        GeneData data = coats("base", "pale", "chestnut", "red_blue");
+
+        assertEquals(List.of(2), EditRules.donorSwatchColours(data, "minecraft:pale"));
+        assertEquals(List.of(3), EditRules.donorSwatchColours(data, "chestnut"));
+        assertEquals(List.of(3), EditRules.donorSwatchColours(data, "chestnut.white_dots"));
+        assertEquals(List.of(4), EditRules.donorSwatchColours(data, "red_blue"));
+    }
+
+    /** A variant that the data does not list, or lists with no colour, has the base coat. */
+    @Test
+    void anUnknownVariantGivesTheBaseCoat() {
+        GeneData withEmptyCoat =
+                new GeneData(Map.of(), Map.of("base", List.of(1), "pale", List.of()));
+
+        assertEquals(
+                List.of(2), EditRules.donorSwatchColours(coats("pale", "base"), "other:ghost"));
+        assertEquals(List.of(1), EditRules.donorSwatchColours(withEmptyCoat, "minecraft:pale"));
+    }
+
+    /** With no variant: the base coat, else the first coat with a colour, else none. */
+    @Test
+    void noVariantGivesTodaysColours() {
+        GeneData noBase = coats("pale", "black");
+        GeneData noColour = new GeneData(Map.of(), Map.of("base", List.of()));
+
+        assertEquals(List.of(2), EditRules.donorSwatchColours(coats("pale", "base"), null));
+        assertEquals(List.of(1), EditRules.donorSwatchColours(noBase, null));
+        assertEquals(List.of(), EditRules.donorSwatchColours(noColour, "minecraft:pale"));
+        assertEquals(List.of(), EditRules.donorSwatchColours(null, "minecraft:pale"));
     }
 
     /**
@@ -1273,6 +1324,15 @@ class EditRulesCheckTest {
 
     private static Share donor(EntityType<?> type, double percent) {
         return new Share(new DinoData.EntityInfo(type, null), percent);
+    }
+
+    /** Gene data with the coats in this order, each with its place, from 1, as its one colour. */
+    private static GeneData coats(String... names) {
+        Map<String, List<Integer>> coats = LinkedHashMap.newLinkedHashMap(names.length);
+        for (String name : names) {
+            coats.put(name, List.of(coats.size() + 1));
+        }
+        return new GeneData(Map.of(), coats);
     }
 
     /** A wish of the base species with {@code baseShare} and the donors. */

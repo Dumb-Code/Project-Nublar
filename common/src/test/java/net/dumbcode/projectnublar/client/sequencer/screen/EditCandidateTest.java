@@ -43,6 +43,7 @@ import org.junit.jupiter.api.Test;
  */
 class EditCandidateTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
+    private static final double TOLERANCE = 1e-9;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e151");
     private static final ColourSwatch DIM = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
 
@@ -54,7 +55,11 @@ class EditCandidateTest {
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
 
+    /** The first colour of the Blue Parrot's coat, the first coat of the parrot's file. */
+    private static final int PARROT_BLUE = 0x112DEC;
+
     private static EntityType<?> base;
+    private static DinoData.EntityInfo greenParrot;
 
     /** Two controls of the page, such as two donor sliders. */
     private final Object turtleSlider = new Object();
@@ -77,6 +82,7 @@ class EditCandidateTest {
     static void bootstrap() {
         TestBootstrap.ensure();
         base = EntityTypes.HORSE;
+        greenParrot = new DinoData.EntityInfo(EntityTypes.PARROT, "green");
     }
 
     @BeforeEach
@@ -397,6 +403,45 @@ class EditCandidateTest {
     }
 
     /**
+     * In 0.0.33 a Green Parrot gave the blue of the first parrot coat; now it gives only its own
+     * green. A genome saved with that blue loses the blue alone: its mix and its gene edit stay in
+     * view and go with the next send (F1.4d A9d).
+     */
+    @Test
+    void aSavedColourOfAnotherVariantLeavesAloneAndTheOtherEditsStay() {
+        DinoData server = savedParrotGenome(drive(100));
+
+        EditCandidate candidate = following(server);
+
+        DinoData kept = server.withLayerColours(Map.of());
+        assertEquals(EditVerdict.COLOUR_LOCKED, model(server).verdict());
+        assertEquals(kept, candidate.model().candidate());
+        assertEquals(Map.of(Genes.byName("immunity"), 5.0), kept.getAdvancedGenes());
+        assertEquals(20, kept.getEntityPercentage(greenParrot), TOLERANCE, "the parrot's share");
+        assertTrue(this.refusals.isEmpty(), "the start gave a reason: " + this.refusals);
+
+        DinoData turtle = withShare(kept, EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+        assertEquals(List.of(turtle), this.sent);
+    }
+
+    /**
+     * The same save with a Male that turned sure at 80 % DNA, one edit over the two slots: without
+     * the locked blue all three fit, so the Male and the gene edit stay (F1.4d A9d).
+     */
+    @Test
+    void aSavedColourOfAnotherVariantBesideASurePickKeepsThePick() {
+        DinoData server = savedParrotGenome(drive(80)).withGenderChoice(GenderChoice.MALE, false);
+
+        EditCandidate candidate = following(server);
+
+        assertEquals(EditVerdict.TOO_MANY_EDITS, model(server).verdict());
+        assertEquals(server.withLayerColours(Map.of()), candidate.model().candidate());
+        assertEquals(EditVerdict.OK, candidate.model().verdict());
+    }
+
+    /**
      * With too little DNA for the base itself a clean genome is refused too: the page keeps the
      * stored genome in view (F2).
      */
@@ -688,6 +733,32 @@ class EditCandidateTest {
     private static DinoData synced(DinoData genome) {
         var tag = DinoData.CODEC.encodeStart(NbtOps.INSTANCE, genome).getOrThrow();
         return DinoData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+    }
+
+    /**
+     * Puts the parrot and its two coats in the gene table and a Green Parrot beside {@code samples}
+     * on the test's drive, and returns a genome as a Sequencer of 0.0.33 saved it: 20 % Green
+     * Parrot, a +5 % immunity edit and the Blue Parrot's blue on the base layer.
+     */
+    private DinoData savedParrotGenome(DriveData samples) {
+        Map<String, List<Integer>> coats =
+                Map.of(
+                        "blue", List.of(PARROT_BLUE, 0xE8C100),
+                        "green", List.of(0x9CDA00));
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.TURTLE,
+                        new GeneData(Map.of(Genes.byName("immunity"), 50.0), Map.of()),
+                        EntityTypes.PARROT,
+                        new GeneData(Map.of(Genes.byName("intelligence"), 25.0), coats)));
+        DNAData parrot = dna(EntityTypes.PARROT, 1.0);
+        parrot.setVariant(greenParrot.variant());
+        this.drive = samples.withSample(parrot);
+        DinoData genome = EditModel.withDonorShare(baseOnly(), greenParrot, 20, GATES);
+        genome.setGeneValue(Genes.byName("immunity"), 5);
+        return synced(
+                genome.withLayerColours(
+                        Map.of(VariantLayer.ownSet("base"), LayerColour.of(PARROT_BLUE))));
     }
 
     /** The lead's drive: two dinosaurs at 100 %, as two Sequence runs of full samples leave it. */

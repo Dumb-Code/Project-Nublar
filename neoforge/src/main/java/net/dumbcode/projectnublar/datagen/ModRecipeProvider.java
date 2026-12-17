@@ -152,7 +152,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .pattern("CCC")
                 .define('C', BlockInit.POWER_CONDUIT.get())
                 .define('G', Tags.Items.INGOTS_GOLD)
-                .unlockedBy("has_power_conduit", this.has(BlockInit.POWER_CONDUIT.get()))
+                .unlockedBy("has_power_cable", this.has(BlockInit.POWER_CONDUIT.get()))
                 .save(this.output);
     }
 

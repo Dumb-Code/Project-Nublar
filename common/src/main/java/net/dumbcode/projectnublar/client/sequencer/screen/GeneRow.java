@@ -21,14 +21,11 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The row of an isolated gene is purple and has a mark left of its squares, so that the colour
  * is not the only cue (D354). Its colours move to purple when the gene gets isolated. The mock-up
- * has at most six squares; a gene that needs more has them in two lines ({@link SquareGrid}). The
- * squares of a long name are further right, so that the row shows the whole name when it can.
- * Client thread only.
+ * has at most six squares; a gene that needs more has them in lines ({@link SquareGrid}). The
+ * squares of every row start at one left edge, which {@link GeneList} works out; a name that
+ * reaches it is cut and gives its whole text on hover (D353). Client thread only.
  */
 final class GeneRow implements ScrollingRows.Row {
-    /** A gene that needs more than this shows only its count. */
-    static final int MAX_SQUARES = 20;
-
     private static final int NAME_X = 4;
     private static final int TEXT_Y = 4;
 
@@ -37,10 +34,9 @@ final class GeneRow implements ScrollingRows.Row {
 
     private static final int SQUARE = 4;
     private static final int SQUARE_PITCH = 6;
-    private static final int SQUARE_Y = 6;
 
-    /** The top of the first of two lines of squares: both are in the middle of the row. */
-    private static final int TWO_LINES_Y = 3;
+    /** The distance both ways in three lines of squares, which are closer to fit in the row. */
+    private static final int THREE_LINES_PITCH = 5;
 
     private static final int MARK_SIZE = 7;
     private static final int MARK_STEP = 12;
@@ -57,6 +53,7 @@ final class GeneRow implements ScrollingRows.Row {
     private boolean stepped;
 
     private Places places = Places.WIDE;
+    private int squaresX = Places.WIDE.squaresX;
     private Component shownName;
     private boolean nameCut;
     private String count = "";
@@ -79,22 +76,41 @@ final class GeneRow implements ScrollingRows.Row {
         this.isolation.set(changed.isIsolated() ? 1 : 0);
     }
 
-    /** Sets the places of the frame. Call {@link #fit} after it. */
+    /**
+     * Sets the places of the frame, with the squares at the mock-up's place. Call {@link #fit}
+     * after it.
+     */
     void setPlaces(Places places) {
         this.places = places;
+        this.squaresX = places.squaresX;
+    }
+
+    /**
+     * Returns the furthest place right at which the squares of this row can start, so that they end
+     * before the count. Never right of the mock-up's place.
+     */
+    int lastSquaresX(ToIntFunction<String> textWidth) {
+        int needs = this.progress.needs().size();
+        // The widest count, so that the squares stay in their place when it grows.
+        int countWidth = textWidth.applyAsInt(needs + "/" + needs);
+        return SquareGrid.lastX(needs, countWidth, this.places);
+    }
+
+    /** Sets the left edge of the squares, the same for every row. Call {@link #fit} after it. */
+    void setSquaresX(int squaresX) {
+        this.squaresX = squaresX;
     }
 
     @Override
     public void fit(ToIntFunction<String> textWidth) {
         this.count = this.progress.countText();
         this.countX = this.places.countRight - textWidth.applyAsInt(this.count);
-        int needs = this.progress.needs().size();
         int markStep = this.progress.isIsolated() ? MARK_STEP : 0;
         String full = this.name.getString();
-        int nameEnd = NAME_X + textWidth.applyAsInt(full) + NAME_GAP + markStep;
-        // The widest count, so that the squares stay in their place when it grows.
-        int countWidth = textWidth.applyAsInt(needs + "/" + needs);
-        this.grid = SquareGrid.of(needs, countWidth, nameEnd, this.places);
+        this.grid =
+                new SquareGrid(
+                        this.squaresX,
+                        SquareGrid.columns(this.progress.needs().size(), this.places));
         int artLeft = this.grid.columns() > 0 ? this.grid.x() : this.countX;
         this.markX = artLeft - MARK_STEP;
         int nameRight = artLeft - markStep - NAME_GAP;
@@ -195,57 +211,85 @@ final class GeneRow implements ScrollingRows.Row {
                         ? SequencerSprites.GENE_SQUARE_ISOLATED
                         : SequencerSprites.GENE_SQUARE_FILLED;
         List<GeneProgress.Need> needs = this.progress.needs();
-        int top = needs.size() > columns ? TWO_LINES_Y : SQUARE_Y;
+        int lines = Math.ceilDiv(needs.size(), columns);
         for (int i = 0; i < needs.size(); i++) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     needs.get(i).isFull() ? filled : look.emptySquare(),
-                    this.grid.x() + i % columns * SQUARE_PITCH,
-                    top + i / columns * SQUARE_PITCH,
+                    this.grid.x() + i % columns * squarePitch(lines),
+                    squareY(i / columns, lines),
                     SQUARE,
                     SQUARE,
                     artColour);
         }
     }
 
+    /** Returns the distance from one square to the next in a row with this many lines of them. */
+    static int squarePitch(int lines) {
+        return lines == 3 ? THREE_LINES_PITCH : SQUARE_PITCH;
+    }
+
     /**
-     * Where the squares of a row are. Up to six squares are in one line at the mock-up's place.
-     * More squares are in two lines, and start further left when the count needs the room. The
-     * squares start further right when the name needs the room and the count leaves it.
+     * Returns the top of a line of squares, so that the lines are in the middle of the row.
+     *
+     * @param line the line, 0 for the first
+     * @param lines how many lines the row has, 1 to 3
+     */
+    static int squareY(int line, int lines) {
+        int top =
+                switch (lines) {
+                    case 1 -> 6;
+                    case 2 -> 3;
+                    default -> 1;
+                };
+        return top + line * squarePitch(lines);
+    }
+
+    /**
+     * Where the squares of a row are: in one line, or in as many lines of about the same length as
+     * the frame needs ({@link Places}), all from the same left edge.
      *
      * @param x the left edge of the squares from the left of the row
      * @param columns how many squares a line has; 0 for a row with no squares
      */
     record SquareGrid(int x, int columns) {
         private static final SquareGrid NONE = new SquareGrid(0, 0);
-        private static final int LINE_SQUARES = 6;
         private static final int COUNT_GAP = 4;
 
+        /** Returns how many squares a line has; 0 for a gene that shows only its count. */
+        static int columns(int squares, Places places) {
+            if (squares == 0 || squares > places.maxSquares) {
+                return 0;
+            }
+            int lines = Math.min(places.maxLines, Math.ceilDiv(squares, places.lineSquares));
+            return Math.ceilDiv(squares, lines);
+        }
+
         /**
-         * Returns the place of the squares of a gene.
+         * Returns the furthest place right at which the squares of a gene can start, at most the
+         * mock-up's place.
          *
-         * @param squares how many squares the row has
+         * @param squares how many animals the gene needs
          * @param countWidth the width of the widest count of the row
-         * @param nameEnd where the whole name ends, with the free room after it
          * @param places the places of the row
          */
-        static SquareGrid of(int squares, int countWidth, int nameEnd, Places places) {
-            if (squares == 0 || squares > MAX_SQUARES) {
-                return NONE;
+        static int lastX(int squares, int countWidth, Places places) {
+            int columns = columns(squares, places);
+            if (columns == 0) {
+                return places.squaresX;
             }
-            int columns = squares > LINE_SQUARES ? Math.ceilDiv(squares, 2) : squares;
-            int width = columns * SQUARE_PITCH - (SQUARE_PITCH - SQUARE);
-            int lastX = places.countRight - countWidth - COUNT_GAP - width;
-            return new SquareGrid(Math.min(Math.max(places.squaresX, nameEnd), lastX), columns);
+            int pitch = squarePitch(Math.ceilDiv(squares, columns));
+            int width = columns * pitch - (pitch - SQUARE);
+            return Math.min(places.squaresX, places.countRight - countWidth - COUNT_GAP - width);
         }
     }
 
     /** The places of a row in GUI pixels from its left edge, for each frame. */
     enum Places {
-        /** The wide frame: the places of {@code drawIso}. */
-        WIDE(SelectableRows.WIDE_ROW_WIDTH, 82, 139),
+        /** The wide frame: the places of {@code drawIso}. Short lines leave room for the name. */
+        WIDE(SelectableRows.WIDE_ROW_WIDTH, 82, 139, 5, 3, 18),
         /** The narrow frame: the places of {@code drawIsoN}. */
-        NARROW(SelectableRows.NARROW_ROW_WIDTH, 162, 249);
+        NARROW(SelectableRows.NARROW_ROW_WIDTH, 162, 249, 6, 2, 20);
 
         private final int rowWidth;
         private final int squaresX;
@@ -253,10 +297,27 @@ final class GeneRow implements ScrollingRows.Row {
         /** The right edge of the count, with the free pixel column after its last character. */
         private final int countRight;
 
-        Places(int rowWidth, int squaresX, int countRight) {
+        /** More squares than this start a new line; at {@link #maxLines} the lines get longer. */
+        private final int lineSquares;
+
+        private final int maxLines;
+
+        /** A gene that needs more than this shows only its count. */
+        final int maxSquares;
+
+        Places(
+                int rowWidth,
+                int squaresX,
+                int countRight,
+                int lineSquares,
+                int maxLines,
+                int maxSquares) {
             this.rowWidth = rowWidth;
             this.squaresX = squaresX;
             this.countRight = countRight;
+            this.lineSquares = lineSquares;
+            this.maxLines = maxLines;
+            this.maxSquares = maxSquares;
         }
     }
 

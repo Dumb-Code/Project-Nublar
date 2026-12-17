@@ -24,13 +24,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The capacity of a group that {@code JoinGroup} starts ({@link GroupManager#capacity}): the
- * species {@code group_size_max} times the founder's herd or pack size factor, which takes the
- * rolled variation too. {@code JoinGroup} itself does not load in a unit test: SmartBrainLib's
- * behaviour base class needs the game's access transformer.
+ * species {@code group_size_max} times the founder's Social factor, which takes the rolled
+ * variation too. {@code JoinGroup} itself does not load in a unit test: SmartBrainLib's behaviour
+ * base class needs the game's access transformer.
  */
 class GroupCapacityTest {
-    private static final Genes.Gene HERD_SIZE = gene("herd_size");
-    private static final Genes.Gene PACK_SIZE = gene("pack_size");
+    private static final Genes.Gene SOCIAL = gene("social");
 
     /** The Gallimimus {@code group_size_max}. */
     private static final int GALLIMIMUS_MAX = 20;
@@ -56,31 +55,26 @@ class GroupCapacityTest {
     }
 
     @Test
-    void aHerdSizeEditAndItsRollSetTheCapacity() {
+    void aSocialEditAndItsRollSetTheCapacity() {
         // 20 × 1.5 × 1.08 = 32.4. The gene value alone (the reader before Task 7) gives 30.
-        DinoData genome = new DinoData().withVariation(statFactors(Map.of(HERD_SIZE, 1.08)));
-        genome.setGeneValue(HERD_SIZE, 50);
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(SOCIAL, 1.08)));
+        genome.setGeneValue(SOCIAL, 50);
 
-        assertEquals(
-                32, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(HERD_SIZE)));
+        assertEquals(32, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(SOCIAL)));
     }
 
     /**
-     * A low pack size factor gives a pack of 2 a capacity of 1, which starts no pack; the herd size
-     * factor of the same genome gives more. Which gene a founder reads is {@code
-     * JoinGroup.groupSizeFactor}'s, which a unit test cannot load (see the class note); the herd
-     * GameTest covers the herbivore's choice.
+     * A low Social factor gives a pack of 2 a capacity of 1, which starts no pack. That a founder
+     * reads Social is {@code JoinGroup.groupSizeFactor}'s, which a unit test cannot load (see the
+     * class note); the GameTests of {@code GenomeGameTests} cover a herbivore and a carnivore.
      */
     @Test
     void aLowGroupSizeFactorGivesACapacityOfOne() {
         DinoData genome = new DinoData();
-        genome.setGeneValue(PACK_SIZE, -30);
-        genome.setGeneValue(HERD_SIZE, 50);
-        GeneFactors factors = factorsOf(genome);
+        genome.setGeneValue(SOCIAL, -30);
 
         // 2 × 0.7 = 1.4: a capacity of 1, which starts no pack (the reader before Task 7 gave 2).
-        assertEquals(1, GroupManager.capacity(TYRANNOSAURUS_MAX, factors.factor(PACK_SIZE)));
-        assertEquals(3, GroupManager.capacity(TYRANNOSAURUS_MAX, factors.factor(HERD_SIZE)));
+        assertEquals(1, GroupManager.capacity(TYRANNOSAURUS_MAX, factorsOf(genome).factor(SOCIAL)));
     }
 
     private static Genes.Gene gene(String name) {

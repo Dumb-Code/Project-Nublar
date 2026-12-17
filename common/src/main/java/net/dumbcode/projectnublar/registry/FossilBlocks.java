@@ -40,7 +40,7 @@ public final class FossilBlocks {
                 String id = base.getName() + "_" + species.getPath() + "_fossil";
                 DeferredSupplier<FossilBlock> block = BlockInit.BLOCKS.register(id,
                         () -> FossilBlock.create(BlockBehaviour.Properties
-                                .ofLegacyCopy(base.getBlock()).noOcclusion()
+                                .ofLegacyCopy(base.getBlock())
                                 .setId(BlockInit.blockKey(id)), species, base,
                                 SpeciesPieces.of(species)));
                 ItemInit.ITEMS.register(id, () -> new FossilOreBlockItem(block.get(),
@@ -86,7 +86,7 @@ public final class FossilBlocks {
         for (FossilBase base : FossilBase.values()) {
             String id = base.getName() + "_amber_ore";
             ores.put(base, BlockInit.registerBlock(id, ignored -> new AmberOreBlock(
-                    BlockBehaviour.Properties.ofLegacyCopy(base.getBlock()).noOcclusion()
+                    BlockBehaviour.Properties.ofLegacyCopy(base.getBlock())
                             .setId(BlockInit.blockKey(id)))));
         }
         return Collections.unmodifiableMap(ores);

@@ -9,16 +9,22 @@ import net.minecraft.util.Mth;
  * of the zoomed preview. Not thread-safe: the client thread only.
  */
 final class PreviewView {
-    /** The smallest and the largest zoom (D811): whole steps, one for each step of the wheel. */
+    /** The smallest and the largest zoom (D811). */
     static final int MIN_ZOOM = 1;
 
     static final int MAX_ZOOM = 4;
+
+    /**
+     * The zoom that one step of the wheel adds or takes: a small step (F1.4d). No source sets the
+     * value: a guess. A quarter is exact in a float, so the steps meet 1x, 2x, 3x and 4x.
+     */
+    static final float ZOOM_STEP = 0.25F;
 
     /** How far a drag turns the animal. No source sets it: a technical default. */
     static final double DRAG_DEGREES_PER_PIXEL = 1;
 
     private double degrees = CardModel.START_DEGREES;
-    private int zoom = MIN_ZOOM;
+    private float zoom = MIN_ZOOM;
     private float panX;
     private float panY;
 
@@ -32,9 +38,15 @@ final class PreviewView {
         return this.degrees;
     }
 
-    /** Returns the zoom, 1 to 4. */
-    int zoom() {
+    /** Returns the zoom, 1 to 4; exactly {@link #MIN_ZOOM} when the preview is not zoomed. */
+    float zoom() {
         return this.zoom;
+    }
+
+    /** Returns the zoom as a zoom chip writes it: "2", "1.5" or "1.25". */
+    String zoomText() {
+        int whole = (int) this.zoom;
+        return whole == this.zoom ? Integer.toString(whole) : Float.toString(this.zoom);
     }
 
     /** Turns the animal slowly by a frame's time in seconds, at the info card's speed. */
@@ -53,13 +65,13 @@ final class PreviewView {
     }
 
     /**
-     * Zooms in or out toward the pointer, one step for each step of the wheel: the point of the
-     * preview under the pointer stays under it, unless that would show past the zoomed preview's
-     * edges.
+     * Zooms in or out toward the pointer, one {@link #ZOOM_STEP} for each step of the wheel: the
+     * point of the preview under the pointer stays under it, unless that would show past the zoomed
+     * preview's edges.
      *
      * @param wheel the wheel's turn; above 0 zooms in, below 0 out
-     * @param pointerX the pointer's x, in the window's pixels
-     * @param pointerY the pointer's y, in the window's pixels
+     * @param pointerX the pointer's x, in the pixels of the window's edges
+     * @param pointerY the pointer's y, in the pixels of the window's edges
      * @param left the window's left edge
      * @param top the window's top edge
      * @param right the window's right edge
@@ -78,8 +90,8 @@ final class PreviewView {
             return false;
         }
         // A fast wheel can give more than one step at once; a fine one gives less.
-        int steps = (int) Math.min(MAX_ZOOM, Math.max(1, Math.round(Math.abs(wheel))));
-        int next = Mth.clamp(this.zoom + (wheel > 0 ? steps : -steps), MIN_ZOOM, MAX_ZOOM);
+        float change = ZOOM_STEP * Math.max(1, Math.round(Math.abs(wheel)));
+        float next = Mth.clamp(this.zoom + (wheel > 0 ? change : -change), MIN_ZOOM, MAX_ZOOM);
         if (next == this.zoom) {
             return false;
         }
@@ -95,11 +107,27 @@ final class PreviewView {
     }
 
     /**
+     * Moves the zoomed preview by hand, up to its edges; at 1x it stays in its place (D910).
+     *
+     * @param dx how far the pointer moved to the right
+     * @param dy how far the pointer moved down
+     * @param left the window's left edge
+     * @param top the window's top edge
+     * @param right the window's right edge
+     * @param bottom the window's bottom edge
+     */
+    void pan(double dx, double dy, int left, int top, int right, int bottom) {
+        this.panX += (float) dx;
+        this.panY += (float) dy;
+        clampPan(left, top, right, bottom);
+    }
+
+    /**
      * Cuts the pan so the zoomed preview still covers a window: call it when the window changes, as
      * the box does on its spring toward a panel.
      */
     void clampPan(int left, int top, int right, int bottom) {
-        int grown = this.zoom - 1;
+        float grown = this.zoom - 1;
         int middleX = middle(left, right);
         int middleY = middle(top, bottom);
         this.panX = Mth.clamp(this.panX, -grown * (right - middleX), grown * (middleX - left));

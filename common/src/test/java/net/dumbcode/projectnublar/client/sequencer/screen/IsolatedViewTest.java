@@ -10,9 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -21,6 +23,7 @@ import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
@@ -182,8 +185,8 @@ class IsolatedViewTest {
 
         GeneProgress.Count count = GeneProgress.count(GeneProgress.of(drive, drive, genes));
 
-        assertEquals(27, genes.size(), "21 genes, the five of Task 2 and agility");
-        assertEquals(new GeneProgress.Count(25, 25), count, "not colour and not gender");
+        assertEquals(25, genes.size(), "20 genes, the four of Task 2 and agility");
+        assertEquals(new GeneProgress.Count(23, 23), count, "not colour and not gender");
     }
 
     @Test
@@ -300,28 +303,105 @@ class IsolatedViewTest {
         assertEquals(0x5E * 0x12 / 0x1C, ARGB.blue(swatch), 2, "the hue stays");
     }
 
-    /** The mock-up draws up to six squares in a line; the shipped genes need up to 15. */
+    /** The wide frame draws five squares in a line, and six when three lines need them. */
     @Test
     void theSquaresOfEveryGeneStayBetweenTheNameAndTheCount() {
-        for (int squares = 1; squares <= GeneRow.MAX_SQUARES; squares++) {
+        for (int squares = 1; squares <= GeneRow.Places.WIDE.maxSquares; squares++) {
             int countWidth = squares < 10 ? 17 : 29;
-            GeneRow.SquareGrid grid =
-                    GeneRow.SquareGrid.of(squares, countWidth, 0, GeneRow.Places.WIDE);
+            int lastX = GeneRow.SquareGrid.lastX(squares, countWidth, GeneRow.Places.WIDE);
+            int columns = GeneRow.SquareGrid.columns(squares, GeneRow.Places.WIDE);
 
-            int right = grid.x() + grid.columns() * 6 - 2;
+            int lines = Math.ceilDiv(squares, columns);
+            int right = lastX + (columns - 1) * GeneRow.squarePitch(lines) + 4;
             assertTrue(right < 139 - countWidth, squares + " squares end at " + right);
-            assertTrue(grid.columns() * 2 >= squares, squares + " squares have a place");
-            assertTrue(grid.x() >= 40, squares + " squares start at " + grid.x());
-            if (squares <= 6) {
-                assertEquals(82, grid.x());
-                assertEquals(squares, grid.columns(), "one line");
+            assertTrue(lines <= 3, squares + " squares in " + lines + " lines");
+            assertTrue(columns <= (squares <= 15 ? 5 : 6), squares + " in " + columns);
+            assertTrue(lastX >= 76, squares + " squares start at " + lastX);
+            if (squares <= 5) {
+                assertEquals(82, lastX, "the mock-up's place");
+                assertEquals(squares, columns, "one line");
             }
         }
-        assertEquals(
-                0,
-                GeneRow.SquareGrid.of(GeneRow.MAX_SQUARES + 1, 29, 0, GeneRow.Places.WIDE)
-                        .columns());
-        assertEquals(0, GeneRow.SquareGrid.of(0, 0, 0, GeneRow.Places.WIDE).columns());
+        assertEquals(5, GeneRow.SquareGrid.columns(10, GeneRow.Places.WIDE), "two lines of 5");
+        assertEquals(5, GeneRow.SquareGrid.columns(15, GeneRow.Places.WIDE), "three lines of 5");
+        assertEquals(6, GeneRow.SquareGrid.columns(16, GeneRow.Places.WIDE), "Speed");
+        assertEquals(76, GeneRow.SquareGrid.lastX(16, 30, GeneRow.Places.WIDE), "Speed");
+        assertEquals(0, GeneRow.SquareGrid.columns(19, GeneRow.Places.WIDE), "only the count");
+        assertEquals(0, GeneRow.SquareGrid.columns(0, GeneRow.Places.WIDE));
+    }
+
+    @Test
+    void theNarrowFrameKeepsItsTwoLinesOfSquares() {
+        assertEquals(6, GeneRow.SquareGrid.columns(6, GeneRow.Places.NARROW), "one line");
+        assertEquals(8, GeneRow.SquareGrid.columns(15, GeneRow.Places.NARROW));
+        assertEquals(10, GeneRow.SquareGrid.columns(20, GeneRow.Places.NARROW));
+        assertEquals(0, GeneRow.SquareGrid.columns(21, GeneRow.Places.NARROW));
+    }
+
+    /** A row is 15 px high and a square 4 px: three lines have 1 px between them. */
+    @Test
+    void everyLineOfSquaresStaysInsideTheRow() {
+        for (int lines = 1; lines <= 3; lines++) {
+            assertTrue(GeneRow.squareY(0, lines) >= 1, lines + " lines start too high");
+            assertTrue(GeneRow.squareY(lines - 1, lines) + 4 <= 15, lines + " lines end too low");
+            for (int line = 1; line < lines; line++) {
+                int gap = GeneRow.squareY(line, lines) - GeneRow.squareY(line - 1, lines) - 4;
+                assertTrue(gap >= 1, "two lines touch in a grid of " + lines);
+            }
+        }
+    }
+
+    /**
+     * The lead's note on 0.0.33: the squares of the rows do not line up. The gene with the most
+     * squares sets the edge of them all, also after new DNA and a change of the frame.
+     */
+    @Test
+    void theSquaresOfEveryRowStartAtTheSameX() {
+        Genes.Gene longest =
+                new Genes.Gene("underwater_capacity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+        Map<Genes.Gene, List<GeneProgress.Donor>> genes = genes();
+        genes.put(longest, donors(EntityTypes.PIG));
+        // As many animals as Speed, the gene with the most squares.
+        genes.put(JUMP, Collections.nCopies(16, new GeneProgress.Donor(EntityTypes.PIG, GREY)));
+        ToIntFunction<String> sixPixels = text -> 6 * text.length();
+        GeneList list = new GeneList(() -> {});
+
+        list.show(GeneProgress.of(DriveData.EMPTY, DriveData.EMPTY, genes), sixPixels);
+        assertEquals(5, rowOf(list, COLOUR).grid().columns(), "15 squares beside the 16");
+        assertEquals(6, rowOf(list, JUMP).grid().columns());
+        assertSquaresStartAt(139 - 30 - 4 - 29, list);
+        GeneRow cut = list.rows().getLast();
+        assertEquals(longest, cut.progress().gene());
+        assertNotNull(cut.cutText(), "the cut name gives its whole text on hover");
+
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.PIG, null, 1.0);
+        list.show(GeneProgress.of(drive, drive, genes), sixPixels);
+        assertSquaresStartAt(139 - 30 - 4 - 29, list);
+
+        list.place(0, 0, true, ContrastLevel.STANDARD, sixPixels);
+        assertSquaresStartAt(162, list);
+        assertNull(cut.cutText(), "the narrow frame has room for the whole name");
+
+        genes.remove(COLOUR);
+        genes.put(JUMP, donors(EntityTypes.HORSE));
+        list.place(0, 0, false, ContrastLevel.STANDARD, sixPixels);
+        list.show(GeneProgress.of(drive, drive, genes), sixPixels);
+        assertSquaresStartAt(82, list);
+    }
+
+    private static GeneRow rowOf(GeneList list, Genes.Gene gene) {
+        return list.rows().stream()
+                .filter(row -> row.progress().gene().equals(gene))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static void assertSquaresStartAt(int x, GeneList list) {
+        for (GeneRow row : list.rows()) {
+            if (row.grid().columns() > 0) {
+                assertEquals(x, row.grid().x(), row.name().getString());
+            }
+        }
     }
 
     @Test

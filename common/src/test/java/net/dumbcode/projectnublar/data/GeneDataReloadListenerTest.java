@@ -42,9 +42,8 @@ import org.junit.jupiter.api.Test;
 /**
  * {@link GeneDataReloadListener}: a load replaces the whole gene table, and a bad file is left out
  * with one log line. The sync of the shipped data gives a client the same animals with the same
- * values and the coats in the same order. A unit test has no gene registry, so the files of the
- * load tests hold colours only, and the sync tests read the shipped files and find the genes by
- * name themselves; {@code GeneDataGameTests} uses the registry.
+ * values and the coats in the same order. A unit test has no gene registry: the sync tests read the
+ * shipped files and find the genes by name themselves; {@code GeneDataGameTests} uses the registry.
  */
 class GeneDataReloadListenerTest {
     private static final Identifier COW = Identifier.fromNamespaceAndPath("minecraft", "cow");
@@ -110,6 +109,67 @@ class GeneDataReloadListenerTest {
         assertTrue(log.get(0).contains("minecraft:pig"), log.get(0));
         assertTrue(log.get(1).contains("minecraft:cat"), log.get(1));
         assertTrue(log.get(2).contains("minecraft:bat"), log.get(2));
+    }
+
+    /** The genes of the 0.0.33 wolf file, which a data pack can still have (D889). */
+    @Test
+    void anOldWolfFileWithHerdAndPackSizeLoadsAsSocial() {
+        String genes =
+                """
+                "projectnublar:herd_size": 75.0,
+                "projectnublar:intelligence": 75.0,
+                "projectnublar:pack_size": 75.0,
+                "projectnublar:speed": 25.0,
+                "projectnublar:tamability": 100.0
+                """;
+
+        assertEquals(
+                Map.of(
+                        gene("social"), 75.0,
+                        gene("intelligence"), 75.0,
+                        gene("speed"), 25.0,
+                        gene("tamability"), 100.0),
+                readGenes(WOLF, EntityTypes.WOLF, genes));
+        for (String unequal :
+                List.of(
+                        "\"projectnublar:herd_size\": 10, \"projectnublar:pack_size\": 75",
+                        "\"projectnublar:herd_size\": 75, \"projectnublar:pack_size\": 10")) {
+            assertEquals(
+                    Map.of(gene("social"), 75.0),
+                    readGenes(WOLF, EntityTypes.WOLF, unequal),
+                    "the value farther from 0 of " + unequal);
+        }
+    }
+
+    @Test
+    void anOldFrogFileWithEggClutchLoadsAsFertility() {
+        String genes =
+                """
+                "projectnublar:egg_clutch": 25.0,
+                "projectnublar:jump": 43.0,
+                "projectnublar:underwater_capacity": 15.0
+                """;
+
+        assertEquals(
+                Map.of(
+                        gene("fertility"), 25.0,
+                        gene("jump"), 43.0,
+                        gene("underwater_capacity"), 15.0),
+                readGenes(Identifier.withDefaultNamespace("frog"), EntityTypes.FROG, genes));
+    }
+
+    /** A gene of no mod, and a mod gene under another namespace, each fail their whole file. */
+    @Test
+    void aFileWithAnUnknownGeneIsLeftOut() {
+        Map<Identifier, JsonElement> files = new LinkedHashMap<>();
+        files.put(COW, genesFile("\"projectnublar:wings\": 5"));
+        files.put(WOLF, genesFile("\"speed\": 5"));
+        List<String> log = new ArrayList<>();
+
+        assertEquals(Map.of(), GeneDataReloadListener.readAll(files, log::add));
+        assertEquals(2, log.size(), log.toString());
+        assertTrue(log.getFirst().contains("projectnublar:wings"), log.getFirst());
+        assertTrue(log.getLast().contains("minecraft:speed"), log.getLast());
     }
 
     @Test
@@ -183,6 +243,20 @@ class GeneDataReloadListenerTest {
 
     private static void load(GeneDataReloadListener listener, Map<Identifier, JsonElement> files) {
         listener.apply(files, ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
+    }
+
+    /** The genes of one animal after a load of its file, which must give no log line. */
+    private static Map<Genes.Gene, Double> readGenes(
+            Identifier file, EntityType<?> animal, String genes) {
+        List<String> log = new ArrayList<>();
+        Map<EntityType<?>, GeneData> animals =
+                GeneDataReloadListener.readAll(Map.of(file, genesFile(genes)), log::add);
+        assertEquals(List.of(), log);
+        return animals.get(animal).genes();
+    }
+
+    private static JsonElement genesFile(String genes) {
+        return json("{\"genes\": {" + genes + "}, \"colors\": {\"base\": []}}");
     }
 
     private static JsonElement json(String text) {

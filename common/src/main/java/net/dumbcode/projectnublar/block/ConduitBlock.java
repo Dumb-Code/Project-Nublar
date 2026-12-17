@@ -48,9 +48,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Power Conduit and Gold Power Conduit share the same thin cable shape. Conduits and generators
- * are the conductors of a power network; a conduit carries power to the machines and the other
- * energy blocks next to it.
+ * The Power Cable and Gold Power Cable share the same thin cable shape. Conduits and generators are
+ * the conductors of a power network; a conduit carries power to the machines and the other energy
+ * blocks next to it.
  *
  * <p>Its shape is a core and one arm per connected side, {@value #THICKNESS_PIXELS} px across. The
  * six connection properties follow the neighbours: an arm shows toward a block that {@link

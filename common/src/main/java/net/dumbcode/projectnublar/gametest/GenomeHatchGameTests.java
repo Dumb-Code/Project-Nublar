@@ -48,6 +48,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code abredyoungrollsitsownvalues}
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
  *   <li>{@code astoredpickturnssurewhenitsdrivereacheseightypercent}
+ *   <li>{@code astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots}
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
@@ -70,10 +71,13 @@ public final class GenomeHatchGameTests {
      */
     private static final double ENERGY_EDIT = 20D;
 
-    /** The Tyrannosaurus DNA on the drive of the sure-flag test before its last sample. */
+    /** The two small gene edits of the full-slots test: inside the slider range at 75 % DNA. */
+    private static final double SMALL_EDIT = 5D;
+
+    /** The Tyrannosaurus DNA on the drive of the two sure-flag tests before their last sample. */
     private static final double DNA_BEFORE = 0.75D;
 
-    /** The last sample of the sure-flag test: it takes the drive to 80 %, the sure threshold. */
+    /** The last sample of the two sure-flag tests: it takes the drive to 80 %, the threshold. */
     private static final double LAST_SAMPLE = 0.05D;
 
     private GenomeHatchGameTests() {
@@ -267,24 +271,10 @@ public final class GenomeHatchGameTests {
      * hatches a Male.
      */
     public static void aStoredPickTurnsSureWhenItsDriveReachesEightyPercent(GameTestHelper helper) {
-        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
-        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
-        // No sample: no run adds DNA to the drive while the test adds its own.
-        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
-        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
-        DriveData.EMPTY
-                .withSample(SequencingFixtures.dna(rex, DNA_BEFORE))
-                .withId(UUID.randomUUID())
-                .saveTo(drive);
-        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        SequencerBlockEntity sequencer = rigAtSeventyFivePercent(helper);
         sequencer.setDinoData(sequencer.getDinoData().withGenderChoice(GenderChoice.MALE, false));
-        helper.assertTrue(!sequencer.getDinoData().genderSure(), "the Male pick is sure at 75 %");
 
-        ItemStack inSlot = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
-        DriveData.fromStack(inSlot)
-                .withSample(SequencingFixtures.dna(rex, LAST_SAMPLE))
-                .saveTo(inSlot);
-        sequencer.setChanged();
+        takeDriveToEightyPercent(helper, sequencer);
 
         DinoData stored = sequencer.getDinoData();
         helper.assertValueEqual(stored.genderChoice(), GenderChoice.MALE, "the stored pick");
@@ -293,6 +283,56 @@ public final class GenomeHatchGameTests {
                 helper,
                 sequencer,
                 animal -> helper.assertTrue(animal.isMale(), "the hatchling is not a Male"));
+    }
+
+    /**
+     * Two gene edits fill the two edit slots of a new drive, and a Male is picked at 75 % DNA. A
+     * sample that takes the drive to 80 % leaves the stored Male not sure, as a sure pick needs a
+     * slot of its own (D576); the pick and the two edits stay.
+     */
+    public static void aStoredPickStaysUnsureAtEightyPercentWhileTwoGeneEditsFillTheSlots(
+            GameTestHelper helper) {
+        SequencerBlockEntity sequencer = rigAtSeventyFivePercent(helper);
+        DinoData edited = sequencer.getDinoData().withGenderChoice(GenderChoice.MALE, false);
+        edited.setGeneValue(GeneInit.SPEED.get(), SMALL_EDIT);
+        edited.setGeneValue(GeneInit.IMMUNITY.get(), SMALL_EDIT);
+        sequencer.setDinoData(edited);
+
+        takeDriveToEightyPercent(helper, sequencer);
+
+        DinoData stored = sequencer.getDinoData();
+        helper.assertValueEqual(stored.genderChoice(), GenderChoice.MALE, "the stored pick");
+        helper.assertTrue(!stored.genderSure(), "the Male pick is sure with no free edit slot");
+        helper.assertValueEqual(stored.editCount(), 2, "the stored edits");
+        helper.succeed();
+    }
+
+    /** A stocked Sequencer whose new drive holds 75 % Tyrannosaurus DNA, with no sample to run. */
+    private static SequencerBlockEntity rigAtSeventyFivePercent(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        // No sample: no run adds DNA to the drive while the test adds its own.
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY
+                .withSample(SequencingFixtures.dna(EntityInit.TYRANNOSAURUS_REX.get(), DNA_BEFORE))
+                .withId(UUID.randomUUID())
+                .saveTo(drive);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        return sequencer;
+    }
+
+    /**
+     * Checks that the stored pick is not sure, then takes the drive in the slot from 75 % to 80 %,
+     * as the end of a sequencing run does.
+     */
+    private static void takeDriveToEightyPercent(
+            GameTestHelper helper, SequencerBlockEntity sequencer) {
+        helper.assertTrue(!sequencer.getDinoData().genderSure(), "the Male pick is sure at 75 %");
+        ItemStack inSlot = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+        DriveData.fromStack(inSlot)
+                .withSample(SequencingFixtures.dna(EntityInit.TYRANNOSAURUS_REX.get(), LAST_SAMPLE))
+                .saveTo(inSlot);
+        sequencer.setChanged();
     }
 
     /** A rolled value with the given gender and risk behaviour, and no other change. */

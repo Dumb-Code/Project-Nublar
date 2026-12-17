@@ -175,17 +175,9 @@ public final class ProcessorGameTests {
                                     TooltipFlag.NORMAL);
                     helper.assertTrue(tube.getHoverName().equals(name), "unidentified tube name");
                     helper.assertTrue(
-                            lines.size() == 4
+                            lines.size() == 2
                                     && lines.getFirst().getString().equals(name.getString())
-                                    && lines.get(1)
-                                            .equals(
-                                                    Component.translatable(
-                                                            "tooltip.projectnublar.unknown_species"))
-                                    && lines.get(2).equals(result(machine).getFormattedDNA())
-                                    && lines.get(3)
-                                            .equals(
-                                                    Component.translatable(
-                                                            "dna_state.projectnublar.unidentified")),
+                                    && lines.get(1).equals(result(machine).getFormattedDNA()),
                             "unexpected amber tooltip " + lines);
                 });
     }

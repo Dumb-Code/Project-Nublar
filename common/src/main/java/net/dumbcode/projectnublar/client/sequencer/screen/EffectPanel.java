@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
@@ -42,9 +44,9 @@ import org.jetbrains.annotations.Nullable;
  * effect rows, one row per number gene whose percent is not 0, the largest effect first. Each row
  * has the gene name, its value with a sign ("+50%") in green for a plus, red for a minus and white
  * for zero, and under them a bar with one part for each donor in that donor's colours; an edit's
- * part is purple and a trade-off's cost is a red part of the row that it lowers. While a
- * random-gene donor (the villager, D578) is in the mix, each gene that it rolls at hatch reads
- * "Random". No row names a fence (D580).
+ * part is purple. A trade-off's cost is red, and so is every loss, whichever donor or edit causes
+ * it (D888). While a random-gene donor (the villager, D578) is in the mix, each gene that it rolls
+ * at hatch reads "Random". No row names a fence (D580).
  *
  * <p>Six rows show, down the left column and then the right one; with more, the mouse wheel moves
  * the rows by one column (decision 22). The row of the gene that the Advanced view has picked has
@@ -55,9 +57,10 @@ import org.jetbrains.annotations.Nullable;
  * the texts, their widths and the sprites are made there and in {@link #place}, so {@link #step}
  * and the draw make no allocation.
  *
- * <p>Each donor's part of a bar ends in two small swatches, the donor's first two gene-data colours
- * (F1.5 Task 20). A click on one hands its colour and its place to the page, which puts it on a
- * colour layer as a try. Client thread only.
+ * <p>Each donor's gain on a bar ends in two small swatches, the donor's first two gene-data colours
+ * (F1.5 Task 20). A loss has none, unless its donor has no gain on any bar: else that donor could
+ * not give its colours. A click on one hands its colour and its place to the page, which puts it on
+ * a colour layer as a try. Client thread only.
  */
 final class EffectPanel extends AbstractWidget {
     /** The key of the panel's name for the screen reader: "Effects". */
@@ -81,7 +84,7 @@ final class EffectPanel extends AbstractWidget {
     /** The purple part of an edit (the mock-up's {@code GR._iso}). */
     static final ColourSwatch EDIT_COLOURS = new ColourSwatch(0xFFD0A8FF, 0xFFB07CFF, 0xFF7E4FE0);
 
-    /** The red part of a trade-off's cost: the colour of a loss. */
+    /** The red of a trade-off's cost and of every part below 0: the colour of a loss. */
     static final ColourSwatch COST_COLOURS =
             new ColourSwatch(
                     SequencerWidgetLooks.LOSS,
@@ -131,6 +134,10 @@ final class EffectPanel extends AbstractWidget {
     private final SwatchClick onSwatch;
     private Map<EntityType<?>, List<Integer>> swatches = Map.of();
     private List<RowView> views = List.of();
+
+    /** The keys of the bar parts above 0: each donor in it has its swatches on its gains only. */
+    private Set<Object> gaining = Set.of();
+
     private @Nullable Genes.Gene picked;
     private int firstShown;
     private @Nullable Font font;
@@ -200,11 +207,11 @@ final class EffectPanel extends AbstractWidget {
         return false;
     }
 
-    /** The bar parts of a gene's parts: a donor in its colours, an edit purple, a cost red. */
+    /** The bar parts of a gene's parts: a donor in its colours, an edit purple, every loss red. */
     private static List<BarPart> partsOf(List<GeneValues.Part> parts, EditModel model) {
         List<BarPart> bar = new ArrayList<>(parts.size());
         for (GeneValues.Part part : parts) {
-            bar.add(
+            BarPart shown =
                     switch (part) {
                         case GeneValues.DonorPart donor ->
                                 new BarPart(
@@ -221,7 +228,9 @@ final class EffectPanel extends AbstractWidget {
                                         GeneValues.EditPart.class, EDIT_COLOURS, edit.percent());
                         case GeneValues.TradeOffPart cost ->
                                 new BarPart(cost.gain(), COST_COLOURS, cost.percent());
-                    });
+                    };
+            boolean loss = part.percent() < 0;
+            bar.add(loss ? new BarPart(shown.key(), COST_COLOURS, shown.percent()) : shown);
         }
         return List.copyOf(bar);
     }
@@ -249,7 +258,8 @@ final class EffectPanel extends AbstractWidget {
             if (!row.base()) {
                 swatches.put(
                         row.animal(),
-                        ColourRules.swatchColours(model.sources().table().of(row.animal())));
+                        ColourRules.swatchColours(
+                                model.sources().table().of(row.animal()), row.variant()));
             }
         }
         return Map.copyOf(swatches);
@@ -439,7 +449,13 @@ final class EffectPanel extends AbstractWidget {
             before.put(view.row.gene(), view);
         }
         List<RowView> next = new ArrayList<>(rows.size());
+        Set<Object> gains = new HashSet<>();
         for (Row row : rows) {
+            for (BarPart part : row.parts()) {
+                if (part.percent() > 0) {
+                    gains.add(part.key());
+                }
+            }
             RowView view = before.get(row.gene());
             if (view == null) {
                 view = new RowView(row);
@@ -451,6 +467,7 @@ final class EffectPanel extends AbstractWidget {
             next.add(view);
         }
         this.views = List.copyOf(next);
+        this.gaining = Set.copyOf(gains);
         this.firstShown = Math.clamp(this.firstShown, 0, lastFirstShown());
     }
 
@@ -593,9 +610,13 @@ final class EffectPanel extends AbstractWidget {
         return false;
     }
 
-    /** The swatch colours of a bar part: a donor's, else none. */
-    private List<Integer> swatchColoursOf(BarPart part) {
-        return part.key() instanceof EntityType<?> donor
+    /**
+     * Returns the swatch colours of a bar part, for the draw, the click and their room: a donor's
+     * on its gains, or on its losses when it has no gain on any bar; else none.
+     */
+    List<Integer> swatchColoursOf(BarPart part) {
+        boolean shows = part.percent() > 0 || !this.gaining.contains(part.key());
+        return shows && part.key() instanceof EntityType<?> donor
                 ? this.swatches.getOrDefault(donor, List.of())
                 : List.of();
     }

@@ -4,9 +4,15 @@ import static net.dumbcode.projectnublar.client.sequencer.screen.GeneGridTest.ge
 import static net.dumbcode.projectnublar.client.sequencer.screen.GeneGridTest.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -18,10 +24,15 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +41,8 @@ import org.lwjgl.glfw.GLFW;
 
 /** The Advanced controls use the same facts, slot costs and gates as the server. */
 class GeneControlTest {
+    private static final String EN_US = "/assets/projectnublar/lang/en_us.json";
+
     private final GeneGridTest fixture = new GeneGridTest();
 
     @BeforeAll
@@ -154,6 +167,82 @@ class GeneControlTest {
     }
 
     @Test
+    void anUnsurePickWithNoFreeSlotStillShowsItsChanceAtEightyPercent() {
+        EditModel unsure = model(80, maleWithFullSlots());
+        assertEquals(0, unsure.editSlotsFree());
+        assertFalse(unsure.isGenderSure());
+        assertEquals(
+                Component.translatable(GeneGrid.KEY + "chance", 30),
+                GeneControl.genderHint(unsure));
+        assertEquals(
+                Component.translatable(GeneGrid.KEY + "unsure", 30), GeneControl.sexLine(unsure));
+    }
+
+    @Test
+    void aRandomChoiceShowsNoChanceAtAnyDna() {
+        for (int dna : new int[] {70, 79, 80, 100}) {
+            EditModel random = model(dna, genome());
+            assertEquals(Component.empty(), GeneControl.genderHint(random), dna + " % DNA");
+            assertEquals(Component.empty(), GeneControl.sexLine(random), dna + " % DNA");
+        }
+    }
+
+    @Test
+    void theControlLineOfAnUnsureChoiceIsTheShortChanceText() {
+        for (GenderChoice choice : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
+            DinoData pick = GeneControl.gender(model(79, genome()), choice);
+            assertEquals(
+                    Component.translatable(GeneGrid.KEY + "unsure", 30),
+                    GeneControl.sexLine(model(79, pick)));
+            assertEquals(
+                    Component.translatable(GeneGrid.KEY + "sure", 80),
+                    GeneControl.sexLine(model(80, pick)));
+        }
+    }
+
+    @Test
+    void theTooltipOfALockedSexControlHasTheChanceAndTheReason() {
+        Component chance = Component.translatable(GeneGrid.KEY + "chance", 30);
+        Component reason = Component.translatable(GeneGrid.KEY + "full");
+        DinoData male = maleWithFullSlots();
+        assertEquals(
+                CommonComponents.joinLines(chance, reason),
+                GeneControl.genderTooltip(model(80, male)));
+        // Below the sure threshold a pick takes no slot, so full slots do not lock the control.
+        assertEquals(chance, GeneControl.genderTooltip(model(79, male)));
+        DinoData random = male.withGenderChoice(GenderChoice.RANDOM, false);
+        assertEquals(reason, GeneControl.genderTooltip(model(80, random)));
+        assertNull(GeneControl.genderTooltip(model(80, genome())), "a free Random has no tooltip");
+    }
+
+    @Test
+    void theChanceLineAndTheLockReasonFitTheirRowsUncutAndResetIsBelowThem() throws IOException {
+        Language before = Language.getInstance();
+        Font font = new GameWidths();
+        try {
+            Language.inject(shippedEnglish());
+            FittedText line = GeneControl.fitSexLine(model(80, maleWithFullSlots()), font);
+            assertEquals("30% random", line.shown().getString());
+            FittedText lock =
+                    GeneControl.fitLock(
+                            Component.translatable(GeneGrid.KEY + "full"),
+                            EditLayout.panelBox().width(),
+                            font);
+            assertEquals("No free edit slot", lock.shown().getString());
+        } finally {
+            Language.inject(before);
+        }
+        int lineBottom = GeneControl.SEX_LINE_TOP + font.lineHeight;
+        assertTrue(lineBottom <= GeneControl.SEX_LOCK_TOP);
+        assertTrue(lineBottom <= GeneControl.resetGenderTop(false));
+        int lockBottom = GeneControl.SEX_LOCK_TOP + font.lineHeight;
+        assertTrue(lockBottom <= GeneControl.resetGenderTop(true));
+        // The last pixel row is the panel's edge.
+        int resetBottom = GeneControl.resetGenderTop(true) + TextButton.HEIGHT;
+        assertTrue(resetBottom < GeneControl.PANEL_HEIGHT);
+    }
+
+    @Test
     void hornPicksNeedSeventyFiveAndCostOneWhileTheModelVariantCostsNone() {
         for (LookChoice horn : List.of(LookChoice.HORN_COLOUR, LookChoice.HORN_SET)) {
             assertEquals(genome(), ChoiceList.pick(model(74, genome()), horn, "one"));
@@ -234,5 +323,68 @@ class GeneControlTest {
         DinoData reset = GeneControl.gender(model(100, moved), GenderChoice.RANDOM);
         assertTrue(reset.lookChoices().phenotype().layers().isEmpty());
         assertEquals(EditVerdict.OK, model(100, reset).verdict());
+    }
+
+    /** A Male pick that no slot makes sure: two gene edits fill the slots of a new drive. */
+    private static DinoData maleWithFullSlots() {
+        DinoData full = GeneControl.number(genome(), Genes.byName("speed"), 10);
+        return GeneControl.number(full, Genes.byName("immunity"), 5)
+                .withGenderChoice(GenderChoice.MALE, false);
+    }
+
+    /** A language that reads the shipped texts. */
+    private static Language shippedEnglish() throws IOException {
+        Map<String, String> texts = new HashMap<>();
+        try (InputStream stream = GeneControlTest.class.getResourceAsStream(EN_US)) {
+            assertNotNull(stream, EN_US + " is missing from the test classpath");
+            Language.loadFromJson(stream, texts::put);
+        }
+        return new Language() {
+            @Override
+            public String getOrDefault(String key, String defaultValue) {
+                return texts.getOrDefault(key, defaultValue);
+            }
+
+            @Override
+            public boolean has(String key) {
+                return texts.containsKey(key);
+            }
+
+            @Override
+            public boolean isDefaultRightToLeft() {
+                return false;
+            }
+
+            @Override
+            public FormattedCharSequence getVisualOrder(FormattedText text) {
+                return sink -> true;
+            }
+        };
+    }
+
+    /** The advances of the game's Latin letters (its {@code ascii.png}), without its glyphs. */
+    private static final class GameWidths extends Font {
+        GameWidths() {
+            super(null);
+        }
+
+        @Override
+        public int width(FormattedText text) {
+            return width(text.getString());
+        }
+
+        @Override
+        public int width(String text) {
+            return text.chars()
+                    .map(letter ->
+                            switch (letter) {
+                                case 'i' -> 2;
+                                case 'l' -> 3;
+                                case ' ', 't' -> 4;
+                                case 'f' -> 5;
+                                default -> 6;
+                            })
+                    .sum();
+        }
     }
 }

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -84,8 +86,25 @@ class EventMessageTest {
         SequenceTabRules.DriveGain gain = SequenceTabRules.gain(before, before.withSample(parrot));
 
         assertNotNull(gain);
-        assertEquals("Red Blue Parrot", SpeciesRow.nameOf(gain.entry()).getString());
+        assertEquals(parrot.getDonorLabel(), SpeciesRow.nameOf(gain.entry()));
         assertEquals(400, gain.gainedHundredths());
+    }
+
+    @Test
+    void aTubeOfEveryVariantMakesOneMessageForTheAnimal() {
+        DNAData red = sample(EntityTypes.PARROT, 0.5);
+        red.setVariant("red_blue");
+        DNAData all = sample(EntityTypes.PARROT, 0.6);
+        all.setAllVariants(List.of("red_blue", "blue", "green"));
+        DriveData before =
+                DriveData.EMPTY.withSample(sample(EntityTypes.COW, 0.25)).withSample(red);
+
+        SequenceTabRules.DriveGain gain = SequenceTabRules.gain(before, before.withSample(all));
+
+        assertNotNull(gain);
+        assertEquals(EntityTypes.PARROT.getDescription(), SpeciesRow.nameOf(gain.entry()));
+        assertEquals(DriveData.FULL_HUNDREDTHS, gain.entry().percentHundredths());
+        assertEquals(6_000, gain.gainedHundredths(), "red gains 50 %, the others 60 %");
     }
 
     @Test
@@ -107,6 +126,20 @@ class EventMessageTest {
 
         assertNull(SequenceTabRules.gain(cows, pigs), "an entry went: not the same drive");
         assertNull(SequenceTabRules.gain(DriveData.EMPTY, both), "two entries grew");
+    }
+
+    @Test
+    void aSwappedDriveWithMoreOfEveryVariantGivesNoMessage() {
+        DNAData parrots = sample(EntityTypes.PARROT, 0.4);
+        parrots.setAllVariants(List.of("red_blue", "blue"));
+        DriveData noId = DriveData.EMPTY.withSample(parrots);
+        DriveData first = noId.withId(new UUID(0, 1));
+        DriveData second = noId.withSample(parrots).withId(new UUID(0, 2));
+
+        assertNull(SequenceTabRules.gain(first, second), "two ids: another drive");
+        assertNull(SequenceTabRules.gain(first, noId.withSample(parrots)), "no id: another drive");
+        assertNotNull(SequenceTabRules.gain(first, first.withSample(parrots)), "the same drive");
+        assertNotNull(SequenceTabRules.gain(noId, second), "the drive got its id");
     }
 
     @Test

@@ -319,6 +319,43 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::foodSourceTagsHoldTheirAnimals);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
+        // F1.4d A6: a dinosaur drinks water, never lava.
+        TEST_FUNCTIONS.register("abrachiosaurusdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aBrachiosaurusDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("adilophosaurusdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aDilophosaurusDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("agallimimusdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aGallimimusDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("atriceratopsdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aTriceratopsDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("atyrannosaurusdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aTyrannosaurusDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("avelociraptordoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aVelociraptorDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("abrachiosaurusneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aBrachiosaurusNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("adilophosaurusneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aDilophosaurusNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("agallimimusneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aGallimimusNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("atriceratopsneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aTriceratopsNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("atyrannosaurusneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aTyrannosaurusNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("avelociraptorneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aVelociraptorNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("abrachiosaurusstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aBrachiosaurusStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("adilophosaurusstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aDilophosaurusStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("agallimimusstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aGallimimusStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("atriceratopsstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aTriceratopsStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("atyrannosaurusstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aTyrannosaurusStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("avelociraptorstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aVelociraptorStopsItsDrinkWhenTheWaterTurnsToLava);
         TEST_FUNCTIONS.register("everybiomegroupholdsabiome",
                 () -> FossilGameTests::everyBiomeGroupHoldsABiome);
         TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
@@ -819,6 +856,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::anAmberPlaceWithNoBiomeGroupIsNeverTaken);
         TEST_FUNCTIONS.register("anamberveinatthechancezeronevermoves",
                 () -> FossilGameTests::anAmberVeinAtTheChanceZeroNeverMoves);
+        TEST_FUNCTIONS.register("everyfossiloreandamberoreoccludes",
+                () -> OreOcclusionGameTests::everyFossilOreAndAmberOreOccludes);
         TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",
                 () -> SyringeGameTests::aSilverfishDrawGivesSilverfishDna);
         TEST_FUNCTIONS.register("arightclickinstallsanetheritetank",
@@ -857,6 +896,56 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
         TEST_FUNCTIONS.register("thesyringetabholdsanembryosyringeofeachembryodonor",
                 () -> SyringeGameTests::theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor);
+        // F1.4d A9a: the variants of the animals that a syringe draws from.
+        TEST_FUNCTIONS.register("awolfdrawrecordsitsvariant",
+                () -> SyringeGameTests::aWolfDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("acowdrawrecordsitsvariant",
+                () -> SyringeGameTests::aCowDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("apigdrawrecordsitsvariant",
+                () -> SyringeGameTests::aPigDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("achickendrawrecordsitsvariant",
+                () -> SyringeGameTests::aChickenDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("afrogdrawrecordsitsvariant",
+                () -> SyringeGameTests::aFrogDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("anaxolotldrawrecordsitsvariant",
+                () -> SyringeGameTests::anAxolotlDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("arabbitdrawrecordsitsvariant",
+                () -> SyringeGameTests::aRabbitDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("amooshroomdrawrecordsitsvariant",
+                () -> SyringeGameTests::aMooshroomDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("asheepdrawrecordsitsvariant",
+                () -> SyringeGameTests::aSheepDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("ahorsedrawrecordsitsvariant",
+                () -> SyringeGameTests::aHorseDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("allamadrawrecordsitsvariant",
+                () -> SyringeGameTests::aLlamaDrawRecordsItsVariant);
+        TEST_FUNCTIONS.register("ahorsedrawrecordscoatandmarking",
+                () -> SyringeGameTests::aHorseDrawRecordsCoatAndMarking);
+        TEST_FUNCTIONS.register("allamawithacarpetandachestrecordsonlyitscoat",
+                () -> SyringeGameTests::aLlamaWithACarpetAndAChestRecordsOnlyItsCoat);
+        TEST_FUNCTIONS.register("adonkeywithachestrecordsnovariant",
+                () -> SyringeGameTests::aDonkeyWithAChestRecordsNoVariant);
+        TEST_FUNCTIONS.register("atraderllamadrawgivesallamasamplewithitscoat",
+                () -> SyringeGameTests::aTraderLlamaDrawGivesALlamaSampleWithItsCoat);
+        TEST_FUNCTIONS.register("aparrotandacatdrawkeeptheiroldvariantids",
+                () -> SyringeGameTests::aParrotAndACatDrawKeepTheirOldVariantIds);
+        TEST_FUNCTIONS.register("thetooltipnamesthevariantforaregistryidandforanenumid",
+                () -> SyringeGameTests::theTooltipNamesTheVariantForARegistryIdAndForAnEnumId);
+        TEST_FUNCTIONS.register("thevariantlistsmatchthegame",
+                () -> AnimalVariantsGameTests::theVariantListsMatchTheGame);
+        TEST_FUNCTIONS.register("ananimalwearsthevariantthatitisgiven",
+                () -> AnimalVariantsGameTests::anAnimalWearsTheVariantThatItIsGiven);
+        // F1.4d A9c: the creative samples of every variant.
+        TEST_FUNCTIONS.register("anallvarianttubeissequencedontothedrive",
+                () -> AllVariantTubeGameTests::anAllVariantTubeIsSequencedOntoTheDrive);
+        TEST_FUNCTIONS.register("anallvarianttubestartsitsownrun",
+                () -> AllVariantTubeGameTests::anAllVariantTubeStartsItsOwnRun);
+        TEST_FUNCTIONS.register("thefishtubeisolatesthecolourgene",
+                () -> AllVariantTubeGameTests::theFishTubeIsolatesTheColourGene);
+        TEST_FUNCTIONS.register("thetesttubetabhasoneallvarianttubepervariantanimal",
+                () -> AllVariantTubeGameTests::theTestTubeTabHasOneAllVariantTubePerVariantAnimal);
+        TEST_FUNCTIONS.register("thesyringetabhasonesyringepervariantandhorsecoat",
+                () -> AllVariantTubeGameTests::theSyringeTabHasOneSyringePerVariantAndHorseCoat);
         TEST_FUNCTIONS.register("eachpageslotmapstoitsmachineslot",
                 () -> SequencerMenuGameTests::eachPageSlotMapsToItsMachineSlot);
         // F1.5 final review F12: the hatch starts stamina at the edited maximum.
@@ -865,6 +954,11 @@ public final class GameTestInit {
         // F1.5 final review F8: the drive in the slot sets the stored pick's sure flag.
         TEST_FUNCTIONS.register("astoredpickturnssurewhenitsdrivereacheseightypercent",
                 () -> GenomeHatchGameTests::aStoredPickTurnsSureWhenItsDriveReachesEightyPercent);
+        // F1.4d B4: full edit slots keep the stored pick unsure.
+        TEST_FUNCTIONS.register(
+                "astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots",
+                () -> GenomeHatchGameTests
+                        ::aStoredPickStaysUnsureAtEightyPercentWhileTwoGeneEditsFillTheSlots);
     }
 
     private GameTestInit() {

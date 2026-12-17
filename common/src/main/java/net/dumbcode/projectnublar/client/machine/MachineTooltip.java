@@ -9,13 +9,14 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector2i;
 import org.joml.Vector2ic;
 
 /**
  * A machine screen's tooltip in the Nublar hover frame ({@link MachineSprites#HOVER_BOX},
  * nine-sliced), laid out as the hover box is: the frame's border is the padding and the lines are
  * {@link #LINE_STEP} px apart. A vanilla positioner places the text, so the box stands where the
- * vanilla tooltip stood.
+ * vanilla tooltip stood, and {@link #place} keeps the whole frame on the screen.
  * <p>
  * The vanilla tooltip style hook ({@code Tooltip.create(message, component, style)}) cannot take
  * the hover frame: it draws {@code tooltip/<style>_background} and {@code _frame} sprites with a
@@ -62,7 +63,7 @@ final class MachineTooltip {
      * lies over everything that the screen drew before.
      *
      * @param graphics   the screen's graphics
-     * @param positioner places the text's top-left corner
+     * @param positioner places the text's top-left corner, before {@link #place}
      * @param mouseX     the mouse x in GUI pixels
      * @param mouseY     the mouse y in GUI pixels
      */
@@ -73,8 +74,10 @@ final class MachineTooltip {
         }
         int border = MachineSprites.HOVER_BORDER;
         int textHeight = (this.lines.size() - 1) * LINE_STEP + this.font.lineHeight;
-        Vector2ic origin = positioner.positionTooltip(graphics.guiWidth(), graphics.guiHeight(),
-                mouseX, mouseY, this.textWidth, textHeight);
+        int guiWidth = graphics.guiWidth();
+        int guiHeight = graphics.guiHeight();
+        Vector2ic origin = place(positioner.positionTooltip(guiWidth, guiHeight, mouseX, mouseY,
+                this.textWidth, textHeight), this.textWidth, textHeight, guiWidth, guiHeight);
         graphics.nextStratum();
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MachineSprites.HOVER_BOX,
                 origin.x() - border, origin.y() - border, this.textWidth + 2 * border,
@@ -83,5 +86,28 @@ final class MachineTooltip {
             graphics.text(this.font, this.lines.get(i), origin.x(), origin.y() + i * LINE_STEP,
                     TEXT_COLOUR, true);
         }
+    }
+
+    /**
+     * Returns the top-left corner of the text, moved so that the whole frame, the text plus
+     * {@link MachineSprites#HOVER_BORDER} on each side, stays on the screen. The vanilla
+     * positioners know only the text's size, and the default one has no limit at the top. Returns
+     * {@code fromPositioner} itself when the frame fits there.
+     *
+     * @param fromPositioner the corner that the positioner gave
+     * @param textWidth      the width of the widest line, in GUI pixels
+     * @param textHeight     the height of all lines, in GUI pixels
+     * @param guiWidth       the screen's width, in GUI pixels
+     * @param guiHeight      the screen's height, in GUI pixels
+     */
+    static Vector2ic place(Vector2ic fromPositioner, int textWidth, int textHeight, int guiWidth,
+            int guiHeight) {
+        int border = MachineSprites.HOVER_BORDER;
+        int x = border + HoverBoxOverlay.place(
+                fromPositioner.x() - border, textWidth + 2 * border, guiWidth);
+        int y = border + HoverBoxOverlay.place(
+                fromPositioner.y() - border, textHeight + 2 * border, guiHeight);
+        boolean fits = x == fromPositioner.x() && y == fromPositioner.y();
+        return fits ? fromPositioner : new Vector2i(x, y);
     }
 }

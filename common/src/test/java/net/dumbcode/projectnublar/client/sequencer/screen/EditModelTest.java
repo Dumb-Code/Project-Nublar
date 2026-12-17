@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -41,6 +42,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +63,11 @@ class EditModelTest {
             new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
     private static final ColourSwatch OTHER_COLOURS =
             new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
+    private static final int DIM = 0xFF606060;
+
+    /** The wolf's set of the approved mock-up, as its card file has it. */
+    private static final AnimalCard.ColourSet WOLF_CARD =
+            new AnimalCard.ColourSet(0xEDEDED, 0xB8B0A4, 0x7E6E5A);
 
     /** A one-set dinosaur stand-in with a Base layer only. */
     private static final BaseSpecies DINOSAUR =
@@ -184,9 +191,11 @@ class EditModelTest {
 
         List<EditModel.MixRow> rows = after.mixRows();
         assertEquals(2, rows.size());
-        assertEquals(new EditModel.MixRow(base, 90, EditModel.BASE_COLOURS, true), rows.get(0));
         assertEquals(
-                new EditModel.MixRow(EntityTypes.TURTLE, 10, TURTLE_COLOURS, false), rows.get(1));
+                new EditModel.MixRow(base, null, 90, EditModel.BASE_COLOURS, true), rows.get(0));
+        assertEquals(
+                new EditModel.MixRow(EntityTypes.TURTLE, null, 10, TURTLE_COLOURS, false),
+                rows.get(1));
         assertEquals(
                 List.of(
                         new MixBar.Part(EditModel.BASE_COLOURS, 90),
@@ -548,6 +557,48 @@ class EditModelTest {
         assertTrue(model(baseOnly(), drive(50)).isLookOpen(LookChoice.SPECIAL_GENE));
     }
 
+    // The colours of a donor's variant (F1.4d A9b).
+
+    /** The row, the mix part, the effect bar and the swatches all take the variant's coat. */
+    @Test
+    void aDonorOfAVariantShowsThatVariantsColours() {
+        publishWolfCoats();
+        EditModel black = wolfModel("minecraft:black");
+        EditModel pale = wolfModel("minecraft:pale");
+        // The first colour, the second one or the first 25 % darker, and the first 45 % darker.
+        ColourSwatch blackColours = new ColourSwatch(0xFF39363C, 0xFF2A282D, 0xFF1F1D21);
+        ColourSwatch paleColours = new ColourSwatch(0xFFD3CFCF, 0xFFB0AAA7, 0xFF747171);
+
+        assertEquals(
+                new EditModel.MixRow(EntityTypes.WOLF, "minecraft:black", 20, blackColours, false),
+                black.mixRows().get(1));
+        assertEquals(new MixBar.Part(blackColours, 20), black.mixParts().get(1));
+        assertEquals(paleColours, pale.mixRows().get(1).colours());
+        assertEquals(
+                paleColours,
+                EffectPanel.rowsOf(pale, type -> false).getFirst().parts().getFirst().colours());
+        assertEquals(Map.of(EntityTypes.WOLF, List.of(0x39363C)), EffectPanel.swatchesOf(black));
+        assertEquals(
+                Map.of(EntityTypes.WOLF, List.of(0xD3CFCF, 0xB0AAA7)),
+                EffectPanel.swatchesOf(pale));
+    }
+
+    /** A chip names an animal with no chosen variant: its card's set, else the dim colour. */
+    @Test
+    void aChipWithNoVariantShowsTheAnimalsOwnColours() {
+        publishWolfCoats();
+        GeneData wolf = GeneTable.current().of(EntityTypes.WOLF);
+        ColourSwatch cardColours = new ColourSwatch(0xFFEDEDED, 0xFFB8B0A4, 0xFF7E6E5A);
+        EditModel.Sources sources = wolfModel("minecraft:black").sources();
+
+        assertEquals(
+                cardColours,
+                sources.colours().apply(new DinoData.EntityInfo(EntityTypes.WOLF, null)));
+        assertEquals(cardColours, wolfModel("minecraft:ghost").mixRows().get(1).colours());
+        assertEquals(
+                new ColourSwatch(DIM, DIM, DIM), ColourRules.donorColours(null, wolf, null, DIM));
+    }
+
     // Fixtures.
 
     private static EditModel model(DinoData candidate, DriveData drive) {
@@ -563,7 +614,40 @@ class EditModelTest {
                         GATES,
                         RiskCoefficients.DEFAULTS,
                         species,
-                        type -> type == EntityTypes.TURTLE ? TURTLE_COLOURS : OTHER_COLOURS));
+                        donor ->
+                                donor.type() == EntityTypes.TURTLE
+                                        ? TURTLE_COLOURS
+                                        : OTHER_COLOURS));
+    }
+
+    /** Puts a wolf with a base, a black and a pale coat in the gene table. */
+    private static void publishWolfCoats() {
+        Map<String, List<Integer>> coats =
+                Map.of(
+                        "base", List.of(0xB2B2B2),
+                        "black", List.of(0x39363C),
+                        "pale", List.of(0xD3CFCF, 0xB0AAA7));
+        GeneTable.publishLoaded(Map.of(EntityTypes.WOLF, new GeneData(Map.of(speed, 25.0), coats)));
+    }
+
+    /** A model with the colours that the page gives, and a wolf of the variant as its donor. */
+    private static EditModel wolfModel(@Nullable String variant) {
+        DinoData.EntityInfo wolf = new DinoData.EntityInfo(EntityTypes.WOLF, variant);
+        return EditModel.of(
+                EditModel.withDonorShare(baseOnly(), wolf, 20, GATES),
+                new EditModel.Sources(
+                        drive(100),
+                        GeneTable.current(),
+                        GATES,
+                        RiskCoefficients.DEFAULTS,
+                        DINOSAUR,
+                        EditModelTest::pageColours));
+    }
+
+    private static ColourSwatch pageColours(DinoData.EntityInfo donor) {
+        AnimalCard card = new AnimalCard(AnimalCard.Diet.CARNIVORE, Optional.of(WOLF_CARD));
+        return ColourRules.donorColours(
+                donor.variant(), GeneTable.current().of(donor.type()), card, DIM);
     }
 
     private static DinoData withShare(DinoData candidate, EntityType<?> donor, int share) {

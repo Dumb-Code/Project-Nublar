@@ -80,6 +80,16 @@ final class GeneGrid extends AbstractWidget {
         return Component.translatable(KEY + bar.look().name().toLowerCase(Locale.ROOT));
     }
 
+    /** Returns the full name of a gene for its tooltip, such as "Stomach capacity" for Stomach. */
+    static Component fullName(Genes.Gene gene) {
+        return Component.translatable("gene." + Constants.MODID + "." + gene.name() + ".full");
+    }
+
+    /** Returns the tooltip of a bar that opens: the full name of a gene, or the name of a look. */
+    private static Component openTip(Bar bar) {
+        return bar.gene() != null ? fullName(bar.gene()) : name(bar);
+    }
+
     static boolean editable(Bar bar, EditModel model) {
         if (!EditRules.canEdit(model.baseDnaPercent(), model.sources().gates())) {
             return false;
@@ -125,7 +135,7 @@ final class GeneGrid extends AbstractWidget {
                             || (bar.look() != null && ChoiceList.hasEntries(bar.look(), model));
             this.unlocked[index] = listed && editable(bar, model);
             this.tips[index] =
-                    !listed ? null : this.unlocked[index] ? name(bar) : reason(bar, model);
+                    !listed ? null : this.unlocked[index] ? openTip(bar) : reason(bar, model);
         }
         announce();
     }

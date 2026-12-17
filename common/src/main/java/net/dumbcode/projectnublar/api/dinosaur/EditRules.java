@@ -537,30 +537,46 @@ public final class EditRules {
 
     /**
      * Returns the colours of a donor's two swatches, the screen's and the check's one rule: the
-     * first two colours of its {@code base} coat, else of its first coat with a colour; none for an
-     * animal with no gene data or no colour.
+     * first two colours of its variant's coat ({@link AnimalVariants#coatKey}); with no variant, or
+     * a variant with no colour in the data, of its {@code base} coat, else of its first coat with a
+     * colour; none for an animal with no gene data or no colour.
      *
      * @param data the donor's gene data, or null
+     * @param variant the donor's variant id, or null
      * @return the colours as {@code 0xRRGGBB}; immutable
      */
-    public static List<Integer> donorSwatchColours(@Nullable GeneData data) {
+    public static List<Integer> donorSwatchColours(
+            @Nullable GeneData data, @Nullable String variant) {
         if (data == null) {
             return List.of();
         }
-        List<Integer> coat = data.colors().getOrDefault(BaseSpecies.BASE_LAYER, List.of());
-        if (coat.isEmpty()) {
-            for (List<Integer> other : data.colors().values()) {
-                if (!other.isEmpty()) {
-                    coat = other;
-                    break;
-                }
-            }
-        }
+        List<Integer> coat = swatchCoat(data.colors(), variant);
         List<Integer> swatches = new ArrayList<>(DONOR_SWATCH_LAYERS);
         for (int i = 0; i < Math.min(DONOR_SWATCH_LAYERS, coat.size()); i++) {
             swatches.add(coat.get(i) & LayerColour.MAX_RGB);
         }
         return List.copyOf(swatches);
+    }
+
+    /** The coat that a donor's swatches show; empty when no coat has a colour. */
+    private static List<Integer> swatchCoat(
+            Map<String, List<Integer>> coats, @Nullable String variant) {
+        if (variant != null) {
+            List<Integer> own = coats.getOrDefault(AnimalVariants.coatKey(variant), List.of());
+            if (!own.isEmpty()) {
+                return own;
+            }
+        }
+        List<Integer> base = coats.getOrDefault(BaseSpecies.BASE_LAYER, List.of());
+        if (!base.isEmpty()) {
+            return base;
+        }
+        for (List<Integer> coat : coats.values()) {
+            if (!coat.isEmpty()) {
+                return coat;
+            }
+        }
+        return List.of();
     }
 
     /**
@@ -1018,15 +1034,17 @@ public final class EditRules {
 
     /**
      * The colours that a donor swatch sets: the swatch colours ({@link #donorSwatchColours}) of
-     * each donor with a share above 0, at full saturation, opacity and tint strength ({@link
-     * LayerColour#of}). A donor at 0 % is on its way out of the mix and gives none.
+     * each donor with a share above 0, by its variant, at full saturation, opacity and tint
+     * strength ({@link LayerColour#of}). A donor at 0 % is on its way out of the mix and gives
+     * none.
      */
     private static Set<LayerColour> donorSwatches(DinoData genome, GeneTable table) {
         Set<LayerColour> swatches = new HashSet<>();
         for (Map.Entry<DinoData.EntityInfo, Double> donor :
                 genome.getEntityPercentages().entrySet()) {
             if (donor.getValue() > 0) {
-                for (int rgb : donorSwatchColours(table.of(donor.getKey().type()))) {
+                DinoData.EntityInfo animal = donor.getKey();
+                for (int rgb : donorSwatchColours(table.of(animal.type()), animal.variant())) {
                     swatches.add(LayerColour.of(rgb));
                 }
             }

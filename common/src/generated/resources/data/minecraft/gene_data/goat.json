@@ -3,9 +3,8 @@
     "base": []
   },
   "genes": {
-    "projectnublar:herd_size": 25.0,
     "projectnublar:intelligence": 25.0,
-    "projectnublar:pack_size": 25.0,
+    "projectnublar:social": 25.0,
     "projectnublar:speed": 10.0,
     "projectnublar:strength": 16.0
   }

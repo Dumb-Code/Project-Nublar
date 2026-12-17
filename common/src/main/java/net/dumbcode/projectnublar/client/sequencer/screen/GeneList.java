@@ -57,6 +57,21 @@ final class GeneList extends SelectableRows<GeneRow> {
         for (GeneRow row : rows()) {
             row.setPlaces(places());
         }
+        fitInLine(textWidth);
+    }
+
+    /**
+     * Fits the rows with one left edge for the squares of them all, so that the squares line up. It
+     * is the place of the mock-up, or further left when a row of many squares needs the room.
+     */
+    private void fitInLine(ToIntFunction<String> textWidth) {
+        int squaresX = Integer.MAX_VALUE;
+        for (GeneRow row : rows()) {
+            squaresX = Math.min(squaresX, row.lastSquaresX(textWidth));
+        }
+        for (GeneRow row : rows()) {
+            row.setSquaresX(squaresX);
+        }
         fitRows(textWidth);
     }
 
@@ -84,11 +99,11 @@ final class GeneList extends SelectableRows<GeneRow> {
             } else {
                 row.update(gene);
             }
-            row.fit(textWidth);
             built.add(row);
         }
         built.sort(BY_NAME);
         showRows(built);
+        fitInLine(textWidth);
     }
 
     @Override

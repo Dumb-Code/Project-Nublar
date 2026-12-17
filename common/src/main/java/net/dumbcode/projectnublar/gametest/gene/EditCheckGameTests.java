@@ -70,6 +70,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *   <li>{@code begingivesanuntouchedsequenceritsfirstdinosaur}
  *   <li>{@code beginrefusesagenomewithnodinosaurbase}
  *   <li>{@code abasepicktakestheselectiononlywhilethegenomehasnone}
+ *   <li>{@code aswatchofthedonorsownvariantisaccepted}
+ *   <li>{@code aswatchonlyanothervarianthasisrefused}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -93,6 +95,9 @@ public final class EditCheckGameTests {
 
     /** The DNA of a dinosaur below the clone threshold, as a fraction: 30 %. */
     private static final double LOW_DNA = 0.3D;
+
+    private static final String BLACK_WOLF = "minecraft:black";
+    private static final String PALE_WOLF = "minecraft:pale";
 
     /** Ticks for a synthesis run with the rig's chip (10 ticks) to end, with room. */
     private static final int SYNTHESIS_WAIT_TICKS = 40;
@@ -560,6 +565,66 @@ public final class EditCheckGameTests {
                     assertAccepted(helper, sequencer, drive, DefaultBase.cleanGenome(rex));
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * With a Black Wolf as the donor and no Colour gene on the drive, the server stores the first
+     * colour of the Black Wolf's coat on the base layer (F1.4d A9d).
+     */
+    public static void aSwatchOfTheDonorsOwnVariantIsAccepted(GameTestHelper helper) {
+        DriveData drive = twoWolfDrive(helper);
+        SequencerBlockEntity sequencer = place(helper, drive);
+        DinoData wish = blackWolfMix(wolfColour(helper, "black"));
+        send(openScreen(helper, sequencer), sequencer, wish);
+        assertAccepted(helper, sequencer, drive, wish);
+        helper.succeed();
+    }
+
+    /**
+     * The same mix with a colour that only the Pale Wolf has is refused, though the Pale Wolf is on
+     * the drive too: the genome keeps the Black Wolf's colour (F1.4d A9d).
+     */
+    public static void aSwatchOnlyAnotherVariantHasIsRefused(GameTestHelper helper) {
+        DriveData drive = twoWolfDrive(helper);
+        SequencerBlockEntity sequencer = place(helper, drive);
+        ServerPlayer player = openScreen(helper, sequencer);
+        DinoData accepted = blackWolfMix(wolfColour(helper, "black"));
+        send(player, sequencer, accepted);
+        assertAccepted(helper, sequencer, drive, accepted);
+        DinoData before = sequencer.getDinoData().copy();
+        send(player, sequencer, blackWolfMix(wolfColour(helper, "pale")));
+        assertUnchanged(helper, sequencer, before, "a colour of the Pale Wolf");
+        helper.succeed();
+    }
+
+    /** All the Tyrannosaurus, Black Wolf and Pale Wolf DNA, and no Colour gene. */
+    private static DriveData twoWolfDrive(GameTestHelper helper) {
+        DriveData drive = rexDrive(UUID.randomUUID());
+        for (String variant : List.of(BLACK_WOLF, PALE_WOLF)) {
+            DNAData wolf = fullSample(EntityTypes.WOLF);
+            wolf.setVariant(variant);
+            drive = drive.withSample(wolf);
+        }
+        helper.assertFalse(
+                EditRules.canColourFreely(drive, FULL_PERCENT, NublarConfig.editing().gates()),
+                "the drive allows every colour");
+        return drive;
+    }
+
+    /** The first colour of a wolf coat, read from the loaded gene data itself. */
+    private static int wolfColour(GameTestHelper helper, String coat) {
+        List<Integer> colours = GeneTable.current().of(EntityTypes.WOLF).colors().get(coat);
+        helper.assertTrue(
+                colours != null && !colours.isEmpty(), "the wolf has no coat named " + coat);
+        return colours.getFirst();
+    }
+
+    /** A Tyrannosaurus with a Black Wolf as its one donor and {@code rgb} on its base layer. */
+    private static DinoData blackWolfMix(int rgb) {
+        DinoData wish = rexWish().withLayerColours(Map.of(BASE, LayerColour.of(rgb)));
+        wish.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, BLACK_WOLF), WOLF_SHARE);
+        wish.setBasePercentage(FULL_PERCENT - WOLF_SHARE);
+        return wish;
     }
 
     /** The Edit data of a Sequencer that no edit has touched, as its save and load give it. */

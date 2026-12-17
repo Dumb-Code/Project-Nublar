@@ -783,8 +783,9 @@ public final class SequencingGameTests {
         insertDrawnSyringe(helper, sequencer, syringe);
         helper.succeedWhen(() -> {
             assertReturnedSyringe(helper, sequencer);
-            helper.assertValueEqual(drive(sequencer).ids(), Set.of("minecraft:cow"), "cow entry");
-            assertDna(helper, sequencer, "minecraft:cow", hundredths, "after the draw");
+            String cow = "minecraft:cow_minecraft:temperate";
+            helper.assertValueEqual(drive(sequencer).ids(), Set.of(cow), "cow entry");
+            assertDna(helper, sequencer, cow, hundredths, "after the draw");
         });
     }
 

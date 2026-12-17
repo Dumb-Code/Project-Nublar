@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -11,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 import java.util.function.Predicate;
@@ -21,6 +23,8 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     protected Predicate<? extends BlockState> targetPredicate = (blockState) -> true;
     protected Predicate<E> canTargetPredicate = (dinosaur) -> true;
+    /** The block this drink is at. The sensor can change or clear the memory during the drink. */
+    private @Nullable BlockPos drinkSpot;
 
     public Drink(int delayTicks) {
         super(delayTicks);
@@ -41,14 +45,25 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        BlockPos nearestWaterSource = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        this.drinkSpot = WaterSpots.keepIfWater(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
 
-        if(dinosaur.distanceToSqr(Vec3.atCenterOf(nearestWaterSource)) > 5){
+        if (this.drinkSpot == null || dinosaur.distanceToSqr(Vec3.atCenterOf(this.drinkSpot)) > 5) {
             return false;
         }
 
         return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DRINKING.get());
 
+    }
+
+    /**
+     * Ends the drink at once when its spot is no longer water. This runs before each tick, the one
+     * that fills the thirst bar included, so only water fills it.
+     */
+    @Override
+    protected boolean shouldKeepRunning(E dinosaur) {
+        return super.shouldKeepRunning(dinosaur)
+                && this.drinkSpot != null
+                && WaterSpots.isWater(dinosaur.level(), this.drinkSpot);
     }
 
     @Override
@@ -60,12 +75,14 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
     protected void doDelayedAction(E dinosaur) {
         BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_DRINKING.get());
         DinoNeedsUtils.drink(dinosaur);
+        // Only here: an animal whose drink stops before the bar is full is still thirsty.
+        BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get());
     }
 
     @Override
     protected void stop(E entity) {
+        this.drinkSpot = null;
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
-        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_THIRSTY.get());
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
     }
 }

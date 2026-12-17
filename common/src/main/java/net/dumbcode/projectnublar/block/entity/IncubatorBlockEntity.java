@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.BulbItem;
 import net.dumbcode.projectnublar.item.ContainerUpgradeItem;
 import net.dumbcode.projectnublar.item.PlantTankItem;
+import net.dumbcode.projectnublar.machine.InstantFinish;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -44,7 +45,7 @@ import com.geckolib.util.GeckoLibUtil;
  * agreement with {@code IncubatorScreen} must be preserved on both ends.
  */
 public class IncubatorBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
+        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider, InstantFinish {
 
     // Container layout (frozen contract with IncubatorMenu).
     public static final int EGG_SLOT_COUNT = 9;
@@ -470,6 +471,28 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
     public NonNullList<ItemStack> getMachineParts() {
         return NonNullList.of(ItemStack.EMPTY,
                 containerStack, bulbStack, tankStack, nestStack, lidStack, baseStack, armStack);
+    }
+
+    /**
+     * Incubates every unincubated egg at once. The step that does it runs here, because the tick
+     * runs it only once in {@link #getTicksPerPercent} ticks of the game clock.
+     */
+    @Override
+    public int finishRunsNow() {
+        int moved = 0;
+        for (int i = 0; i < getSlotCount(); i++) {
+            ItemStack egg = items.get(i).stack;
+            if (egg.is(ItemInit.UNINCUBATED_EGG.get())) {
+                DinoData data = DinoData.fromStack(egg);
+                data.setIncubationProgress(1);
+                data.saveTo(egg);
+                moved++;
+            }
+        }
+        if (moved > 0) {
+            incubateEggs();
+        }
+        return moved;
     }
 
     /** An egg slot: its stack plus the free-form on-screen position chosen by the player. */
