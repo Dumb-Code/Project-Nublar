@@ -1,0 +1,541 @@
+{
+"github.com/neoforged/neoforge": [
+"Ender dragon part placement",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design review.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/minecraftforge/minecraftforge": [
+"Ender dragon part placement",
+"Multipart entity hitbox systems",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md"
+],
+"github.com/renekovski/26.2-mcp": [
+"Ender dragon part placement",
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design review.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/blackjack200/minecraft_client_1_20_1": [
+"Ender dragon part placement",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design review.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/citizensdev/citizens2": [
+"Ender dragon part placement"
+],
+"github.com/ericlangezaal/petdragon": [
+"Ender dragon part placement"
+],
+"github.com/jaredlll08/multiloader-template": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/caffeinemc/lithium": [
+"Minecraft art animation VFX code practice",
+"Optimization and tech mod survey",
+"report:Minecraft art animation VFX code practice.md",
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/uber/nullaway": [
+"Minecraft art animation VFX code practice",
+"report:Agent tooling for token savings.md"
+],
+"github.com/diffplug/spotless": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/mekanism/mekanism": [
+"Minecraft art animation VFX code practice",
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/appliedenergistics/applied-energistics-2": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/teamtwilight/twilightforest": [
+"Minecraft art animation VFX code practice",
+"Multipart hitbox hybrid design",
+"report:Minecraft art animation VFX code practice.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/creators-of-create/create": [
+"Minecraft art animation VFX code practice",
+"Multipart hitbox hybrid design"
+],
+"github.com/vectorwing/farmersdelight": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/vazkiimods/botania": [
+"Minecraft art animation VFX code practice",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/embeddedt/modernfix": [
+"Minecraft art animation VFX code practice",
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/bobmowzie/mowziesmobs-public": [
+"Animation resources and tools for Beta",
+"CHAOS branch IK audit",
+"GeckoLib creature animation survey",
+"Minecraft art animation VFX code practice",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/alexmodguy/alexscaves": [
+"Minecraft art animation VFX code practice",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/tslat/smartbrainlib": [
+"Dinosaur AI and pathfinding plan changes",
+"Minecraft art animation VFX code practice",
+"Optimization and tech mod survey",
+"Reference mod survey for Beta",
+"report:Minecraft art animation VFX code practice.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/tslat/geckolib-wiki": [
+"Minecraft art animation VFX code practice",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/mojang/bedrock-samples": [
+"Minecraft art animation VFX code practice",
+"report:Agent quality rules beyond Minecraft.md",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/microsoft/minecraft-samples": [
+"Minecraft art animation VFX code practice",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/ghostty-org/ghostty": [
+"Minecraft art animation VFX code practice",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/alexmodguy/alexsmobs": [
+"Minecraft art animation VFX code practice",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/pinkgoosik/visuality": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/goby56/wakes": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/chailotl/particular": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/ladysnake/effective": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/mincrafteinstein/subtleeffects": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/baileyholl/ars-nouveau": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/pigcart/particle-rain": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/teamfossilsarcheology/fossilsarcheologyrevival": [
+"GeckoLib creature animation survey",
+"Minecraft art animation VFX code practice",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Minecraft art animation VFX code practice.md",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/peeko32213/unusual-prehistory": [
+"GeckoLib creature animation survey",
+"Minecraft art animation VFX code practice",
+"report:Minecraft art animation VFX code practice.md"
+],
+"github.com/starfish-studios/naturalist-archive": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/animated-java/animated-java": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/teamtwilightforest/twilightforest": [
+"Minecraft art animation VFX code practice"
+],
+"github.com/luke100000/immersiveoptimization": [
+"Optimization and tech mod survey",
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/builtbrokenmodding/ai-improvements": [
+"Optimization and tech mod survey"
+],
+"github.com/relativitymc/vmp-fabric": [
+"Optimization and tech mod survey"
+],
+"github.com/fxmorin/railoptimization": [
+"Optimization and tech mod survey"
+],
+"github.com/thebrightspark/asynclocator": [
+"Optimization and tech mod survey"
+],
+"github.com/recastnavigation/recastnavigation": [
+"Dinosaur AI and pathfinding plan changes"
+],
+"github.com/mehvahdjukaar/polytone": [
+"Recrafted visual and sound overhaul"
+],
+"github.com/bernie-g/geckolib": [
+"Animation resources and tools for Beta",
+"CHAOS branch IK audit",
+"GeckoLib creature animation survey",
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Agent art tooling for Nublar.md",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design review.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/jannisx11/blockbench-plugins": [
+"Animation resources and tools for Beta",
+"GeckoLib creature animation survey",
+"report:Agent art tooling for Nublar.md"
+],
+"github.com/jannisx11/blockbench": [
+"Animation resources and tools for Beta",
+"GeckoLib creature animation survey",
+"report:Agent art tooling for Nublar.md"
+],
+"github.com/obsproject/obs-studio": [
+"Animation resources and tools for Beta"
+],
+"github.com/sharex/sharex": [
+"Animation resources and tools for Beta"
+],
+"github.com/bobmowzie/mowziesmobs": [
+"Animation resources and tools for Beta"
+],
+"github.com/orangeduck/spring-it-on": [
+"Animation resources and tools for Beta"
+],
+"github.com/iafenvoy/jupiter": [
+"Ice and Fire CE and Jupiter review",
+"report:Ice and Fire CE and Jupiter review.md"
+],
+"github.com/iafenvoy/iceandfire-ce": [
+"Ice and Fire CE and Jupiter review",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Ice and Fire CE and Jupiter review.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/iafenvoy/uranus": [
+"Ice and Fire CE and Jupiter review"
+],
+"github.com/platypushasnohat/sinew": [
+"Sinew and Unusual Prehistory 2 review"
+],
+"github.com/platypushasnohat/unusual-prehistory-2": [
+"Sinew and Unusual Prehistory 2 review"
+],
+"github.com/alexmodguy/citadel": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/azuredoom/azurelib": [
+"GeckoLib creature animation survey",
+"Reference mod survey for Beta",
+"report:AzureLib reference review.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/traben-0/entity_model_features": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/obscurialithium/aquamirae": [
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Multipart hitbox hybrid design.md",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/fuzss/mutant-monsters": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/limesplatus/vanilla-refresh": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/slexom/animal-feeding-trough": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/luke100000/minecraft-comes-alive": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/seymourimadeit/guardvillagers": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/jtorleon-studios-team/better-villages": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/fuzss/illager-invasion": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/fuzss/modresources": [
+"Reference mod survey for Beta"
+],
+"github.com/tslat/tslatentitystatus": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/tomate0613/boids": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/fuzss/skeleton-ai-fix": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/crispytwig/naturalist": [
+"Multipart hitbox hybrid design",
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/pigcart/cosy-critters": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/baguchi/revampedwolf": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/faboslav/friends-and-foes": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"gitlab.com/cable-mc/cobblemon": [
+"Reference mod survey for Beta",
+"report:Reference mod survey for Beta.md"
+],
+"github.com/starfish-studios/naturalist": [
+"GeckoLib creature animation survey",
+"Reference mod survey for Beta"
+],
+"github.com/fuzss/mutantmonsters": [
+"Reference mod survey for Beta"
+],
+"github.com/baguchan/revampedwolf": [
+"Reference mod survey for Beta"
+],
+"github.com/lender544/new1.20.1": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/raytrace082/untamedwilds": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design"
+],
+"github.com/iron431/irons-spells-n-spellbooks": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/zigythebird/multihitboxlib": [
+"Multipart hitbox hybrid design"
+],
+"github.com/barribob/multipartentities": [
+"Multipart hitbox hybrid design"
+],
+"github.com/barribob/bosses-of-mass-destruction": [
+"Multipart hitbox hybrid design"
+],
+"github.com/shannieann/wyrmroost": [
+"Multipart hitbox hybrid design"
+],
+"github.com/mwall541/wyrmroost": [
+"Multipart hitbox hybrid design"
+],
+"github.com/interactive-modding/jurassic-reborn": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/superlord9362/prehistoric-fauna": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design"
+],
+"github.com/alexmodguy/ice_and_fire": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md"
+],
+"github.com/gawrmonster/customhitboxlib": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/antikythera-studios/epicfight": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/zsoltmolnarrr/bettercombat": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/valkyrienskies/valkyrien-skies-2": [
+"Multipart hitbox hybrid design",
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/darkpred/morehitboxes": [
+"Multipart entity hitbox systems",
+"Multipart hitbox hybrid design",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/eirmax/biome-makeover-continuation": [
+"Multipart hitbox hybrid design"
+],
+"github.com/rrrrex1024/minecraft-1-21-11-source": [
+"Multipart hitbox hybrid design"
+],
+"github.com/peculiar-room/species": [
+"Multipart hitbox hybrid design"
+],
+"github.com/fabricmc/fabric-api": [
+"Multipart hitbox hybrid design",
+"report:Multipart hitbox hybrid design.md"
+],
+"github.com/dumb-code/projectnublar": [
+"Fence parity 1.12.2",
+"Multipart entity hitbox systems",
+"docs/codebase-analysis.md",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md"
+],
+"github.com/dumb-code/dumblibrary": [
+"Multipart entity hitbox systems",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md"
+],
+"github.com/dumb-code/project-nublar_archive": [
+"Multipart entity hitbox systems"
+],
+"gitlab.com/dumbcodemc/projectnublar": [
+"Multipart entity hitbox systems"
+],
+"github.com/aechtrob/pndev1.12.2": [
+"Multipart entity hitbox systems"
+],
+"github.com/jurassicraftteam/jurassicraft": [
+"Multipart entity hitbox systems"
+],
+"github.com/coun7ered/countereds-accurate-hitboxes-template-1.21.1": [
+"Multipart entity hitbox systems",
+"report:Multipart entity hitbox systems (STE-MC).md",
+"report:Multipart entity hitbox systems.md"
+],
+"github.com/wiki/dumb-code": [
+"Fence parity 1.12.2"
+],
+"github.com/shadowtekstudio/project-nublar-behaviour": [
+"CHAOS branch IK audit"
+],
+"github.com/dragonsurvivalteam/dragonsurvival": [
+"GeckoLib creature animation survey"
+],
+"github.com/miyo6032/bosses-of-mass-destruction": [
+"GeckoLib creature animation survey"
+],
+"github.com/bonsaistudi0s/crittersandcompanions": [
+"GeckoLib creature animation survey"
+],
+"github.com/classic-mods-revived/jurassic-revived": [
+"GeckoLib creature animation survey"
+],
+"github.com/caffeinemc/sodium": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/tr7zw/entityculling": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/raphimc/immediatelyfast": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/malte0811/ferritecore": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/relativitymc/c2me-fabric": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/creators-of-create/ponder": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/engine-room/flywheel": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/blusunrize/immersiveengineering": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/refinedmods/refinedstorage2": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/technici4n/powah": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/foundationgames/automobility": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/minecraft-transit-railway/minecraft-transit-railway": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/geforce132/securitycraft": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/cc-tweaked/cc-tweaked": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/spacewalkerrs/alternate-current": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/codinglitch/simpleradio": [
+"report:Optimization and tech mod survey for Beta.md"
+],
+"github.com/terrarium-earth/ad-astra": [
+"report:Optimization and tech mod survey for Beta.md"
+]
+}
