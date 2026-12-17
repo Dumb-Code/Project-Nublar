@@ -1003,6 +1003,11 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dCardPreviewCl
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dNamesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dSequencerClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dWorldLooksClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16EmbryoFloatClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SequencerChipsClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SynthesisDoneClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SynthesisStartClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SynthesisTabClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FencePowerAndRepairClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilItemsTabClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilOreLookClientGameTest.java
@@ -1071,6 +1076,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerScreensC
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerShiftClickClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerTankRoomClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/StarterLabClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SynthesisScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeBloodColourClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeDrawClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeRecipeClientGameTest.java

@@ -248,8 +248,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         machine.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, 16));
         machine.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, 16));
-        machine.setItem(SequencerMachine.SLOT_EMBRYO_INPUT,
-                new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        machine.setItem(SequencerMachine.SLOT_EMBRYO_INPUT, SequencerPlayer.birdEmbryo());
     }
 
     private static void rigGenome(SequencerBlockEntity machine) {

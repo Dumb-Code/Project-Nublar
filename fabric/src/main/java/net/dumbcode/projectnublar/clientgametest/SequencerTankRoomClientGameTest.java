@@ -32,9 +32,9 @@ import net.minecraft.world.item.Items;
  * The Sequencer's displayed water and matter capacity with three tank setups.
  *
  * <p>{@code f14b_p07_no_tank} shows all four ingredient bars full with one bucket and 16 of each
- * matter. With the same ingredients, {@code f14b_p07_diamond_tank} shows one-quarter water and
- * two-fifths matter. {@code f14b_p07_netherite_tank} shows one-fifth water and one-third matter.
- * All three pictures show the Synthesis tab.
+ * matter. With the same ingredients, {@code f14b_p07_diamond_tank} shows two-fifths water (2500 mB)
+ * and two-fifths matter (40). {@code f14b_p07_netherite_tank} shows one-third water (3000 mB) and
+ * one-third matter (48). All three pictures show the Synthesis tab.
  */
 public final class SequencerTankRoomClientGameTest implements FabricClientGameTest {
     private static final WindowSize WIDE_WINDOW = new WindowSize(900, 540, 2);
@@ -42,8 +42,11 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
     private static final int SYNTHESIS_TAB_Y = 10;
     private static final int WATER_MB = 1_000;
     private static final int MATTER = 16;
-    private static final int FULL_BAR_PIXELS = 98;
+    private static final int FULL_BAR_PIXELS = 96;
     private static final int BAR_HEIGHT = 8;
+
+    /** The widest band of a bar's fill is cut by 2 px at each end (SynthesisPage). */
+    private static final int BAND_CUT = 2;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -81,13 +84,13 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
                 checkRoom(
                         fixture,
                         new ItemStack(ItemInit.DIAMOND_TANK_UPGRADE.get()),
-                        4_000,
+                        2_500,
                         40,
                         "f14b_p07_diamond_tank");
                 checkRoom(
                         fixture,
                         new ItemStack(ItemInit.NETHERITE_TANK_UPGRADE.get()),
-                        5_000,
+                        3_000,
                         48,
                         "f14b_p07_netherite_tank");
             }
@@ -143,8 +146,8 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
                             && menu.getDataSlot(DATA_PLANT_MATTER_LEVEL) == MATTER,
                     "Synthesis must show the same ingredients at each capacity");
             GuiRenderState draw = GuiProbe.screen(client, screen, 2, 2);
-            int waterPixels = FULL_BAR_PIXELS * WATER_MB / maxWater;
-            int matterPixels = FULL_BAR_PIXELS * MATTER / maxMatter;
+            int waterPixels = Math.round((float) FULL_BAR_PIXELS * WATER_MB / maxWater);
+            int matterPixels = Math.round((float) FULL_BAR_PIXELS * MATTER / maxMatter);
             int left = screen.leftPos() + 9;
             int top = screen.topPos() + 68;
             requireBar(draw, left, top, waterPixels);
@@ -167,9 +170,9 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
         draw.forEachElement(
                 element -> {
                     if (element instanceof BlitRenderState bar
-                            && bar.x0() == left
+                            && bar.x0() == left + BAND_CUT
                             && bar.y0() == top
-                            && bar.x1() - bar.x0() == width
+                            && bar.x1() - bar.x0() == width - 2 * BAND_CUT
                             && bar.y1() - bar.y0() == BAR_HEIGHT) {
                         matching[0]++;
                     }

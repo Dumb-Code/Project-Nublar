@@ -55,9 +55,10 @@ import net.minecraft.world.phys.Vec3;
  *   <li>The drive taken out, a cow's filled syringe in as the sample: the panel says "No input".
  *       {@code f14c_p10_sequencer_sample_no_drive}: the panel with the red line "No input".
  *   <li>The sample taken out, a sequenced drive in, the synthesis inputs (water, bone meal, sugar,
- *       leaves, an empty tube) put in and Begin clicked: synthesis runs on the server and the panel
- *       has no issue line. {@code f14c_p10_sequencer_synthesis}: the panel of the running synthesis
- *       with no red issue line. Begin picks the Tyrannosaurus from the drive.
+ *       leaves, a chicken Embryo Syringe) put in and Begin clicked once it is on: synthesis runs on
+ *       the server and the panel has no issue line. {@code f14c_p10_sequencer_synthesis}: the panel
+ *       of the running synthesis with no red issue line. Begin picks the Tyrannosaurus from the
+ *       drive.
  * </ul>
  */
 public final class SequencerFaultChipClientGameTest implements FabricClientGameTest {
@@ -132,7 +133,7 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
                         BONE_INDEX, new ItemStack(Items.BONE_MEAL, INGREDIENTS),
                         SUGAR_INDEX, new ItemStack(Items.SUGAR, INGREDIENTS),
                         LEAVES_INDEX, new ItemStack(Items.OAK_LEAVES, INGREDIENTS),
-                        TUBE_INDEX, new ItemStack(ItemInit.TEST_TUBE_ITEM.get())));
+                        TUBE_INDEX, SequencerPlayer.birdEmbryo()));
         input.select(EMPTY_HOTBAR);
         try (Restore _ = scene.reducedMotion()) {
             player.open(MASTER, STAND);
