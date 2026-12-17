@@ -61,6 +61,7 @@ How to read the table:
 | `egg_model` | `look` | id | Optional. The species' egg model | planned: F1.9 |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
+| `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |

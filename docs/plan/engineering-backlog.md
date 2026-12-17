@@ -1714,50 +1714,57 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 
 #### Sequencer
 
-- [ ] A click on a tab while a slot pop-up is open closes the pop-up and opens that tab. Today the first click only closes the pop-up: `SequencerScreen.mouseClicked` uses up every click inside the frame.
-- [ ] The Sequence tab preview has a male and female switch (D911), and the same zoom, drag and full-screen controls as the Edit preview.
-- [ ] Each animal fits the Sequence tab preview. Today some vanilla animals are too big, and fish lie flat.
-- [ ] The preview zooms toward the pointer in small steps and pans (D910), so the player can look closely at any part of the animal.
-- [ ] A click on the preview while a gene panel is open stays on that panel. Today it goes back to the gene grid.
-- [ ] Slider handles are easy to grab: a wider grab area, and a click on the track moves the handle.
-- [ ] The dots of the isolated genes line up.
-- [ ] A loss is red in the effect bars, whichever donor causes it (D888). A gain keeps its donor's colours. Today the Speed bar of a Turtle donor is half turtle green and half red.
-- [ ] An unsure Male or Female choice says so on the control, with its chance. Today only the tooltip says it.
+- [x] A click on a tab while a slot pop-up is open closes the pop-up and opens that tab. Today the first click only closes the pop-up: `SequencerScreen.mouseClicked` uses up every click inside the frame.
+- [x] The Sequence tab preview has a male and female switch (D911), and the same zoom, drag and full-screen controls as the Edit preview.
+- [x] Each animal fits the Sequence tab preview. Today some vanilla animals are too big, and fish lie flat.
+- [x] The preview zooms toward the pointer in small steps and pans (D910), so the player can look closely at any part of the animal.
+- [x] A click on the preview while a gene panel is open stays on that panel. Today it goes back to the gene grid.
+- [x] Slider handles are easy to grab: a wider grab area, and a click on the track moves the handle.
+- [x] The dots of the isolated genes line up.
+- [x] A loss is red in the effect bars, whichever donor causes it (D888). A gain keeps its donor's colours. Today the Speed bar of a Turtle donor is half turtle green and half red.
+- [x] An unsure Male or Female choice says so on the control, with its chance. Today only the tooltip says it.
 - [ ] A Male or Female choice stays unsure at 80 % DNA while no edit slot is free. The tester saw it turn sure. The rule and its unit tests (`EditRules.storedSure`) are right, so find the steps first. The cause is not known.
-- [ ] Every tooltip stays on the screen. Today the donor tooltip runs off the right edge.
-- [ ] The range of the rolled colours is a value per species in its species file, tuned in playtest. Today the Velociraptor's range is too wide, and the Tyrannosaurus has almost none.
+  - Traced on 2026-12-16: no path in the code makes the choice sure while every slot is in use. One display fault in that state is fixed: from 80 % DNA the chance text was gone. The control now shows "30% random" and "No free edit slot". Ask the tester for the "x of y edits used" text before and after, and whether the green tick shows.
+- [x] Every tooltip stays on the screen. Today the donor tooltip runs off the right edge.
+- [x] The range of the rolled colours is a value per species in its species file, tuned in playtest. Today the Velociraptor's range is too wide, and the Tyrannosaurus has almost none.
 - [ ] The Sequencer block keeps its texture and brightness while its door opens and closes. Today it shows its default texture for a moment.
+  - The brightness is fixed. The default texture could not be made to show again in a test. On Fabric the sloped desk parts still change their shade a little.
 
 #### Genes and names
 
-- [ ] Fertility and Egg clutch are one gene, "Fertility": it raises the breeding chance and the eggs per clutch. Herd size and Pack size are one gene, "Social": it sets the group size (D889). A donor that raised either gene raises the merged gene.
+- [x] Fertility and Egg clutch are one gene, "Fertility": it raises the breeding chance and the eggs per clutch. Herd size and Pack size are one gene, "Social": it sets the group size (D889). A donor that raised either gene raises the merged gene.
   - Saved genomes load with the merged genes. The behaviour genes of a named variant (D800) and the cost of intelligence (D867) use the new names.
-- [ ] Short gene names on every screen (D889): Appetite (Eat rate), Gestation (Gestation time), Regen (Health regen), Heat (Heat resistance), Stomach (Stomach capacity), Composure (Stress tolerance), Breath (Underwater capacity). The tooltip keeps the full description.
-- [ ] A DNA test tube is called "\<Species\> DNA", for example "Tyrannosaurus DNA" or "Pig DNA" (D890). Its tooltip has the DNA percentage and real facts, such as the variant or isolated genes. It never repeats the name and has no "Identified" line.
+  - Not built here: the eggs per clutch. Nothing lays a clutch yet; F2.5 reads the gene.
+- [x] Short gene names on every screen (D889): Appetite (Eat rate), Gestation (Gestation time), Regen (Health regen), Heat (Heat resistance), Stomach (Stomach capacity), Composure (Stress tolerance), Breath (Underwater capacity). The tooltip keeps the full description.
+- [x] A DNA test tube is called "\<Species\> DNA", for example "Tyrannosaurus DNA" or "Pig DNA" (D890). Its tooltip has the DNA percentage and real facts, such as the variant or isolated genes. It never repeats the name and has no "Identified" line.
   - A tube that nobody has sequenced is called "Unidentified DNA".
-- [ ] "SSD" is in capitals everywhere. Today the item says "Ssd".
-- [ ] The Power Conduit is called "Power Cable" (D891). Old worlds keep their blocks and items through an id alias. A cable spool sprite is an Art list row.
+- [x] "SSD" is in capitals everywhere. Today the item says "Ssd".
+- [x] The Power Conduit is called "Power Cable" (D891). Old worlds keep their blocks and items through an id alias. A cable spool sprite is an Art list row.
 
 #### DNA from animals
 
 - [ ] Every vanilla variant counts for the wolf, cow, pig, axolotl, parrot, chicken, rabbit, frog, mooshroom, sheep, horse and llama (D912): in the DNA of a sample, in the Phenotype gene and in the donor colours. Read each list from the 26.2 sources.
+  - Not built: the Phenotype gene. Its choices come only from the dinosaur. A parrot or cat variant does nothing there either.
 - [ ] The creative inventory has one DNA tube for each animal with variants. It holds every variant of that animal, for example all colours and patterns of the tropical fish.
-- [ ] The needle of every syringe points to the top left corner of its slot.
-- [ ] The Glow Squid syringe has one blue in your hand. Today the glowing fill has only a front and a back, so the sides show the dark blue of the layer under it.
+  - Not built: fish patterns. Nothing in the mod reads a pattern, so the fish tube holds every colour.
+- [x] The creative inventory has DNA and syringe items only for dinosaurs and for entities that give DNA (D913). No Armor Stand, Mannequin, Zombie Nautilus or other monster.
+- [x] The needle of every syringe points to the top left corner of its slot.
+- [x] The Glow Squid syringe has one blue in your hand. Today the glowing fill has only a front and a back, so the sides show the dark blue of the layer under it.
 
 #### Blocks
 
-- [ ] Water shows no flowing texture on a Fossil Ore or Amber Ore. `FossilBlocks` registers both with `.noOcclusion()`: remove it. Check all three host stones under water.
-- [ ] An empty Fossil Processor shows a see-through ghost skull on its left screen until a fossil is in.
+- [x] Water shows no flowing texture on a Fossil Ore or Amber Ore. `FossilBlocks` registers both with `.noOcclusion()`: remove it. Check all three host stones under water.
+- [x] An empty Fossil Processor shows a see-through ghost skull on its left screen until a fossil is in.
 
 #### Commands for testers
 
-- [ ] `/projectnublar machine finish` completes the run of the machine that the player looks at. It works for every timed process, also the Incubator and hatching. `turbo` stays.
-- [ ] `/projectnublar drive <dinosaur>` gives a Hard Drive with 100 % DNA of that dinosaur, every gene isolated, the Colour gene and every variant open, and enough clones for all edit slots. The tester stopped the Edit tab list because no such drive exists.
+- [x] `/projectnublar machine finish` completes the run of the machine that the player looks at. It works for every timed process, also the Incubator and hatching. `turbo` stays.
+  - Not built here: hatching. F1.9 owns the placed egg and joins it to the command.
+- [x] `/projectnublar drive <dinosaur>` gives a Hard Drive with 100 % DNA of that dinosaur, every gene isolated, the Colour gene and every variant open, and enough clones for all edit slots. The tester stopped the Edit tab list because no such drive exists.
 
 #### Dinosaurs
 
-- [ ] A dinosaur never drinks lava. `NearestWaterSourceSensor` keeps the nearest water spot and never clears it, and `Drink` checks only the distance. So an animal still drinks at a spot that has turned to lava.
+- [x] A dinosaur never drinks lava. `NearestWaterSourceSensor` keeps the nearest water spot and never clears it, and `Drink` checks only the distance. So an animal still drinks at a spot that has turned to lava.
   - Check the block when the spot is read, when the walk starts and when the drink starts. Forget a spot that is no longer water.
 - [x] The Tyrannosaurus and its Ember male use the artist's files of 2026-12-16: 34 clips each, exported from Blockbench. The Art list names every clip and when it plays.
   - The walk and run speeds follow the new clips. The sneeze and the second scratch play now and then while it stands.
@@ -1838,7 +1845,7 @@ The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
 - [x] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size, agility (turn rate: the F2.0 effect, read by F2.1 steering, D757)
   - needs: stomach, eat rate, thirst, energy
-  - behaviour: aggression, intelligence, herd/pack size, tamability, nocturnal
+  - behaviour: aggression, intelligence, Social (the group size), tamability, nocturnal
   - breeding and survival: fertility, clutch, gestation, immunity, underwater, heat, jump
   - The rest is in F1.5b: the health regen gene.
 - [x] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
@@ -1869,7 +1876,7 @@ The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
   - size up lowers speed and raises hunger
   - defense up lowers speed
   - health up lowers regen
-  - F1.5b adds a sixth gain: intelligence up lowers egg clutch and stress tolerance (D867)
+  - F1.5b adds a sixth gain: intelligence up lowers Fertility and Composure (D867)
 - [x] At hatch, the abnormal-behaviour chance picks one entry from the species `risk_behaviours`.
   - Every risk behaviour keeps the warning before an attack. The Debug Stick names it.
   - The list: stresses easily (threshold −20), flipped day and night, loner (maximum group 1), more aggressive (+30 %).
@@ -2089,7 +2096,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 
 - At 60 % the player moves a donor slider, and no gene slider moves.
 - On both loaders: a +30 % speed edit changes the movement speed attribute.
-- A herd size edit changes the group memory, and a fertility edit changes the clutch roll (lands with F2.5).
+- A Social edit changes the group memory, and a fertility edit changes the clutch roll (lands with F2.5).
 - An animal with the maximum jump edit clears the 3-block low-security post and does not clear the 8-block high-security post.
 - A donor pick shows the new row, slider, DNA mix, effects and risk in the frame of the click (screen recording in the PR).
 - Every control round-trips to the server and back after the screen opens again.
@@ -2161,7 +2168,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 #### Named variants
 
 - [ ] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
-- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), each −100 to +100. The six species ship none.
+- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), each −100 to +100. The six species ship none.
   - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
   - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
   - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).
@@ -3943,7 +3950,7 @@ Spec F2.0 "How genes change behaviour".
   | --- | --- | --- |
   | Aggression | Dominance input. Temperament line at +50 %. Notice range × 0.85 to × 1.15 and warning cooldown × 1.33 to × 0.67, from −100 % to +100 % (D724) | F2.5 part B, F2.6, F2.0 |
   | Intelligence | See notes below | F2.4, F2.6 |
-  | Herd size, pack size | `group_size_min` and `group_size_max` × (1 + gene %), rounded, at least 1 | F2.5 part A |
+  | Social | `group_size_min` and `group_size_max` × (1 + gene %), rounded, at least 1 | F2.5 part A |
   | Tamability | Trust threshold ÷ (1 + gene %), floor a quarter. No effect before Release 1 | R04 |
   | Nocturnal | Window step at ±50 %. Edge shift up to 2 hours below that | F2.0 sleep windows |
   | Stomach capacity, eat rate, thirst, energy | Need maximum, drain, bite time, stamina maximum | F2.4 |
@@ -10335,7 +10342,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D797 | F2.2 | How many colour families may a species have? | Answered 2026-12-09 (lead): any number, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none uses the body family if it has a body layer, else it has no family | Answered |
 | D798 | F1.5, F2.2 | Does a matching colour also match in lightness, or in hue only? | Answered 2026-12-09 (lead): hue and lightness. A matching colour lies within one lightness step (± 4 HSL lightness points) of the layer it follows | Answered |
 | D799 | F2.5, F1.5 | Can an animal carry a hidden colour that shows in its young? | Answered 2026-12-09 (lead): yes, on colour layers only. The Sequencer shows it. Changed 2026-12-10 (lead): a small blend shows, 0 to 25 % toward the other parent's copy, and the copies passed on stay unblended. Follow-ups: of a young's two inherited colours on a layer, the one from the more common palette shows and the rarer one hides, and equal rarity is a coin flip at laying; where inherited colours would come out too close, the young shows its other inherited colour; when no mix of the parents' colours fits, the inherited colour shifts slightly (never a fresh roll) | Answered |
-| D800 | F1.5 | May a species file define named variants? | Answered 2026-12-09 (lead): yes: one skin set plus any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), with no limit on how many one variant sets. Chosen only in the Sequencer at 100 % DNA, never rolled. A pick counts as one skin-set pick; its genes use no edit slots and add no risk, and each gene must be isolated first | Answered |
+| D800 | F1.5 | May a species file define named variants? | Answered 2026-12-09 (lead): yes: one skin set plus any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), with no limit on how many one variant sets. Chosen only in the Sequencer at 100 % DNA, never rolled. A pick counts as one skin-set pick; its genes use no edit slots and add no risk, and each gene must be isolated first | Answered |
 | D801 | F1.12 | Should a lab recipe work before the recipe book shows it? | Answered 2026-12-09 (lead): keep. A lab recipe works whenever its materials are there; the recipe book only shows it later | Answered |
 | D802 | Unassigned backlog | Should the tablet guide show the looks that a player has seen? | Answered 2026-12-09 (lead): yes. One variant page per species lists the skin sets and morphs that the player has seen. No separate nature page | Answered |
 | D803 | Global constraints, F2.1, F2.2, F2.3, BH.1 | Do the distance lines need a margin, as D326 asked? | Answered 2026-12-08 (set without a question, as a technical start value): a 4-block margin on each side of every distance line, as config values. It answers D326 and adds the margin to the D393 leg lines at 32, 48 and 64 blocks, the F2.3 layer hold, the F2.2 frame-skip lines and the 32-block bend cadence. D299 stays gated and D328 stays pending | Answered |
@@ -10432,6 +10439,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D910 | F1.4d | How does the player move a zoomed preview? | Answered 2026-12-16 (lead): a drag with the right button moves the picture. A left drag still turns the animal | Answered |
 | D911 | F1.4d | Where is the male and female switch of the Sequence tab preview? | Answered 2026-12-16 (lead): a small button with the male or female symbol, top right beside the name (`docs/mockups/2026-12-16-sequence-preview-sex-button.png`). The full-screen button is at the bottom right. No switch when both sexes look the same | Answered |
 | D912 | F1.4d | Which other animals have their variants in DNA? | Answered 2026-12-16 (lead): sheep (wool colours), horse (coats and markings) and llama (four plain coats). Chests and carpets are no variants. They get an all-variant DNA tube too | Answered |
+| D913 | F1.4d | Which creatures have a DNA or syringe item? | Answered 2026-12-16 (lead): only dinosaurs and animals that give DNA. The villager keeps its item and stays a donor | Answered |
 
 ## Change log
 
