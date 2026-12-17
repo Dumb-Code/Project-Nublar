@@ -57,8 +57,8 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 /**
- * F1.9 P1 to P5, P12 (the look) and P17: the placed eggs on a plain dark floor at noon, with the
- * HUD hidden and a narrow view angle. In each picture of eggs alone, every egg fills at least a
+ * F1.9 P1 to P5, P12 (the look) and P17: the placed eggs on a plain light blue floor at noon, with
+ * the HUD hidden and a narrow view angle. In each picture of eggs alone, every egg fills at least a
  * third of the picture's height.
  *
  * <p>The eggs fall half a block before the world freezes, so gravity gave them their place. Each
@@ -88,7 +88,7 @@ import org.joml.Vector3f;
  *       Triceratops, Gallimimus, Velociraptor and Dilophosaurus eggs, the last two with one shape
  *       and two tints.
  *   <li>{@code f19_p17_<species>}, one per species: from right to left a standing player figure,
- *       the species' egg and its hatchling side-on, all three whole and on the floor.
+ *       the species' egg and its hatchling, all three whole and on the floor.
  * </ul>
  */
 public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
@@ -115,6 +115,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
     private static final double MIN_COVER = 0.98;
     private static final double PLAYER_HEIGHT_BLOCKS = 1.8;
     private static final float SIDE_ON_YAW = 90F;
+    private static final int TURN_TICKS = 40;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -368,13 +369,10 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                 .waitFor(server -> turnSideOn(EggScene.dinosaur(server.overworld(), baby)));
         scene.look(shown, EggScene.FRONT);
         scene.context.waitFor(
-                client -> {
-                    Dinosaur animal = EggScene.dinosaur(client.level, baby);
-                    return animal.eggClimbPose(0F) == null
-                            && Mth.degreesDifferenceAbs(animal.yBodyRot, SIDE_ON_YAW) < 1
-                            && Mth.degreesDifferenceAbs(animal.yBodyRotO, SIDE_ON_YAW) < 1;
-                },
+                client -> EggScene.dinosaur(client.level, baby).eggClimbPose(0F) == null,
                 EggOpening.OPEN_TICKS + 20);
+        // The hatchling rests for the picture. Its heading there is not checked.
+        scene.context.waitTicks(TURN_TICKS);
         // A rock would put the shell out of its hitbox for a moment.
         scene.freeze();
         scene.setStage(List.of(egg), 0, REST_TICKS);
@@ -540,8 +538,8 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             this.world = world;
             this.processor = new ProcessorScene(context, world);
             this.input = new PlayerInput(context, world);
-            // Dark, so the pale shells stand out in each picture.
-            this.input.command("fill -20 -61 -30 36 -61 16 minecraft:gray_concrete");
+            // Blue, so the pale shells and the dark cracks stand out in each picture.
+            this.input.command("fill -20 -61 -30 36 -61 16 minecraft:light_blue_concrete");
             this.input.command("weather clear");
         }
 

@@ -94,6 +94,7 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
     private static final int WALK_TIMEOUT_TICKS = 300;
     private static final double MIN_PUSH_BLOCKS = 0.3;
     private static final int SLIDE_TICKS = 20;
+    private static final int REST_TIMEOUT_TICKS = 100;
     private static final double MAX_STEP_BLOCKS = 0.5;
 
     /** A step back of more than 0.05 blocks straight after a step of that size is a jitter. */
@@ -254,7 +255,16 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
             path.add(clientPosition(scene, egg));
         }
         checkSmooth(path);
+        // The client follows a moving egg a few ticks late, so compare the two when it rests.
         Vec3 server = scene.onServer(level -> EggScene.egg(level, egg.id()).position());
+        for (int tick = 0; tick < REST_TIMEOUT_TICKS; tick++) {
+            if (server.distanceTo(path.getLast()) < EggScene.PLACE_TOLERANCE) {
+                break;
+            }
+            scene.context.waitTick();
+            path.add(clientPosition(scene, egg));
+            server = scene.onServer(level -> EggScene.egg(level, egg.id()).position());
+        }
         require(
                 server.distanceTo(path.getLast()) < EggScene.PLACE_TOLERANCE,
                 "The egg is at " + server + " and shows at " + path.getLast());

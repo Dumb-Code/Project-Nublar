@@ -111,6 +111,8 @@ public final class SaveFixtureGameTests {
         egg.tick();
         Dinosaur baby = tests.onlyBaby(fixture.expected(), VERSION);
         DinoData rolled = baby.getDinoData().copy();
+        float health = baby.getMaxHealth();
+        helper.assertValueEqual(baby.getHealth(), health, "hatchling health before its first tick");
 
         List<CompoundTag> saved = new ArrayList<>();
         for (Entity candidate : List.of(egg, baby)) {
@@ -127,6 +129,7 @@ public final class SaveFixtureGameTests {
         }
         Dinosaur restored = tests.onlyBaby(fixture.expected(), SaveVersion.CURRENT);
         helper.assertValueEqual(restored.getDinoData(), rolled, "reloaded baby genome and rolls");
+        helper.assertValueEqual(restored.getHealth(), health, "reloaded baby health");
         restored.discard();
         helper.succeed();
     }

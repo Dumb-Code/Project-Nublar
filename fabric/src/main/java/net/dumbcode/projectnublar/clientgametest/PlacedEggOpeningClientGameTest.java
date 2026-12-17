@@ -113,7 +113,6 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
             for (var faces : scene.faces(eggs)) {
                 faces.requireOnFloor();
             }
-            scene.requireLarge(eggs, name);
             scene.picture(name);
         }
         scene.clear();

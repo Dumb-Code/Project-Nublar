@@ -1040,6 +1040,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(BABY_DATA_ID, true);
         this.entityData.set(ADULT_DATA_ID, false);
         this.setDinoData(rolled);
+        // A save before the first tick keeps the saved health, so it must be right by now.
+        this.setHealth(this.getMaxHealth());
         this.setStartingNeeds(100.0F, 100.0F, DinoNeedsUtils.getMaxStamina(this));
         this.refreshDimensions();
     }
@@ -1066,6 +1068,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     protected boolean isImmobile() {
         return this.eggClimbTicksLeft() > 0 || super.isImmobile();
+    }
+
+    /** A hatchling stays in its shell until it has climbed out. */
+    @Override
+    public boolean isPushable() {
+        return this.eggClimbTicksLeft() <= 0 && super.isPushable();
     }
 
     /** Returns the whole-model transform in blocks, or null outside the opening. */

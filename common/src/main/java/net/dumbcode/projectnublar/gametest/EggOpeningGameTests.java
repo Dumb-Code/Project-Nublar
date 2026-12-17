@@ -13,8 +13,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -29,6 +31,7 @@ public final class EggOpeningGameTests {
     private static final double WALK_BLOCKS = 3;
     private static final double WALK_SPEED = 1;
     private static final double PLAYER_DISTANCE = 2;
+    private static final double NEIGHBOUR_BLOCKS = 0.3;
 
     private EggOpeningGameTests() {
         throw new AssertionError("No EggOpeningGameTests instances");
@@ -83,14 +86,25 @@ public final class EggOpeningGameTests {
         helper.succeed();
     }
 
-    /** A pending walk cannot move the baby until the first tick after the climb. */
+    /**
+     * A pending walk and an animal that stands against the baby cannot move it until the first tick
+     * after the climb.
+     */
     public static void theBabyStandsStillDuringTheOpeningAndWalksAfter(GameTestHelper helper) {
         Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
         Vec3 start = baby.position();
         requestStep(baby);
+        Entity neighbour = EntityTypes.COW.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        neighbour.snapTo(start.add(NEIGHBOUR_BLOCKS, 0, 0));
+        helper.getLevel().addFreshEntity(neighbour);
+        helper.assertTrue(
+                neighbour.getBoundingBox().intersects(baby.getBoundingBox()),
+                "the neighbour does not touch the baby");
         for (int tick = 1; tick < EggOpening.OPEN_TICKS; tick++) {
             helper.runAfterDelay(tick, () -> checkStanding(helper, baby, start));
         }
+        // Gone before the first step, so only the baby's own walk can move it then.
+        helper.runAfterDelay(EggOpening.OPEN_TICKS - 1, neighbour::discard);
         helper.runAfterDelay(EggOpening.OPEN_TICKS, () -> checkWalking(helper, baby, start));
     }
 
