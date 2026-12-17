@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class DinoDataTooltipTest {
     private static final Genes.Gene SPEED = Objects.requireNonNull(Genes.byName("speed"), "speed");
 
-    private static final String HEALTH_NAME = "gene.projectnublar.health";
+    private static final String ENERGY_NAME = "gene.projectnublar.energy";
     private static final String SPEED_NAME = "gene.projectnublar.speed";
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
@@ -46,21 +46,21 @@ class DinoDataTooltipTest {
     }
 
     @Test
-    void aSpeedEditShowsItsHealthCost() {
-        // Speed +30 % lowers health by the trade-off strength (25 %) of the gain: -7.5 %.
+    void aSpeedEditShowsItsEnergyCost() {
+        // Speed +30 % lowers energy by the trade-off strength (25 %) of the gain: -7.5 %.
         DinoData genome = new DinoData();
         genome.setGeneValue(SPEED, 30);
 
-        assertEquals(List.of(HEALTH_NAME + ": -7%", SPEED_NAME + ": 30%"), linesOf(genome));
+        assertEquals(List.of(SPEED_NAME + ": 30%", ENERGY_NAME + ": -7%"), linesOf(genome));
     }
 
     @Test
     void aLineRoundsAsTheEffectPanelDoes() {
-        // Speed +15 % costs health 3.75 %: the panel's Math.round shows -4 %, not a cut -3 %.
+        // Speed +15 % costs energy 3.75 %: the panel's Math.round shows -4 %, not a cut -3 %.
         DinoData genome = new DinoData();
         genome.setGeneValue(SPEED, 15);
 
-        assertEquals(List.of(HEALTH_NAME + ": -4%", SPEED_NAME + ": 15%"), linesOf(genome));
+        assertEquals(List.of(SPEED_NAME + ": 15%", ENERGY_NAME + ": -4%"), linesOf(genome));
     }
 
     @Test

@@ -9,13 +9,22 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
@@ -275,7 +284,7 @@ class EditPreviewTest {
         PreviewSubject<Object> subject = shownCow(animals);
         DinoData candidate = new DinoData().withGenderChoice(GenderChoice.MALE, false);
 
-        subject.showGenome(candidate);
+        subject.showGenome(candidate, sources());
 
         DinoData shown = animals.genome;
         assertNotNull(shown, "the animal got no genome");
@@ -291,7 +300,7 @@ class EditPreviewTest {
         StandInAnimals animals = new StandInAnimals();
         PreviewSubject<Object> subject = shownCow(animals);
 
-        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.FEMALE, true));
+        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.FEMALE, true), sources());
 
         assertNotNull(animals.genome, "the animal got no genome");
         assertEquals(Gender.FEMALE, animals.genome.gender());
@@ -304,7 +313,7 @@ class EditPreviewTest {
         PreviewSubject<Object> subject = shownCow(animals);
         DinoData candidate = new DinoData();
 
-        subject.showGenome(candidate);
+        subject.showGenome(candidate, sources());
 
         assertSame(candidate, animals.genome);
     }
@@ -314,9 +323,64 @@ class EditPreviewTest {
         StandInAnimals animals = new StandInAnimals();
         PreviewSubject<Object> subject = new PreviewSubject<>(animals);
 
-        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.MALE, true));
+        subject.showGenome(new DinoData().withGenderChoice(GenderChoice.MALE, true), sources());
 
         assertNull(animals.genome);
+    }
+
+    /**
+     * Half a bee in the mix: each layer that the player did not colour shows the bee's colour at a
+     * tint strength of 60 %, with a sex picked and with Random. The candidate, which the page sends
+     * to the server, holds no rolled value.
+     */
+    @Test
+    void thePreviewShowsTheTintAndTheCandidateHoldsNoRolledValue() {
+        Map<EntityType<?>, GeneData> loadedBefore = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.BEE,
+                        new GeneData(Map.of(), Map.of("base", List.of(0xE6C15E, 0x5A3023)))));
+        try {
+            for (GenderChoice choice : GenderChoice.values()) {
+                StandInAnimals animals = new StandInAnimals();
+                LayerColour picked = new LayerColour(0x336699, 80, 90, 70);
+                DinoData candidate =
+                        new DinoData()
+                                .withGenderChoice(choice, false)
+                                .withLayerColours(Map.of(VariantLayer.ownSet("belly"), picked));
+                candidate.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 50);
+
+                shownCow(animals).showGenome(candidate, sources("base", "belly", "stripes"));
+
+                DinoData shown = animals.genome;
+                assertNotNull(shown, "the animal got no genome");
+                assertEquals(new LayerColour(0xE6C15E, 100, 100, 60), shown.colourOf("base"));
+                assertEquals(new LayerColour(0x5A3023, 100, 100, 60), shown.colourOf("stripes"));
+                assertEquals(picked, shown.colourOf("belly"), "the player's colour");
+                Gender sex = choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
+                assertEquals(sex, shown.gender());
+                assertEquals(choice != GenderChoice.RANDOM, shown.isGenderRolled());
+                assertTrue(candidate.variation().isEmpty(), "the candidate gained a rolled value");
+                assertTrue(candidate.colourOf("base").isUnset(), "the candidate gained a colour");
+            }
+        } finally {
+            GeneTable.publishLoaded(loadedBefore);
+        }
+    }
+
+    /** What the page knows, with these colour layers of the base species and the gene table. */
+    private static EditModel.Sources sources(String... layers) {
+        List<BaseSpecies.ColourLayer> colourLayers =
+                Stream.of(layers)
+                        .map(layer -> new BaseSpecies.ColourLayer(VariantLayer.ownSet(layer), null))
+                        .toList();
+        return new EditModel.Sources(
+                DriveData.EMPTY,
+                GeneTable.current(),
+                EditGates.DEFAULTS,
+                RiskCoefficients.DEFAULTS,
+                new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET), colourLayers),
+                _ -> EditModel.BASE_COLOURS);
     }
 
     /** A subject that shows a cow, the animal of the stand-ins. */

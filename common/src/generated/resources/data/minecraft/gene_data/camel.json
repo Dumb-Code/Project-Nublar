@@ -1,6 +1,9 @@
 {
   "colors": {
-    "base": []
+    "base": [
+      13341495,
+      16104029
+    ]
   },
   "genes": {
     "projectnublar:energy": 35.0,

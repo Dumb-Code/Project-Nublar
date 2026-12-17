@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -24,7 +25,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link GeneValues}: a gene's percent is what the donors give plus the edit, then the trade-offs
- * of the five pairs, each cost taken from a gain before any cost applies.
+ * of {@link TradeOffPairs}, each cost taken from a gain before any cost applies. Only the genome's
+ * own parts cost: a donor, a roll and an edit.
  */
 class GeneValuesTest {
     private static final double TOLERANCE = 1e-9;
@@ -36,6 +38,11 @@ class GeneValuesTest {
     private static final Genes.Gene STOMACH = gene("stomach_capacity");
     private static final Genes.Gene IMMUNITY = gene("immunity");
     private static final Genes.Gene JUMP = gene("jump");
+    private static final Genes.Gene ENERGY = gene("energy");
+    private static final Genes.Gene DEFENSE = gene("defense");
+    private static final Genes.Gene INTELLIGENCE = gene("intelligence");
+    private static final Genes.Gene FERTILITY = gene("fertility");
+    private static final Genes.Gene STRESS_TOLERANCE = gene("stress_tolerance");
 
     private static final GeneData TURTLE =
             new GeneData(Map.of(IMMUNITY, 50.0, HEALTH, 40.0), Map.of());
@@ -67,14 +74,110 @@ class GeneValuesTest {
     }
 
     @Test
-    void aSpeedGainLowersHealthByTheTradeOffStrength() {
+    void aSpeedGainLowersEnergyByTheTradeOffStrengthAndKeepsHealth() {
         DinoData genome = new DinoData();
-        genome.setGeneValue(SPEED, 30);
+        genome.setGeneValue(SPEED, 20);
 
         // One edit, no donor: trade-off strength 20 % + 5 % = 25 %.
         GeneValues values = valuesOf(genome);
-        assertEquals(30, values.percent(SPEED), TOLERANCE);
-        assertEquals(-7.5, values.percent(HEALTH), TOLERANCE);
+        assertEquals(20, values.percent(SPEED), TOLERANCE);
+        assertEquals(-5, values.percent(ENERGY), TOLERANCE);
+        assertEquals(0, values.percent(HEALTH), TOLERANCE);
+        assertTrue(values.parts(HEALTH).isEmpty());
+    }
+
+    @Test
+    void intelligenceCostsFertilityInFullAndComposureAtHalf() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(INTELLIGENCE, 20);
+
+        // One edit, no donor: trade-off strength 25 %. Composure is the stress tolerance (D867).
+        GeneValues values = valuesOf(genome);
+        assertEquals(20, values.percent(INTELLIGENCE), TOLERANCE);
+        assertEquals(-5, values.percent(FERTILITY), TOLERANCE);
+        assertEquals(-2.5, values.percent(STRESS_TOLERANCE), TOLERANCE);
+    }
+
+    /**
+     * The Velociraptor is clever by its species record, which is no part of its genome, so its
+     * intelligence costs nothing. A unit test has no dinosaur of the mod: the horse stands in, with
+     * an intelligence of its own in the gene data.
+     */
+    @Test
+    void anUneditedVelociraptorHasNoEggOrStressCost() {
+        DinoData unedited = new DinoData();
+        unedited.setBaseDino(EntityTypes.HORSE);
+        unedited.setBasePercentage(100);
+        GeneData clever = new GeneData(Map.of(INTELLIGENCE, 75.0), Map.of());
+
+        GeneValues values = valuesOf(unedited, tableOf(Map.of(EntityTypes.HORSE, clever)), false);
+
+        assertTrue(values.parts(INTELLIGENCE).isEmpty());
+        assertTrue(values.parts(FERTILITY).isEmpty());
+        assertTrue(values.parts(STRESS_TOLERANCE).isEmpty());
+        assertEquals(0, values.percent(FERTILITY), TOLERANCE);
+        assertEquals(0, values.percent(STRESS_TOLERANCE), TOLERANCE);
+    }
+
+    @Test
+    void aDonorARollAndAnEditEachCost() {
+        GeneData clever = new GeneData(Map.of(INTELLIGENCE, 20.0), Map.of());
+        GeneTable table = tableOf(Map.of(EntityTypes.WOLF, clever));
+        CloneVariation roll = randomGenes(Map.of(INTELLIGENCE, 10.0));
+        DinoData donor = withDonor(EntityTypes.WOLF, 50);
+        DinoData rolled = new DinoData().withVariation(roll);
+        DinoData edited = new DinoData();
+        edited.setGeneValue(INTELLIGENCE, 5);
+        DinoData all = donor.withVariation(roll);
+        all.setGeneValue(INTELLIGENCE, 5);
+
+        // Trade-off strength: 80 % at s = 1, 20 % with nothing, 25 % with an edit, 85 % with all.
+        assertIntelligenceCost(valuesOf(donor, table, false), 0.80 * 20);
+        assertIntelligenceCost(valuesOf(rolled, table, false), 0.20 * 10);
+        assertIntelligenceCost(valuesOf(edited, table, false), 0.25 * 5);
+        assertIntelligenceCost(valuesOf(all, table, false), 0.85 * (20 + 10 + 5));
+    }
+
+    private static void assertIntelligenceCost(GeneValues values, double cost) {
+        assertEquals(-cost, values.percent(FERTILITY), TOLERANCE);
+        assertEquals(-cost / 2, values.percent(STRESS_TOLERANCE), TOLERANCE);
+    }
+
+    @Test
+    void aGenomeWithNoGainKeepsItsValues() {
+        GeneData chicken = new GeneData(Map.of(INTELLIGENCE, -50.0), Map.of());
+        DinoData genome = withDonor(EntityTypes.CHICKEN, 50);
+        genome.setGeneValue(SPEED, -30);
+
+        GeneValues values = valuesOf(genome, tableOf(Map.of(EntityTypes.CHICKEN, chicken)), false);
+
+        for (Genes.Gene gene : GeneInit.getList()) {
+            if (gene.equals(INTELLIGENCE)) {
+                assertEquals(-50, values.percent(gene), TOLERANCE);
+            } else if (gene.equals(SPEED)) {
+                assertEquals(-30, values.percent(gene), TOLERANCE);
+            } else {
+                assertTrue(values.parts(gene).isEmpty(), () -> gene.name() + " has a part");
+            }
+        }
+    }
+
+    /** Chicken DNA counts at half in the risk only: what it gives a gene reads its full share. */
+    @Test
+    void aChickenDonorGivesItsFullGeneEffect() {
+        GeneData chicken = new GeneData(Map.of(INTELLIGENCE, -50.0), Map.of());
+        DinoData genome = withDonor(EntityTypes.CHICKEN, 50);
+
+        GeneValues values = valuesOf(genome, tableOf(Map.of(EntityTypes.CHICKEN, chicken)), false);
+
+        assertEquals(
+                25,
+                GenomeRisk.riskSharePercent(genome, type -> type == EntityTypes.CHICKEN, 0.5),
+                TOLERANCE);
+        assertEquals(50, genome.donorSharePercent(), TOLERANCE);
+        assertEquals(
+                List.of(new GeneValues.DonorPart(EntityTypes.CHICKEN, -50)),
+                values.parts(INTELLIGENCE));
     }
 
     @Test
@@ -84,8 +187,8 @@ class GeneValuesTest {
 
         GeneValues values = valuesOf(genome);
         assertEquals(-30, values.percent(SPEED), TOLERANCE);
-        assertEquals(0, values.percent(HEALTH), TOLERANCE);
-        assertTrue(values.parts(HEALTH).isEmpty());
+        assertEquals(0, values.percent(ENERGY), TOLERANCE);
+        assertTrue(values.parts(ENERGY).isEmpty());
     }
 
     @Test
@@ -100,41 +203,50 @@ class GeneValuesTest {
 
     @Test
     void aCostNeverFeedsAnotherCost() {
-        DinoData speedOnly = new DinoData();
-        speedOnly.setGeneValue(SPEED, 30);
-        GeneValues lowered = valuesOf(speedOnly);
-        assertEquals(-7.5, lowered.percent(HEALTH), TOLERANCE);
-        assertEquals(0, lowered.percent(HEALTH_REGEN), TOLERANCE);
+        DinoData defenseOnly = new DinoData();
+        defenseOnly.setGeneValue(DEFENSE, 30);
+        GeneValues lowered = valuesOf(defenseOnly);
+        assertEquals(-7.5, lowered.percent(SPEED), TOLERANCE);
+        assertEquals(0, lowered.percent(ENERGY), TOLERANCE);
 
         DinoData both = new DinoData();
-        both.setGeneValue(SPEED, 30);
-        both.setGeneValue(HEALTH, 10);
-        // Two edits: trade-off strength 30 %. Regen pays for the health gain of 10, not of 1.
+        both.setGeneValue(DEFENSE, 30);
+        both.setGeneValue(SPEED, 10);
+        // Two edits: trade-off strength 30 %. Energy pays for the speed gain of 10, not of 1.
         GeneValues values = valuesOf(both);
-        assertEquals(1, values.percent(HEALTH), TOLERANCE);
-        assertEquals(-3, values.percent(HEALTH_REGEN), TOLERANCE);
+        assertEquals(1, values.percent(SPEED), TOLERANCE);
+        assertEquals(-3, values.percent(ENERGY), TOLERANCE);
+    }
+
+    @Test
+    void aHealthGainLowersHealthRegen() {
+        DinoData genome = new DinoData();
+        genome.setGeneValue(HEALTH, 20);
+
+        assertEquals(-5, valuesOf(genome).percent(HEALTH_REGEN), TOLERANCE);
     }
 
     @Test
     void thePartsNameEachDonorTheEditAndEachTradeOff() {
-        DinoData genome = withDonor(EntityTypes.TURTLE, 50);
-        genome.setGeneValue(HEALTH, 10);
-        genome.setGeneValue(SPEED, 30);
+        GeneData fast = new GeneData(Map.of(SPEED, 40.0), Map.of());
+        DinoData genome = withDonor(EntityTypes.HORSE, 50);
+        genome.setGeneValue(SPEED, 10);
+        genome.setGeneValue(DEFENSE, 30);
 
         // Share 50 (s = 1) and two edits: trade-off strength 20 + 60 + 10 = 90 %.
-        GeneValues values = valuesOf(genome);
-        List<GeneValues.Part> parts = values.parts(HEALTH);
+        GeneValues values = valuesOf(genome, tableOf(Map.of(EntityTypes.HORSE, fast)), false);
+        List<GeneValues.Part> parts = values.parts(SPEED);
         assertEquals(3, parts.size(), parts::toString);
         GeneValues.DonorPart donor = assertInstanceOf(GeneValues.DonorPart.class, parts.get(0));
-        assertEquals(EntityTypes.TURTLE, donor.donor());
+        assertEquals(EntityTypes.HORSE, donor.donor());
         assertEquals(40, donor.percent(), TOLERANCE);
         assertEquals(
                 10, assertInstanceOf(GeneValues.EditPart.class, parts.get(1)).percent(), TOLERANCE);
         GeneValues.TradeOffPart cost =
                 assertInstanceOf(GeneValues.TradeOffPart.class, parts.get(2));
-        assertEquals(SPEED, cost.gain());
+        assertEquals(DEFENSE, cost.gain());
         assertEquals(-27, cost.percent(), TOLERANCE);
-        assertEquals(23, values.percent(HEALTH), TOLERANCE);
+        assertEquals(23, values.percent(SPEED), TOLERANCE);
     }
 
     @Test
@@ -145,7 +257,7 @@ class GeneValuesTest {
         GeneValues values = valuesOf(genome);
         assertEquals(List.of(new GeneValues.RandomPart(12)), values.parts(SPEED));
         assertEquals(12, values.percent(SPEED), TOLERANCE);
-        assertEquals(-2.4, values.percent(HEALTH), TOLERANCE);
+        assertEquals(-2.4, values.percent(ENERGY), TOLERANCE);
     }
 
     @Test

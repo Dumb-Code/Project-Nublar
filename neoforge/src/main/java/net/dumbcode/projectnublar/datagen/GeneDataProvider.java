@@ -39,6 +39,11 @@ import java.util.concurrent.CompletableFuture;
  * (60 or more apart in RGB) on 5 % or more of the opaque pixels; a coat with none has one colour.
  * The chest on the llama's texture does not count.
  *
+ * <p>The {@code base} colours of the armadillo, camel, glow squid, goat, nautilus, sniffer and
+ * villager are measured in the animal's 26.2 texture, which each row names: the most common opaque
+ * colour, then the most common one that differs from it by more than 30 in a channel. The sniffer
+ * and the villager break the rule of the second colour; each row says why.
+ *
  * <p>Note: the provider intentionally writes into the {@code minecraft} namespace (frozen
  * contract - {@code GeneDataReloadListener} resolves file names as entity ids).
  *
@@ -129,17 +134,19 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 GeneInit.SPEED.get(), 70d,
                 GeneInit.INTELLIGENCE.get(), 30d
         ), Map.of("base", List.of(0xB2B2B2, 0xE37C21))));
+        // assets/minecraft/textures/entity/squid/glow_squid.png
         geneData.put(loc(EntityTypes.GLOW_SQUID), new GeneData(Map.of(
                 GeneInit.HEALTH_REGEN.get(), 30d,
                 GeneInit.UNDERWATER_CAPACITY.get(), 50d,
                 GeneInit.HEALTH.get(), -30d
-        ), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0x095656, 0x32A1A1))));
+        // assets/minecraft/textures/entity/goat/goat.png
         geneData.put(loc(EntityTypes.GOAT), new GeneData(Map.of(
                 GeneInit.SOCIAL.get(), 25d,
                 GeneInit.INTELLIGENCE.get(), 25d,
                 GeneInit.STRENGTH.get(), 16d,
                 GeneInit.SPEED.get(), 10d
-        ), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0xFAFAFA, 0xDBD5C2))));
         geneData.put(loc(EntityTypes.HOGLIN), new GeneData(Map.of(
                 GeneInit.HEAT_RESISTANCE.get(), 55d,
                 GeneInit.STRENGTH.get(), 50d,
@@ -299,21 +306,23 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
     }
 
     /**
-     * The donors that F1.5 adds. Only the frog has a colour source, its variants' textures; the
-     * villager has no gene value.
+     * The donors that F1.5 adds. The frog's colours come from its variants' textures, the others'
+     * from the one texture that the row names; the villager has no gene value.
      */
     private static void addNewDonors(Map<Identifier, GeneData> geneData) {
+        // assets/minecraft/textures/entity/armadillo/armadillo.png
         geneData.put(loc(EntityTypes.ARMADILLO), new GeneData(Map.of(
                 GeneInit.IMMUNITY.get(), 15d,
                 GeneInit.DEFENSE.get(), 55d,
                 GeneInit.GESTATION_TIME.get(), 40d
-        ), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0x824848, 0xB67B76))));
+        // assets/minecraft/textures/entity/camel/camel.png
         geneData.put(loc(EntityTypes.CAMEL), new GeneData(Map.of(
                 GeneInit.THIRST.get(), -30d,
                 GeneInit.STOMACH_CAPACITY.get(), -25d,
                 GeneInit.ENERGY.get(), 35d,
                 GeneInit.HEALTH.get(), 25d
-        ), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0xCB9337, 0xF5BA5D))));
         geneData.put(loc(EntityTypes.FROG), new GeneData(Map.of(
                 GeneInit.JUMP.get(), 43d,
                 GeneInit.FERTILITY.get(), 25d,
@@ -324,17 +333,25 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 "warm", List.of(0xBCB9A2, 0x91917F),
                 "cold", List.of(0x496B1E, 0xBEAD6A)
         )));
+        // assets/minecraft/textures/entity/nautilus/nautilus.png
         geneData.put(loc(EntityTypes.NAUTILUS), new GeneData(Map.of(
                 GeneInit.UNDERWATER_CAPACITY.get(), 35d,
                 GeneInit.HEALTH_REGEN.get(), 25d,
                 GeneInit.SPEED.get(), -5d
-        ), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0xED634C, 0xE1D7CD))));
+        // assets/minecraft/textures/entity/sniffer/sniffer.png. The second colour by the rule is
+        // another dark red (0x711313), which does not look like the animal: this is the most common
+        // green of its back.
         geneData.put(loc(EntityTypes.SNIFFER), new GeneData(Map.of(
                 GeneInit.ENERGY.get(), -25d,
                 GeneInit.SPEED.get(), -30d,
                 GeneInit.HEALTH_REGEN.get(), 43d
-        ), Map.of("base", List.of())));
-        geneData.put(loc(EntityTypes.VILLAGER), new GeneData(Map.of(), Map.of("base", List.of())));
+        ), Map.of("base", List.of(0x500808, 0x2C734D))));
+        // assets/minecraft/textures/entity/villager/villager.png. The second colour by the rule is
+        // a grey (0x6F6D6A), because this texture has no robe: this is the brown of the robe, by
+        // the same rule with the overlay villager/type/plains.png on top.
+        geneData.put(loc(EntityTypes.VILLAGER),
+                new GeneData(Map.of(), Map.of("base", List.of(0xBE886C, 0x71544D))));
     }
 
     /** The one row of cod, salmon, pufferfish and tropical fish. */

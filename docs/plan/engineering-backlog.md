@@ -2137,17 +2137,17 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 
 #### Balance rules
 
-- [ ] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
+- [x] Intelligence up lowers `egg_clutch` at the full trade-off strength and `stress_tolerance` at half of it (D867).
   - `TradeOff` gets a weight, 1.0 for every other pair. Key: `editing.risk.intelligence_stress_weight` 0.5.
   - Only a gain from donors or edits costs. The hyper intelligence that every Velociraptor has from hatch costs nothing.
   - The lead's held feedback of 2026-12-13 merges Fertility and Egg clutch into one gene. After that merge, the cost lowers the merged gene, so a clever animal also breeds less often, not only lays fewer eggs. The package built second makes the change.
-- [ ] Chicken and parrot DNA, every variant, counts at half its share in s of the risk model (D868). This changes D570 for these two donors. All other donors still count in full, together.
+- [x] Chicken and parrot DNA, every variant, counts at half its share in s of the risk model (D868). This changes D570 for these two donors. All other donors still count in full, together.
   - s = (share of the other donors + 0.5 × share of chicken and parrot) ÷ 50 %. It enters all three risk values.
   - The gene effect of a donor still reads its full share.
   - The donors are data: an entity type tag `projectnublar:low_risk_donors`. Key: `editing.risk.low_risk_share_factor` 0.5.
   - Example: 50 % chicken with no edits gives 6.25 % failure, 2.5 % abnormal behaviour and 35 % trade-off. Any other donor at 50 % gives 25 %, 10 % and 80 %.
-- [ ] Speed up lowers `energy`, the stamina maximum, and no longer lowers `health` (D869). This changes one of the five D45 pairs. The other four stay.
-- [ ] The risk strip and the effect rows show the new costs in the frame of the change.
+- [x] Speed up lowers `energy`, the stamina maximum, and no longer lowers `health` (D869). This changes one of the five D45 pairs. The other four stay.
+- [x] The risk strip and the effect rows show the new costs in the frame of the change.
 
 #### Colour rules
 
@@ -2195,11 +2195,11 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - [x] The species name gets the whole line of a base or donor row, so it is not cut. The percent stands at the end of the slider line (D926).
 - [x] The "Basic" and "Advanced" switch gets a new look (D914): two plain words, with the cyan underline under the chosen one. The other word is a little darker than the normal dim text. No box, no fill, no outline. Today the chosen tab covers the first letter of the other label.
   - Look B of `docs/mockups/2026-12-17-basic-advanced-switch-look-b.png`, with the darker other word. The underline slides on a click, as the trapezoid does today. The click area is 14 px high and is not drawn.
-- [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
+- [x] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
 - [x] The swatches, sliders, mix bar and effect bars show gradients, as in the approved mock-ups. Today they are flat steps.
-- [ ] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
-- [ ] Every donor has two colour swatches. Today eleven donors have no swatch, and many have one.
-- [ ] A donor tints the animal by itself (D878): its colours shift toward the donor's colours as its share grows. The shift is clear at 50 % and faint at 10 %.
+- [x] A wolf or parrot variant shows the colours of its variant in the Edit tab. Today a black wolf gives the plain wolf colours.
+- [x] Every donor has two colour swatches. Today eleven donors have no swatch, and many have one.
+- [x] A donor tints the animal by itself (D878): its colours shift toward the donor's colours as its share grows. The shift is clear at 50 % and faint at 10 %.
   - The preview shows it at once, and the hatched animal has it. With several donors, each one shifts by its own share.
   - A colour that the player sets always wins. The tint goes only on layers with no colour of the player's.
   - The strength is a config value, tuned in playtest. The colour rules above still hold after the tint.
@@ -2215,7 +2215,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 
 #### Fossil and Amber Ore (from F1.4c)
 
-- [ ] No dinosaur fossil and no Amber Ore generates in a structure. The cave search skips the structure's air, and the ores skip its blocks as host stone, also for a vein that does not move.
+- [x] No dinosaur fossil and no Amber Ore generates in a structure. The cave search skips the structure's air, and the ores skip its blocks as host stone, also for a vein that does not move.
   - Today a desert temple's rooms count as a cave (`AmberOreFeature.LevelGround.isCaveAir`), and its sandstone counts as host (`FossilBase.hostOf`).
   - Check the vanilla lookup first (`StructureManager.structureHasPieceAt`), with its cost and its safety during world generation.
 - [ ] About 30 of 100 chunks of a default world show a fossil or Amber Ore (lead, 2026-12-15). Today 53 do. This changes D591.

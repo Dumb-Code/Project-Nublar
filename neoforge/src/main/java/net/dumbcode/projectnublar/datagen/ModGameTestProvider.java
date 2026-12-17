@@ -701,6 +701,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("thehighestjumplandswithnofalldamage", HerdGameTests.FOREST,
                     SPECIES_TEST_TICKS, environment("thehighestjumplandswithnofalldamage"), true),
             speciesTest("theaggressionintelligencetrustandoxygeneditsreachtheirattributes"),
+            // The balance of intelligence, bird DNA and speed (F1.5b Task 10), registered by
+            // GameTestInit. The egg test sets a value of the server file, so each runs alone.
+            speciesTest("aspeededitkeepshealthandlowersstamina"),
+            speciesTest("theeggandtheanimalreadonevalue"),
+            speciesTest("everychickenandparrotvariantcountsathalf"),
             // The hatch roll (F1.5 Task 8), registered by GameTestInit. Each has a dinosaur, and
             // the high-risk test sets a risk number of the server file, so each runs alone.
             speciesTest("twoeggsofonegenomehatchanimalswithdifferentvalues"),
@@ -854,6 +859,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             caveTest("amovedamberveinnevertakesitsownplaces"),
             caveTest("anamberplacewithnobiomegroupisnevertaken"),
             caveTest("anamberveinatthechancezeronevermoves"),
+            // No ore in a structure (F1.5b Task 11), registered by GameTestInit.
+            caveTest("nooreinadeserttempleoritschamber"),
+            caveTest("nofossilinasandstonecolumnunderthepyramid"),
+            caveTest("aveindoesnotmovetostructureair"),
+            caveTest("anunloadedneighbourcountsasastructure"),
+            caveTest("areferencetoastartthatisnotheldcountsasastructure"),
+            caveTest("afossilatanunloadedborderreadsnoneighbour"),
+            caveTest("aveinatachunkborderischecked"),
             machineTest("asilverfishdrawgivessilverfishdna", 40),
             machineTest("arightclickinstallsanetheritetank", 20),
             machineTest("themaxupgradedprocessorholdsanetheritetank", 20),
@@ -957,6 +970,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thedriveopenseveryedit", 20),
             // The horn picks of the Triceratops (F1.5b Task 6), registered by GeneTestInit.
             machineTest("thehatchedtriceratopshasthepickedhorns", 20),
+            // The tint that a donor gives by itself (F1.5b Task 9, D878), registered by
+            // GeneTestInit.
+            machineTest("ahalfdonorshiftsmorethanatenthandaplayercolourstays", 20),
             // The default base of an untouched Sequencer, registered by GeneTestInit.
             machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
             machineTest("beginrefusesagenomewithnodinosaurbase", 100),

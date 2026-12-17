@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.data;
 import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.client.color.ColorLerper;
 import net.minecraft.resources.Identifier;
@@ -244,6 +247,22 @@ class GeneDataTableTest {
                             "brown", List.of(0x774D1C),
                             "gray", List.of(0xE6E6D5, 0xACAAA4)));
 
+    /**
+     * The {@code base} coat of each donor with one vanilla 26.2 texture and no variant that F1.5b
+     * measured: the most common opaque colour, then the most common one that differs from it by
+     * more than 30 in a channel. Two second colours are picked to look like the animal: the green
+     * of the sniffer's back, and the brown of the villager's robe, which is in the plains overlay.
+     */
+    private static final Map<String, List<Integer>> MEASURED_BASE_COATS =
+            Map.of(
+                    "armadillo", List.of(0x824848, 0xB67B76),
+                    "camel", List.of(0xCB9337, 0xF5BA5D),
+                    "glow_squid", List.of(0x095656, 0x32A1A1),
+                    "goat", List.of(0xFAFAFA, 0xDBD5C2),
+                    "nautilus", List.of(0xED634C, 0xE1D7CD),
+                    "sniffer", List.of(0x500808, 0x2C734D),
+                    "villager", List.of(0xBE886C, 0x71544D));
+
     /** The variants of each vanilla animal that has any, by the coat name that its id gives. */
     private static final Map<String, String> VARIANTS =
             Map.ofEntries(
@@ -300,10 +319,44 @@ class GeneDataTableTest {
         Map<String, JsonObject> files = shippedFiles();
         for (String donor : NEW_DONORS) {
             assertTrue(files.containsKey(donor), donor + " has no gene data");
-            assertEquals(
-                    MEASURED_COATS.getOrDefault(donor, Map.of("base", List.of())),
-                    colours(files.get(donor)),
-                    donor);
+            assertEquals(measuredCoats(donor), colours(files.get(donor)), donor);
+        }
+    }
+
+    /**
+     * No donor shows the dim grey of an animal with no colours on the Edit tab: its card has a set,
+     * or it has no card, as the silverfish with no diet, and its gene data gives the set.
+     */
+    @Test
+    void everyDonorHasAColourSet() throws IOException, URISyntaxException {
+        Map<String, JsonObject> files = shippedFiles();
+        for (String donor : files.keySet()) {
+            String path = "/data/minecraft/animal_card/" + donor + ".json";
+            URL card = GeneDataTableTest.class.getResource(path);
+            if (card == null) {
+                GeneData data = new GeneData(Map.of(), colours(files.get(donor)));
+                assertFalse(EditRules.donorSwatchColours(data, null).isEmpty(), donor);
+                continue;
+            }
+            JsonObject file =
+                    JsonParser.parseString(Files.readString(Path.of(card.toURI())))
+                            .getAsJsonObject();
+            assertTrue(file.has("colours"), donor + " has a card with no colour set");
+        }
+    }
+
+    /** Also a coat with one colour, and a coat with none, which falls back to another one. */
+    @Test
+    void everyCoatOfEveryDonorGivesTwoSwatches() throws IOException, URISyntaxException {
+        for (Map.Entry<String, JsonObject> file : shippedFiles().entrySet()) {
+            Map<String, List<Integer>> coats = colours(file.getValue());
+            GeneData data = new GeneData(Map.of(), coats);
+            for (String coat : coats.keySet()) {
+                String name = file.getKey() + " " + coat;
+                List<Integer> swatches = EditRules.donorSwatchColours(data, coat);
+                assertEquals(2, swatches.size(), name);
+                assertNotEquals(swatches.get(0), swatches.get(1), name);
+            }
         }
     }
 
@@ -340,6 +393,9 @@ class GeneDataTableTest {
         for (Map.Entry<String, Map<String, List<Integer>>> animal : MEASURED_COATS.entrySet()) {
             assertEquals(animal.getValue(), colours(files.get(animal.getKey())), animal.getKey());
         }
+        for (String animal : MEASURED_BASE_COATS.keySet()) {
+            assertEquals(measuredCoats(animal), colours(files.get(animal)), animal);
+        }
     }
 
     /**
@@ -370,6 +426,12 @@ class GeneDataTableTest {
                         animal.getKey() + " has no coat for " + variant);
             }
         }
+    }
+
+    /** The coats that were measured for an animal, with one {@code base} coat or with variants. */
+    private static Map<String, List<Integer>> measuredCoats(String animal) {
+        List<Integer> base = MEASURED_BASE_COATS.get(animal);
+        return base == null ? MEASURED_COATS.get(animal) : Map.of("base", base);
     }
 
     /** Reads every shipped gene data file, by entity path. */

@@ -1,6 +1,9 @@
 {
   "colors": {
-    "base": []
+    "base": [
+      8538184,
+      11959158
+    ]
   },
   "genes": {
     "projectnublar:defense": 55.0,

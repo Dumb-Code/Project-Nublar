@@ -27,7 +27,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Stateless, thread-safe Amber Ore generation. A buried vein can move to the nearest cave wall
  * in its chunk and period band (D591). Each block records its final layer and biome group.
- * Blocks without room at the wall keep their original positions.
+ * Blocks without room at the wall keep their original positions. {@link StructureGuard} reads
+ * every block, so no ore lies in a structure and no vein moves to a structure's air (D929).
  */
 public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
     private static final String AMBER = "amber";
@@ -68,11 +69,12 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
         if (period == null || level.isOutsideBuildHeight(origin)) {
             return false;
         }
+        var guard = StructureGuard.of(level, origin);
         var positions = VeinShape.positions(origin, NublarConfig.veinSize(AMBER), random);
         var own = new ArrayList<BlockPos>(positions.size());
         for (var pos : positions) {
             // The original shape can straddle periods. Only the move is limited to one.
-            if (table.depthBandAt(pos.getY()) != null && hostGroup(level, pos) != null) {
+            if (table.depthBandAt(pos.getY()) != null && hostGroup(level, guard, pos) != null) {
                 own.add(pos);
             }
         }
@@ -80,12 +82,12 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
             return false;
         }
 
-        var targets = cavePositions(level, origin, table.bands().get(period), own,
+        var targets = cavePositions(level, guard, origin, table.bands().get(period), own,
                 exposedVeinChance);
         boolean placed = false;
         for (int i = 0; i < own.size(); i++) {
             var pos = i < targets.size() ? targets.get(i) : own.get(i);
-            var host = FossilBase.hostOf(level.getBlockState(pos));
+            var host = FossilBase.hostOf(guard.stateAt(pos));
             var state = FossilBlocks.amber(host).defaultBlockState()
                     .setValue(AmberOreBlock.DEPTH_BAND, table.depthBandAt(pos.getY()))
                     .setValue(AmberOreBlock.BIOME_GROUP, BiomeGroup.of(level.getBiome(pos)));
@@ -94,7 +96,8 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
         return placed;
     }
 
-    private static List<BlockPos> cavePositions(WorldGenLevel level, BlockPos origin, Band layers,
+    private static List<BlockPos> cavePositions(WorldGenLevel level, StructureGuard guard,
+                                                BlockPos origin, Band layers,
                                                 List<BlockPos> own, double chance) {
         if (chance <= 0) {
             return List.of();
@@ -109,7 +112,7 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
         for (int i = 0; i < own.size(); i++) {
             positions[i] = own.get(i).asLong();
         }
-        var ground = new LevelGround(level, null, LongSet.of(positions));
+        var ground = new LevelGround(level, guard, null, LongSet.of(positions));
         if (ground.touchesCaveAir()) {
             return List.of();
         }
@@ -125,21 +128,26 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /** Returns the group of a writable host, or null where neither ore can start. */
-    private static @Nullable BiomeGroup hostGroup(WorldGenLevel level, BlockPos pos) {
+    private static @Nullable BiomeGroup hostGroup(WorldGenLevel level, StructureGuard guard,
+                                                  BlockPos pos) {
         if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)
-                || FossilBase.hostOf(level.getBlockState(pos)) == null) {
+                || FossilBase.hostOf(guard.stateAt(pos)) == null) {
             return null;
         }
         return BiomeGroup.of(level.getBiome(pos));
     }
 
-    /** Ground for both ores. Fossils require their own group, amber accepts any fossil group. */
-    record LevelGround(WorldGenLevel level, @Nullable BiomeGroup requiredGroup, LongSet rolled)
+    /**
+     * Ground for both ores. Fossils require their own group, amber accepts any fossil group. The
+     * guard reads its blocks: a structure has no site and no cave air.
+     */
+    record LevelGround(WorldGenLevel level, StructureGuard guard,
+                       @Nullable BiomeGroup requiredGroup, LongSet rolled)
             implements AirSeek.Ground {
         @Override
         public boolean isCaveAir(BlockPos pos) {
             // Feature generation primes WORLD_SURFACE and loaded chunks keep it current too.
-            return !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).isAir()
+            return !level.isOutsideBuildHeight(pos) && guard.stateAt(pos).isAir()
                     && pos.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, pos);
         }
 
@@ -148,7 +156,7 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
             if (rolled.contains(pos.asLong())) {
                 return false;
             }
-            var group = hostGroup(level, pos);
+            var group = hostGroup(level, guard, pos);
             return group != null && (requiredGroup == null || group == requiredGroup);
         }
 

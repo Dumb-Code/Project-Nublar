@@ -6,15 +6,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
+import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.config.EditingConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
@@ -44,6 +52,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the genes (F1.5 Tasks 6 and 7): an animal gets its stats from its genome in {@link
@@ -72,6 +82,9 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code alargespeciesgainsnojump}
  *   <li>{@code thehighestjumplandswithnofalldamage}
  *   <li>{@code theaggressionintelligencetrustandoxygeneditsreachtheirattributes}
+ *   <li>{@code aspeededitkeepshealthandlowersstamina}
+ *   <li>{@code theeggandtheanimalreadonevalue}
+ *   <li>{@code everychickenandparrotvariantcountsathalf}
  *   <li>{@code apacksizeeditchangesavelociraptorpackcapacity}
  *   <li>{@code therigstillmakesatyrannosaurus}
  * </ul>
@@ -170,6 +183,9 @@ public final class GenomeGameTests {
     private static final int SMALL_GROUP_ROOM = 4;
 
     private static final int SMALL_GROUP_STEP_X = 3;
+
+    /** The server file key of the rolled spread of each stat ({@code EditingConfig}). */
+    private static final String VARIATION_PERCENT = "editing.variation_percent";
 
     private GenomeGameTests() {
         throw new AssertionError("No GenomeGameTests instances");
@@ -778,6 +794,185 @@ public final class GenomeGameTests {
                                     "the oxygen bonus");
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * Balance: a +20 % speed edit lowers a Velociraptor's stamina maximum by 5 %, the trade-off
+     * strength of one edit (25 %) of the gain, and leaves its maximum health that of an unedited
+     * one (D869). The unedited one pays nothing for the intelligence of its species, not in
+     * Fertility and not in Composure (D867).
+     */
+    public static void aSpeedEditKeepsHealthAndLowersStamina(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur fast =
+                hatch(
+                        helper,
+                        type,
+                        genome -> genome.setGeneValue(GeneInit.SPEED.get(), TWENTY_PERCENT));
+        Dinosaur unedited = hatch(helper, type, genome -> {});
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            SpeciesData species = unedited.getSpeciesData();
+                            double stamina = species.stats().energy();
+                            assertNear(
+                                    helper,
+                                    fast.getMaxHealth(),
+                                    unedited.getMaxHealth(),
+                                    "the maximum health of the fast animal");
+                            assertNear(
+                                    helper,
+                                    DinoNeedsUtils.getMaxStamina(fast),
+                                    stamina * 0.95,
+                                    "the stamina maximum of the fast animal");
+                            assertNear(
+                                    helper,
+                                    DinoNeedsUtils.getMaxStamina(unedited),
+                                    stamina,
+                                    "the stamina maximum of the unedited animal");
+                            assertNear(
+                                    helper,
+                                    modBase(unedited, AttributesInit.DINO_FERTILITY.get()),
+                                    species.carriedOver().fertilityChance(),
+                                    "the fertility of the unedited animal");
+                            assertNear(
+                                    helper,
+                                    unedited.geneFactors().factor(GeneInit.STRESS_TOLERANCE.get()),
+                                    1,
+                                    "the composure factor of the unedited animal");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Balance: the egg item, the Edit tab and the hatched animal read one value of a gene. An egg
+     * has a wolf donor at the most share and a +20 % speed edit, and it hatches with a rolled
+     * spread of 0. The speed is the same in the egg's tooltip values, in {@link GeneValues}, which
+     * the Edit tab shows, and in the animal. The egg lists only edited genes, so the costs and the
+     * wolf's tamability are compared between {@link GeneValues} and the animal.
+     */
+    public static void theEggAndTheAnimalReadOneValue(GameTestHelper helper) {
+        DinoData genome = raptorWithDonor(EntityTypes.WOLF, null);
+        genome.setGeneValue(GeneInit.SPEED.get(), TWENTY_PERCENT);
+        ItemStack egg = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        genome.saveTo(egg);
+        DinoData inEgg = DinoData.fromStack(egg);
+        GeneValues values = valuesOf(inEgg);
+        double speed = values.percent(GeneInit.SPEED.get());
+        helper.assertTrue(speed > TWENTY_PERCENT, "the wolf gives no speed: " + values);
+        Map<String, Double> shown = inEgg.eggValues().effects();
+        assertNear(helper, shown.getOrDefault("speed", 0D), speed, "the speed that the egg shows");
+        Dinosaur animal = hatchWithNoSpread(helper, egg);
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> checkOneValue(helper, animal, values))
+                .thenSucceed();
+    }
+
+    /**
+     * Hatches an egg whose animal rolls no spread: each rolled stat factor is 1. The hatch rolls
+     * and saves the factors in this call, so the server file has its own value again at the end of
+     * it. {@code runBeforeTestEnd} runs only near the time limit, not after an early success.
+     */
+    private static Dinosaur hatchWithNoSpread(GameTestHelper helper, ItemStack egg) {
+        ModConfigSpec.DoubleValue spread =
+                NublarConfig.SERVER_SPEC.getValues().get(VARIATION_PERCENT);
+        double before = spread.getAsDouble();
+        spread.set(0D);
+        try {
+            return EggTestSupport.hatchEgg(helper, egg);
+        } finally {
+            spread.set(before);
+        }
+    }
+
+    /** The animal's genes have the values, and the wolf's gains cost energy and fertility. */
+    private static void checkOneValue(GameTestHelper helper, Dinosaur animal, GeneValues values) {
+        for (var gene :
+                List.of(
+                        GeneInit.SPEED,
+                        GeneInit.ENERGY,
+                        GeneInit.TAMABILITY,
+                        GeneInit.FERTILITY,
+                        GeneInit.STRESS_TOLERANCE)) {
+            assertNear(
+                    helper,
+                    GenomeEffects.percentOf(animal.geneFactors().factor(gene.get())),
+                    values.percent(gene.get()),
+                    "the animal's " + gene.getId().getPath());
+        }
+        double fertility = values.percent(GeneInit.FERTILITY.get());
+        double composure = values.percent(GeneInit.STRESS_TOLERANCE.get());
+        helper.assertTrue(
+                values.percent(GeneInit.ENERGY.get()) < 0 && fertility < 0,
+                "the gains cost nothing: " + values);
+        assertNear(helper, composure, fertility / 2, "the composure cost");
+        assertNear(
+                helper,
+                modBase(animal, AttributesInit.DINO_FERTILITY.get()),
+                animal.getSpeciesData().carriedOver().fertilityChance()
+                        * (1 + fertility / FULL_BAR),
+                "the fertility attribute");
+    }
+
+    /**
+     * Balance: with the loaded entity tags, half chicken or half parrot DNA of any variant counts
+     * as a quarter in the genome risk (s = 0.5), and half wolf DNA in full (s = 1) (D868). What the
+     * chicken and the parrot give a gene stays whole.
+     */
+    public static void everyChickenAndParrotVariantCountsAtHalf(GameTestHelper helper) {
+        for (var donor : List.of(EntityTypes.CHICKEN, EntityTypes.PARROT)) {
+            List<String> variants = AnimalVariants.all(donor, helper.getLevel().registryAccess());
+            helper.assertTrue(variants.size() > 1, "no variants of " + donor);
+            for (String variant : variants) {
+                checkRiskShare(helper, raptorWithDonor(donor, variant), DONOR_SHARE / 2);
+            }
+
+            DinoData genome = raptorWithDonor(donor, null);
+            checkRiskShare(helper, genome, DONOR_SHARE / 2);
+            double intelligence = genome.getGeneValue(GeneInit.INTELLIGENCE.get());
+            helper.assertTrue(intelligence != 0, donor + " has no intelligence value");
+            assertNear(
+                    helper,
+                    valuesOf(genome).percent(GeneInit.INTELLIGENCE.get()),
+                    intelligence,
+                    "the intelligence from " + donor);
+        }
+        checkRiskShare(helper, raptorWithDonor(EntityTypes.WOLF, null), DONOR_SHARE);
+        helper.succeed();
+    }
+
+    /** The risk of a genome with no edit is that of a donor share of {@code expectedShare}. */
+    private static void checkRiskShare(
+            GameTestHelper helper, DinoData genome, double expectedShare) {
+        RiskCoefficients coefficients = RiskCoefficients.DEFAULTS;
+        helper.assertValueEqual(
+                GenomeRisk.evaluate(genome, coefficients),
+                GenomeRisk.evaluate(expectedShare, 0, coefficients),
+                "the risk with the donors " + genome.getEntityPercentages());
+    }
+
+    /** A Velociraptor genome with a donor of one variant at {@link #DONOR_SHARE}. */
+    private static DinoData raptorWithDonor(EntityType<?> donor, @Nullable String variant) {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityInit.VELOCIRAPTOR.get());
+        genome.setBasePercentage(FULL_BAR - DONOR_SHARE);
+        genome.addEntity(new DinoData.EntityInfo(donor, variant), DONOR_SHARE);
+        return genome;
+    }
+
+    /**
+     * A genome's values by {@link GeneValues}, with the gene data and the server file that the Edit
+     * tab reads. The gene table comes from a stamp, because this package may name no gene class
+     * (the note of the package {@code gametest.gene}).
+     */
+    private static GeneValues valuesOf(DinoData genome) {
+        EffectStamp now = EffectStamp.of(SpeciesRegistry.generation(), genome, ADULT_STAGE, true);
+        BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
+        EditingConfig editing = NublarConfig.editing();
+        return GeneValues.of(
+                genome, now.genes(), base.noDonorJump(), editing.gates(), editing.risk());
     }
 
     /**

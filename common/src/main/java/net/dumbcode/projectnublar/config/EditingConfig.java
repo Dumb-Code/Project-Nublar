@@ -85,7 +85,9 @@ public final class EditingConfig {
                 risks.tradeOffPerEdit.getAsDouble(),
                 behaviours.stressThreshold.getAsInt(),
                 behaviours.lonerGroupMax.getAsInt(),
-                behaviours.aggressionPercent.getAsInt());
+                behaviours.aggressionPercent.getAsInt(),
+                risks.lowRiskShareFactor.getAsDouble(),
+                risks.intelligenceStressWeight.getAsDouble());
     }
 
     /**
@@ -356,6 +358,8 @@ public final class EditingConfig {
         private final ModConfigSpec.DoubleValue tradeOffBase;
         private final ModConfigSpec.DoubleValue tradeOffPerShareSquared;
         private final ModConfigSpec.DoubleValue tradeOffPerEdit;
+        private final ModConfigSpec.DoubleValue lowRiskShareFactor;
+        private final ModConfigSpec.DoubleValue intelligenceStressWeight;
 
         private RiskKeys(ModConfigSpec.Builder builder, RiskCoefficients risk) {
             failurePerShareSquared =
@@ -404,6 +408,28 @@ public final class EditingConfig {
                             risk.tradeOffPerEdit(),
                             "The trade-off strength in percent that each edit adds. At most",
                             "100 % in all.");
+            lowRiskShareFactor =
+                    defineFactor(
+                            builder,
+                            "risk.low_risk_share_factor",
+                            risk.lowRiskShareFactor(),
+                            "The part of its share, 0 to 1, that chicken or parrot DNA counts in",
+                            "s. All other donors count in full. Tuned in playtest.");
+            intelligenceStressWeight =
+                    defineFactor(
+                            builder,
+                            "risk.intelligence_stress_weight",
+                            risk.intelligenceStressWeight(),
+                            "The part of the trade-off strength, 0 to 1, that an intelligence gain",
+                            "costs in Composure. Fertility pays in full. Tuned in playtest.");
+        }
+
+        private static ModConfigSpec.DoubleValue defineFactor(
+                ModConfigSpec.Builder builder,
+                String key,
+                double defaultFactor,
+                String... comment) {
+            return builder.comment(comment).defineInRange(key, defaultFactor, 0.0, 1.0);
         }
 
         private static ModConfigSpec.DoubleValue defineRisk(
@@ -414,7 +440,8 @@ public final class EditingConfig {
                 String... more) {
             List<String> comment = new ArrayList<>(List.of(meaning));
             comment.addAll(List.of(more));
-            comment.add("s = the share of all donors / 50. Tuned in playtest.");
+            comment.add("s = the share of all donors / 50, chicken and parrot by the low risk");
+            comment.add("share factor. Tuned in playtest.");
             return builder.comment(comment.toArray(String[]::new))
                     .defineInRange(key, defaultPercent, 0.0, MAX_RISK_PERCENT);
         }

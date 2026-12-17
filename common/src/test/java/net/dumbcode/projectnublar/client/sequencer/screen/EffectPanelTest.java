@@ -149,6 +149,43 @@ class EffectPanelTest {
         assertEquals(WOLF_COLOURS, speed.parts().get(1).colours(), "the wolf's gain");
     }
 
+    /** An intelligence gain costs Fertility in full and Composure at half (D867). */
+    @Test
+    void anIntelligenceEditShowsTwoRedRows() {
+        DinoData edited = baseOnly();
+        edited.setGeneValue(gene("intelligence"), 20);
+
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(edited), type -> false);
+
+        assertEquals(3, rows.size(), rows::toString);
+        assertEquals(
+                EffectPanel.EDIT_COLOURS, rowOf(rows, "intelligence").parts().get(0).colours());
+        assertOneRedCost(rowOf(rows, "fertility"), "intelligence", -5);
+        assertOneRedCost(rowOf(rows, "stress_tolerance"), "intelligence", -2.5);
+    }
+
+    /** A speed gain costs Energy, the stamina maximum, and no longer health (D869). */
+    @Test
+    void aSpeedEditShowsAStaminaLoss() {
+        DinoData edited = baseOnly();
+        edited.setGeneValue(gene("speed"), 20);
+
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(edited), type -> false);
+
+        assertEquals(2, rows.size(), rows::toString);
+        assertEquals(gene("speed"), rows.get(0).gene());
+        assertOneRedCost(rowOf(rows, "energy"), "speed", -5);
+    }
+
+    private static void assertOneRedCost(EffectPanel.Row row, String gain, double percent) {
+        assertEquals(percent, row.percent(), 1e-9, row::toString);
+        assertEquals(1, row.parts().size(), row::toString);
+        EffectPanel.BarPart cost = row.parts().get(0);
+        assertEquals(gene(gain), cost.key());
+        assertEquals(EffectPanel.COST_COLOURS, cost.colours());
+        assertEquals(percent, cost.percent(), 1e-9);
+    }
+
     @Test
     void aLossIsRedWhicheverDonorCausesIt() {
         DinoData turtle = EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 50, GATES);

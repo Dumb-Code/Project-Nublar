@@ -65,6 +65,8 @@ class EditingConfigTest {
                                 "editing.risk.tradeoff.base",
                                 "editing.risk.tradeoff.per_share_squared",
                                 "editing.risk.tradeoff.per_edit",
+                                "editing.risk.low_risk_share_factor",
+                                "editing.risk.intelligence_stress_weight",
                                 "editing.risk_behaviour.stress_threshold",
                                 "editing.risk_behaviour.loner_group_max",
                                 "editing.risk_behaviour.aggression_percent",
@@ -107,6 +109,8 @@ class EditingConfigTest {
         assertDouble("risk.tradeoff.base", 20.0, 0.0, 100.0);
         assertDouble("risk.tradeoff.per_share_squared", 60.0, 0.0, 100.0);
         assertDouble("risk.tradeoff.per_edit", 5.0, 0.0, 100.0);
+        assertDouble("risk.low_risk_share_factor", 0.5, 0.0, 1.0);
+        assertDouble("risk.intelligence_stress_weight", 0.5, 0.0, 1.0);
         assertInt("risk_behaviour.stress_threshold", -20, -100, 100);
         assertInt("risk_behaviour.loner_group_max", 1, 1, 64);
         assertInt("risk_behaviour.aggression_percent", 30, 0, 1000);
@@ -160,6 +164,22 @@ class EditingConfigTest {
         NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
         try {
             assertEquals(60, NublarConfig.editing().gates().baseMinShare());
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
+    /** The two factors of D867 and D868 reach the risk rule, each from its own key. */
+    @Test
+    void theTwoRiskFactorsOfTheFileReachTheCoefficients() {
+        CommentedConfig file = defaults();
+        file.set("editing.risk.low_risk_share_factor", 0.25);
+        file.set("editing.risk.intelligence_stress_weight", 0.75);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+        try {
+            RiskCoefficients risk = NublarConfig.editing().risk();
+            assertEquals(0.25, risk.lowRiskShareFactor(), TOLERANCE);
+            assertEquals(0.75, risk.intelligenceStressWeight(), TOLERANCE);
         } finally {
             NublarConfig.SERVER_SPEC.acceptConfig(null);
         }

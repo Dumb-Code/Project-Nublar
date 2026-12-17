@@ -14,8 +14,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -38,6 +41,7 @@ class CloneRollTest {
     /** Enough rolls for a 20 % chance to land near 2,000. */
     private static final int MANY_ROLLS = 10_000;
 
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BODY = VariantLayer.ownSet("body");
     private static final VariantLayer OUTLINE = VariantLayer.ownSet("outline");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
@@ -285,6 +289,87 @@ class CloneRollTest {
         assertTrue(hatched.colourOf("belly").isUnset(), "a layer with no palette got a colour");
         assertEquals(Set.of(BODY), hatched.variation().layerColours().keySet());
         assertEquals(Map.of(), roll(egg(), SpeciesData.FALLBACK, 9).variation().layerColours());
+    }
+
+    // The donor tint (D878)
+
+    /**
+     * Half a bee: the first listed layer, the base, shifts to the bee's first swatch and the body
+     * to its second, each one time. The outline follows the shifted body and is not shifted again.
+     * The belly has the player's colour, bit for bit.
+     */
+    @Test
+    void aRolledColourIsShiftedOneTime() {
+        Palette.Offset offset = new Palette.Offset("body", 20, -10, -8);
+        SpeciesData species =
+                species(
+                        layer(BODY, WIDE),
+                        layer(BASE, WIDE),
+                        layer(BELLY, WIDE),
+                        new Palette.Layer(OUTLINE, List.of(), Optional.of(offset)));
+        LayerColour picked = new LayerColour(0x112233, 80, 90, 70);
+        DinoData plain = egg().withLayerColours(Map.of(BELLY, picked));
+        DinoData tinted = plain.copy();
+        tinted.setBasePercentage(50);
+        tinted.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 50);
+        int first = 0xE6C15E;
+        int second = 0x5A3023;
+        Map<EntityType<?>, GeneData> loadedBefore = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.BEE,
+                        new GeneData(Map.of(), Map.of("base", List.of(first, second)))));
+        try {
+            DinoData rolled = rollWithNoRisk(plain, species);
+            DinoData hatched = rollWithNoRisk(tinted, species);
+
+            LayerColour base =
+                    DonorTint.shifted(rolled.colourOf("base"), new DonorTint.Tint(first, 0.6));
+            LayerColour body =
+                    DonorTint.shifted(rolled.colourOf("body"), new DonorTint.Tint(second, 0.6));
+            assertEquals(
+                    Map.of(BASE, base, BODY, body, OUTLINE, offset.apply(body)),
+                    hatched.variation().layerColours());
+            assertEquals(Map.of(BELLY, picked), hatched.layerColours());
+            assertEquals(picked, hatched.colourOf("belly"));
+        } finally {
+            GeneTable.publishLoaded(loadedBefore);
+        }
+    }
+
+    /** One seed with no morph and no risk behaviour, so the mix changes no random draw. */
+    private static DinoData rollWithNoRisk(DinoData genome, SpeciesData species) {
+        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
+        return roll(genome, species, noMorph, abnormal(0, 0), RandomSource.create(22));
+    }
+
+    /**
+     * The player takes a Natural roll as an edit, and an edit is never shifted: it is the colour of
+     * the palette, while a clone of half a wolf gets that colour shifted.
+     */
+    @Test
+    void theNaturalButtonIsNotShifted() {
+        SpeciesData species = species(layer(BASE, palette(30, 30, 50, 50, 40, 40, 10)));
+        DinoData wolfMix = egg();
+        wolfMix.setBasePercentage(50);
+        wolfMix.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), 50);
+        Map<EntityType<?>, GeneData> loadedBefore = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.WOLF,
+                        new GeneData(Map.of(), Map.of("base", List.of(0xB2B2B2)))));
+        try {
+            LayerColour natural =
+                    CloneRoll.rollNatural(species, Gender.FEMALE, RandomSource.create(23))
+                            .get(BASE);
+
+            assertHsl(natural, 30, 50, 40);
+            assertEquals(
+                    DonorTint.shifted(natural, new DonorTint.Tint(0xB2B2B2, 0.6)),
+                    rollWithNoRisk(wolfMix, species).colourOf("base"));
+        } finally {
+            GeneTable.publishLoaded(loadedBefore);
+        }
     }
 
     /**
@@ -561,6 +646,7 @@ class CloneRollTest {
                                     species(),
                                     EditGates.DEFAULTS,
                                     RiskCoefficients.DEFAULTS,
+                                    ColourGates.DEFAULTS,
                                     villager,
                                     random)
                             .variation()
@@ -581,6 +667,7 @@ class CloneRollTest {
                                 species(),
                                 EditGates.DEFAULTS,
                                 RiskCoefficients.DEFAULTS,
+                                ColourGates.DEFAULTS,
                                 villager,
                                 random)
                         .variation();
@@ -608,6 +695,7 @@ class CloneRollTest {
                                     species(),
                                     EditGates.DEFAULTS,
                                     RiskCoefficients.DEFAULTS,
+                                    ColourGates.DEFAULTS,
                                     villager,
                                     random)
                             .variation()
@@ -702,7 +790,7 @@ class CloneRollTest {
             EditGates gates,
             RiskCoefficients coefficients,
             RandomSource random) {
-        return CloneRoll.roll(genome, species, gates, coefficients, random);
+        return CloneRoll.roll(genome, species, gates, coefficients, ColourGates.DEFAULTS, random);
     }
 
     /**

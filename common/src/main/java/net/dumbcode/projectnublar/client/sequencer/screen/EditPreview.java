@@ -328,7 +328,7 @@ final class EditPreview {
             this.species = base == null ? Component.empty() : base.getDescription();
             this.view.reset();
         }
-        this.subject.showGenome(genome);
+        this.subject.showGenome(genome, model.sources());
         refitTexts();
     }
 

@@ -69,10 +69,10 @@ class EggTooltipTest {
         genome.addEntity(new DinoData.EntityInfo(EntityTypes.FROG, null), 20);
         genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 5);
         genome.setGeneValue(Genes.byName("speed"), 20);
-        genome.setGeneValue(Genes.byName("health"), -10);
+        genome.setGeneValue(Genes.byName("energy"), -10);
         var before = GeneTable.loaded().animals();
         try {
-            // The frog adds 10 * 20 / 50 = 4 speed. The health cost is 45% of 24.
+            // The frog adds 10 * 20 / 50 = 4 speed. The energy cost is 45% of 24.
             var frog = new GeneData(Map.of(Genes.byName("speed"), 10.0), Map.of());
             GeneTable.publishLoaded(Map.of(EntityTypes.FROG, frog));
             var lines = lines(genome, EggKind.UNINCUBATED);
@@ -95,7 +95,7 @@ class EggTooltipTest {
                     lines.contains(
                             Component.translatable(
                                     EGG + "edit",
-                                    Component.translatable("gene.projectnublar.health"),
+                                    Component.translatable("gene.projectnublar.energy"),
                                     -21L)));
             assertTrue(lines.contains(Component.translatable(EGG + "incubation_failure", 10L)));
         } finally {

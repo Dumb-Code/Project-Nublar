@@ -1,11 +1,16 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -78,27 +83,55 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Gives the animal the genome that it shows for a candidate ({@link #shownGenome}); does
-     * nothing with no animal.
+     * Gives the animal the genome that it shows for a candidate ({@link #shownGenome(DinoData,
+     * EditModel.Sources)}); does nothing with no animal. Call it when the page's model changes, not
+     * per frame: it works the donor tints out again.
      *
      * @param candidate the candidate genome
+     * @param sources what the page knows besides the candidate
      */
-    void showGenome(DinoData candidate) {
+    void showGenome(DinoData candidate, EditModel.Sources sources) {
         A shown = this.animal;
         if (shown != null) {
-            this.animals.setGenome(shown, shownGenome(candidate));
+            this.animals.setGenome(shown, shownGenome(candidate, sources));
         }
     }
 
     /**
-     * Returns the genome that the preview's animal shows for a candidate. With a Male or Female
-     * choice it is a copy whose rolled gender is that choice: the model, its layers and its crest
-     * follow {@link DinoData#gender()}, which reads only a rolled gender, so the candidate itself
-     * would draw a Male choice with the female look. With Random it is the candidate. The candidate
+     * Returns the genome that the preview's animal shows for a candidate: the one of {@link
+     * #shownGenome(DinoData)}, in a copy that holds the tints of its donors ({@link
+     * DonorTint#preview}, D878) as rolled layer colours. So each layer with no colour of the
+     * player's shows its donors at once, and the player's colours lie over the tints. The candidate
      * does not change, so the genome that the page sends holds no rolled value.
      *
      * @param candidate the candidate genome
+     * @param sources what the page knows besides the candidate
      * @return the genome to show
+     */
+    static DinoData shownGenome(DinoData candidate, EditModel.Sources sources) {
+        DinoData shown = shownGenome(candidate);
+        Map<VariantLayer, LayerColour> tints =
+                DonorTint.preview(
+                        candidate,
+                        sources.base(),
+                        sources.table(),
+                        sources.gates(),
+                        NublarConfig.colours().gates());
+        if (tints.isEmpty()) {
+            return shown;
+        }
+        return withRolled(shown, shown.variation().gender().orElse(null), tints);
+    }
+
+    /**
+     * Returns the genome with the sex that the preview shows for a candidate. With a Male or Female
+     * choice it is a copy whose rolled gender is that choice: the model, its layers and its crest
+     * follow {@link DinoData#gender()}, which reads only a rolled gender, so the candidate itself
+     * would draw a Male choice with the female look. With Random it is the candidate. The candidate
+     * does not change.
+     *
+     * @param candidate the candidate genome
+     * @return the genome, with no donor tint
      */
     static DinoData shownGenome(DinoData candidate) {
         GenderChoice choice = candidate.genderChoice();
@@ -118,16 +151,22 @@ final class PreviewSubject<A> {
      * @return the genome to show
      */
     static DinoData withShownGender(DinoData genome, Gender gender) {
+        return withRolled(genome, gender, genome.variation().layerColours());
+    }
+
+    /** A copy of a genome with another rolled gender, null for none, and other rolled colours. */
+    private static DinoData withRolled(
+            DinoData genome, @Nullable Gender gender, Map<VariantLayer, LayerColour> colours) {
         CloneVariation rolled = genome.variation();
         return genome.withVariation(
                 new CloneVariation(
                         rolled.statFactors(),
                         rolled.sizeFactor(),
                         rolled.morph(),
-                        Optional.of(gender),
+                        Optional.ofNullable(gender),
                         rolled.riskBehaviour(),
                         rolled.randomGenePercents(),
-                        rolled.layerColours()));
+                        colours));
     }
 
     /**

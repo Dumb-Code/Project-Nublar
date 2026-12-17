@@ -1,6 +1,9 @@
 {
   "colors": {
-    "base": []
+    "base": [
+      16448250,
+      14407106
+    ]
   },
   "genes": {
     "projectnublar:intelligence": 25.0,

@@ -16,6 +16,8 @@
  * writable region and contains a valid host stone before replacing it.
  * {@link net.dumbcode.projectnublar.worldgen.AirSeek} moves some fossil veins to a host block
  * that touches air, inside the vein's own chunk.
+ * {@link net.dumbcode.projectnublar.worldgen.StructureGuard} reads every block for both features
+ * and keeps their veins out of structures (D929).
  *
  * <p>To place a piece with new overlay art, add its enum value, allow it in
  * {@link net.dumbcode.projectnublar.api.fossil.SpeciesPieces}, add it to the species' fossil set,

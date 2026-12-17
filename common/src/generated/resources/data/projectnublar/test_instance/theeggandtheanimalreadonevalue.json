@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theeggandtheanimalreadonevalue",
+  "function": "projectnublar:theeggandtheanimalreadonevalue",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

@@ -10,11 +10,15 @@ import java.util.Locale;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -85,6 +89,53 @@ class RiskStripTest {
         for (Component line : lines) {
             assertNamesNoBehaviour(line);
         }
+    }
+
+    /**
+     * Half chicken DNA counts as a quarter (D868): the strip, its hover text and the Synthesis line
+     * show the same halved risk. A unit test has no bound entity tags, so it names the animal.
+     */
+    @Test
+    void chickenShowsTheHalvedRisk() {
+        DinoData chicken = halfOf(EntityTypes.CHICKEN);
+        Risk halved = riskWithSafeChicken(chicken);
+        assertEquals(Component.literal("6%"), RiskStrip.percentText(halved.failureChance()));
+        assertEquals(Component.literal("3%"), RiskStrip.percentText(halved.abnormalChance()));
+        assertEquals(
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 35),
+                RiskStrip.tradeOffText(halved));
+        assertEquals(
+                List.of(
+                        Component.translatable(
+                                RiskStrip.SUMMARY_KEY,
+                                6,
+                                Component.translatable(RiskStrip.GENDER_KEY + "random"))),
+                RiskStrip.summary(halved, chicken, EditGates.DEFAULTS));
+
+        Risk full = riskWithSafeChicken(halfOf(EntityTypes.WOLF));
+        assertEquals(Component.literal("25%"), RiskStrip.percentText(full.failureChance()));
+        assertEquals(Component.literal("10%"), RiskStrip.percentText(full.abnormalChance()));
+        assertEquals(
+                Component.translatable(RiskStrip.TRADE_OFF_KEY, 80), RiskStrip.tradeOffText(full));
+    }
+
+    /** A genome with no edit and a donor at half of the mix. */
+    private static DinoData halfOf(EntityType<?> donor) {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.HORSE);
+        genome.setBasePercentage(50);
+        genome.addEntity(new DinoData.EntityInfo(donor, null), 50);
+        return genome;
+    }
+
+    private static Risk riskWithSafeChicken(DinoData genome) {
+        RiskCoefficients coefficients = RiskCoefficients.DEFAULTS;
+        double share =
+                GenomeRisk.riskSharePercent(
+                        genome,
+                        type -> type == EntityTypes.CHICKEN,
+                        coefficients.lowRiskShareFactor());
+        return GenomeRisk.evaluate(share, genome.editCount(), coefficients);
     }
 
     @Test

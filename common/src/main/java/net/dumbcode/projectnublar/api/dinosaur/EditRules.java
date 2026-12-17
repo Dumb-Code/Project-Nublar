@@ -538,9 +538,9 @@ public final class EditRules {
 
     /**
      * Returns the colours of a donor's two swatches, the screen's and the check's one rule: the
-     * first two colours of its variant's coat ({@link AnimalVariants#coatKey}); with no variant, or
-     * a variant with no colour in the data, of its {@code base} coat, else of its first coat with a
-     * colour; none for an animal with no gene data or no colour.
+     * first two of the colour set ({@link AnimalCard.ColourSet#ofCoat}) of its variant's coat; with
+     * no variant, or a variant with no colour in the data, of its {@code base} coat, else of its
+     * first coat with a colour; none for an animal with no gene data or no colour.
      *
      * @param data the donor's gene data, or null
      * @param variant the donor's variant id, or null
@@ -552,11 +552,11 @@ public final class EditRules {
             return List.of();
         }
         List<Integer> coat = swatchCoat(data.colors(), variant);
-        List<Integer> swatches = new ArrayList<>(DONOR_SWATCH_LAYERS);
-        for (int i = 0; i < Math.min(DONOR_SWATCH_LAYERS, coat.size()); i++) {
-            swatches.add(coat.get(i) & LayerColour.MAX_RGB);
+        if (coat.isEmpty()) {
+            return List.of();
         }
-        return List.copyOf(swatches);
+        AnimalCard.ColourSet set = AnimalCard.ColourSet.ofCoat(coat);
+        return List.of(set.first(), set.second());
     }
 
     /** The coat that a donor's swatches show; empty when no coat has a colour. */

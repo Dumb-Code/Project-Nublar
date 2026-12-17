@@ -121,6 +121,8 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `editing.risk.tradeoff.base` | `20.0` | double, 0.0..100.0 (% points; tuned in playtest) | 11.6 | F1.5 |
 | `editing.risk.tradeoff.per_share_squared` | `60.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
 | `editing.risk.tradeoff.per_edit` | `5.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.low_risk_share_factor` | `0.5` | double, 0.0..1.0 (part of its share that chicken or parrot DNA counts in s; tuned in playtest) | 11.6 | F1.5b |
+| `editing.risk.intelligence_stress_weight` | `0.5` | double, 0.0..1.0 (part of the trade-off strength that intelligence costs in Composure; tuned in playtest) | 11.6 | F1.5b |
 | `editing.risk_behaviour.stress_threshold` | `-20` | int, -100..100 (stress threshold change) | 11.6 | F1.5 |
 | `editing.risk_behaviour.loner_group_max` | `1` | int, 1..64 (largest group of a loner) | 11.6 | F1.5 |
 | `editing.risk_behaviour.aggression_percent` | `30` | int, 0..1000 (aggression added, %) | 11.6 | F1.5 |
@@ -128,6 +130,12 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `editing.jump.per_gene` | `5.0` | double, 0.0..100.0 (height factor per gene fraction; tuned in playtest) | 11.6 | F1.5 |
 | `editing.jump.max_height` | `4.0` | double, 0.0..16.0 (blocks; tuned in playtest) | 11.6 | F1.5 |
 | `editing.immunity_immune_at` | `100` | int, 1..1000 (immunity % with no Poison time; tuned in playtest) | 11.6 | F1.5 |
+| `colors.donor_tint_strength` | `0.6` | double, 0.0..1.0 (tint of a donor at the most share; tuned in playtest) | 11.6 | F1.5b |
+| `colors.family_chance` | `0.5` | double, 0.0..1.0 (chance that a layer matches its lead layer) | 11.6 | F1.5b |
+| `colors.family_hue_span` | `30` | int, 0..180 (degrees of hue each way) | 11.6 | F1.5b |
+| `colors.lightness_step` | `4` | int, 1..50 (HSL lightness points each way) | 11.6 | F1.5b |
+| `colors.min_difference` | `3.5` | double, 1.0..10.0 (ΔE00 between two layers) | 11.6 | F1.5b |
+| `colors.max_draws` | `16` | int, 1..64 (color draws of one layer) | 11.6 | F1.5b |
 
 Notes:
 
@@ -161,7 +169,12 @@ Notes:
 - The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
 - `editing.base_min_share` sets the least share of the DNA mix that the base dinosaur keeps (D919). A donor slider stops where the base reaches this share, "+ Add donor" is closed there, and the server refuses an edit with less base. At 100 no donor can join the mix. At 0 the donors can take the whole mix. A mix that was stored with less base does not change when the world loads. The Edit tab shows it with each donor cut in proportion, and the next accepted edit stores that mix.
 - The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.
-- The risk curves use `s` equal to the total donor percentage divided by 50. The divider is fixed. Each `per_share_squared` term is multiplied by `s²` and each `per_edit` term by the number of used edit slots. Each result is capped at 100%.
+- The risk curves use `s` equal to the total donor percentage divided by 50. The divider is fixed. Chicken and parrot DNA of every variant (the entity type tag `projectnublar:low_risk_donors`) counts with its share times `editing.risk.low_risk_share_factor` (D868): with the default, 50% chicken gives `s` 0.5. What these donors give a gene does not change. Each `per_share_squared` term is multiplied by `s²` and each `per_edit` term by the number of used edit slots. Each result is capped at 100%.
+- The trade-off strength is the part of a gain that another gene pays. A speed gain lowers Energy, the stamina maximum, and not health (D869). An intelligence gain lowers Fertility by the full strength and Composure by the strength times `editing.risk.intelligence_stress_weight` (D867). At 0 intelligence costs no Composure.
+- The `colors.*` keys set the colors of a clone. The server sends them to clients, so the preview on the Edit tab uses the same values as the hatch.
+- `colors.donor_tint_strength` sets how far a donor shifts each layer that the player did not color (D878). The shift is this value times the donor's share divided by `editing.donor_max_share`, and it grows no more above that share. The shifts of all donors add up, to 1 at most. At 0 a donor does not change a color.
+- `colors.family_chance` is the chance that a layer of a color family hatches in a color that matches its lead layer. `colors.family_hue_span` and `colors.lightness_step` set how far that color can be from the lead's color.
+- `colors.min_difference` is the least color difference (CIEDE2000) between two layers of one animal. A clone draws a layer's color again when it is too close to another layer, at most `colors.max_draws` times. Then the game shifts the first color until it differs enough.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.syringe_damage` sets the damage in health points for a regular syringe draw. The default is 1.0. At 0 the draw deals no damage. Embryo draws always leave the animal unharmed.
 - `power.basic_output_fe_per_tick` sets the Basic Generator's rated output and the FE that one burning tick makes. At the default of 200 FE per tick, one coal burns for 1,600 ticks (80 s) and makes 320,000 FE before buffer limits. The fuel keeps its furnace burn time when this key changes.

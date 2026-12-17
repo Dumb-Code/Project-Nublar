@@ -1,6 +1,9 @@
 {
   "colors": {
-    "base": []
+    "base": [
+      15557452,
+      14800845
+    ]
   },
   "genes": {
     "projectnublar:health_regen": 25.0,

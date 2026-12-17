@@ -661,7 +661,7 @@ public class DinoData {
     /**
      * Appends the incubation status, then one line for each number gene whose percent is not 0, in
      * gene order: its {@link GeneValues} percent, the number that the Edit tab's effect panel
-     * shows, with the trade-off costs in it (a speed edit lowers the health line). A genome that
+     * shows, with the trade-off costs in it (a speed edit lowers the energy line). A genome that
      * {@link GeneValues#of} refuses (a broken save) shows no gene line, as its animal gets no gene
      * effect ({@link GeneFactors}).
      */

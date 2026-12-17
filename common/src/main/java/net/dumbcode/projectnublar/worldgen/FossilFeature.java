@@ -25,7 +25,11 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import org.jetbrains.annotations.Nullable;
 
-/** Stateless, thread-safe fossil generation from one snapshot and one species per vein. */
+/**
+ * Stateless, thread-safe fossil generation from one snapshot and one species per vein.
+ * {@link StructureGuard} reads every block, so no fossil lies in a structure and no vein moves to
+ * a structure's air (D929).
+ */
 public final class FossilFeature extends Feature<FossilConfiguration> {
     /** The exposed-vein chance of a vein that never moves. */
     private static final double NO_EXPOSED_VEIN = 0.0;
@@ -101,7 +105,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         }
         var quality = VeinQuality.pick(random);
         return quality != null && placeBlocks(level, random, config,
-                new Vein(site, species, size, quality));
+                new Vein(site, species, size, quality, StructureGuard.of(level, site.origin())));
     }
 
     private record VeinQuality(Quality base, double same, double up, double down) {
@@ -129,7 +133,9 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
      */
     private record Site(BlockPos origin, BiomeGroup group, double exposedVeinChance) {}
 
-    private record Vein(Site site, FossilTable.Entry species, int size, VeinQuality quality) {}
+    /** One vein. Its guard is the only way to read a block. */
+    private record Vein(Site site, FossilTable.Entry species, int size, VeinQuality quality,
+                        StructureGuard guard) {}
 
     /** One block that a vein rolled at its own place: that place, its piece and its quality. */
     private record BlockRoll(BlockPos pos, String piece, Quality quality) {}
@@ -171,7 +177,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         var rolls = new ArrayList<BlockRoll>(limit);
         for (int i = 0; i < limit; i++) {
             var pos = positions.get(i);
-            var host = hostAt(level, species, pos);
+            var host = hostAt(level, vein, pos);
             if (host == null) {
                 continue;
             }
@@ -194,7 +200,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
     private static boolean placeBlock(WorldGenLevel level, RandomSource random,
             FossilConfiguration config, Vein vein, BlockPos pos, BlockRoll roll) {
         var species = vein.species();
-        var host = hostAt(level, species, pos);
+        var host = hostAt(level, vein, pos);
         if (host == null) {
             return false;
         }
@@ -202,7 +208,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
                 vein.site().group());
         float discard = config.discardChanceOnAirExposure();
         if (state == null || (discard > 0 && random.nextFloat() < discard
-                && isAdjacentToAir(level::getBlockState, pos))) {
+                && isAdjacentToAir(vein.guard()::stateAt, pos))) {
             return false;
         }
         return level.setBlock(pos, state, Block.UPDATE_CLIENTS);
@@ -211,15 +217,15 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
     /**
      * The host stone at {@code pos}, or null when the position cannot hold a fossil of the
      * species: outside the build height or the writable region, outside the species' depth
-     * band, not host stone, or in a biome group that the species does not list.
+     * band, in a structure, not host stone, or in a biome group that the species does not list.
      */
-    private static @Nullable FossilBase hostAt(WorldGenLevel level, FossilTable.Entry species,
-                                               BlockPos pos) {
+    private static @Nullable FossilBase hostAt(WorldGenLevel level, Vein vein, BlockPos pos) {
+        var species = vein.species();
         if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)
                 || pos.getY() < species.depth().minY() || pos.getY() > species.depth().maxY()) {
             return null;
         }
-        var host = FossilBase.hostOf(level.getBlockState(pos));
+        var host = FossilBase.hostOf(vein.guard().stateAt(pos));
         if (host == null) {
             return null;
         }
@@ -246,7 +252,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             positions[i] = rolls.get(i).pos().asLong();
         }
         var rolled = LongSet.of(positions);
-        var ground = new AmberOreFeature.LevelGround(level, site.group(), rolled);
+        var ground = new AmberOreFeature.LevelGround(level, vein.guard(), site.group(), rolled);
         if (ground.touchesCaveAir()) {
             return List.of();
         }
@@ -261,6 +267,6 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         // Keep every original position free until we know how many blocks fit at the cave.
         return VeinShape.positions(start, rolls.size(), random,
                 packed -> !rolled.contains(packed)
-                        && hostAt(level, vein.species(), BlockPos.of(packed)) != null);
+                        && hostAt(level, vein, BlockPos.of(packed)) != null);
     }
 }

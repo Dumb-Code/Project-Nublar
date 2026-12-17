@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -112,6 +113,7 @@ class EditRulesCheckTest {
     private static final int CAT_SECOND = 0x222222;
     private static final int CAT_THIRD = 0x333333;
     private static final int CAT_STRIPE = 0x444444;
+    private static final int CAT_STRIPE_DARKER = 0x333333;
 
     /** The base species of every wish: a stand-in for a dinosaur. */
     private static EntityType<?> base;
@@ -1143,21 +1145,40 @@ class EditRulesCheckTest {
         DinoData cat = mix(70, new Share(new DinoData.EntityInfo(EntityTypes.CAT, striped), 30));
 
         assertEquals(
-                List.of(CAT_STRIPE),
+                List.of(CAT_STRIPE, CAT_STRIPE_DARKER),
                 EditRules.donorSwatchColours(GeneTable.current().of(EntityTypes.CAT), striped));
         assertEquals(EditVerdict.OK, check(baseColour(cat, CAT_STRIPE), withCat, ONE_SET));
+        assertEquals(EditVerdict.OK, check(baseColour(cat, CAT_STRIPE_DARKER), withCat, ONE_SET));
         assertEquals(
                 EditVerdict.COLOUR_LOCKED, check(baseColour(cat, CAT_FIRST), withCat, ONE_SET));
+    }
+
+    /** A Black Wolf: the second swatch is its one colour, 25 % darker. */
+    @Test
+    void aCoatWithOneColourGivesASecondSwatchADarkerShade() {
+        int black = 0x39363C;
+        GeneData wolf = new GeneData(Map.of(), Map.of("black", List.of(black)));
+
+        assertEquals(
+                List.of(black, ARGB.scaleRGB(black, 0.75F)),
+                EditRules.donorSwatchColours(wolf, "minecraft:black"));
+    }
+
+    @Test
+    void aCoatWithTwoColoursKeepsBoth() {
+        GeneData bee = new GeneData(Map.of(), Map.of("base", List.of(0xE6C15E, 0x5A3023)));
+
+        assertEquals(List.of(0xE6C15E, 0x5A3023), EditRules.donorSwatchColours(bee, null));
     }
 
     @Test
     void aRegistryIdAndAHorseMarkingFindTheirCoat() {
         GeneData data = coats("base", "pale", "chestnut", "red_blue");
 
-        assertEquals(List.of(2), EditRules.donorSwatchColours(data, "minecraft:pale"));
-        assertEquals(List.of(3), EditRules.donorSwatchColours(data, "chestnut"));
-        assertEquals(List.of(3), EditRules.donorSwatchColours(data, "chestnut.white_dots"));
-        assertEquals(List.of(4), EditRules.donorSwatchColours(data, "red_blue"));
+        assertEquals(withDarker(2), EditRules.donorSwatchColours(data, "minecraft:pale"));
+        assertEquals(withDarker(3), EditRules.donorSwatchColours(data, "chestnut"));
+        assertEquals(withDarker(3), EditRules.donorSwatchColours(data, "chestnut.white_dots"));
+        assertEquals(withDarker(4), EditRules.donorSwatchColours(data, "red_blue"));
     }
 
     /** A variant that the data does not list, or lists with no colour, has the base coat. */
@@ -1167,8 +1188,8 @@ class EditRulesCheckTest {
                 new GeneData(Map.of(), Map.of("base", List.of(1), "pale", List.of()));
 
         assertEquals(
-                List.of(2), EditRules.donorSwatchColours(coats("pale", "base"), "other:ghost"));
-        assertEquals(List.of(1), EditRules.donorSwatchColours(withEmptyCoat, "minecraft:pale"));
+                withDarker(2), EditRules.donorSwatchColours(coats("pale", "base"), "other:ghost"));
+        assertEquals(withDarker(1), EditRules.donorSwatchColours(withEmptyCoat, "minecraft:pale"));
     }
 
     /** With no variant: the base coat, else the first coat with a colour, else none. */
@@ -1177,8 +1198,8 @@ class EditRulesCheckTest {
         GeneData noBase = coats("pale", "black");
         GeneData noColour = new GeneData(Map.of(), Map.of("base", List.of()));
 
-        assertEquals(List.of(2), EditRules.donorSwatchColours(coats("pale", "base"), null));
-        assertEquals(List.of(1), EditRules.donorSwatchColours(noBase, null));
+        assertEquals(withDarker(2), EditRules.donorSwatchColours(coats("pale", "base"), null));
+        assertEquals(withDarker(1), EditRules.donorSwatchColours(noBase, null));
         assertEquals(List.of(), EditRules.donorSwatchColours(noColour, "minecraft:pale"));
         assertEquals(List.of(), EditRules.donorSwatchColours(null, "minecraft:pale"));
     }
@@ -1430,6 +1451,11 @@ class EditRulesCheckTest {
 
     private static Share donor(EntityType<?> type, double percent) {
         return new Share(new DinoData.EntityInfo(type, null), percent);
+    }
+
+    /** The two swatches of a coat with one colour: the colour, and the same one 25 % darker. */
+    private static List<Integer> withDarker(int rgb) {
+        return List.of(rgb, ARGB.scaleRGB(rgb, 0.75F));
     }
 
     /** Gene data with the coats in this order, each with its place, from 1, as its one colour. */

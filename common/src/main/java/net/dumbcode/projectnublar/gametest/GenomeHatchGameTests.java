@@ -126,21 +126,24 @@ public final class GenomeHatchGameTests {
         ModConfigSpec.DoubleValue perShareSquared =
                 NublarConfig.SERVER_SPEC.getValues().get(ABNORMAL_PER_SHARE_SQUARED);
         double before = perShareSquared.getAsDouble();
-        helper.runBeforeTestEnd(() -> perShareSquared.set(before));
         perShareSquared.set(GenomeGameTests.FULL_BAR);
-
-        DinoData risky = raptorGenome();
-        GenomeGameTests.addDonor(risky, EntityTypes.SHEEP);
-        List<Dinosaur> riskyAnimals = hatchFromEggs(helper, risky, RISKY_EGGS);
-        Dinosaur plain = hatchFromEggs(helper, raptorGenome(), 1).get(0);
-        for (Dinosaur animal : riskyAnimals) {
+        try {
+            DinoData risky = raptorGenome();
+            GenomeGameTests.addDonor(risky, EntityTypes.SHEEP);
+            List<Dinosaur> riskyAnimals = hatchFromEggs(helper, risky, RISKY_EGGS);
+            Dinosaur plain = hatchFromEggs(helper, raptorGenome(), 1).get(0);
+            for (Dinosaur animal : riskyAnimals) {
+                helper.assertTrue(
+                        animal.riskBehaviour() != RiskBehaviour.NONE,
+                        "a genome with a risk behaviour chance of 1 hatched none");
+            }
             helper.assertTrue(
-                    animal.riskBehaviour() != RiskBehaviour.NONE,
-                    "a genome with a risk behaviour chance of 1 hatched none");
+                    plain.riskBehaviour() == RiskBehaviour.NONE,
+                    "a genome with a chance of 0 hatched " + plain.riskBehaviour());
+        } finally {
+            // Not runBeforeTestEnd: it runs near the time limit only, so never after a success.
+            perShareSquared.set(before);
         }
-        helper.assertTrue(
-                plain.riskBehaviour() == RiskBehaviour.NONE,
-                "a genome with a chance of 0 hatched " + plain.riskBehaviour());
         helper.succeed();
     }
 

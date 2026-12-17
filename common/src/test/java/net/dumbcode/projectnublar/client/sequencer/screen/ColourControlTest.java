@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -58,6 +59,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -373,23 +375,73 @@ class ColourControlTest {
                                 painted(BASE, Gender.FEMALE, TURTLE_GREEN),
                                 painted(BASE, Gender.MALE, PAINTED),
                                 painted(STRIPES, Gender.MALE, TURTLE_OLIVE)));
-        DinoData random = genome();
-        DinoData male = genome().withGenderChoice(GenderChoice.MALE, true);
+        DinoData noDonor = horse(0);
+        EditModel random = model(noDonor, SPECIES);
+        EditModel male = model(noDonor.withGenderChoice(GenderChoice.MALE, true), SPECIES);
         try {
             SpeciesRegistry.acceptProjections(List.of(horse));
 
-            assertEquals(TURTLE_GREEN, ColourRules.paintedRgb(random, BASE));
-            assertEquals(PAINTED, ColourRules.paintedRgb(male, BASE));
-            assertEquals(TURTLE_OLIVE, ColourRules.paintedRgb(random, STRIPES));
-            assertEquals(LayerColour.MAX_RGB, ColourRules.paintedRgb(random, null));
+            assertEquals(TURTLE_GREEN, ColourRules.startRgb(random, BASE));
+            assertEquals(PAINTED, ColourRules.startRgb(male, BASE));
+            assertEquals(TURTLE_OLIVE, ColourRules.startRgb(random, STRIPES));
+            assertEquals(LayerColour.MAX_RGB, ColourRules.startRgb(random, null));
             SpeciesRegistry.clearProjections();
-            assertEquals(LayerColour.MAX_RGB, ColourRules.paintedRgb(random, BASE));
+            assertEquals(LayerColour.MAX_RGB, ColourRules.startRgb(random, BASE));
         } finally {
             SpeciesRegistry.acceptProjections(before);
         }
     }
 
-    private static SpeciesProjection.LayerMedian painted(VariantLayer layer, Gender sex, int rgb) {
+    /**
+     * With a donor the preview shows its tint on a layer with no colour (D878), so the tools start
+     * from the colour that the preview draws there: half a turtle tints the base with the turtle's
+     * first swatch and the belly with its second, at a tint strength of 60 %, by the shader's maths
+     * on the painted colour ({@code LayerTint}; with no median the texel keeps its own lightness).
+     * The first move of a slider keeps that colour.
+     */
+    @Test
+    void theFirstMoveOnALayerWithNoColourKeepsTheTintOfTheDonor() {
+        List<SpeciesProjection> before = List.copyOf(SpeciesRegistry.projections().values());
+        SpeciesProjection horse =
+                new SpeciesProjection(
+                        EntityType.getKey(EntityTypes.HORSE),
+                        1.6F,
+                        "",
+                        List.of(painted(BASE, null, PAINTED), painted(BELLY, null, PAINTED)));
+        EditModel half = model(horse(50), SPECIES);
+        List<LayerColour> changes = new ArrayList<>();
+        ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes::add);
+        tools.place(0, 0, 90, 0, 100);
+        tools.show(true, true);
+        int tinted = 0x54633C;
+        try {
+            SpeciesRegistry.acceptProjections(List.of(horse));
+
+            assertEquals(tinted, ColourRules.startRgb(half, BASE));
+            assertEquals(0x65633C, ColourRules.startRgb(half, BELLY));
+            tools.follow(LayerColour.UNSET, ColourRules.startRgb(half, BASE));
+        } finally {
+            SpeciesRegistry.acceptProjections(before);
+        }
+
+        assertEquals(ARGB.opaque(tinted), tools.fill().top());
+        assertTrue(tools.slider(0).keyPressed(new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0)));
+        assertEquals(new LayerColour(tinted, 99, 100, 100), changes.getLast());
+    }
+
+    /** A horse genome with a turtle donor at a share, or with no donor at 0 %. */
+    private static DinoData horse(int turtleShare) {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.HORSE);
+        genome.setBasePercentage(100 - turtleShare);
+        if (turtleShare > 0) {
+            genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), turtleShare);
+        }
+        return genome;
+    }
+
+    private static SpeciesProjection.LayerMedian painted(
+            VariantLayer layer, @Nullable Gender sex, int rgb) {
         return new SpeciesProjection.LayerMedian(layer, sex, null, rgb);
     }
 
@@ -1261,13 +1313,13 @@ class ColourControlTest {
     }
 
     /**
-     * A swap stays while a donor has two swatches. It ends when the Turtle gives way to a Green
-     * Parrot, whose coat has one colour: the swap mark hides, so the swap may not go on unseen.
+     * A swap stays while a donor has two swatches. It ends when the Turtle gives way to a Parrot
+     * whose gene data has no colour: the swap mark hides, so the swap may not go on unseen.
      */
     @Test
     void theSwapEndsWhenNoDonorHasTwoSwatches() {
         GeneData turtle = GeneTable.current().of(EntityTypes.TURTLE);
-        GeneData parrot = new GeneData(Map.of(), Map.of("green", List.of(0x9CDA00)));
+        GeneData parrot = new GeneData(Map.of(), Map.of("green", List.of()));
         GeneTable.publishLoaded(Map.of(EntityTypes.TURTLE, turtle, EntityTypes.PARROT, parrot));
         DinoData parrotMix = new DinoData();
         parrotMix.setBaseDino(EntityTypes.HORSE);
@@ -1282,6 +1334,21 @@ class ColourControlTest {
         assertFalse(colourTry.isSwapped(), "the swap goes on with its mark hidden");
         assertTrue(ColourRules.followSwap(colourTry, model(genome(), SPECIES)));
         assertFalse(colourTry.isSwapped(), "the swap came back with the Turtle");
+    }
+
+    /** The Silverfish has no card, because it has no diet: its stone grey coat gives its set. */
+    @Test
+    void aDonorWithNoCardSetShowsTheSetOfItsGeneData() {
+        int dim = 0xFF112233;
+        GeneData silverfish = new GeneData(Map.of(), Map.of("base", List.of(0x7F7F7F)));
+        AnimalCard plain = new AnimalCard(AnimalCard.Diet.OMNIVORE);
+        ColourSwatch stone = new ColourSwatch(0xFF7F7F7F, 0xFF5F5F5F, 0xFF454545);
+
+        assertEquals(stone, ColourRules.donorColours(null, silverfish, null, dim));
+        assertEquals(stone, ColourRules.donorColours(null, silverfish, plain, dim));
+        assertEquals(
+                new ColourSwatch(dim, dim, dim),
+                ColourRules.donorColours(null, new GeneData(Map.of(), Map.of()), null, dim));
     }
 
     /** Fixed advances, so a name fits or is cut without the game's glyphs. */

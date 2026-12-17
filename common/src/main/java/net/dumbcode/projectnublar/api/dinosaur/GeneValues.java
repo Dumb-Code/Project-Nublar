@@ -19,10 +19,11 @@ import net.minecraft.world.entity.EntityType;
 /**
  * The percent delta of each number gene of a genome, and the parts it is made of: what each donor
  * gives ({@link DonorEffects}), what a random-gene donor rolled at hatch (D578), the edit (decision
- * 9), and the costs of the five stat trade-offs ({@link TradeOffPairs}). Each cost is the trade-off
+ * 9), and the costs of the stat trade-offs ({@link TradeOffPairs}). Each cost is the trade-off
  * strength of {@link GenomeRisk} times a gain before any cost applies, so a cost never feeds
- * another cost. The Edit tab and the animal ({@code GenomeEffects}) read the same values. Immutable
- * and thread-safe.
+ * another cost. Only these parts of the genome cost: a value of the species record, such as the
+ * Velociraptor's intelligence, costs nothing. The Edit tab and the animal ({@code GenomeEffects})
+ * read the same values. Immutable and thread-safe.
  */
 public final class GeneValues {
     /**
@@ -52,7 +53,7 @@ public final class GeneValues {
      * @param noDonorJump whether the base species gains no jump ({@link DonorEffects#noDonorJump}):
      *     its jump gene then has no part, from a donor, a roll or an edit (D575)
      * @param gates the edit gates; the most share that one donor can have is read
-     * @param coefficients the risk numbers, for the trade-off strength
+     * @param coefficients the risk numbers, for the trade-off strength and the weight of a cost
      * @return the values
      * @throws NullPointerException if an argument is null
      * @throws IllegalArgumentException if the genome's donor share is below 0 or not finite, or a
@@ -83,7 +84,7 @@ public final class GeneValues {
 
         double strength = GenomeRisk.evaluate(genome, coefficients).tradeOffStrength();
         for (TradeOffPairs.TradeOff pair : TradeOffPairs.ALL) {
-            double cost = pair.cost(gains.getOrDefault(pair.gain(), 0.0), strength);
+            double cost = pair.cost(gains.getOrDefault(pair.gain(), 0.0), strength, coefficients);
             if (cost != 0) {
                 parts.computeIfAbsent(pair.cost(), gene -> new ArrayList<>())
                         .add(new TradeOffPart(pair.gain(), cost));

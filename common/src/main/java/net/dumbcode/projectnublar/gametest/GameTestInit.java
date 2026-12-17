@@ -718,6 +718,13 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("theaggressionintelligencetrustandoxygeneditsreachtheirattributes",
                 () -> GenomeGameTests
                         ::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
+        // The balance of intelligence, bird DNA and speed (F1.5b Task 10).
+        TEST_FUNCTIONS.register("aspeededitkeepshealthandlowersstamina",
+                () -> GenomeGameTests::aSpeedEditKeepsHealthAndLowersStamina);
+        TEST_FUNCTIONS.register("theeggandtheanimalreadonevalue",
+                () -> GenomeGameTests::theEggAndTheAnimalReadOneValue);
+        TEST_FUNCTIONS.register("everychickenandparrotvariantcountsathalf",
+                () -> GenomeGameTests::everyChickenAndParrotVariantCountsAtHalf);
         // The hatch roll (F1.5 Task 8).
         TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
                 () -> GenomeHatchGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
@@ -952,6 +959,21 @@ public final class GameTestInit {
                 () -> FossilGameTests::anAmberPlaceWithNoBiomeGroupIsNeverTaken);
         TEST_FUNCTIONS.register("anamberveinatthechancezeronevermoves",
                 () -> FossilGameTests::anAmberVeinAtTheChanceZeroNeverMoves);
+        // No ore in a structure (F1.5b Task 11).
+        TEST_FUNCTIONS.register("nooreinadeserttempleoritschamber",
+                () -> OreStructureGameTests::noOreInADesertTempleOrItsChamber);
+        TEST_FUNCTIONS.register("nofossilinasandstonecolumnunderthepyramid",
+                () -> OreStructureGameTests::noFossilInASandstoneColumnUnderThePyramid);
+        TEST_FUNCTIONS.register("aveindoesnotmovetostructureair",
+                () -> OreStructureGameTests::aVeinDoesNotMoveToStructureAir);
+        TEST_FUNCTIONS.register("anunloadedneighbourcountsasastructure",
+                () -> OreStructureGameTests::anUnloadedNeighbourCountsAsAStructure);
+        TEST_FUNCTIONS.register("areferencetoastartthatisnotheldcountsasastructure",
+                () -> OreStructureGameTests::aReferenceToAStartThatIsNotHeldCountsAsAStructure);
+        TEST_FUNCTIONS.register("afossilatanunloadedborderreadsnoneighbour",
+                () -> OreStructureGameTests::aFossilAtAnUnloadedBorderReadsNoNeighbour);
+        TEST_FUNCTIONS.register("aveinatachunkborderischecked",
+                () -> OreStructureGameTests::aVeinAtAChunkBorderIsChecked);
         TEST_FUNCTIONS.register("everyfossiloreandamberoreoccludes",
                 () -> OreOcclusionGameTests::everyFossilOreAndAmberOreOccludes);
         TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",

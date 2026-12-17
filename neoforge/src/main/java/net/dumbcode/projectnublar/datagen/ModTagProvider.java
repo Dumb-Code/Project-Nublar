@@ -136,7 +136,8 @@ public class ModTagProvider {
 
     /**
      * The entity type tags: the vanilla animals that give an embryo, the base species that take no
-     * jump from a donor, and the donors whose genes are rolled at hatch.
+     * jump from a donor, the donors whose genes are rolled at hatch, and the donors whose DNA counts
+     * for less in the genome risk.
      */
     public static class EntityTypeTag extends TagsProvider<EntityType<?>>{
 
@@ -150,6 +151,7 @@ public class ModTagProvider {
             populateTag(DonorEffects.NO_DONOR_JUMP, EntityInit.TYRANNOSAURUS_REX.get(),
                     EntityInit.TRICERATOPS.get(), EntityInit.BRACHIOSAURUS.get());
             populateTag(DonorEffects.RANDOM_GENE_DONOR, EntityTypes.VILLAGER);
+            populateTag(DonorEffects.LOW_RISK_DONORS, EntityTypes.CHICKEN, EntityTypes.PARROT);
 
         }
 

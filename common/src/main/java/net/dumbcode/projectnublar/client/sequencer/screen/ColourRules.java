@@ -8,14 +8,19 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
@@ -164,7 +169,7 @@ final class ColourRules {
 
     /**
      * Returns a layer colour with one of its percents changed. A layer with no colour has none to
-     * change: the caller starts from its painted colour ({@link #paintedRgb}).
+     * change: the caller starts from the colour that it shows ({@link #startRgb}).
      *
      * @param old the layer's colour before
      * @param setting the percent that changes
@@ -185,19 +190,41 @@ final class ColourRules {
     }
 
     /**
-     * Returns the colour that a layer is painted in, for the sex that the preview shows: what the
-     * player sees while the layer has no colour. The server sends it with the species.
+     * Returns the colour that a layer shows while the player has not coloured it, so the first move
+     * of a tool starts from what the preview shows: the painted colour for the sex that the preview
+     * shows, which the server sends with the species, drawn as the preview draws it with the tint
+     * of the donors ({@link DonorTint#preview}, D878): the shader's maths ({@link LayerTint}) on
+     * that one texel, with the layer's median. With no donor it is the painted colour.
      *
-     * @param shown the genome that the window shows
+     * @param shown the model of the candidate that the window shows
      * @param key the layer, or null for none
      * @return the colour, {@code 0xRRGGBB}; white for no layer, no species or before the sync
      */
-    static int paintedRgb(DinoData shown, @Nullable VariantLayer key) {
-        EntityType<?> base = shown.getBaseDino();
+    static int startRgb(EditModel shown, @Nullable VariantLayer key) {
+        DinoData genome = shown.candidate();
+        EntityType<?> base = genome.getBaseDino();
         SpeciesProjection species = base == null ? null : SpeciesRegistry.projection(base);
-        return key == null || species == null
-                ? LayerColour.MAX_RGB
-                : species.paintedOf(key, PreviewSubject.shownGenome(shown).gender());
+        if (key == null || species == null) {
+            return LayerColour.MAX_RGB;
+        }
+        Gender sex = PreviewSubject.shownGenome(genome).gender();
+        int painted = species.paintedOf(key, sex);
+        EditModel.Sources sources = shown.sources();
+        LayerColour tint =
+                DonorTint.preview(
+                                genome,
+                                sources.base(),
+                                sources.table(),
+                                sources.gates(),
+                                NublarConfig.colours().gates())
+                        .get(key);
+        if (tint == null) {
+            return painted;
+        }
+        // The renderer reads the median by layer name, as RecolourCache does.
+        boolean basePass = BaseSpecies.BASE_LAYER.equals(key.layer());
+        int packed = LayerTint.pack(tint, species.medianOf(key.layer(), sex), basePass);
+        return LayerTint.apply(ARGB.opaque(painted), packed) & LayerColour.MAX_RGB;
     }
 
     /**
@@ -220,9 +247,9 @@ final class ColourRules {
     }
 
     /**
-     * Returns the colours of a donor's swatches: the first two colours of its variant's coat, else
-     * of its {@code base} coat, else of its first coat with a colour; none for an animal with no
-     * gene data or no colour. The server's check takes the same two colours ({@link
+     * Returns the colours of a donor's swatches: the first two of the colour set of its variant's
+     * coat, else of its {@code base} coat, else of its first coat with a colour; none for an animal
+     * with no gene data or no colour. The server's check takes the same two colours ({@link
      * EditRules#donorSwatchColours}).
      *
      * @param data the donor's gene data, or null
@@ -263,7 +290,7 @@ final class ColourRules {
     /**
      * Returns the three colours of a donor for its row, its slider and its bar parts: those of its
      * variant's coat when the gene data gives that coat a colour, else its animal card's set, else
-     * the dim colour three times.
+     * the set of its swatch colours ({@link #swatchColours}), else the dim colour three times.
      *
      * @param variant the donor's variant id, or null
      * @param data the donor's gene data, or null
@@ -280,6 +307,10 @@ final class ColourRules {
             if (!coat.isEmpty()) {
                 set = AnimalCard.ColourSet.ofCoat(coat);
             }
+        }
+        if (set == null) {
+            List<Integer> swatches = swatchColours(data, variant);
+            set = swatches.isEmpty() ? null : AnimalCard.ColourSet.ofCoat(swatches);
         }
         return set == null
                 ? new ColourSwatch(dim, dim, dim)

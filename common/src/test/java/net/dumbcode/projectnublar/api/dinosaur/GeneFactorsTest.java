@@ -29,6 +29,7 @@ class GeneFactorsTest {
     private static final Genes.Gene SIZE = gene("size");
     private static final Genes.Gene COLOUR = gene("color");
     private static final Genes.Gene JUMP = gene("jump");
+    private static final Genes.Gene ENERGY = gene("energy");
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -69,7 +70,9 @@ class GeneFactorsTest {
         DinoData genome = new DinoData();
         genome.setGeneValue(SPEED, 30);
 
-        assertEquals(0.925, factorsOf(genome).factor(HEALTH), TOLERANCE);
+        GeneFactors factors = factorsOf(genome);
+        assertEquals(0.925, factors.factor(ENERGY), TOLERANCE);
+        assertEquals(1, factors.factor(HEALTH), TOLERANCE);
     }
 
     @Test

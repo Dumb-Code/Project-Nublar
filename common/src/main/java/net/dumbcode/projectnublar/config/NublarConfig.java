@@ -671,6 +671,15 @@ public final class NublarConfig {
         return server.editing;
     }
 
+    /**
+     * The {@code colors} block of the server file: how a clone's layers get their colours, and how
+     * strongly a donor tints them. The server sends the file to each client, so the Edit tab's
+     * preview and the hatch read the same values.
+     */
+    public static ColourConfig colours() {
+        return server.colours;
+    }
+
     private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
     }
 
@@ -944,6 +953,7 @@ public final class NublarConfig {
         private final ServerInt waterPerRunMb;
         private final List<ServerInt> byproductWeights;
         private final EditingConfig editing;
+        private final ColourConfig colours;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -1025,6 +1035,7 @@ public final class NublarConfig {
                     defineByproductWeight(builder, "diamond", 1));
             builder.pop();
             editing = new EditingConfig(builder);
+            colours = new ColourConfig(builder);
         }
 
         private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,

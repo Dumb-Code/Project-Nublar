@@ -196,14 +196,15 @@ final class ColourTools {
 
     /**
      * Shows the selected layer's colour: the wheel, the strip and the sliders move to it unless the
-     * tools made it; the sliders' fill and values always show it. A layer with no colour shows its
-     * painted colour, so the first move of a tool starts from what the animal shows.
+     * tools made it; the sliders' fill and values always show it. The first move of a tool on a
+     * layer with no colour starts from what the animal shows.
      *
      * @param next the selected layer's colour, or unset
-     * @param paintedRgb the colour that the layer is painted in, {@code 0xRRGGBB}
+     * @param startRgb the colour that the layer shows while it has none ({@link
+     *     ColourRules#startRgb}), {@code 0xRRGGBB}
      */
-    void follow(LayerColour next, int paintedRgb) {
-        LayerColour shown = next.isUnset() ? LayerColour.of(paintedRgb) : next;
+    void follow(LayerColour next, int startRgb) {
+        LayerColour shown = next.isUnset() ? LayerColour.of(startRgb) : next;
         this.colour = shown;
         if (!shown.equals(this.toolColour)) {
             ColourRules.Hsv hsv = ColourRules.hsv(shown.rgb());

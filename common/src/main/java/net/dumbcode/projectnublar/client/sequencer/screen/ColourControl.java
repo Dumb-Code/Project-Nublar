@@ -402,8 +402,8 @@ final class ColourControl {
         this.usage = GeneGrid.usage(shown);
         showRows(shown);
         VariantLayer layer = this.state.selected();
-        int painted = ColourRules.paintedRgb(shown.candidate(), layer);
-        this.layerTools.follow(layer, selectedColour(), painted, this.locked);
+        int startRgb = ColourRules.startRgb(shown, layer);
+        this.layerTools.follow(layer, selectedColour(), startRgb, this.locked);
         place(this.slide);
         updateVisibility();
     }
@@ -952,7 +952,7 @@ final class ColourControl {
 
         /** Shows the colour of the selected layer; {@code locked} when no edit slot is free. */
         void follow(
-                @Nullable VariantLayer layer, LayerColour colour, int paintedRgb, boolean locked) {
+                @Nullable VariantLayer layer, LayerColour colour, int startRgb, boolean locked) {
             boolean base = layer != null && BaseSpecies.BASE_LAYER.equals(layer.layer());
             if (base != this.onBase || locked != this.locked) {
                 this.onBase = base;
@@ -962,7 +962,7 @@ final class ColourControl {
                 this.widgets.slider(opacity).setMovable(!base);
             }
             this.stored = colour;
-            this.widgets.follow(withBaseOpacity(colour, LayerColour.MAX_PERCENT), paintedRgb);
+            this.widgets.follow(withBaseOpacity(colour, LayerColour.MAX_PERCENT), startRgb);
         }
 
         private void change(LayerColour colour) {

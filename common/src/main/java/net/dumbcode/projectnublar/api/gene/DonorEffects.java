@@ -27,6 +27,13 @@ public final class DonorEffects {
     public static final TagKey<EntityType<?>> RANDOM_GENE_DONOR =
             TagKey.create(Registries.ENTITY_TYPE, Constants.modLoc("random_gene_donor"));
 
+    /**
+     * The donors whose DNA counts for less in the genome risk: the chicken and the parrot, every
+     * variant (D868). What they give a gene does not change. {@code GenomeRisk} reads it.
+     */
+    public static final TagKey<EntityType<?>> LOW_RISK_DONORS =
+            TagKey.create(Registries.ENTITY_TYPE, Constants.modLoc("low_risk_donors"));
+
     /** The id of the jump gene, a frozen contract of the gene registry. */
     private static final String JUMP = "jump";
 

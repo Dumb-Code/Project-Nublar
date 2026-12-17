@@ -568,6 +568,24 @@ class EditModelTest {
         assertNull(AnimalPicker.donorAddedMessage(changed, server, turtle));
     }
 
+    /** The Edit tab and the egg's tooltip show one number of an edited gene, and one hatch risk. */
+    @Test
+    void theModelAndTheEggReadOneValue() {
+        DinoData candidate = withShare(baseOnly(), EntityTypes.WOLF, 50);
+        candidate.setGeneValue(speed, 20);
+
+        EditModel model = model(candidate, drive(100));
+
+        // The wolf's 25 % at the most share, and the edit.
+        assertEquals(45, model.geneValues().percent(speed), TOLERANCE);
+        // Trade-off strength 20 + 60 (s = 1) + 5 (one edit) = 85 % of the gain; health pays none.
+        assertEquals(-38.25, model.geneValues().percent(Genes.byName("energy")), TOLERANCE);
+        assertEquals(0, model.geneValues().percent(Genes.byName("health")), TOLERANCE);
+        DinoData.EggValues egg = candidate.eggValues();
+        assertEquals(model.geneValues().percent(speed), egg.effects().get("speed"), TOLERANCE);
+        assertEquals(model.risk().failureChance(), egg.failureChance(), TOLERANCE);
+    }
+
     // The Advanced view's gene bars and the edit slots.
 
     @Test
@@ -749,13 +767,18 @@ class EditModelTest {
         assertEquals(
                 paleColours,
                 EffectPanel.rowsOf(pale, type -> false).getFirst().parts().getFirst().colours());
-        assertEquals(Map.of(EntityTypes.WOLF, List.of(0x39363C)), EffectPanel.swatchesOf(black));
+        assertEquals(
+                Map.of(EntityTypes.WOLF, List.of(0x39363C, 0x2A282D)),
+                EffectPanel.swatchesOf(black));
         assertEquals(
                 Map.of(EntityTypes.WOLF, List.of(0xD3CFCF, 0xB0AAA7)),
                 EffectPanel.swatchesOf(pale));
     }
 
-    /** A chip names an animal with no chosen variant: its card's set, else the dim colour. */
+    /**
+     * A chip names an animal with no chosen variant: its card's set, else the set of its gene data,
+     * else the dim colour.
+     */
     @Test
     void aChipWithNoVariantShowsTheAnimalsOwnColours() {
         publishWolfCoats();
@@ -767,8 +790,14 @@ class EditModelTest {
                 cardColours,
                 sources.colours().apply(new DinoData.EntityInfo(EntityTypes.WOLF, null)));
         assertEquals(cardColours, wolfModel("minecraft:ghost").mixRows().get(1).colours());
+        // With no card: the base coat's one colour, 25 % darker and 45 % darker.
         assertEquals(
-                new ColourSwatch(DIM, DIM, DIM), ColourRules.donorColours(null, wolf, null, DIM));
+                new ColourSwatch(0xFFB2B2B2, 0xFF858585, 0xFF616161),
+                ColourRules.donorColours(null, wolf, null, DIM));
+        GeneData colourless = new GeneData(Map.of(speed, 25.0), Map.of());
+        assertEquals(
+                new ColourSwatch(DIM, DIM, DIM),
+                ColourRules.donorColours(null, colourless, null, DIM));
     }
 
     // Fixtures.

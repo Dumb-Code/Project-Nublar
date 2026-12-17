@@ -126,27 +126,34 @@ public final class AnimalCardProvider extends JsonCodecProvider<AnimalCard> {
                 set(EntityTypes.FROG, 0x8F_D4_5A, 0x5E_9E_3A, 0xD9_C2_7A),
                 set(EntityTypes.PARROT, 0xE2_3B_2E, 0x3B_7B_E2, 0xF2_D2_3A),
                 // By rule from the gene-data colours.
+                set(EntityTypes.ARMADILLO, 0x82_48_48, 0xB6_7B_76, 0x47_27_27),
                 set(EntityTypes.AXOLOTL, 0xAF_B2_FF, 0x68_74_EC, 0x60_61_8C),
                 set(EntityTypes.BAT, 0x1C_19_12, 0x15_12_0D, 0x0F_0D_09),
                 set(EntityTypes.BEE, 0xE6_C1_5E, 0x5A_30_23, 0x7E_6A_33),
+                set(EntityTypes.CAMEL, 0xCB_93_37, 0xF5_BA_5D, 0x6F_50_1E),
                 set(EntityTypes.CAT, 0x16_15_24, 0x10_0F_1B, 0x0C_0B_13),
                 set(EntityTypes.CAVE_SPIDER, 0x15_38_33, 0x0F_2A_26, 0x0B_1E_1C),
                 set(EntityTypes.COD, 0xAF_98_78, 0x77_5B_49, 0x60_53_42),
                 set(EntityTypes.DOLPHIN, 0x73_73_7D, 0x56_56_5D, 0x3F_3F_44),
                 set(EntityTypes.DONKEY, 0x8A_76_66, 0x67_58_4C, 0x4B_40_38),
                 set(EntityTypes.FOX, 0xB2_B2_B2, 0xE3_7C_21, 0x61_61_61),
+                set(EntityTypes.GLOW_SQUID, 0x09_56_56, 0x32_A1_A1, 0x04_2F_2F),
+                set(EntityTypes.GOAT, 0xFA_FA_FA, 0xDB_D5_C2, 0x89_89_89),
                 set(EntityTypes.HOGLIN, 0x8B_60_46, 0x68_48_34, 0x4C_34_26),
                 set(EntityTypes.LLAMA, 0xB2_B2_B2, 0x85_85_85, 0x61_61_61),
                 set(EntityTypes.MOOSHROOM, 0xB6_87_67, 0xB0_B0_B0, 0x64_4A_38),
                 set(EntityTypes.MULE, 0x50_2C_1A, 0x3C_21_13, 0x2C_18_0E),
+                set(EntityTypes.NAUTILUS, 0xED_63_4C, 0xE1_D7_CD, 0x82_36_29),
                 set(EntityTypes.OCELOT, 0xFD_D9_76, 0x8C_53_29, 0x8B_77_40),
                 set(EntityTypes.POLAR_BEAR, 0xB2_B2_B2, 0x85_85_85, 0x61_61_61),
                 set(EntityTypes.PUFFERFISH, 0xC2_B0_91, 0xE3_97_0B, 0x6A_60_4F),
                 set(EntityTypes.RABBIT, 0x13_13_13, 0x0E_0E_0E, 0x0A_0A_0A),
                 set(EntityTypes.SALMON, 0xA8_3A_38, 0x4C_6E_52, 0x5C_1F_1E),
+                set(EntityTypes.SNIFFER, 0x50_08_08, 0x2C_73_4D, 0x2C_04_04),
                 set(EntityTypes.SPIDER, 0x4E_44_3C, 0x3A_33_2D, 0x2A_25_21),
                 set(EntityTypes.SQUID, 0x13_27_37, 0x53_6B_7F, 0x0A_15_1E),
-                set(EntityTypes.TROPICAL_FISH, 0x1E_1B_1B, 0x16_14_14, 0x10_0E_0E));
+                set(EntityTypes.TROPICAL_FISH, 0x1E_1B_1B, 0x16_14_14, 0x10_0E_0E),
+                set(EntityTypes.VILLAGER, 0xBE_88_6C, 0x71_54_4D, 0x68_4A_3B));
     }
 
     private static Map.Entry<EntityType<?>, ColourSet> set(
