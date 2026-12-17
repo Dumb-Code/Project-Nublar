@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisLayout.Tank;
 import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisTabRules.Chip;
@@ -29,6 +30,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -43,11 +45,23 @@ final class SynthesisPage implements SequencerPage {
     private static final Component UPGRADES = Component.translatable(KEY + "upgrades");
     private static final ExactSpring.Tuning VALUE = new ExactSpring.Tuning(900, 1);
     private static final int SECONDS_PER_MINUTE = 60;
+    static final Identifier WHITE_RINGS = Constants.modLoc("textures/gui/center_rings_white.png");
+    private static final Identifier START_GLOW = Constants.modLoc("sequencer/synthesis/start_glow");
+    private static final Identifier START_RING = Constants.modLoc("sequencer/synthesis/start_ring");
+    private static final int RING_BLUE = 0xFF357FB4;
+    private static final int RING_PALE = 0xFFE8FFFF;
+    private static final int SHOCK_START = 0xFFA4E9F9;
+    private static final int GLOW_RADIUS = 64;
+    private static final int SHOCK_RADIUS = 120;
+    private static final int SHOCK_HALF_SIZE = 128;
+    private static final ScreenRectangle WIDE_AREA = new SynthesisLayout(false).motionArea();
+    private static final ScreenRectangle NARROW_AREA = new SynthesisLayout(true).motionArea();
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
     private final BeginButton button = new BeginButton(this::press);
-    private final EmbryoPicture picture = new EmbryoPicture();
+    private final SynthesisMotionClock clock = new SynthesisMotionClock();
+    private final EmbryoPicture picture = new EmbryoPicture(this.clock);
     private final RiskStrip.SummaryLine risk = new RiskStrip.SummaryLine();
     private final StatusChip chip = new StatusChip(SequencerWidgetLooks.CHIP_NEXT);
     private final NextInputGlow glow = new NextInputGlow();
@@ -76,7 +90,9 @@ final class SynthesisPage implements SequencerPage {
     private int statusTextWidth;
     private FittedText statusText = FittedText.EMPTY;
 
-    private boolean shown;
+    private boolean serverOn;
+    private SynthesisBlock serverReason = SynthesisBlock.WAIT;
+    private int done;
     private boolean running;
     private boolean hasMessage;
     private double now;
@@ -234,8 +250,8 @@ final class SynthesisPage implements SequencerPage {
 
     @Override
     public void onShown() {
-        if (!this.shown) {
-            this.shown = true;
+        if (!this.clock.isShown()) {
+            readRun();
             this.shownReason = null;
             this.now = this.screen.frameSeconds();
             for (TankBar bar : this.bars) {
@@ -250,7 +266,7 @@ final class SynthesisPage implements SequencerPage {
 
     @Override
     public void onHidden() {
-        this.shown = false;
+        this.clock.leave();
         this.hasMessage = false;
         this.completions.leave();
         this.button.hide();
@@ -262,18 +278,36 @@ final class SynthesisPage implements SequencerPage {
     @Override
     public void containerTick() {
         this.press.tick();
-        if (this.shown) {
+        if (this.clock.isShown()) {
+            readRun();
             update();
         }
     }
 
-    private int done() {
-        return this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTHESIS_DONE);
+    /** The first values on entry describe the run already on the screen. */
+    private void readRun() {
+        this.serverOn = ((SequencerBlockEntity) this.menu.machine()).isSynthesizing();
+        this.serverReason =
+                SynthesisBlock.byId(
+                        this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTHESIS_BLOCK));
+        this.done = this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTHESIS_DONE);
+        boolean working = this.menu.machine().clock(SequencerMachine.SYNTHESIS_TASK).running();
+        if (this.clock.isShown()) {
+            this.clock.tick(this.serverOn, this.serverReason, working, this.done);
+        } else {
+            this.clock.enter(this.serverOn, this.serverReason, working, this.done);
+        }
+        if (this.serverReason != SynthesisBlock.WAIT
+                && noteCompletion(this.completions, this.press, this.done)) {
+            this.hasMessage = true;
+            this.message.show(
+                    READY_MESSAGE, SequencerSprites.MESSAGE_ACCENT, this.screen.frameSeconds());
+        }
     }
 
     /** Send the command on the button. A late Begin must never cancel another player's run. */
     private void press() {
-        if (!this.shown || this.screen.showInventory() || !this.button.active) {
+        if (!this.clock.isShown() || this.screen.showInventory() || !this.button.active) {
             return;
         }
         if (this.running) {
@@ -284,31 +318,27 @@ final class SynthesisPage implements SequencerPage {
             gameMode.handleInventoryButtonClick(
                     this.menu.containerId, SequencerMenu.MenuButton.CANCEL_SYNTH.getId());
             this.press.cancel();
+            this.clock.cancel();
         } else {
             this.screen.sendBasePick(SpeciesList.selectedIn(this.screen.children()), true);
-            this.press.begin(done());
+            this.press.begin(this.done);
+            this.clock.begin();
         }
         update();
     }
 
-    /** Read the menu again after a pop-up. Its old copy of the button flags can be stale. */
+    /** Apply the last server answer and press even when a pop-up restores old flags. */
     private void update() {
-        SynthesisBlock reason =
-                SynthesisBlock.byId(
-                        this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTHESIS_BLOCK));
-        int done = done();
-        if (reason != SynthesisBlock.WAIT && noteCompletion(this.completions, this.press, done)) {
-            this.hasMessage = true;
-            this.message.show(
-                    READY_MESSAGE, SequencerSprites.MESSAGE_ACCENT, this.screen.frameSeconds());
-        }
-        boolean serverOn = ((SequencerBlockEntity) this.menu.machine()).isSynthesizing();
-        boolean on = this.press.running(serverOn, reason, done);
-        this.button.visible = this.shown;
+        SynthesisBlock reason = this.serverReason;
+        boolean on = this.press.running(this.serverOn, reason, this.done);
+        this.button.visible = this.clock.isShown();
         this.button.active =
-                SynthesisTabRules.canPress(this.shown, this.screen.showInventory(), on, reason);
+                SynthesisTabRules.canPress(
+                        this.clock.isShown(), this.screen.showInventory(), on, reason);
         int ticks =
-                on && serverOn ? this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTH_TIME) : 0;
+                on && this.serverOn
+                        ? this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTH_TIME)
+                        : 0;
         int total = this.menu.getDataSlot(SequencerBlockEntity.DATA_MAX_SYNTH_TIME);
         this.progress = total > 0 ? Math.clamp((float) ticks / total, 0F, 1F) : 0;
         int percent = SynthesisTabRules.progressPercent(ticks, total);
@@ -447,15 +477,92 @@ final class SynthesisPage implements SequencerPage {
     }
 
     @Override
+    public @Nullable SynthesisMotionClock motion(double frameSeconds) {
+        return this.clock.sample(frameSeconds, MotionSettings.reducedMotion());
+    }
+
+    static int ringColour(SynthesisMotionClock motion) {
+        int cyan =
+                SequencerWidgetLooks.mix(
+                        (float) motion.ringCyan(), RING_BLUE, SequencerWidgetLooks.HIGHLIGHT);
+        return SequencerWidgetLooks.mix((float) motion.ringPale(), cyan, RING_PALE);
+    }
+
+    /** The background stays with the rings when the page slides in. */
+    static void extractStart(
+            GuiGraphicsExtractor graphics,
+            SynthesisMotionClock motion,
+            boolean narrow,
+            int left,
+            int top,
+            float centreX,
+            float centreY) {
+        ScreenRectangle area = narrow ? NARROW_AREA : WIDE_AREA;
+        int x = left + area.left();
+        int y = top + area.top();
+        int right = left + area.right();
+        int bottom = top + area.bottom();
+        int dark = ARGB.color((float) motion.dim(), 0);
+        if (ARGB.alpha(dark) > 0) {
+            graphics.fill(x, y, right, bottom, dark);
+        }
+        float burst = (float) motion.burstAlpha();
+        float shock = (float) motion.shockAlpha();
+        if (burst <= 0 && shock <= 0) {
+            return;
+        }
+        graphics.enableScissor(x, y, right, bottom);
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(centreX, centreY);
+        double t = motion.seconds();
+        if (burst > 0) {
+            float scale = (float) SynthesisMotion.burstRadius(t) / GLOW_RADIUS;
+            light(
+                    graphics,
+                    START_GLOW,
+                    GLOW_RADIUS,
+                    scale,
+                    ARGB.color(burst, SequencerWidgetLooks.HIGHLIGHT));
+        }
+        if (shock > 0) {
+            float scale = (float) SynthesisMotion.shockRadius(t) / SHOCK_RADIUS;
+            int colour =
+                    SequencerWidgetLooks.mix(
+                            (float) SynthesisMotion.shockProgress(t),
+                            SHOCK_START,
+                            SequencerWidgetLooks.HIGHLIGHT);
+            light(graphics, START_RING, SHOCK_HALF_SIZE, scale, ARGB.color(shock, colour));
+        }
+        pose.popMatrix();
+        graphics.disableScissor();
+    }
+
+    private static void light(
+            GuiGraphicsExtractor graphics, Identifier sprite, int half, float scale, int colour) {
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(scale, scale);
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED, sprite, -half, -half, 2 * half, 2 * half, colour);
+        graphics.pose().popMatrix();
+    }
+
+    @Override
     public void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         double seconds = this.screen.frameSeconds();
         double step = seconds - this.now;
         this.now = seconds;
         update();
         Font font = this.screen.getFont();
-        extractArt(graphics);
         this.picture.extract(
-                graphics, this.embryo.left(), this.embryo.top(), this.progress, 1, 0, 0);
+                graphics,
+                this.embryo.left(),
+                this.embryo.top(),
+                (float) this.clock.litShare(this.progress),
+                (float) this.clock.embryoScale(),
+                (float) this.clock.floatX(),
+                (float) this.clock.floatY());
+        extractArt(graphics);
         if (this.running) {
             extractProgress(graphics, font);
         }

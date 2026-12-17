@@ -529,14 +529,31 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                         * (float)
                                 SequencerFrameLayout.ringAngleDegrees(
                                         this.frameSeconds, MotionSettings.reducedMotion());
+        SynthesisMotionClock motion = this.pages.get(this.currentTab).motion(this.frameSeconds);
+        var rings = SequencerSprites.CENTER;
+        int ringColour = 0xFFFFFFFF;
+        int logoColour = 0xFFFFFFFF;
+        if (motion != null) {
+            SynthesisPage.extractStart(
+                    graphics, motion, this.narrow, this.frameX, this.topPos, centreX, centreY);
+            rings = SynthesisPage.WHITE_RINGS;
+            ringColour = SynthesisPage.ringColour(motion);
+            logoColour = ARGB.white((float) motion.logoAlpha());
+        }
         for (int ring = 0; ring < RING_COUNT; ring++) {
             graphics.pose().pushMatrix();
             graphics.pose().translate(centreX, centreY);
-            graphics.pose().rotate(ring % 2 == 0 ? angle : -angle);
+            float turn = angle;
+            if (motion != null) {
+                turn += (float) motion.extraTurn(ring);
+                float scale = (float) motion.ringScale(ring);
+                graphics.pose().scale(scale, scale);
+            }
+            graphics.pose().rotate(ring % 2 == 0 ? turn : -turn);
             graphics.pose().translate(-size / 2F, -size / 2F);
             graphics.blit(
                     RenderPipelines.GUI_TEXTURED,
-                    SequencerSprites.CENTER,
+                    rings,
                     0,
                     0,
                     (ring % RING_SHEET_COLUMNS) * size,
@@ -544,7 +561,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                     size,
                     size,
                     SequencerSprites.CENTER_TEXTURE_WIDTH,
-                    SequencerSprites.CENTER_TEXTURE_HEIGHT);
+                    SequencerSprites.CENTER_TEXTURE_HEIGHT,
+                    ringColour);
             graphics.pose().popMatrix();
         }
         int logo = SequencerFrameLayout.LOGO_SIZE;
@@ -558,7 +576,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 logo,
                 logo,
                 SequencerSprites.CENTER_TEXTURE_WIDTH,
-                SequencerSprites.CENTER_TEXTURE_HEIGHT);
+                SequencerSprites.CENTER_TEXTURE_HEIGHT,
+                logoColour);
     }
 
     /** Draws no title and no inventory title, as the screen before the framework. */
