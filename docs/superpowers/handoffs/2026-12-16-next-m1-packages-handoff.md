@@ -37,6 +37,7 @@ One session runs one package. To start, open a new session in the main checkout 
 - Build of 2026-12-16 at `c8724caf`: 2177 of 2177 unit tests and all 533 required GameTests pass. Only documents and agent tools changed after it.
 - Five optional herd GameTests fail: `herdtravelsalongtrail`, `smallleadermoveskeepgraze`, `grazingherdholdshardminimum`, `herdskirtswater`, `memberneverenterslowgap`. They already failed on 2026-12-04, and belong to the herd work of M2.
 - The client GameTests did not run after the new Tyrannosaurus clips came in. A golden picture that shows a Tyrannosaurus can differ because of the new clips.
+- Three client GameTests fail against old golden pictures since F1.4c: `DnaLabelClientGameTest`, `ConduitFarTabClientGameTest` and `ProcessorCreativeClientGameTest`. Renew the pictures in the agent playtest of F1.4d.
 - Nobody has watched the new Tyrannosaurus and Ember clips in game. The lead checks them in the next playtest.
 - The sex choice that turned sure with no free edit slot (F1.4d) has no known cause. Find the steps first.
 - The version is 0.0.33. Raise it before the next jars for testers.

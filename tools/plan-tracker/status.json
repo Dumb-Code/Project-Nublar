@@ -54,7 +54,7 @@
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
   "tasks": {
-    "F1.4c-A01": {"status": "In progress", "note": "The lead plays 0.0.33 (since 2026-12-13); the findings are being collected"},
+    "F1.4c-A01": {"status": "Done", "note": "Played in the 0.0.33 jars by the lead and a second tester; marked done by the lead 2026-12-16. The findings are in F1.4d"},
     "M0.P0-T16": {"status": "Done", "note": "Not needed: the lead kept P12c (D269)"},
     "F1.10-S27": {"status": "Done", "note": "The fault mask is built. The warning tab still has to go and the red chip has to come: open steps in F1.4b (D531, D533)"},
     "F1.10-T00": {"status": "Done", "note": "Baseline not re-run (ruling): the fix build verified the same code at cbd0fdf"},
