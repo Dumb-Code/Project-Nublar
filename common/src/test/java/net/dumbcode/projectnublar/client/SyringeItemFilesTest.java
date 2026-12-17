@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ final class SyringeItemFilesTest {
     private static final Path ITEM = MAIN.resolve("assets/projectnublar/textures/item");
     private static final String DEFINITION = "assets/projectnublar/items/syringe.json";
     private static final String MODELS = "assets/projectnublar/models/item/";
+    private static final Path APPROVED_DINO_EMBRYO =
+            RepositoryFiles.resolve(
+                    Path.of("docs/mockups/2026-12-17-dino-embryo-syringe-sprite.png"));
     private static final int SIZE = 16;
 
     /** The whole syringes; {@code syringe_fill_glow} is a fill without a needle. */
@@ -45,7 +49,8 @@ final class SyringeItemFilesTest {
                     "syringe_blood_blue",
                     "syringe_blood_glow",
                     "syringe_blood_yellow",
-                    "syringe_embryo");
+                    "syringe_embryo",
+                    "syringe_dino_embryo");
 
     private static final Set<Pixel> FILL =
             Set.of(
@@ -67,6 +72,14 @@ final class SyringeItemFilesTest {
                     0xFF75_140B, new Shades(0xFF39_708F, 0xFF55_9CBB, 0xFFAD_A05D),
                     0xFF53_0001, new Shades(0xFF28_4F65, 0xFF3C_6E84, 0xFF7A_7142),
                     0xFF3E_0812, new Shades(0xFF1E_3B4C, 0xFF2D_5263, 0xFF5B_5531));
+
+    /** The columns that the test tube icon of each species moves left on the syringe. */
+    private static final Map<String, Integer> ICON_SHIFTS =
+            Map.of(
+                    "tyrannosaurus_rex", 7,
+                    "triceratops", 8,
+                    "brachiosaurus", 9,
+                    "dilophosaurus", 6);
 
     @Test
     void embryoSpriteIsTheAssetRepoSpriteTurnedClockwise()
@@ -111,22 +124,64 @@ final class SyringeItemFilesTest {
 
     @Test
     void theEmbryoSpriteChangesOnlyTheFillPixels() throws IOException {
-        BufferedImage blood = sprite("syringe_blood");
-        BufferedImage embryo = sprite("syringe_embryo");
+        assertEquals(FILL, changedPixels(sprite("syringe_blood"), sprite("syringe_embryo")));
+    }
+
+    @Test
+    void theDinoEmbryoSpriteChangesOnlyTheTwelveFillPixels() throws IOException {
+        assertEquals(FILL, changedPixels(sprite("syringe_embryo"), sprite("syringe_dino_embryo")));
+    }
+
+    @Test
+    void theDinoEmbryoSpriteIsTheApprovedSprite() throws IOException {
+        BufferedImage approved = ImageIO.read(APPROVED_DINO_EMBRYO.toFile());
+        assertEquals(SIZE, approved.getWidth());
+        assertEquals(SIZE, approved.getHeight());
+        assertEquals(Set.of(), changedPixels(approved, sprite("syringe_dino_embryo")));
+    }
+
+    private static Set<Pixel> changedPixels(BufferedImage before, BufferedImage after) {
         Set<Pixel> changed = new HashSet<>();
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                if (blood.getRGB(x, y) != embryo.getRGB(x, y)) {
+                if (before.getRGB(x, y) != after.getRGB(x, y)) {
                     changed.add(new Pixel(x, y));
                 }
             }
         }
-        assertEquals(FILL, changed);
+        return changed;
+    }
+
+    @Test
+    void eachSpeciesIconStartsAtTheLeftEdgeAndKeepsItsPixels() throws IOException {
+        for (var entry : ICON_SHIFTS.entrySet()) {
+            String species = entry.getKey();
+            int shift = entry.getValue();
+            BufferedImage icon = sprite("dino_overlay/" + species);
+            BufferedImage moved = sprite("syringe_dino_overlay/" + species);
+            boolean touchesLeftEdge = false;
+            for (int y = 0; y < SIZE; y++) {
+                touchesLeftEdge |= moved.getRGB(0, y) >>> 24 == 255;
+                for (int x = 0; x < SIZE; x++) {
+                    String at = species + " " + new Pixel(x, y);
+                    if (x < shift) {
+                        assertEquals(0, icon.getRGB(x, y) >>> 24, "cut off: " + at);
+                    }
+                    int expected = x + shift < SIZE ? icon.getRGB(x + shift, y) : 0;
+                    assertEquals(expected, moved.getRGB(x, y), at);
+                }
+            }
+            assertTrue(touchesLeftEdge, species);
+        }
     }
 
     @Test
     void itemModelSelectsTheEmbryoDnaAndEmptyLooks() throws IOException {
-        JsonObject model = read(MAIN.resolve(DEFINITION)).getAsJsonObject("model");
+        JsonObject root = definition();
+        assertEquals("minecraft:condition", root.get("type").getAsString());
+        assertEquals("minecraft:has_component", root.get("property").getAsString());
+        assertEquals("projectnublar:dino_data", root.get("component").getAsString());
+        JsonObject model = birdAndDnaLooks();
         assertEquals("minecraft:condition", model.get("type").getAsString());
         assertEquals("minecraft:has_component", model.get("property").getAsString());
         assertEquals("projectnublar:embryo", model.get("component").getAsString());
@@ -142,6 +197,58 @@ final class SyringeItemFilesTest {
         assertEquals("projectnublar:syringe_donor", select.get("property").getAsString());
         assertEquals(
                 "projectnublar:item/syringe_dna", modelName(select.getAsJsonObject("fallback")));
+    }
+
+    @Test
+    void everyIconSpeciesHasItsCase() throws IOException {
+        JsonObject select = speciesSelect();
+        assertEquals("minecraft:select", select.get("type").getAsString());
+        assertEquals("projectnublar:test_tube_overlay", select.get("property").getAsString());
+        Map<String, JsonObject> cases = casesOf(select);
+        assertEquals(iconSpecies("dino_overlay"), cases.keySet());
+        assertEquals(iconSpecies("syringe_dino_overlay"), cases.keySet());
+        cases.forEach((species, model) ->
+                assertEquals(
+                        "projectnublar:item/syringe_dino_embryo/" + species, modelName(model)));
+    }
+
+    private static Set<String> iconSpecies(String folder) throws IOException {
+        try (var files = Files.list(ITEM.resolve(folder))) {
+            return files.map(file -> file.getFileName().toString().replace(".png", ""))
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+    }
+
+    @Test
+    void aSpeciesWithNoIconShowsThePlainDinoEmbryoSyringe() throws IOException {
+        JsonObject select = speciesSelect();
+        Map<String, JsonObject> cases = casesOf(select);
+        assertFalse(cases.containsKey("velociraptor"));
+        assertFalse(cases.containsKey("gallimimus"));
+        JsonObject fallback = select.getAsJsonObject("fallback");
+        assertEquals("projectnublar:item/syringe_dino_embryo", modelName(fallback));
+        assertTexture(fallback);
+    }
+
+    @Test
+    void eachDinoEmbryoModelHasTheFillThenTheIcon() throws IOException {
+        for (String species : ICON_SHIFTS.keySet()) {
+            JsonObject model =
+                    read(GENERATED.resolve(MODELS + "syringe_dino_embryo/" + species + ".json"));
+            JsonObject layers = model.getAsJsonObject("textures");
+            assertEquals(Set.of("layer0", "layer1"), layers.keySet(), species);
+            assertEquals(
+                    "projectnublar:item/syringe_dino_embryo",
+                    layers.get("layer0").getAsString(),
+                    species);
+            assertEquals(
+                    "projectnublar:item/syringe_dino_overlay/" + species,
+                    layers.get("layer1").getAsString());
+            assertTrue(Files.isRegularFile(ITEM.resolve("syringe_dino_embryo.png")));
+            assertTrue(
+                    Files.isRegularFile(ITEM.resolve("syringe_dino_overlay/" + species + ".png")),
+                    species);
+        }
     }
 
     @Test
@@ -287,7 +394,11 @@ final class SyringeItemFilesTest {
 
     @Test
     void everyCaseModelAndItsTextureExist() throws IOException {
-        JsonObject model = read(MAIN.resolve(DEFINITION)).getAsJsonObject("model");
+        assertTexture(speciesSelect().getAsJsonObject("fallback"));
+        for (JsonObject species : casesOf(speciesSelect()).values()) {
+            assertTexture(species);
+        }
+        JsonObject model = birdAndDnaLooks();
         assertTexture(model.getAsJsonObject("on_true"));
         JsonObject dna = model.getAsJsonObject("on_false");
         assertTexture(dna.getAsJsonObject("on_false"));
@@ -316,31 +427,58 @@ final class SyringeItemFilesTest {
         if (root.equals(GENERATED)) {
             assertFalse(model.has("elements"), name);
         }
-        String texture = name.replace("syringe_dna", "syringe_blood");
-        assertEquals(
-                prefix + texture,
-                model.getAsJsonObject("textures").get("layer0").getAsString(),
-                name);
-        assertTrue(Files.isRegularFile(ITEM.resolve(texture + ".png")), texture);
+        List<String> textures = layerTextures(name);
+        JsonObject layers = model.getAsJsonObject("textures");
+        assertEquals(textures.size(), layers.size(), name);
+        for (int layer = 0; layer < textures.size(); layer++) {
+            String texture = textures.get(layer);
+            assertEquals(prefix + texture, layers.get("layer" + layer).getAsString(), name);
+            assertTrue(Files.isRegularFile(ITEM.resolve(texture + ".png")), texture);
+        }
+    }
+
+    /** Returns the textures of a syringe model, the lowest layer first. */
+    private static List<String> layerTextures(String model) {
+        String dinoEmbryo = "syringe_dino_embryo";
+        if (model.startsWith(dinoEmbryo + "/")) {
+            String species = model.substring(dinoEmbryo.length() + 1);
+            return List.of(dinoEmbryo, "syringe_dino_overlay/" + species);
+        }
+        return List.of(model.replace("syringe_dna", "syringe_blood"));
+    }
+
+    private static JsonObject definition() throws IOException {
+        return read(MAIN.resolve(DEFINITION)).getAsJsonObject("model");
+    }
+
+    /** Returns the looks of a syringe with a genome, by species. */
+    private static JsonObject speciesSelect() throws IOException {
+        return definition().getAsJsonObject("on_true");
+    }
+
+    /** Returns the looks of a syringe with no genome: bird embryo, DNA sample or empty. */
+    private static JsonObject birdAndDnaLooks() throws IOException {
+        return definition().getAsJsonObject("on_false");
     }
 
     private static JsonObject donorSelect() throws IOException {
-        return read(MAIN.resolve(DEFINITION))
-                .getAsJsonObject("model")
-                .getAsJsonObject("on_false")
-                .getAsJsonObject("on_true");
+        return birdAndDnaLooks().getAsJsonObject("on_false").getAsJsonObject("on_true");
     }
 
     private static Map<String, JsonObject> donorCases() throws IOException {
+        return casesOf(donorSelect());
+    }
+
+    private static Map<String, JsonObject> casesOf(JsonObject select) {
         Map<String, JsonObject> cases = new HashMap<>();
-        for (JsonElement entry : donorSelect().getAsJsonArray("cases")) {
+        for (JsonElement entry : select.getAsJsonArray("cases")) {
             JsonObject branch = entry.getAsJsonObject();
-            JsonArray donors = branch.getAsJsonArray("when");
-            assertFalse(donors.isEmpty(), "Empty donor list");
-            for (JsonElement value : donors) {
-                String donor = value.getAsString();
-                JsonObject previous = cases.put(donor, branch.getAsJsonObject("model"));
-                assertNull(previous, "Duplicate donor " + donor);
+            JsonArray values = branch.getAsJsonArray("when");
+            assertFalse(values.isEmpty(), "Empty case");
+            for (JsonElement element : values) {
+                String value = element.getAsString();
+                JsonObject previous = cases.put(value, branch.getAsJsonObject("model"));
+                assertNull(previous, "Duplicate case " + value);
             }
         }
         return Map.copyOf(cases);
@@ -361,6 +499,14 @@ final class SyringeItemFilesTest {
                         .map(JsonElement::getAsString)
                         .sorted()
                         .toList());
+    }
+
+    @Test
+    void theDinoEmbryoSyringeHasTheNameOfItsSpecies() throws IOException {
+        JsonObject lang = read(GENERATED.resolve("assets/projectnublar/lang/en_us.json"));
+        assertEquals(
+                "%s Embryo Syringe",
+                lang.get("item.projectnublar.syringe.dino_embryo").getAsString());
     }
 
     private static JsonObject read(Path path) throws IOException {

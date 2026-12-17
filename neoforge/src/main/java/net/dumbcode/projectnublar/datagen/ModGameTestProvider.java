@@ -871,6 +871,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acountchangemarksnosync", 20),
             machineTest("aloadedprocessorshowsitsfossil", 20),
             machineTest("thesyringetabholdsanembryosyringeofeachembryodonor", 20),
+            // F1.6: the dinosaur-embryo syringe.
+            machineTest("thesyringetabholdsonedinoembryosyringeperspecieswithacleangenome", 20),
+            machineTest("adinoembryosyringehasnoembryocomponentanditsspeciesname", 20),
+            machineTest("thetooltipshowsfullspeciesdonorseditsgenderandfailurechance", 20),
+            machineTest("asyringewithabrokengenomehastheplainnameandnogenomelines", 20),
+            machineTest("anolderbirdsyringewithnodonorisstillabirdembryo", 20),
+            machineTest("adinoembryosyringedrawsnosample", 40),
             // F1.4d A9a: the variants of the animals that a syringe draws from.
             machineTest("awolfdrawrecordsitsvariant", 40),
             machineTest("acowdrawrecordsitsvariant", 40),

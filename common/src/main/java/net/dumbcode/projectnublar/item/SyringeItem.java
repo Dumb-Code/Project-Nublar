@@ -7,9 +7,11 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.syringe.rule.DrawKind;
 import net.dumbcode.projectnublar.syringe.rule.DrawYield;
@@ -34,7 +36,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
-/** Draws a sample from a living mob on the server. */
+/**
+ * Draws a sample from a living mob on the server. A filled syringe holds a DNA sample, a bird
+ * embryo, or the genome of a dinosaur embryo; its components tell which.
+ */
 public class SyringeItem extends DNADataItem {
     /** Bee sting for every successful syringe draw (D563). */
     private static final SoundEvent DRAW_SOUND = SoundEvents.BEE_STING;
@@ -43,6 +48,19 @@ public class SyringeItem extends DNADataItem {
     /** Creates the syringe with its registered item properties. */
     public SyringeItem(Properties properties) {
         super(properties);
+    }
+
+    /**
+     * Returns one dinosaur-embryo syringe with a copy of the genome and no other component.
+     *
+     * @param genome the genome of the embryo
+     * @throws NullPointerException if {@code genome} is null
+     */
+    public static ItemStack dinoEmbryo(DinoData genome) {
+        Objects.requireNonNull(genome, "genome");
+        ItemStack stack = new ItemStack(ItemInit.SYRINGE.get());
+        genome.saveTo(stack);
+        return stack;
     }
 
     /**
@@ -162,6 +180,13 @@ public class SyringeItem extends DNADataItem {
 
     @Override
     public Component getName(ItemStack pStack) {
+        DinoData genome = pStack.get(DataComponentInit.DINO_DATA.get());
+        if (genome != null) {
+            return isDinoEmbryo(pStack)
+                    ? Component.translatable("item.projectnublar.syringe.dino_embryo",
+                            genome.getBaseDino().getDescription())
+                    : super.getName(pStack);
+        }
         if (pStack.has(DataComponentInit.EMBRYO.get())) {
             EntityType<?> donor = pStack.get(DataComponentInit.EMBRYO_DONOR.get());
             return donor == null ? Component.translatable("item.projectnublar.syringe.embryo")
@@ -174,6 +199,16 @@ public class SyringeItem extends DNADataItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> tooltips, TooltipFlag flag) {
+        DinoData genome = stack.get(DataComponentInit.DINO_DATA.get());
+        if (genome != null) {
+            // The genome lines of DNADataItem read the base with no check, so they never run here.
+            if (isDinoEmbryo(stack)) {
+                tooltips.accept(Component.translatable("dna_state.projectnublar.full"));
+                EggTooltip.appendGenome(genome, tooltips, EggTooltip.EggKind.UNINCUBATED,
+                        Double.NaN);
+            }
+            return;
+        }
         DNAData sample = stack.get(DataComponentInit.DNA_DATA.get());
         if (sample == null) {
             super.appendHoverText(stack, context, display, tooltips, flag);

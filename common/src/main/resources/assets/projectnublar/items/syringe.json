@@ -2,63 +2,106 @@
   "model": {
     "type": "minecraft:condition",
     "property": "minecraft:has_component",
-    "component": "projectnublar:embryo",
+    "component": "projectnublar:dino_data",
     "on_true": {
-      "type": "minecraft:model",
-      "model": "projectnublar:item/syringe_embryo"
+      "type": "minecraft:select",
+      "property": "projectnublar:test_tube_overlay",
+      "cases": [
+        {
+          "when": ["tyrannosaurus_rex"],
+          "model": {
+            "type": "minecraft:model",
+            "model": "projectnublar:item/syringe_dino_embryo/tyrannosaurus_rex"
+          }
+        },
+        {
+          "when": ["triceratops"],
+          "model": {
+            "type": "minecraft:model",
+            "model": "projectnublar:item/syringe_dino_embryo/triceratops"
+          }
+        },
+        {
+          "when": ["dilophosaurus"],
+          "model": {
+            "type": "minecraft:model",
+            "model": "projectnublar:item/syringe_dino_embryo/dilophosaurus"
+          }
+        },
+        {
+          "when": ["brachiosaurus"],
+          "model": {
+            "type": "minecraft:model",
+            "model": "projectnublar:item/syringe_dino_embryo/brachiosaurus"
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "projectnublar:item/syringe_dino_embryo"
+      }
     },
     "on_false": {
       "type": "minecraft:condition",
       "property": "minecraft:has_component",
-      "component": "projectnublar:dna_data",
+      "component": "projectnublar:embryo",
       "on_true": {
-        "type": "minecraft:select",
-        "property": "projectnublar:syringe_donor",
-        "cases": [
-          {
-            "when": [
-              "minecraft:squid",
-              "minecraft:spider",
-              "minecraft:cave_spider",
-              "minecraft:nautilus"
-            ],
-            "model": {
-              "type": "minecraft:model",
-              "model": "projectnublar:item/syringe_dna_blue"
-            }
-          },
-          {
-            "when": ["minecraft:glow_squid"],
-            "model": {
-              "type": "minecraft:composite",
-              "models": [
-                {
-                  "type": "minecraft:model",
-                  "model": "projectnublar:item/syringe_dna_glow"
-                },
-                {
-                  "type": "minecraft:model",
-                  "model": "projectnublar:item/syringe_fill_glow"
-                }
-              ]
-            }
-          },
-          {
-            "when": ["minecraft:bee", "minecraft:silverfish"],
-            "model": {
-              "type": "minecraft:model",
-              "model": "projectnublar:item/syringe_dna_yellow"
-            }
-          }
-        ],
-        "fallback": {
-          "type": "minecraft:model",
-          "model": "projectnublar:item/syringe_dna"
-        }
+        "type": "minecraft:model",
+        "model": "projectnublar:item/syringe_embryo"
       },
       "on_false": {
-        "type": "minecraft:model",
-        "model": "projectnublar:item/syringe"
+        "type": "minecraft:condition",
+        "property": "minecraft:has_component",
+        "component": "projectnublar:dna_data",
+        "on_true": {
+          "type": "minecraft:select",
+          "property": "projectnublar:syringe_donor",
+          "cases": [
+            {
+              "when": [
+                "minecraft:squid",
+                "minecraft:spider",
+                "minecraft:cave_spider",
+                "minecraft:nautilus"
+              ],
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:item/syringe_dna_blue"
+              }
+            },
+            {
+              "when": ["minecraft:glow_squid"],
+              "model": {
+                "type": "minecraft:composite",
+                "models": [
+                  {
+                    "type": "minecraft:model",
+                    "model": "projectnublar:item/syringe_dna_glow"
+                  },
+                  {
+                    "type": "minecraft:model",
+                    "model": "projectnublar:item/syringe_fill_glow"
+                  }
+                ]
+              }
+            },
+            {
+              "when": ["minecraft:bee", "minecraft:silverfish"],
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:item/syringe_dna_yellow"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:item/syringe_dna"
+          }
+        },
+        "on_false": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/syringe"
+        }
       }
     }
   }

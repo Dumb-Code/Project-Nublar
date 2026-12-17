@@ -992,6 +992,23 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
         TEST_FUNCTIONS.register("thesyringetabholdsanembryosyringeofeachembryodonor",
                 () -> SyringeGameTests::theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor);
+        // F1.6: the dinosaur-embryo syringe.
+        TEST_FUNCTIONS.register("thesyringetabholdsonedinoembryosyringeperspecieswithacleangenome",
+                () -> DinoEmbryoSyringeGameTests
+                        ::theSyringeTabHoldsOneDinoEmbryoSyringePerSpeciesWithACleanGenome);
+        TEST_FUNCTIONS.register("adinoembryosyringehasnoembryocomponentanditsspeciesname",
+                () -> DinoEmbryoSyringeGameTests
+                        ::aDinoEmbryoSyringeHasNoEmbryoComponentAndItsSpeciesName);
+        TEST_FUNCTIONS.register("thetooltipshowsfullspeciesdonorseditsgenderandfailurechance",
+                () -> DinoEmbryoSyringeGameTests
+                        ::theTooltipShowsFullSpeciesDonorsEditsGenderAndFailureChance);
+        TEST_FUNCTIONS.register("asyringewithabrokengenomehastheplainnameandnogenomelines",
+                () -> DinoEmbryoSyringeGameTests
+                        ::aSyringeWithABrokenGenomeHasThePlainNameAndNoGenomeLines);
+        TEST_FUNCTIONS.register("anolderbirdsyringewithnodonorisstillabirdembryo",
+                () -> DinoEmbryoSyringeGameTests::anOlderBirdSyringeWithNoDonorIsStillABirdEmbryo);
+        TEST_FUNCTIONS.register("adinoembryosyringedrawsnosample",
+                () -> DinoEmbryoSyringeGameTests::aDinoEmbryoSyringeDrawsNoSample);
         // F1.4d A9a: the variants of the animals that a syringe draws from.
         TEST_FUNCTIONS.register("awolfdrawrecordsitsvariant",
                 () -> SyringeGameTests::aWolfDrawRecordsItsVariant);

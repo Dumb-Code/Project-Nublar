@@ -323,10 +323,9 @@ public class ModModelProvider extends ModelProvider {
 
     /**
      * The test tube item: a {@code select} on {@link TestTubeOverlayProperty}. An empty tube
-     * ({@link TestTubeOverlayProperty#NONE}) shows {@code item/test_tube}. The species listed here
-     * are the ones with an overlay texture ({@code item/dino_overlay/<species>}); each shows the full
-     * tube with its overlay ({@code item/test_tube/<species>}). Add a species here when its overlay
-     * texture is added. Any other sample gets the fallback: the full tube without an overlay
+     * ({@link TestTubeOverlayProperty#NONE}) shows {@code item/test_tube}. Each species of
+     * {@link #overlaySpecies} shows the full tube with its overlay
+     * ({@code item/test_tube/<species>}). Any other sample gets the fallback: the full tube without an overlay
      * ({@code item/test_tube/full}).
      */
     private static void testTubeItem(ItemModelGenerators itemModels) {
@@ -335,11 +334,7 @@ public class ModModelProvider extends ModelProvider {
         Identifier full = flatModel(itemModels, ModelLocationUtils.getModelLocation(testTube, "/full"), "item/test_tube_full");
         List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
         cases.add(ItemModelUtils.when(TestTubeOverlayProperty.NONE, ItemModelUtils.plainModel(empty)));
-        for (EntityType<?> species : List.of(
-                EntityInit.TYRANNOSAURUS_REX.get(),
-                EntityInit.TRICERATOPS.get(),
-                EntityInit.DILOPHOSAURUS.get(),
-                EntityInit.BRACHIOSAURUS.get())) {
+        for (EntityType<?> species : overlaySpecies()) {
             String value = EntityType.getKey(species).getPath();
             Identifier model = ModelTemplates.TWO_LAYERED_ITEM.create(
                     ModelLocationUtils.getModelLocation(testTube, "/" + value),
@@ -352,7 +347,21 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /**
-     * Writes the flat models selected by {@code items/syringe.json}. The donor list and the
+     * Returns the species with an icon for the test tube ({@code item/dino_overlay/<species>}) and
+     * for the dinosaur-embryo syringe ({@code item/syringe_dino_overlay/<species>}). Add a species
+     * here when its two icons are added, with its case in {@code items/syringe.json}.
+     */
+    private static List<EntityType<?>> overlaySpecies() {
+        return List.of(
+                EntityInit.TYRANNOSAURUS_REX.get(),
+                EntityInit.TRICERATOPS.get(),
+                EntityInit.DILOPHOSAURUS.get(),
+                EntityInit.BRACHIOSAURUS.get());
+    }
+
+    /**
+     * Writes the models selected by {@code items/syringe.json}: the flat looks, and the
+     * dinosaur-embryo syringe with the icon of each species that has one. The definition and the
      * full-bright fill model are hand-written in the main resources.
      */
     private static void syringeItem(ItemModelGenerators itemModels) {
@@ -365,6 +374,16 @@ public class ModModelProvider extends ModelProvider {
         for (String fill : List.of("blue", "yellow", "glow")) {
             flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_dna_" + fill),
                     "item/syringe_blood_" + fill);
+        }
+        flatModel(itemModels, ModelLocationUtils.getModelLocation(syringe, "_dino_embryo"),
+                "item/syringe_dino_embryo");
+        for (EntityType<?> species : overlaySpecies()) {
+            String path = EntityType.getKey(species).getPath();
+            ModelTemplates.TWO_LAYERED_ITEM.create(
+                    ModelLocationUtils.getModelLocation(syringe, "_dino_embryo/" + path),
+                    TextureMapping.layered(texture("item/syringe_dino_embryo"),
+                            texture("item/syringe_dino_overlay/" + path)),
+                    itemModels.modelOutput);
         }
     }
 

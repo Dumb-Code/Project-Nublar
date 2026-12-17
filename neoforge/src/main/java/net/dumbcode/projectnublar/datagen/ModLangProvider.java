@@ -277,6 +277,7 @@ public class ModLangProvider extends LanguageProvider {
         addSyringeAnimals();
         add("item.projectnublar.syringe.embryo_of", "Embryo Syringe (%s)");
         add("item.projectnublar.syringe.embryo", "Embryo Syringe");
+        add("item.projectnublar.syringe.dino_embryo", "%s Embryo Syringe");
     }
 
     /**

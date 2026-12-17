@@ -228,6 +228,8 @@ common/src/generated/resources/data/projectnublar/test_instance/adesertfossiltub
 common/src/generated/resources/data/projectnublar/test_instance/adilophosaurusdoesnotdrinkwherewaterturnedtolava.json
 common/src/generated/resources/data/projectnublar/test_instance/adilophosaurusneverpickslavaasadrinkspot.json
 common/src/generated/resources/data/projectnublar/test_instance/adilophosaurusstopsitsdrinkwhenthewaterturnstolava.json
+common/src/generated/resources/data/projectnublar/test_instance/adinoembryosyringedrawsnosample.json
+common/src/generated/resources/data/projectnublar/test_instance/adinoembryosyringehasnoembryocomponentanditsspeciesname.json
 common/src/generated/resources/data/projectnublar/test_instance/adinosaurgivesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/adirectplayerhitgivestheeggbackinsurvivalandcreative.json
 common/src/generated/resources/data/projectnublar/test_instance/adirectplayerhitremovesaneggwithnostack.json
@@ -386,6 +388,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anoldconduitbloc
 common/src/generated/resources/data/projectnublar/test_instance/anoldconduitblockidgivesthecable.json
 common/src/generated/resources/data/projectnublar/test_instance/anoldconduitblockstateloadswithitsarms.json
 common/src/generated/resources/data/projectnublar/test_instance/anoldconduititemstackloadsasthecable.json
+common/src/generated/resources/data/projectnublar/test_instance/anolderbirdsyringewithnodonorisstillabirdembryo.json
 common/src/generated/resources/data/projectnublar/test_instance/anoldmachinecorethatcomeslaterisfed.json
 common/src/generated/resources/data/projectnublar/test_instance/anoldsequencerremovesitselfwithnodrop.json
 common/src/generated/resources/data/projectnublar/test_instance/anopenmenusetstheflagandasecondplayerkeepsit.json
@@ -501,6 +504,7 @@ common/src/generated/resources/data/projectnublar/test_instance/asyncneverreplac
 common/src/generated/resources/data/projectnublar/test_instance/asyringeaddsitspercentandtheemptysyringecomesback.json
 common/src/generated/resources/data/projectnublar/test_instance/asyringedrawnfromacowaddsitsdnaandcomesbackempty.json
 common/src/generated/resources/data/projectnublar/test_instance/asyringeonanondonordoesnothing.json
+common/src/generated/resources/data/projectnublar/test_instance/asyringewithabrokengenomehastheplainnameandnogenomelines.json
 common/src/generated/resources/data/projectnublar/test_instance/athirstdonorchangesthethirstfall.json
 common/src/generated/resources/data/projectnublar/test_instance/athirtypercentspeededitchangesthemovementspeedattribute.json
 common/src/generated/resources/data/projectnublar/test_instance/athousandconduitnetworkcomputesitspathsonce.json
@@ -776,10 +780,12 @@ common/src/generated/resources/data/projectnublar/test_instance/thesyncnamesever
 common/src/generated/resources/data/projectnublar/test_instance/thesyringetabhasonesyringepervariantandhorsecoat.json
 common/src/generated/resources/data/projectnublar/test_instance/thesyringetabhasonlydinosaursanddonors.json
 common/src/generated/resources/data/projectnublar/test_instance/thesyringetabholdsanembryosyringeofeachembryodonor.json
+common/src/generated/resources/data/projectnublar/test_instance/thesyringetabholdsonedinoembryosyringeperspecieswithacleangenome.json
 common/src/generated/resources/data/projectnublar/test_instance/thetankandtheprogresssurvivesaveandload.json
 common/src/generated/resources/data/projectnublar/test_instance/thetankslottakesanetheritetank.json
 common/src/generated/resources/data/projectnublar/test_instance/thetesttubetabhasoneallvarianttubepervariantanimal.json
 common/src/generated/resources/data/projectnublar/test_instance/thetooltipnamesthevariantforaregistryidandforanenumid.json
+common/src/generated/resources/data/projectnublar/test_instance/thetooltipshowsfullspeciesdonorseditsgenderandfailurechance.json
 common/src/generated/resources/data/projectnublar/test_instance/thetubekeepsthefossilsbiomegroupandsource.json
 common/src/generated/resources/data/projectnublar/test_instance/thetubeslottakesonlyaplaintesttube.json
 common/src/generated/resources/data/projectnublar/test_instance/theunfedcountsurvivessaveandload.json
@@ -819,6 +825,7 @@ common/src/generated/resources/data/projectnublar/test_instance/workingmachinesy
 common/src/main/java/net/dumbcode/projectnublar/gametest/AllVariantTubeGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/AnimalCardGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/AnimalVariantsGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/DinoEmbryoSyringeGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/DinosaurNeedGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/DinosaurSaveGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/DrinkGameTests.java

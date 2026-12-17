@@ -2,7 +2,9 @@ package net.dumbcode.projectnublar.item.api;
 
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,6 +29,25 @@ public class DNADataItem extends Item {
         return stack.has(DataComponentInit.DNA_DATA.get())
                 || stack.has(DataComponentInit.DINO_DATA.get())
                 || stack.has(DataComponentInit.EMBRYO.get());
+    }
+
+    /**
+     * Returns true for a bird Embryo Syringe, which the Sequencer turns into a dinosaur-embryo
+     * syringe: the syringe item with {@link DataComponentInit#EMBRYO} and no genome. An older one
+     * has no donor and still counts.
+     */
+    public static boolean isBirdEmbryo(ItemStack stack) {
+        return stack.is(ItemInit.SYRINGE.get())
+                && stack.has(DataComponentInit.EMBRYO.get())
+                && !stack.has(DataComponentInit.DINO_DATA.get());
+    }
+
+    /**
+     * Returns true for a dinosaur-embryo syringe: the syringe item with a genome that passes the
+     * egg's check ({@link EggHatch#validGenome}). A syringe with a broken genome is none.
+     */
+    public static boolean isDinoEmbryo(ItemStack stack) {
+        return stack.is(ItemInit.SYRINGE.get()) && EggHatch.validGenome(stack).isPresent();
     }
 
     @Override
