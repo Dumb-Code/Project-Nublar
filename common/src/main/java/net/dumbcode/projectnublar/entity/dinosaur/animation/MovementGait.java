@@ -117,8 +117,8 @@ public final class MovementGait {
         return switch (speciesId) {
             // move.walk 19.2 ticks: 6.48 / 6.47; run 14.2 ticks: 12.61 / 8.21
             case "velociraptor" -> new Strides(6.5D, 10.4D);
-            // move.walk 45 ticks: 5.66 / 6.11; run 20 ticks: 9.66 / 8.56
-            case "tyrannosaurus_rex" -> new Strides(5.9D, 9.1D);
+            // move.walk 33.4 ticks: 4.28 / 5.28; run 25 ticks: 8.47 / 7.86 (the male: 3.99 / 4.85 and 8.96 / 8.03)
+            case "tyrannosaurus_rex" -> new Strides(4.7D, 8.3D);
             // move.walk 37.5 ticks: 2.40 / 2.96; run 15.8 ticks: 6.71 / 5.21
             case "gallimimus" -> new Strides(2.7D, 6.0D);
             // move.walk 26.7 ticks: 3.85 / 3.95; run 20 ticks: 6.11 / 5.84

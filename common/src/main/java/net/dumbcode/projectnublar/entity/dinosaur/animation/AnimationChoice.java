@@ -35,7 +35,8 @@ public enum AnimationChoice {
      * occasional; the model's always-on sway ({@code IdleSway}) shows the breathing motion in every idle (P12a).
      */
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
-            "shakehead", "headshake", "head_shake", "shakebody", "scratch"),
+            "shakehead", "headshake", "head_shake", "shakebody", "scratch",
+            "scratch_2", "sneeze"),
     /** Sitting down. The file's own loop type: some species hold the last frame, some loop. */
     SIT(Loop.FILE, "rest"),
     REST(Loop.LOOP, "restidle"),
