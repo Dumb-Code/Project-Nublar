@@ -395,7 +395,7 @@ final class ColourRules {
         if (isBusy(colourTry, presetSave)) {
             return WAITING;
         }
-        // The check as a release runs it, with the stored gender choice: an unchanged Male stays.
+        // The check as a release runs it, with the stored gender: an unchanged Male stays.
         Component refusal = refusal(candidate.verdictOf(tried));
         if (refusal != null) {
             return refusal;

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,8 +22,10 @@ import org.joml.Matrix4fc;
  * <ul>
  * <li>The colour is multiplied by the face shade of the level's {@link CardinalLighting} (in the
  *     Overworld 1.0 up, 0.8 north and south, 0.6 east and west, 0.5 down), which the block lighter
- *     bakes into a block model's vertex colour. A normal between faces gets a blend weighted by
- *     the squares of its parts, so a turning bone changes its shade smoothly ({@link #shade}).</li>
+ *     bakes into a block model's vertex colour. A sloped face gets the shade that the loader's
+ *     block lighter gives it: the shade of its nearest face, or a blend ({@link #shade}). A part
+ *     on its way round ({@link #turned}) always gets the blend, so its shade changes smoothly.
+ *     </li>
  * <li>The light comes from the cell that the block lighter asks: the cell next to the master on
  *     that side for a straight face at or past the master cell's edge, the master cell for every
  *     other face. A neighbour that gives no light has a fallback (see {@link #sample}).</li>
@@ -58,6 +61,8 @@ final class BlockFaceLighting implements VertexConsumer {
     private static final float EDGE_TOLERANCE = 1.0E-3F;
     /** The least share of a normal's squared length along one axis for a straight face. */
     private static final float STRAIGHT_SHARE = 0.9999F;
+    /** How far the parts of a unit normal may differ, by rounding, in a tie between two faces. */
+    private static final float TIE_TOLERANCE = 1.0E-5F;
 
     /** The packed light of each face direction, by {@link Direction#get3DDataValue}. */
     private final int[] faceLight = new int[DIRECTIONS.length];
@@ -65,6 +70,9 @@ final class BlockFaceLighting implements VertexConsumer {
     private int masterLight;
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private CardinalLighting lighting = CardinalLighting.DEFAULT;
+    private final BooleanSupplier slopeRule;
+    /** The answer of {@link #slopeRule} at the last {@link #sample}. */
+    private boolean blendsSlopes;
     /** The game tick of the last {@link #sample}; none before the first. */
     private long sampledTick = Long.MIN_VALUE;
     /** The frame buffer that {@link #wrap} gave last; null before the first frame. */
@@ -78,6 +86,17 @@ final class BlockFaceLighting implements VertexConsumer {
     private float hingeZ;
     private float turnSin;
     private float turnCos = 1.0F;
+
+    /**
+     * Makes the lighting of one machine.
+     *
+     * @param slopeRule whether the loader's block lighter blends the shade of a sloped face
+     *                  ({@code IPlatformHelper.blendsSlopedFaceShade}); each new {@link #sample}
+     *                  asks it, since a player can change it while the game runs
+     */
+    BlockFaceLighting(BooleanSupplier slopeRule) {
+        this.slopeRule = slopeRule;
+    }
 
     /**
      * Samples the master cell and the six neighbours once per tick with the master's state, like
@@ -119,6 +138,7 @@ final class BlockFaceLighting implements VertexConsumer {
             }
         }
         this.lighting = level.cardinalLighting();
+        this.blendsSlopes = this.slopeRule.getAsBoolean();
     }
 
     /**
@@ -142,7 +162,8 @@ final class BlockFaceLighting implements VertexConsumer {
     /**
      * Says that the next vertices, until the next {@link #wrap}, are drawn turned about an upright
      * line, as a swinging door is. Each of them takes the light of the cell that it has unturned,
-     * so the part keeps its light while it swings; its shade follows the turned normal.
+     * so the part keeps its light while it swings; its shade follows the turned normal, blended
+     * on every loader, since no block model shows the part on its way.
      *
      * @param x     the line's x in the space of the frame's vertices
      * @param z     the line's z in that space
@@ -169,9 +190,23 @@ final class BlockFaceLighting implements VertexConsumer {
     }
 
     /**
-     * Returns the face shade of a normal: the shade of its face for a normal along an axis, else
-     * a blend of the shades of the faces it leans to, weighted by the squares of its parts. A
-     * zero normal gets the up shade, as a block face with no shade does.
+     * Returns the shade that the loader's block lighter gives a face of the idle block model with
+     * this normal, in the level and by the slope rule of the last {@link #sample}.
+     *
+     * @param x the normal's x part; the normal is of unit length
+     * @param y the normal's y part
+     * @param z the normal's z part
+     * @return the shade, from the lowest to the highest face shade
+     */
+    float shade(float x, float y, float z) {
+        return this.blendsSlopes ? blendedShade(this.lighting, x, y, z)
+                : this.lighting.byFace(nearestFace(x, y, z));
+    }
+
+    /**
+     * Returns the shade of a normal's face for a normal along an axis, else a blend of the shades
+     * of the faces it leans to, weighted by the squares of its parts. A zero normal gets the up
+     * shade, as a block face with no shade does.
      *
      * @param lighting the level's face shades
      * @param x        the normal's x part; the normal need not be unit length
@@ -179,7 +214,7 @@ final class BlockFaceLighting implements VertexConsumer {
      * @param z        the normal's z part
      * @return the shade, from the lowest to the highest face shade
      */
-    static float shade(CardinalLighting lighting, float x, float y, float z) {
+    static float blendedShade(CardinalLighting lighting, float x, float y, float z) {
         float xx = x * x;
         float yy = y * y;
         float zz = z * z;
@@ -194,8 +229,18 @@ final class BlockFaceLighting implements VertexConsumer {
     }
 
     /**
-     * Returns the face that a normal points to most; a tie goes to up or down first, then to
-     * east or west.
+     * Gives a vertex the normal of every machine vertex, under which the entity shader's own
+     * directional light adds nothing. The vertex colour must hold the face shade already.
+     *
+     * @param vertex the vertex that still needs its normal
+     */
+    static void evenNormal(VertexConsumer vertex) {
+        vertex.setNormal(LIGHT_X, LIGHT_Y, LIGHT_Z);
+    }
+
+    /**
+     * Returns the face that a normal of unit length points to most; a tie goes to up or down
+     * first, then to east or west.
      *
      * @param x the normal's x part
      * @param y the normal's y part
@@ -206,7 +251,7 @@ final class BlockFaceLighting implements VertexConsumer {
         float absX = Math.abs(x);
         float absY = Math.abs(y);
         float absZ = Math.abs(z);
-        if (absY >= absX && absY >= absZ) {
+        if (absY + TIE_TOLERANCE >= Math.max(absX, absZ)) {
             return y >= 0.0F ? Direction.UP : Direction.DOWN;
         }
         if (absX >= absZ) {
@@ -246,7 +291,9 @@ final class BlockFaceLighting implements VertexConsumer {
     @Override
     public void addVertex(float x, float y, float z, int color, float u, float v, int overlay,
             int light, float normalX, float normalY, float normalZ) {
-        int shaded = ARGB.scaleRGB(color, shade(this.lighting, normalX, normalY, normalZ));
+        float shade = this.turnSin == 0.0F ? shade(normalX, normalY, normalZ)
+                : blendedShade(this.lighting, normalX, normalY, normalZ);
+        int shaded = ARGB.scaleRGB(color, shade);
         buffer().addVertex(x, y, z, shaded, u, v, overlay,
                 light(x, y, z, normalX, normalY, normalZ), LIGHT_X, LIGHT_Y, LIGHT_Z);
     }

@@ -343,20 +343,10 @@ public class ModLangProvider extends LanguageProvider {
 
         String sheep = "tooltip.projectnublar.syringe.sheep.minecraft.";
         addVariant(sheep + "white", "White", "Sheep");
-        addVariant(sheep + "orange", "Orange", "Sheep");
-        addVariant(sheep + "magenta", "Magenta", "Sheep");
-        addVariant(sheep + "light_blue", "Light Blue", "Sheep");
-        addVariant(sheep + "yellow", "Yellow", "Sheep");
-        addVariant(sheep + "lime", "Lime", "Sheep");
         addVariant(sheep + "pink", "Pink", "Sheep");
         addVariant(sheep + "gray", "Gray", "Sheep");
         addVariant(sheep + "light_gray", "Light Gray", "Sheep");
-        addVariant(sheep + "cyan", "Cyan", "Sheep");
-        addVariant(sheep + "purple", "Purple", "Sheep");
-        addVariant(sheep + "blue", "Blue", "Sheep");
         addVariant(sheep + "brown", "Brown", "Sheep");
-        addVariant(sheep + "green", "Green", "Sheep");
-        addVariant(sheep + "red", "Red", "Sheep");
         addVariant(sheep + "black", "Black", "Sheep");
 
         String horse = "tooltip.projectnublar.syringe.horse.minecraft.";
@@ -641,6 +631,7 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.picker.donor", "Pick a donor");
         add("gui." + Constants.MODID + ".sequencer.edit.picker.swap", "Swap %s");
         add("gui." + Constants.MODID + ".sequencer.edit.picker.in_mix", "In mix");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.coats", "%s coats");
         add("gui." + Constants.MODID + ".sequencer.edit.picker.needs_dna", "Needs %s%% DNA");
         add("gui." + Constants.MODID + ".sequencer.edit.picker.list", "Animals");
         add("gui." + Constants.MODID + ".sequencer.edit.event.added", "%s added as a donor");
@@ -664,6 +655,7 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.risk.narration",
                 "Hatch risk %s%%, odd behavior %s%%");
         add("gui." + Constants.MODID + ".sequencer.edit.risk.summary", "Risk %s%% · %s");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.summary_risk", "Risk %s%%");
         add("gui." + Constants.MODID + ".sequencer.edit.gender.male", "Male");
         add("gui." + Constants.MODID + ".sequencer.edit.gender.female", "Female");
         add("gui." + Constants.MODID + ".sequencer.edit.gender.random", "Random");
@@ -687,6 +679,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "sure", "Sure at %s%% DNA");
         add(advanced + "chance", "%s%% chance of a random result");
         add(advanced + "unsure", "%s%% random");
+        add(advanced + "make_sure", "Make sure (1 slot)");
         add(advanced + "back", "‹ Phenotype");
         add(advanced + "variant", "Variant");
         add(advanced + "layers", "Layers");

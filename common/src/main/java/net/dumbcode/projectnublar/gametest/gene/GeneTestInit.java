@@ -39,8 +39,12 @@ public final class GeneTestInit {
                 "apacketwithnoopenmenuisignored",
                 () -> EditCheckGameTests::aPacketWithNoOpenMenuIsIgnored);
         TEST_FUNCTIONS.register(
-                "theserversetsthesureflagitself",
-                () -> EditCheckGameTests::theServerSetsTheSureFlagItself);
+                "onlyaclickmakesagenderpicksure",
+                () -> EditCheckGameTests::onlyAClickMakesAGenderPickSure);
+        // A sure gender needs an edit slot of its own (F1.4d).
+        TEST_FUNCTIONS.register(
+                "asuregenderalwayshasaneditslotthroughrandomedits",
+                () -> EditCheckGameTests::aSureGenderAlwaysHasAnEditSlotThroughRandomEdits);
         // The colour buttons and presets on the server (F1.5 Task 11).
         TEST_FUNCTIONS.register(
                 "anaturalrollleavesthegenomeunchanged",

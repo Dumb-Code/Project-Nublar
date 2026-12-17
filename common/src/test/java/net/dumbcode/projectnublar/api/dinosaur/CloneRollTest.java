@@ -369,6 +369,44 @@ class CloneRollTest {
     }
 
     /**
+     * Two edits fill the slots of a drive at 80 % DNA, so a Male beside them is stored as not sure
+     * and hatches so: 30 % of the eggs flip a coin, and half of those are female. Three clones open
+     * a third slot, and nothing changes until the player clicks for it (D906): then the stored Male
+     * is sure and every egg is male (D576, F1.4d).
+     */
+    @Test
+    void aMaleWithNoEditSlotAtEightyPercentHatchesFemaleInFifteenPercentOfTheEggs() {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityTypes.PIG);
+        sample.setDnaPercentage(0.8);
+        DriveData twoSlots = DriveData.EMPTY.withSample(sample);
+        DriveData threeSlots =
+                twoSlots.withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG)
+                        .withHatch(EntityTypes.PIG);
+        DinoData male = egg().withGenderChoice(GenderChoice.MALE, false);
+        male.setGeneValue(SPEED, 5);
+        male.setGeneValue(SIZE, 5);
+
+        assertEquals(0.15 * MANY_ROLLS, femalesOf(male, twoSlots), EVEN_ODDS_TOLERANCE);
+        assertEquals(0.15 * MANY_ROLLS, femalesOf(male, threeSlots), EVEN_ODDS_TOLERANCE);
+        assertEquals(0, femalesOf(male.withGenderChoice(GenderChoice.MALE, true), threeSlots));
+    }
+
+    /** The females among the eggs of a genome that a Sequencer holds for a drive. */
+    private static int femalesOf(DinoData genome, DriveData drive) {
+        DinoData stored = EditRules.withoutLostSure(genome, drive, EditGates.DEFAULTS);
+        RandomSource random = RandomSource.create(13);
+        int females = 0;
+        for (int i = 0; i < MANY_ROLLS; i++) {
+            if (roll(stored, species(), random).gender() == Gender.FEMALE) {
+                females++;
+            }
+        }
+        return females;
+    }
+
+    /**
      * An egg of the creative tab, or one saved before F1.5, holds the old gender gene and no gender
      * choice: it keeps the gender that the gene gives (2.0 male, else female).
      */

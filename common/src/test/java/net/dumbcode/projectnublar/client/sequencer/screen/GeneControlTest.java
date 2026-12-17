@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;
+import net.dumbcode.projectnublar.gui.widget.CycleChip;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.input.KeyEvent;
@@ -152,11 +153,12 @@ class GeneControlTest {
         assertEquals(
                 List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM),
                 GeneControl.genders(model(80, genome())));
-        DinoData male = GeneControl.gender(model(79, genome()), GenderChoice.MALE);
-        assertEquals(0, model(79, male).editsUsed());
+        DinoData unsure = GeneControl.gender(model(79, genome()), GenderChoice.MALE);
+        assertEquals(0, model(79, unsure).editsUsed());
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "chance", 30),
-                GeneControl.genderHint(model(79, male)));
+                GeneControl.genderHint(model(79, unsure)));
+        DinoData male = GeneControl.gender(model(80, genome()), GenderChoice.MALE);
         assertEquals(1, model(80, male).editsUsed());
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "sure", 80),
@@ -164,6 +166,35 @@ class GeneControlTest {
         DinoData reset = GeneControl.gender(model(80, male), GenderChoice.RANDOM);
         assertEquals(GenderChoice.RANDOM, reset.genderChoice());
         assertEquals(0, model(80, reset).editsUsed());
+    }
+
+    /**
+     * A Male picked at 79 % stays at its chance at 80 % with a free slot, and "Make sure" shows:
+     * its click makes the Male sure and takes the slot (D906).
+     */
+    @Test
+    void anUnsurePickWithAFreeSlotTurnsSureOnlyByTheMakeSureButton() {
+        DinoData unsure = GeneControl.gender(model(79, genome()), GenderChoice.MALE);
+        EditModel at = model(80, unsure);
+        assertFalse(at.isGenderSure(), "the DNA alone made the Male sure");
+        assertEquals(Component.translatable(GeneGrid.KEY + "unsure", 30), GeneControl.sexLine(at));
+        assertTrue(GeneControl.canMakeSure(at));
+
+        EditModel clicked = model(80, GeneControl.sure(at));
+
+        assertTrue(clicked.isGenderSure());
+        assertEquals(GenderChoice.MALE, clicked.candidate().genderChoice());
+        assertEquals(1, clicked.editsUsed());
+        assertEquals(EditVerdict.OK, clicked.verdict());
+        assertFalse(GeneControl.canMakeSure(clicked), "the button stays on a sure Male");
+    }
+
+    @Test
+    void theMakeSureButtonHidesWithTooLittleDnaNoFreeSlotOrRandom() {
+        DinoData male = genome().withGenderChoice(GenderChoice.MALE, false);
+        assertFalse(GeneControl.canMakeSure(model(79, male)), "at 79 % DNA");
+        assertFalse(GeneControl.canMakeSure(model(80, maleWithFullSlots())), "with full slots");
+        assertFalse(GeneControl.canMakeSure(model(80, genome())), "for Random");
     }
 
     @Test
@@ -194,9 +225,10 @@ class GeneControlTest {
             assertEquals(
                     Component.translatable(GeneGrid.KEY + "unsure", 30),
                     GeneControl.sexLine(model(79, pick)));
+            DinoData sure = GeneControl.gender(model(80, genome()), choice);
             assertEquals(
                     Component.translatable(GeneGrid.KEY + "sure", 80),
-                    GeneControl.sexLine(model(80, pick)));
+                    GeneControl.sexLine(model(80, sure)));
         }
     }
 
@@ -229,12 +261,19 @@ class GeneControlTest {
                             EditLayout.panelBox().width(),
                             font);
             assertEquals("No free edit slot", lock.shown().getString());
+            // The chip draws its text 4 px from its left edge and needs its 3 px of edge right.
+            assertEquals("Make sure (1 slot)", GeneControl.MAKE_SURE.getString());
+            int textRight = 4 + font.width(GeneControl.MAKE_SURE);
+            assertTrue(textRight + 3 <= GeneControl.MAKE_SURE_WIDTH, "the button is too narrow");
         } finally {
             Language.inject(before);
         }
         int lineBottom = GeneControl.SEX_LINE_TOP + font.lineHeight;
         assertTrue(lineBottom <= GeneControl.SEX_LOCK_TOP);
         assertTrue(lineBottom <= GeneControl.resetGenderTop(false));
+        assertTrue(lineBottom <= GeneControl.MAKE_SURE_TOP);
+        int buttonBottom = GeneControl.MAKE_SURE_TOP + CycleChip.HEIGHT;
+        assertTrue(buttonBottom <= GeneControl.resetGenderTop(true));
         int lockBottom = GeneControl.SEX_LOCK_TOP + font.lineHeight;
         assertTrue(lockBottom <= GeneControl.resetGenderTop(true));
         // The last pixel row is the panel's edge.
@@ -380,8 +419,8 @@ class GeneControlTest {
                             switch (letter) {
                                 case 'i' -> 2;
                                 case 'l' -> 3;
-                                case ' ', 't' -> 4;
-                                case 'f' -> 5;
+                                case ' ', 't', '(', ')' -> 4;
+                                case 'f', 'k' -> 5;
                                 default -> 6;
                             })
                     .sum();

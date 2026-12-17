@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -104,10 +104,11 @@ class EditNarrowLayoutTest {
 
     @Test
     void thePickerResizesItsScrollAreaAndTheWideLayoutReturnsAt351() {
-        AnimalPicker picker = new AnimalPicker(ignored -> {}, () -> {});
+        AnimalPicker picker = new AnimalPicker(ignored -> {}, () -> {}, () -> {});
         var target = new AnimalPicker.ForNewDonor();
         picker.place(EditLayout.panelBox(), ContrastLevel.STANDARD);
-        picker.open(target, List.of(), 0, new TestFont());
+        var donors = new DonorChoices(AnimalPickerTest.pool());
+        picker.open(target, new DinoData(), donors, 0, new TestFont());
         for (int width : new int[] {351, 320, 350, 351}) {
             EditLayout layout = EditLayout.forFrame(SequencerFrameLayout.isNarrow(width));
             picker.place(layout.picker, ContrastLevel.STANDARD);
@@ -183,7 +184,7 @@ class EditNarrowLayoutTest {
     }
 
     /** Fixed advances for placement without loading the game's glyphs. */
-    private static final class TestFont extends Font {
+    static final class TestFont extends Font {
         TestFont() {
             super(null);
         }

@@ -260,10 +260,7 @@ class GeneDataTableTest {
                     entry("parrot", "red_blue blue green yellow_blue gray"),
                     entry("rabbit", "brown white black white_splotched gold salt evil"),
                     entry("mooshroom", "red brown"),
-                    entry(
-                            "sheep",
-                            "white orange magenta light_blue yellow lime pink gray light_gray cyan"
-                                    + " purple blue brown green red black"),
+                    entry("sheep", "white pink gray light_gray brown black"),
                     entry("horse", "white creamy chestnut brown black gray dark_brown"),
                     entry("llama", "creamy white brown gray"));
 
@@ -345,18 +342,20 @@ class GeneDataTableTest {
         }
     }
 
-    /** A sheep's coat is the colour that the game draws the wool in, then that one darker. */
+    /**
+     * A sheep has a coat for its natural wool colours only: the colour that the game draws the wool
+     * in, then that one darker.
+     */
     @Test
     void aSheepsCoatIsItsWoolColour() throws IOException, URISyntaxException {
-        Map<String, List<Integer>> coats = colours(shippedFiles().get("sheep"));
-        for (DyeColor dye : DyeColor.values()) {
+        Map<String, List<Integer>> expected = new HashMap<>();
+        expected.put("base", List.of(0xB4947D, 0xB2B2B2));
+        for (String colour : VARIANTS.get("sheep").split(" ")) {
+            DyeColor dye = DyeColor.byName(colour, null);
             int wool = ARGB.transparent(ColorLerper.Type.SHEEP.getColor(dye));
-            assertEquals(
-                    List.of(wool, ARGB.scaleRGB(wool, DARKER_WOOL)),
-                    coats.get(dye.getName()),
-                    dye.getName());
+            expected.put(colour, List.of(wool, ARGB.scaleRGB(wool, DARKER_WOOL)));
         }
-        assertEquals(List.of(0xB4947D, 0xB2B2B2), coats.get("base"));
+        assertEquals(expected, colours(shippedFiles().get("sheep")));
     }
 
     /** The file itself holds a colour for each variant, so no donor falls back to another coat. */

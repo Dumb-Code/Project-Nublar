@@ -318,48 +318,46 @@ class EditCandidateTest {
     }
 
     /**
-     * A Male stored beside two edits turns sure at 80 % DNA in the check, and a sure pick uses an
-     * edit slot (D576): only the pick takes the genome over the drive's two slots. The page keeps
-     * the genome in view and shows the slot reason; a send that keeps all three goes back with the
-     * reason, and Random is sent (F8).
+     * A Male that is not sure stands beside two edits, which fill the slots at 80 % DNA. It uses no
+     * slot, so the page shows the genome with no reason, and a donor slider's change is sent with
+     * the Male as it is (D906; before, the check refused every change but Random).
      */
     @Test
-    void aGenomeThatOnlyItsSurePickTakesOverTheSlotsStaysInViewWithTheReason() {
+    void anUnsurePickBesideFullSlotsRefusesNoDonorChange() {
         this.drive = drive(80);
         DinoData server = twoEdits().withGenderChoice(GenderChoice.MALE, false);
 
         EditCandidate candidate = following(server);
+        candidate.pageShown(GATES);
 
         assertEquals(server, candidate.model().candidate());
-        assertEquals(List.of(EditVerdict.TOO_MANY_EDITS), this.refusals);
-        candidate.change(this.turtleSlider, withShare(server, EntityTypes.TURTLE, 10));
+        DinoData turtle = withShare(server, EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
         candidate.release(this.turtleSlider);
-        assertTrue(this.sent.isEmpty(), "a genome over the slots was sent");
-        assertEquals(
-                List.of(EditVerdict.TOO_MANY_EDITS, EditVerdict.TOO_MANY_EDITS), this.refusals);
-        DinoData random = server.withGenderChoice(GenderChoice.RANDOM, false);
-        candidate.change(this.turtleSlider, random);
-        candidate.release(this.turtleSlider);
-        assertEquals(List.of(random), this.sent);
+        assertEquals(List.of(turtle), this.sent);
+        assertTrue(this.refusals.isEmpty(), "the unsure Male gave a reason: " + this.refusals);
     }
 
     /**
-     * The slot reason of a genome that only its sure pick takes over the slots shows again when the
-     * page shows, as one given while another tab showed has gone; a genome in the slots gives none
-     * (F8).
+     * The server keeps its own sure flag, so only the edit with the player's click carries one: the
+     * change of a donor after it does not. An edit on its way while the drive loses and regains its
+     * DNA then never makes the pick sure again (D906).
      */
     @Test
-    void theSlotReasonShowsAgainWhenThePageShows() {
+    void onlyTheEditWithThePlayersClickCarriesTheSureFlag() {
         this.drive = drive(80);
-        EditCandidate over = following(twoEdits().withGenderChoice(GenderChoice.MALE, false));
-        over.pageShown(GATES);
-        assertEquals(
-                List.of(EditVerdict.TOO_MANY_EDITS, EditVerdict.TOO_MANY_EDITS), this.refusals);
+        EditCandidate candidate = following(baseOnly().withGenderChoice(GenderChoice.MALE, false));
+        DinoData sure = GeneControl.sure(candidate.model());
+        candidate.change(this.wolfSlider, sure);
+        candidate.release(this.wolfSlider);
+        assertTrue(this.sent.getFirst().genderSure(), "the click was not sent");
 
-        this.refusals.clear();
-        EditCandidate inSlots = following(twoEdits());
-        inSlots.pageShown(GATES);
-        assertTrue(this.refusals.isEmpty(), "a genome in its slots gave the slot reason");
+        DinoData turtle = withShare(sure, EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+
+        assertFalse(this.sent.get(1).genderSure(), "a donor change carries a click");
+        assertTrue(candidate.model().isGenderSure(), "the page lost the sure Male");
     }
 
     /**
@@ -384,8 +382,8 @@ class EditCandidateTest {
     }
 
     /**
-     * A genome that is over the edit slots with Random too, a coloured layer beside two edits and
-     * the sure Male, starts from a clean genome with no reason (F2, F8).
+     * A genome that is over the edit slots without its Male too, a coloured layer beside two edits,
+     * starts from a clean genome with no reason (F2, F8).
      */
     @Test
     void aGenomeOverTheSlotsForAnotherReasonStartsFromACleanGenome() {
@@ -404,41 +402,70 @@ class EditCandidateTest {
 
     /**
      * In 0.0.33 a Green Parrot gave the blue of the first parrot coat; now it gives only its own
-     * green. A genome saved with that blue loses the blue alone: its mix and its gene edit stay in
-     * view and go with the next send (F1.4d A9d).
+     * green. A genome saved with that blue shows and counts it, as synthesis prints it. The
+     * player's next change drops the blue alone: the mix and the gene edit go with it (F1.4d A9d,
+     * A14).
      */
     @Test
-    void aSavedColourOfAnotherVariantLeavesAloneAndTheOtherEditsStay() {
+    void aSavedColourThatTheDriveLocksShowsUntilTheNextChangeDropsItAlone() {
         DinoData server = savedParrotGenome(drive(100));
 
         EditCandidate candidate = following(server);
 
-        DinoData kept = server.withLayerColours(Map.of());
         assertEquals(EditVerdict.COLOUR_LOCKED, model(server).verdict());
-        assertEquals(kept, candidate.model().candidate());
-        assertEquals(Map.of(Genes.byName("immunity"), 5.0), kept.getAdvancedGenes());
-        assertEquals(20, kept.getEntityPercentage(greenParrot), TOLERANCE, "the parrot's share");
+        assertEquals(server, candidate.model().candidate());
+        assertEquals(2, candidate.model().editsUsed(), "the locked blue is not counted");
         assertTrue(this.refusals.isEmpty(), "the start gave a reason: " + this.refusals);
 
-        DinoData turtle = withShare(kept, EntityTypes.TURTLE, 10);
+        DinoData turtle = withShare(server, EntityTypes.TURTLE, 10);
         candidate.change(this.turtleSlider, turtle);
+        assertEquals(1, candidate.model().editsUsed(), "the change still counts the blue");
         candidate.release(this.turtleSlider);
-        assertEquals(List.of(turtle), this.sent);
+        DinoData kept = turtle.withLayerColours(Map.of());
+        assertEquals(List.of(kept), this.sent);
+        assertEquals(Map.of(Genes.byName("immunity"), 5.0), kept.getAdvancedGenes());
+        assertEquals(20, kept.getEntityPercentage(greenParrot), TOLERANCE, "the parrot's share");
+    }
+
+    /** A colour try starts without the locked colours, so Apply never sends one of them. */
+    @Test
+    void aColourTryTakesNoLockedColourOfTheStart() {
+        EditCandidate candidate = following(savedParrotGenome(drive(100)));
+        VariantLayer layer = VariantLayer.ownSet("base");
+        Map<VariantLayer, LayerColour> swatch = Map.of(layer, LayerColour.of(0x9CDA00));
+
+        assertEquals(Map.of(), candidate.withoutLocked(Map.of(layer, LayerColour.of(PARROT_BLUE))));
+        assertEquals(swatch, candidate.withoutLocked(swatch));
+    }
+
+    /** A control back at its start, or a click that moves nothing, keeps the locked colours. */
+    @Test
+    void aControlThatChangesNothingKeepsTheLockedColours() {
+        DinoData server = savedParrotGenome(drive(100));
+        EditCandidate candidate = following(server);
+        candidate.change(this.turtleSlider, withShare(server, EntityTypes.TURTLE, 10));
+        candidate.change(this.turtleSlider, server);
+        assertEquals(server, candidate.model().withoutEmptyDonors(), "a click drops the blue");
+
+        assertFalse(candidate.release(this.turtleSlider));
+
+        assertTrue(this.sent.isEmpty(), "an unchanged genome was sent: " + this.sent);
+        assertEquals(server, candidate.model().candidate());
     }
 
     /**
-     * The same save with a Male that turned sure at 80 % DNA, one edit over the two slots: without
-     * the locked blue all three fit, so the Male and the gene edit stay (F1.4d A9d).
+     * The same save with a sure Male, one edit over the two slots at 80 % DNA: the Male turns not
+     * sure, as on the server, and the blue and the gene edit stay in view (F1.4d A9d, A14).
      */
     @Test
-    void aSavedColourOfAnotherVariantBesideASurePickKeepsThePick() {
-        DinoData server = savedParrotGenome(drive(80)).withGenderChoice(GenderChoice.MALE, false);
+    void aLockedColourBesideASurePickThatLostItsSlotKeepsThePick() {
+        DinoData server = savedParrotGenome(drive(80)).withGenderChoice(GenderChoice.MALE, true);
 
         EditCandidate candidate = following(server);
 
-        assertEquals(EditVerdict.TOO_MANY_EDITS, model(server).verdict());
-        assertEquals(server.withLayerColours(Map.of()), candidate.model().candidate());
-        assertEquals(EditVerdict.OK, candidate.model().verdict());
+        assertEquals(server, candidate.model().candidate());
+        assertFalse(candidate.model().isGenderSure());
+        assertEquals(2, candidate.model().editsUsed());
     }
 
     /**
