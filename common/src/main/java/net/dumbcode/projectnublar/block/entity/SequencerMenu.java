@@ -29,7 +29,7 @@ import net.minecraft.world.inventory.Slot;
  *
  * A machine slot or a player inventory slot is on only while the screen opens it ({@link
  * #setActive}); all start off, so the chip and the tank slot, which the screen never opens, stay
- * hidden. The data slots are the framework's, then the 11 values of the screen ({@link
+ * hidden. The data slots are the framework's, then the 17 values of the screen ({@link
  * #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
@@ -39,7 +39,8 @@ import net.minecraft.world.inventory.Slot;
 public final class SequencerMenu extends MachineMenu {
     /**
      * The {@code clickMenuButton} ids sent by the Sequencer screen. The numeric wire values
-     * (99–102) are a frozen network contract; the colour buttons of the Edit tab take 103–105.
+     * (99–102) are a frozen network contract; the colour buttons of the Edit tab take 103–105 and
+     * Cancel of the Synthesis tab 106.
      */
     public enum MenuButton {
         TOGGLE_SYNTH(99),
@@ -48,7 +49,8 @@ public final class SequencerMenu extends MachineMenu {
         SYNTH_TAB(102),
         COLOUR_NATURAL(103),
         COLOUR_RANDOM(104),
-        COLOUR_RESET(105);
+        COLOUR_RESET(105),
+        CANCEL_SYNTH(106);
 
         private final int id;
 
@@ -93,7 +95,7 @@ public final class SequencerMenu extends MachineMenu {
     /** The plant matter slot. */
     public final Slot plantMatterInputSlot;
 
-    /** The empty test tube slot. */
+    /** The embryo input slot of synthesis. */
     public final Slot emptyVialInputSlot;
 
     /** The synthesis output slot. */
@@ -120,7 +122,7 @@ public final class SequencerMenu extends MachineMenu {
     /** The Synthesis tab's view of the plant matter slot. */
     public final CloneDisplaySlot plantMatterInputDisplaySlot;
 
-    /** The Synthesis tab's view of the empty test tube slot. */
+    /** The Synthesis tab's view of the embryo input slot. */
     public final CloneDisplaySlot emptyVialInputDisplaySlot;
 
     /** The Synthesis tab's view of the synthesis output slot. */
@@ -154,8 +156,8 @@ public final class SequencerMenu extends MachineMenu {
         this.boneMatterInputSlot = this.slots.get(SequencerMachine.SLOT_BONE_MATTER);
         this.sugarInputSlot = this.slots.get(SequencerMachine.SLOT_SUGAR);
         this.plantMatterInputSlot = this.slots.get(SequencerMachine.SLOT_PLANT_MATTER);
-        this.emptyVialInputSlot = this.slots.get(SequencerMachine.SLOT_EMPTY_TUBE_INPUT);
-        this.dnaTestTubeOutputSlot = this.slots.get(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT);
+        this.emptyVialInputSlot = this.slots.get(SequencerMachine.SLOT_EMBRYO_INPUT);
+        this.dnaTestTubeOutputSlot = this.slots.get(SequencerMachine.SLOT_SYNTHESIS_OUTPUT);
         this.inventorySlots =
                 List.copyOf(
                         this.slots.subList(
@@ -245,9 +247,9 @@ public final class SequencerMenu extends MachineMenu {
     }
 
     /**
-     * Switches synthesis on or off for {@link MenuButton#TOGGLE_SYNTH}; hands a colour button on
-     * the server to the colour hook ({@link #setColourButtons}); accepts the tab ids and does
-     * nothing for them.
+     * Switches synthesis on or off for {@link MenuButton#TOGGLE_SYNTH} and cancels a run for {@link
+     * MenuButton#CANCEL_SYNTH}; hands a colour button on the server to the colour hook ({@link
+     * #setColourButtons}); accepts the tab ids and does nothing for them.
      *
      * @return true for an id of {@link MenuButton}
      */
@@ -255,6 +257,10 @@ public final class SequencerMenu extends MachineMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (id == MenuButton.TOGGLE_SYNTH.getId()) {
             this.sequencer.toggleSynth();
+            return true;
+        }
+        if (id == MenuButton.CANCEL_SYNTH.getId()) {
+            this.sequencer.cancelSynthesis();
             return true;
         }
         for (MenuButton button : COLOUR_BUTTONS) {

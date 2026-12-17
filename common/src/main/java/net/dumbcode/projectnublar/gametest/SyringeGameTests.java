@@ -6,10 +6,12 @@ import java.util.Set;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.CreativeTabInit;
@@ -714,14 +716,19 @@ public final class SyringeGameTests {
         }
     }
 
-    /** The egg printer accepts a drawn embryo through its existing input slot. */
-    public static void theEggPrinterSlotTakesTheEmbryoSyringe(GameTestHelper helper) {
+    /** The Egg Printer takes a dinosaur embryo, and neither an empty syringe nor a bird embryo. */
+    public static void theEggPrinterSlotRefusesTheBirdEmbryoSyringe(GameTestHelper helper) {
         Player player = player(helper, 1);
         var slot = new EggPrinterMenu(0, player.getInventory()).getSlot(0);
         helper.assertFalse(
                 slot.mayPlace(player.getItemInHand(HAND)), "printer took an empty syringe");
         drawInLove(helper, player, EntityTypes.CHICKEN);
-        helper.assertTrue(slot.mayPlace(player.getItemInHand(HAND)), "printer refused the embryo");
+        assertEmbryo(helper, player.getItemInHand(HAND));
+        helper.assertFalse(
+                slot.mayPlace(player.getItemInHand(HAND)), "printer took the bird embryo");
+        var rex = DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get());
+        helper.assertTrue(
+                slot.mayPlace(SyringeItem.dinoEmbryo(rex)), "printer refused a dinosaur embryo");
         helper.succeed();
     }
 

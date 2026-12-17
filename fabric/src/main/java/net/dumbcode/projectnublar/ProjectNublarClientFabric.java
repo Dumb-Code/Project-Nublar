@@ -49,9 +49,7 @@ import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -151,15 +149,13 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     }
 
     /**
-     * Stores the synced recipes of each type in {@link RecipeInit#SYNCED_TYPES}, then logs at debug
-     * level whether the unincubated egg recipe arrived. Fabric API sends only the recipes of the
-     * serializers that {@code ProjectNublarFabric} registered for sync, and fires this on the
-     * client thread.
+     * Stores the synced recipes of each type in {@link RecipeInit#SYNCED_TYPES}, then logs the
+     * number of types at debug level. Fabric API sends only the recipes of the serializers that
+     * {@code ProjectNublarFabric} registered for sync, and fires this on the client thread.
      */
     private static void storeRecipes(SynchronizedRecipes recipes) {
         RecipeInit.SYNCED_TYPES.forEach(type -> store(recipes, type.get()));
-        Constants.LOG.debug("recipes received: {} types, unincubated egg present: {}", RecipeInit.SYNCED_TYPES.size(),
-                ClientRecipeStore.has(ResourceKey.create(Registries.RECIPE, Constants.modLoc("unincubated_egg"))));
+        Constants.LOG.debug("recipes received: {} types", RecipeInit.SYNCED_TYPES.size());
     }
 
     /**

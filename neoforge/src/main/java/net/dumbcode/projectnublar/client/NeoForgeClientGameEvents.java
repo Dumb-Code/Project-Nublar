@@ -11,8 +11,6 @@ import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeMap;
@@ -37,16 +35,15 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 public final class NeoForgeClientGameEvents {
 
     /**
-     * Stores the recipes of each type that the server sent, then logs at debug level whether the
-     * unincubated egg recipe arrived. NeoForge fires this on the client thread.
+     * Stores the recipes of each type that the server sent, then logs the number of types at debug
+     * level. NeoForge fires this on the client thread.
      *
      * @param event the event with the recipe types and recipes that the server sent
      */
     @SubscribeEvent
     public static void storeRecipes(RecipesReceivedEvent event) {
         event.getRecipeTypes().forEach(type -> store(event.getRecipeMap(), type));
-        Constants.LOG.debug("recipes received: {} types, unincubated egg present: {}", event.getRecipeTypes().size(),
-                ClientRecipeStore.has(ResourceKey.create(Registries.RECIPE, Constants.modLoc("unincubated_egg"))));
+        Constants.LOG.debug("recipes received: {} types", event.getRecipeTypes().size());
     }
 
     /**

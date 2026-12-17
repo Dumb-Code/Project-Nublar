@@ -4,12 +4,10 @@ import net.dumbcode.projectnublar.machine.TieredUpgradeItem;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 
 /**
- * A tank upgrade: a {@code TANK} upgrade of a tier for the framework machines, and the amounts
- * that the old machines read from it.
+ * A tank upgrade: a {@code TANK} upgrade of a tier for the framework machines, which read what the
+ * tier holds from the config, and one amount of the machines before the framework.
  */
 public class TankItem extends TieredUpgradeItem {
-    private final int synthFluid;
-    private final int synthPlant;
     private final int incPlant;
 
     /**
@@ -17,25 +15,11 @@ public class TankItem extends TieredUpgradeItem {
      *
      * @param properties  the item properties, with the item's registry key
      * @param tier        the upgrade tier for the framework machines: 1 or more
-     * @param synthFluid  the old Sequencer's water capacity
-     * @param synthPlant  the old Sequencer's plant matter capacity
      * @param incPlant    a plant matter capacity that no machine reads today; -1 for no limit
      */
-    public TankItem(Properties properties, int tier, int synthFluid, int synthPlant, int incPlant) {
+    public TankItem(Properties properties, int tier, int incPlant) {
         super(properties, UpgradeKind.TANK, tier);
-        this.synthFluid = synthFluid;
-        this.synthPlant = synthPlant;
         this.incPlant = incPlant;
-    }
-
-    /** Returns the old Sequencer's water capacity with this tank. */
-    public int getSynthFluid() {
-        return synthFluid;
-    }
-
-    /** Returns the old Sequencer's plant matter capacity with this tank. */
-    public int getSynthPlant() {
-        return synthPlant;
     }
 
     /** Returns the plant matter capacity that no machine reads today; -1 for no limit. */

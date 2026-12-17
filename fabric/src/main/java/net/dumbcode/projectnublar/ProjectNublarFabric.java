@@ -27,7 +27,6 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.IdAliases;
-import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -39,7 +38,6 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -54,8 +52,8 @@ import net.neoforged.fml.config.ModConfig;
 /**
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
- * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe,
- * species, animal card and gene data sync, the wire-spool repair and the power network tick, plus
+ * data-load condition type, entity attributes, the fossil veins, the payloads, the species,
+ * animal card and gene data sync, the wire-spool repair and the power network tick, plus
  * the Fabric-only Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
@@ -89,9 +87,11 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
                 SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
                         helper, FabricItemPipe::move));
-        ProcessorFluidStorage.register();
+        MachineFluidStorage.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> FabricProcessorPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
+                () -> FabricSequencerPipeGameTest::checkPipeWater);
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.
@@ -117,8 +117,6 @@ public class ProjectNublarFabric implements ModInitializer {
                 GenerationStep.Decoration.UNDERGROUND_ORES, ResourceKey.create(Registries.PLACED_FEATURE, Constants.modLoc(vein))));
         NublarPayloads.SERVERBOUND.forEach(ProjectNublarFabric::registerServerbound);
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarFabric::registerClientbound);
-        // Fabric API syncs recipes by serializer, so only Nublar's crafting recipes travel to clients.
-        RecipeSynchronization.synchronizeRecipeSerializer(RecipeInit.UNINCUBATED_EGG.get());
         // Fires on the server thread for a joining player and, after /reload, once per player.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
             Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload());

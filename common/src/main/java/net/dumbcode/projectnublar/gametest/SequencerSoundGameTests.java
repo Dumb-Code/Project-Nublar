@@ -10,6 +10,7 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertIssue
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.configRunTicks;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.fullTubes;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.loadedFrom;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeGenerator;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeWithSsd;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.rexTube;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.saved;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
@@ -28,7 +30,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -45,8 +46,9 @@ import net.minecraft.world.level.block.Blocks;
  * ModGameTestProvider} writes their test instances.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 480 for {@code
- * eachsequencerstateplaysitsownevent} (3 + 200 + 40 + 30 ticks) and 320 for {@code
- * aheldrunplaysthefinishedsoundonlywhenitends} (200 + 10 + 2 ticks).
+ * eachsequencerstateplaysitsownevent} (3 + 200 + 40 + 30 ticks), 320 for {@code
+ * aheldrunplaysthefinishedsoundonlywhenitends} (200 + 10 + 2 ticks) and 100 for {@code
+ * synthesisaloneplaysitsstartitspowerdownanditsfinishedsound} (3 + 30 + 10 + 3 ticks).
  */
 public final class SequencerSoundGameTests {
     /** The ticks with no energy after which the Sequencer has set {@code NO_POWER}. */
@@ -58,9 +60,6 @@ public final class SequencerSoundGameTests {
     /** The ticks after the leftover slot gets room by which a held run has ended. */
     private static final int HELD_END_TICKS = 2;
 
-    /** Units of each solid ingredient consumed by one synthesis job. */
-    private static final int SYNTHESIS_INGREDIENTS = 8;
-
     private SequencerSoundGameTests() {
         throw new AssertionError("No instances");
     }
@@ -69,11 +68,12 @@ public final class SequencerSoundGameTests {
      * Each work state plays its own event, once, at its edge. A tube goes into a powered Sequencer
      * with an SSD: by the third tick the start sound has played once and nothing else. When the run
      * ends, the finished sound has played once. A second tube starts the work again, which plays
-     * the start sound a second time. A synthesis job finishes during that second run and plays its
-     * own event. In the middle of the sequencing run the power stops: once {@code NO_POWER} is set,
-     * the power-down sound has played once, and the second run has played no finished sound. The
-     * working loop never plays on the server. The counts are per supplier, so the test first checks
-     * that each supplier gives its own event.
+     * the start sound a second time. In the middle of that run the power stops: once {@code
+     * NO_POWER} is set, the power-down sound has played once, and the second run has played no
+     * finished sound. The working loop never plays on the server, and with no synthesis its
+     * finished sound does not play. The counts are per supplier, so the test first checks that each
+     * supplier gives its own event. The synthesis sounds are in {@link
+     * #synthesisAlonePlaysItsStartItsPowerDownAndItsFinishedSound}.
      */
     public static void eachSequencerStatePlaysItsOwnEvent(GameTestHelper helper) {
         assertEvent(helper, SequencerMachine.START_SOUND, SequencerSounds.START_ID);
@@ -101,17 +101,11 @@ public final class SequencerSoundGameTests {
                             assertForty(helper, sequencer, id, "after the first run");
                             assertSounds(helper, sequencer, 1, 1, 0, 0, "after the first run");
                             sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube());
-                            startSynthesis(sequencer);
                         })
                 .thenExecuteAfter(
                         MID_RUN_TICKS,
                         () -> {
-                            assertSounds(helper, sequencer, 2, 1, 1, 0, "after synthesis");
-                            helper.assertTrue(
-                                    !sequencer
-                                            .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
-                                            .isEmpty(),
-                                    "synthesis produced no output tube");
+                            assertSounds(helper, sequencer, 2, 1, 0, 0, "in the second run");
                             helper.setBlock(MASTER.east(), Blocks.AIR.defaultBlockState());
                             sequencer.getEnergyStorage().setEnergy(0);
                         })
@@ -119,12 +113,58 @@ public final class SequencerSoundGameTests {
                         STALL_TICKS,
                         () -> {
                             assertIssue(helper, sequencer, MachineIssue.NO_POWER);
-                            assertSounds(helper, sequencer, 2, 1, 1, 1, "with no power");
+                            assertSounds(helper, sequencer, 2, 1, 0, 1, "with no power");
                             helper.assertValueEqual(
                                     sequencer.soundsPlayed(SequencerMachine.WORKING_SOUND),
                                     0,
                                     "working loops played on the server");
                         })
+                .thenSucceed();
+    }
+
+    /**
+     * A synthesis with no sample in the machine plays its own sounds: the start sound once at
+     * Begin, the power-down sound once when the power goes in the middle of the run, and the
+     * synthesis finished sound once when the run ends after the power is back. The work starts
+     * again at that moment, which plays the start sound a second time. The finished sound of
+     * sequencing never plays.
+     */
+    public static void synthesisAlonePlaysItsStartItsPowerDownAndItsFinishedSound(
+            GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        placeGenerator(helper, MASTER);
+        SequencerMachine.rigSynthesis(sequencer);
+        sequencer.setItem(
+                SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> {
+                    assertSounds(helper, sequencer, 0, 0, 0, 0, "before Begin");
+                    helper.assertTrue(sequencer.beginSynthesis(null), "Begin did not start");
+                })
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            assertSounds(helper, sequencer, 1, 0, 0, 0, "after Begin");
+                            helper.setBlock(MASTER.east(), Blocks.AIR.defaultBlockState());
+                            sequencer.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            assertIssue(helper, sequencer, MachineIssue.NO_POWER);
+                            assertSounds(helper, sequencer, 1, 0, 0, 1, "with no power");
+                            placeGenerator(helper, MASTER);
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                SyringeItem.isDinoEmbryo(
+                                        sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)),
+                                "synthesis made no dinosaur-embryo syringe"))
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> assertSounds(helper, sequencer, 2, 0, 1, 1, "after the run"))
                 .thenSucceed();
     }
 
@@ -340,30 +380,6 @@ public final class SequencerSoundGameTests {
     private static void replaceWithLoadedCopy(
             GameTestHelper helper, SequencerBlockEntity sequencer) {
         loadedFrom(helper, sequencer, saved(helper, sequencer));
-    }
-
-    /**
-     * Fills the synthesis inputs with the dev chip and presses Begin. The Edit data gets the rig's
-     * dinosaur base first ({@link SequencerMachine#rigEditData}): the drive holds 40 %, below the
-     * clone threshold, so Begin would refuse Edit data with no dinosaur base.
-     */
-    private static void startSynthesis(SequencerBlockEntity sequencer) {
-        SequencerMachine.rigEditData(sequencer);
-        sequencer.setItem(
-                SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        sequencer.setItem(
-                SequencerMachine.SLOT_BONE_MATTER,
-                new ItemStack(Items.BONE_MEAL, SYNTHESIS_INGREDIENTS));
-        sequencer.setItem(
-                SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, SYNTHESIS_INGREDIENTS));
-        sequencer.setItem(
-                SequencerMachine.SLOT_PLANT_MATTER,
-                new ItemStack(Items.OAK_LEAVES, SYNTHESIS_INGREDIENTS));
-        sequencer.setItem(
-                SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
-                new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-        sequencer.toggleSynth();
     }
 
     /** Checks that a sound supplier gives the registered event with the id {@code expected}. */

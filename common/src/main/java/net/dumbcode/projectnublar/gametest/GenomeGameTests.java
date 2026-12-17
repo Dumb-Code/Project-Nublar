@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -839,7 +840,10 @@ public final class GenomeGameTests {
                                 "the unedited rig genome acquired a source drive"));
     }
 
-    /** Stocks a powered Sequencer with the real rig and the machine chain's ten-tick dev chip. */
+    /**
+     * Stocks a powered Sequencer with the real rig, then with the inputs and the full drive of a
+     * synthesis ({@link SequencerMachine#rigSynthesis}) and the machine chain's ten-tick dev chip.
+     */
     public static SequencerBlockEntity rigForSynthesis(GameTestHelper helper) {
         SequencerBlockEntity sequencer =
                 SequencerGameTests.placeAssembled(helper, SequencingFixtures.MASTER);
@@ -852,30 +856,32 @@ public final class GenomeGameTests {
                         .withPosition(Vec3.atCenterOf(sequencer.getBlockPos()))
                         .withSuppressedOutput();
         server.getCommands().performPrefixedCommand(source, "projectnublar machine rig sequencer");
+        SequencerMachine.rigSynthesis(sequencer);
         sequencer.setItem(
                 SequencerMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         return sequencer;
     }
 
     /**
-     * Checks the synthesized tube, hatches its genome and checks the animal after its first ticks.
-     * {@code HatchLedger.collect} clears this drive's waiting hatches from the shared ledger.
+     * Checks the dinosaur-embryo syringe of a synthesis, hatches its genome and checks the animal
+     * after its first ticks. {@code HatchLedger.collect} clears this drive's waiting hatches from
+     * the shared ledger.
      */
     public static void synthesizeAndHatchRex(
             GameTestHelper helper, SequencerBlockEntity sequencer, Consumer<Dinosaur> check) {
         DinoData expected = sequencer.getDinoData().copy();
-        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        int output = SequencerMachine.SLOT_SYNTHESIS_OUTPUT;
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(sequencer::toggleSynth)
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                sequencer.getItem(output).is(ItemInit.TEST_TUBE_ITEM.get()),
-                                "synthesis produced no tube"))
+                                SyringeItem.isDinoEmbryo(sequencer.getItem(output)),
+                                "synthesis produced no dinosaur-embryo syringe"))
                 .thenExecute(() -> {
-                    DinoData tube = DinoData.fromStack(sequencer.removeItem(output, 1));
-                    helper.assertValueEqual(tube, expected, "the synthesized genome");
-                    hatchRexEgg(helper, tube);
+                    DinoData genome = DinoData.fromStack(sequencer.removeItem(output, 1));
+                    helper.assertValueEqual(genome, expected, "the synthesized genome");
+                    hatchRexEgg(helper, genome);
                     HatchLedger.of(helper.getLevel()).collect(SequencingFixtures.drive(sequencer));
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> check.accept(onlyRex(helper)))

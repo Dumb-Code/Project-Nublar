@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
-import net.dumbcode.projectnublar.recipe.UnincubatedEggRecipeBuilder;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
@@ -44,11 +43,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
                 .save(this.output);
 
-        UnincubatedEggRecipeBuilder.shapeless(this.items, RecipeCategory.MISC, ItemInit.UNINCUBATED_EGG.get())
-                .requires(ItemInit.ARTIFICIAL_EGG.get())
-                .requires(ItemInit.TEST_TUBE_ITEM.get())
-                .unlockedBy("has_artificial_egg", this.has(ItemInit.ARTIFICIAL_EGG.get()))
-                .save(this.output);
         this.addMachineUpgrades();
         this.addPowerBlocks();
         this.addProcessorItems();

@@ -16,32 +16,38 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.world.level.material.Fluid;
 
-/** Fabric's droplet view of a Processor's single mB tank. Accessed on the game thread. */
-final class ProcessorFluidStorage extends SnapshotParticipant<ResourceAmount<Fluid>>
+/**
+ * Fabric's droplet view of the single mB tank of a Processor or a Sequencer. Accessed on the game
+ * thread.
+ */
+final class MachineFluidStorage extends SnapshotParticipant<ResourceAmount<Fluid>>
         implements SingleSlotStorage<FluidVariant> {
     private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000;
     // All cells must enlist the same snapshot participant, even in nested pipe transactions.
     // Weak values avoid retaining an unloaded machine through its storage's tank reference.
-    private static final ConcurrentMap<FluidTank, ProcessorFluidStorage> storages =
+    private static final ConcurrentMap<FluidTank, MachineFluidStorage> storages =
             new MapMaker().weakKeys().weakValues().makeMap();
     private final FluidTank tank;
 
-    private ProcessorFluidStorage(FluidTank tank) {
+    private MachineFluidStorage(FluidTank tank) {
         this.tank = tank;
     }
 
     static void register() {
         var processor = BlockInit.PROCESSOR_MACHINE;
+        var sequencer = BlockInit.SEQUENCER;
         // Fabric tries a block-specific provider before any fallback, including Balm's.
         FluidStorage.SIDED.registerForBlockEntities(
                 (entity, side) -> {
                     var tank = ((BalmFluidTankProvider) entity).getFluidTank(side);
                     return tank == null
                             ? Storage.empty()
-                            : storages.computeIfAbsent(tank, ProcessorFluidStorage::new);
+                            : storages.computeIfAbsent(tank, MachineFluidStorage::new);
                 },
                 processor.masterType().get(),
-                processor.partType().get());
+                processor.partType().get(),
+                sequencer.masterType().get(),
+                sequencer.partType().get());
     }
 
     @Override

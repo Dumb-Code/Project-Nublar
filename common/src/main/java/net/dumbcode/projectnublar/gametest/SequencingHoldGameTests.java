@@ -32,6 +32,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 
 /**
@@ -173,8 +174,9 @@ public final class SequencingHoldGameTests {
     /**
      * A hopper above the Sequencer that pushes plain tubes, the leftover item, never puts one into
      * the leftover slot, and no tube is lost: with 63 tubes in the leftover slot and two samples,
-     * the first run ends (64 tubes) and the second holds at its end. The hopper's tubes are in the
-     * empty tube slot of synthesis, and every tube is in a slot or in the hopper.
+     * the first run ends (64 tubes) and the second holds at its end. No slot of the Sequencer takes
+     * a plain tube, so every tube is in the leftover slot or in the hopper. The hopper does push:
+     * its sugar goes in.
      */
     public static void aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem(GameTestHelper helper) {
         SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
@@ -187,6 +189,7 @@ public final class SequencingHoldGameTests {
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copyWithCount(2));
         HopperBlockEntity feeder = placeHopper(helper, MASTER.above(2), Direction.DOWN);
         feeder.setItem(0, new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), SMALL_STACK));
+        feeder.setItem(1, new ItemStack(Items.SUGAR));
 
         helper.startSequence()
                 .thenExecuteAfter(
@@ -194,15 +197,21 @@ public final class SequencingHoldGameTests {
                         () -> {
                             ItemStack leftover = leftover(sequencer);
                             assertPlainTubes(helper, leftover, stackLimit, "the leftover slot");
-                            int emptyTubes =
-                                    sequencer
-                                            .getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT)
-                                            .getCount();
-                            int inHopper = feeder.countItem(ItemInit.TEST_TUBE_ITEM.get());
+                            helper.assertTrue(
+                                    sequencer.getItem(SequencerMachine.SLOT_EMBRYO_INPUT).isEmpty(),
+                                    "the embryo slot took a tube from the hopper");
                             helper.assertValueEqual(
-                                    leftover.getCount() + emptyTubes + inHopper,
-                                    stackLimit - 1 + SMALL_STACK + 1,
-                                    "tubes in the slots and the hopper");
+                                    feeder.countItem(ItemInit.TEST_TUBE_ITEM.get()),
+                                    SMALL_STACK,
+                                    "tubes left in the hopper");
+                            helper.assertValueEqual(
+                                    feeder.countItem(Items.SUGAR), 0, "sugar left in the hopper");
+                            helper.assertValueEqual(
+                                    sequencer
+                                            .sequencerData()
+                                            .get(SequencerBlockEntity.DATA_SUGAR_LEVEL),
+                                    1,
+                                    "sugar in the Sequencer");
                             assertForty(helper, sequencer, id, "one run");
                             helper.assertValueEqual(samples(sequencer), 1, "samples left");
                             assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);

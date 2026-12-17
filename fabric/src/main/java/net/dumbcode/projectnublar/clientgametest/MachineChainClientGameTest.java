@@ -353,9 +353,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         beginSynthesis(context, world, sequencer, storageName);
         closeMachine(context, world);
         world.getServer().waitFor(server -> !sequencer.getItem(
-                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(), 25);
+                SequencerMachine.SLOT_SYNTHESIS_OUTPUT).isEmpty(), 25);
         world.getServer().runOnServer(server -> requireRexData(
-                sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT),
+                sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT),
                 "Sequencer synthesis output"));
         captureSynthesizedTube(context, world);
     }
@@ -434,7 +434,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 new ItemStack(Items.SUGAR, MATTER_COUNT));
         sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_COUNT));
-        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
+        sequencer.setItem(SequencerMachine.SLOT_EMBRYO_INPUT,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
     }
 
@@ -560,7 +560,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static void loadIncubator(ServerLevel level, Machines machines) {
         ItemStack egg = machines.printer().removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
         ItemStack tube = machines.sequencer().removeItem(
-                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
+                SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
         CraftingInput grid = CraftingInput.of(2, 1, List.of(egg, tube));
         ItemStack unincubated = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
                 .filter(holder -> holder.id().identifier().equals(UNINCUBATED_EGG_RECIPE))

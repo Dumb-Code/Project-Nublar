@@ -4,13 +4,16 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
+import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.InstantFinish;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -31,8 +34,8 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 
 /**
- * The egg printer machine: consumes an embryo syringe and bonemeal to print an artificial egg,
- * returning the empty syringe.
+ * The egg printer machine: it uses one dinosaur-embryo syringe and bonemeal to print the
+ * unincubated egg with the genome of that syringe, and gives the empty syringe back.
  *
  * <p>Container slot indices 0–3 and ContainerData indices 0–3 are frozen menu contracts. All NBT
  * tag names are frozen save contracts. Note that the {@code sensor} and {@code chip} part stacks
@@ -160,7 +163,9 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         isPrinting = !embryoInput.isEmpty()
                 && bonemealAmount >= BONEMEAL_PER_PRINT
                 && eggOutput.isEmpty()
-                && getEnergyStorage().getEnergy() > MIN_ENERGY_TO_PRINT;
+                && getEnergyStorage().getEnergy() > MIN_ENERGY_TO_PRINT
+                && takesSyringe(embryoInput)
+                && hasRoomForEmptySyringe();
         if (isPrinting) {
             // TODO(BUG): 1.20.1 simulated the extract (simulate=true), so machines never use energy; fixing it is a machine-package change.
             progress += 1;
@@ -174,21 +179,48 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         }
     }
 
-    /** Produces the (possibly cracked) egg, consumes bonemeal, and returns the empty syringe. */
+    /**
+     * Returns true for a stack that the printer makes an egg from: a dinosaur-embryo syringe. The
+     * menu slot, a hopper and the print all ask this one rule.
+     */
+    public static boolean takesSyringe(ItemStack stack) {
+        return DNADataItem.isDinoEmbryo(stack);
+    }
+
+    /** True when the syringe slot can take one more empty syringe; a print waits until it can. */
+    private boolean hasRoomForEmptySyringe() {
+        return syringeOutput.isEmpty()
+                || (syringeOutput.is(ItemInit.SYRINGE.get())
+                        && syringeOutput.getComponentsPatch().isEmpty()
+                        && syringeOutput.getCount() < syringeOutput.getMaxStackSize());
+    }
+
+    /**
+     * Produces the egg, or a cracked egg with no genome, consumes bonemeal and one syringe of the
+     * stack, and returns the empty syringe.
+     */
     private void finishPrinting() {
         progress = 0;
         bonemealAmount -= BONEMEAL_PER_PRINT;
         isPrinting = false;
-        eggOutput = new ItemStack(
-                level.getRandom().nextInt(CRACK_ROLL_BOUND) == getBreakChance()
-                        ? ItemInit.CRACKED_ARTIFICIAL_EGG.get()
-                        : ItemInit.ARTIFICIAL_EGG.get());
-        embryoInput = ItemStack.EMPTY;
+        eggOutput = level.getRandom().nextInt(CRACK_ROLL_BOUND) == getBreakChance()
+                ? new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get())
+                : unincubatedEgg(embryoInput);
+        embryoInput.shrink(1);
         if (syringeOutput.isEmpty()) {
             syringeOutput = new ItemStack(ItemInit.SYRINGE.get());
         } else {
             syringeOutput.grow(1);
         }
+    }
+
+    /** Returns the egg with a copy of the syringe's genome, at the start of its incubation. */
+    private static ItemStack unincubatedEgg(ItemStack syringe) {
+        DinoData genome = DinoData.fromStack(syringe);
+        genome.setIncubationProgress(0);
+        ItemStack egg = new ItemStack(ItemInit.UNINCUBATED_EGG.get());
+        genome.saveTo(egg);
+        return egg;
     }
 
     public int calculateEnergyConsumption() {
@@ -316,6 +348,16 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
             case SLOT_EGG_OUTPUT -> eggOutput = stack;
             case SLOT_SYRINGE_OUTPUT -> syringeOutput = stack;
         }
+    }
+
+    /** A hopper asks this: it gets the same answers as a player gets from the menu slots. */
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return switch (slot) {
+            case SLOT_EMBRYO_INPUT -> takesSyringe(stack);
+            case SLOT_BONEMEAL_INPUT -> stack.is(TagInit.BONE_MATTER);
+            default -> false;
+        };
     }
 
     @Override

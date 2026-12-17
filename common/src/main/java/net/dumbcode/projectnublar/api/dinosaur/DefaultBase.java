@@ -18,9 +18,9 @@ import org.jetbrains.annotations.Nullable;
  * which its save and sync give the Pig ({@code DinoData.CODEC}, P131). The Edit tab starts such a
  * genome from a clean genome of the default base ({@link #cleanGenome}, D840) and sends it to the
  * server when the tab shows; at Begin the server stores the same default when no Edit tab sent one,
- * so the printed tube has the base that the Edit tab shows. When the drive gives no default base at
- * the clone threshold, Begin refuses the genome ({@link #missing}), so synthesis never prints a
- * genome with no dinosaur base.
+ * so the synthesized embryo has the base that the Edit tab shows. When the drive gives no default
+ * base at the clone threshold, Begin refuses the genome ({@link #missing}), so synthesis never
+ * prints a genome with no dinosaur base.
  */
 public final class DefaultBase {
     private static final double FULL_PERCENT = 100D;

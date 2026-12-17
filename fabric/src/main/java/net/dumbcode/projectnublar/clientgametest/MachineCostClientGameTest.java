@@ -512,7 +512,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             machine.setItem(
                     SequencerMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, 16));
             machine.setItem(
-                    SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
+                    SequencerMachine.SLOT_EMBRYO_INPUT,
                     new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
         }
 

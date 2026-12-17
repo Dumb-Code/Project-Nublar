@@ -30,24 +30,29 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gametest.GenomeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * GameTests of the server's check of the edit packet (F1.5 Tasks 10 and 22): a mock server player
@@ -101,6 +106,12 @@ public final class EditCheckGameTests {
 
     /** Ticks for a synthesis run with the rig's chip (10 ticks) to end, with room. */
     private static final int SYNTHESIS_WAIT_TICKS = 40;
+
+    /** The water of the rig, one bucket, in mB. */
+    private static final int WATER_MB = 1_000;
+
+    /** The save key of the genome that Begin gave a synthesis run. */
+    private static final String RUN_GENOME_KEY = "synthesisGenome";
 
     private EditCheckGameTests() {
         throw new AssertionError("No EditCheckGameTests instances");
@@ -264,7 +275,10 @@ public final class EditCheckGameTests {
                 .thenSucceed();
     }
 
-    /** A checked three-slot edit reaches the tube, then the live animal and its movement speed. */
+    /**
+     * A checked three-slot edit reaches the dinosaur-embryo syringe, then the live animal and its
+     * movement speed.
+     */
     public static void anEditedGenomeReachesTheHatchedAnimal(GameTestHelper helper) {
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
         DinoData wish = threeEdits();
@@ -464,7 +478,7 @@ public final class EditCheckGameTests {
         helper.assertFalse(
                 DefaultBase.isDinosaur(sequencer.getDinoData().getBaseDino()),
                 "the untouched genome has a dinosaur base");
-        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        int output = SequencerMachine.SLOT_SYNTHESIS_OUTPUT;
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
@@ -474,8 +488,8 @@ public final class EditCheckGameTests {
                 })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                sequencer.getItem(output).is(ItemInit.TEST_TUBE_ITEM.get()),
-                                "synthesis produced no tube"))
+                                SyringeItem.isDinoEmbryo(sequencer.getItem(output)),
+                                "synthesis produced no dinosaur-embryo syringe"))
                 .thenExecute(() ->
                         helper.assertValueEqual(
                                 DinoData.fromStack(sequencer.getItem(output)),
@@ -487,8 +501,9 @@ public final class EditCheckGameTests {
     /**
      * Begin refuses Edit data with no dinosaur base when the drive gives none at the clone
      * threshold: with no drive, and with a drive whose only dinosaur has 30 % DNA, synthesis stays
-     * off and the genome stays. A run that has such Edit data at its end, as one saved before the
-     * check, with its drive taken out, stops with nothing printed.
+     * off and the genome stays. A run of a save from before F1.6, which has no genome of its own,
+     * takes the Edit data at its end: with such Edit data and no drive it stops with nothing made
+     * and nothing taken.
      */
     public static void beginRefusesAGenomeWithNoDinosaurBase(GameTestHelper helper) {
         EntityType<?> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
@@ -503,9 +518,13 @@ public final class EditCheckGameTests {
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
         DinoData untouched = untouchedGenome();
         sequencer.setDinoData(untouched);
-        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
+        int output = SequencerMachine.SLOT_SYNTHESIS_OUTPUT;
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                sequencer.synthesisBlock(),
+                                SynthesisBlock.DRIVE,
+                                "the reason with no drive"))
                 .thenExecute(() -> assertBeginRefused(helper, sequencer, untouched, "no drive"))
                 .thenExecute(() -> {
                     insertDrive(sequencer, low);
@@ -513,6 +532,7 @@ public final class EditCheckGameTests {
                     insertDrive(sequencer, full);
                     sequencer.toggleSynth();
                     helper.assertTrue(sequencer.isSynthesizing(), "Begin refused all the DNA");
+                    dropTheRunGenome(helper, sequencer);
                     sequencer.setDinoData(untouched);
                     sequencer.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
                 })
@@ -521,13 +541,33 @@ public final class EditCheckGameTests {
                         () -> {
                             helper.assertTrue(
                                     sequencer.getItem(output).isEmpty(),
-                                    "synthesis printed " + sequencer.getItem(output));
+                                    "synthesis made " + sequencer.getItem(output));
+                            helper.assertTrue(
+                                    SyringeItem.isBirdEmbryo(
+                                            sequencer.getItem(SequencerMachine.SLOT_EMBRYO_INPUT)),
+                                    "the run with no base took the bird Embryo Syringe");
+                            helper.assertValueEqual(
+                                    sequencer
+                                            .sequencerData()
+                                            .get(SequencerBlockEntity.DATA_WATER_LEVEL),
+                                    WATER_MB,
+                                    "water after the run with no base");
                             helper.assertFalse(
                                     sequencer.isSynthesizing(), "the run with no base goes on");
                             helper.assertValueEqual(
                                     sequencer.getDinoData(), untouched, "the genome at the end");
                         })
                 .thenSucceed();
+    }
+
+    /** Gives the Sequencer its own save again, without the genome of its run. */
+    private static void dropTheRunGenome(GameTestHelper helper, SequencerBlockEntity sequencer) {
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag save = sequencer.saveWithFullMetadata(registries);
+        helper.assertTrue(save.contains(RUN_GENOME_KEY), "the save of a run has no genome");
+        save.remove(RUN_GENOME_KEY);
+        sequencer.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
     }
 
     private static void assertBeginRefused(

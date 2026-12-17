@@ -181,7 +181,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
                 .runOnServer(server ->
                         require(
                                 sequencer(server.overworld().getBlockEntity(Fixture.MASTER))
-                                        .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                                        .getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)
                                         .isEmpty(),
                                 "The shift-click on the output slot left the tube in the Sequencer"));
         int tubes = input.count(stack -> ItemStack.isSameItemSameComponents(stack, tube));
@@ -215,7 +215,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
             server.waitFor(
                     game ->
                             !sequencer(game.overworld().getBlockEntity(Fixture.MASTER))
-                                    .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                                    .getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)
                                     .isEmpty(),
                     RUN_TIMEOUT_TICKS);
         } finally {
@@ -224,7 +224,7 @@ public final class SequencerShiftClickClientGameTest implements FabricClientGame
         ItemStack tube =
                 server.computeOnServer(game ->
                         sequencer(game.overworld().getBlockEntity(Fixture.MASTER))
-                                .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                                .getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)
                                 .copy());
         require(tube.is(ItemInit.TEST_TUBE_ITEM.get()), "The synthesis run gave " + tube);
         return tube;

@@ -68,7 +68,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -643,27 +642,26 @@ public final class SequencingGameTests {
     public static void synthesisWithADriveNeedsNoSample(GameTestHelper helper) {
         ItemStack ssd = new ItemStack(ItemInit.SSD.get());
         DriveData.EMPTY.withSample(dna(EntityInit.TYRANNOSAURUS_REX.get(), 1)).saveTo(ssd);
-        var sequencer = placePowered(helper, MASTER, ssd);
-        int count = SequencerMachine.RIG_INGREDIENT_COUNT;
-        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, count));
-        sequencer.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, count));
-        sequencer.setItem(
-                SequencerMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, count));
-        sequencer.setItem(
-                SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
-                new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-        sequencer.toggleSynth();
+        var sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        placeGenerator(helper, MASTER);
+        SequencerMachine.rigSynthesis(sequencer);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, ssd);
 
-        helper.runAfterDelay(
-                RULES_TICKS,
-                () -> {
-                    helper.assertTrue(
-                            sequencer.sequencerData().get(SequencerBlockEntity.DATA_SYNTH_TIME) > 0,
-                            "synthesis never started");
-                    assertNoInput(helper, sequencer, false, "synthesis and no sample");
-                    helper.succeed();
-                });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(sequencer::toggleSynth)
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    sequencer
+                                                    .sequencerData()
+                                                    .get(SequencerBlockEntity.DATA_SYNTH_TIME)
+                                            > 0,
+                                    "synthesis never started");
+                            assertNoInput(helper, sequencer, false, "synthesis and no sample");
+                        })
+                .thenSucceed();
     }
 
     /**

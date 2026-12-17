@@ -134,11 +134,13 @@ class SequencerMachineTest {
                         SequencerMachine.SLOT_BONE_MATTER,
                         SequencerMachine.SLOT_SUGAR,
                         SequencerMachine.SLOT_PLANT_MATTER,
-                        SequencerMachine.SLOT_EMPTY_TUBE_INPUT);
+                        SequencerMachine.SLOT_EMBRYO_INPUT);
+        // The water slot gives out its empty bucket.
         List<Integer> empty =
                 List.of(
                         SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT,
-                        SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT);
+                        SequencerMachine.SLOT_WATER,
+                        SequencerMachine.SLOT_SYNTHESIS_OUTPUT);
 
         for (SlotEntry slot : slots) {
             boolean fills = fill.contains(slot.index());
@@ -147,7 +149,19 @@ class SequencerMachineTest {
             assertEquals(empties, slot.outsideExtract(), "outside extract of slot " + slot.index());
         }
         assertTrue(slots.get(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).role().extractOnly());
-        assertTrue(slots.get(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).role().extractOnly());
+        assertTrue(slots.get(SequencerMachine.SLOT_SYNTHESIS_OUTPUT).role().extractOnly());
+    }
+
+    /** A hopper brings a water bucket and takes the empty one, on every face. */
+    @Test
+    void theWaterSlotIsOpenBothWaysForAHopper() {
+        SlotEntry water = DEFINITION.layout().slots().get(SequencerMachine.SLOT_WATER);
+
+        assertTrue(water.outsideInsert(), "a hopper cannot fill the water slot");
+        assertTrue(water.outsideExtract(), "a hopper cannot empty the water slot");
+        assertEquals(SlotEntry.ALL_SIDES, water.sideMask(), "the open faces of the water slot");
+        assertEquals(SlotRole.FLUID, water.role(), "the role of the water slot");
+        assertFalse(water.role().extractOnly(), "a player cannot fill the water slot");
     }
 
     /**

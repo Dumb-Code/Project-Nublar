@@ -60,16 +60,16 @@ public class ItemInit {
     public static final DeferredSupplier<Item> DEV_FILTER =
             ITEMS.register("dev_filter", () -> new FilterItem(getItemProperties("dev_filter"), 3));
 
-    // Tank upgrades: (tier, synthFluid, synthPlant, incPlant; -1 = unlimited).
+    // Tank upgrades: (tier, incPlant; -1 = unlimited).
     public static final DeferredSupplier<Item> IRON_TANK_UPGRADE =
             ITEMS.register("iron_tank_upgrade",
-                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 1, 2000, 24, 128));
+                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 1, 128));
     public static final DeferredSupplier<Item> GOLD_TANK_UPGRADE =
             ITEMS.register("gold_tank_upgrade",
-                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 2, 3000, 32, 192));
+                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 2, 192));
     public static final DeferredSupplier<Item> DIAMOND_TANK_UPGRADE =
             ITEMS.register("diamond_tank_upgrade",
-                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, 4000, 40, -1));
+                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, -1));
 
     // Computer chips: maxSynthTime and maxPrintTime in ticks. Synthesis takes
     // 7, 4 and 2 minutes with the iron, gold and diamond chip (D139).
@@ -143,13 +143,12 @@ public class ItemInit {
             ITEMS.register("wire_spool", () -> new Item(getItemProperties("wire_spool")));
 
     /**
-     * Tier 4 tank upgrade (T5). The Processor holds 12,000 mB of water by default (D816).
-     * The Sequencer holds 5,000 mB of water and 48 of each matter with it. Its water capacity
-     * is a guess until F1.6 sets the tank table (D554).
+     * Tier 4 tank upgrade (T5). By default the Processor holds 12,000 mB of water with it (D816),
+     * and the Sequencer 3,000 mB of water and 48 of each matter (F1.6).
      */
     public static final DeferredSupplier<Item> NETHERITE_TANK_UPGRADE =
             ITEMS.register("netherite_tank_upgrade", () -> new TankItem(
-                    getItemProperties("netherite_tank_upgrade"), 4, 5000, 48, -1));
+                    getItemProperties("netherite_tank_upgrade"), 4, -1));
 
     /** Registers a plain item that stacks to one. */
     public static DeferredSupplier<Item> registerSingleItem(String name) {
