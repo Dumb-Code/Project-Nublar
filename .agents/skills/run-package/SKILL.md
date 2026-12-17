@@ -99,9 +99,14 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Put both lists into one fix pass. A finding counts only if it names an unmet acceptance line or real breakage.
 
 ## Agent playtest
-Agents play first, so the lead's time in game goes to what only a person can judge. Run it after the final reviews of every package that has a check in game, and before every milestone gate.
+Agents play first, so the lead's time in game goes to what only a person can judge. Run it once for each shared test build and once before each milestone gate, not for each package or task.
+- Keep it small (lead, 2026-12-17: "you don't need to run an in-game test for every single task. Like genuinely be sensible"):
+  - No client run during a build, for a task, for a fix or to confirm a tool. Compile, unit tests and server GameTests prove those.
+  - A package hands its in-game lines to the shared round. The round joins the lines of all its packages in one client run.
+  - A line gets a client GameTest only when a fault would show on the screen and no unit test or server GameTest can catch it. Join lines that one scene can show. Aim for 5 scenes or fewer for a package.
+  - After fixes, run only the scenes that failed, once. What is still open goes to the lead's in-game list.
 - Lines: every acceptance line or gate line that says "in game", "the lead checks" or "a tester", plus every agent-made art row.
-- Write: one Fabric client GameTest per line, in `fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/`, named for the line, listed under `fabric-client-gametest` in `fabric.mod.json`. `VelociraptorClientGameTest` is the pattern.
+- Write: one Fabric client GameTest per scene, in `fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/`, named for the scene, listed under `fabric-client-gametest` in `fabric.mod.json`. `VelociraptorClientGameTest` is the pattern.
   - Each test checks the game state in code (counts, values, block states) and saves screenshots. Its Javadoc says, per screenshot, what a correct picture shows.
   - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec` (GPT-6.3 Astra), effort high. Lane 2 (Astra built): Opus, effort high.
   - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
