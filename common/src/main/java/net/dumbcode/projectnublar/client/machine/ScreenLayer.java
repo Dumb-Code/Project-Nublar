@@ -237,7 +237,8 @@ public final class ScreenLayer {
 
         /**
          * Submits the cover, the squeezed picture and its bright line after the glow. The supplied
-         * brightness is the machine's pulse including the dot fade.
+         * brightness is the machine's pulse including the dot fade. The picture and the line also
+         * take the face shade of the glass, as the glow mask and the idle block model do.
          *
          * <p>Calls {@link #paint} only for a visible picture larger than a line.
          */
@@ -253,12 +254,9 @@ public final class ScreenLayer {
             PoseStack poses = pass.poseStack();
             poses.pushPose();
             try {
-                this.stack = poses;
-                pass.renderPosed(this.applyPose);
-                if (!this.visible) {
+                if (!place(pass, brightness)) {
                     return;
                 }
-                this.brightness = (float) brightness;
                 this.lineColour = lineColour;
                 if (this.state.height() < 1 || this.state.width() < 1) {
                     advanceLayer(poses);
@@ -276,9 +274,49 @@ public final class ScreenLayer {
                             .submitCustomGeometry(poses, RenderTypes.textBackground(), this.line);
                 }
             } finally {
-                this.stack = null;
                 poses.popPose();
             }
+        }
+
+        /**
+         * Submits the picture at its full size, also while the screen is closing or closed: no
+         * cover, no squeeze and no bright line. For a lamp that fades in place with the housing.
+         *
+         * @param pass this frame's render pass
+         * @param tasks the collector for the screen geometry after the glow
+         * @param order the draw order that {@link #submit} gets for an open screen
+         * @param brightness the pulse to show, before the face shade
+         */
+        public final void submitWhole(
+                RenderPassInfo<?> pass, SubmitNodeCollector tasks, int order, double brightness) {
+            if (!this.layer.resolve(pass.model())) {
+                return;
+            }
+            PoseStack poses = pass.poseStack();
+            poses.pushPose();
+            try {
+                if (place(pass, brightness)) {
+                    advanceLayer(poses);
+                    paint(poses, tasks, order + 1);
+                }
+            } finally {
+                poses.popPose();
+            }
+        }
+
+        /** Moves the pass's stack to the glass and takes its shade, unless the bone is hidden. */
+        private boolean place(RenderPassInfo<?> pass, double brightness) {
+            PoseStack poses = pass.poseStack();
+            this.stack = poses;
+            pass.renderPosed(this.applyPose);
+            this.stack = null;
+            if (!this.visible) {
+                return false;
+            }
+            Vector3f normal = poses.last().transformNormal(this.layer.normal, this.vertex);
+            float shade = MachineRenderer.faceLighting(pass).shade(normal.x, normal.y, normal.z);
+            this.brightness = (float) brightness * shade;
+            return true;
         }
 
         private void applyPose() {
@@ -321,7 +359,7 @@ public final class ScreenLayer {
             return rgb;
         }
 
-        /** Draws an opaque full-bright rectangle with {@link #ink} at the current pulse. */
+        /** Draws an opaque rectangle with {@link #ink} at the pulse and shade of the picture. */
         protected final void colour(
                 PoseStack.Pose pose,
                 VertexConsumer buffer,
@@ -356,7 +394,7 @@ public final class ScreenLayer {
             position(pose, buffer, x + width, y).setColor(argb).setLight(light);
         }
 
-        // Vanilla's pose-taking vertex and normal overloads make a vector for each vertex.
+        // Vanilla's pose-taking vertex overload makes a vector for each vertex.
         private VertexConsumer position(
                 PoseStack.Pose pose, VertexConsumer buffer, float x, float y) {
             pose.pose().transformPosition(x, y, 0, this.vertex);
@@ -395,13 +433,12 @@ public final class ScreenLayer {
                 float u,
                 float v,
                 int tint) {
-            position(pose, buffer, x, y)
-                    .setColor(tint)
-                    .setUv(u, v)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(LightCoordsUtil.FULL_BRIGHT);
-            pose.transformNormal(this.layer.normal, this.vertex);
-            buffer.setNormal(this.vertex.x, this.vertex.y, this.vertex.z);
+            BlockFaceLighting.evenNormal(
+                    position(pose, buffer, x, y)
+                            .setColor(tint)
+                            .setUv(u, v)
+                            .setOverlay(OverlayTexture.NO_OVERLAY)
+                            .setLight(LightCoordsUtil.FULL_BRIGHT));
         }
 
         /** Draws the scrolling rows of a repeating full-width strip, split only at its seam. */

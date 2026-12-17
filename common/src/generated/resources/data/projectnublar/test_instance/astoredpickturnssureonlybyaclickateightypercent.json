@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astoredpickturnssureonlybyaclickateightypercent",
+  "function": "projectnublar:astoredpickturnssureonlybyaclickateightypercent",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

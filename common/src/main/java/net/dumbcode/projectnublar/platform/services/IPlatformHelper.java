@@ -164,6 +164,19 @@ public interface IPlatformHelper {
     void registerEntityDataSerializer(Identifier id, EntityDataSerializer<?> serializer);
 
     /**
+     * Returns how the loader's block renderer shades a sloped face of a block model that has no
+     * ambient occlusion. Call it on the client only.
+     *
+     * <p>NeoForge's enhanced lighting blends the shades of the faces that the slope leans to, by
+     * the squares of its normal's parts; a player can turn it off with {@code enhancedLighting} in
+     * {@code neoforge-client.toml}. Vanilla, and Fabric API's default renderer for a vanilla block
+     * model, take the shade of the nearest face.
+     *
+     * @return true for the blend, false for the nearest face
+     */
+    boolean blendsSlopedFaceShade();
+
+    /**
      * Makes the client menu of a {@link #createPositionedMenuType} menu type.
      *
      * @param <M> the menu class

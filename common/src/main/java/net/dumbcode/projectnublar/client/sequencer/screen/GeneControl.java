@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.sequencer.screen.GeneGridLayout.Bar;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
@@ -43,6 +44,10 @@ final class GeneControl {
     private static final Component EDITS = Component.translatable(KEY + "edits");
     private static final Component FROM = Component.translatable(KEY + "from");
     private static final Component NO_SLOT = Component.translatable(KEY + "full");
+
+    /** The button that makes an unsure Male or Female sure (D906). */
+    static final Component MAKE_SURE = Component.translatable(KEY + "make_sure");
+
     private static final List<GenderChoice> CYCLE =
             List.of(GenderChoice.MALE, GenderChoice.FEMALE, GenderChoice.RANDOM);
     private static final int CHIP_ROOM = 74;
@@ -52,6 +57,11 @@ final class GeneControl {
     static final int SEX_LINE_TOP = 36;
 
     static final int SEX_LOCK_TOP = 46;
+
+    /** The button takes the row of the lock reason: they never show together. */
+    static final int MAKE_SURE_TOP = 45;
+
+    static final int MAKE_SURE_WIDTH = 99;
 
     private static final int SEX_LINE_WIDTH = 89;
     private static final int NUMBER_LOCK_TOP = 58;
@@ -64,6 +74,7 @@ final class GeneControl {
     private final ContrastLevel contrast;
     private final CentredSlider slider;
     private final CycleChip gender;
+    private final CycleChip makeSure;
     private final TextButton reset;
     private final TextButton resetGender;
     private final TextButton back;
@@ -93,6 +104,10 @@ final class GeneControl {
     private Component usage = Component.empty();
     private @Nullable FittedText lock;
     private @Nullable Component genderTooltip;
+    private boolean canMakeSure;
+
+    /** True while the sex panel keeps the row of the lock reason and the "Make sure" button. */
+    private boolean sexRow;
 
     GeneControl(
             EditPage page, SequencerScreen screen, ScreenRectangle box, ContrastLevel contrast) {
@@ -119,6 +134,12 @@ final class GeneControl {
                                 SequencerWidgetLooks.cycleChip(contrast),
                                 genderEntries(),
                                 this::chooseGender));
+        this.makeSure =
+                screen.addPageWidget(
+                        new CycleChip(
+                                SequencerWidgetLooks.cycleChip(contrast),
+                                List.of(new CycleChip.Entry(MAKE_SURE, -1, null)),
+                                ignored -> change(sure(this.model))));
         this.reset = screen.addPageWidget(button("reset", 37, () -> adjust(0)));
         this.resetGender =
                 screen.addPageWidget(
@@ -168,18 +189,20 @@ final class GeneControl {
         this.slider.setRectangle(100, CentredSlider.HEIGHT, x + 5, y + 46);
         this.gender.setRectangle(74, CycleChip.HEIGHT, x + 5, y + 18);
         this.reset.setPosition(x + 68, y + 30);
-        this.resetGender.setPosition(x + 5, y + resetGenderTop(this.lock != null));
+        this.makeSure.setRectangle(MAKE_SURE_WIDTH, CycleChip.HEIGHT, x + 5, y + MAKE_SURE_TOP);
+        this.resetGender.setPosition(x + 5, y + resetGenderTop(this.sexRow));
         this.donors.setRectangle(CHIP_ROOM, 11, x + 31, y + 15);
         this.choices.setPosition(x + 4, y + 16);
         this.pips.setPosition(x + this.pipStart, y + 2);
     }
 
     /**
-     * Returns the top of the sex panel's Reset button from the top of the panel: below the lock
-     * reason while that shows, and always clear of the panel's bottom edge.
+     * Returns the top of the sex panel's Reset button from the top of the panel: below the row of
+     * the lock reason and the "Make sure" button while it is in use, and always clear of the
+     * panel's bottom edge.
      */
-    static int resetGenderTop(boolean locked) {
-        return locked ? 56 : 51;
+    static int resetGenderTop(boolean belowRow) {
+        return belowRow ? 56 : 51;
     }
 
     static boolean filled(EditModel model, int pip) {
@@ -207,19 +230,22 @@ final class GeneControl {
 
     static List<GenderChoice> genders(EditModel model) {
         boolean costsSlot =
-                EditRules.isGenderSure(
+                EditRules.canBeSure(
                         GenderChoice.MALE, model.baseDnaPercent(), model.sources().gates());
         return costsSlot && model.editSlotsFree() == 0 && !model.isGenderSure()
                 ? List.of(GenderChoice.RANDOM)
                 : CYCLE;
     }
 
+    /**
+     * Returns the genome with a clicked choice: Male or Female is sure when the drive allows it.
+     */
     static DinoData gender(EditModel model, GenderChoice choice) {
         DinoData genome = model.candidate();
         if (!genders(model).contains(choice) || choice == genome.genderChoice()) {
             return genome;
         }
-        DinoData next = genome.withGenderChoice(choice, false);
+        DinoData next = clicked(model, choice);
         Phenotype look = next.lookChoices().phenotype();
         if (look.layers().isPresent()
                 && (choice == GenderChoice.RANDOM
@@ -232,20 +258,45 @@ final class GeneControl {
         return next;
     }
 
+    /** Returns the genome with its own Male or Female made sure by the player's click (D906). */
+    static DinoData sure(EditModel model) {
+        return clicked(model, model.candidate().genderChoice());
+    }
+
+    /**
+     * Returns true while a click can make the unsure pick sure: enough DNA and a free edit slot.
+     */
+    static boolean canMakeSure(EditModel model) {
+        return !model.isGenderSure() && sure(model).genderSure();
+    }
+
+    private static DinoData clicked(EditModel model, GenderChoice choice) {
+        EditModel.Sources sources = model.sources();
+        return EditRules.withoutLostSure(
+                model.candidate().withGenderChoice(choice, true), sources.drive(), sources.gates());
+    }
+
     /** Returns what the pick gives: sure, the chance of a random sex, or empty for Random. */
     static Component genderHint(EditModel model) {
         if (model.isGenderSure()) {
             return Component.translatable(
                     KEY + "sure", model.sources().gates().genderSureThreshold());
         }
-        return isRandom(model) ? Component.empty() : randomChance(model, "chance");
+        return isRandom(model)
+                ? Component.empty()
+                : randomChance("chance", model.sources().gates());
     }
 
     /** Returns the {@link #genderHint} as the panel shows it: an unsure pick has a short text. */
     static Component sexLine(EditModel model) {
         return isRandom(model) || model.isGenderSure()
                 ? genderHint(model)
-                : randomChance(model, "unsure");
+                : unsureText(model.sources().gates());
+    }
+
+    /** Returns the short text of an unsure pick, "30% random", also for the Synthesis tab. */
+    static Component unsureText(EditGates gates) {
+        return randomChance("unsure", gates);
     }
 
     /**
@@ -265,9 +316,9 @@ final class GeneControl {
         return model.candidate().genderChoice() == GenderChoice.RANDOM;
     }
 
-    private static Component randomChance(EditModel model, String key) {
-        double chance = model.sources().gates().genderRandomChance();
-        return Component.translatable(KEY + key, (int) Math.round(100 * chance));
+    private static Component randomChance(String key, EditGates gates) {
+        return Component.translatable(
+                KEY + key, (int) Math.round(100 * gates.genderRandomChance()));
     }
 
     private static boolean isGenderLocked(EditModel model) {
@@ -378,6 +429,8 @@ final class GeneControl {
                         true);
         this.panel.open(this.title.shown(), SequencerWidgetLooks.ISOLATED, now);
         this.lock = null;
+        this.canMakeSure = false;
+        this.sexRow = false;
         if (bar.look() != null) {
             this.choices.show(model, bar.look(), ChoiceList.entries(bar.look(), model), this.font);
         } else if (bar.gene().kind() == GeneKind.NUMBER) {
@@ -389,7 +442,10 @@ final class GeneControl {
             }
             this.hint = fitSexLine(model, this.font);
             this.genderTooltip = genderTooltip(model);
-            // The lock reason moves Reset.
+            this.canMakeSure = canMakeSure(model);
+            // A sure pick keeps the row, so a second click on the button that went hits no Reset.
+            this.sexRow = this.lock != null || this.canMakeSure || model.isGenderSure();
+            // The row moves Reset.
             place(this.slide);
         }
     }
@@ -432,6 +488,7 @@ final class GeneControl {
         this.pips.visible = panelShown && this.model.editSlots() > PIPS_IN_VIEW;
         this.gender.visible = panelShown && gene != null && gene.kind() == GeneKind.GENDER;
         this.gender.active = this.lock == null;
+        this.makeSure.visible = this.gender.visible && this.canMakeSure;
         this.resetGender.visible = this.gender.visible;
         this.choices.visible = panelShown && this.picked.look() != null;
         this.layers.visible = shown && isPhenotype();
@@ -486,7 +543,7 @@ final class GeneControl {
         int left = this.box.left() + this.slide;
         if (this.gender.visible
                 && localY >= 14
-                && localY < resetGenderTop(this.lock != null)
+                && localY < resetGenderTop(this.sexRow)
                 && x >= left
                 && x < left + this.box.width()) {
             return this.genderTooltip;
@@ -532,6 +589,7 @@ final class GeneControl {
         } else if (this.gender.visible) {
             this.resetGender.step(step, mouseX, mouseY, keyboard);
             this.gender.extract(graphics, this.font, mouseX, mouseY);
+            this.makeSure.extract(graphics, this.font, mouseX, mouseY);
             this.resetGender.extractLabel(graphics, this.font, SequencerWidgetLooks.HIGHLIGHT);
             drawSexLine(graphics, x, y + SEX_LINE_TOP);
             drawLock(graphics, x, y + SEX_LOCK_TOP);

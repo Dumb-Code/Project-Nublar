@@ -1696,7 +1696,7 @@ The Edit and Isolated views read the same drive and donor data. The server sends
 | Edit a number gene | 70% base DNA and isolation of the gene |
 | Edit attack or defense | 90% base DNA and isolation of the gene |
 | Open the Advanced colour control | All 15 tropical fish colours other than black |
-| Pick Male or Female | Changing the stored choice to Male or Female requires 70% base DNA. Below 80%, there is a 30% chance the hatch uses an even roll. At 80% the choice is sure |
+| Pick Male or Female | Changing the stored choice to Male or Female requires 70% base DNA. Below 80%, there is a 30% chance the hatch uses an even roll. At 80% a click makes the choice sure, with one free edit slot |
 | Pick Random gender | Available at any editable mix |
 | Pick a Phenotype variant | 100% base DNA. Below that, the Variant row shows the biome-based choice |
 | Pick individual Phenotype layers | 100% base DNA, Male or Female selected, and every variant of the species hatched on this drive |

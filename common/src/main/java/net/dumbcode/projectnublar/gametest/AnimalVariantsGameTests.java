@@ -2,15 +2,20 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -22,7 +27,10 @@ import net.minecraft.world.entity.animal.equine.Markings;
 import net.minecraft.world.entity.animal.equine.Variant;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.animal.sheep.SheepColorSpawnRules;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 
 /**
  * The variant lists of {@link AnimalVariants} against the game's own registries and constants. The
@@ -30,6 +38,11 @@ import net.minecraft.world.item.DyeColor;
  */
 public final class AnimalVariantsGameTests {
     private static final BlockPos SPAWN_POS = new BlockPos(3, 2, 3);
+
+    /** Enough sheep to meet a pink one, about 1 in 600. */
+    private static final int SHEEP_PER_BIOME = 10_000;
+
+    private static final long SPAWN_SEED = 1L;
 
     private AnimalVariantsGameTests() {
         throw new AssertionError("No instances");
@@ -47,7 +60,7 @@ public final class AnimalVariantsGameTests {
         assertList(helper, EntityTypes.PARROT, 5, named(Parrot.Variant.values()));
         assertList(helper, EntityTypes.RABBIT, 7, named(Rabbit.Variant.values()));
         assertList(helper, EntityTypes.MOOSHROOM, 2, named(MushroomCow.Variant.values()));
-        assertList(helper, EntityTypes.SHEEP, 16, named(DyeColor.values()));
+        assertList(helper, EntityTypes.SHEEP, 6, spawnedWool(helper));
         assertList(helper, EntityTypes.LLAMA, 4, named(Llama.Variant.values()));
 
         List<String> horses = new ArrayList<>();
@@ -86,6 +99,26 @@ public final class AnimalVariantsGameTests {
                 .toList();
     }
 
+    /** The wool colours of many sheep that spawn in a temperate, a warm and a cold biome. */
+    private static List<String> spawnedWool(GameTestHelper helper) {
+        var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        Holder<Biome> warm = biomes.getOrThrow(Biomes.DESERT);
+        Holder<Biome> cold = biomes.getOrThrow(Biomes.SNOWY_PLAINS);
+        helper.assertTrue(
+                warm.is(BiomeTags.SPAWNS_WARM_VARIANT_FARM_ANIMALS), "the desert is not warm");
+        helper.assertTrue(
+                cold.is(BiomeTags.SPAWNS_COLD_VARIANT_FARM_ANIMALS), "snowy plains are not cold");
+
+        RandomSource random = RandomSource.create(SPAWN_SEED);
+        Set<DyeColor> wool = EnumSet.noneOf(DyeColor.class);
+        for (Holder<Biome> biome : List.of(biomes.getOrThrow(Biomes.PLAINS), warm, cold)) {
+            for (int sheep = 0; sheep < SHEEP_PER_BIOME; sheep++) {
+                wool.add(SheepColorSpawnRules.getSheepColor(biome, random));
+            }
+        }
+        return named(wool.toArray(DyeColor[]::new));
+    }
+
     private static List<String> named(StringRepresentable[] variants) {
         return Arrays.stream(variants).map(StringRepresentable::getSerializedName).toList();
     }
@@ -103,7 +136,7 @@ public final class AnimalVariantsGameTests {
             LivingEntity animal = helper.spawn(type, SPAWN_POS);
             AnimalVariants.apply(animal, variant, registries);
             helper.assertValueEqual(AnimalVariants.of(animal), variant, "look of " + type);
-            for (String unknown : List.of("minecraft:no_such_variant", "Not An Id", "")) {
+            for (String unknown : List.of("minecraft:no_such_variant", "Not An Id", "", "blue")) {
                 AnimalVariants.apply(animal, unknown, registries);
                 helper.assertValueEqual(
                         AnimalVariants.of(animal), variant, type + " after " + unknown);

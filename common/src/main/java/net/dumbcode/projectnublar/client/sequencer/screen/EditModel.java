@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,8 +23,10 @@ import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -40,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * locked donor row, the parts of the DNA mix bar, the gene values, the risk, the gene and look bars
  * that can be edited, whether the gender pick is sure, the edit slots used and free, and the
  * verdict of the server's own check ({@link EditRules#check}). The values that follow from the
- * genome read it with the sure flag that the server sets from the drive; the check reads the
+ * genome read it with the sure flag that the server leaves it on this drive; the check reads the
  * candidate as it is, as the server reads the wish. The page builds a new model when the candidate,
  * the drive in the slot or the gene table changes, never per frame, and every part of the page
  * reads the same model, so a click shows all its results in the same frame.
@@ -98,9 +101,13 @@ final class EditModel {
         this.slidersMove = EditRules.canClone(baseDna, gates);
         this.lowestBaseShare = lowestBaseShare(candidate, gates);
         this.lockedRowOpensAt = lockedRowOpensAt(this.donorSlots, gates);
-        // The derived values read the genome as the server would store it: the sure flag from the
-        // drive and its edit slots. The check reads the candidate as the server reads the wish.
-        this.genderSure = EditRules.storedSure(candidate, sources.drive(), gates);
+        // The derived values read the genome as the server holds it: a sure pick that this drive
+        // does not allow counts as not sure. With no drive the server leaves the genome alone, and
+        // synthesis prints it so. The check reads the candidate as the server reads the wish.
+        this.genderSure =
+                sources.drive().equals(DriveData.EMPTY)
+                        ? candidate.genderSure()
+                        : EditRules.storedSure(candidate, sources.drive(), gates);
         DinoData stored = candidate.withGenderChoice(candidate.genderChoice(), this.genderSure);
         this.geneValues =
                 GeneValues.of(
@@ -299,7 +306,7 @@ final class EditModel {
      * other gene. The legacy page's gene button wrote 0 for each bar that the player clicked, the
      * colour and gender bars too. A genome with no gender pick takes the meaning of the old gender
      * gene as its pick, as the hatch reads it today (decision 10): 2.0 is Male, any other value
-     * Female. The pick is not sure; the server sets the sure flag.
+     * Female. The pick is not sure: only the player's click makes it so (D906).
      */
     private static DinoData withNumberEdits(DinoData genome) {
         DinoData copy = genome.copy();
@@ -476,14 +483,16 @@ final class EditModel {
      * Returns the candidate without its donors at 0 %: a donor that the player lets go at 0 %
      * leaves the mix. The base share stays. While the drive allows no colour of the player's own,
      * the donor swatch colours that only a leaving donor gave leave with it ({@link
-     * EditRules#withoutLockedColours}), so an applied swatch never keeps its donor in the mix.
+     * EditRules#withoutLockedColours}), so an applied swatch never keeps its donor in the mix. With
+     * no donor at 0 % nothing changes, so a click that moves no slider keeps every colour.
      *
      * @return a new candidate
      */
     DinoData withoutEmptyDonors() {
         DinoData next = this.candidate.copy();
-        next.getEntityPercentages().values().removeIf(share -> Math.round(share) <= 0);
-        return EditRules.withoutLockedColours(next, context());
+        boolean donorLeft =
+                next.getEntityPercentages().values().removeIf(share -> Math.round(share) <= 0);
+        return donorLeft ? EditRules.withoutLockedColours(next, context()) : next;
     }
 
     /**
@@ -618,48 +627,23 @@ final class EditModel {
     /**
      * Returns the verdict of the server's check for the candidate as the server runs it: with the
      * gender choice that the Sequencer's genome holds, which the server keeps below the edit
-     * threshold ({@link EditRules#check(DinoData, EditContext, GenderChoice)}).
+     * threshold, and its sure flag ({@link EditRules#check(DinoData, EditContext, DinoData)}).
      *
      * @param serverGenome the Sequencer's genome as the client has it
      */
     EditVerdict verdictAgainst(DinoData serverGenome) {
-        // Only the edit threshold can depend on the choice already stored by the server.
-        if (this.verdict != EditVerdict.EDIT_BELOW_THRESHOLD) {
-            return this.verdict;
-        }
-        return EditRules.check(this.candidate, context(), serverGenome.genderChoice());
+        return EditRules.check(this.candidate, context(), serverGenome);
     }
 
     /**
-     * Returns true when the slot of the candidate's sure gender pick is the only thing over the
-     * edit slots: the server's check refuses it for too many edits, and passes it with the pick's
-     * slot counted as the stored genome holds it ({@link EditRules#checkWithStoredSure}). A drive
-     * that reaches the gender sure threshold makes a Male or Female sure only with a slot free for
-     * it (D576, {@link EditRules#storedSure}); the pick and its layer picks stay. Its next send
-     * must free a slot or pick Random.
-     *
-     * @param serverGenome the Sequencer's genome as the client has it
+     * Returns the layer colours of the candidate that the drive locks ({@link
+     * EditRules#withoutLockedColours}): such as a colour that its donor gave in an older version
+     * but not by its own variant, or a colour of the player's own on a drive with no Colour gene.
      */
-    boolean isOverSlotsOnlyBySurePick(DinoData serverGenome) {
-        if (verdictAgainst(serverGenome) != EditVerdict.TOO_MANY_EDITS) {
-            return false;
-        }
-        GenderChoice stored = serverGenome.genderChoice();
-        return EditRules.checkWithStoredSure(this.candidate, context(), stored) == EditVerdict.OK;
-    }
-
-    /**
-     * Returns true when locked colours are the only thing that the server's check refuses, with the
-     * slot of a sure gender pick counted as the stored genome holds it ({@link
-     * EditRules#checkWithStoredSure}): such as a colour that its donor gave in an older version but
-     * not by its own variant, or a colour of the player's own on a drive with no Colour gene.
-     *
-     * @param serverGenome the Sequencer's genome as the client has it
-     */
-    boolean isRefusedOnlyForLockedColours(DinoData serverGenome) {
-        GenderChoice stored = serverGenome.genderChoice();
-        return EditRules.checkWithStoredSure(this.candidate, context(), stored)
-                == EditVerdict.COLOUR_LOCKED;
+    Map<VariantLayer, LayerColour> lockedColours() {
+        Map<VariantLayer, LayerColour> locked = new LinkedHashMap<>(this.candidate.layerColours());
+        locked.keySet().removeAll(withoutLockedColours().layerColours().keySet());
+        return locked;
     }
 
     /**
@@ -763,7 +747,7 @@ final class EditModel {
         return this.openGenes.contains(gene);
     }
 
-    /** Returns the edit slots that the candidate uses (D576), with the sure flag of the drive. */
+    /** Returns the edit slots that the candidate uses (D576), a sure pick among them. */
     int editsUsed() {
         return this.editsUsed;
     }
@@ -780,8 +764,8 @@ final class EditModel {
 
     /**
      * Returns true when the candidate's gender pick is sure, as the server stores it ({@link
-     * EditRules#storedSure}): Male or Female at the gender sure threshold or above, with an edit
-     * slot for the sure pick.
+     * EditRules#storedSure}): the player clicked for it, and the drive has the DNA and an edit slot
+     * for it. With no drive in the slot it is what the genome holds.
      */
     boolean isGenderSure() {
         return this.genderSure;

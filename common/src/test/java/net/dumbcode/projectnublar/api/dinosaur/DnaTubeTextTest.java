@@ -149,6 +149,23 @@ class DnaTubeTextTest {
         }
     }
 
+    /** A row of the animal picker's coat list: a marking gives no colour, so it has no name. */
+    @Test
+    void aCoatIsNamedAloneAndWithoutAMarking() {
+        assertEquals("Rusty", coatLabel(EntityTypes.WOLF, "minecraft:rusty"));
+        assertEquals("Dark Brown", coatLabel(EntityTypes.HORSE, "dark_brown.white_dots"));
+        assertEquals("Golden Retriever", coatLabel(EntityTypes.WOLF, "more_dogs:golden_retriever"));
+        assertEquals("Wolf", coatLabel(EntityTypes.WOLF, null));
+        assertEquals(
+                "5 coats",
+                Component.translatable("gui.projectnublar.sequencer.edit.picker.coats", 5)
+                        .getString());
+    }
+
+    private static String coatLabel(EntityType<?> type, String variant) {
+        return variantSample(type, variant).getCoatLabel().getString();
+    }
+
     @Test
     void aVariantOfADataPackShowsTheWordsOfItsId() {
         assertEquals(

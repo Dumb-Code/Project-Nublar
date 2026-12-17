@@ -610,16 +610,18 @@ class EditRulesCheckTest {
     }
 
     /**
-     * D576: a Male or Female pick at 80 % DNA or more is sure and uses an edit slot, whatever sure
-     * flag the wish holds; a pick below 80 % and Random use none.
+     * D576, D906: a sure Male or Female uses an edit slot; a pick that is not sure, at any DNA, and
+     * Random use none.
      */
     @Test
-    void aSureGenderUsesAnEditSlotAndAChoiceBelowEightyOrRandomDoesNot() {
+    void aSureGenderUsesAnEditSlotAndAnUnsureChoiceOrRandomDoesNot() {
         DinoData twoEdits = withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0));
 
         assertEquals(
                 EditVerdict.TOO_MANY_EDITS,
-                check(twoEdits.withGenderChoice(GenderChoice.MALE, false), 80));
+                check(twoEdits.withGenderChoice(GenderChoice.MALE, true), 80));
+        assertEquals(
+                EditVerdict.OK, check(twoEdits.withGenderChoice(GenderChoice.MALE, false), 80));
         assertEquals(
                 EditVerdict.OK, check(twoEdits.withGenderChoice(GenderChoice.MALE, false), 79));
         assertEquals(
@@ -946,9 +948,10 @@ class EditRulesCheckTest {
             DinoData wish = mix(100).withGenderChoice(choice, false);
             GenderChoice other =
                     choice == GenderChoice.MALE ? GenderChoice.FEMALE : GenderChoice.MALE;
-            assertEquals(EditVerdict.OK, EditRules.check(wish, below, choice));
-            assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(wish, below, other));
-            assertEquals(EditVerdict.OK, EditRules.check(mix(100), below, choice));
+            DinoData otherPick = mix(100).withGenderChoice(other, false);
+            assertEquals(EditVerdict.OK, EditRules.check(wish, below, wish));
+            assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(wish, below, otherPick));
+            assertEquals(EditVerdict.OK, EditRules.check(mix(100), below, wish));
             assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, check(wish, 69));
             assertEquals(EditVerdict.OK, check(wish, 70));
         }
@@ -968,41 +971,36 @@ class EditRulesCheckTest {
     }
 
     /**
-     * A Male stored at 75 % turns sure when the drive in the slot reaches 80 %, and not sure again
-     * below it; the choice stays, and a genome whose flag is the drive's comes back as it is (F8).
+     * A sure Male turns not sure on a drive below 80 %, and it stays so when the DNA is back: only
+     * the player's click makes it sure again (D906). The choice stays, and a genome that keeps its
+     * flag comes back as it is.
      */
     @Test
-    void theStoredSureFlagFollowsTheDrivesDna() {
-        DinoData stored = mix(100).withGenderChoice(GenderChoice.MALE, false);
+    void aSurePickThatTheDnaLosesStaysUnsureWhenTheDnaIsBack() {
+        DinoData clicked = mix(100).withGenderChoice(GenderChoice.MALE, true);
 
-        DinoData atEighty = EditRules.withSureFromDrive(stored, drive(80), GATES);
-        assertTrue(atEighty.genderSure());
-        assertEquals(GenderChoice.MALE, atEighty.genderChoice());
-        assertEquals(1, atEighty.editCount());
-        assertSame(atEighty, EditRules.withSureFromDrive(atEighty, drive(100), GATES));
-        DinoData atSixty = EditRules.withSureFromDrive(atEighty, drive(60), GATES);
+        assertSame(clicked, EditRules.withoutLostSure(clicked, drive(80), GATES));
+        DinoData atSixty = EditRules.withoutLostSure(clicked, drive(60), GATES);
         assertFalse(atSixty.genderSure());
         assertEquals(GenderChoice.MALE, atSixty.genderChoice());
-        assertSame(stored, EditRules.withSureFromDrive(stored, drive(75), GATES));
-        DinoData random = mix(100);
-        assertSame(random, EditRules.withSureFromDrive(random, drive(100), GATES));
+        assertEquals(0, atSixty.editCount());
+        assertSame(atSixty, EditRules.withoutLostSure(atSixty, drive(100), GATES));
     }
 
     /**
-     * A sure pick uses an edit slot (D576). A Male stored at 75 % beside two edits has no slot free
-     * at 80 %, so it stays not sure; a clone that opens a third slot makes it sure.
+     * A Male picked at 75 % DNA never turns sure by itself (D906): not at 80 % with both slots in
+     * use, not when clones open a third slot for it, and not at 100 % with every slot free.
      */
     @Test
-    void theStoredPickStaysUnsureWhileNoEditSlotIsFreeForIt() {
-        DinoData full =
-                withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0))
-                        .withGenderChoice(GenderChoice.MALE, false);
+    void newDnaAndAFreeSlotNeverMakeAStoredPickSure() {
+        DinoData male = mix(100).withGenderChoice(GenderChoice.MALE, false);
+        DinoData full = withEdits(male.copy(), Map.of(IMMUNITY, 5.0, SPEED, 5.0));
         DriveData threeClones = drive(80).withHatch(base).withHatch(base).withFailedEgg(base);
 
-        assertSame(full, EditRules.withSureFromDrive(full, drive(80), GATES));
-        DinoData sure = EditRules.withSureFromDrive(full, threeClones, GATES);
-        assertTrue(sure.genderSure());
-        assertEquals(3, sure.editCount());
+        assertSame(full, EditRules.withoutLostSure(full, drive(80), GATES));
+        assertSame(full, EditRules.withoutLostSure(full, threeClones, GATES));
+        assertFalse(EditRules.storedSure(full, threeClones, GATES));
+        assertSame(male, EditRules.withoutLostSure(male, drive(100), GATES));
     }
 
     /**
@@ -1016,12 +1014,72 @@ class EditRulesCheckTest {
                         .withGenderChoice(GenderChoice.MALE, true);
         DriveData threeClones = drive(80).withHatch(base).withHatch(base).withFailedEgg(base);
 
-        assertSame(sure, EditRules.withSureFromDrive(sure, threeClones, GATES));
-        DinoData twoSlots = EditRules.withSureFromDrive(sure, drive(80), GATES);
+        assertSame(sure, EditRules.withoutLostSure(sure, threeClones, GATES));
+        DinoData twoSlots = EditRules.withoutLostSure(sure, drive(80), GATES);
         assertFalse(twoSlots.genderSure());
         assertEquals(GenderChoice.MALE, twoSlots.genderChoice());
         assertFalse(EditRules.storedSure(sure, drive(80), GATES));
         assertTrue(EditRules.storedSure(sure, threeClones, GATES));
+    }
+
+    /**
+     * Both slots are in use at 80 % beside a Male that is not sure: a donor and another gene value
+     * pass, and the Male stays not sure (D906). An edit of a third gene needs a slot, as ever.
+     */
+    @Test
+    void anUnsurePickWithFullSlotsRefusesNoOtherChange() {
+        EditContext eighty = context(drive(80), ONE_SET, GATES);
+        Map<Genes.Gene, Double> two = Map.of(IMMUNITY, 5.0, SPEED, 5.0);
+        DinoData stored = withEdits(mix(100), two).withGenderChoice(GenderChoice.MALE, false);
+        DinoData wish =
+                withEdits(mix(90, donor(EntityTypes.WOLF, 10)), Map.of(IMMUNITY, 6.0, SPEED, 5.0))
+                        .withGenderChoice(GenderChoice.MALE, false);
+
+        assertEquals(EditVerdict.OK, EditRules.check(wish, eighty, stored));
+        assertFalse(EditRules.storedGenome(wish, eighty, stored).genderSure());
+        DinoData third = withEdit(wish.copy(), JUMP, 5);
+        assertEquals(EditVerdict.TOO_MANY_EDITS, EditRules.check(third, eighty, stored));
+    }
+
+    /**
+     * The click for a sure Male that comes when the drive does not allow it any more, with no slot
+     * free or below 80 %: the Male stays not sure, and the edit beside it passes.
+     */
+    @Test
+    void aClickThatTheDriveDoesNotAllowLeavesThePickUnsureAndRefusesNothing() {
+        DinoData stored = mix(100).withGenderChoice(GenderChoice.MALE, false);
+        DinoData clicked = mix(100).withGenderChoice(GenderChoice.MALE, true);
+        DinoData full = withEdits(clicked.copy(), Map.of(IMMUNITY, 5.0, SPEED, 5.0));
+
+        for (int dna : List.of(79, 80)) {
+            EditContext context = context(drive(dna), ONE_SET, GATES);
+            assertEquals(EditVerdict.OK, EditRules.check(full, context, stored), dna + " %");
+            DinoData kept = EditRules.storedGenome(full, context, stored);
+            assertFalse(kept.genderSure(), dna + " %");
+            assertEquals(2, kept.editCount(), dna + " %");
+        }
+        EditContext eighty = context(drive(80), ONE_SET, GATES);
+        assertTrue(EditRules.storedGenome(clicked, eighty, stored).genderSure());
+    }
+
+    /**
+     * A later edit carries no click: the server keeps its sure Male with its slot, so a second gene
+     * edit passes no more than it did for the sure Male itself.
+     */
+    @Test
+    void aLaterEditKeepsTheStoredSurePickAndItsSlot() {
+        EditContext eighty = context(drive(80), ONE_SET, GATES);
+        DinoData stored = mix(100).withGenderChoice(GenderChoice.MALE, true);
+        DinoData one = withEdit(mix(100), IMMUNITY, 5).withGenderChoice(GenderChoice.MALE, false);
+        DinoData two = withEdit(one.copy(), SPEED, 5);
+
+        assertEquals(EditVerdict.OK, EditRules.check(one, eighty, stored));
+        assertTrue(EditRules.storedGenome(one, eighty, stored).genderSure());
+        assertEquals(EditVerdict.TOO_MANY_EDITS, EditRules.check(two, eighty, stored));
+        DinoData female = one.withGenderChoice(GenderChoice.FEMALE, false);
+        assertFalse(
+                EditRules.storedGenome(female, eighty, stored).genderSure(),
+                "a Female took the click of the Male");
     }
 
     // Colours.
@@ -1326,16 +1384,17 @@ class EditRulesCheckTest {
     }
 
     /**
-     * The server never takes a derived value from the wish: the stored copy has the sure flag of
-     * the drive, the drive's id as its source and no rolled value.
+     * The server never takes a derived value from the wish: the stored copy has the drive's id as
+     * its source, no rolled value, and the player's click only where the drive allows it.
      */
     @Test
-    void theStoredCopyTakesTheSureFlagAndTheDriveIdFromTheServer() {
+    void theStoredCopyTakesTheDriveIdFromTheServerAndTheClickOnlyWhenAllowed() {
         UUID forged = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
-        DinoData wish = mix(100).withGenderChoice(GenderChoice.MALE, false).withSourceDrive(forged);
+        DinoData wish = mix(100).withGenderChoice(GenderChoice.MALE, true).withSourceDrive(forged);
         DinoData before = wish.copy();
+        DinoData clean = mix(100);
 
-        DinoData stored = EditRules.storedGenome(wish, context(drive(85), ONE_SET, GATES));
+        DinoData stored = EditRules.storedGenome(wish, context(drive(85), ONE_SET, GATES), clean);
 
         assertTrue(stored.genderSure());
         assertEquals(GenderChoice.MALE, stored.genderChoice());
@@ -1344,14 +1403,13 @@ class EditRulesCheckTest {
         assertEquals(before, wish, "the wish changed");
         assertNotSame(wish, stored);
         assertFalse(
-                EditRules.storedGenome(
-                                mix(100).withGenderChoice(GenderChoice.MALE, false),
-                                context(drive(79), ONE_SET, GATES))
+                EditRules.storedGenome(wish, context(drive(79), ONE_SET, GATES), clean)
                         .genderSure());
         assertFalse(
                 EditRules.storedGenome(
                                 mix(100).withGenderChoice(GenderChoice.RANDOM, true),
-                                context(drive(100), ONE_SET, GATES))
+                                context(drive(100), ONE_SET, GATES),
+                                clean)
                         .genderSure());
         assertThrows(
                 IllegalArgumentException.class,
@@ -1361,7 +1419,8 @@ class EditRulesCheckTest {
                                 context(
                                         DriveData.EMPTY.withSample(dna(base, null, 1.0)),
                                         ONE_SET,
-                                        GATES)));
+                                        GATES),
+                                clean));
     }
 
     // Fixtures.

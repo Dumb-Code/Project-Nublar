@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.machine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -14,6 +15,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ import net.minecraft.client.renderer.block.BlockModelLighter;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import org.joml.Matrix4f;
@@ -38,7 +41,8 @@ import org.junit.jupiter.api.Test;
  * The Sequencer keeps its light when its door opens, stands open and shuts: each face of its idle
  * block models gets the same light from the game's own flat block lighter, which lights the shut
  * Sequencer, and from {@link BlockFaceLighting}, which lights the renderer's model, and each face
- * of the door keeps that light while it swings.
+ * of the door keeps that light while it swings. Each still face keeps its shade too, by the rule of
+ * either loader.
  */
 class SequencerLookHandoverTest {
     private static final String MODELS = "/assets/projectnublar/models/block/";
@@ -77,6 +81,12 @@ class SequencerLookHandoverTest {
     /** The grid that takes the rounding of a turn out of a corner, so a flat face stays flat. */
     private static final float ROUNDING = 1.0E5F;
 
+    /** A colour channel step and the rounding of the shade into it. */
+    private static final float SHADE_STEP = 1.5F / 255.0F;
+
+    /** Below this difference of its two largest parts, a normal points halfway between faces. */
+    private static final float HALFWAY = 1.0E-3F;
+
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
@@ -87,19 +97,73 @@ class SequencerLookHandoverTest {
         // A shape that fills the cell would make the lighter ask the neighbour for every face.
         MachineShapes shapes = new MachineShapes(SequencerMachine.DEFINITION);
         int allParts = (1 << SequencerMachine.DEFINITION.parts().size()) - 1;
+        for (Direction facing : TURNS.keySet()) {
+            assertFalse(Block.isShapeFullBlock(shapes.cellShape(allParts, facing, 0)));
+        }
+
+        for (Face face : idleFaces()) {
+            assertKeepsLight(face, new Vector3f(), 0.0F);
+        }
+    }
+
+    /**
+     * Vanilla's own lighter gives the shades of the nearest-face rule, which Fabric API's renderer
+     * follows and NeoForge too with its enhanced lighting off.
+     */
+    @Test
+    void eachFaceKeepsItsShadeWhenTheRendererTakesOver() throws IOException {
+        LightLevel level = level();
+        int sloped = 0;
+        for (Face face : idleFaces()) {
+            Vector3f normal = face.normal();
+            float blend = enhancedShade(normal);
+            assertEquals(blend, drawnShade(level, normal, true), SHADE_STEP, "enhanced " + face);
+            float[] parts = {Math.abs(normal.x), Math.abs(normal.y), Math.abs(normal.z)};
+            Arrays.sort(parts);
+            if (parts[2] - parts[1] < HALFWAY) {
+                // The two struts at 45 degrees: rounding alone picks a side for the block model.
+                continue;
+            }
+            float nearest = ARGB.red(blockModelLight(level, face).getColor(0)) / 255.0F;
+            assertEquals(nearest, drawnShade(level, normal, false), SHADE_STEP, "nearest " + face);
+            if (Math.abs(nearest - blend) > SHADE_STEP) {
+                sloped++;
+            }
+        }
+        assertTrue(sloped > 0, "the two rules must differ on the sloped desk and small screen");
+    }
+
+    /** Returns every face of the idle block models on each facing. */
+    private static List<Face> idleFaces() throws IOException {
         List<Face> faces = new ArrayList<>();
-        for (Map.Entry<Direction, Integer> turn : TURNS.entrySet()) {
-            assertFalse(Block.isShapeFullBlock(shapes.cellShape(allParts, turn.getKey(), 0)));
+        for (int turn : TURNS.values()) {
             for (String model : IDLE_MODELS) {
                 for (JsonElement element : read(MODELS + model).getAsJsonArray("elements")) {
-                    faces.addAll(modelFaces(element.getAsJsonObject(), facing(turn.getValue())));
+                    faces.addAll(modelFaces(element.getAsJsonObject(), facing(turn)));
                 }
             }
         }
+        return faces;
+    }
 
-        for (Face face : faces) {
-            assertKeepsLight(face, new Vector3f(), 0.0F);
-        }
+    /** Returns the shade that the renderer draws a still face with. */
+    private static float drawnShade(LightLevel level, Vector3f normal, boolean blendsSlopes) {
+        var lighting = new BlockFaceLighting(() -> blendsSlopes);
+        lighting.sample(level, MASTER, level.getBlockState(MASTER), 0);
+        var recorder = new Recorder();
+        lighting.wrap(recorder, new Matrix4f());
+        lighting.addVertex(0, 0, 0, -1, 0, 0, 0, 0, normal.x, normal.y, normal.z);
+        return ARGB.red(recorder.color) / 255.0F;
+    }
+
+    /**
+     * Returns the shade of NeoForge's {@code EnhancedBlockModelLighter.prepareQuadFlat} under the
+     * Overworld's face shades, written out from its source.
+     */
+    private static float enhancedShade(Vector3f normal) {
+        return normal.x * normal.x * 0.6F
+                + normal.y * normal.y * (normal.y > 0.0F ? 1.0F : 0.5F)
+                + normal.z * normal.z * 0.8F;
     }
 
     /** The renderer tells the lighting the door's turn just before the door, its last bone. */
@@ -137,9 +201,9 @@ class SequencerLookHandoverTest {
      */
     private static void assertKeepsLight(Face face, Vector3f hinge, float angle) {
         LightLevel level = level();
-        BlockFaceLighting lighting = new BlockFaceLighting();
+        BlockFaceLighting lighting = new BlockFaceLighting(() -> true);
         lighting.sample(level, MASTER, level.getBlockState(MASTER), 0);
-        int shut = blockModelLight(level, face);
+        int shut = blockModelLight(level, face).getLightCoords(0);
         Matrix4f swing =
                 new Matrix4f()
                         .translate(hinge)
@@ -170,8 +234,8 @@ class SequencerLookHandoverTest {
         return new LightLevel(lights, MASTER.above(2), LightCoordsUtil.FULL_SKY);
     }
 
-    /** Returns the light that the game's flat block lighter gives a face of the block model. */
-    private static int blockModelLight(LightLevel level, Face face) {
+    /** Returns the light and shade that the game's flat block lighter gives a block model face. */
+    private static QuadInstance blockModelLight(LightLevel level, Face face) {
         List<Vector3f> corners = face.corners();
         Vector3f normal = face.normal();
         BakedQuad quad =
@@ -195,7 +259,7 @@ class SequencerLookHandoverTest {
                         BlockModelLighter.CHECK_LIGHT,
                         quad,
                         lit);
-        return lit.getLightCoords(0);
+        return lit;
     }
 
     /** Returns the blockstate's turn of the model about the master cell's centre. */

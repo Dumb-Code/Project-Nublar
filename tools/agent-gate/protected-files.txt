@@ -79,7 +79,7 @@ common/src/generated/resources/data/projectnublar/test_environment/aspecieswithn
 common/src/generated/resources/data/projectnublar/test_environment/astackabletubestillneedsroomforeverybyproduct.json
 common/src/generated/resources/data/projectnublar/test_environment/astomachdonorchangesthehungerfall.json
 common/src/generated/resources/data/projectnublar/test_environment/astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots.json
-common/src/generated/resources/data/projectnublar/test_environment/astoredpickturnssurewhenitsdrivereacheseightypercent.json
+common/src/generated/resources/data/projectnublar/test_environment/astoredpickturnssureonlybyaclickateightypercent.json
 common/src/generated/resources/data/projectnublar/test_environment/athirstdonorchangesthethirstfall.json
 common/src/generated/resources/data/projectnublar/test_environment/athirtypercentspeededitchangesthemovementspeedattribute.json
 common/src/generated/resources/data/projectnublar/test_environment/atriceratopsdoesnotdrinkwherewaterturnedtolava.json
@@ -236,6 +236,7 @@ common/src/generated/resources/data/projectnublar/test_instance/adonkeywithaches
 common/src/generated/resources/data/projectnublar/test_instance/adrawntropicalfishsyringerecordsitscolours.json
 common/src/generated/resources/data/projectnublar/test_instance/adriveintheslotgetsanidonce.json
 common/src/generated/resources/data/projectnublar/test_instance/adrivetimeofonehourreachestheclient.json
+common/src/generated/resources/data/projectnublar/test_instance/adyedsheepdrawrecordsnovariant.json
 common/src/generated/resources/data/projectnublar/test_instance/adyesetsthecolourandusesonedye.json
 common/src/generated/resources/data/projectnublar/test_instance/afailedorblockedeggleavesnoshell.json
 common/src/generated/resources/data/projectnublar/test_instance/afailingeggturnsbrokencountsontheledgerandgivesnobaby.json
@@ -488,7 +489,8 @@ common/src/generated/resources/data/projectnublar/test_instance/astalledmachines
 common/src/generated/resources/data/projectnublar/test_instance/astomachdonorchangesthehungerfall.json
 common/src/generated/resources/data/projectnublar/test_instance/astoppedjobkeepsitsprogressinitsclock.json
 common/src/generated/resources/data/projectnublar/test_instance/astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots.json
-common/src/generated/resources/data/projectnublar/test_instance/astoredpickturnssurewhenitsdrivereacheseightypercent.json
+common/src/generated/resources/data/projectnublar/test_instance/astoredpickturnssureonlybyaclickateightypercent.json
+common/src/generated/resources/data/projectnublar/test_instance/asuregenderalwayshasaneditslotthroughrandomedits.json
 common/src/generated/resources/data/projectnublar/test_instance/asurvivalplayerbuildsitinthevideoorder.json
 common/src/generated/resources/data/projectnublar/test_instance/aswapinthelastticknevergetstheotherdna.json
 common/src/generated/resources/data/projectnublar/test_instance/aswappedconduitchangesthelossatthenexttick.json
@@ -634,6 +636,7 @@ common/src/generated/resources/data/projectnublar/test_instance/noroomforabyprod
 common/src/generated/resources/data/projectnublar/test_instance/offhandpartgoesonanunfinishedmachine.json
 common/src/generated/resources/data/projectnublar/test_instance/onebasicgeneratorrunsthestarterlab.json
 common/src/generated/resources/data/projectnublar/test_instance/onecoalburnsfor1600ticksat200fepertick.json
+common/src/generated/resources/data/projectnublar/test_instance/onlyaclickmakesagenderpicksure.json
 common/src/generated/resources/data/projectnublar/test_instance/onlyatubeorsyringewithdnaisasample.json
 common/src/generated/resources/data/projectnublar/test_instance/onlythepoweredtopofapostgiveslight.json
 common/src/generated/resources/data/projectnublar/test_instance/onlywaterenters.json
@@ -772,7 +775,6 @@ common/src/generated/resources/data/projectnublar/test_instance/thesamecolouruse
 common/src/generated/resources/data/projectnublar/test_instance/thesavedwateramountisunchanged.json
 common/src/generated/resources/data/projectnublar/test_instance/thescreenbuttonswitchesthegeneratorontheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/theserverholdsacardforashippedfile.json
-common/src/generated/resources/data/projectnublar/test_instance/theserversetsthesureflagitself.json
 common/src/generated/resources/data/projectnublar/test_instance/theswitchsurvivessaveandload.json
 common/src/generated/resources/data/projectnublar/test_instance/thesyncnameseverygeneoftheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/thesyringetabhasonesyringepervariantandhorsecoat.json

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.datagen;
 
+import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -362,12 +363,12 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
     }
 
     /**
-     * The sheep's {@code base} colours, and one coat per wool colour: the colour that vanilla draws
-     * the wool in, then that colour 25 % darker.
+     * The sheep's {@code base} colours, and one coat per natural wool colour: the colour that
+     * vanilla draws the wool in, then that colour 25 % darker.
      */
     private static Map<String, List<Integer>> sheepCoats() {
-        DyeColor[] dyes = DyeColor.values();
-        Map<String, List<Integer>> coats = HashMap.newHashMap(dyes.length + 1);
+        List<DyeColor> dyes = AnimalVariants.NATURAL_WOOL;
+        Map<String, List<Integer>> coats = HashMap.newHashMap(dyes.size() + 1);
         coats.put("base", List.of(0xB4947D, 0xB2B2B2));
         for (DyeColor dye : dyes) {
             int wool = ARGB.transparent(ColorLerper.Type.SHEEP.getColor(dye));
