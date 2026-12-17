@@ -70,9 +70,34 @@ Ways to spend less, each the lead's call:
 - Haiku 5.5 for the plain cataloguing pass: about $2,500 less, with a higher risk of missed mechanics.
 - Run by priority: dinosaur and creature mods, then park systems, then the rest, with a stop after each.
 
+## Scope chosen by the lead (2026-12-17)
+
+- **Three waves, with a stop and a report after each.** A source goes to the earliest wave of any survey that cites it. The boundary is checked again when a wave starts.
+  1. Dinosaur, creature and prehistoric mods, with the animation and AI libraries: the surveys on Archie's, GeckoLib, animation resources, Ice and Fire, JurassiCraft 3, Sinew and Unusual Prehistory 2, entity AI, dinosaur AI and pathfinding, multipart hitboxes, the CHAOS IK branch, Ender dragon parts, proposed animations, AzureLib and the reference mod survey.
+  2. Park systems: the optimisation and tech mod survey, fence parity, the mod catalogue and the deferred items review.
+  3. The rest: VFX code practice, the Recrafted overhaul, and section 12 of the analysis doc.
+- **Sonnet medium** catalogues. **Opus high** does designs, code, coverage reviews and rulings.
+- **Subsystem level** for four large sources outside the mod's domain: GraalJS, ReplayMod, Flashback and JEI. Every subsystem still gets a row and a verdict.
+
+### Sources first sized after the scope talk
+
+- **CurseForge:** the site and its official API refuse this container. `api.cfwidget.com` lists a project's files without a key, and `edge.forgecdn.net` serves the jar. 19 sources were found this way; 16 were sized (about 1,000 files).
+- **Rows that named several mods** ("Sodium / Embeddium", "Alex's Mobs / Naturalist / ...") were split into single mods. That found 52 more mods not counted before: 11,704 files. The largest are Advent of Ascension, Distant Horizons, Jurassic Returned, Aether, Jurassic Additions, REI, Steam 'n' Rails, Luminous Nether, Prehistoric Legacy, Draconic Evolution, Ancient Golems and Apotheosis.
+- **About 85 names are still without code.** Most are developer libraries (JUnit, MixinExtras, ArchUnit, Fabric Loom), Bedrock add-ons, algorithms (ORCA, RVO2, Recast), closed or lost mods (JurassiCraft 3, Jurassic World Reborn II, the NecroCrab dinosaurs) and resource packs. They are audited from their pages and docs.
+
+### Cost by wave
+
+| Wave | Code sources | Code files | Non-code sources | Estimate |
+| --- | --- | --- | --- | --- |
+| 1 | 202 | 65,453, plus 16,278 at subsystem level | 392 | about $4,750 |
+| 2 | 121 | 38,683 | 18 | about $1,900 |
+| 3 | 54 | 6,642 | 205 | about $1,750 |
+| **All** | **377** | **about 127,000** | **615** | **about $8,400** |
+
+The estimate holds the shares of the rulings ($200), the search for new sources ($1,000) and coordination ($600). It replaces the $9,200 above: the unsized mods came out smaller than the guess, and the subsystem pass saves about $330.
+
 ## Blockers
 
 - **Plan baseline.** The cloud copy of the plan is from 2026-12-09 (decisions up to D541). The plan on the lead's PC goes up to D803 and later. One push of `m1/fossil-to-egg` from the PC is needed before verdicts are written.
-- **116 code sources with no size**, mostly CurseForge-only or older Forge mods. CurseForge refuses this container. Either a CurseForge API key or the jars from the lead.
 - **Videos.** No video downloader is installed here, and downloads from YouTube are untested.
 - **Books and some talks** are likely behind a paywall. They get what is public: summaries, slides, reviews.
