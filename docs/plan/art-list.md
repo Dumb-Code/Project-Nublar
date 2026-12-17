@@ -115,7 +115,7 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
-| Sequencer | 8 | 28 | 0 | 0 | 3 | 1 | 0 |
+| Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
@@ -128,11 +128,11 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **241** | **98** | **177** | **80** | **454** | **33** | **3** |
+| **Total (without guns)** | **241** | **95** | **177** | **80** | **457** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1083 (guns not included).
-- **Work left:** 809 rows (454 to make, 80 to export or convert, 177 to import, 98 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 809 rows (457 to make, 80 to export or convert, 177 to import, 95 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 241.
 - **Not counted:** 3 rows that wait on the lead, 51 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
