@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,7 +94,9 @@ public final class DefaultBase {
      * @param type an entity type, or null for none
      */
     public static boolean isDinosaur(@Nullable EntityType<?> type) {
-        return type != null && BaseSpecies.isDinosaurId(EntityType.getKey(type));
+        return type != null
+                && BaseSpecies.isDinosaurId(EntityType.getKey(type))
+                && EntityInit.dinosaurTypes().contains(type);
     }
 
     /**

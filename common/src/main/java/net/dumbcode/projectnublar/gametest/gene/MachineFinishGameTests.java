@@ -2,14 +2,18 @@ package net.dumbcode.projectnublar.gametest.gene;
 
 import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.FossilItem;
@@ -17,18 +21,22 @@ import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
@@ -36,8 +44,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTests of {@code /projectnublar machine finish} (F1.4d A5): it ends the run of each timed
- * machine, also from a part of the machine, and leaves an idle machine as it is. Each test calls
- * the command's function with the block that a player would look at.
+ * machine, also from a part of the machine, hatches a placed egg, and leaves an idle machine as it
+ * is. Each test calls the command's function with the block or the player that looks.
  *
  * <p>No machine here has a chip or turbo, so a run without the command takes longer than the time
  * limit of its test. The class lives in this package because no other package of the mod names it:
@@ -57,6 +65,9 @@ public final class MachineFinishGameTests {
 
     /** The ticks after a slot change by which every machine has checked its rules. */
     private static final int RULES_TICKS = 3;
+
+    /** How far the player stands from the egg of the egg test, inside the block reach. */
+    private static final double EGG_DISTANCE_BLOCKS = 2.5;
 
     private static final int EGG_SLOT = 0;
     private static final int BONE_MEAL = 16;
@@ -193,6 +204,38 @@ public final class MachineFinishGameTests {
                 .thenExecuteAfter(END_TICKS, () -> assertIdle(helper, processor, printer))
                 .thenExecute(() -> assertIncubated(helper, incubator))
                 .thenSucceed();
+    }
+
+    /**
+     * The command hatches the egg that the player looks at, long before its hatch time. A block in
+     * front of the egg hides it.
+     */
+    public static void finishHatchesTheEggInSight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        DefaultBase.cleanGenome(EntityInit.VELOCIRAPTOR.get()).saveTo(stack);
+        Vec3 position = Vec3.atBottomCenterOf(helper.absolutePos(MACHINE));
+        PlacedEggEntity egg =
+                EggTestSupport.sureEgg(PlacedEggEntity.place(level, position, stack).orElseThrow());
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.snapTo(position.add(0, 0, -EGG_DISTANCE_BLOCKS));
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, egg.getBoundingBox().getCenter());
+
+        BlockPos wall = MACHINE.north();
+        helper.setBlock(wall, Blocks.STONE);
+        assertInSight(helper, player, OptionalInt.empty());
+        helper.assertTrue(egg.isAlive(), "the egg behind the wall hatched");
+
+        helper.setBlock(wall, Blocks.AIR);
+        assertInSight(helper, player, OptionalInt.of(1));
+        helper.assertTrue(egg.isRemoved(), "the egg in sight did not hatch");
+        Entity baby = level.getEntity(EggHatch.babyId(egg.getUUID()));
+        helper.assertTrue(baby != null && baby.isAlive(), "the hatch left no baby");
+        helper.succeed();
+    }
+
+    private static void assertInSight(GameTestHelper helper, Player player, OptionalInt runs) {
+        helper.assertValueEqual(MachineCommand.finishInSight(player), runs, "runs in sight");
     }
 
     private static void assertNothingRuns(GameTestHelper helper) {

@@ -1196,10 +1196,10 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 
 #### Failure and edge cases
 
-- A failed hatch leaves a broken egg and remains.
+- A failed hatch leaves a broken egg that stands until a player hits it. It drops 1 Cracked Artificial Egg (D893).
 - A failed nest egg is different: it cracks open, drops tissue and vanishes (F2.5).
 - With no room for the baby, the egg waits and retries every 5 s. It tells players within 8 blocks on the action bar.
-- A player who breaks a placed egg gets the egg item with its genome.
+- A player who breaks a placed egg gets the egg item with its genome. An explosion or an attack destroys the egg and its genome (D893).
 - An egg whose time passed while its chunk was unloaded hatches when the chunk loads.
 
 #### Art needed

@@ -114,6 +114,9 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "finishendsaneggprint", () -> MachineFinishGameTests::finishEndsAnEggPrint);
         TEST_FUNCTIONS.register(
+                "finishhatchestheegginsight",
+                () -> MachineFinishGameTests::finishHatchesTheEggInSight);
+        TEST_FUNCTIONS.register(
                 "finishmakesanincubatedeggatonce",
                 () -> MachineFinishGameTests::finishMakesAnIncubatedEggAtOnce);
         TEST_FUNCTIONS.register(

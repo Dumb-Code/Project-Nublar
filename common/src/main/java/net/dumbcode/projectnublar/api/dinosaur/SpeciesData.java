@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 
 /**
@@ -608,6 +610,7 @@ public record SpeciesData(
      * palettes and the spread of the colours that they roll.
      *
      * @param eggModel {@code egg_model}: the species' egg model
+     * @param eggTint  the shell tint in RGB, white when {@code egg_tint} is absent
      * @param variants {@code variants}; empty when the key is absent
      * @param palettes {@code palettes}: the natural colours of each colour layer that the hatch
      *                 rolls ({@link CloneRoll}), one entry per layer; empty when the key is absent
@@ -616,7 +619,7 @@ public record SpeciesData(
      *                    narrows the species' colours, above 1 widens them;
      *                    {@link #DEFAULT_COLOUR_RANGE} when the key is absent
      */
-    public record Look(Optional<Identifier> eggModel, List<Variant> variants,
+    public record Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
                        List<Palette.Layer> palettes, double colourRange) {
         /** The factor of a file that names none: the rolled colours stay as they are. */
         public static final double DEFAULT_COLOUR_RANGE = 1.0;
@@ -631,6 +634,9 @@ public record SpeciesData(
         public static final MapCodec<Look> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Identifier.CODEC.optionalFieldOf("egg_model").forGetter(Look::eggModel),
+                        ExtraCodecs.STRING_RGB_COLOR.xmap(ARGB::transparent, ARGB::opaque)
+                                .optionalFieldOf("egg_tint", LayerColour.MAX_RGB)
+                                .forGetter(Look::eggTint),
                         Variant.CODEC.listOf().optionalFieldOf("variants", List.of())
                                 .forGetter(Look::variants),
                         Palette.Layer.CODEC.sizeLimitedListOf(DinoData.MAX_LAYER_COLOURS)
@@ -650,10 +656,10 @@ public record SpeciesData(
             palettes = List.copyOf(Objects.requireNonNull(palettes, "palettes"));
         }
 
-        /** A block that names no {@code colour_range}. */
+        /** A block that names no {@code egg_tint} and no {@code colour_range}. */
         public Look(Optional<Identifier> eggModel, List<Variant> variants,
                     List<Palette.Layer> palettes) {
-            this(eggModel, variants, palettes, DEFAULT_COLOUR_RANGE);
+            this(eggModel, LayerColour.MAX_RGB, variants, palettes, DEFAULT_COLOUR_RANGE);
         }
     }
 

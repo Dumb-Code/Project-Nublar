@@ -68,6 +68,11 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
+| `incubation.hatch_seconds` | `60` | int, 3..3600 (seconds from placement to the first hatch attempt) | 11.7 | F1.9 |
+| `incubation.egg_wobble_interval_min` | `30` | int, 1..3600 (minimum seconds between Incubator wobbles) | 11.7 | F1.9 |
+| `incubation.egg_wobble_interval_max` | `90` | int, 1..3600 (maximum seconds between Incubator wobbles) | 11.7 | F1.9 |
+| `incubation.egg_wobble_degrees` | `4.0` | double, 0..15 (peak Incubator wobble angle in degrees) | 11.7 | F1.9 |
+| `debug.hatch_trace` | `false` | boolean (log the rolls for each hatch) | 11.7 | F1.9 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 | `processor.rounding` | `WHOLE` | enum, NONE / HALF / WHOLE (DNA yield rounding) | 11.4 | F1.3 |
 | `processor.run_time_ticks.iron` | `3600` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |

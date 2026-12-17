@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -594,6 +595,66 @@ public class DinoData {
 
     public double getEntityPercentage(EntityInfo type) {
         return entityPercentages.getOrDefault(type, 0D);
+    }
+
+    /**
+     * Returns the player's number edits with donor effects and trade-offs, and the egg's other
+     * display values. A hatch roll must affect neither a displayed gene nor the old gender tag.
+     */
+    public EggValues eggValues() {
+        DinoData egg = variation().isEmpty() ? this : withVariation(CloneVariation.EMPTY);
+        GenderChoice choice = genderChoice();
+        if (choice == GenderChoice.RANDOM && advancedGenes.containsKey(GENDER_GENE)) {
+            choice = egg.gender() == Gender.MALE ? GenderChoice.MALE : GenderChoice.FEMALE;
+        }
+
+        RiskCoefficients coefficients = riskCoefficients();
+        double failure;
+        try {
+            failure = GenomeRisk.evaluate(egg, coefficients).failureChance();
+        } catch (IllegalArgumentException _) {
+            // Use CloneRoll's zero risk for bad shares without logging on every hover frame.
+            return new EggValues(Map.of(), 0, choice, incubationTimeLeft);
+        }
+
+        if (advancedGenes.isEmpty()
+                || advancedGenes.size() == 1 && advancedGenes.containsKey(GENDER_GENE)) {
+            return new EggValues(Map.of(), failure, choice, incubationTimeLeft);
+        }
+        GeneValues values;
+        try {
+            values = GeneValues.of(egg, GeneTable.current(), DonorEffects.noDonorJump(baseDino),
+                    editGates(), coefficients);
+        } catch (IllegalArgumentException _) {
+            // As in createToolTip, omit effects if a damaged save has a non-finite gain.
+            return new EggValues(Map.of(), failure, choice, incubationTimeLeft);
+        }
+        Map<String, Double> effects = new LinkedHashMap<>();
+        for (Genes.Gene gene : GeneInit.getList()) {
+            Double edit = advancedGenes.get(gene);
+            if (gene.kind() == GeneKind.NUMBER && edit != null && edit != 0) {
+                effects.put(gene.name(), values.percent(gene));
+            }
+        }
+        return new EggValues(effects, failure, choice, incubationTimeLeft);
+    }
+
+    /**
+     * The unrolled values of an egg, in gene order.
+     *
+     * @param effects final percent of each edited number gene, by gene id
+     * @param failureChance incubation failure probability, from 0 to 1
+     * @param gender the saved pick or the gender of a legacy gene
+     * @param timeLeftTicks remaining incubation ticks, or -1 when unset
+     */
+    public record EggValues(Map<String, Double> effects, double failureChance,
+                            GenderChoice gender, int timeLeftTicks) {
+        /** Keeps an immutable snapshot in display order. */
+        public EggValues {
+            effects = effects.isEmpty() ? Map.of()
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(effects));
+            Objects.requireNonNull(gender, "gender");
+        }
     }
 
     /**

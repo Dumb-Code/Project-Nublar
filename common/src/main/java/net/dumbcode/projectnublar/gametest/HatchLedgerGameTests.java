@@ -20,12 +20,9 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 
 /**
  * GameTests of the hatch ledger (F1.5 Task 9, D577): a hatch waits in the ledger for the drive that
@@ -234,9 +231,7 @@ public final class HatchLedgerGameTests {
         genome.saveTo(egg);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Set<Dinosaur> before = Set.copyOf(helper.getEntities(type));
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, egg);
-        helper.useBlock(GenomeGameTests.ANIMAL_POS.below(), player);
+        EggTestSupport.hatchEgg(helper, egg);
         List<Dinosaur> hatched = new ArrayList<>(helper.getEntities(type));
         hatched.removeAll(before);
         helper.assertValueEqual(hatched.size(), 1, "the animals that one egg hatched");

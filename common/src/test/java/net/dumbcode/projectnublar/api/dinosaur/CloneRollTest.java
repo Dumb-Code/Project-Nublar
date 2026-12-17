@@ -680,6 +680,7 @@ class CloneRollTest {
         SpeciesData.Look look =
                 new SpeciesData.Look(
                         full.look().eggModel(),
+                        full.look().eggTint(),
                         full.look().variants(),
                         List.of(palettes),
                         colourRange);

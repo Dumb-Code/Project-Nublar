@@ -108,7 +108,12 @@
             "net.dumbcode.projectnublar.clientgametest.IncubatorShiftClickClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerShiftClickClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitTiersClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EditBasePickClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.EditBasePickClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.PlacedEggHatchClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggItemsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.PlacedEggEffectsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.PlacedEggOpeningClientGameTest"
         ]
     },
     "depends": {

@@ -1,0 +1,51 @@
+{
+  "id": "projectnublar:placed_egg",
+  "version": 1,
+  "UUID": "c362a91d-5e72-4719-92e7-665645474f31",
+  "babyUuid": "81476abf-7a06-3c48-8b3a-0273617ae95e",
+  "start_game_time": -1207,
+  "hatch_game_time": -7,
+  "broken": false,
+  "egg": {
+    "id": "projectnublar:incubated_egg",
+    "count": 1,
+    "components": {
+      "projectnublar:dino_data": {
+        "version": 1,
+        "baseDino": "projectnublar:velociraptor",
+        "basePercentage": 100,
+        "genes": {
+          "size": -5,
+          "speed": 30
+        },
+        "genderChoice": "female",
+        "genderSure": true,
+        "sourceDrive": "47d38944-9ba5-4568-9bd8-d76c1693fe64",
+        "incubationProgress": 1,
+        "incubationTimeLeft": 0,
+        "look": {
+          "phenotype": {
+            "variant": "sorna"
+          }
+        },
+        "layerColours": [
+          {
+            "layer": "base",
+            "rgb": 12684888,
+            "saturation": 100,
+            "opacity": 100,
+            "tintStrength": 100
+          },
+          {
+            "variant": "sorna",
+            "layer": "base",
+            "rgb": 4601129,
+            "saturation": 90,
+            "opacity": 85,
+            "tintStrength": 75
+          }
+        ]
+      }
+    }
+  }
+}

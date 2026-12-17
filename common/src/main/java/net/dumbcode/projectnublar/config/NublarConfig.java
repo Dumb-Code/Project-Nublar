@@ -635,6 +635,33 @@ public final class NublarConfig {
         return server.fenceSensorScanIntervalTicks.getAsInt();
     }
 
+    /** Returns the seconds from egg placement to the first hatch attempt, default 60. */
+    public static int hatchSeconds() {
+        return server.hatchSeconds.read();
+    }
+
+    /** Returns the lower Incubator wobble interval in seconds, default 30. */
+    public static int eggWobbleMinSeconds() {
+        return server.eggWobbleMinSeconds.read();
+    }
+
+    /** Returns the upper Incubator wobble interval in seconds, default 90. */
+    public static int eggWobbleMaxSeconds() {
+        return server.eggWobbleMaxSeconds.read();
+    }
+
+    /** Returns the peak Incubator wobble angle in degrees, default 4. */
+    public static float eggWobbleDegrees() {
+        ModConfigSpec.DoubleValue value = server.eggWobbleDegrees;
+        return (float) (SERVER_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault());
+    }
+
+    /** Returns whether to log hatch rolls, off by default. */
+    public static boolean hatchTrace() {
+        ModConfigSpec.BooleanValue value = server.hatchTrace;
+        return SERVER_SPEC.isLoaded() ? value.getAsBoolean() : value.getDefault();
+    }
+
     /**
      * The {@code editing} block of the server file: what a drive allows in the Sequencer's Edit
      * tab, the genome risk and the hatch roll. The server sends the file to each client, so the
@@ -903,6 +930,11 @@ public final class NublarConfig {
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
+        private final ServerInt hatchSeconds;
+        private final ServerInt eggWobbleMinSeconds;
+        private final ServerInt eggWobbleMaxSeconds;
+        private final ModConfigSpec.DoubleValue eggWobbleDegrees;
+        private final ModConfigSpec.BooleanValue hatchTrace;
         private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
         private final ModConfigSpec.EnumValue<DnaRounding> rounding;
         private final List<ServerInt> chipRunTimes;
@@ -933,6 +965,23 @@ public final class NublarConfig {
                             "fences within 10 blocks while the animal is starving. A lower",
                             "value reacts sooner and costs more server time.")
                     .defineInRange("fence_sensor_interval_ticks", 20, 1, 200);
+            builder.pop();
+
+            builder.push("incubation");
+            builder.comment("Seconds from egg placement to the first hatch attempt.");
+            hatchSeconds = ServerInt.define(builder, "hatch_seconds", 60, 3, 3600);
+            builder.comment("Minimum seconds between egg wobbles in the Incubator.");
+            eggWobbleMinSeconds = ServerInt.define(builder, "egg_wobble_interval_min", 30, 1, 3600);
+            builder.comment("Maximum seconds between egg wobbles in the Incubator.");
+            eggWobbleMaxSeconds = ServerInt.define(builder, "egg_wobble_interval_max", 90, 1, 3600);
+            eggWobbleDegrees = builder
+                    .comment("Peak egg wobble angle in the Incubator, in degrees.")
+                    .defineInRange("egg_wobble_degrees", 4.0, 0.0, 15.0);
+            builder.pop();
+
+            builder.push("debug");
+            hatchTrace = builder.comment("Log the rolls for each hatch.")
+                    .define("hatch_trace", false);
             builder.pop();
 
             builder.push("processor");

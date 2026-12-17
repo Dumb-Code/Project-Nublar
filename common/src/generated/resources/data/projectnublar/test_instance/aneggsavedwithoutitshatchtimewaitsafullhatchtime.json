@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aneggsavedwithoutitshatchtimewaitsafullhatchtime",
+  "function": "projectnublar:aneggsavedwithoutitshatchtimewaitsafullhatchtime",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

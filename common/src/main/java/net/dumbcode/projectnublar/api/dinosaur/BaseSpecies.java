@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
-import dev.architectury.registry.registries.RegistrySupplier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -95,13 +94,10 @@ public record BaseSpecies(
     public static BaseSpecies of(
             @Nullable EntityType<?> type, Function<EntityType<?>, SpeciesData> species) {
         Objects.requireNonNull(species, "species");
-        if (type == null) {
+        if (!DefaultBase.isDinosaur(type)) {
             return NOT_A_DINOSAUR;
         }
         Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-        if (!isDinosaurId(id)) {
-            return NOT_A_DINOSAUR;
-        }
         SpeciesData.Look look = species.apply(type).look();
         return new BaseSpecies(
                 true,
@@ -121,7 +117,7 @@ public record BaseSpecies(
      */
     public static BaseSpecies of(
             @Nullable EntityType<?> type, @Nullable SpeciesProjection projection) {
-        if (type == null || !isDinosaurId(EntityType.getKey(type))) {
+        if (!DefaultBase.isDinosaur(type)) {
             return NOT_A_DINOSAUR;
         }
         List<ColourLayer> layers = new ArrayList<>();
@@ -139,18 +135,13 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns true when {@code id} names one of the mod's dinosaur entity types: every entity type
-     * that {@link EntityInit} registers but {@link EntityInit#DINOSAUR_PART}, the hitbox helper. An
-     * incubated egg spawns its base species and casts it to {@code Dinosaur}, so any other base
-     * would throw on the server. It reads the ids only, so a unit test can call it.
+     * Returns whether the id names a dinosaur registration. Unlike the live type check this also
+     * works before the loader binds the suppliers, including in unit tests.
      *
      * @param id an entity type id
      */
     static boolean isDinosaurId(Identifier id) {
-        if (id.equals(EntityInit.DINOSAUR_PART.getId())) {
-            return false;
-        }
-        for (RegistrySupplier<EntityType<?>> entry : EntityInit.ENTITIES) {
+        for (var entry : EntityInit.DINOSAURS) {
             if (entry.getId().equals(id)) {
                 return true;
             }

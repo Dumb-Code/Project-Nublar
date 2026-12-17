@@ -733,6 +733,94 @@ public final class GameTestInit {
                 () -> GenomeGameTests::aPackSizeEditChangesAVelociraptorPackCapacity);
         TEST_FUNCTIONS.register("abredyoungrollsitsownvalues",
                 () -> GenomeHatchGameTests::aBredYoungRollsItsOwnValues);
+        // Placed eggs (F1.9).
+        TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
+                () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);
+        TEST_FUNCTIONS.register("aneggwithnogenomeisnotplacedandstaysinthehand",
+                () -> PlacedEggGameTests::anEggWithNoGenomeIsNotPlacedAndStaysInTheHand);
+        TEST_FUNCTIONS.register("aneggonafenceisnotplacedandstaysinthehand",
+                () -> PlacedEggGameTests::anEggOnAFenceIsNotPlacedAndStaysInTheHand);
+        TEST_FUNCTIONS.register("thehatchtimeistheplacingtimeplustwelvehundredticks",
+                () -> PlacedEggGameTests::theHatchTimeIsThePlacingTimePlusTwelveHundredTicks);
+        TEST_FUNCTIONS.register("aplacedegghatchesbyitselfatitshatchtickandnotthetickbefore",
+                () -> PlacedEggGameTests
+                        ::aPlacedEggHatchesByItselfAtItsHatchTickAndNotTheTickBefore);
+        TEST_FUNCTIONS.register("apinnedegggivesonebabywithitspinneduuidandnoegg",
+                () -> PlacedEggGameTests::aPinnedEggGivesOneBabyWithItsPinnedUuidAndNoEgg);
+        TEST_FUNCTIONS.register("completehatchnowhatchesbeforethehatchtime",
+                () -> PlacedEggGameTests::completeHatchNowHatchesBeforeTheHatchTime);
+        TEST_FUNCTIONS.register("asecondcallafterahatchafailureabreakoraremovedbabyisignored",
+                () -> PlacedEggGameTests
+                        ::aSecondCallAfterAHatchAFailureABreakOrARemovedBabyIsIgnored);
+        TEST_FUNCTIONS.register(
+                "ablockedeggstaysandhatchesonehundredticksafterthespaceclearsnotatninetynine",
+                () -> PlacedEggGameTests
+                    ::aBlockedEggStaysAndHatchesOneHundredTicksAfterTheSpaceClearsNotAtNinetyNine);
+        TEST_FUNCTIONS.register("abrachiosauruseggneedsitsrealhatchlingbox",
+                () -> PlacedEggGameTests::aBrachiosaurusEggNeedsItsRealHatchlingBox);
+        TEST_FUNCTIONS.register("arefusedaddkeepstheeggandtheretrygivesthesameanimal",
+                () -> PlacedEggGameTests::aRefusedAddKeepsTheEggAndTheRetryGivesTheSameAnimal);
+        TEST_FUNCTIONS.register("apushedeggatachunkbordergivesonebaby",
+                () -> PlacedEggGameTests::aPushedEggAtAChunkBorderGivesOneBaby);
+        TEST_FUNCTIONS.register("afailingeggturnsbrokencountsontheledgerandgivesnobaby",
+                () -> PlacedEggGameTests::aFailingEggTurnsBrokenCountsOnTheLedgerAndGivesNoBaby);
+        TEST_FUNCTIONS.register("abrokeneggneverhatches",
+                () -> PlacedEggGameTests::aBrokenEggNeverHatches);
+        TEST_FUNCTIONS.register("asavedeggloadedpastitshatchtimehatchesonitsfirsttick",
+                () -> PlacedEggGameTests::aSavedEggLoadedPastItsHatchTimeHatchesOnItsFirstTick);
+        TEST_FUNCTIONS.register("theeggkeepsitsstacktimesandbrokenflagacrosssaveandload",
+                () -> PlacedEggGameTests::theEggKeepsItsStackTimesAndBrokenFlagAcrossSaveAndLoad);
+        TEST_FUNCTIONS.register("aneggsavedwithoutitshatchtimewaitsafullhatchtime",
+                () -> PlacedEggGameTests::anEggSavedWithoutItsHatchTimeWaitsAFullHatchTime);
+        TEST_FUNCTIONS.register("aneggsavedwithabadgenomeisinertandgivesitsstackback",
+                () -> PlacedEggGameTests::anEggSavedWithABadGenomeIsInertAndGivesItsStackBack);
+        TEST_FUNCTIONS.register("adirectplayerhitremovesaneggwithnostack",
+                () -> PlacedEggGameTests::aDirectPlayerHitRemovesAnEggWithNoStack);
+        TEST_FUNCTIONS.register("adirectplayerhitgivestheeggbackinsurvivalandcreative",
+                () -> PlacedEggGameTests::aDirectPlayerHitGivesTheEggBackInSurvivalAndCreative);
+        TEST_FUNCTIONS.register("abrokenandreplacedegghatchestheeditedanimal",
+                () -> PlacedEggGameTests::aBrokenAndReplacedEggHatchesTheEditedAnimal);
+        TEST_FUNCTIONS.register("acreatureattackdestroystheeggwithnodropandnoledgerentry",
+                () -> PlacedEggGameTests::aCreatureAttackDestroysTheEggWithNoDropAndNoLedgerEntry);
+        TEST_FUNCTIONS.register("aplayersexplosiondestroystheeggwithnodrop",
+                () -> PlacedEggGameTests::aPlayersExplosionDestroysTheEggWithNoDrop);
+        TEST_FUNCTIONS.register("aplayerhitonabrokenegggivesonecrackedartificialegg",
+                () -> PlacedEggGameTests::aPlayerHitOnABrokenEggGivesOneCrackedArtificialEgg);
+        TEST_FUNCTIONS.register("awalkingdinosaurpushesaplacedegg",
+                () -> PlacedEggGameTests::aWalkingDinosaurPushesAPlacedEgg);
+        TEST_FUNCTIONS.register("ahatchaddsonetothedrivesledger",
+                () -> PlacedEggGameTests::aHatchAddsOneToTheDrivesLedger);
+        TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentstatsandequalgenes",
+                () -> PlacedEggGameTests
+                        ::twoEggsOfOneGenomeHatchAnimalsWithDifferentStatsAndEqualGenes);
+        TEST_FUNCTIONS.register("placedeggisnobasespecies",
+                () -> PlacedEggGameTests::placedEggIsNoBaseSpecies);
+        TEST_FUNCTIONS.register("thelookstackisanincubatedeggwithitsmodelanddata",
+                () -> PlacedEggGameTests::theLookStackIsAnIncubatedEggWithItsModelAndData);
+        TEST_FUNCTIONS.register("theplacedeggfixturegivesonebabywithitsgenomeanditspinneduuidandnoegg",
+                () -> SaveFixtureGameTests::thePlacedEggFixtureGivesOneBabyWithItsGenomeAndItsPinnedUuidAndNoEgg);
+        TEST_FUNCTIONS.register("theblockedplacedeggfixturekeepsitseggandgivesnobaby",
+                () -> SaveFixtureGameTests::theBlockedPlacedEggFixtureKeepsItsEggAndGivesNoBaby);
+        TEST_FUNCTIONS.register("afterthehatchasaveandloadofeggandbabystillgivesonebabyandnoegg",
+                () -> SaveFixtureGameTests::afterTheHatchASaveAndLoadOfEggAndBabyStillGivesOneBabyAndNoEgg);
+        TEST_FUNCTIONS.register("thenoroomlinereachesaplayeratsevenblocksandnotatnine",
+                () -> PlacedEggGameTests::theNoRoomLineReachesAPlayerAtSevenBlocksAndNotAtNine);
+        TEST_FUNCTIONS.register("ablockedeggsendsthelineateachtryandnoneafterthehatch",
+                () -> PlacedEggGameTests::aBlockedEggSendsTheLineAtEachTryAndNoneAfterTheHatch);
+        TEST_FUNCTIONS.register("ahatchemitsonetraceandafailedorblockedeggnone",
+                () -> PlacedEggGameTests::aHatchEmitsOneTraceAndAFailedOrBlockedEggNone);
+        TEST_FUNCTIONS.register("ahatchleavesoneshellthatgoesafteritstime",
+                () -> EggOpeningGameTests::aHatchLeavesOneShellThatGoesAfterItsTime);
+        TEST_FUNCTIONS.register("afailedorblockedeggleavesnoshell",
+                () -> EggOpeningGameTests::aFailedOrBlockedEggLeavesNoShell);
+        TEST_FUNCTIONS.register("thebabystandsstillduringtheopeningandwalksafter",
+                () -> EggOpeningGameTests::theBabyStandsStillDuringTheOpeningAndWalksAfter);
+        TEST_FUNCTIONS.register("ashellisnotsavedandcannotbehit",
+                () -> EggOpeningGameTests::aShellIsNotSavedAndCannotBeHit);
+        TEST_FUNCTIONS.register("ababysavedduringtheopeningloadsasanormalbaby",
+                () -> EggOpeningGameTests::aBabySavedDuringTheOpeningLoadsAsANormalBaby);
+        TEST_FUNCTIONS.register("theplacedeggtheshellandthebabyshareoneheading",
+                () -> EggOpeningGameTests::thePlacedEggTheShellAndTheBabyShareOneHeading);
         // The drive id and the hatch ledger (F1.5 Task 9).
         TEST_FUNCTIONS.register("ahatchreachesitsdrivethenexttimeitisinasequencer",
                 () -> HatchLedgerGameTests::aHatchReachesItsDriveTheNextTimeItIsInASequencer);
@@ -832,6 +920,14 @@ public final class GameTestInit {
                 () -> TooltipGameTests::everyModItemHasATooltipFamily);
         TEST_FUNCTIONS.register("afamilyitemcarriesitstooltipstyle",
                 () -> TooltipGameTests::aFamilyItemCarriesItsTooltipStyle);
+        TEST_FUNCTIONS.register("therealincubatedandunincubateditemsshowtheirlines",
+                () -> TooltipGameTests::theRealIncubatedAndUnincubatedItemsShowTheirLines);
+        TEST_FUNCTIONS.register("thelookstackhasanameandnotooltipline",
+                () -> TooltipGameTests::theLookStackHasANameAndNoTooltipLine);
+        TEST_FUNCTIONS.register("theeggtabholdsonemaleandonefemaleeggofeachofthesixspecies",
+                () -> TooltipGameTests::theEggTabHoldsOneMaleAndOneFemaleEggOfEachOfTheSixSpecies);
+        TEST_FUNCTIONS.register("thednatabhasnoplacedeggtube",
+                () -> TooltipGameTests::theDnaTabHasNoPlacedEggTube);
         TEST_FUNCTIONS.register("aveinmovestoacaveatthefarsideofitschunk",
                 () -> FossilGameTests::aVeinMovesToACaveAtTheFarSideOfItsChunk);
         TEST_FUNCTIONS.register("aveinwithnocaveinitschunkstaysburied",

@@ -63,6 +63,10 @@ fabricApi {
 def clientGameTests = providers.gradleProperty('clientGameTests').orElse('')
 loom {
     runs {
+        named('gameTest') {
+            systemProperties.put('projectnublar.saveFixtures',
+                    rootProject.project(':common').file('src/test/resources/saves').absolutePath)
+        }
         named('clientGameTest') {
             systemProperties.put('nublar.clientgametest.only', clientGameTests)
         }

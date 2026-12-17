@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahatchaddsonetothedrivesledger",
+  "function": "projectnublar:ahatchaddsonetothedrivesledger",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

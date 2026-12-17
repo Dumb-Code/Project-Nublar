@@ -1759,7 +1759,7 @@ The lead's words and the tester's report are in `docs/superpowers/handoffs/2026-
 #### Commands for testers
 
 - [x] `/projectnublar machine finish` completes the run of the machine that the player looks at. It works for every timed process, also the Incubator and hatching. `turbo` stays.
-  - Not built here: hatching. F1.9 owns the placed egg and joins it to the command.
+  - It also hatches the placed egg that the player looks at, with the egg's normal chance to fail (F1.9).
 - [x] `/projectnublar drive <dinosaur>` gives a Hard Drive with 100 % DNA of that dinosaur, every gene isolated, the Colour gene and every variant open, and enough clones for all edit slots. The tester stopped the Edit tab list because no such drive exists.
 
 #### Dinosaurs
@@ -2909,7 +2909,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 #### Egg models
 
-- [ ] One egg model per species, from the asset repo egg folders. `SpeciesData.egg_model` names the model.
+- [x] One egg model per species, from the asset repo egg folders. `SpeciesData.egg_model` names the model.
 
   | Species | Egg model |
   | --- | --- |
@@ -2921,73 +2921,72 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
   | Dilophosaurus | `velociraptor` |
 
 - [ ] Natural texture: one per species (laid in a nest, F2.5). A natural (bred) egg has the colours of its own species on the shared model.
-- [ ] Printed texture: one per egg model, 5 in total, plus a species tint in code.
+- [x] Printed texture: one per egg model, 5 in total, plus a species tint in code.
 - [ ] The artist questions on these models (shared cubes, missing `tall_3` texture, black QR textures) are Art list Q9. F1.9 is not done until the artist answers them.
 - [ ] The unincubated and incubated egg items have their own sprites.
 - [ ] The printer, the nest in the Incubator and the placed egg all use the same model registry.
-- [ ] The creative tab holds one incubated egg per species with the species default genome, ready to place and hatch.
+- [x] The creative tab holds one male and one female incubated egg per species with the species default genome, ready to place and hatch. An incubated egg is called "\<Species\> Egg", for example "Tyrannosaurus Egg", and its tooltip says male or female (D894).
 
 #### Wobble while incubating
 
 - [ ] An egg in the Incubator rocks gently side to side, about 4°, at a random moment every 30 to 90 s (lands with F1.8).
 - [ ] The egg in the claw does not rock.
 - [ ] Wobble times come from a seeded random of the egg's id and the game time. Every client sees the same wobble with no packet.
-- [ ] The interval and the angle are config values.
+- [x] The interval and the angle are config values.
 
 #### Tooltip
 
-- [ ] The unincubated and incubated egg show these lines:
+- [x] The unincubated and incubated egg show these lines:
   - Species, donor mix and the player's edits.
   - The unincubated egg: the incubation-failure chance from `GenomeRisk`.
   - The incubated egg: the hatch chance of its species (`lab_hatch_success`). The incubation roll is over, so its chance does not show.
   - The chosen gender. Below 80 % the gender line says "may be random".
-- [ ] No rolled traits.
-- [ ] Translation keys.
-- [ ] Cache the parsed genome so a hovered tooltip does not parse every frame.
+- [x] No rolled traits.
+- [x] Translation keys.
+- [x] Cache the parsed genome so a hovered tooltip does not parse every frame.
 
 #### The placed egg
 
-- [ ] The player places the incubated egg. There is no wait: the shake starts at once, and the baby comes out 60 s after placing.
-- [ ] Shake: 60 s in 3 stages of 20 s. Each stage rocks harder.
+- [x] The player places the incubated egg. There is no wait: the shake starts at once, and the baby comes out 60 s after placing.
+- [x] Shake: 60 s in 3 stages of 20 s. Each stage rocks harder.
   - Stage 1: the egg rocks every 4 s.
   - Stage 2: it rocks every 2 s, with a first crack.
   - Stage 3: it rocks every second, with a second crack and shell chips.
-- [ ] The placed egg is an entity, not a block.
+- [x] The placed egg is an entity, not a block.
   - The entity stores `hatchGameTime` and a copy of the `DinoData`.
-  - It reads its crack stage from game time, with no per-tick counter.
+  - It reads its crack stage from game time, with no per-tick counter. The hatch roll comes from the egg's UUID, so a retry or a reload gives the same result.
   - Dinosaurs can push it.
   - On chunk load, an egg hatches at once if its hatch time is in the past.
   - The baby's UUID comes from the egg's UUID. The egg is removed in the same tick, and only after the baby is added. A failed add keeps the egg for the 100-tick retry. So a save holds the egg or the baby, never both and never neither (BD-35, row G154a).
-- [ ] A player who breaks a placed egg gets an egg item with its `DinoData`.
-- [ ] **Chirps (D862).** A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail chirps too.
-- [ ] Space check: before the hatch, test free space for the baby box.
+- [x] A player who breaks a placed egg gets an egg item with its `DinoData`. An explosion or an attack destroys the egg and its genome (D893).
+- [ ] **Chirps (D862).** They wait for the hatchling sounds of F2.3, which do not exist yet. A placed egg chirps while it shakes. It plays the hatchling sound of its species at low volume, with no new sound file. An egg that will fail chirps too.
+- [x] Space check: before the hatch, test free space for the baby box.
   - If blocked, retry after 100 ticks (5 s).
   - Show an action-bar message to players within 8 blocks.
 
 #### The hatch
 
-- [ ] Hatch beat: the baby appears with shell particles, a crack sound and a hatch sound.
-- [ ] Hatch success: a lab egg uses `SpeciesData.lab_hatch_success`, the lab rate of its species.
+- [x] Hatch beat: the egg comes apart along its cracks, with shell particles, a crack sound and a hatch sound. The cap tips off and breaks up, the sides slump down, and the baby climbs out, in about 3 s. The pieces lie beside it for about 5 s and vanish (D895).
+- [x] Hatch success: a lab egg uses `SpeciesData.lab_hatch_success`, the lab rate of its species.
   - It is separate from the nest rate `SpeciesData.hatch_success`, which F2.5 uses (T. rex 0.06).
   - Both are config values, and playtests tune them.
   - Start values: 0.95 for small species (Velociraptor, Dilophosaurus, Gallimimus), 0.75 for large species (T. rex, Triceratops, Brachiosaurus).
-  - A failure leaves a broken egg item and remains.
-- [ ] The hatch rolls the per-clone variation and the risk behaviour (F1.5) at the same moment and stores both on the animal. The behaviour effects land with F2.4 to F2.6.
-- [ ] A hatch adds one to the clone count of the drive that made the genome. The count rises the next time that drive is in a Sequencer.
-- [ ] A hatchling gets no owner. It stays wild until a player tames it.
-- [ ] The hatched animal is a baby. M1 sets the vanilla baby state. The growth fraction 0 lands with F2.1.
+  - A failure leaves a broken egg: the same egg model with its top gone. It stands until a player hits it, and then drops 1 Cracked Artificial Egg (D893).
+- [x] The hatch rolls the per-clone variation and the risk behaviour (F1.5) at the same moment and stores both on the animal. The behaviour effects land with F2.4 to F2.6.
+- [x] A hatch adds one to the clone count of the drive that made the genome. The count rises the next time that drive is in a Sequencer.
+- [x] A hatchling gets no owner. It stays wild until a player tames it.
+- [x] The hatched animal is a baby. M1 sets the vanilla baby state. The growth fraction 0 lands with F2.1.
 - [ ] Saves (BD-35, row G102a): eggs (item and placed), DNA vials and the Incubator slots share `SaveVersion`. A format change raises it, and the reader converts once. Incubation progress, time left, the Incubator turn and `hatchGameTime` survive the change.
   - An item id of a DNA vial or an egg is never renamed in place. A rename keeps the old id as a hidden item. On its first tick, or when a machine reads it, it turns into the new item with the same count and components.
   - Golden save fixtures per `SaveVersion` go in `common/src/test/resources/saves/`. They are written once and never edited.
-- [ ] Hatch trace (BD-35, row G7b): with `debug.hatch_trace` on, each hatch logs one line with what it rolled: species, egg and baby UUID, variation, size factor, gender, morph, each colour by layer and its source, risk behaviour. With it off, the hatch builds no trace object and no message.
+- [x] Hatch trace (BD-35, row G7b): with `debug.hatch_trace` on, each hatch logs one line with what it rolled: species, egg and baby UUID, variation, size factor, gender, morph, each colour by layer and its source, risk behaviour. With it off, the hatch builds no trace object and no message.
 
 #### Config (defaults)
 
 | Key | Default |
 | --- | --- |
-| `incubation.hatch_seconds` | 60 |
-| `incubation.crack_stages` | 3 stages of 20 s |
-| `incubation.egg_wobble_interval` | 30 to 90 s |
+| `incubation.hatch_seconds` | 60. The 3 crack stages share it equally |
+| `incubation.egg_wobble_interval_min`, `_max` | 30 s, 90 s |
 | `incubation.egg_wobble_degrees` | 4 |
 | `SpeciesData.lab_hatch_success` | 0.95 small species, 0.75 large species |
 | `debug.hatch_trace` (server) | false |
@@ -3026,7 +3025,12 @@ See Art list → Eggs and hatching (egg models, natural and printed textures, it
 
 #### Today in the code
 
-- `IncubatedEggItem` spawns an adult and never calls `setBaby`.
+- F1.9 is built and merged into `m1/fossil-to-egg` (2026-12-16), and waits for the lead's check in game. Its task plan: `docs/superpowers/plans/2026-12-16-f1.9-eggs-and-hatching.md`.
+- Open, with the reason:
+  - The egg in the printer (F1.7), the wobble and the egg in the Incubator (F1.8), the natural textures (F2.5).
+  - The chirps wait for the hatchling sounds (F2.3).
+  - The artist's answers on Q9 and the final egg item sprites, broken egg and sounds.
+  - The save fixture of an Incubator in mid-turn (F1.8). `IncubatorBlockEntity` also writes its slot keys with `indexOf`, so two equal eggs can share one key and one is lost. F1.8 fixes that.
 
 **Changed since last review:** The placed egg is an entity that dinosaurs push, not a block. No wait before the shake. Hatch 60 s after placing. Lab eggs use their own hatch rate (0.95 small, 0.75 large). Egg models picked per species. Printed textures per model with a species tint. Clone stats vary by ± 8 % (D725). One baby per egg across saves. Save fixtures and an optional hatch trace.
 
@@ -10440,6 +10444,15 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D911 | F1.4d | Where is the male and female switch of the Sequence tab preview? | Answered 2026-12-16 (lead): a small button with the male or female symbol, top right beside the name (`docs/mockups/2026-12-16-sequence-preview-sex-button.png`). The full-screen button is at the bottom right. No switch when both sexes look the same | Answered |
 | D912 | F1.4d | Which other animals have their variants in DNA? | Answered 2026-12-16 (lead): sheep (wool colours), horse (coats and markings) and llama (four plain coats). Chests and carpets are no variants. They get an all-variant DNA tube too | Answered |
 | D913 | F1.4d | Which creatures have a DNA or syringe item? | Answered 2026-12-16 (lead): only dinosaurs and animals that give DNA. The villager keeps its item and stays a donor | Answered |
+
+### D892 to D895: egg art, broken eggs, egg names and the opening, of 2026-12-16
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D892 | F1.9, Art list | What does F1.9 use for the egg art that does not exist? | Answered 2026-12-16 (lead): "Vanilla stand-ins". The cracks follow the vanilla turtle and sniffer egg crack pixels, fitted to each egg model. The sounds are the vanilla egg crack and hatch sounds. The broken egg of a failed hatch is the same egg model with its top part gone. All stay Placeholder on the Art list until the artist delivers | Answered |
+| D893 | F1.9 | What is left of a failed hatch, how long does it stay, and what can break a placed egg? | Answered 2026-12-16 (lead): 1 Cracked Artificial Egg and nothing else. The broken egg stands until a player hits it. Explosions and attacks destroy a placed egg and its genome; a hit by a player always gives the egg back | Answered |
+| D894 | F1.9 | What are the creative eggs called, and how does a player tell male from female? | Answered 2026-12-16 (lead): "Tyrannosaurus Egg", with no "Incubated". The tooltip has the tag male or female. The tab holds one egg of each sex per species | Answered |
+| D895 | F1.9, Art list | How does an egg crack, and how does it open? | Answered 2026-12-16 (lead): the egg really comes apart. The baby pushes it open from inside: the cap tips off and breaks up, then the sides give way along the cracks and slump down, and the baby climbs out (`docs/mockups/2026-12-16-egg-crack-apart.html`, version 1, with a cap that breaks a bit more). The cracks are style B, dark lines from one point with small chips missing (`docs/mockups/2026-12-16-egg-cracks.png`). They replace the vanilla crack pixels of D892 | Answered |
 
 ## Change log
 

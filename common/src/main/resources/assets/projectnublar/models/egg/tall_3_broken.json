@@ -1,0 +1,159 @@
+{
+  "textures": {
+    "texture": "projectnublar:item/egg/tall_3_shell",
+    "particle": "projectnublar:item/egg/tall_3_shell"
+  },
+  "elements": [
+    {
+      "name": "Egg1A BASE",
+      "from": [
+        6.5,
+        0,
+        6.5
+      ],
+      "to": [
+        9.5,
+        1,
+        9.5
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.5,
+            0,
+            3,
+            1.5
+          ],
+          "texture": "#texture",
+          "cullface": "down",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            3,
+            1.5,
+            1.5,
+            0
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "north": {
+          "uv": [
+            1.5,
+            1.5,
+            3,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "south": {
+          "uv": [
+            4.5,
+            1.5,
+            6,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            3,
+            1.5,
+            4.5,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            1.5,
+            1.5,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "name": "Egg1B",
+      "from": [
+        6,
+        0.7,
+        6
+      ],
+      "to": [
+        10,
+        7.7,
+        10
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            6,
+            0,
+            8,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            2,
+            10,
+            0
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "north": {
+          "uv": [
+            8,
+            5.5,
+            6,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            5.5,
+            10,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            6,
+            5.5,
+            4,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            10,
+            5.5,
+            8,
+            2
+          ],
+          "texture": "#texture",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

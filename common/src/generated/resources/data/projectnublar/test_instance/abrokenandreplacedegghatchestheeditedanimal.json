@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrokenandreplacedegghatchestheeditedanimal",
+  "function": "projectnublar:abrokenandreplacedegghatchestheeditedanimal",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

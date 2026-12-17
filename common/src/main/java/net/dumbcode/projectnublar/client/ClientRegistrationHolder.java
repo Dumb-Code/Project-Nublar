@@ -24,6 +24,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 public class ClientRegistrationHolder {
 
     public static void registerEntityRenderers() {
+        EntityRenderers.register(EntityInit.PLACED_EGG.get(), PlacedEggRenderer::new);
+        EntityRenderers.register(EntityInit.EGG_SHELL.get(), EggShellRenderer::new);
         // A part has no model of its own: the renderer draws nothing.
         EntityRenderers.register(EntityInit.DINOSAUR_PART.get(),context -> new EntityRenderer<DinosaurPart, EntityRenderState>(context) {
             @Override

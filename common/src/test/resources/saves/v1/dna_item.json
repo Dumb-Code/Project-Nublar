@@ -1,0 +1,12 @@
+{
+  "id": "projectnublar:test_tube",
+  "count": 3,
+  "components": {
+    "projectnublar:dna_data": {
+      "version": 1,
+      "entityType": "projectnublar:velociraptor",
+      "dnaPercentage": 0.375,
+      "source": "amber"
+    }
+  }
+}

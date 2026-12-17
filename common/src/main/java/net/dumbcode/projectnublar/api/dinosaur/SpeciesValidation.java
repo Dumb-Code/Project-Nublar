@@ -144,7 +144,8 @@ public final class SpeciesValidation {
      * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
-     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1; each
+     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
+     * any named {@code look.egg_model} in {@link EggModels#all()}; each
      * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
      * its palettes weighing more than 0 in all, and an offset from a layer of the same variant
      * that has palettes (not from a missing layer, not from another offset layer);
@@ -163,6 +164,8 @@ public final class SpeciesValidation {
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
+        data.look().eggModel().filter(model -> !EggModels.all().contains(model))
+                .ifPresent(model -> breaks.add("look.egg_model", model, "known egg model"));
         checkPalettes(data.look().palettes(), breaks);
         breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
         return breaks.messages();

@@ -1,0 +1,240 @@
+package net.dumbcode.projectnublar.gametest;
+
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+/** Server GameTests for the temporary shell and the hatchling's first steps. */
+public final class EggOpeningGameTests {
+    private static final double WALK_BLOCKS = 3;
+    private static final double WALK_SPEED = 1;
+    private static final double PLAYER_DISTANCE = 2;
+    private static final double NEIGHBOUR_BLOCKS = 0.3;
+
+    private EggOpeningGameTests() {
+        throw new AssertionError("No EggOpeningGameTests instances");
+    }
+
+    /** The same shell stays through the last resting tick and disappears on the next tick. */
+    public static void aHatchLeavesOneShellThatGoesAfterItsTime(GameTestHelper helper) {
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
+        EggShellEntity shell = onlyShell(helper);
+        helper.assertValueEqual(shell.position(), baby.position(), "shell base");
+        int count = shell.pieceCount();
+        helper.assertTrue(count > 0, "empty shell");
+        for (int i = 0; i < count; i++) {
+            ItemStack stack = shell.pieceStack(i);
+            helper.assertFalse(stack.has(DataComponentInit.DINO_DATA.get()), "genome on a piece");
+            helper.assertTrue(stack == shell.pieceStack(i), "recreated a piece stack");
+        }
+        helper.runAfterDelay(
+                EggOpening.LIFE_TICKS - 1,
+                () -> helper.assertValueEqual(onlyShell(helper), shell, "resting shell"));
+        helper.runAfterDelay(EggOpening.LIFE_TICKS, () -> checkExpired(helper, shell));
+    }
+
+    private static void checkExpired(GameTestHelper helper, EggShellEntity shell) {
+        helper.assertTrue(shell.isRemoved(), "shell outlived its deadline");
+        assertNoShell(helper);
+        helper.succeed();
+    }
+
+    /** Failure, a second try on the broken egg and a blocked hatch produce no opening. */
+    public static void aFailedOrBlockedEggLeavesNoShell(GameTestHelper helper) {
+        PlacedEggEntity failed = EggTestSupport.failingEgg(EggTestSupport.useEgg(helper, egg()));
+        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.FAILED, "failed roll");
+        helper.assertTrue(failed.isBroken(), "failed egg stayed intact");
+        assertNoShell(helper);
+        helper.assertValueEqual(failed.completeHatchNow(), HatchResult.IGNORED, "broken egg");
+        assertNoShell(helper);
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertTrue(
+                failed.hurtServer(level, level.damageSources().playerAttack(player), 1),
+                "could not pick up the broken egg");
+        assertNoShell(helper);
+
+        PlacedEggEntity blocked = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, egg()));
+        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.STONE);
+        helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.NO_ROOM, "blocked hatch");
+        assertNoShell(helper);
+        helper.setBlock(GenomeGameTests.ANIMAL_POS, Blocks.AIR);
+        helper.assertValueEqual(blocked.completeHatchNow(), HatchResult.HATCHED, "clear hatch");
+        onlyShell(helper);
+        helper.succeed();
+    }
+
+    /**
+     * A pending walk and an animal that stands against the baby cannot move it until the first tick
+     * after the climb.
+     */
+    public static void theBabyStandsStillDuringTheOpeningAndWalksAfter(GameTestHelper helper) {
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
+        Vec3 start = baby.position();
+        requestStep(baby);
+        Entity neighbour = EntityTypes.COW.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        neighbour.snapTo(start.add(NEIGHBOUR_BLOCKS, 0, 0));
+        helper.getLevel().addFreshEntity(neighbour);
+        helper.assertTrue(
+                neighbour.getBoundingBox().intersects(baby.getBoundingBox()),
+                "the neighbour does not touch the baby");
+        for (int tick = 1; tick < EggOpening.OPEN_TICKS; tick++) {
+            helper.runAfterDelay(tick, () -> checkStanding(helper, baby, start));
+        }
+        // Gone before the first step, so only the baby's own walk can move it then.
+        helper.runAfterDelay(EggOpening.OPEN_TICKS - 1, neighbour::discard);
+        helper.runAfterDelay(EggOpening.OPEN_TICKS, () -> checkWalking(helper, baby, start));
+    }
+
+    private static void requestStep(Dinosaur baby) {
+        baby.getMoveControl()
+                .setWantedPosition(baby.getX() + WALK_BLOCKS, baby.getY(), baby.getZ(), WALK_SPEED);
+    }
+
+    private static void checkStanding(GameTestHelper helper, Dinosaur baby, Vec3 start) {
+        helper.assertTrue(baby.eggClimbPose(0) != null, "climb ended early");
+        GenomeGameTests.assertNear(helper, baby.distanceToSqr(start), 0, "movement during climb");
+        requestStep(baby);
+    }
+
+    private static void checkWalking(GameTestHelper helper, Dinosaur baby, Vec3 start) {
+        helper.assertTrue(baby.eggClimbPose(0) == null, "climb did not end");
+        helper.assertTrue(
+                baby.position().subtract(start).horizontalDistanceSqr() > 0,
+                "the baby did not take its first step");
+        helper.succeed();
+    }
+
+    /** The shell cannot enter a chunk save or take part in a hit, pick or collision. */
+    public static void aShellIsNotSavedAndCannotBeHit(GameTestHelper helper) {
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
+        EggShellEntity shell = onlyShell(helper);
+        var level = helper.getLevel();
+        var output =
+                TagValueOutput.createWithContext(
+                        ProblemReporter.DISCARDING, level.registryAccess());
+        helper.assertFalse(shell.save(output), "shell was saved");
+        helper.assertFalse(shell.getType().canSummon(), "shell can be summoned");
+        helper.assertFalse(shell.isPushable() || shell.canBeCollidedWith(baby), "solid shell");
+        shell.push(1, 0, 0);
+        helper.assertValueEqual(shell.getDeltaMovement(), Vec3.ZERO, "shell impulse");
+        helper.assertFalse(shell.isPickable() || shell.isAttackable(), "targetable shell");
+        helper.assertTrue(shell.getPickResult() == null, "shell gave a pick result");
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertFalse(
+                shell.hurtServer(level, level.damageSources().playerAttack(player), 1),
+                "shell accepted a player hit");
+        helper.assertTrue(shell.isAlive(), "hit destroyed the shell");
+        helper.succeed();
+    }
+
+    /** Saving mid-climb keeps the hatchling's identity, genome and normal physical size. */
+    public static void aBabySavedDuringTheOpeningLoadsAsANormalBaby(GameTestHelper helper) {
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
+        helper.runAfterDelay(EggOpening.OPEN_TICKS / 2, () -> checkReload(helper, baby));
+    }
+
+    private static void checkReload(GameTestHelper helper, Dinosaur baby) {
+        helper.assertTrue(baby.eggClimbPose(0) != null, "saved outside the opening");
+        var saved = DinosaurSaveGameTests.save(helper, baby);
+        baby.discard();
+        Dinosaur loaded =
+                HerdGameTests.loadDinosaur(
+                        helper, EntityInit.VELOCIRAPTOR.get(), saved, GenomeGameTests.ANIMAL_POS);
+        helper.assertValueEqual(helper.getLevel().getEntity(baby.getUUID()), loaded, "loaded baby");
+        helper.assertTrue(loaded.isBaby() && loaded.isDinoBaby(), "lost baby state");
+        helper.assertTrue(loaded.eggClimbPose(0) == null, "loaded baby resumed the climb");
+        helper.assertValueEqual(loaded.getDinoData(), baby.getDinoData(), "genome");
+        GenomeGameTests.assertNear(helper, loaded.getBbWidth(), baby.getBbWidth(), "width");
+        GenomeGameTests.assertNear(helper, loaded.getBbHeight(), baby.getBbHeight(), "height");
+        GenomeGameTests.assertNear(helper, loaded.getMaxHealth(), baby.getMaxHealth(), "health");
+        helper.succeed();
+    }
+
+    /** An east-facing player sees the opening and hatchling face west, even after a reload. */
+    public static void thePlacedEggTheShellAndTheBabyShareOneHeading(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var floor = GenomeGameTests.ANIMAL_POS.below();
+        var block = helper.absolutePos(floor);
+        Vec3 base = Vec3.atBottomCenterOf(block.above());
+        player.snapTo(base.add(-PLAYER_DISTANCE, 0, 0), Direction.getYRot(Direction.EAST), 0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, egg());
+        helper.useBlock(floor, player, new BlockHitResult(base, Direction.UP, block, false));
+
+        var eggs = helper.getEntities(EntityInit.PLACED_EGG.get());
+        helper.assertValueEqual(eggs.size(), 1, "egg placed facing the player");
+        PlacedEggEntity placed = eggs.getFirst();
+        float west = Direction.getYRot(Direction.WEST);
+        GenomeGameTests.assertNear(helper, placed.getYRot(), west, "placed egg yaw");
+        PlacedEggEntity loaded = reloadForHatch(helper, placed);
+        GenomeGameTests.assertNear(helper, loaded.getYRot(), west, "saved egg yaw");
+        helper.assertValueEqual(loaded.completeHatchNow(), HatchResult.HATCHED, "egg hatch");
+
+        EggShellEntity shell = onlyShell(helper);
+        GenomeGameTests.assertNear(helper, shell.getYRot(), west, "shell yaw");
+        Vector3f gap = shell.piecePose(0, 0).transformDirection(new Vector3f(0, 0, -1));
+        GenomeGameTests.assertNear(helper, gap.x, -1, "first gap faces west");
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        var babies = helper.getEntities(type);
+        helper.assertValueEqual(babies.size(), 1, "hatchlings");
+        GenomeGameTests.assertNear(helper, babies.getFirst().getYRot(), west, "baby yaw");
+        helper.succeed();
+    }
+
+    private static PlacedEggEntity reloadForHatch(GameTestHelper helper, PlacedEggEntity placed) {
+        var level = helper.getLevel();
+        var output =
+                TagValueOutput.createWithContext(
+                        ProblemReporter.DISCARDING, level.registryAccess());
+        placed.saveWithoutId(output);
+        // sureEgg may replace the egg. Take only its winning UUID, keeping the player's rotation.
+        PlacedEggEntity winning = EggTestSupport.sureEgg(placed);
+        winning.discard();
+        PlacedEggEntity loaded = EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.LOAD);
+        helper.assertTrue(loaded != null, "could not create the saved egg");
+        loaded.load(
+                TagValueInput.create(
+                        ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        loaded.setUUID(winning.getUUID());
+        helper.assertTrue(level.addFreshEntity(loaded), "could not reload the placed egg");
+        return loaded;
+    }
+
+    private static ItemStack egg() {
+        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        DefaultBase.cleanGenome(EntityInit.VELOCIRAPTOR.get()).saveTo(stack);
+        return stack;
+    }
+
+    private static EggShellEntity onlyShell(GameTestHelper helper) {
+        var shells = helper.getEntities(EntityInit.EGG_SHELL.get());
+        helper.assertValueEqual(shells.size(), 1, "shells after hatch");
+        return shells.getFirst();
+    }
+
+    private static void assertNoShell(GameTestHelper helper) {
+        helper.assertTrue(helper.getEntities(EntityInit.EGG_SHELL.get()).isEmpty(), "stray shell");
+    }
+}

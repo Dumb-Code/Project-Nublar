@@ -1,0 +1,123 @@
+{
+  "id": "projectnublar:gallimimus",
+  "version": 1,
+  "Age": 120,
+  "UUID": "c15410cb-21f4-49ed-b872-b7c1800b7f66",
+  "hunger_bar": 73.5,
+  "thirst_bar": 64.25,
+  "stamina_bar": 51.75,
+  "day_count": 17,
+  "hunger_times": [4300, 9750, 18400],
+  "thirst_times": [2275, 16125],
+  "social_bar": 82.5,
+  "trust_threshold": 28.25,
+  "dino_vision": 34.75,
+  "dino_aggression": 41.5,
+  "dino_fertility": 58.25,
+  "dino_domesticity": 36.75,
+  "dino_size": 1.125,
+  "dino_intelligence": 68.5,
+  "dino_immunity": 77.25,
+  "baby_age_boolean": true,
+  "juvenile_age_boolean": true,
+  "sub_adult_age_boolean": true,
+  "adult_age_boolean": true,
+  "scale_mode": true,
+  "dino_data": {
+    "version": 1,
+    "baseDino": "projectnublar:gallimimus",
+    "basePercentage": 90,
+    "entityPercentages": {
+      "entity_0": {
+        "type": "minecraft:villager",
+        "percentage": 10
+      }
+    },
+    "genes": {
+      "speed": 12.5,
+      "aggression": -7.5
+    },
+    "genderChoice": "male",
+    "genderSure": true,
+    "sourceDrive": "b447e8aa-1358-4374-abe5-f86016c94540",
+    "look": {
+      "phenotype": {
+        "variant": "sorna",
+        "namedVariant": "sorna_alpha",
+        "layers": {
+          "fixedLayers": {
+            "base": "sorna",
+            "eyes": "nublar"
+          },
+          "order": [
+            {
+              "variant": "sorna",
+              "layer": "speckle"
+            },
+            {
+              "variant": "sorna",
+              "layer": "body-stripes"
+            }
+          ]
+        }
+      }
+    },
+    "layerColours": [
+      {
+        "variant": "nublar",
+        "layer": "body-stripes",
+        "rgb": 15850661,
+        "saturation": 100,
+        "opacity": 100,
+        "tintStrength": 100
+      },
+      {
+        "variant": "sorna",
+        "layer": "base",
+        "rgb": 11436607,
+        "saturation": 73,
+        "opacity": 91,
+        "tintStrength": 84
+      },
+      {
+        "variant": "sorna",
+        "layer": "body-stripes",
+        "rgb": 3810589,
+        "saturation": 89,
+        "opacity": 78,
+        "tintStrength": 67
+      },
+      {
+        "variant": "sorna",
+        "layer": "speckle",
+        "rgb": 8868655,
+        "saturation": 100,
+        "opacity": 100,
+        "tintStrength": 100
+      }
+    ],
+    "variation": {
+      "statFactors": {
+        "speed": 1.03,
+        "strength": 0.96
+      },
+      "sizeFactor": 0.975,
+      "morph": "melanistic",
+      "gender": "male",
+      "riskBehaviour": "loner",
+      "randomGenePercents": {
+        "aggression": -3.25
+      },
+      "layerColours": [
+        {
+          "variant": "sorna",
+          "layer": "belly",
+          "rgb": 7559481,
+          "saturation": 100,
+          "opacity": 100,
+          "tintStrength": 100
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "textures": {
+    "texture": "projectnublar:item/egg/tall_3_stamp",
+    "particle": "projectnublar:item/egg/tall_3_shell"
+  },
+  "elements": [
+    {
+      "name": "Egg1B",
+      "from": [
+        6,
+        0.7,
+        5.99
+      ],
+      "to": [
+        10,
+        7.7,
+        9.99
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            16,
+            0,
+            0
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

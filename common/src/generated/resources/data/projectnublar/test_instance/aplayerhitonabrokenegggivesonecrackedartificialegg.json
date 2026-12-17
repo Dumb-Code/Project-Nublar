@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aplayerhitonabrokenegggivesonecrackedartificialegg",
+  "function": "projectnublar:aplayerhitonabrokenegggivesonecrackedartificialegg",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

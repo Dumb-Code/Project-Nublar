@@ -40,6 +40,13 @@ class SpeciesValidationTest {
     }
 
     @Test
+    void anUnknownEggModelIsOneBreak() {
+        SpeciesData data = edited(json -> json.getAsJsonObject("look")
+                .addProperty("egg_model", "projectnublar:unknown"));
+        assertOneBreak(data, "look.egg_model", "projectnublar:unknown");
+    }
+
+    @Test
     void aKeyTypoIsNamed() {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
         JsonObject stats = json.getAsJsonObject("stats");
