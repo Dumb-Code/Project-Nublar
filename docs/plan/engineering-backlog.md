@@ -2414,7 +2414,7 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Size:** XL
 - **Depends on:** F1.6, F1.9, F1.10, F1.11
 - **Spec sections:** 11.7, 11.8, 4.4, 7.4
-- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, `J/recipe/UnincubatedEggRecipe` (remove), new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
+- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
 
 **In game:** the Egg Printer matches the video in behaviour (11:12-12:33) and prints the egg in code. This package delivers the whole machine.
 
@@ -2469,7 +2469,7 @@ Matches video 11:38-12:33.
 #### In scope: function
 
 - [ ] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
-  - Remove `UnincubatedEggRecipe` and the crafting step.
+  - The crafting step is gone since F1.6 (D933). There the old printer already takes the syringe and gives this egg.
 - [ ] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
 - [ ] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
   - The egg output gets a cracked artificial egg, and the syringe output gets the empty syringe.
@@ -10482,6 +10482,10 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
 | D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress", then "reduce the float motion range" and "make the float smoother". The layout of D915 stays | Answered |
+| D931 | F1.6 | What does Cancel take, and which animal does a run make? | Plan default, shown to the lead 2026-12-17, who said "start building". Cancel keeps the bird-embryo syringe and takes the share of the ingredients that the percent on the tab shows. A run makes the animal that the Edit tab had at Begin, so the player can edit the next one during the run | Answered |
+| D932 | F1.6 | What does a bucket do when only a part of it fits? | Plan default, shown to the lead 2026-12-17, who said "start building". It empties when at least 500 mB fit, and the rest is lost, as with a cauldron. Pipes fill any amount. A bone block goes in only when 9 fit. A hopper can take the empty bucket out | Answered |
+| D933 | F1.6, F1.7 | How does the player get the egg until F1.7? | Answered 2026-12-17 (lead): "why would you have 2 embryo syringes? why not just the one in the synthesis gets immediately inserted into the egg in the printer". The old Egg Printer takes the dinosaur-embryo syringe and prints the unincubated egg with its genome, already in F1.6. The crafting recipe goes. The printer refuses a bird-embryo syringe | Answered |
+| D934 | F1.6 | Where do the amounts go in a 320 px window? | Plan default, shown to the lead 2026-12-17, who said "start building". Bone Matter and Plant Matter show their amounts under their bars. Water and Sugar stay beside their names | Answered |
 
 ## Change log
 
@@ -10651,3 +10655,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-16 (0.0.33 playtests done):** D887 to D891. New package F1.4d holds the playtest findings. F1.4c is done and merged. The Tyrannosaurus and its Ember male have the artist's new clips.
 - **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
 - **2026-12-17 (lead: synthesis start animation):** D930. F1.6: when a run starts, the embryo and the rings gather small, open and settle. The embryo floats while the run makes progress.
+- **2026-12-17 (lead: F1.6 task plan):** D931 to D934. One bird-embryo syringe makes one egg: the old Egg Printer takes the dinosaur-embryo syringe in F1.6, and the crafting recipe goes there, not in F1.7.
