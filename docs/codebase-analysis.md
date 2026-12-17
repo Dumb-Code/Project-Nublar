@@ -2752,7 +2752,7 @@ Draft values:
 | Mass range, in kg | 68 to 226 | 283 to 400 | 204 to 454 | 5,443 to 12,000 | 25,401 to 56,245 | 4,100 to about 11,000 | Franchise sources. Dilophosaurus: real data |
 | Group size range | 2 to 3 | 3 to 4 | 6 to 7 | 2 to 3 | 1 to 2 | 1 to 2 | Games 2 and 3 |
 | Appetite | 50 | 50 | 125 | 125 | 300 | 150 | Game 3 |
-| Health regen, in ticks for each half heart | 66 | 58 | 58 | 17 | 8 | 15 | Arithmetic |
+| Health regen, in ticks for each half heart | 343 | 360 | 240 | 386 | 240 | 310 | The lead's times for a full heal, 2026-12-17 (D922) |
 | Hunger | 27 | 27 | 67 | 67 | 160 | 80 | Appetite of game 3, on the scale of the card |
 | Thirst | 23 | 23 | 58 | 58 | 140 | 70 | The same ratios as hunger |
 | Egg clutch | 2 to 13 | 3 to 8 | 4 to 10 | 1 to 4 | 1 to 2 | 12 to 24 on the card, 1 to 2 in game 3 | Games 2 and 3, and Jurassic-Pedia |

@@ -2178,14 +2178,15 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 #### Genes and the hatch roll
 
 - [ ] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
-- [ ] The health regen gene changes how fast the animal heals. Today it changes nothing in game.
+- [ ] Each species heals by itself in its own time (D922), and the health regen gene changes how fast. Today no animal heals by itself.
+  - From empty to full: Gallimimus 8 min, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60.
 - [ ] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
 
 #### Basic view
 
 - [ ] A donor slider stops where the base reaches 50 % of the mix. The base never goes lower (lead, 2026-12-13).
-- [ ] Each donor row has an × button, shown on hover. One click removes the donor and gives its share back to the base (lead, 2026-12-13).
-- [ ] The species name gets the room in a base or donor row before the "Base" and "Donor" labels, so it is not cut.
+- [ ] Each donor row has an × button that always shows (D926). One click removes the donor and gives its share back to the base (lead, 2026-12-13).
+- [ ] The species name gets the whole line of a base or donor row, so it is not cut. The percent stands at the end of the slider line (D926).
 - [ ] The "Basic" and "Advanced" switch gets a new look (D914): two plain words, with the cyan underline under the chosen one. The other word is a little darker than the normal dim text. No box, no fill, no outline. Today the chosen tab covers the first letter of the other label.
   - Look B of `docs/mockups/2026-12-17-basic-advanced-switch-look-b.png`, with the darker other word. The underline slides on a click, as the trapezoid does today. The click area is 14 px high and is not drawn.
 - [ ] Nine donors get their set of three colours and no longer show grey: axolotl, cat, camel, armadillo, glow squid, goat, nautilus, sniffer and villager.
@@ -10470,6 +10471,22 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
 
+### D919 to D929: the task plan of F1.5b, of 2026-12-17
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D919 | F1.5b | Where does the 50 % floor of the base come from? | Technical default 2026-12-17: a config key, `editing.base_min_share`. An old genome below the floor loads unchanged and is corrected at the next edit | Answered |
+| D920 | F1.5b | What do saturation, opacity and tint strength each do? | Technical default 2026-12-17: saturation sets how strong the colour is. Tint strength mixes the painted look with the colour. Opacity lets the layers below show through. The base is always solid, so its opacity slider is locked | Answered |
+| D921 | F1.5b | Which horns does a Triceratops have when the player picks none? | Technical default 2026-12-17: its own, as today. The horns in a preview never change while the player scrolls | Answered |
+| D922 | F1.5b | Do all species heal by themselves, and how fast? | Answered 2026-12-17 (lead): "each species needs to heal at different rates with the regen modifying the rate of health regen". Empty to full: Gallimimus 8 min, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60. The Tyrannosaurus card value (15 ticks for each half heart) no longer holds | Answered |
+| D923 | F1.5b | How strong is the tint of a donor (D878)? | Technical default 2026-12-17: up to 60 % at 50 % share, less with a smaller share (`colors.donor_tint_strength`). Tuned in playtest | Answered |
+| D924 | F1.5b | Where are the colour rule values, and which colour do the checks read? | Technical default 2026-12-17: the `colors.*` keys of the server config. The checks read the same drawn colour as the renderer | Answered |
+| D925 | F1.5b | Which layer leads a colour family when the species file names none? | Technical default 2026-12-17: `base`, because no species has a layer `body`. A matching layer never leaves the range of its lead, also when no free shade is left | Answered |
+| D926 | F1.5b | How does a donor row show its full name and its ×? | Answered 2026-12-17 (lead): "full names": the percent moves to the end of the slider line. "the x should always show for every donor slot, so players can just go and click the x button" | Answered |
+| D927 | F1.5b | What happens to an edit made on old data? | Technical default 2026-12-17: after a drive change or a data reload the server refuses it. With two players at one Sequencer, the last edit wins, as today. Hidden colours are never sent to other players | Answered |
+| D928 | F1.5b | Where do the genes of a named variant come from? | Technical default 2026-12-17: from the species file on the server, saved at the pick. A pick that the drive no longer allows is dropped, and the rest of the edit stays | Answered |
+| D929 | F1.5b | Which structures keep ores out, and how far around them? | Technical default 2026-12-17: every structure, with 1 block around each piece and 16 blocks below it. `fossils.exposed_vein_chance` starts at 0.45 and is tuned to 30 of 100 chunks | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10637,3 +10654,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.
 - **2026-12-16 (0.0.33 playtests done):** D887 to D891. New package F1.4d holds the playtest findings. F1.4c is done and merged. The Tyrannosaurus and its Ember male have the artist's new clips.
 - **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
+- **2026-12-17 (F1.5b task plan):** D919 to D929. Every species heals by itself in its own time, from 8 to 60 minutes. The × on a donor row always shows, and no name is cut.
