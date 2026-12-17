@@ -2335,7 +2335,17 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 
 #### In scope: animation
 
-- Screen only: the embryo fills, the arrow fills, the frame rings turn (F1.4) (video 7:19-7:30).
+- [ ] **Start animation (D930, `docs/mockups/2026-12-17-synthesis-start-animation-approved.mp4`).** It plays once, when a run starts while the Synthesis tab is open. Only the embryo picture and the five rings move. The layout does not change.
+  - Gather, 1 s: the rings speed up and close to a tenth of their size behind the embryo. The embryo shrinks to 38 %. Cyan light runs in from both ends of the helix and meets in the middle. The background goes 42 % darker, and the "PN" logo fades out.
+  - Open, about 1.5 s: a thin, faint ring widens past the screen edges. The embryo and the rings grow back, the inner rings first. The rings lose speed, and the background and the logo come back.
+  - Settle, 1.3 s: the light goes down to the real progress.
+  - Each part eases in and out. Nothing overshoots, bounces, flashes white or pulses.
+- [ ] **While a run makes progress:** the embryo floats (D930): 2.5 px up and down in 4.5 s, with 1 px of slow side drift. The fill moves with it.
+  - The rings stay cyan. From the outer ring to the inner ring, one turn takes 31, 24, 20, 16 and 13 s.
+  - The embryo stays still before Begin, during the gather, with no power and after the run. It goes back to its place with no jump.
+- The text, the status chip and the Cancel button change in the same frame as the click. A click on Cancel during the start animation ends it.
+- A player who opens the tab during a run sees the running state with no start animation. Reduced motion shows the running state at once, with no float.
+- The arrow fills, and before a run the frame rings turn (F1.4) (video 7:19-7:30).
 - No model motion. The upgrade looks are bone visibility changes.
 
 #### In scope: sounds
@@ -2380,6 +2390,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - Cancel at 57 % returns the bird-embryo syringe and the unused ingredients. The drive keeps its DNA.
 - Each tank tier holds its buckets and matter.
 - Each chip and tank tier shows its approved look.
+- Begin plays the start animation of D930 once. The embryo floats only while the run makes progress, and it is still before Begin and with no power. Reduced motion shows neither.
 - After the bone split, each of the 4 chips shows and hides on its own. The texture is unchanged.
 - A genome below the clone threshold cannot start, on both loaders.
 - The output syringe carries the edited genome and shows "Full".
@@ -2393,7 +2404,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - F1.4b gives the Netherite Tank Upgrade its room in the Sequencer. This package sets the final table.
 - On Fabric, a pipe counts fluid in droplets (81 droplets = 1 mB). F1.3 converts this for the Fossil Processor in `ProcessorFluidStorage` (Fabric). The Sequencer's water tank needs the same conversion, or a pipe pays too little.
 
-**Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the look of D916 and D917. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
+**Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the look of D916 and D917. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319). A start animation, and an embryo that floats during the run (D930).
 
 ### F1.7: Egg Printer
 
@@ -10469,6 +10480,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D916 | F1.6, Art list | What does the dinosaur-embryo syringe look like until the artist makes its sprite? | Answered 2026-12-17 (lead): the Embryo Syringe with a pale yellow fill, as the embryo vials in the film | Answered |
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
+| D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress". The layout of D915 stays | Answered |
 
 ## Change log
 
@@ -10637,3 +10649,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-16 (lead: paddock signs):** D879 to D885. F3.1 builds the paddock sign: a flat island sign with a logo, a name plank, a colour for each part and its own screen. D886: all logos and islands have names.
 - **2026-12-16 (0.0.33 playtests done):** D887 to D891. New package F1.4d holds the playtest findings. F1.4c is done and merged. The Tyrannosaurus and its Ember male have the artist's new clips.
 - **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
+- **2026-12-17 (lead: synthesis start animation):** D930. F1.6: when a run starts, the embryo and the rings gather small, open and settle. The embryo floats while the run makes progress.

@@ -836,7 +836,10 @@ Every upgrade changes the look.
 
 #### Animation
 
-- Screen only: the embryo fills, the arrow fills, the rings turn. No model motion.
+- **When the run starts** (D930, `docs/mockups/2026-12-17-synthesis-start-animation-approved.mp4`): the rings and the embryo gather into a small, bright point while light runs in along the DNA helix. Then they open again, a faint ring spreads out, and the light goes down to the real progress. It takes about 3.5 s, calm and smooth, with no bounce or pulse.
+- **While the run makes progress:** the embryo floats gently, the rings turn in cyan, and the embryo and the arrow fill. Before Begin and with no power, the embryo is still.
+- Reduced motion shows the running state at once, with no float.
+- Screen only. No model motion.
 
 #### Sounds
 
@@ -863,7 +866,7 @@ See Art list → Sequencer (Synthesis tab, sounds, computer pieces per chip tier
 
 **Engineering:** backlog F1.6.
 
-**Changed since last review:** A Diamond Chip cuts synthesis to 2 minutes. Bone blocks count as 9 bone meal. Cancel returns unused ingredients and uses no DNA. Power per chip tier set. The dinosaur-embryo syringe gets a new sprite. Tank amounts and a tick for one run. A low tank turns amber and its slot glows. Status chip and risk summary at the top. Tab-shaped Begin button that glows green when ready. Countdown under the arrow. Chip and tank slots on the tab. The arrow keeps a plain fill.
+**Changed since last review:** A Diamond Chip cuts synthesis to 2 minutes. Bone blocks count as 9 bone meal. Cancel returns unused ingredients and uses no DNA. Power per chip tier set. The dinosaur-embryo syringe gets a new sprite. Tank amounts and a tick for one run. A low tank turns amber and its slot glows. Status chip and risk summary at the top. Tab-shaped Begin button that glows green when ready. Countdown under the arrow. Chip and tank slots on the tab. The arrow keeps a plain fill. A start animation, and an embryo that floats during the run.
 
 ---
 ### F1.7 Egg Printer
