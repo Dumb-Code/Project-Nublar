@@ -1,0 +1,377 @@
+{
+"Bedrock add-ons Mesozoic Biology / Jurassic World / Prehistoric Vanilla / Utahraptor Titans": null,
+"Chaos Cubed (Minecraft Marketplace add-on)": {
+"cf": "mc-mods/chaos-cubed",
+"cf_title": "Locoding's Chaos Cubed",
+"cf_file": "chaos-cubed-1.3.0.jar",
+"cf_versions": [
+"Client",
+"Fabric",
+"Server",
+"1.21.11"
+],
+"jar_url": "https://edge.forgecdn.net/files/7861/304/chaos-cubed-1.3.0.jar",
+"classes": 25,
+"jar_json": 24,
+"jar_png": 6,
+"nested_jars": 0
+},
+"Dilophosaurus: Titans of Extinction Apocalypse (CurseForge Bedrock add-on)": null,
+"Architectury": null,
+"Architectury API / Balm": null,
+"ArchUnit": null,
+"Cardinal Components": {
+"cf": "mc-mods/cardinal-components",
+"cf_title": "Cardinal Components API",
+"cf_file": "cardinal-components-api-6.1.3.jar",
+"cf_versions": [
+"1.21",
+"Fabric",
+"1.21.1"
+],
+"jar_url": "https://edge.forgecdn.net/files/7250/871/cardinal-components-api-6.1.3.jar",
+"classes": 0,
+"jar_json": 1,
+"jar_png": 1,
+"nested_jars": 8
+},
+"ETFAnimationApi": null,
+"Fabric client GameTest API (assertScreenshotEquals)": null,
+"Fabric Loom / NeoForge gameTestServer": null,
+"Fabric Transfer API": null,
+"FastNoiseLite": null,
+"Forge Energy (CapabilityEnergy)": null,
+"Fragmentum API": null,
+"Jankson": {
+"cf": "mc-mods/jankson",
+"cf_title": "Jankson",
+"cf_file": "Jankson-1.0.0+j1.1.2.jar",
+"cf_versions": [
+"1.14.3"
+],
+"jar_url": "https://edge.forgecdn.net/files/2732/416/Jankson-1.0.0%2Bj1.1.2.jar",
+"classes": 36,
+"jar_json": 1,
+"jar_png": 1,
+"nested_jars": 0
+},
+"JSpecify user guide": null,
+"JUnit Jupiter 5.10.2": null,
+"KotlinForForge / fabric-language-kotlin": null,
+"LLibrary": {
+"cf": "mc-mods/llibrary",
+"cf_title": "LLibrary",
+"cf_file": "llibrary-1.5.2-1.7.10.jar",
+"cf_versions": [
+"Forge",
+"1.7.10"
+],
+"jar_url": "https://edge.forgecdn.net/files/5718/845/llibrary-1.5.2-1.7.10.jar",
+"classes": 245,
+"jar_json": 0,
+"jar_png": 2,
+"nested_jars": 0
+},
+"LWJGL MemoryUtil / sun.misc.Unsafe (JDK 25)": null,
+"mclib": null,
+"MixinExtras": null,
+"MoLang (bedrockk)": null,
+"MongoDB driver": null,
+"Night Config / ModConfigSpec": null,
+"nyfsguilib": null,
+"OcclusionCulling (LogisticsCraft)": null,
+"ORCA / RVO2 (UNC GAMMA)": null,
+"ozz-animation": null,
+"PlayerAnimationLib": null,
+"Registrate": null,
+"Team Reborn Energy": null,
+"toml4j": null,
+"Alex's Mobs / Naturalist / Mowzie's Mobs / Ice and Fire / Unusual Prehistory animator commentary": null,
+"Alex's Mobs / Naturalist / Unusual Prehistory / Fossils & Archeology Revival / Prehistoric Nature / JurassiCraft": null,
+"Alex's Mobs: Tweaks (AMT)": null,
+"AlternaCraft": {
+"cf": "mc-mods/alternacraft",
+"cf_title": "AlternaCraft",
+"cf_file": "alternacraft-1.18.2-PART 1.jar",
+"cf_versions": [
+"1.18.2",
+"Forge"
+],
+"jar_url": "https://edge.forgecdn.net/files/4594/699/alternacraft-1.18.2-PART%201.jar",
+"classes": 198,
+"jar_json": 428,
+"jar_png": 249,
+"nested_jars": 0
+},
+"Ars Nouveau / ProjectE / Create-Ponder-Flywheel / Carry On / Farmer's Delight / Jade": null,
+"Automobility / Immersive Aircraft / MTR": null,
+"Better Combat / morph support (AzureLib integrations)": null,
+"Better Villages compatibility set": null,
+"BetterBlockEntities (BBE)": null,
+"Biomes O' Plenty / BYG / Wythers": null,
+"Bumblezone": null,
+"Cataclysm (L_Ender's)": null,
+"CobbleChunkManager / Cobblemon Lag Clear": null,
+"Collections Of Optimizations": {
+"cf": "mc-mods/collections-of-optimizations",
+"cf_title": "Collections Of Optimizations",
+"cf_file": "collections_of_optimizations-6.0.19-all.jar",
+"cf_versions": [
+"Client",
+"1.20.1",
+"Forge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/1024/4450/collections_of_optimizations-6.0.19-all.jar",
+"list_err": "HTTP Error 403: Forbidden"
+},
+"cosy-critters / boids flocking": null,
+"Create / Visuality / Particular / Effective / Particle Rain / Wakes / Ars Nouveau / Farmer's Delight (VFX)": null,
+"Create Crafts and Additions": null,
+"Creatures and Beasts / Untamed (mods)": null,
+"Distant Horizons / Voxy / Lumalight / Colorwheel": null,
+"DoesPotatoTick": {
+"cf": "mc-mods/doespotatotick",
+"cf_title": "DoesPotatoTick?",
+"cf_file": "doespotatotick-1.21.1-5.6.4.jar",
+"cf_versions": [
+"1.21.1",
+"NeoForge"
+],
+"jar_url": "https://edge.forgecdn.net/files/8405/504/doespotatotick-1.21.1-5.6.4.jar",
+"classes": 24,
+"jar_json": 3,
+"jar_png": 0,
+"nested_jars": 0
+},
+"Domestication Innovation / Apotheosis / DEUF / Log Begone / Magma": null,
+"dorianpb's CEM": null,
+"DoxHitbox": {
+"cf": "mc-mods/doxhitbox",
+"cf_title": "DoxHitbox",
+"cf_file": "doxhitbox-2.2.0.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/9319/244/doxhitbox-2.2.0.jar",
+"classes": 77,
+"jar_json": 3,
+"jar_png": 0,
+"nested_jars": 0
+},
+"Easy Data Fix / nbttodata (CurseForge)": null,
+"EEEAB's Mobs / Advent of Ascension / Draconic Evolution / Minestuck (PartEntity users)": null,
+"EnhancedBlockEntities / BetterBlockEntities": null,
+"Entity Culling / Sodium / Lithium (compat mentions)": null,
+"EntityViewDistance (EVD)": null,
+"Epic Fight FPS Optimizer": {
+"cf": "mc-mods/epic-fight-fps-optimizer",
+"cf_title": "Epic Fight FPS Optimizer",
+"cf_file": "EpicFight-FPS-Optimizer-1.21.1-NeoForge-v1.0.3.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge"
+],
+"jar_url": "https://edge.forgecdn.net/files/8876/879/EpicFight-FPS-Optimizer-1.21.1-NeoForge-v1.0.3.jar",
+"classes": 13,
+"jar_json": 3,
+"jar_png": 0,
+"nested_jars": 0
+},
+"Et Cetera": null,
+"Friends & Foes / Quark / Biomes O' Plenty / Aether": null,
+"FTB Chunks": {
+"cf": "mc-mods/ftb-chunks",
+"cf_title": "FTB Chunks (NeoForge)",
+"cf_file": "ftb-chunks-neoforge-2101.1.25.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/1012/2163/ftb-chunks-neoforge-2101.1.25.jar",
+"list_err": "HTTP Error 403: Forbidden"
+},
+"FTB Teams": {
+"cf": "mc-mods/ftb-teams",
+"cf_title": "FTB Teams (NeoForge)",
+"cf_file": "ftb-teams-neoforge-2101.1.12.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/9434/81/ftb-teams-neoforge-2101.1.12.jar",
+"classes": 134,
+"jar_json": 13,
+"jar_png": 7,
+"nested_jars": 0
+},
+"JEI / REI / EMI": null,
+"Jupiter-affected third-party mods: Guard Villagers, Rollable, Music and Melody": null,
+"JurassiCraft 2 (Jorch72 mirror of JurassiCraftTeam repo)": null,
+"JurassiCraft 3": null,
+"JurassiCraft and Fossils/Archeology Revival (search leads)": null,
+"KosmX emotes": null,
+"LighterCitadel": {
+"cf": "mc-mods/lightercitadel",
+"cf_title": "LighterCitadel",
+"cf_file": "lightercitadel-1.0.jar",
+"cf_versions": [
+"Client",
+"1.20.1",
+"Forge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/8511/845/lightercitadel-1.0.jar",
+"classes": 20,
+"jar_json": 2,
+"jar_png": 0,
+"nested_jars": 0
+},
+"Luminous / Primal / Ancient Golems / Dappled Forest": null,
+"Minecraft Render Enhancer 2D": null,
+"modelfix-multi": null,
+"MTR (Minecraft Transit Railway)": null,
+"Naturalist / Immersive Engineering / Sodium (code repos)": null,
+"OptiFine": null,
+"OptiFine CEM": null,
+"Original JurassiCraft 1.12.2": null,
+"PacketFixer": null,
+"Paleocraft": {
+"cf": "modpacks/paleocraft",
+"cf_title": "Paleocraft",
+"cf_file": "Paleocraft1.17.3-1.17.3.zip",
+"cf_versions": [
+"1.12.2"
+],
+"jar_url": "https://edge.forgecdn.net/files/2801/396/Paleocraft1.17.3-1.17.3.zip",
+"classes": 0,
+"jar_json": 105,
+"jar_png": 0,
+"nested_jars": 1
+},
+"Paleocraft, Primal Paleo, Dinosaurs Expansion, Prehistoric Expansion": null,
+"Particle Culling / PartiCull / Particle Filter / No Particle / Particoid / Particle Crash Defender": {
+"cf": "mc-mods/particle-filter",
+"cf_title": "Particle Filter",
+"cf_file": "particlefilter-neoforge-1.2.0-1.21.1.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge"
+],
+"jar_url": "https://edge.forgecdn.net/files/9443/687/particlefilter-neoforge-1.2.0-1.21.1.jar",
+"classes": 28,
+"jar_json": 2,
+"jar_png": 1,
+"nested_jars": 0
+},
+"PartiCull / Particle Culling": null,
+"Prehistoric Legacy / Jurassic Additions / Cenozoicraft": null,
+"Primal Frontier (Neo), Jurassic Returned, ShineaL's Prehistoric Expansion, NecroCrab Prehistoric Dinosaurs": null,
+"Primal Frontier Legacy (PFL)": {
+"cf": "mc-mods/primal-frontier-legacy",
+"cf_title": "Primal Frontier Legacy [Dinosaurs]",
+"cf_file": "primal_frontier-0.4.1-alpha-forge-1.20.1.jar",
+"cf_versions": [
+"Client",
+"1.20.1",
+"Forge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/7806/251/primal_frontier-0.4.1-alpha-forge-1.20.1.jar",
+"classes": 256,
+"jar_json": 66,
+"jar_png": 92,
+"nested_jars": 0
+},
+"Raxiores / Jurassic Additions": null,
+"Repurposed Structures": {
+"cf": "mc-mods/repurposed-structures",
+"cf_title": "Repurposed Structures (Neoforge/Forge)",
+"cf_file": "repurposed_structures-7.5.22+1.21.1-neoforge.jar",
+"cf_versions": [
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/8688/394/repurposed_structures-7.5.22%2B1.21.1-neoforge.jar",
+"classes": 248,
+"jar_json": 2426,
+"jar_png": 2,
+"nested_jars": 0
+},
+"RuOK": {
+"cf": "mc-mods/ruok",
+"cf_title": "RuOK",
+"cf_file": "ruok-fabric_1.21.1_Pre-Release_5-1.7.4.jar",
+"cf_versions": [
+"Client",
+"Fabric",
+"1.21.1"
+],
+"jar_url": "https://edge.forgecdn.net/files/7621/823/ruok-fabric_1.21.1_Pre-Release_5-1.7.4.jar",
+"classes": 184,
+"jar_json": 6,
+"jar_png": 1,
+"nested_jars": 0
+},
+"Sable / Create Aeronautics Entity Damage": {
+"cf": "mc-mods/aeronautics-entity-damage",
+"cf_title": "Aeronautics entity damage",
+"cf_file": "aeronautocsentitydamage-1.0.1.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/9046/681/aeronautocsentitydamage-1.0.1.jar",
+"classes": 7,
+"jar_json": 1,
+"jar_png": 0,
+"nested_jars": 0
+},
+"Simulated Project (Simulated, Aeronautics, Offroad)": null,
+"Sodium / Embeddium": null,
+"Sodium / Embeddium / Iris / Chloride": null,
+"SodiumDynamicLights": null,
+"Steam 'n' Rails": null,
+"TFCtrough": {
+"cf": "mc-mods/tfctrough",
+"cf_title": "TFCtrough",
+"cf_file": "tfctrough-1.5.jar",
+"cf_versions": [
+"Client",
+"1.21.1",
+"NeoForge",
+"Server"
+],
+"jar_url": "https://edge.forgecdn.net/files/1005/9784/tfctrough-1.5.jar",
+"list_err": "HTTP Error 403: Forbidden"
+},
+"The Prehistoric World mod guide (Hypsilophodon Blinding Spit)": null,
+"Jurassic World Reborn II (DexxKnight1)": null,
+"Cymaera minecraft-spider (LegLookUp.kt)": null,
+"Fuzss modresources (multiloader build plugins)": null,
+"Ghostty AI_POLICY.md": null,
+"microsoft/minecraft-samples": null,
+"microsoft/minecraft-scripting-samples": null,
+"MinecraftFoundFootage (SpacePotatoee; HerrChaos IK continuation)": null,
+"Paper patch 0380 Chunk.getEntities": null,
+"Recast/Detour": null,
+"voxel-aabb-sweep (andyhall)": null,
+"CazToon 2.0 shader pack": null,
+"FA+Player (FreshLX Fresh Animations player pack)": null,
+"Fossils Revived resource pack": null,
+"Jappa / Masteriano / Vanilla Tweaks / Stay True / Faithful / Bare Bones": null,
+"Masteriano guides / Vanilla Tweaks / Stay True": null,
+"Vintage Story TrueScale 128 HD": null
+}

@@ -1,0 +1,1428 @@
+{
+"Bedrock add-ons Mesozoic Biology / Jurassic World / Prehistoric Vanilla / Utahraptor Titans": [
+{
+"part": "Bedrock add-ons Mesozoic Biology",
+"unresolved": true
+},
+{
+"part": "Jurassic World",
+"mr": "jurassic-world-rebirth",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Jurassic World Rebirth",
+"file": "JurassicWorldRebirth-[3.1.5].mrpack"
+},
+{
+"part": "Prehistoric Vanilla",
+"unresolved": true
+},
+{
+"part": "Utahraptor Titans",
+"unresolved": true
+}
+],
+"Dilophosaurus: Titans of Extinction Apocalypse (CurseForge Bedrock add-on)": [
+{
+"part": "Dilophosaurus: Titans of Extinction Apocalypse",
+"unresolved": true
+}
+],
+"Architectury": [
+{
+"part": "Architectury",
+"mr": "architectury-api",
+"license": "LGPL-3.0-only",
+"title": "Architectury API",
+"file": "architectury-13.0.12-fabric.jar",
+"classes": 414,
+"jar_json": 5
+}
+],
+"Architectury API / Balm": [
+{
+"part": "Architectury API",
+"mr": "architectury-api",
+"license": "LGPL-3.0-only",
+"title": "Architectury API",
+"file": "architectury-13.0.12-fabric.jar",
+"classes": 414,
+"jar_json": 5
+},
+{
+"part": "Balm",
+"mr": "balm",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Balm",
+"file": "balm-fabric-1.21.1-21.0.68.jar",
+"classes": 595,
+"jar_json": 15
+}
+],
+"ArchUnit": [
+{
+"part": "ArchUnit",
+"unresolved": true
+}
+],
+"ETFAnimationApi": [
+{
+"part": "ETFAnimationApi",
+"unresolved": true
+}
+],
+"Fabric client GameTest API (assertScreenshotEquals)": [
+{
+"part": "Fabric client GameTest API",
+"unresolved": true
+}
+],
+"Fabric Loom / NeoForge gameTestServer": [
+{
+"part": "Fabric Loom",
+"unresolved": true
+},
+{
+"part": "NeoForge gameTestServer",
+"unresolved": true
+}
+],
+"Fabric Transfer API": [
+{
+"part": "Fabric Transfer API",
+"unresolved": true
+}
+],
+"FastNoiseLite": [
+{
+"part": "FastNoiseLite",
+"unresolved": true
+}
+],
+"Forge Energy (CapabilityEnergy)": [
+{
+"part": "Forge Energy",
+"unresolved": true
+}
+],
+"Fragmentum API": [
+{
+"part": "Fragmentum API",
+"unresolved": true
+}
+],
+"JSpecify user guide": [
+{
+"part": "JSpecify user guide",
+"unresolved": true
+}
+],
+"JUnit Jupiter 5.10.2": [
+{
+"part": "JUnit Jupiter 5.10.2",
+"unresolved": true
+}
+],
+"KotlinForForge / fabric-language-kotlin": [
+{
+"part": "KotlinForForge",
+"unresolved": true
+},
+{
+"part": "fabric-language-kotlin",
+"mr": "fabric-language-kotlin",
+"license": "Apache-2.0",
+"title": "Fabric Language Kotlin",
+"file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
+"classes": 3,
+"jar_json": 1
+}
+],
+"LWJGL MemoryUtil / sun.misc.Unsafe (JDK 25)": [
+{
+"part": "LWJGL MemoryUtil",
+"unresolved": true
+},
+{
+"part": "sun.misc.Unsafe",
+"unresolved": true
+}
+],
+"mclib": [
+{
+"part": "mclib",
+"unresolved": true
+}
+],
+"MixinExtras": [
+{
+"part": "MixinExtras",
+"unresolved": true
+}
+],
+"MoLang (bedrockk)": [
+{
+"part": "MoLang",
+"unresolved": true
+}
+],
+"MongoDB driver": [
+{
+"part": "MongoDB driver",
+"unresolved": true
+}
+],
+"Night Config / ModConfigSpec": [
+{
+"part": "Night Config",
+"mr": "night-config-fixes",
+"license": "MPL-2.0",
+"title": "Night Config Fixes",
+"file": "NightConfigFixes-v7.0.0-1.20-Fabric.jar",
+"classes": 2,
+"jar_json": 3
+},
+{
+"part": "ModConfigSpec",
+"unresolved": true
+}
+],
+"nyfsguilib": [
+{
+"part": "nyfsguilib",
+"unresolved": true
+}
+],
+"OcclusionCulling (LogisticsCraft)": [
+{
+"part": "OcclusionCulling",
+"unresolved": true
+}
+],
+"ORCA / RVO2 (UNC GAMMA)": [
+{
+"part": "ORCA",
+"unresolved": true
+},
+{
+"part": "RVO2",
+"unresolved": true
+}
+],
+"ozz-animation": [
+{
+"part": "ozz-animation",
+"unresolved": true
+}
+],
+"PlayerAnimationLib": [
+{
+"part": "PlayerAnimationLib",
+"mr": "playeranimationlibrarymorerotation",
+"license": "LGPL-3.0-or-later",
+"title": "Player Animation Library More Rotation",
+"file": "playeranimationlibrarymorerotation-neoforge-1.21.1-1.3.0.jar",
+"classes": 67,
+"jar_json": 2
+}
+],
+"Registrate": [
+{
+"part": "Registrate",
+"mr": "registrate-me",
+"license": "MIT",
+"title": "Registrate Me",
+"file": "regme-1.0.1-neoforge-1.21.1.jar",
+"classes": 22,
+"jar_json": 6
+}
+],
+"Team Reborn Energy": [
+{
+"part": "Team Reborn Energy",
+"unresolved": true
+}
+],
+"toml4j": [
+{
+"part": "toml4j",
+"unresolved": true
+}
+],
+"Alex's Mobs / Naturalist / Mowzie's Mobs / Ice and Fire / Unusual Prehistory animator commentary": [
+{
+"part": "Alex's Mobs",
+"mr": "alexs-mobs",
+"license": "GPL-3.0-only",
+"title": "Alex's Mobs",
+"file": "alexsmobs-1.22.9.jar",
+"classes": 1118,
+"jar_json": 1285
+},
+{
+"part": "Naturalist",
+"mr": "naturalist",
+"license": "LicenseRef-Custom",
+"title": "Naturalist",
+"file": "naturalist-2.0.7-neoforge-1.21.1.jar",
+"classes": 538,
+"jar_json": 993
+},
+{
+"part": "Mowzie's Mobs",
+"mr": "mowzies-mobs",
+"license": "LicenseRef-Mowzies-Mobs-License",
+"title": "Mowzie's Mobs",
+"file": "mowziesmobs-1.21.1-1.8.2.jar",
+"classes": 749,
+"jar_json": 360
+},
+{
+"part": "Ice",
+"unresolved": true
+},
+{
+"part": "Fire",
+"mr": "fire1",
+"license": "MIT",
+"title": "fire",
+"file": "fire.zip",
+"classes": 0,
+"jar_json": 0
+},
+{
+"part": "Unusual Prehistory animator commentary",
+"unresolved": true
+}
+],
+"Alex's Mobs / Naturalist / Unusual Prehistory / Fossils & Archeology Revival / Prehistoric Nature / JurassiCraft": [
+{
+"part": "Alex's Mobs",
+"mr": "alexs-mobs",
+"license": "GPL-3.0-only",
+"title": "Alex's Mobs",
+"file": "alexsmobs-1.22.9.jar",
+"classes": 1118,
+"jar_json": 1285
+},
+{
+"part": "Naturalist",
+"mr": "naturalist",
+"license": "LicenseRef-Custom",
+"title": "Naturalist",
+"file": "naturalist-2.0.7-neoforge-1.21.1.jar",
+"classes": 538,
+"jar_json": 993
+},
+{
+"part": "Unusual Prehistory",
+"mr": "unusual-prehistory",
+"license": "LicenseRef-Custom",
+"title": "Unusual Prehistory",
+"file": "unusualprehistory-1.5.0.3.jar",
+"classes": 501,
+"jar_json": 1802
+},
+{
+"part": "Fossils & Archeology Revival",
+"unresolved": true
+},
+{
+"part": "Prehistoric Nature",
+"mr": "prehistoric-nature",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Prehistoric Nature",
+"file": "lepidodendron-1.12.2-63.02.jar",
+"classes": 19825,
+"jar_json": 26319
+},
+{
+"part": "JurassiCraft",
+"unresolved": true
+}
+],
+"Alex's Mobs: Tweaks (AMT)": [
+{
+"part": "Alex's Mobs: Tweaks",
+"unresolved": true
+}
+],
+"Ars Nouveau / ProjectE / Create-Ponder-Flywheel / Carry On / Farmer's Delight / Jade": [
+{
+"part": "Ars Nouveau",
+"mr": "ars-nouveau",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Ars Nouveau",
+"file": "ars_nouveau-1.21.1-5.14.0.jar",
+"classes": 5971,
+"jar_json": 2800
+},
+{
+"part": "ProjectE",
+"mr": "projecte-integration",
+"license": "MIT",
+"title": "ProjectE Integration",
+"file": "ProjectE_Integration-1.21.1-8.4.0.jar",
+"classes": 206,
+"jar_json": 25
+},
+{
+"part": "Create-Ponder-Flywheel",
+"unresolved": true
+},
+{
+"part": "Carry On",
+"mr": "carry-on",
+"license": "LGPL-3.0-only",
+"title": "Carry On",
+"file": "carryon-fabric-1.21.1-2.2.6.13.jar",
+"classes": 86,
+"jar_json": 22
+},
+{
+"part": "Farmer's Delight",
+"mr": "farmers-delight",
+"license": "MIT",
+"title": "Farmer's Delight",
+"file": "FarmersDelight-1.21.1-1.3.4.jar",
+"classes": 292,
+"jar_json": 1472
+},
+{
+"part": "Jade",
+"mr": "jade",
+"license": "CC-BY-NC-SA-4.0",
+"title": "Jade \ud83d\udd0d",
+"file": "Jade-1.21.1-Fabric-15.11.1.jar",
+"classes": 319,
+"jar_json": 20
+}
+],
+"Automobility / Immersive Aircraft / MTR": [
+{
+"part": "Automobility",
+"mr": "automobility",
+"license": "MIT",
+"title": "Automobility",
+"file": "automobility-0.5.0.h+1.21.1-neoforge.jar",
+"classes": 225,
+"jar_json": 272
+},
+{
+"part": "Immersive Aircraft",
+"mr": "immersive-aircraft",
+"license": "GPL-3.0-only",
+"title": "Immersive Aircraft",
+"file": "immersive_aircraft-neoforge-1.7.0+1.21.1.jar",
+"classes": 225,
+"jar_json": 205
+},
+{
+"part": "MTR",
+"unresolved": true
+}
+],
+"Better Combat / morph support (AzureLib integrations)": [
+{
+"part": "Better Combat",
+"mr": "better-combat",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Better Combat",
+"file": "bettercombat-fabric-2.4.0+1.21.1.jar",
+"classes": 161,
+"jar_json": 104
+},
+{
+"part": "morph support",
+"unresolved": true
+}
+],
+"Better Villages compatibility set": [
+{
+"part": "Better Villages compatibility set",
+"unresolved": true
+}
+],
+"BetterBlockEntities (BBE)": [
+{
+"part": "BetterBlockEntities",
+"unresolved": true
+}
+],
+"Biomes O' Plenty / BYG / Wythers": [
+{
+"part": "Biomes O' Plenty",
+"mr": "biomes-o-plenty",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Biomes O' Plenty",
+"file": "BiomesOPlenty-fabric-1.21.1-21.1.0.14.jar",
+"classes": 307,
+"jar_json": 3640
+},
+{
+"part": "BYG",
+"unresolved": true
+},
+{
+"part": "Wythers",
+"unresolved": true
+}
+],
+"Bumblezone": [
+{
+"part": "Bumblezone",
+"unresolved": true
+}
+],
+"Cataclysm (L_Ender's)": [
+{
+"part": "Cataclysm",
+"mr": "cataclysmic-crab-spawn",
+"license": "MIT",
+"title": "Cataclysmic Crab Spawn",
+"file": "cataclysmic_crab_spawn.jar",
+"classes": 5,
+"jar_json": 3
+}
+],
+"CobbleChunkManager / Cobblemon Lag Clear": [
+{
+"part": "CobbleChunkManager",
+"unresolved": true
+},
+{
+"part": "Cobblemon Lag Clear",
+"unresolved": true
+}
+],
+"cosy-critters / boids flocking": [
+{
+"part": "cosy-critters",
+"mr": "cosy-critters",
+"license": "MIT",
+"title": "Cosy Critters & Creepy Crawlies",
+"file": "cosycritters-0.3.3+1.21.1-neoforge.jar",
+"classes": 55,
+"jar_json": 6
+},
+{
+"part": "boids flocking",
+"mr": "boids",
+"license": "MIT",
+"title": "Boids",
+"file": "Boids-2.0.4+1.21.jar",
+"classes": 12,
+"jar_json": 4
+}
+],
+"Create / Visuality / Particular / Effective / Particle Rain / Wakes / Ars Nouveau / Farmer's Delight (VFX)": [
+{
+"part": "Create",
+"mr": "create",
+"license": "LicenseRef-Create-Mod-License",
+"title": "Create",
+"file": "create-1.21.1-6.0.10.jar",
+"classes": 2692,
+"jar_json": 7372
+},
+{
+"part": "Visuality",
+"mr": "visuality",
+"license": "MIT",
+"title": "Visuality",
+"file": "visuality-0.7.7+1.21.jar",
+"classes": 35,
+"jar_json": 23
+},
+{
+"part": "Particular",
+"mr": "particular",
+"license": "LGPL-3.0-only",
+"title": "Particular \u2728",
+"file": "particular-1.1.2+1.21.jar",
+"classes": 75,
+"jar_json": 47
+},
+{
+"part": "Effective",
+"mr": "effective",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Effective",
+"file": "effective-2.4.8-1.21.1.jar",
+"classes": 169,
+"jar_json": 82
+},
+{
+"part": "Particle Rain",
+"mr": "particle-rain",
+"license": "MIT",
+"title": "Particle Rain",
+"file": "particlerain-4.0.5+1.21.1-neoforge.jar",
+"classes": 116,
+"jar_json": 12
+},
+{
+"part": "Wakes",
+"mr": "wakes",
+"license": "GPL-3.0-only",
+"title": "Wakes",
+"file": "wakes-0.4.1+1.21.1.jar",
+"classes": 57,
+"jar_json": 8
+},
+{
+"part": "Ars Nouveau",
+"mr": "ars-nouveau",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Ars Nouveau",
+"file": "ars_nouveau-1.21.1-5.14.0.jar",
+"classes": 5971,
+"jar_json": 2800
+},
+{
+"part": "Farmer's Delight",
+"mr": "farmers-delight",
+"license": "MIT",
+"title": "Farmer's Delight",
+"file": "FarmersDelight-1.21.1-1.3.4.jar",
+"classes": 292,
+"jar_json": 1472
+}
+],
+"Create Crafts and Additions": [
+{
+"part": "Create Crafts",
+"mr": "createaddition",
+"license": "MIT",
+"title": "Create Crafts & Additions",
+"file": "createaddition-1.7.2.jar",
+"classes": 275,
+"jar_json": 458
+},
+{
+"part": "Additions",
+"mr": "special-additions",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Additions",
+"file": "additions-1.1.0-1.20.1.jar",
+"classes": 44,
+"jar_json": 194
+}
+],
+"Creatures and Beasts / Untamed (mods)": [
+{
+"part": "Creatures",
+"unresolved": true
+},
+{
+"part": "Beasts",
+"unresolved": true
+},
+{
+"part": "Untamed",
+"mr": "untamed",
+"license": "MIT",
+"title": "Untamed",
+"file": "Untamed minecraft547 1500.mrpack"
+}
+],
+"Distant Horizons / Voxy / Lumalight / Colorwheel": [
+{
+"part": "Distant Horizons",
+"mr": "distanthorizons",
+"license": "LGPL-3.0-only",
+"title": "Distant Horizons",
+"file": "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar",
+"classes": 1827,
+"jar_json": 195
+},
+{
+"part": "Voxy",
+"mr": "voxy",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "voxy",
+"file": "voxy-0.2.21-beta.jar",
+"classes": 363,
+"jar_json": 4
+},
+{
+"part": "Lumalight",
+"mr": "lumalight",
+"license": "MIT",
+"title": "lumaLight",
+"file": "lumalight-100.0.0.jar",
+"classes": 99,
+"jar_json": 6
+},
+{
+"part": "Colorwheel",
+"mr": "colorwheel",
+"license": "LGPL-3.0-only",
+"title": "Colorwheel",
+"file": "colorwheel-fabric-1.3.3+mc1.21.1.jar",
+"classes": 226,
+"jar_json": 7
+}
+],
+"Domestication Innovation / Apotheosis / DEUF / Log Begone / Magma": [
+{
+"part": "Domestication Innovation",
+"mr": "domestication-innovation",
+"license": "GPL-3.0-only",
+"title": "Domestication Innovation",
+"file": "domesticationinnovation-1.7.1-1.20.1.jar",
+"classes": 137,
+"jar_json": 167
+},
+{
+"part": "Apotheosis",
+"mr": "apotheosis",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Apotheosis",
+"file": "Apotheosis-1.21.1-8.9.0.jar",
+"classes": 556,
+"jar_json": 1498
+},
+{
+"part": "DEUF",
+"unresolved": true
+},
+{
+"part": "Log Begone",
+"mr": "log-begone",
+"license": "LGPL-3.0-only",
+"title": "Log Begone",
+"file": "logbegone-fabric-1.21.1-1.0.3.jar",
+"classes": 7,
+"jar_json": 3
+},
+{
+"part": "Magma",
+"mr": "magma-core",
+"license": "LicenseRef-ARR-Expanded",
+"title": "Magma Core",
+"file": "MagmaCore-1.21.5-(v.1.3.4-NEO).jar",
+"classes": 33,
+"jar_json": 2
+}
+],
+"dorianpb's CEM": [
+{
+"part": "dorianpb's CEM",
+"unresolved": true
+}
+],
+"Easy Data Fix / nbttodata (CurseForge)": [
+{
+"part": "Easy Data Fix",
+"mr": "easy-data-fix",
+"license": "MIT",
+"title": "Easy Data Fix",
+"file": "easy_data_fix-neoforge-1.1.0+mc1.21.jar",
+"classes": 7,
+"jar_json": 2
+},
+{
+"part": "nbttodata",
+"mr": "nbttodata",
+"license": "LicenseRef-ZLA",
+"title": "NBT to Data API",
+"file": "nbttodata-0.1.1-alpha.jar",
+"classes": 25,
+"jar_json": 1
+}
+],
+"EEEAB's Mobs / Advent of Ascension / Draconic Evolution / Minestuck (PartEntity users)": [
+{
+"part": "EEEAB's Mobs",
+"mr": "eeeabs-mobs-custom-bossbars",
+"license": "MIT",
+"title": "EEEAB's Mobs: Custom Bossbars",
+"file": "eeeabsmobs_bossbars-1.0.1-forge-1.20.1.jar",
+"classes": 3,
+"jar_json": 2
+},
+{
+"part": "Advent of Ascension",
+"mr": "adventofascension",
+"license": "LicenseRef-Advent-of-Ascension-License",
+"title": "Advent Of Ascension",
+"file": "AoA3-1.21.1-3.7.16.1.jar",
+"classes": 2014,
+"jar_json": 12275
+},
+{
+"part": "Draconic Evolution",
+"mr": "draconic-evolution",
+"license": "LicenseRef-CoFH-Dont-Be-a-Jerk-License",
+"title": "Draconic Evolution",
+"file": "Draconic-Evolution-1.21.1-3.1.4.633.jar",
+"classes": 682,
+"jar_json": 685
+},
+{
+"part": "Minestuck",
+"mr": "minestuck-dungeons",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Minestuck Dungeons",
+"file": "minestuckdungeons-1.1.0-neoforge-1.21.1.jar",
+"classes": 35,
+"jar_json": 289
+}
+],
+"EnhancedBlockEntities / BetterBlockEntities": [
+{
+"part": "EnhancedBlockEntities",
+"unresolved": true
+},
+{
+"part": "BetterBlockEntities",
+"unresolved": true
+}
+],
+"Entity Culling / Sodium / Lithium (compat mentions)": [
+{
+"part": "Entity Culling",
+"mr": "entityculling",
+"license": "LicenseRef-tr7zw-Protective-License",
+"title": "Entity Culling",
+"file": "entityculling-forge-1.12.3-mc1.21.1.jar",
+"classes": 49,
+"jar_json": 23
+},
+{
+"part": "Sodium",
+"mr": "sodium",
+"license": "LicenseRef-Polyform-Shield-1.0.0",
+"title": "Sodium",
+"file": "sodium-fabric-0.8.15+mc1.21.1.jar",
+"classes": 788,
+"jar_json": 45
+},
+{
+"part": "Lithium",
+"mr": "lithium",
+"license": "LGPL-3.0-only",
+"title": "Lithium",
+"file": "lithium-fabric-0.15.4+mc1.21.1.jar",
+"classes": 615,
+"jar_json": 3
+}
+],
+"EntityViewDistance (EVD)": [
+{
+"part": "EntityViewDistance",
+"unresolved": true
+}
+],
+"Et Cetera": [
+{
+"part": "Et Cetera",
+"unresolved": true
+}
+],
+"Friends & Foes / Quark / Biomes O' Plenty / Aether": [
+{
+"part": "Friends & Foes",
+"mr": "friends-and-foes",
+"license": "CC-BY-NC-ND-4.0",
+"title": "Friends&Foes (Fabric/Quilt)",
+"file": "friendsandfoes-fabric-5.0.8+mc1.21.1.jar",
+"classes": 387,
+"jar_json": 466
+},
+{
+"part": "Quark",
+"mr": "quark",
+"license": "CC-BY-NC-SA-3.0",
+"title": "Quark",
+"file": "Quark-4.1-490.jar",
+"classes": 980,
+"jar_json": 7080
+},
+{
+"part": "Biomes O' Plenty",
+"mr": "biomes-o-plenty",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Biomes O' Plenty",
+"file": "BiomesOPlenty-fabric-1.21.1-21.1.0.14.jar",
+"classes": 307,
+"jar_json": 3640
+},
+{
+"part": "Aether",
+"mr": "aether",
+"license": "LicenseRef-Custom",
+"title": "The Aether",
+"file": "aether-1.21.1-1.5.11-fabric.jar",
+"classes": 1145,
+"jar_json": 2526
+}
+],
+"JEI / REI / EMI": [
+{
+"part": "JEI",
+"mr": "jei",
+"license": "MIT",
+"title": "Just Enough Items (JEI)",
+"file": "jei-1.21.1-neoforge-19.76.1.484.jar",
+"classes": 3878,
+"jar_json": 33
+},
+{
+"part": "REI",
+"mr": "rei",
+"license": "MIT",
+"title": "Roughly Enough Items (REI)",
+"file": "RoughlyEnoughItems-16.0.799-neoforge.jar",
+"classes": 1049,
+"jar_json": 33
+},
+{
+"part": "EMI",
+"mr": "emi",
+"license": "MIT",
+"title": "EMI",
+"file": "emi-1.1.24+1.21.1+neoforge.jar",
+"classes": 451,
+"jar_json": 67
+}
+],
+"Jupiter-affected third-party mods: Guard Villagers, Rollable, Music and Melody": [
+{
+"part": "Jupiter-affected third-party mods: Guard Villagers",
+"unresolved": true
+},
+{
+"part": "Rollable",
+"unresolved": true
+},
+{
+"part": "Music",
+"mr": "infinite-music",
+"license": "MIT",
+"title": "Music Delay Remover (Infinite Music)",
+"file": "infinite-music-0.4.6.jar",
+"classes": 33,
+"jar_json": 4
+},
+{
+"part": "Melody",
+"mr": "melody",
+"license": "MIT",
+"title": "Melody",
+"file": "melody_neoforge_1.0.10_MC_1.21.jar",
+"classes": 22,
+"jar_json": 2
+}
+],
+"JurassiCraft 2 (Jorch72 mirror of JurassiCraftTeam repo)": [
+{
+"part": "JurassiCraft 2",
+"unresolved": true
+}
+],
+"JurassiCraft 3": [
+{
+"part": "JurassiCraft 3",
+"unresolved": true
+}
+],
+"JurassiCraft and Fossils/Archeology Revival (search leads)": [
+{
+"part": "JurassiCraft",
+"unresolved": true
+},
+{
+"part": "Fossils/Archeology Revival",
+"unresolved": true
+}
+],
+"KosmX emotes": [
+{
+"part": "KosmX emotes",
+"unresolved": true
+}
+],
+"Luminous / Primal / Ancient Golems / Dappled Forest": [
+{
+"part": "Luminous",
+"mr": "luminous-nether",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Luminous: Nether",
+"file": "Luminous Nether V1.3.4 - NeoForge 1.21.1.jar",
+"classes": 949,
+"jar_json": 1252
+},
+{
+"part": "Primal",
+"mr": "mod-primal",
+"license": "MIT",
+"title": "Primal",
+"file": "primal-1.1.6+1.21.jar",
+"classes": 504,
+"jar_json": 751
+},
+{
+"part": "Ancient Golems",
+"mr": "ancient-golems",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Ancient Golems",
+"file": "ancient_golems-1.1.7-forge-1.20.1.jar",
+"classes": 637,
+"jar_json": 249
+},
+{
+"part": "Dappled Forest",
+"mr": "better-dappled-forest",
+"license": "MIT",
+"title": "Dappled Forest but Better",
+"file": "better-dappled-forest-1.0.jar",
+"classes": 0,
+"jar_json": 13
+}
+],
+"Minecraft Render Enhancer 2D": [
+{
+"part": "Minecraft Render Enhancer 2D",
+"unresolved": true
+}
+],
+"modelfix-multi": [
+{
+"part": "modelfix-multi",
+"unresolved": true
+}
+],
+"MTR (Minecraft Transit Railway)": [
+{
+"part": "MTR",
+"unresolved": true
+}
+],
+"Naturalist / Immersive Engineering / Sodium (code repos)": [
+{
+"part": "Naturalist",
+"mr": "naturalist",
+"license": "LicenseRef-Custom",
+"title": "Naturalist",
+"file": "naturalist-2.0.7-neoforge-1.21.1.jar",
+"classes": 538,
+"jar_json": 993
+},
+{
+"part": "Immersive Engineering",
+"mr": "immersiveengineering",
+"license": "LicenseRef-Custom",
+"title": "Immersive Engineering",
+"file": "ImmersiveEngineering-1.21.1-12.4.2-194.jar",
+"classes": 1841,
+"jar_json": 5371
+},
+{
+"part": "Sodium",
+"mr": "sodium",
+"license": "LicenseRef-Polyform-Shield-1.0.0",
+"title": "Sodium",
+"file": "sodium-fabric-0.8.15+mc1.21.1.jar",
+"classes": 788,
+"jar_json": 45
+}
+],
+"OptiFine": [
+{
+"part": "OptiFine",
+"mr": "optifine-for-fabric",
+"license": "GPL-3.0-or-later",
+"title": "OptiFine for Fabric",
+"file": "OptiFine for Fabric 4+21.1.mrpack"
+}
+],
+"OptiFine CEM": [
+{
+"part": "OptiFine CEM",
+"unresolved": true
+}
+],
+"Original JurassiCraft 1.12.2": [
+{
+"part": "Original JurassiCraft 1.12.2",
+"unresolved": true
+}
+],
+"PacketFixer": [
+{
+"part": "PacketFixer",
+"unresolved": true
+}
+],
+"Paleocraft, Primal Paleo, Dinosaurs Expansion, Prehistoric Expansion": [
+{
+"part": "Paleocraft",
+"mr": "paleocraft-revival",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "PaleoCraft Revival",
+"file": "paleocraft_revival-0.0.7-forge-1.20.1.jar",
+"classes": 78,
+"jar_json": 77
+},
+{
+"part": "Primal Paleo",
+"unresolved": true
+},
+{
+"part": "Dinosaurs Expansion",
+"unresolved": true
+},
+{
+"part": "Prehistoric Expansion",
+"unresolved": true
+}
+],
+"PartiCull / Particle Culling": [
+{
+"part": "PartiCull",
+"mr": "particull",
+"license": "LicenseRef-PolyForm-Shield-License-1.0.0",
+"title": "PartiCull",
+"file": "PartiCull-neoforge-1.21.1-v2.2.jar",
+"classes": 71,
+"jar_json": 2
+},
+{
+"part": "Particle Culling",
+"mr": "particle-culling",
+"license": "MIT",
+"title": "Particle Culling",
+"file": "particleculling-1.12.2-v1.4.3.jar",
+"classes": 9,
+"jar_json": 4
+}
+],
+"Prehistoric Legacy / Jurassic Additions / Cenozoicraft": [
+{
+"part": "Prehistoric Legacy",
+"mr": "prehistoric-legacy",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Prehistoric Legacy",
+"file": "prehistoric_legacy-1.0.5-forge-1.20.1.jar",
+"classes": 695,
+"jar_json": 350
+},
+{
+"part": "Jurassic Additions",
+"mr": "jurassic-additions",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Jurassic Additions",
+"file": "jurassic_additions-0.2-forge-1.20.1.jar",
+"classes": 1077,
+"jar_json": 984
+},
+{
+"part": "Cenozoicraft",
+"mr": "cenozoicraft",
+"license": "MIT",
+"title": "Cenozoicraft",
+"file": "cenozoicraft-1.3.0-forge-1.20.1.jar",
+"classes": 518,
+"jar_json": 894
+}
+],
+"Primal Frontier (Neo), Jurassic Returned, ShineaL's Prehistoric Expansion, NecroCrab Prehistoric Dinosaurs": [
+{
+"part": "Primal Frontier",
+"mr": "primal-frontier",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Primal Frontier Legacy [Dinosaurs]",
+"file": "primal_frontier-0.4.1-alpha-forge-1.20.1.jar",
+"classes": 256,
+"jar_json": 66
+},
+{
+"part": "Jurassic Returned",
+"mr": "jurassic-returned",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Jurassic Returned",
+"file": "jurassic_returned_v.0.9.10.jar",
+"classes": 1693,
+"jar_json": 1772
+},
+{
+"part": "ShineaL's Prehistoric Expansion",
+"mr": "shineals-prehistoric-expansion",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "ShineaL's Prehistoric Expansion",
+"file": "shineals_prehistoric_expansion-1.5.2-neoforge-1.21.1.jar",
+"classes": 437,
+"jar_json": 704
+},
+{
+"part": "NecroCrab Prehistoric Dinosaurs",
+"unresolved": true
+}
+],
+"Raxiores / Jurassic Additions": [
+{
+"part": "Raxiores",
+"unresolved": true
+},
+{
+"part": "Jurassic Additions",
+"mr": "jurassic-additions",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Jurassic Additions",
+"file": "jurassic_additions-0.2-forge-1.20.1.jar",
+"classes": 1077,
+"jar_json": 984
+}
+],
+"Simulated Project (Simulated, Aeronautics, Offroad)": [
+{
+"part": "Simulated Project",
+"unresolved": true
+}
+],
+"Sodium / Embeddium": [
+{
+"part": "Sodium",
+"mr": "sodium",
+"license": "LicenseRef-Polyform-Shield-1.0.0",
+"title": "Sodium",
+"file": "sodium-fabric-0.8.15+mc1.21.1.jar",
+"classes": 788,
+"jar_json": 45
+},
+{
+"part": "Embeddium",
+"mr": "embeddium",
+"license": "LGPL-3.0-only",
+"title": "Embeddium",
+"file": "embeddium-1.0.15+mc1.21.1.jar",
+"classes": 576,
+"jar_json": 8
+}
+],
+"Sodium / Embeddium / Iris / Chloride": [
+{
+"part": "Sodium",
+"mr": "sodium",
+"license": "LicenseRef-Polyform-Shield-1.0.0",
+"title": "Sodium",
+"file": "sodium-fabric-0.8.15+mc1.21.1.jar",
+"classes": 788,
+"jar_json": 45
+},
+{
+"part": "Embeddium",
+"mr": "embeddium",
+"license": "LGPL-3.0-only",
+"title": "Embeddium",
+"file": "embeddium-1.0.15+mc1.21.1.jar",
+"classes": 576,
+"jar_json": 8
+},
+{
+"part": "Iris",
+"mr": "iris",
+"license": "LGPL-3.0-only",
+"title": "Iris Shaders",
+"file": "iris-neoforge-1.8.14-beta.1+mc1.21.1.jar",
+"classes": 948,
+"jar_json": 41
+},
+{
+"part": "Chloride",
+"mr": "chloride",
+"license": "LicenseRef-Defensive-Public-Source-Non-Commercial-License-v1.0.1",
+"title": "(Sodium) Chloride",
+"file": "chloride-FABRIC-mc1.21.1-v2.0.3.jar",
+"classes": 250,
+"jar_json": 95
+}
+],
+"SodiumDynamicLights": [
+{
+"part": "SodiumDynamicLights",
+"unresolved": true
+}
+],
+"Steam 'n' Rails": [
+{
+"part": "Steam 'n' Rails",
+"mr": "create-steam-n-rails-1.21.1",
+"license": "LGPL-3.0-or-later",
+"title": "Steam 'n' Rails Neoforge",
+"file": "railways-0.3.0-beta.2+neoforge-mc1.21.1.jar",
+"classes": 968,
+"jar_json": 18997
+}
+],
+"The Prehistoric World mod guide (Hypsilophodon Blinding Spit)": [
+{
+"part": "The Prehistoric World mod guide",
+"unresolved": true
+}
+],
+"Jurassic World Reborn II (DexxKnight1)": [
+{
+"part": "Jurassic World Reborn II",
+"unresolved": true
+}
+],
+"Cymaera minecraft-spider (LegLookUp.kt)": [
+{
+"part": "Cymaera minecraft-spider",
+"unresolved": true
+}
+],
+"Fuzss modresources (multiloader build plugins)": [
+{
+"part": "Fuzss modresources",
+"unresolved": true
+}
+],
+"Ghostty AI_POLICY.md": [
+{
+"part": "Ghostty AI_POLICY.md",
+"unresolved": true
+}
+],
+"microsoft/minecraft-samples": [
+{
+"part": "microsoft/minecraft-samples",
+"unresolved": true
+}
+],
+"microsoft/minecraft-scripting-samples": [
+{
+"part": "microsoft/minecraft-scripting-samples",
+"unresolved": true
+}
+],
+"MinecraftFoundFootage (SpacePotatoee; HerrChaos IK continuation)": [
+{
+"part": "MinecraftFoundFootage",
+"unresolved": true
+}
+],
+"Paper patch 0380 Chunk.getEntities": [
+{
+"part": "Paper patch 0380 Chunk.getEntities",
+"unresolved": true
+}
+],
+"Recast/Detour": [
+{
+"part": "Recast/Detour",
+"unresolved": true
+}
+],
+"voxel-aabb-sweep (andyhall)": [
+{
+"part": "voxel-aabb-sweep",
+"unresolved": true
+}
+],
+"CazToon 2.0 shader pack": [
+{
+"part": "CazToon 2.0 shader pack",
+"unresolved": true
+}
+],
+"FA+Player (FreshLX Fresh Animations player pack)": [
+{
+"part": "FA+Player",
+"mr": "fa-playerhmi",
+"license": "MIT",
+"title": "FA: Player \u00d7 HMI Patches",
+"file": "FA+Player_HMIFix7.zip",
+"classes": 0,
+"jar_json": 0
+}
+],
+"Fossils Revived resource pack": [
+{
+"part": "Fossils Revived resource pack",
+"unresolved": true
+}
+],
+"Jappa / Masteriano / Vanilla Tweaks / Stay True / Faithful / Bare Bones": [
+{
+"part": "Jappa",
+"mr": "jappafied-aethers",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Jappafied Aethers",
+"file": "Jappafied Aethers 1.12.zip",
+"classes": 0,
+"jar_json": 4
+},
+{
+"part": "Masteriano",
+"unresolved": true
+},
+{
+"part": "Vanilla Tweaks",
+"mr": "vanillatweaks-dark-ui-for-mods",
+"license": "CC-BY-NC-ND-4.0",
+"title": "Vanilla Tweaks Dark UI for Mods",
+"file": "vanillatweaks darkguiaddon 1.16-v1.3.zip",
+"classes": 0,
+"jar_json": 8
+},
+{
+"part": "Stay True",
+"mr": "stay-true-x-better-ores-3d",
+"license": "GPL-3.0-only",
+"title": "Stay True x Better Ores 3D",
+"file": "Stay True x \u00a77Better\u00a7bOres\u00a793D\u00a70.zip",
+"classes": 0,
+"jar_json": 99
+},
+{
+"part": "Faithful",
+"mr": "faithful-64x",
+"license": "LicenseRef-Faithful-Resource-Pack-License",
+"title": "Faithful 64x",
+"file": "Faithful 64x - Release 6.zip",
+"classes": 0,
+"jar_json": 0
+},
+{
+"part": "Bare Bones",
+"mr": "bare-bones",
+"license": "LicenseRef-All-Rights-Reserved",
+"title": "Bare Bones",
+"file": "Bare Bones 1.21.11.zip",
+"classes": 0,
+"jar_json": 37
+}
+],
+"Masteriano guides / Vanilla Tweaks / Stay True": [
+{
+"part": "Masteriano guides",
+"unresolved": true
+},
+{
+"part": "Vanilla Tweaks",
+"mr": "vanillatweaks-dark-ui-for-mods",
+"license": "CC-BY-NC-ND-4.0",
+"title": "Vanilla Tweaks Dark UI for Mods",
+"file": "vanillatweaks darkguiaddon 1.16-v1.3.zip",
+"classes": 0,
+"jar_json": 8
+},
+{
+"part": "Stay True",
+"mr": "stay-true-x-better-ores-3d",
+"license": "GPL-3.0-only",
+"title": "Stay True x Better Ores 3D",
+"file": "Stay True x \u00a77Better\u00a7bOres\u00a793D\u00a70.zip",
+"classes": 0,
+"jar_json": 99
+}
+],
+"Vintage Story TrueScale 128 HD": [
+{
+"part": "Vintage Story TrueScale 128 HD",
+"unresolved": true
+}
+]
+}
