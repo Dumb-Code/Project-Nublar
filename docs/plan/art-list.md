@@ -106,7 +106,7 @@ Status words:
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tyrannosaurus | 25 | 22 | 3 | 5 | 32 | 2 | 1 |
-| Velociraptor | 31 | 2 | 31 | 24 | 37 | 1 | 1 |
+| Velociraptor | 40 | 0 | 31 | 19 | 35 | 1 | 1 |
 | Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 1 |
 | Triceratops | 35 | 4 | 33 | 6 | 29 | 2 | 0 |
 | Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **241** | **106** | **175** | **75** | **455** | **33** | **3** |
+| **Total (without guns)** | **250** | **104** | **175** | **70** | **453** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1085 (guns not included).
-- **Work left:** 811 rows (455 to make, 75 to export or convert, 175 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
-- **Done:** 241.
+- **Work left:** 802 rows (453 to make, 70 to export or convert, 175 to import, 104 to check in game), plus 33 shared files for the artist to confirm.
+- **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -167,11 +167,10 @@ The Decisions register in the Engineering backlog holds the answers to all other
     - The QR-code files are 2048 px, see-through, with one small black QR stamp each. They are not full skins. The mod draws the stamp over the shell texture. Is that the printed look?
 - Q10. **Sorna and JP3 models (artist).**
   - The Velociraptor Sorna set uses its own JP3 model and the Sorna clip list (21 clips).
-  - The REPO holds 16 of the 21 clips. The Sorna clips use the same bone names as the mod clips.
+  - The REPO file has the same 32 clips as the Nublar file since 2026-12-18, with pounce, startled and nesting. Five clips of the list are missing: Call 2, Call 3, Idle 1, Idle 2 and Limp.
   - Can both models share one clip file?
-  - Does the Sorna model also need the other Beta clips (pounce, startled, nesting)?
   - Same check for the Brachiosaurus JP3 model.
-- Q11. **Clips that do not fit the model (artist).** Some clips name bones that the model lacks: T. rex swim and injured, Velociraptor swim, bite, death, turns, Triceratops swim and call, Gallimimus flinch. Re-export or retarget.
+- Q11. **Clips that do not fit the model (artist).** Some clips name bones that the model lacks: T. rex swim and injured, Triceratops swim and call, Gallimimus flinch. Re-export or retarget.
 - Q12. **Upgrade looks (artist).**
   - Every upgrade changes the look of the machine, with no new parts.
   - The processor tank tiers use their bones (`base_tanks`, `iron_tanks`, `gold_tanks`, `diamond_tanks`).
@@ -368,13 +367,13 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (37)**
+**To make (35)**
 
 - Skins, Nublar set (1): Bioluminescence glow mask.
 - Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
 - Skins, Sorna set (JP3) (2): Female: claws, mouth.
-- Animations (11): Call 2; Call 3; Idle 2; Limp; Injured or flinch; Guard nest; Hatch; Yawn; Shake body (extra); Idle 1 (placeholder); Threat display (screech) (placeholder).
+- Animations (9): Call 2; Call 3; Idle 2; Limp; Guard nest; Hatch; Yawn; Idle 1 (placeholder); Threat display (screech) (placeholder).
 - Animations: Sorna model (JP3) (5): Call 2; Call 3; Idle 1; Idle 2; Limp.
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
@@ -387,17 +386,15 @@ Milestone: Dinosaurs.
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
 - Sprites (2): Raw meat; Cooked meat.
 
-**To fix (27)**
+**To fix (20)**
 
 - Models (1): Sorna adult model (JP3 look) (export).
 - Skins, Nublar set (1): Male: eyelids (confirm shared).
-- Animations (9):
-  - Check in game: Attack 2 (claw strikes); Scratch, speak (extra).
-  - Export: Swim; Attack (bite); Death; Sniff ground; Turn left and right.
+- Animations (2):
   - Convert: Sit; Get up (wake up).
 - Animations: Sorna model (JP3) (16):
-  - Export: Walk; Run; Jump; Drink; Eat; Attack 2 (claw strikes); Call; Sleep; Sniff air; Sniff ground; Look left and right; Head shake.
-  - Convert: Swim; Attack (bite); Death; Sit.
+  - Export: Walk; Run; Jump; Drink; Eat; Attack 2 (claw strikes); Call; Sleep; Sniff air; Sniff ground; Look left and right; Head shake; Swim; Attack (bite); Death.
+  - Convert: Sit.
 
 **Waits on the lead, not counted:** Crouch-then-leap.
 
@@ -497,7 +494,7 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 ### Animations
 
 - **Mod clip file:** MOD/animations/entity/velociraptor.animation.json.
-- **REPO Nublar Blockbench file ("jptlw file"):** models/velociraptor_adult_jptlw.bbmodel. Its clips fit the mod model.
+- **REPO Nublar Blockbench file ("jptlw file"):** models/velociraptor_adult_jptlw.bbmodel. The mod has its clips of 2026-12-17, exported 2026-12-18.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
@@ -505,35 +502,35 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 | Call 3 | Third call | Missing | F2.3 | None |
 | Idle 2 | Standing idle | Missing | F2.3 | None |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Missing | F2.3 | None. Each species needs a new limp clip |
-| Injured or flinch | Hit reaction | Missing | F2.3 | No flinch or injured clip in any raptor file |
+| Injured or flinch | Hit reaction | Done | F2.3 | `flinch` (1.42 s). Plays today: when hit |
 | Guard nest | Adult guards nest and young | Missing | F2.3 | None |
 | Hatch | Young comes out of the egg | Missing | F2.3 | None |
 | Yawn | Yawn effect needs the motion | Missing | F2.3 | None |
-| Shake body (extra) | Idle variety. T. rex card extra, wanted for every species | Missing | F2.3 | None. The mod `shakebody` is the head shake (see Head shake) |
-| Idle 1 | Standing idle | Placeholder | F2.3 | Stand-in: `misc.idle` is a copy of the `startled` clip |
+| Shake body (extra) | Idle variety. T. rex card extra, wanted for every species | Done | F2.3 | `shakebody` (1.92 s). Plays today: now and then while it stands |
+| Idle 1 | Standing idle | Placeholder | F2.3 | Stand-in: `misc.idle` is a copy of the `startled` clip. The artist's file has no idle clip |
 | Threat display (screech) | Warning before attack. Needs its own clip, apart from the pack call | Placeholder | F2.3 | Stand-in: `roar`, the pack call clip |
-| Attack 2 (claw strikes) | Attack | To check in game | F2.3 | `left_claw_down`, `right_claw_down` (1 bone each) |
-| Scratch, speak (extra) | Idle variety | To check in game | F2.3 | `scratch` (11 of 41 bones not in the model), `speak` |
-| Swim | Water | Needs export | F2.3 | Mod `swim`: 16 of 36 bones not in the model. Use jptlw file `swim` |
-| Attack (bite) | Attack | Needs export | F2.3 | Mod `attack1`: 14 of 28 bones not in the model. Use jptlw file `attack1` |
-| Death | Death | Needs export | F2.3 | Mod `dead`: 17 of 48 bones not in the model. Use jptlw file `death` |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Needs export | F2.3 | REPO JP3 file `sniffground` (bones match) |
-| Turn left and right | Turn in place | Needs export | F2.3 | Mod clips: 10 of 23 bones not in the model. Use jptlw file `turn_left`, `turn_right` |
+| Attack 2 (claw strikes) | Attack | Done | F2.3 | `attack2` (1.71 s). Plays today: attack. `left_claw_down` and `right_claw_down` (1 bone each) have no use yet |
+| Scratch, speak (extra) | Idle variety | Done | F2.3 | `scratch`. Plays today: now and then while it stands. `speak`, `speak_2` |
+| Swim | Water | Done | F2.3 | `swim` (4 s) |
+| Attack (bite) | Attack | Done | F2.3 | `attack1` (1.5 s) |
+| Death | Death | Done | F2.3 | `dead` (1.75 s) |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.3 | `sniffground` (5.5 s). Plays today: now and then while it stands |
+| Turn left and right | Turn in place | Done | F2.3 | `turn_left`, `turn_right` (one pose each). No use yet |
 | Sit | Sit in the idle pool. Release 1: tame stay (R04) | Needs conversion | F2.3 | REPO animations/nublar/velociraptor_adult_nublar_sitting.dca |
 | Get up (wake up) | Stand after sleep | Needs conversion | F2.3 | REPO animations/nublar/velociraptor_adult_nublar_wakingUp.dca |
 | Walk | Moving | Done | F2.3 | `move.walk` |
 | Run | Chase, pack hunt, flee | Done | F2.3 | `run` |
-| Drink | Thirst | Done | F2.3 | `drink` (also `drink2`) |
+| Drink | Thirst | Done | F2.3 | `drink` (6.58 s) |
 | Eat | Hunger | Done | F2.3 | `eat1` |
 | Crouch-then-leap | A crouch before the leap. In Beta, raptors leap with the `pounce` clip | Missing, only if the lead schedules it | F2.3 | None |
-| Pounce | Pack hunt pounce | Done | F2.3 | `pounce`. REPO JP3 file also has `pounce2` |
+| Pounce | Pack hunt pounce | Done | F2.3 | `pounce` |
 | Call | Pack call | Done | F2.3 | `roar` (2.75 s). It is also the stand-in for the threat screech |
 | Sleep | Sleep need | Done | F2.3 | `sleep` |
-| Rest and rest idle | Rest need | Done | F2.3 | `rest`, `restidle` |
+| Rest and rest idle | Rest need | Done | F2.3 | `rest`, `restidle`. The artist's file has no `restidle`: the mod keeps its own, the last pose of `rest` |
 | Jump | Jump gene | Done | F2.3 | `jump/fall` |
 | Sniff air | Detection | Done | F2.3 | `sniffair` |
 | Look left and right | Detection | Done | F2.3 | `lookleft`, `lookright`, `lookaround` |
-| Head shake | Idle | Done | F2.3 | `shakebody` (same as REPO `shakehead`) |
+| Head shake | Idle | Done | F2.3 | `shakehead`, `headshake` |
 | Lay eggs (nesting) | Female lays eggs | Done | F2.3 | `nesting` |
 | Sneeze | Sneeze effect | Done | F2.3 | `sneeze` |
 | Startled (extra) | Stand-or-flee reaction | Done | F2.3 | `startled` |
@@ -541,32 +538,32 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 ### Animations: Sorna model (JP3)
 
 - **Clip list:** the Sorna set uses its own JP3 model and the Sorna clip list. The list is the Nublar list plus head shake, 21 clips.
-- **REPO file ("JP3 file"):** models/velociraptor_adult_JP3.bbmodel, 28 clips. Old: animations/sorna/ (18 .dca).
+- **REPO file ("JP3 file"):** models/velociraptor_adult_JP3.bbmodel, 32 clips of 2026-12-18: the same list as the Nublar file. Old: animations/sorna/ (18 .dca).
 - **Check done:** a file check compared each clip with the bones of the JP3 model. Nobody tested these clips in game.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Call 2 | Second call | Missing | F2.3 | None in the JP3 file |
 | Call 3 | Third call | Missing | F2.3 | None |
-| Idle 1 | Standing idle | Missing | F2.3 | None. The JP3 clip `animation` has a length of 0 |
+| Idle 1 | Standing idle | Missing | F2.3 | None |
 | Idle 2 | Standing idle | Missing | F2.3 | None |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Missing | F2.3 | None |
 | Walk | Moving | Needs export | F2.3 | JP3 file `walk` (bones match) |
 | Run | Chase, pack hunt, flee | Needs export | F2.3 | JP3 file `run` (bones match) |
-| Jump | Jump gene | Needs export | F2.3 | JP3 file `jump/fall` (bones match) |
-| Drink | Thirst | Needs export | F2.3 | JP3 file `drink`, `drink2` (bones match) |
+| Jump | Jump gene | Needs export | F2.3 | JP3 file `fall` (bones match) |
+| Drink | Thirst | Needs export | F2.3 | JP3 file `drink` (bones match) |
 | Eat | Hunger | Needs export | F2.3 | JP3 file `eat` (bones match) |
-| Attack 2 (claw strikes) | Attack | Needs export | F2.3 | JP3 file `left_claw_down`, `right_claw_down` (1 bone each) |
+| Attack 2 (claw strikes) | Attack | Needs export | F2.3 | JP3 file `attack_2` (bones match) |
 | Call | Pack call | Needs export | F2.3 | JP3 file `call` (bones match) |
-| Sleep | Sleep need | Needs export | F2.3 | JP3 file `sleep`, `sleep2` (bones match) |
-| Sniff air | Detection | Needs export | F2.3 | JP3 file `sniffair` (bones match) |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Needs export | F2.3 | JP3 file `sniffground` (bones match) |
+| Sleep | Sleep need | Needs export | F2.3 | JP3 file `sleep` (bones match) |
+| Sniff air | Detection | Needs export | F2.3 | JP3 file `sniff_air` (bones match) |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | Needs export | F2.3 | JP3 file `sniff_ground` (bones match) |
 | Look left and right | Detection | Needs export | F2.3 | JP3 file `lookleft`, `lookright`, `lookaround` (bones match) |
-| Head shake | Idle. Only the Sorna list has it | Needs export | F2.3 | JP3 file `shakehead` (bones match) |
-| Swim | Water | Needs conversion | F2.3 | JP3 file `swim`: 16 of 36 bones not in the JP3 model |
-| Attack (bite) | Attack | Needs conversion | F2.3 | JP3 file `attack1`: 14 of 28 bones not in the JP3 model |
-| Death | Death | Needs conversion | F2.3 | JP3 file `death`: 17 of 48 bones not in the JP3 model |
-| Sit | Sit in the idle pool. Release 1: tame stay (R04) | Needs conversion | F2.3 | REPO animations/sorna/velociraptor_adult_sorna_sitting.dca. The JP3 file `rest`, `rest2` can possibly serve: artist to check |
+| Head shake | Idle. Only the Sorna list has it | Needs export | F2.3 | JP3 file `shake_head_1`, `shake_head_2` (bones match) |
+| Swim | Water | Needs export | F2.3 | JP3 file `swim` (bones match) |
+| Attack (bite) | Attack | Needs export | F2.3 | JP3 file `attack1` (bones match) |
+| Death | Death | Needs export | F2.3 | JP3 file `death` (bones match) |
+| Sit | Sit in the idle pool. Release 1: tame stay (R04) | Needs conversion | F2.3 | REPO animations/sorna/velociraptor_adult_sorna_sitting.dca. The JP3 file `rest` can possibly serve: artist to check |
 
 ### Sounds
 
@@ -602,7 +599,7 @@ The agent makes each one with the F2.2 mapping tool: the set's body layers moved
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 
-**Changed since last review:** The Sorna set uses its own JP3 model and clip list. Crest and quill variants are in Beta. The threat screech needs its own clip and sounds. Raptors leap with `pounce`. Named raptors and JW-look set are not in Beta.
+**Changed since last review:** The Nublar model has the artist's new clips of 2026-12-17, with a flinch, a second attack and a ground sniff. The Sorna set uses its own JP3 model and clip list. Crest and quill variants are in Beta. The threat screech needs its own clip and sounds. Raptors leap with `pounce`. Named raptors and JW-look set are not in Beta.
 
 ---
 ## Dilophosaurus
