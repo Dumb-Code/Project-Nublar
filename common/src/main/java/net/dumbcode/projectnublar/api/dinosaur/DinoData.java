@@ -611,7 +611,7 @@ public class DinoData {
 
     /**
      * Removes the value of a gene, so the genome holds no entry for it. The Edit tab's form
-     * ({@code EditModel.toNewForm}) drops with it the entries of the legacy Edit page that are no
+     * ({@link EditForm}) drops with it the entries of the legacy Edit page that are no
      * edit: a 0, and a value of the colour or the gender gene.
      *
      * @param gene the gene

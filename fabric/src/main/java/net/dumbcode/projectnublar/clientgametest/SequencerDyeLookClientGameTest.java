@@ -4,7 +4,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
-import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -101,10 +100,8 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                                 .setBlockAndUpdate(
                                         MASTER.east(),
                                         BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
-                        SequencerBlockEntity sequencer = sequencer(server.overworld());
-                        SequencerMachine.DEFINITION.rig().accept(sequencer);
-                        sequencer.toggleSynth();
                     });
+            SequencerPlayer.beginRiggedSynthesis(world, MASTER);
             Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitFor(client ->
                     client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer

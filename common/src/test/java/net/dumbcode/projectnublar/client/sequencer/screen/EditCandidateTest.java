@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -215,7 +216,7 @@ class EditCandidateTest {
 
         assertTrue(this.sent.isEmpty(), "a discarded candidate was sent");
         assertFalse(candidate.isHeld());
-        assertEquals(EditModel.toNewForm(baseOnly(), GATES), candidate.model().candidate());
+        assertEquals(EditForm.of(baseOnly(), GATES), candidate.model().candidate());
     }
 
     @Test
@@ -471,6 +472,19 @@ class EditCandidateTest {
 
         assertEquals(baseOnly(), candidate.model().candidate());
         assertTrue(this.refusals.isEmpty(), "a clean start gave a reason");
+    }
+
+    /** The page starts from the genome that Begin prints: a mix below the floor, cut to it. */
+    @Test
+    void aMixBelowTheFloorStartsAsBeginPrintsIt() {
+        DinoData server = baseOnly();
+        server.setBasePercentage(40);
+        server.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 60);
+
+        EditModel shown = following(server).model();
+
+        assertEquals(50, shown.candidate().getBasePercentage(), TOLERANCE);
+        assertEquals(shown.genomeToPrint(server), shown.candidate());
     }
 
     /**

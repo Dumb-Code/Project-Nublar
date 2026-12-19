@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.processor.rule.DnaRounding;
+import net.dumbcode.projectnublar.sequencer.rule.SynthesisRun;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -21,8 +22,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
- *       Team Reborn Energy bridge, the Sequencer drive times, the size mode and the worldgen
- *       switches. Both sides load it at game start; the server does not send it to clients.</li>
+ *       Team Reborn Energy bridge, the Sequencer's run times, tanks and use per run, the size
+ *       mode and the worldgen switches. Both sides load it at game start; the server does not
+ *       send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
  *       the Processor settings. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
@@ -288,6 +290,105 @@ public final class NublarConfig {
                     + COMMON_FILE);
         }
         return seconds.getAsInt();
+    }
+
+    /**
+     * The minutes that one synthesis run takes ({@code sequencer.synthesis_minutes.<chip>}).
+     *
+     * @param chipTier the tier of the computer chip; 0 for no chip, and a tier above 3 reads tier 3
+     * @return the run time in minutes, 1 to 27
+     * @throws IndexOutOfBoundsException if {@code chipTier} is below 0
+     */
+    public static int sequencerSynthesisMinutes(int chipTier) {
+        return tierValue(common.sequencerSynthesisMinutes, chipTier).getAsInt();
+    }
+
+    /**
+     * The water that one synthesis run takes ({@code sequencer.ingredients_per_run.water}), at
+     * most the base tank's limit. So it never depends on the tank upgrade.
+     *
+     * @return the use in mB, at least 1
+     */
+    public static int sequencerWaterPerRunMb() {
+        return SynthesisRun.cost(
+                common.sequencerWaterPerRunMb.getAsInt(), sequencerTankWaterMb(0));
+    }
+
+    /**
+     * The sugar that one synthesis run takes ({@code sequencer.ingredients_per_run.sugar}), at
+     * most the base tank's limit.
+     *
+     * @return the use in units, at least 1
+     */
+    public static int sequencerSugarPerRun() {
+        return matterPerRun(common.sequencerSugarPerRun);
+    }
+
+    /**
+     * The bone matter that one synthesis run takes
+     * ({@code sequencer.ingredients_per_run.bone_matter}), at most the base tank's limit.
+     *
+     * @return the use in units, at least 1
+     */
+    public static int sequencerBoneMatterPerRun() {
+        return matterPerRun(common.sequencerBoneMatterPerRun);
+    }
+
+    /**
+     * The plant matter that one synthesis run takes
+     * ({@code sequencer.ingredients_per_run.plant_matter}), at most the base tank's limit.
+     *
+     * @return the use in units, at least 1
+     */
+    public static int sequencerPlantMatterPerRun() {
+        return matterPerRun(common.sequencerPlantMatterPerRun);
+    }
+
+    private static int matterPerRun(ModConfigSpec.IntValue configuredUse) {
+        return SynthesisRun.cost(configuredUse.getAsInt(), sequencerTankMatter(0));
+    }
+
+    /**
+     * The water that the Sequencer holds ({@code sequencer.tank_buckets.<tank>}), from buckets to
+     * the nearest whole mB.
+     *
+     * @param tankTier the tier of the tank upgrade; 0 for none, and a tier above 4 reads tier 4
+     * @return the limit in mB, 500 to 32,000
+     * @throws IndexOutOfBoundsException if {@code tankTier} is below 0
+     */
+    public static int sequencerTankWaterMb(int tankTier) {
+        double buckets = tierValue(common.sequencerTankBuckets, tankTier).getAsDouble();
+        return (int) Math.round(buckets * MB_PER_BUCKET);
+    }
+
+    /**
+     * The units that the Sequencer holds of sugar, of bone matter and of plant matter, each
+     * ({@code sequencer.tank_matter.<tank>}).
+     *
+     * @param tankTier the tier of the tank upgrade; 0 for none, and a tier above 4 reads tier 4
+     * @return the limit of each matter in units, 1 to 99
+     * @throws IndexOutOfBoundsException if {@code tankTier} is below 0
+     */
+    public static int sequencerTankMatter(int tankTier) {
+        return tierValue(common.sequencerTankMatter, tankTier).getAsInt();
+    }
+
+    /**
+     * The energy that the Sequencer draws per working tick while it synthesizes
+     * ({@code power.machine_draw.sequencer.synthesis.<chip>}). Each chip has its own key, so the
+     * run-cost rule does not change this draw.
+     *
+     * @param chipTier the tier of the computer chip; 0 for no chip, and a tier above 3 reads tier 3
+     * @return the draw in FE per tick, 0 to 10,000
+     * @throws IndexOutOfBoundsException if {@code chipTier} is below 0
+     */
+    public static int sequencerSynthesisDrawFePerTick(int chipTier) {
+        return tierValue(common.sequencerSynthesisDrawFePerTick, chipTier).getAsInt();
+    }
+
+    /** Returns the value of an upgrade tier; a tier above the last one reads the last one. */
+    private static <T> T tierValue(List<T> valuesByTier, int tier) {
+        return valuesByTier.get(Math.min(tier, valuesByTier.size() - 1));
     }
 
     /**
@@ -712,6 +813,18 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue sequencerSequenceDrawFePerTick;
         /** The run time in seconds of each drive, by drive name. */
         private final Map<String, ModConfigSpec.IntValue> sequencerDriveSeconds;
+        /** The minutes of a synthesis run, by chip tier from 0. */
+        private final List<ModConfigSpec.IntValue> sequencerSynthesisMinutes;
+        private final ModConfigSpec.IntValue sequencerWaterPerRunMb;
+        private final ModConfigSpec.IntValue sequencerSugarPerRun;
+        private final ModConfigSpec.IntValue sequencerBoneMatterPerRun;
+        private final ModConfigSpec.IntValue sequencerPlantMatterPerRun;
+        /** The water limit in buckets, by tank tier from 0. */
+        private final List<ModConfigSpec.DoubleValue> sequencerTankBuckets;
+        /** The limit of each matter in units, by tank tier from 0. */
+        private final List<ModConfigSpec.IntValue> sequencerTankMatter;
+        /** The FE per working tick of synthesis, by chip tier from 0. */
+        private final List<ModConfigSpec.IntValue> sequencerSynthesisDrawFePerTick;
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
@@ -807,6 +920,11 @@ public final class NublarConfig {
                             "it sequences a sample on a Hard Drive.",
                             "An SSD draws this x (HDD s / SSD s) x the tier 1 run-cost factor.")
                     .defineInRange("machine_draw.sequencer.sequence", 20, 0, 10_000);
+            sequencerSynthesisDrawFePerTick = List.of(
+                    defineSynthesisDraw(builder, "base", 20),
+                    defineSynthesisDraw(builder, "iron", 30),
+                    defineSynthesisDraw(builder, "gold", 55),
+                    defineSynthesisDraw(builder, "diamond", 115));
             basicOutputFePerTick = builder
                     .comment("The energy in FE that a Basic Generator makes per tick while it",
                             "burns. It is also the energy of each fuel tick, so one coal",
@@ -845,6 +963,33 @@ public final class NublarConfig {
                     "ssd", builder
                             .comment("The seconds that one sequencing run takes on an SSD.")
                             .defineInRange("drive_seconds.ssd", 10, 1, 3600));
+            sequencerSynthesisMinutes = List.of(
+                    defineSynthesisMinutes(builder, "base", 10),
+                    defineSynthesisMinutes(builder, "iron", 7),
+                    defineSynthesisMinutes(builder, "gold", 4),
+                    defineSynthesisMinutes(builder, "diamond", 2));
+            sequencerWaterPerRunMb = builder
+                    .comment("The water in mB that one synthesis run takes (1000 = 1 bucket).",
+                            "A value above the base tank counts as the base tank.")
+                    .defineInRange("ingredients_per_run.water", 500, 1, 32_000);
+            sequencerSugarPerRun = defineMatterPerRun(builder, "sugar",
+                    "The sugar that one synthesis run takes.");
+            sequencerBoneMatterPerRun = defineMatterPerRun(builder, "bone_matter",
+                    "The bone matter that one synthesis run takes. A bone meal is 1.");
+            sequencerPlantMatterPerRun = defineMatterPerRun(builder, "plant_matter",
+                    "The plant matter that one synthesis run takes. A plant item is 1.");
+            sequencerTankBuckets = List.of(
+                    defineSequencerTankBuckets(builder, "base", 1.0),
+                    defineSequencerTankBuckets(builder, "iron", 1.5),
+                    defineSequencerTankBuckets(builder, "gold", 2.0),
+                    defineSequencerTankBuckets(builder, "diamond", 2.5),
+                    defineSequencerTankBuckets(builder, "netherite", 3.0));
+            sequencerTankMatter = List.of(
+                    defineSequencerTankMatter(builder, "base", 16),
+                    defineSequencerTankMatter(builder, "iron", 24),
+                    defineSequencerTankMatter(builder, "gold", 32),
+                    defineSequencerTankMatter(builder, "diamond", 40),
+                    defineSequencerTankMatter(builder, "netherite", 48));
             syringeDamage = builder
                     .comment("Damage in health points per DNA draw. Set to 0 to disable damage.")
                     .defineInRange("syringe_damage", 1.0, 0.0, 1024.0);
@@ -867,6 +1012,41 @@ public final class NublarConfig {
                     .comment("Whether amber ore generates in new chunks.")
                     .define(AMBER_ORE_SWITCH, true));
             builder.pop();
+        }
+
+        private static ModConfigSpec.IntValue defineSynthesisDraw(ModConfigSpec.Builder builder,
+                String chip, int drawFe) {
+            return builder.comment("The energy in FE that the Sequencer draws per working tick",
+                            "while it synthesizes. Chip: " + chip + " (base = no chip).")
+                    .defineInRange("machine_draw.sequencer.synthesis." + chip, drawFe, 0, 10_000);
+        }
+
+        private static ModConfigSpec.IntValue defineSynthesisMinutes(ModConfigSpec.Builder builder,
+                String chip, int minutes) {
+            return builder.comment("The minutes that one synthesis run takes.",
+                            "Chip: " + chip + " (base = no chip). 27 minutes (32,400 ticks) is the",
+                            "most that the menu's 16-bit run time holds.")
+                    .defineInRange("synthesis_minutes." + chip, minutes, 1, 27);
+        }
+
+        private static ModConfigSpec.IntValue defineMatterPerRun(ModConfigSpec.Builder builder,
+                String matter, String meaning) {
+            return builder.comment(meaning, "A value above the base tank counts as the base tank.")
+                    .defineInRange("ingredients_per_run." + matter, 8, 1, 99);
+        }
+
+        private static ModConfigSpec.DoubleValue defineSequencerTankBuckets(
+                ModConfigSpec.Builder builder, String tank, double buckets) {
+            return builder.comment("The water in buckets that the Sequencer holds.",
+                            "Tank upgrade: " + tank + " (base = none).")
+                    .defineInRange("tank_buckets." + tank, buckets, 0.5, 32.0);
+        }
+
+        private static ModConfigSpec.IntValue defineSequencerTankMatter(
+                ModConfigSpec.Builder builder, String tank, int units) {
+            return builder.comment("The units that the Sequencer holds of sugar, of bone matter",
+                            "and of plant matter, each. Tank upgrade: " + tank + " (base = none).")
+                    .defineInRange("tank_matter." + tank, units, 1, 99);
         }
 
         private static Map.Entry<String, ModConfigSpec.DoubleValue> definePeriodRarity(

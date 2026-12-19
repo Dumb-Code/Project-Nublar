@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SynthesisRunGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -102,8 +103,6 @@ public final class GameTestInit {
                 () -> SequencerGameTests::aSurvivalPlayerBuildsItInTheVideoOrder);
         TEST_FUNCTIONS.register("themonitorisrefusedbeforethecomputer",
                 () -> SequencerGameTests::theMonitorIsRefusedBeforeTheComputer);
-        TEST_FUNCTIONS.register("abrokensequencerdropseveryitemanditsparts",
-                () -> SequencerGameTests::aBrokenSequencerDropsEveryItemAndItsParts);
         TEST_FUNCTIONS.register("ahalfbuiltsequencerrefusesitemsandenergy",
                 () -> SequencerGameTests::aHalfBuiltSequencerRefusesItemsAndEnergy);
         TEST_FUNCTIONS.register("theupdatetagroundtrips",
@@ -124,12 +123,104 @@ public final class GameTestInit {
                 () -> SequencerGameTests::synthesisNeverUsesADnaTube);
         TEST_FUNCTIONS.register("thechipsetsthesynthesistime",
                 () -> SequencerGameTests::theChipSetsTheSynthesisTime);
-        TEST_FUNCTIONS.register("beginwithaninputmissingrestartssynthesis",
-                () -> SequencerGameTests::beginWithAnInputMissingRestartsSynthesis);
         TEST_FUNCTIONS.register("anoldsequencerremovesitselfwithnodrop",
                 () -> SequencerGameTests::anOldSequencerRemovesItselfWithNoDrop);
         TEST_FUNCTIONS.register("thebasehookbeforethecellcheckchangesnothing",
                 () -> SequencerGameTests::theBaseHookBeforeTheCellCheckChangesNothing);
+        // The synthesis run: inputs, tanks, Begin, Cancel, faults and old worlds (F1.6 Task 5).
+        TEST_FUNCTIONS.register("arunturnsabirdembryointoadinoembryosyringeandtakesoneuse",
+                () -> SynthesisRunGameTests
+                        ::aRunTurnsABirdEmbryoIntoADinoEmbryoSyringeAndTakesOneUse);
+        TEST_FUNCTIONS.register("nothingleavesatankbeforethelasttick",
+                () -> SynthesisRunGameTests::nothingLeavesATankBeforeTheLastTick);
+        TEST_FUNCTIONS.register("theshownlevelsfallwhiletherungoeson",
+                () -> SynthesisRunGameTests::theShownLevelsFallWhileTheRunGoesOn);
+        TEST_FUNCTIONS.register("adevchiprunendsaftertenpaidticks",
+                () -> SynthesisRunGameTests::aDevChipRunEndsAfterTenPaidTicks);
+        TEST_FUNCTIONS.register("eachchiptiersetsitsruntime",
+                () -> SynthesisRunGameTests::eachChipTierSetsItsRunTime);
+        TEST_FUNCTIONS.register("arunplaysthesynthesisfinishedsoundonce",
+                () -> SynthesisRunGameTests::aRunPlaysTheSynthesisFinishedSoundOnce);
+        TEST_FUNCTIONS.register("thedonecountrisesonceforeachfinishedrun",
+                () -> SynthesisRunGameTests::theDoneCountRisesOnceForEachFinishedRun);
+        TEST_FUNCTIONS.register("alatebeginnevercancelsarun",
+                () -> SynthesisRunGameTests::aLateBeginNeverCancelsARun);
+        TEST_FUNCTIONS.register("beginneedsthedrawofthenexttick",
+                () -> SynthesisRunGameTests::beginNeedsTheDrawOfTheNextTick);
+        TEST_FUNCTIONS.register("adrawabovethebufferneedsafullbuffer",
+                () -> SynthesisRunGameTests::aDrawAboveTheBufferNeedsAFullBuffer);
+        TEST_FUNCTIONS.register("anidlemachinelosesitsnopowerreasonwhenthebufferfills",
+                () -> SynthesisRunGameTests::anIdleMachineLosesItsNoPowerReasonWhenTheBufferFills);
+        TEST_FUNCTIONS.register("cancelatfiftysevenpercenttakes285millibucketsandfourofeach",
+                () -> SynthesisRunGameTests
+                        ::cancelAtFiftySevenPercentTakes285MilliBucketsAndFourOfEach);
+        TEST_FUNCTIONS.register("achipswapbeforecancelchangestheusedshare",
+                () -> SynthesisRunGameTests::aChipSwapBeforeCancelChangesTheUsedShare);
+        TEST_FUNCTIONS.register("afulloutputslotholdstherunandkeepstheoldresult",
+                () -> SynthesisRunGameTests::aFullOutputSlotHoldsTheRunAndKeepsTheOldResult);
+        TEST_FUNCTIONS.register("arunwithnopowerkeepsitsticksanditslevels",
+                () -> SynthesisRunGameTests::aRunWithNoPowerKeepsItsTicksAndItsLevels);
+        TEST_FUNCTIONS.register("aremovedsyringeholdstherunwithnoinput",
+                () -> SynthesisRunGameTests::aRemovedSyringeHoldsTheRunWithNoInput);
+        TEST_FUNCTIONS.register("aswappedchipkeepstheticksandtherunstilltakesoneuse",
+                () -> SynthesisRunGameTests::aSwappedChipKeepsTheTicksAndTheRunStillTakesOneUse);
+        TEST_FUNCTIONS.register("aremovedtankkeepsthelevelsandthepriceoftherun",
+                () -> SynthesisRunGameTests::aRemovedTankKeepsTheLevelsAndThePriceOfTheRun);
+        TEST_FUNCTIONS.register("arunsavedandloadedendsoncewithoneuse",
+                () -> SynthesisGameTests::aRunSavedAndLoadedEndsOnceWithOneUse);
+        TEST_FUNCTIONS.register("abucketemptieswhenhalfabucketfitsandwaitswhenlessfits",
+                () -> SynthesisRunGameTests::aBucketEmptiesWhenHalfABucketFitsAndWaitsWhenLessFits);
+        TEST_FUNCTIONS.register("abucketthatwaitedgoesinwhenabiggertankcomes",
+                () -> SynthesisRunGameTests::aBucketThatWaitedGoesInWhenABiggerTankComes);
+        TEST_FUNCTIONS.register("atakenouttankstopstheintakeatonce",
+                () -> SynthesisRunGameTests::aTakenOutTankStopsTheIntakeAtOnce);
+        TEST_FUNCTIONS.register("ahoppertakestheemptybucketandneverawaterbucket",
+                () -> SynthesisRunGameTests::aHopperTakesTheEmptyBucketAndNeverAWaterBucket);
+        TEST_FUNCTIONS.register("astackofwaterbucketslosesnobucket",
+                () -> SynthesisRunGameTests::aStackOfWaterBucketsLosesNoBucket);
+        TEST_FUNCTIONS.register("aboneblockcountsnineandwaitsuntilninefit",
+                () -> SynthesisRunGameTests::aBoneBlockCountsNineAndWaitsUntilNineFit);
+        TEST_FUNCTIONS.register("wheatasaplingandleavescountasplantmatter",
+                () -> SynthesisRunGameTests::wheatASaplingAndLeavesCountAsPlantMatter);
+        TEST_FUNCTIONS.register("eachtanktierholdsitsbucketsanditsmatter",
+                () -> SynthesisRunGameTests::eachTankTierHoldsItsBucketsAndItsMatter);
+        TEST_FUNCTIONS.register("eachchiptierdrawsitsfeandonlywhiletherungoeson",
+                () -> SynthesisRunGameTests::eachChipTierDrawsItsFeAndOnlyWhileTheRunGoesOn);
+        TEST_FUNCTIONS.register("bothjobsdrawthesum",
+                () -> SynthesisRunGameTests::bothJobsDrawTheSum);
+        TEST_FUNCTIONS.register("abrokensequencerdropseverystackwithitscomponents",
+                () -> SynthesisRunGameTests::aBrokenSequencerDropsEveryStackWithItsComponents);
+        TEST_FUNCTIONS.register("anoldrunwithatesttubewaitsandlosesnothing",
+                () -> SynthesisRunGameTests::anOldRunWithATestTubeWaitsAndLosesNothing);
+        TEST_FUNCTIONS.register("awaterlevelabovethenewlimitloadsandstays",
+                () -> SynthesisRunGameTests::aWaterLevelAboveTheNewLimitLoadsAndStays);
+        TEST_FUNCTIONS.register("themenusendstheusesthereasonandthedonecount",
+                () -> SynthesisRunGameTests::theMenuSendsTheUsesTheReasonAndTheDoneCount);
+        TEST_FUNCTIONS.register("cancelsynthisitsownbutton",
+                () -> SynthesisRunGameTests::cancelSynthIsItsOwnButton);
+        TEST_FUNCTIONS.register("thesyringecarriesthegenomeofbegin",
+                () -> SynthesisGameTests::theSyringeCarriesTheGenomeOfBegin);
+        TEST_FUNCTIONS.register("adrivetakenoutorswappedduringarunchangesnothing",
+                () -> SynthesisGameTests::aDriveTakenOutOrSwappedDuringARunChangesNothing);
+        TEST_FUNCTIONS.register("anoldrunwithnogenometakestheeditdataatitsend",
+                () -> SynthesisGameTests::anOldRunWithNoGenomeTakesTheEditDataAtItsEnd);
+        TEST_FUNCTIONS.register("arunwithabrokengenometakesandmakesnothing",
+                () -> SynthesisGameTests::aRunWithABrokenGenomeTakesAndMakesNothing);
+        TEST_FUNCTIONS.register("beginnameseachreasoninitsorder",
+                () -> SynthesisGameTests::beginNamesEachReasonInItsOrder);
+        TEST_FUNCTIONS.register("beginwithareasonchangesnothing",
+                () -> SynthesisGameTests::beginWithAReasonChangesNothing);
+        TEST_FUNCTIONS.register("agenomebelowtheclonethresholdcannotstart",
+                () -> SynthesisGameTests::aGenomeBelowTheCloneThresholdCannotStart);
+        TEST_FUNCTIONS.register("aspeciesthatisnotonthedrivecannotstartatathresholdofzero",
+                () -> SynthesisGameTests::aSpeciesThatIsNotOnTheDriveCannotStartAtAThresholdOfZero);
+        TEST_FUNCTIONS.register("slotseventakesonlyabirdembryosyringe",
+                () -> SynthesisGameTests::slotSevenTakesOnlyABirdEmbryoSyringe);
+        TEST_FUNCTIONS.register("anoldtubeintheoutputslotblocksbeginuntilitistaken",
+                () -> SynthesisGameTests::anOldTubeInTheOutputSlotBlocksBeginUntilItIsTaken);
+        TEST_FUNCTIONS.register("synthesisaloneplaysitsstartitspowerdownanditsfinishedsound",
+                () -> SequencerSoundGameTests
+                        ::synthesisAlonePlaysItsStartItsPowerDownAndItsFinishedSound);
         // The Sequencer's looks (F1.4 Task 7).
         TEST_FUNCTIONS.register("apoweredsequencerisnotdarkandanunpoweredoneis",
                 () -> SequencerLookGameTests::aPoweredSequencerIsNotDarkAndAnUnpoweredOneIs);
@@ -889,8 +980,21 @@ public final class GameTestInit {
                 () -> SyringeGameTests::anEmbryoDrawLeavesTheAnimalInLoveAndUnhurt);
         TEST_FUNCTIONS.register("anembryodrawusesonesyringe",
                 () -> SyringeGameTests::anEmbryoDrawUsesOneSyringe);
-        TEST_FUNCTIONS.register("theeggprinterslottakestheembryosyringe",
-                () -> SyringeGameTests::theEggPrinterSlotTakesTheEmbryoSyringe);
+        TEST_FUNCTIONS.register("theeggprinterslotrefusesthebirdembryosyringe",
+                () -> SyringeGameTests::theEggPrinterSlotRefusesTheBirdEmbryoSyringe);
+        TEST_FUNCTIONS.register("asynthesissyringebecomesaneggwiththesamegenome",
+                () -> EggPrinterSyringeGameTests::aSynthesisSyringeBecomesAnEggWithTheSameGenome);
+        TEST_FUNCTIONS.register("thesyringeslotrefusesabirdembryoanemptysyringeandadnasyringebyhand",
+                () -> EggPrinterSyringeGameTests
+                        ::theSyringeSlotRefusesABirdEmbryoAnEmptySyringeAndADnaSyringeByHand);
+        TEST_FUNCTIONS.register("ahopperputsinonlyadinoembryosyringe",
+                () -> EggPrinterSyringeGameTests::aHopperPutsInOnlyADinoEmbryoSyringe);
+        TEST_FUNCTIONS.register("astackofsyringeslosesoneperegg",
+                () -> EggPrinterSyringeGameTests::aStackOfSyringesLosesOnePerEgg);
+        TEST_FUNCTIONS.register("withnoroomfortheemptysyringetheprintwaits",
+                () -> EggPrinterSyringeGameTests::withNoRoomForTheEmptySyringeThePrintWaits);
+        TEST_FUNCTIONS.register("abirdsyringethatisintheslotneverprints",
+                () -> EggPrinterSyringeGameTests::aBirdSyringeThatIsInTheSlotNeverPrints);
         TEST_FUNCTIONS.register("thedonorsurvivesasaveandload",
                 () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
         TEST_FUNCTIONS.register("asyringedrawnfromacowaddsitsdnaandcomesbackempty",
@@ -1028,6 +1132,23 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::aLoadedProcessorShowsItsFossil);
         TEST_FUNCTIONS.register("thesyringetabholdsanembryosyringeofeachembryodonor",
                 () -> SyringeGameTests::theSyringeTabHoldsAnEmbryoSyringeOfEachEmbryoDonor);
+        // F1.6: the dinosaur-embryo syringe.
+        TEST_FUNCTIONS.register("thesyringetabholdsonedinoembryosyringeperspecieswithacleangenome",
+                () -> DinoEmbryoSyringeGameTests
+                        ::theSyringeTabHoldsOneDinoEmbryoSyringePerSpeciesWithACleanGenome);
+        TEST_FUNCTIONS.register("adinoembryosyringehasnoembryocomponentanditsspeciesname",
+                () -> DinoEmbryoSyringeGameTests
+                        ::aDinoEmbryoSyringeHasNoEmbryoComponentAndItsSpeciesName);
+        TEST_FUNCTIONS.register("thetooltipshowsfullspeciesdonorseditsgenderandfailurechance",
+                () -> DinoEmbryoSyringeGameTests
+                        ::theTooltipShowsFullSpeciesDonorsEditsGenderAndFailureChance);
+        TEST_FUNCTIONS.register("asyringewithabrokengenomehastheplainnameandnogenomelines",
+                () -> DinoEmbryoSyringeGameTests
+                        ::aSyringeWithABrokenGenomeHasThePlainNameAndNoGenomeLines);
+        TEST_FUNCTIONS.register("anolderbirdsyringewithnodonorisstillabirdembryo",
+                () -> DinoEmbryoSyringeGameTests::anOlderBirdSyringeWithNoDonorIsStillABirdEmbryo);
+        TEST_FUNCTIONS.register("adinoembryosyringedrawsnosample",
+                () -> DinoEmbryoSyringeGameTests::aDinoEmbryoSyringeDrawsNoSample);
         // F1.4d A9a: the variants of the animals that a syringe draws from.
         TEST_FUNCTIONS.register("awolfdrawrecordsitsvariant",
                 () -> SyringeGameTests::aWolfDrawRecordsItsVariant);

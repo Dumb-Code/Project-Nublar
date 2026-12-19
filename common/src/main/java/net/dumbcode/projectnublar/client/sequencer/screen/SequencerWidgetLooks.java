@@ -159,6 +159,17 @@ final class SequencerWidgetLooks {
     /** The place of a slot's label: 21 px below the top of the item ("Disc"). */
     private static final int LABEL_TOP = 21;
 
+    static final int SYNTH_TEXT = TEXT_COLOUR;
+    static final int BEGIN_DIM_TEXT = 0xFF5E7C98;
+    static final NextInputGlow.Look BEGIN_GLOW =
+            new NextInputGlow.Look(
+                    SequencerSprites.SYNTH_GLOW_BEGIN, 8, NextInputGlow.PEAK_OPACITY);
+    static final NextInputGlow.Look WELL_GLOW =
+            new NextInputGlow.Look(SequencerSprites.SYNTH_GLOW_WELL, 8, NextInputGlow.PEAK_OPACITY);
+    static final NextInputGlow.Look RESULT_GLOW =
+            new NextInputGlow.Look(
+                    SequencerSprites.SYNTH_GLOW_WELL_DONE, 8, NextInputGlow.PEAK_OPACITY);
+
     private SequencerWidgetLooks() {
         throw new AssertionError("no instances");
     }

@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -63,13 +64,13 @@ import org.jetbrains.annotations.Nullable;
  * control sends the candidate without it, and closing the screen drops it (F1.5 Task 20).
  *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
- * in the form that the page writes ({@link EditModel#toNewForm}), which the controls change. It
- * builds a new model when the candidate, the drive in the slot or the gene table changes, never per
- * frame. When the player lets go of a control it sends the candidate in the checked edit packet,
- * but only a candidate that the server's check passes and that the player changed; any other goes
- * back to the Sequencer's genome. While the player holds no control, the candidate follows the
- * Sequencer's genome when the server syncs it. Resizing replaces the controls and keeps the page's
- * view, pick and colour try. Client thread only.
+ * in the form that the page writes ({@link EditForm}), which the controls change. It builds a new
+ * model when the candidate, the drive in the slot or the gene table changes, never per frame. When
+ * the player lets go of a control it sends the candidate in the checked edit packet, but only a
+ * candidate that the server's check passes and that the player changed; any other goes back to the
+ * Sequencer's genome. While the player holds no control, the candidate follows the Sequencer's
+ * genome when the server syncs it. Resizing replaces the controls and keeps the page's view, pick
+ * and colour try. Client thread only.
  */
 final class EditPage implements SequencerPage {
     /** The Edit page art with its trapezoid painted out; the switch draws its words there. */
@@ -370,7 +371,7 @@ final class EditPage implements SequencerPage {
     }
 
     /** Reads the server's projection, also when connected to a dedicated server. */
-    private static BaseSpecies baseSpecies(@Nullable EntityType<?> base) {
+    static BaseSpecies baseSpecies(@Nullable EntityType<?> base) {
         return BaseSpecies.of(base, base == null ? null : SpeciesRegistry.projection(base));
     }
 

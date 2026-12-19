@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -460,7 +461,7 @@ class SureGenderRandomEditsTest {
                 if (keptInView && screen.hasNothingOnTheWay()) {
                     // The page's form leaves out gene values of 0, which are no edits.
                     assertEquals(
-                            EditModel.toNewForm(synced(stored), GATES),
+                            EditForm.of(synced(stored), GATES),
                             shown.candidate(),
                             () -> "the screen against the Sequencer, " + this);
                     assertEquals(sure, shown.isGenderSure(), () -> "the screen's pick, " + this);

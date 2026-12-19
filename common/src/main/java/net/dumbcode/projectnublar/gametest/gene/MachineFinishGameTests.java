@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -101,19 +102,19 @@ public final class MachineFinishGameTests {
     }
 
     /**
-     * A synthesis gives its tube. Right after its end, before the machine's next tick, the command
-     * finds nothing to end, so the next synthesis starts at 0.
+     * A synthesis gives its dinosaur-embryo syringe. Right after its end, before the machine's next
+     * tick, the command finds nothing to end, so the next synthesis starts at 0.
      */
     public static void finishEndsASynthesisRun(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = riggedSequencer(helper);
-        // With no sample only the synthesis runs.
-        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MACHINE);
+        // It has no sample, so only the synthesis runs.
+        SequencerMachine.rigSynthesis(sequencer);
         GameTestSequence started =
                 helper.startSequence()
                         .thenWaitUntil(
                                 () -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                         .thenExecute(sequencer::toggleSynth);
-        finishRun(helper, started, MACHINE, () -> tubeMade(sequencer))
+        finishRun(helper, started, MACHINE, () -> embryoMade(sequencer))
                 .thenExecute(() -> assertRuns(helper, MACHINE, OptionalInt.of(0)))
                 .thenExecuteAfter(END_TICKS, () -> assertNextStartsAtZero(helper, sequencer))
                 .thenSucceed();
@@ -128,7 +129,7 @@ public final class MachineFinishGameTests {
                 .thenSucceed();
     }
 
-    /** The Egg Printer makes its egg. */
+    /** The Egg Printer makes the egg with the genome of its syringe. */
     public static void finishEndsAnEggPrint(GameTestHelper helper) {
         EggPrinterBlockEntity printer = printingEggPrinter(helper);
         finishAndCheck(helper, MACHINE, () -> eggMade(printer));
@@ -194,8 +195,7 @@ public final class MachineFinishGameTests {
         processor.setItem(ProcessorBlockEntity.SLOT_INPUT, FossilItem.pristineRexSkull());
         EggPrinterBlockEntity printer =
                 place(helper, BlockInit.EGG_PRINTER.get(), SECOND, EggPrinterBlockEntity.class);
-        printer.setItem(
-                EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, new ItemStack(ItemInit.SYRINGE.get()));
+        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, rexEmbryo());
         IncubatorBlockEntity incubator =
                 place(helper, BlockInit.INCUBATOR.get(), THIRD, IncubatorBlockEntity.class);
         incubator.setItem(EGG_SLOT, new ItemStack(ItemInit.INCUBATED_EGG.get()));
@@ -339,10 +339,13 @@ public final class MachineFinishGameTests {
                 && drive.speciesHundredths(EntityInit.TYRANNOSAURUS_REX.get()) > 0;
     }
 
-    private static boolean tubeMade(SequencerBlockEntity sequencer) {
-        return sequencer
-                .getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
-                .is(ItemInit.TEST_TUBE_ITEM.get());
+    private static boolean embryoMade(SequencerBlockEntity sequencer) {
+        return SyringeItem.isDinoEmbryo(sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT));
+    }
+
+    /** Returns a dinosaur-embryo syringe of a Tyrannosaurus, as a synthesis makes it. */
+    private static ItemStack rexEmbryo() {
+        return SyringeItem.dinoEmbryo(DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get()));
     }
 
     /** Places an Egg Printer with power, an embryo and the bone meal of one print. */
@@ -352,8 +355,7 @@ public final class MachineFinishGameTests {
         printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
         // With a sensor no egg cracks.
         printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
-        printer.setItem(
-                EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, new ItemStack(ItemInit.SYRINGE.get()));
+        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, rexEmbryo());
         printer.setItem(
                 EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
                 new ItemStack(Items.BONE_MEAL, BONE_MEAL));
@@ -361,8 +363,9 @@ public final class MachineFinishGameTests {
     }
 
     private static boolean eggMade(EggPrinterBlockEntity printer) {
-        return printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
-                .is(ItemInit.ARTIFICIAL_EGG.get());
+        ItemStack egg = printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT);
+        return egg.is(ItemInit.UNINCUBATED_EGG.get())
+                && DinoData.fromStack(egg).getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get();
     }
 
     /** Places an Incubator with one unincubated Tyrannosaurus egg. */

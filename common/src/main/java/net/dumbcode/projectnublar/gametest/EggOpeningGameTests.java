@@ -33,6 +33,9 @@ public final class EggOpeningGameTests {
     private static final double PLAYER_DISTANCE = 2;
     private static final double NEIGHBOUR_BLOCKS = 0.3;
 
+    /** The most ticks after the climb until the baby's first step. */
+    private static final int MOST_STEP_TICKS = 20;
+
     private EggOpeningGameTests() {
         throw new AssertionError("No EggOpeningGameTests instances");
     }
@@ -87,8 +90,9 @@ public final class EggOpeningGameTests {
     }
 
     /**
-     * A pending walk and an animal that stands against the baby cannot move it until the first tick
-     * after the climb.
+     * A pending walk and an animal that stands against the baby cannot move it during the climb.
+     * After the climb the baby walks: the test asks for a step at each tick, because the baby's own
+     * AI can ask for another walk in its first free tick.
      */
     public static void theBabyStandsStillDuringTheOpeningAndWalksAfter(GameTestHelper helper) {
         Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
@@ -105,7 +109,11 @@ public final class EggOpeningGameTests {
         }
         // Gone before the first step, so only the baby's own walk can move it then.
         helper.runAfterDelay(EggOpening.OPEN_TICKS - 1, neighbour::discard);
-        helper.runAfterDelay(EggOpening.OPEN_TICKS, () -> checkWalking(helper, baby, start));
+        for (int tick = 0; tick <= MOST_STEP_TICKS; tick++) {
+            boolean isLast = tick == MOST_STEP_TICKS;
+            helper.runAfterDelay(
+                    EggOpening.OPEN_TICKS + tick, () -> checkWalking(helper, baby, start, isLast));
+        }
     }
 
     private static void requestStep(Dinosaur baby) {
@@ -119,12 +127,16 @@ public final class EggOpeningGameTests {
         requestStep(baby);
     }
 
-    private static void checkWalking(GameTestHelper helper, Dinosaur baby, Vec3 start) {
+    /** Passes when the baby has moved, else asks for the step again; fails at the last tick. */
+    private static void checkWalking(
+            GameTestHelper helper, Dinosaur baby, Vec3 start, boolean isLast) {
         helper.assertTrue(baby.eggClimbPose(0) == null, "climb did not end");
-        helper.assertTrue(
-                baby.position().subtract(start).horizontalDistanceSqr() > 0,
-                "the baby did not take its first step");
-        helper.succeed();
+        if (baby.position().subtract(start).horizontalDistanceSqr() > 0) {
+            helper.succeed();
+            return;
+        }
+        helper.assertFalse(isLast, "the baby did not take its first step");
+        requestStep(baby);
     }
 
     /** The shell cannot enter a chunk save or take part in a hit, pick or collision. */

@@ -2,8 +2,15 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
@@ -17,6 +24,7 @@ import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
@@ -32,6 +40,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -368,10 +377,11 @@ final class RiskStrip extends AbstractWidget {
 
     /**
      * The line of the Synthesis tab at its top right: the hatch risk and the gender choice of the
-     * Sequencer's genome, "Risk 14% · Male" (decision 19), in two lines while the choice is not
-     * sure ({@link #summary}). It fits between the Begin button and the page's right edge (D353)
-     * and makes the text again only when the server synced a new genome. F1.6 keeps it when it
-     * rebuilds the page. Client thread only.
+     * genome that Begin prints ({@link #genomeOfBegin}), "Risk 14% · Male" (decision 19), in two
+     * lines while the choice is not sure ({@link #summary}). It fits between the Begin button and
+     * the page's right edge (D353) and works the genome out again only when the stored genome, the
+     * drive, the server's view or the picked dinosaur changes ({@link #hasNewSources}). Client
+     * thread only.
      */
     static final class SummaryLine {
         /** The right end of the line from the page's left edge: the mock-up's x 343. */
@@ -393,35 +403,42 @@ final class RiskStrip extends AbstractWidget {
         static final int MAX_WIDTH = RIGHT - 229;
 
         private @Nullable DinoData shownGenome;
+        private @Nullable DriveData shownDrive;
+
+        /** A reload of the editing values or of the gene data gives a new view. */
+        private @Nullable EditViewPayload shownView;
+
+        private @Nullable EntityType<?> shownPick;
         private final List<FittedText> lines = new ArrayList<>(2);
 
         /**
-         * Draws the line of the Sequencer that a menu shows; nothing while its block is gone.
+         * Draws the line of the Sequencer that a menu shows; nothing while its block is gone, or
+         * while Begin has no dinosaur to print.
          *
          * @param graphics the graphics of the frame
          * @param font the screen's font
          * @param menu the Sequencer's menu
+         * @param picked the dinosaur that the screen sends with Begin, or null for none
          * @param left the left edge of the page
          * @param top the top edge of the page
          */
         void extract(
-                GuiGraphicsExtractor graphics, Font font, SequencerMenu menu, int left, int top) {
+                GuiGraphicsExtractor graphics,
+                Font font,
+                SequencerMenu menu,
+                @Nullable EntityType<?> picked,
+                int left,
+                int top) {
             ClientLevel level = Minecraft.getInstance().level;
             if (level == null
                     || !(level.getBlockEntity(menu.pos())
                             instanceof SequencerBlockEntity sequencer)) {
                 return;
             }
-            // The client's block entity holds a new genome object after each sync.
-            DinoData genome = sequencer.getDinoData();
-            if (genome != this.shownGenome) {
-                this.shownGenome = genome;
-                EditingConfig editing = NublarConfig.editing();
-                Risk risk = GenomeRisk.evaluate(genome, editing.risk());
-                this.lines.clear();
-                for (Component line : summary(risk, genome, editing.gates())) {
-                    this.lines.add(FittedText.of(line, MAX_WIDTH, font, false));
-                }
+            DinoData stored = sequencer.getDinoData();
+            DriveData drive = DriveData.fromStack(menu.storageSlot.getItem());
+            if (hasNewSources(stored, drive, picked)) {
+                makeLines(stored, drive, picked, font);
             }
             int y = top + (this.lines.size() > 1 ? TWO_LINES_TOP : TOP);
             for (FittedText line : this.lines) {
@@ -434,6 +451,88 @@ final class RiskStrip extends AbstractWidget {
                         true);
                 y += LINE_STEP;
             }
+        }
+
+        /**
+         * Notes what the line follows from, and returns true when it is not what the line shows. In
+         * most frames they are the same objects. A sync gives new objects that can be equal, such
+         * as after a dye on the Sequencer.
+         *
+         * @param stored the Sequencer's stored Edit data
+         * @param drive the drive in the slot
+         * @param picked the dinosaur that the screen sends with Begin, or null for none
+         */
+        boolean hasNewSources(DinoData stored, DriveData drive, @Nullable EntityType<?> picked) {
+            EditViewPayload view = EditView.current();
+            if (stored == this.shownGenome
+                    && drive == this.shownDrive
+                    && view == this.shownView
+                    && picked == this.shownPick) {
+                return false;
+            }
+            boolean isNew =
+                    !stored.equals(this.shownGenome)
+                            || !drive.equals(this.shownDrive)
+                            || !Objects.equals(view, this.shownView)
+                            || picked != this.shownPick;
+            this.shownGenome = stored;
+            this.shownDrive = drive;
+            this.shownView = view;
+            this.shownPick = picked;
+            return isNew;
+        }
+
+        private void makeLines(
+                DinoData stored, DriveData drive, @Nullable EntityType<?> picked, Font font) {
+            this.lines.clear();
+            DinoData genome =
+                    genomeOfBegin(
+                            stored,
+                            picked,
+                            base -> EditContext.of(drive, EditPage.baseSpecies(base)));
+            if (genome == null) {
+                return;
+            }
+            EditingConfig editing = NublarConfig.editing();
+            Risk risk = GenomeRisk.evaluate(genome, editing.risk());
+            for (Component line : summary(risk, genome, editing.gates())) {
+                this.lines.add(FittedText.of(line, MAX_WIDTH, font, false));
+            }
+        }
+
+        /**
+         * Returns the genome that Begin prints from the stored Edit data, by the server's rules:
+         * the one of {@link EditRules#genomeToPrint}, or, for Edit data with no dinosaur base, a
+         * clean genome of the drive's default base ({@link DefaultBase#of}).
+         *
+         * @param stored the Sequencer's stored Edit data
+         * @param picked the dinosaur that the screen sends with Begin, or null for none
+         * @param contextOf gives the context of the drive in the slot for a base species, or for
+         *     null
+         * @return the genome, which can be {@code stored} itself, so the caller must not change it;
+         *     null when there is no base and the drive has no DNA of one, or too little to clone it
+         */
+        static @Nullable DinoData genomeOfBegin(
+                DinoData stored,
+                @Nullable EntityType<?> picked,
+                Function<@Nullable EntityType<?>, EditContext> contextOf) {
+            EditContext context = contextOf.apply(stored.getBaseDino());
+            if (context.base().dinosaur()) {
+                return EditRules.genomeToPrint(stored, context);
+            }
+            EntityType<?> base =
+                    DefaultBase.of(
+                            context.drive(),
+                            type -> contextOf.apply(type).base().dinosaur(),
+                            context.gates(),
+                            picked);
+            // Begin asks for DNA of the base also with a clone threshold of 0.
+            if (base == null || context.drive().speciesHundredths(base) <= 0) {
+                return null;
+            }
+            DinoData clean = DefaultBase.cleanGenome(base);
+            // The check refuses a base below the clone threshold, as the server does at Begin.
+            return EditRules.check(clean, contextOf.apply(base)) == EditVerdict.OK ? clean : null;
         }
     }
 }

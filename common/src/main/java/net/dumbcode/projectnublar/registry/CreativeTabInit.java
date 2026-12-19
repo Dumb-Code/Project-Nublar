@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -200,7 +201,8 @@ public class CreativeTabInit {
                             .build());
 
     /**
-     * Adds the empty syringe, one embryo syringe per tagged donor, then the DNA syringes.
+     * Adds the empty syringe, one embryo syringe per tagged donor, one dinosaur-embryo syringe with
+     * a clean genome per species, then the DNA syringes.
      * An animal with variants has one DNA syringe per variant. A horse has one per coat: one per
      * coat and marking would flood the tab.
      */
@@ -209,6 +211,9 @@ public class CreativeTabInit {
         output.accept(ItemInit.SYRINGE.get());
         for (var donor : registries.getOrThrow(TagInit.EMBRYO_ENTITY)) {
             output.accept(createEmbryoSyringe(donor.value()));
+        }
+        for (EntityType<?> type : EntityInit.dinosaurTypes()) {
+            output.accept(SyringeItem.dinoEmbryo(DefaultBase.cleanGenome(type)));
         }
         for (Identifier entry : BuiltInRegistries.ENTITY_TYPE.keySet()) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(entry);

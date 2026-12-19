@@ -349,7 +349,7 @@ Sections 4.2 and 4.3 describe the two machines. The other rows record the Forge 
 | Colour edit | Preview only | The NBT data does not contain `layerColors` `[v]` |
 | Synthesis | Partial | It uses 500 water and 8 each of bone meal, sugar and plant matter. It takes 10 minutes (`:210-225`) |
 | Egg printer | Partial | `J/block/entity/EggPrinterBlockEntity.java:93-117` |
-| Unincubated egg | Working | `J/recipe/UnincubatedEggRecipe.java:87-100`. This is the only recipe `[v]` |
+| Unincubated egg | Working | The Egg Printer uses a dinosaur-embryo syringe and bone meal. The egg carries the syringe's genome (`J/block/entity/EggPrinterBlockEntity.java`) |
 | Incubator | Partial | `J/block/entity/IncubatorBlockEntity.java:300-333` |
 | Hatch | Working | `J/item/IncubatedEggItem.java:28-50` |
 
@@ -3345,7 +3345,7 @@ The main results:
 | 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.1 | An unpowered fence that is low enough does not hold the two jumpers |
 | 5 | More orders and tools for the owner of a tame (D735, D782, D784) | F2.6 | A roam-free order, an order wheel and a whistle that calls one animal |
 
-One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures, and that the colour layers of the Velociraptor do not fit its model. The colour work in F2.2 must decide this.
+One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.2 must decide this.
 
 ---
 

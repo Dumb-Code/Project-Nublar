@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
@@ -26,6 +28,8 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -39,8 +43,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>The slots keep the indexes of the Sequencer before the framework (0 to 8); 9 and 10 are the
  * chip and the tank upgrade slots. Every slot sits at {@link #POPUP_SLOT_X}, {@link #POPUP_SLOT_Y}:
  * the screen shows one slot at a time there, in its pop-up, above the player inventory at {@link
- * #INVENTORY_X}, {@link #INVENTORY_Y}. The drive, the DNA input and the four ingredient slots let a
- * hopper put items in; the leftover slot and the synthesis output let a hopper take items out.
+ * #INVENTORY_X}, {@link #INVENTORY_Y}. The drive, the DNA input, the four ingredient slots and the
+ * embryo input let a hopper put items in; the leftover slot and the synthesis output let a hopper
+ * take items out, and the water slot gives out its empty bucket.
  *
  * <p>The part shapes, in master-local space for a machine that faces north, are the boxes of the
  * Sequencer shape of before the framework, split by part, and this class is their one home: the
@@ -97,11 +102,11 @@ public final class SequencerMachine {
     /** The plant matter slot. */
     public static final int SLOT_PLANT_MATTER = 6;
 
-    /** The empty test tube slot of synthesis. */
-    public static final int SLOT_EMPTY_TUBE_INPUT = 7;
+    /** The embryo input slot of synthesis: a bird Embryo Syringe. */
+    public static final int SLOT_EMBRYO_INPUT = 7;
 
-    /** The synthesis output slot: the test tube with the edited DNA. */
-    public static final int SLOT_DNA_TEST_TUBE_OUTPUT = 8;
+    /** The synthesis output slot: the dinosaur-embryo syringe. */
+    public static final int SLOT_SYNTHESIS_OUTPUT = 8;
 
     /** The computer chip upgrade slot. */
     public static final int SLOT_CHIP = 9;
@@ -166,6 +171,9 @@ public final class SequencerMachine {
     /** The share of a whole genome in a percent value. */
     private static final double PERCENT = 100.0;
 
+    /** A whole genome as a sample's fraction. */
+    private static final double WHOLE_GENOME = 1.0;
+
     /** The chip upgrade slot, on layout entry {@link #SLOT_CHIP}. */
     public static final UpgradeSlot CHIP_SLOT =
             new UpgradeSlot("chip", SLOT_CHIP, UpgradeKind.CHIP);
@@ -211,8 +219,9 @@ public final class SequencerMachine {
 
     /**
      * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
-     * only its own kind of upgrade. The ingredient slots take what the intake uses: water buckets
-     * and the {@code projectnublar:bone_matter}, {@code sugar} and {@code plant_matter} tags.
+     * only its own kind of upgrade. The ingredient slots take what the intake uses: water buckets,
+     * bone blocks and the {@code projectnublar:bone_matter}, {@code sugar} and {@code plant_matter}
+     * tags.
      */
     public static final MachineLayout LAYOUT =
             MachineLayout.builder(NAME)
@@ -225,28 +234,20 @@ public final class SequencerMachine {
                                     stack -> stack.getItem() instanceof DiskStorageItem))
                     .slot(insertSlot(SLOT_DNA_INPUT, SlotRole.INPUT, SequencerMachine::isSample))
                     .slot(extractSlot(SLOT_EMPTY_VIAL_OUTPUT, SlotRole.OUTPUT))
-                    .slot(
-                            insertSlot(
-                                    SLOT_WATER,
-                                    SlotRole.FLUID,
-                                    stack -> stack.is(Items.WATER_BUCKET)))
+                    .slot(waterSlot())
                     .slot(
                             insertSlot(
                                     SLOT_BONE_MATTER,
                                     SlotRole.INPUT,
-                                    stack -> stack.is(TagInit.BONE_MATTER)))
+                                    SequencerMachine::isBoneMatter))
                     .slot(insertSlot(SLOT_SUGAR, SlotRole.INPUT, stack -> stack.is(TagInit.SUGAR)))
                     .slot(
                             insertSlot(
                                     SLOT_PLANT_MATTER,
                                     SlotRole.INPUT,
                                     stack -> stack.is(TagInit.PLANT_MATTER)))
-                    .slot(
-                            insertSlot(
-                                    SLOT_EMPTY_TUBE_INPUT,
-                                    SlotRole.INPUT,
-                                    SequencerMachine::isEmptyTube))
-                    .slot(extractSlot(SLOT_DNA_TEST_TUBE_OUTPUT, SlotRole.RESULT))
+                    .slot(insertSlot(SLOT_EMBRYO_INPUT, SlotRole.INPUT, DNADataItem::isBirdEmbryo))
+                    .slot(extractSlot(SLOT_SYNTHESIS_OUTPUT, SlotRole.RESULT))
                     .slot(upgradeSlot(CHIP_SLOT))
                     .slot(upgradeSlot(TANK_SLOT))
                     .build();
@@ -286,7 +287,7 @@ public final class SequencerMachine {
 
     /**
      * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
-     * with DNA data. A synthesized tube or an embryo syringe has no DNA data.
+     * with DNA data. An embryo syringe, of a bird or of a dinosaur, has no DNA data.
      *
      * @param stack the stack to test
      * @return true for a sample
@@ -297,14 +298,14 @@ public final class SequencerMachine {
     }
 
     /**
-     * Returns true when the stack is an empty test tube that synthesis fills: a test tube with no
-     * DNA data, no synthesis data and no embryo. A sample tube or a finished tube is never one.
+     * Returns true when the stack is bone matter for synthesis: an item of the {@code
+     * projectnublar:bone_matter} tag, or a bone block, which counts as 9.
      *
      * @param stack the stack to test
-     * @return true for an empty test tube
+     * @return true for bone matter
      */
-    public static boolean isEmptyTube(ItemStack stack) {
-        return stack.getItem() instanceof TestTubeItem && !DNADataItem.hasSampleData(stack);
+    public static boolean isBoneMatter(ItemStack stack) {
+        return stack.is(TagInit.BONE_MATTER) || stack.is(Items.BONE_BLOCK);
     }
 
     /**
@@ -314,9 +315,23 @@ public final class SequencerMachine {
      * @return a new stack
      */
     public static ItemStack rigSample() {
+        return pristineSample(EntityInit.TYRANNOSAURUS_REX.get());
+    }
+
+    /**
+     * Returns a sample that a Sequencer of {@link #rigSynthesis} can sequence beside its synthesis:
+     * as {@link #rigSample}, of a Velociraptor, which the drive of that fixture does not hold.
+     *
+     * @return a new stack
+     */
+    public static ItemStack rigOtherSample() {
+        return pristineSample(EntityInit.VELOCIRAPTOR.get());
+    }
+
+    private static ItemStack pristineSample(EntityType<?> species) {
         NublarConfig.QualityWeights pristine = NublarConfig.getQuality(RIG_SAMPLE_QUALITY);
         DNAData dna = new DNAData();
-        dna.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
+        dna.setEntityType(species);
         dna.setDnaPercentage(pristine == null ? 0.0 : pristine.yieldPercent() / PERCENT);
         ItemStack sample = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
         dna.saveTo(sample);
@@ -340,9 +355,9 @@ public final class SequencerMachine {
 
     /**
      * The rig ({@code /projectnublar machine rig sequencer}): a Hard Drive, the rig's sample
-     * ({@link #rigSample}), the synthesis inputs (a water bucket, {@link #RIG_INGREDIENT_COUNT}
-     * bone meal, sugar and oak leaves, one empty test tube) and a full buffer. The Edit tab's
-     * choice becomes the sample's species at 100 %, as a player picks it before Begin.
+     * ({@link #rigSample}), the synthesis inputs ({@link #putSynthesisInputs}) and a full buffer.
+     * The Edit tab's choice becomes the sample's species at 100 %, as a player picks it before
+     * Begin. The drive is empty, so Begin waits until sequencing has put enough DNA on it.
      */
     private static void rig(MachineBlockEntity machine) {
         if (machine instanceof SequencerBlockEntity sequencer) {
@@ -350,18 +365,68 @@ public final class SequencerMachine {
         }
         machine.setItem(SLOT_STORAGE, new ItemStack(ItemInit.HARD_DRIVE.get()));
         machine.setItem(SLOT_DNA_INPUT, rigSample());
+        putSynthesisInputs(machine);
+        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+    }
+
+    /**
+     * Makes a finished Sequencer that can start a synthesis at its next tick, for the GameTests: a
+     * Hard Drive with an id and all the DNA of the rig's dinosaur, the rig's Edit data ({@link
+     * #rigEditData}), no sample, the synthesis inputs of the rig, an empty output slot and a full
+     * buffer. The chip and the tank slot stay as they are.
+     *
+     * @param sequencer the Sequencer
+     */
+    public static void rigSynthesis(SequencerBlockEntity sequencer) {
+        DNAData dna = new DNAData();
+        dna.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
+        dna.setDnaPercentage(WHOLE_GENOME);
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        DriveData.EMPTY.withSample(dna).withId(UUID.randomUUID()).saveTo(drive);
+
+        rigEditData(sequencer);
+        sequencer.setItem(SLOT_STORAGE, drive);
+        sequencer.setItem(SLOT_DNA_INPUT, ItemStack.EMPTY);
+        putSynthesisInputs(sequencer);
+        sequencer.setItem(SLOT_SYNTHESIS_OUTPUT, ItemStack.EMPTY);
+        sequencer.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+    }
+
+    /**
+     * Puts in a water bucket, {@link #RIG_INGREDIENT_COUNT} bone meal, sugar and oak leaves, and
+     * one chicken Embryo Syringe.
+     */
+    private static void putSynthesisInputs(MachineBlockEntity machine) {
         machine.setItem(SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         machine.setItem(SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, RIG_INGREDIENT_COUNT));
         machine.setItem(SLOT_SUGAR, new ItemStack(Items.SUGAR, RIG_INGREDIENT_COUNT));
         machine.setItem(SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, RIG_INGREDIENT_COUNT));
-        machine.setItem(SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+        ItemStack embryo = new ItemStack(ItemInit.SYRINGE.get());
+        embryo.set(DataComponentInit.EMBRYO.get(), true);
+        embryo.set(DataComponentInit.EMBRYO_DONOR.get(), EntityTypes.CHICKEN);
+        machine.setItem(SLOT_EMBRYO_INPUT, embryo);
     }
 
     /** Returns a slot that a hopper may fill on every face. */
     private static SlotEntry insertSlot(int index, SlotRole role, Predicate<ItemStack> accepts) {
         return new SlotEntry(
                 index, POPUP_SLOT_X, POPUP_SLOT_Y, role, accepts, true, false, SlotEntry.ALL_SIDES);
+    }
+
+    /**
+     * Returns the water slot: a hopper may fill and empty it on every face, as on the Processor.
+     * {@link SequencerBlockEntity#canTakeItemThroughFace} lets only an empty bucket out.
+     */
+    private static SlotEntry waterSlot() {
+        return new SlotEntry(
+                SLOT_WATER,
+                POPUP_SLOT_X,
+                POPUP_SLOT_Y,
+                SlotRole.FLUID,
+                stack -> stack.is(Items.WATER_BUCKET),
+                true,
+                true,
+                SlotEntry.ALL_SIDES);
     }
 
     /** Returns a slot that a hopper may empty on every face; nothing goes in. */

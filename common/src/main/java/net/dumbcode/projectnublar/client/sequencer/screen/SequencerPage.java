@@ -24,6 +24,16 @@ interface SequencerPage {
     void init(int left, int top, boolean narrow);
 
     /**
+     * Samples the motion shared by the rings and the page. A null sample keeps the frame's usual
+     * rings.
+     *
+     * @param frameSeconds the screen clock in seconds
+     */
+    default @Nullable SynthesisMotionClock motion(double frameSeconds) {
+        return null;
+    }
+
+    /**
      * Draws the page over the frame art and under the slots.
      *
      * @param graphics the draw target

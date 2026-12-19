@@ -37,19 +37,16 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -83,7 +80,8 @@ import java.util.function.Supplier;
  * method name in lower case:
  * <ul>
  * <li>{@code machinechainsmoke}: a first stage runs the framework's test machine with turbo on;
- * then fossils go through the Processor, Sequencer and Incubator to an incubated egg.</li>
+ * then fossils go through the Processor, Sequencer, Egg Printer and Incubator to an incubated
+ * egg.</li>
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
  * two legacy machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
@@ -107,6 +105,8 @@ public final class MachineGameTests {
     private static final BlockPos PROCESSOR_CORE = new BlockPos(5, FLOOR_Y, 4);
     /** Core of the chain test's Incubator (2 x 2 x 1), clear of the other two machines. */
     private static final BlockPos INCUBATOR_CORE = new BlockPos(17, FLOOR_Y, 4);
+    /** Core of the chain test's Egg Printer (1 x 2 x 1), clear of the other machines. */
+    private static final BlockPos PRINTER_CORE = new BlockPos(17, FLOOR_Y, 10);
     /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
     private static final String FABRIC = "Fabric";
     /**
@@ -121,7 +121,8 @@ public final class MachineGameTests {
     private static final int MATTER_STACK = 16;
     /** The Incubator's first egg slot (container slots 0 to 8 hold eggs, 9 holds plant matter). */
     private static final int EGG_SLOT = 0;
-    private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
+    /** A recipe with no load condition: it always loads. */
+    private static final Identifier SYRINGE_RECIPE = Constants.modLoc("syringe");
     /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}; its switch never exists. */
     private static final Identifier FEATURE_OFF_PROBE_RECIPE =
             Constants.modLoc("gametest/feature_off_probe");
@@ -202,8 +203,8 @@ public final class MachineGameTests {
      * so it must load exactly when {@link NublarFeatures#breeding()} is on in the test server
      * (the default of {@code features.breeding} is on). With the switch on, its load also shows
      * that the other loader's key does not stop a file from loading;</li>
-     * <li>the unconditioned recipe {@code projectnublar:unincubated_egg} must load, so that the
-     * absent probe means "skipped", not "no recipes".</li>
+     * <li>the unconditioned recipe {@code projectnublar:syringe} must load, so that the absent
+     * probe means "skipped", not "no recipes".</li>
      * </ul>
      * One probe alone is not enough. When a loader cannot parse the condition, NeoForge drops the
      * file and Fabric loads it. A missing NeoForge condition type therefore fails the loot table
@@ -224,8 +225,8 @@ public final class MachineGameTests {
         RecipeManager recipes = helper.getLevel().recipeAccess();
         HolderLookup.RegistryLookup<LootTable> lootTables = helper.getLevel().getServer()
                 .reloadableRegistries().lookup().lookupOrThrow(Registries.LOOT_TABLE);
-        helper.assertTrue(recipes.byKey(recipeKey(UNINCUBATED_EGG_RECIPE)).isPresent(),
-                "no " + UNINCUBATED_EGG_RECIPE + " recipe, so no recipe loaded");
+        helper.assertTrue(recipes.byKey(recipeKey(SYRINGE_RECIPE)).isPresent(),
+                "no " + SYRINGE_RECIPE + " recipe, so no recipe loaded");
         helper.assertTrue(recipes.byKey(recipeKey(FEATURE_OFF_PROBE_RECIPE)).isEmpty(),
                 FEATURE_OFF_PROBE_RECIPE + " loaded, but its feature switch does not exist");
         boolean breeding = NublarFeatures.breeding();
@@ -276,24 +277,23 @@ public final class MachineGameTests {
      * {@code getFluidTank()} to the 2000 mB capacity. Each completed run takes 250 mB.</li>
      * <li>Sequencer: the dev SSD and the dev chip; each DNA tube the Processor makes moves into its DNA
      * input when that slot is empty, as a hopper would move it, until the drive holds 100 %. The
-     * synthesis inputs are the ones the other Sequencer tests use.</li>
-     * <li>Incubator: plant matter, the dev bulb, and the unincubated egg in egg slot 0.</li>
+     * synthesis inputs are water, the three matters and a chicken Embryo Syringe.</li>
+     * <li>Egg Printer: bone meal, the dev chip, a leveling sensor (with one, no egg cracks) and the
+     * dinosaur-embryo syringe from the Sequencer's output slot.</li>
+     * <li>Incubator: plant matter, the dev bulb, and the printed egg in egg slot 0.</li>
      * </ol>
-     * Creative generators at the machine cores power the Processor and Sequencer.
+     * Creative generators at the machine cores power the Processor, Sequencer and Egg Printer.
      * <p>
-     * <b>Lead-approved shortcuts</b> (P185), where a player clicks in a screen or a crafting grid:
+     * <b>Lead-approved shortcuts</b> (P185), where a player clicks in a screen:
      * <ul>
      * <li>The species choice in the Sequencer screen: the test calls {@code setDinoData} with the
      * sequenced species at 100 %, as {@code UpdateEditInfoPacket} does on the server.</li>
-     * <li>The Sequencer's Begin button: the test calls {@code toggleSynth()}, as the
-     * {@code SequencerMenu} button does on the server.</li>
-     * <li>The crafting step: the test asks the server's recipe manager for the crafting recipe that
-     * matches an artificial egg and the DinoData tube, checks that it is
-     * {@code projectnublar:unincubated_egg}, and calls its {@code assemble}.</li>
+     * <li>The test calls {@code toggleSynth()} to start synthesis when the Sequencer is ready.
+     * A player presses Begin, which sends {@code BasePickPayload}.</li>
      * </ul>
      * <b>Items</b> (P185, P186): the dev SSD sets the Sequencer's sequencing time and the
-     * dev chip sets its synthesis time. The Incubator uses the dev bulb and the Processor
-     * uses a diamond filter.
+     * dev chip sets its synthesis time and the Egg Printer's print time. The Incubator uses the dev
+     * bulb and the Processor uses a diamond filter.
      * <p>
      * <b>Time limit</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 1.5 x the sum of the
      * fossil-to-egg stage times, plus the framework stage:
@@ -301,11 +301,12 @@ public final class MachineGameTests {
      * <li>Processor: 4 turbo runs x 20 paid ticks = 80;</li>
      * <li>sequencing: at most 4 runs x 10 ticks (dev SSD) = 40;</li>
      * <li>synthesis: 1 run x 10 ticks (dev chip) = 10;</li>
+     * <li>printing: 1 egg x 10 ticks (dev chip) = 10; the bone meal goes in long before;</li>
      * <li>incubation: 0.01 per step, one step every 2 ticks (dev bulb); 100 steps reach 1 (the double
      * sum is 1.0000000000000007) and 1 more step makes the incubated egg: 101 x 2 = 202.</li>
      * </ul>
-     * The fossil-to-egg stages take up to 332 work ticks. With the timing margin and about
-     * 56 ticks for the framework stage, the budget is 1.5 x 332 + 56 = 554 ticks, within 600.
+     * The fossil-to-egg stages take up to 342 work ticks. With the timing margin and about
+     * 56 ticks for the framework stage, the budget is 1.5 x 342 + 56 = 569 ticks, within 600.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
         MachineUpgradeTabsAndToolsGameTests.frameworkChainStage(helper,
@@ -314,17 +315,19 @@ public final class MachineGameTests {
 
     /**
      * The fossil-to-egg chain of {@link #machineChainSmoke}, after its first stage: it places the
-     * Processor, the Sequencer and the Incubator, fills them, and succeeds when the egg is
-     * incubated.
+     * Processor, the Sequencer, the Egg Printer and the Incubator, fills them, and succeeds when
+     * the egg is incubated.
      */
     private static void fossilToEggChain(GameTestHelper helper) {
         ProcessorFixtures.turbo(true);
         ProcessorBlockEntity processor = ProcessorFixtures.place(helper, PROCESSOR_CORE);
         ProcessorFixtures.power(helper, PROCESSOR_CORE);
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, CORE);
+        EggPrinterBlockEntity printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(),
+                PRINTER_CORE, EggPrinterBlockEntity.class);
         IncubatorBlockEntity incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
                 IncubatorBlockEntity.class);
-        for (BlockPos core : List.of(CORE, INCUBATOR_CORE)) {
+        for (BlockPos core : List.of(CORE, PRINTER_CORE, INCUBATOR_CORE)) {
             helper.setBlock(core.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         }
         DNAData fossilDna = pristineFossilDna();
@@ -333,6 +336,10 @@ public final class MachineGameTests {
         sequencer.setItem(SequencerMachine.SLOT_CHIP,
                 new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         fillSynthInputs(sequencer);
+        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
+                new ItemStack(Items.BONE_MEAL, MATTER_STACK));
         incubator.setItem(IncubatorBlockEntity.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
         incubator.setBulbStack(new ItemStack(ItemInit.DEV_BULB.get()));
@@ -350,15 +357,17 @@ public final class MachineGameTests {
             }
             moveDnaTube(processor, sequencer);
             DriveData.Entry genome = fullGenome(sequencer, fossilDna.getStorageName());
-            if (!synthesisStarted[0] && genome != null && sequencer.canSynth()) {
-                startSynthesis(sequencer, genome);
-                synthesisStarted[0] = true;
+            if (!synthesisStarted[0] && genome != null) {
+                synthesisStarted[0] = startSynthesis(sequencer, genome);
             }
-            incubateSynthesizedTube(helper, sequencer, incubator);
+            moveResult(sequencer, SequencerMachine.SLOT_SYNTHESIS_OUTPUT,
+                    printer, EggPrinterBlockEntity.SLOT_EMBRYO_INPUT);
+            moveResult(printer, EggPrinterBlockEntity.SLOT_EGG_OUTPUT, incubator, EGG_SLOT);
         });
         helper.succeedWhen(() -> helper.assertTrue(
                 incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get()),
-                "no incubated egg in the Incubator yet; " + chainReadings(processor, sequencer, incubator)));
+                "no incubated egg in the Incubator yet; "
+                        + chainReadings(processor, sequencer, printer, incubator)));
     }
 
     /** Fossils for the Processor, with the DNA data a mined fossil gets ({@code FossilItemFunction}). */
@@ -412,52 +421,57 @@ public final class MachineGameTests {
         return full ? entry : null;
     }
 
-    /** The two lead-approved screen shortcuts, the species choice and Begin ({@link #machineChainSmoke}). */
-    private static void startSynthesis(SequencerBlockEntity sequencer, DriveData.Entry genome) {
-        DinoData choice = new DinoData();
-        choice.setBaseDino(genome.entityType());
-        choice.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
-                FULL_GENOME_PERCENT);
-        sequencer.setDinoData(choice);
+    /**
+     * The two lead-approved screen shortcuts, the species choice and Begin
+     * ({@link #machineChainSmoke}). The first call makes the choice, and a later one presses Begin
+     * when the Sequencer can start with it.
+     *
+     * @return true when the synthesis is on
+     */
+    private static boolean startSynthesis(SequencerBlockEntity sequencer, DriveData.Entry genome) {
+        if (sequencer.getDinoData().getBaseDino() != genome.entityType()) {
+            DinoData choice = new DinoData();
+            choice.setBaseDino(genome.entityType());
+            choice.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
+                    FULL_GENOME_PERCENT);
+            sequencer.setDinoData(choice);
+            return false;
+        }
+        if (!sequencer.canSynth()) {
+            return false;
+        }
         sequencer.toggleSynth();
         Constants.LOG.info("[machinetest] chain: synthesis started, isSynthesizing={}",
                 sequencer.isSynthesizing());
+        return sequencer.isSynthesizing();
     }
 
-    /** Crafts the Sequencer's DinoData tube into an unincubated egg and puts it into {@link #EGG_SLOT}. */
-    private static void incubateSynthesizedTube(GameTestHelper helper, SequencerBlockEntity sequencer,
-                                                IncubatorBlockEntity incubator) {
-        if (sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty()
-                || !incubator.getItem(EGG_SLOT).isEmpty()) {
+    /**
+     * Moves one item from a machine's result slot into the empty input slot of the next machine, as
+     * a hopper does: only when the next machine takes it there.
+     */
+    private static void moveResult(Container from, int resultSlot, Container to, int inputSlot) {
+        ItemStack result = from.getItem(resultSlot);
+        if (result.isEmpty() || !to.getItem(inputSlot).isEmpty()
+                || !to.canPlaceItem(inputSlot, result)) {
             return;
         }
-        ItemStack tube = sequencer.removeItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
-        ItemStack egg = craftUnincubatedEgg(helper, tube);
-        Constants.LOG.info("[machinetest] chain: crafted {} from {}", egg, tube);
-        incubator.setItem(EGG_SLOT, egg);
-    }
-
-    /** The lead-approved crafting shortcut: the recipe manager's match, then its {@code assemble}. */
-    private static ItemStack craftUnincubatedEgg(GameTestHelper helper, ItemStack tube) {
-        CraftingInput grid = CraftingInput.of(2, 1,
-                List.of(new ItemStack(ItemInit.ARTIFICIAL_EGG.get()), tube));
-        ServerLevel level = helper.getLevel();
-        RecipeHolder<CraftingRecipe> recipe = level.recipeAccess()
-                .getRecipeFor(RecipeType.CRAFTING, grid, level)
-                .filter(holder -> holder.id().identifier().equals(UNINCUBATED_EGG_RECIPE))
-                .orElseThrow(() -> helper.assertionException(Component.literal(
-                        "no " + UNINCUBATED_EGG_RECIPE + " recipe matches an artificial egg and " + tube)));
-        return recipe.value().assemble(grid);
+        ItemStack moved = from.removeItem(resultSlot, 1);
+        Constants.LOG.info("[machinetest] chain: {} moved to the next machine", moved);
+        to.setItem(inputSlot, moved);
     }
 
     private static String chainReadings(ProcessorBlockEntity processor, SequencerBlockEntity sequencer,
+                                        EggPrinterBlockEntity printer,
                                         IncubatorBlockEntity incubator) {
         return "processor input=" + processor.getItem(ProcessorBlockEntity.SLOT_INPUT)
                 + " sequencer dnaInput=" + sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT)
                 + " drive="
                 + DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE)).ids()
                 + " isSynthesizing=" + sequencer.isSynthesizing()
-                + " tubeOutput=" + sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
+                + " synthesisOutput=" + sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)
+                + " printerSyringe=" + printer.getItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT)
+                + " printerEgg=" + printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
                 + " incubatorEggSlot=" + incubator.getItem(EGG_SLOT);
     }
 
@@ -466,8 +480,8 @@ public final class MachineGameTests {
      * does (same loop and offsets: up by rows, counter-clockwise of FACING by columns, opposite FACING by
      * depth), and returns the block entity of its core. The sizes come from the block's own footprint.
      */
-    private static <T extends BlockEntity> T placeMachine(GameTestHelper helper, Block block, BlockPos core,
-                                                          Class<T> type) {
+    static <T extends BlockEntity> T placeMachine(GameTestHelper helper, Block block, BlockPos core,
+                                                  Class<T> type) {
         if (!(block instanceof MultiEntityBlock machine)) {
             throw new IllegalArgumentException(block + " is not a multiblock machine");
         }
@@ -500,7 +514,10 @@ public final class MachineGameTests {
         sequencer.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, MATTER_STACK));
         sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
-        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        ItemStack embryo = new ItemStack(ItemInit.SYRINGE.get());
+        embryo.set(DataComponentInit.EMBRYO.get(), true);
+        embryo.set(DataComponentInit.EMBRYO_DONOR.get(), EntityTypes.CHICKEN);
+        sequencer.setItem(SequencerMachine.SLOT_EMBRYO_INPUT, embryo);
     }
 
     /** Checks that the printer keeps one chip and leaves the rest of the stack in hand. */

@@ -141,6 +141,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment("adrivetimeofonehourreachestheclient"),
                             new CommonConfigTestEnvironment(
                                     "sequencer.drive_seconds.hard_drive", 3600)),
+                    Map.entry(environment("adrawabovethebufferneedsafullbuffer"),
+                            new CommonConfigTestEnvironment(
+                                    "power.machine_draw.sequencer.synthesis.base", 10_000)),
                     Map.entry(environment("achangedlosskeycomputesthepathsagain"),
                             new CommonConfigTestEnvironment("power.conduit_loss.copper", 25)),
                     Map.entry(environment("aloweredlossstartsatrippednetworkagain"),
@@ -275,7 +278,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The Sequencer on the machine framework (F1.4 Task 3).
             machineTest("asurvivalplayerbuildsitinthevideoorder", 20),
             machineTest("themonitorisrefusedbeforethecomputer", 20),
-            machineTest("abrokensequencerdropseveryitemanditsparts", 20),
             machineTest("ahalfbuiltsequencerrefusesitemsandenergy", 40),
             machineTest("theupdatetagroundtrips", 40),
             machineTest("thecreativeitemplacesafullsequencer", 20),
@@ -283,14 +285,60 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("synthesisdrawsitsenergyforreal", 40),
             machineTest("sequencingandsynthesistogetherdrawthesum", 40),
             machineTest("amenuslotaftertheinventorytakesnoshiftclick", 20),
-            // The Task 3 fix round: the empty tube slot, the chip times (D139), Begin with an
-            // input missing, the old Sequencer's cells and the hook that removes them.
+            // The Task 3 fix round: the embryo slot, the chip times (D139), the old Sequencer's
+            // cells and the hook that removes them.
             machineTest("adnatubeneverreachestheemptytubeslot", 20),
             machineTest("synthesisneverusesadnatube", 40),
             machineTest("thechipsetsthesynthesistime", 20),
-            machineTest("beginwithaninputmissingrestartssynthesis", 40),
             machineTest("anoldsequencerremovesitselfwithnodrop", 20),
             machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
+            // The synthesis run (F1.6 Task 5). Most runs use the dev chip (10 ticks); the test of
+            // the large draw sets a config value (CONFIG_ENVIRONMENTS).
+            machineTest("arunturnsabirdembryointoadinoembryosyringeandtakesoneuse", 60),
+            machineTest("nothingleavesatankbeforethelasttick", 60),
+            machineTest("theshownlevelsfallwhiletherungoeson", 60),
+            machineTest("adevchiprunendsaftertenpaidticks", 60),
+            machineTest("eachchiptiersetsitsruntime", 60),
+            machineTest("arunplaysthesynthesisfinishedsoundonce", 60),
+            machineTest("thedonecountrisesonceforeachfinishedrun", 80),
+            machineTest("alatebeginnevercancelsarun", 40),
+            machineTest("beginneedsthedrawofthenexttick", 40),
+            configuredMachineTest("adrawabovethebufferneedsafullbuffer", 40),
+            machineTest("anidlemachinelosesitsnopowerreasonwhenthebufferfills", 40),
+            machineTest("cancelatfiftysevenpercenttakes285millibucketsandfourofeach", 40),
+            machineTest("achipswapbeforecancelchangestheusedshare", 40),
+            machineTest("afulloutputslotholdstherunandkeepstheoldresult", 60),
+            machineTest("arunwithnopowerkeepsitsticksanditslevels", 80),
+            machineTest("aremovedsyringeholdstherunwithnoinput", 80),
+            machineTest("aswappedchipkeepstheticksandtherunstilltakesoneuse", 40),
+            machineTest("aremovedtankkeepsthelevelsandthepriceoftherun", 60),
+            machineTest("arunsavedandloadedendsoncewithoneuse", 60),
+            machineTest("abucketemptieswhenhalfabucketfitsandwaitswhenlessfits", 40),
+            machineTest("abucketthatwaitedgoesinwhenabiggertankcomes", 40),
+            machineTest("atakenouttankstopstheintakeatonce", 40),
+            machineTest("ahoppertakestheemptybucketandneverawaterbucket", 120),
+            machineTest("astackofwaterbucketslosesnobucket", 140),
+            machineTest("aboneblockcountsnineandwaitsuntilninefit", 40),
+            machineTest("wheatasaplingandleavescountasplantmatter", 40),
+            machineTest("eachtanktierholdsitsbucketsanditsmatter", 40),
+            machineTest("eachchiptierdrawsitsfeandonlywhiletherungoeson", 80),
+            machineTest("bothjobsdrawthesum", 40),
+            machineTest("abrokensequencerdropseverystackwithitscomponents", 60),
+            machineTest("anoldrunwithatesttubewaitsandlosesnothing", 40),
+            machineTest("awaterlevelabovethenewlimitloadsandstays", 40),
+            machineTest("themenusendstheusesthereasonandthedonecount", 60),
+            machineTest("cancelsynthisitsownbutton", 40),
+            machineTest("thesyringecarriesthegenomeofbegin", 60),
+            machineTest("adrivetakenoutorswappedduringarunchangesnothing", 60),
+            machineTest("anoldrunwithnogenometakestheeditdataatitsend", 60),
+            machineTest("arunwithabrokengenometakesandmakesnothing", 80),
+            machineTest("beginnameseachreasoninitsorder", 160),
+            machineTest("beginwithareasonchangesnothing", 160),
+            machineTest("agenomebelowtheclonethresholdcannotstart", 40),
+            machineTest("aspeciesthatisnotonthedrivecannotstartatathresholdofzero", 40),
+            machineTest("slotseventakesonlyabirdembryosyringe", 20),
+            machineTest("anoldtubeintheoutputslotblocksbeginuntilitistaken", 40),
+            machineTest("synthesisaloneplaysitsstartitspowerdownanditsfinishedsound", 100),
             // The Sequencer's looks (F1.4 Task 7).
             machineTest("apoweredsequencerisnotdarkandanunpoweredoneis", 80),
             // The Sequencer's sequencing run (F1.4 Task 4): an SSD run is 200 ticks, a Hard Drive
@@ -321,7 +369,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("adrivetimeofonehourreachestheclient"), true),
             machineTest("asamplewhoseentryisfullsaysso", 40),
             machineTest("therunthatfillsanentrysayssoforthenexttube", 320),
-            machineTest("anetheritetankholdsmorethanadiamondone", 20),
+            machineTest("anetheritetankholdsmorethanadiamondone", 40),
             new TestEntry("withturbothescreenshowsbothrunsuptotheirend", HerdGameTests.ARENA, 40,
                     environment("withturbothescreenshowsbothrunsuptotheirend"), true),
             // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
@@ -436,6 +484,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("takinganitemoutstartstherunagain"), true),
             machineTest("breakinganypartdropseveryslotonceandtheparts", 20),
             machineTest("processorpipewater", 20),
+            // Each loader's entry point registers this one (F1.6 Task 5).
+            machineTest("sequencerpipewater", 20),
             machineTest("generatoronpartfillseachmachine", 200),
             machineTest("loadconditionfollowsfeatureswitch", 20),
             speciesTest("dinosaurdiesonceofthirstandhunger"),
@@ -828,6 +878,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("apresetusedagainisnudgedatapply", 20),
             machineTest("aneditstorestheoldcolourashidden", 20),
             speciesTest("hiddencoloursreachtheanimalandnotracker"),
+            machineTest("asyringehidesthecoloursofitsowngenome", 100),
             machineTest("noblockupdatetagholdsahiddencolour", 20),
             machineTest("twoeggswithunequalhiddencoloursdonotstack", 20),
             machineTest("ananimalsavedwithouthiddencoloursloadswithnone", 20),
@@ -850,7 +901,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aparrotgivesdnaonly", 40),
             machineTest("anembryodrawleavestheanimalinloveandunhurt", 40),
             machineTest("anembryodrawusesonesyringe", 40),
-            machineTest("theeggprinterslottakestheembryosyringe", 40),
+            machineTest("theeggprinterslotrefusesthebirdembryosyringe", 40),
+            machineTest("asynthesissyringebecomesaneggwiththesamegenome", 60),
+            machineTest("thesyringeslotrefusesabirdembryoanemptysyringeandadnasyringebyhand", 20),
+            machineTest("ahopperputsinonlyadinoembryosyringe", 80),
+            machineTest("astackofsyringeslosesoneperegg", 120),
+            machineTest("withnoroomfortheemptysyringetheprintwaits", 120),
+            machineTest("abirdsyringethatisintheslotneverprints", 160),
             machineTest("thedonorsurvivesasaveandload", 40),
             machineTest("asyringedrawnfromacowaddsitsdnaandcomesbackempty", 320),
             machineTest("adrawntropicalfishsyringerecordsitscolours", 320),
@@ -922,6 +979,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acountchangemarksnosync", 20),
             machineTest("aloadedprocessorshowsitsfossil", 20),
             machineTest("thesyringetabholdsanembryosyringeofeachembryodonor", 20),
+            // F1.6: the dinosaur-embryo syringe.
+            machineTest("thesyringetabholdsonedinoembryosyringeperspecieswithacleangenome", 20),
+            machineTest("adinoembryosyringehasnoembryocomponentanditsspeciesname", 20),
+            machineTest("thetooltipshowsfullspeciesdonorseditsgenderandfailurechance", 20),
+            machineTest("asyringewithabrokengenomehastheplainnameandnogenomelines", 20),
+            machineTest("anolderbirdsyringewithnodonorisstillabirdembryo", 20),
+            machineTest("adinoembryosyringedrawsnosample", 40),
             // F1.4d A9a: the variants of the animals that a syringe draws from.
             machineTest("awolfdrawrecordsitsvariant", 40),
             machineTest("acowdrawrecordsitsvariant", 40),
@@ -1007,10 +1071,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The tint that a donor gives by itself (F1.5b Task 9, D878), registered by
             // GeneTestInit.
             machineTest("ahalfdonorshiftsmorethanatenthandaplayercolourstays", 20),
-            // The default base of an untouched Sequencer, registered by GeneTestInit.
+            // The base and the genome at Begin, registered by GeneTestInit.
             machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
             machineTest("beginrefusesagenomewithnodinosaurbase", 100),
-            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100));
+            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100),
+            machineTest("beginprintsthegenomeofthedriveintheslot", 100),
+            machineTest("beginkeepsavalidlayerpick", 100));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

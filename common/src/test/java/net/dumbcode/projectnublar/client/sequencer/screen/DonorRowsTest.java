@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -235,7 +236,7 @@ class DonorRowsTest {
         legacy.addEntity(info(EntityTypes.PIG), 15);
         legacy.addEntity(info(EntityTypes.CAT), 15);
 
-        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+        DinoData candidate = EditForm.of(legacy, GATES);
 
         assertEquals(
                 Map.of(
@@ -261,7 +262,7 @@ class DonorRowsTest {
         legacy.addEntity(info(EntityTypes.COW), 24.5);
         legacy.addEntity(info(EntityTypes.WOLF), 26.5);
 
-        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+        DinoData candidate = EditForm.of(legacy, GATES);
 
         assertEquals(
                 Map.of(

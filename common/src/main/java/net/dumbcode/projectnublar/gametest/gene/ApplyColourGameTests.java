@@ -37,6 +37,7 @@ import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.GenomeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
@@ -44,9 +45,11 @@ import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -54,7 +57,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.ProblemReporter;
@@ -68,12 +70,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -94,6 +96,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code apresetusedagainisnudgedatapply}
  *   <li>{@code aneditstorestheoldcolourashidden}
  *   <li>{@code hiddencoloursreachtheanimalandnotracker}
+ *   <li>{@code asyringehidesthecoloursofitsowngenome}
  *   <li>{@code noblockupdatetagholdsahiddencolour}
  *   <li>{@code twoeggswithunequalhiddencoloursdonotstack}
  *   <li>{@code ananimalsavedwithouthiddencoloursloadswithnone}
@@ -112,6 +115,7 @@ public final class ApplyColourGameTests {
     private static final BlockPos EGG_POS = new BlockPos(12, 1, 12);
 
     private static final int EGG_SLOT = 0;
+    private static final int BONE_MEAL_COUNT = 16;
     private static final double FULL_PERCENT = 100D;
     private static final String BLACK_WOLF = "minecraft:black";
     private static final double WOLF_SHARE = 25D;
@@ -119,8 +123,20 @@ public final class ApplyColourGameTests {
     /** Another share of the same donor: an edit that changes no colour. */
     private static final double OTHER_WOLF_SHARE = 20D;
 
+    /** A donor share that leaves the base less than its least share, 50 % by default. */
+    private static final double LARGE_WOLF_SHARE = 60D;
+
     /** The save key of the hidden colours of a Sequencer and of an animal. */
     private static final String HIDDEN_KEY = "hidden_colours";
+
+    /** The save key of the hidden colours of a synthesis run; it ends in {@link #HIDDEN_KEY}. */
+    private static final String RUN_HIDDEN_KEY = "run_hidden_colours";
+
+    /** The compound at the root of a Sequencer's save that holds both keys. */
+    private static final String ADDED_KEYS = "projectnublar";
+
+    /** The save key of the genome that Begin gave a synthesis run. */
+    private static final String RUN_GENOME_KEY = "synthesisGenome";
 
     /** The save key of the hidden colours of a stack; it ends in {@link #HIDDEN_KEY}. */
     private static final String HIDDEN_COMPONENT = "projectnublar:hidden_colours";
@@ -328,37 +344,135 @@ public final class ApplyColourGameTests {
     }
 
     /**
-     * An edited genome goes from the Sequencer through the tube, the crafted egg and the Incubator
-     * to a hatched Tyrannosaurus. The animal holds the hidden colour and saves it, and nothing that
-     * a client gets of the animal does. The edit cleared the belly, so the hatch rolls it, and the
-     * animal has no hidden colour there.
+     * An edited genome goes from the Sequencer through the syringe, the Egg Printer and the
+     * Incubator to a hatched Tyrannosaurus. The run holds the hidden colours of Begin: an edit
+     * during the run, and a save and a load, change nothing in the syringe. The animal holds the
+     * hidden colour and saves it. The update tag of the Sequencer and the synced data of the animal
+     * hold none; only the view for the player at the screen does ({@code EditViewPayload}). The
+     * first edit cleared the belly, so the hatch rolls it, and the animal has no hidden colour
+     * there.
      */
     public static void hiddenColoursReachTheAnimalAndNoTracker(GameTestHelper helper) {
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        EggPrinterBlockEntity printer = readyPrinter(helper);
         insertDrive(sequencer, colourDrive());
         sequencer.setDinoData(rexWith(Map.of(BASE, BROWN, BELLY, BLUE)));
         BaseSpecies rex = BaseSpecies.of(EntityInit.TYRANNOSAURUS_REX.get(), SpeciesRegistry::get);
         helper.assertValueEqual(
                 sequencer.applyEdit(rexWith(Map.of(BASE, GREEN)), rex), EditVerdict.OK, "the edit");
         Map<VariantLayer, Integer> both = Map.of(BASE, BROWN.rgb(), BELLY, BLUE.rgb());
-        int output = SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT;
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
-                .thenExecute(sequencer::toggleSynth)
+                .thenExecute(() -> {
+                    helper.assertTrue(sequencer.beginSynthesis(null, rex), "Begin was refused");
+                    EditVerdict verdict = sequencer.applyEdit(rexWith(Map.of(BASE, BROWN)), rex);
+                    helper.assertValueEqual(verdict, EditVerdict.OK, "the edit during the run");
+                    assertHidden(
+                            helper,
+                            sequencer.hiddenColours(),
+                            Map.of(BELLY, BLUE.rgb()),
+                            "of the Edit data after the second edit");
+                    assertOnlyTheSaveHas(helper, sequencer, RUN_HIDDEN_KEY);
+                    reload(helper, sequencer, sequencerSave(helper, sequencer));
+                })
+                .thenWaitUntil(() -> assertSyringeMade(helper, sequencer))
+                .thenExecute(() -> {
+                    ItemStack syringe =
+                            sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
+                    assertHidden(helper, HiddenColours.of(syringe), both, "on the syringe");
+                    helper.assertFalse(
+                            sequencerSave(helper, sequencer).toString().contains(RUN_HIDDEN_KEY),
+                            "the Sequencer keeps the hidden colours of a run that is over");
+                    printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe);
+                })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                sequencer.getItem(output).is(ItemInit.TEST_TUBE_ITEM.get()),
-                                "synthesis produced no tube"))
+                                printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+                                        .is(ItemInit.UNINCUBATED_EGG.get()),
+                                "the Egg Printer made no egg"))
                 .thenExecute(() -> {
-                    ItemStack tube = sequencer.removeItem(output, 1);
-                    assertHidden(helper, HiddenColours.of(tube), both, "on the tube");
-                    ItemStack egg = incubated(helper, craftedEgg(helper, tube), both);
-                    Dinosaur baby = hatch(helper, egg);
+                    ItemStack printed =
+                            printer.removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
+                    Dinosaur baby = hatch(helper, incubated(helper, printed, both));
                     // A morph, which is rare, rolls no layer and keeps both.
                     boolean isMorph = baby.getDinoData().variation().morph() != Morph.NONE;
                     assertHatchlingHolds(helper, baby, isMorph ? both : Map.of(BASE, BROWN.rgb()));
                     // Clears this drive's waiting hatches from the shared ledger.
                     HatchLedger.of(helper.getLevel()).collect(driveIn(sequencer));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A syringe hides the colours of its own genome only. A drive that refuses the stored gene edit
+     * makes Begin print a clean genome, and that syringe hides nothing, while the Edit data keeps
+     * its hidden colour. A run of a save from before F1.6 has no genome of its own: it takes the
+     * Edit data at its end, with its hidden colours. A mix with less base than the least share
+     * prints with its donor cut (D919), and keeps the colours and the hidden ones.
+     */
+    public static void aSyringeHidesTheColoursOfItsOwnGenome(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        EntityType<?> type = EntityInit.TYRANNOSAURUS_REX.get();
+        BaseSpecies rex = BaseSpecies.of(type, SpeciesRegistry::get);
+        DinoData edited = rexWith(Map.of(BASE, GREEN));
+        edited.setGeneValue(GeneInit.SPEED.get(), 1);
+        sequencer.setDinoData(rexWith(Map.of(BASE, BROWN)));
+        sequencer.setDinoData(edited);
+        DNAData least = fullSample(type);
+        least.setDnaPercentage(NublarConfig.editing().gates().cloneThreshold() / FULL_PERCENT);
+        insertDrive(sequencer, DriveData.EMPTY.withSample(least).withId(UUID.randomUUID()));
+        ItemStack nextEmbryo = sequencer.getItem(SequencerMachine.SLOT_EMBRYO_INPUT).copy();
+        Map<VariantLayer, Integer> brown = Map.of(BASE, BROWN.rgb());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() ->
+                        helper.assertTrue(sequencer.beginSynthesis(null, rex), "Begin was refused"))
+                .thenWaitUntil(() -> assertSyringeMade(helper, sequencer))
+                .thenExecute(() -> {
+                    ItemStack clean =
+                            sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
+                    helper.assertValueEqual(
+                            DinoData.fromStack(clean).layerColours(),
+                            Map.of(),
+                            "the colours of the clean genome");
+                    assertHidden(helper, HiddenColours.of(clean), Map.of(), "on the clean syringe");
+                    assertHidden(helper, sequencer.hiddenColours(), brown, "of the Edit data");
+                    sequencer.setItem(SequencerMachine.SLOT_EMBRYO_INPUT, nextEmbryo);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot start again"))
+                .thenExecute(() -> {
+                    helper.assertTrue(sequencer.beginSynthesis(null, rex), "Begin was refused");
+                    CompoundTag old = sequencerSave(helper, sequencer);
+                    helper.assertTrue(old.contains(RUN_GENOME_KEY), "the run saved no genome");
+                    old.remove(RUN_GENOME_KEY);
+                    old.getCompoundOrEmpty(ADDED_KEYS).remove(RUN_HIDDEN_KEY);
+                    reload(helper, sequencer, old);
+                })
+                .thenWaitUntil(() -> assertSyringeMade(helper, sequencer))
+                .thenExecute(() -> {
+                    ItemStack syringe =
+                            sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
+                    assertHidden(
+                            helper, HiddenColours.of(syringe), brown, "on the old run's syringe");
+                    SequencerMachine.rigSynthesis(sequencer);
+                    insertDrive(sequencer, colourDrive().withSample(fullWolf()));
+                    sequencer.setDinoData(wolfMix(LARGE_WOLF_SHARE, Map.of(BASE, BROWN)));
+                    sequencer.setDinoData(wolfMix(LARGE_WOLF_SHARE, Map.of(BASE, GREEN)));
+                })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(sequencer.canSynth(), "cannot start the mix"))
+                .thenExecute(() ->
+                        helper.assertTrue(sequencer.beginSynthesis(null, rex), "Begin was refused"))
+                .thenWaitUntil(() -> assertSyringeMade(helper, sequencer))
+                .thenExecute(() -> {
+                    ItemStack cut = sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
+                    int floor = NublarConfig.editing().gates().baseMinShare();
+                    helper.assertValueEqual(
+                            DinoData.fromStack(cut),
+                            wolfMix(FULL_PERCENT - floor, Map.of(BASE, GREEN))
+                                    .withSourceDrive(driveIn(sequencer).id().orElseThrow()),
+                            "the genome of the mix below the floor");
+                    assertHidden(helper, HiddenColours.of(cut), brown, "on the syringe of the mix");
                 })
                 .thenSucceed();
     }
@@ -371,8 +485,7 @@ public final class ApplyColourGameTests {
         SequencerBlockEntity sequencer = place(helper, colourDrive(), rexWith(Map.of(BASE, BROWN)));
         sequencer.setDinoData(rexWith(Map.of(BASE, GREEN)));
         sequencer.setItem(
-                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT,
-                stackHiding(ItemInit.TEST_TUBE_ITEM.get(), BROWN));
+                SequencerMachine.SLOT_SYNTHESIS_OUTPUT, stackHiding(ItemInit.SYRINGE.get(), BROWN));
         IncubatorBlockEntity incubator =
                 placeMachine(
                         helper, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
@@ -392,18 +505,12 @@ public final class ApplyColourGameTests {
         printer.setItem(
                 EggPrinterBlockEntity.SLOT_EMBRYO_INPUT,
                 stackHiding(ItemInit.SYRINGE.get(), BROWN));
+        printer.setItem(
+                EggPrinterBlockEntity.SLOT_EGG_OUTPUT,
+                stackHiding(ItemInit.UNINCUBATED_EGG.get(), BROWN));
 
-        var registries = helper.getLevel().registryAccess();
         for (BlockEntity machine : List.of(sequencer, incubator, printer)) {
-            String name = machine.getClass().getSimpleName();
-            CompoundTag update = machine.getUpdateTag(registries);
-            helper.assertFalse(
-                    update.toString().contains(HIDDEN_KEY),
-                    "the update tag of " + name + " holds hidden colours: " + update);
-            CompoundTag saved = machine.saveWithFullMetadata(registries);
-            helper.assertTrue(
-                    saved.toString().contains(HIDDEN_COMPONENT),
-                    "the saved stack of " + name + " holds no hidden colours: " + saved);
+            assertOnlyTheSaveHas(helper, machine, HIDDEN_COMPONENT);
         }
         assertHidden(
                 helper,
@@ -453,24 +560,56 @@ public final class ApplyColourGameTests {
 
     // The way of a genome to the animal
 
-    /** Crafts the tube into an egg through the loaded recipe. */
-    private static ItemStack craftedEgg(GameTestHelper helper, ItemStack tube) {
-        ServerLevel level = helper.getLevel();
-        CraftingInput grid =
-                CraftingInput.of(2, 1, List.of(new ItemStack(ItemInit.ARTIFICIAL_EGG.get()), tube));
-        ItemStack egg =
-                level.recipeAccess()
-                        .getRecipeFor(RecipeType.CRAFTING, grid, level)
-                        .map(recipe -> recipe.value().assemble(grid))
-                        .orElse(ItemStack.EMPTY);
-        helper.assertTrue(egg.is(ItemInit.UNINCUBATED_EGG.get()), "the recipe made " + egg);
-        return egg;
+    /** Places an Egg Printer that prints in 10 ticks; with its sensor no egg cracks. */
+    private static EggPrinterBlockEntity readyPrinter(GameTestHelper helper) {
+        EggPrinterBlockEntity printer =
+                placeMachine(
+                        helper, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
+        printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
+        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(
+                EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
+                new ItemStack(Items.BONE_MEAL, BONE_MEAL_COUNT));
+        return printer;
+    }
+
+    private static void assertSyringeMade(GameTestHelper helper, SequencerBlockEntity sequencer) {
+        helper.assertTrue(
+                SyringeItem.isDinoEmbryo(sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)),
+                "synthesis made no dinosaur-embryo syringe");
+    }
+
+    /** Fails unless the save of a machine has {@code key} and its update tag no hidden colour. */
+    private static void assertOnlyTheSaveHas(
+            GameTestHelper helper, BlockEntity machine, String key) {
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        String name = machine.getClass().getSimpleName();
+        CompoundTag update = machine.getUpdateTag(registries);
+        helper.assertFalse(
+                update.toString().contains(HIDDEN_KEY),
+                "the update tag of " + name + " holds hidden colours: " + update);
+        CompoundTag saved = machine.saveWithFullMetadata(registries);
+        helper.assertTrue(saved.toString().contains(key), "the save of " + name + " has no " + key);
+    }
+
+    private static CompoundTag sequencerSave(
+            GameTestHelper helper, SequencerBlockEntity sequencer) {
+        return sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+    }
+
+    /** Loads a save into the same Sequencer: a run in it goes on. */
+    private static void reload(
+            GameTestHelper helper, SequencerBlockEntity sequencer, CompoundTag save) {
+        sequencer.loadWithComponents(
+                TagValueInput.create(
+                        ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), save));
     }
 
     /** Incubates the egg at once and returns it; fails unless it keeps {@code hidden}. */
     private static ItemStack incubated(
             GameTestHelper helper, ItemStack egg, Map<VariantLayer, Integer> hidden) {
-        assertHidden(helper, HiddenColours.of(egg), hidden, "on the crafted egg");
+        assertHidden(helper, HiddenColours.of(egg), hidden, "on the printed egg");
         IncubatorBlockEntity incubator =
                 placeMachine(
                         helper, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
@@ -684,12 +823,16 @@ public final class ApplyColourGameTests {
 
     /** All the Tyrannosaurus and Black Wolf DNA and no fish colour: the colour gene is locked. */
     private static DriveData wolfDrive() {
-        DNAData wolf = fullSample(EntityTypes.WOLF);
-        wolf.setVariant(BLACK_WOLF);
         return DriveData.EMPTY
                 .withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
-                .withSample(wolf)
+                .withSample(fullWolf())
                 .withId(UUID.randomUUID());
+    }
+
+    private static DNAData fullWolf() {
+        DNAData wolf = fullSample(EntityTypes.WOLF);
+        wolf.setVariant(BLACK_WOLF);
+        return wolf;
     }
 
     private static DNAData fullSample(EntityType<?> type) {

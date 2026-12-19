@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/syringe_dino_embryo",
+    "layer1": "projectnublar:item/syringe_dino_overlay/dilophosaurus"
+  }
+}

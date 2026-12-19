@@ -90,6 +90,17 @@ class TextButton extends AbstractButton {
         this.hoverLight.step(stepSeconds);
     }
 
+    /** Returns the visible strength of the hover light for the button's own shape. */
+    final float hoverLight() {
+        float light = (float) this.hoverLight.value();
+        return light > HOVER_VISIBLE ? light : 0;
+    }
+
+    /** Clears the light when a button goes dim or leaves the page. */
+    final void clearHover() {
+        this.hoverLight.snap(0);
+    }
+
     /**
      * Draws the hover light and the text.
      *
@@ -98,8 +109,8 @@ class TextButton extends AbstractButton {
      * @param colour the ARGB colour of the text
      */
     final void extractLabel(GuiGraphicsExtractor graphics, Font font, int colour) {
-        float light = (float) this.hoverLight.value();
-        if (light > HOVER_VISIBLE) {
+        float light = hoverLight();
+        if (light > 0) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     SequencerSprites.CHIP_FRAME,

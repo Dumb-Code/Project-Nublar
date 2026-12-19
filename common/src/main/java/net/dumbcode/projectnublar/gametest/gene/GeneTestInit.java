@@ -98,6 +98,11 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "abasepicktakestheselectiononlywhilethegenomehasnone",
                 () -> EditCheckGameTests::aBasePickTakesTheSelectionOnlyWhileTheGenomeHasNone);
+        TEST_FUNCTIONS.register(
+                "beginprintsthegenomeofthedriveintheslot",
+                () -> EditCheckGameTests::beginPrintsTheGenomeOfTheDriveInTheSlot);
+        TEST_FUNCTIONS.register(
+                "beginkeepsavalidlayerpick", () -> EditCheckGameTests::beginKeepsAValidLayerPick);
         // A donor's swatch colours follow its variant (F1.4d A9d).
         TEST_FUNCTIONS.register(
                 "aswatchofthedonorsownvariantisaccepted",
@@ -204,6 +209,9 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "hiddencoloursreachtheanimalandnotracker",
                 () -> ApplyColourGameTests::hiddenColoursReachTheAnimalAndNoTracker);
+        TEST_FUNCTIONS.register(
+                "asyringehidesthecoloursofitsowngenome",
+                () -> ApplyColourGameTests::aSyringeHidesTheColoursOfItsOwnGenome);
         TEST_FUNCTIONS.register(
                 "noblockupdatetagholdsahiddencolour",
                 () -> ApplyColourGameTests::noBlockUpdateTagHoldsAHiddenColour);

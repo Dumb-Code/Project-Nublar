@@ -2,6 +2,7 @@
 
 Run python tools/item-sprites/make_syringe_fills.py from the repository root.
 Add --sheet to also write the Task 2 comparison sheet.
+Use --dino-embryo to write only the dinosaur-embryo syringe and its species icons (D916, D917).
 """
 
 import argparse
@@ -23,6 +24,64 @@ SHADES = {
     "#530001": ("#284F65", "#3C6E84", "#7A7142"),
     "#3E0812": ("#1E3B4C", "#2D5263", "#5B5531"),
 }
+
+APPROVED_DINO_EMBRYO = MOCKUPS / "2026-12-17-dino-embryo-syringe-sprite.png"
+
+# Embryo Syringe fill to the pale yellow of the approved dinosaur-embryo syringe.
+DINO_EMBRYO_SHADES = {
+    (150, 52, 85, 255): (236, 210, 76, 255),
+    (201, 93, 121, 255): (248, 234, 128, 255),
+    (76, 28, 61, 255): (208, 172, 44, 255),
+    (239, 160, 160, 255): (255, 251, 214, 255),
+}
+
+# The first opaque column of each test tube icon, which is how far it moves left.
+ICON_SHIFTS = {
+    "tyrannosaurus_rex": 7,
+    "triceratops": 8,
+    "brachiosaurus": 9,
+    "dilophosaurus": 6,
+}
+
+
+def make_dino_embryo(embryo, approved):
+    """Return the recoloured Embryo Syringe; stop when it differs from the approved sprite."""
+    sprite = embryo.copy()
+    changed = 0
+    for y in range(SIZE):
+        for x in range(SIZE):
+            colour = DINO_EMBRYO_SHADES.get(embryo.getpixel((x, y)))
+            if colour is not None:
+                sprite.putpixel((x, y), colour)
+                changed += 1
+    if changed != FILL_COUNT:
+        raise ValueError(f"Expected {FILL_COUNT} fill pixels, changed {changed}")
+    if sprite.size != approved.size or sprite.tobytes() != approved.tobytes():
+        raise ValueError(f"The sprite differs from {APPROVED_DINO_EMBRYO}")
+    return sprite
+
+
+def move_icon(species, icon):
+    """Return the icon moved left until its first opaque column is x 0."""
+    first = icon.getchannel("A").getbbox()[0]
+    if first != ICON_SHIFTS[species]:
+        raise ValueError(f"Expected {species} to start at {ICON_SHIFTS[species]}, found {first}")
+    moved = Image.new("RGBA", icon.size)
+    moved.paste(icon.crop((first, 0, SIZE, SIZE)), (0, 0))
+    return moved
+
+
+def write_dino_embryo():
+    embryo = Image.open(ITEM / "syringe_embryo.png").convert("RGBA")
+    approved = Image.open(APPROVED_DINO_EMBRYO).convert("RGBA")
+    sprites = {"syringe_dino_embryo.png": make_dino_embryo(embryo, approved)}
+    for species in ICON_SHIFTS:
+        icon = Image.open(ITEM / "dino_overlay" / f"{species}.png").convert("RGBA")
+        sprites[f"syringe_dino_overlay/{species}.png"] = move_icon(species, icon)
+    (ITEM / "syringe_dino_overlay").mkdir(exist_ok=True)
+    for name, sprite in sprites.items():
+        sprite.save(ITEM / name)
+        print(name)
 
 
 def make_fills(empty, red):
@@ -99,8 +158,14 @@ def write_sheet(sprites, red):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sheet", action="store_true", help=f"also write {SHEET}")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--sheet", action="store_true", help=f"also write {SHEET}")
+    output.add_argument("--dino-embryo", action="store_true",
+                        help="write only the dinosaur-embryo syringe and its icons")
     args = parser.parse_args()
+    if args.dino_embryo:
+        write_dino_embryo()
+        return
     empty = Image.open(ITEM / "syringe.png").convert("RGBA")
     red = Image.open(ITEM / "syringe_blood.png").convert("RGBA")
     sprites = make_fills(empty, red)

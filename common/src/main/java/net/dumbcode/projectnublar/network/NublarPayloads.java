@@ -75,7 +75,7 @@ public final class NublarPayloads {
             new Entry<>(SaveColourPresetPacket.TYPE, SaveColourPresetPacket.STREAM_CODEC,
                     (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
             new Entry<>(BasePickPayload.TYPE, BasePickPayload.STREAM_CODEC,
-                    BasePickPayload::handle));
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(

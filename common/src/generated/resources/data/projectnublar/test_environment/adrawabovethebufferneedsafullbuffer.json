@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:common_config",
+  "path": "power.machine_draw.sequencer.synthesis.base",
+  "value": 10000
+}

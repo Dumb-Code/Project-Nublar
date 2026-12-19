@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.function.IntConsumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.container.CloneDisplaySlot;
@@ -53,9 +54,9 @@ import org.jetbrains.annotations.Nullable;
  * the new page in the same frame and tells the server through {@code clickMenuButton} with the ids
  * of {@link SequencerMenu.MenuButton}; the page slides about 10 px and its art fades in on top of
  * it. Text does not fade. In a window narrower than 351 px the frame is 320 px wide ({@link
- * SequencerFrameLayout}), and the Sequence tab has its own layout for it; the two other pages keep
- * their 351 px place until F1.5 and F1.6. Every part is placed in {@link #init()}, on open and on
- * resize. With reduced motion the rings stand still and every motion ends at once.
+ * SequencerFrameLayout}). All three tabs use their narrow layouts in that frame. The screen places
+ * each part in {@link #init()} on open and resize. With reduced motion the rings stand still and
+ * every motion ends at once.
  *
  * <p>The slot rule of the screen before the framework stays here: a click on a display slot opens
  * its machine slot with the player inventory in a {@link SlotPopup} over the dimmed page, and a
@@ -113,7 +114,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     /** The screen's corner, which the menu's slot places are relative to; set in init. */
     private ScreenRectangle slotOrigin = ScreenRectangle.empty();
 
-    /** The nine display slots, which the pop-up switches off while it is open. */
+    /** The eleven display slots, which the pop-up switches off while it is open. */
     private final List<Slot> displaySlots;
 
     /** The display slots that were on when the pop-up opened: the page draws their items dimmed. */
@@ -162,15 +163,17 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 List.of(
                         new SequencePage(this, new LegacyEntityPreview()),
                         this.editPage,
-                        new LegacySynthesisPage(this));
+                        new SynthesisPage(this));
         // The menu starts with every machine and inventory slot off; only the Sequence tab's
         // display slots show at first.
         menu.waterInputDisplaySlot.setActive(false);
         menu.boneMatterInputDisplaySlot.setActive(false);
         menu.sugarInputDisplaySlot.setActive(false);
         menu.plantMatterInputDisplaySlot.setActive(false);
-        menu.emptyVialInputDisplaySlot.setActive(false);
-        menu.dnaTestTubeOutputDisplaySlot.setActive(false);
+        menu.embryoInputDisplaySlot.setActive(false);
+        menu.synthesisOutputDisplaySlot.setActive(false);
+        menu.chipDisplaySlot.setActive(false);
+        menu.tankDisplaySlot.setActive(false);
         this.displaySlots =
                 List.of(
                         menu.storageDisplaySlot,
@@ -180,8 +183,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                         menu.boneMatterInputDisplaySlot,
                         menu.sugarInputDisplaySlot,
                         menu.plantMatterInputDisplaySlot,
-                        menu.emptyVialInputDisplaySlot,
-                        menu.dnaTestTubeOutputDisplaySlot);
+                        menu.embryoInputDisplaySlot,
+                        menu.synthesisOutputDisplaySlot,
+                        menu.chipDisplaySlot,
+                        menu.tankDisplaySlot);
     }
 
     /**
@@ -522,14 +527,31 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                         * (float)
                                 SequencerFrameLayout.ringAngleDegrees(
                                         this.frameSeconds, MotionSettings.reducedMotion());
+        SynthesisMotionClock motion = this.pages.get(this.currentTab).motion(this.frameSeconds);
+        var rings = SequencerSprites.CENTER;
+        int ringColour = 0xFFFFFFFF;
+        int logoColour = 0xFFFFFFFF;
+        if (motion != null) {
+            SynthesisPage.extractStart(
+                    graphics, motion, this.narrow, this.frameX, this.topPos, centreX, centreY);
+            rings = SynthesisPage.WHITE_RINGS;
+            ringColour = SynthesisPage.ringColour(motion);
+            logoColour = ARGB.white((float) motion.logoAlpha());
+        }
         for (int ring = 0; ring < RING_COUNT; ring++) {
             graphics.pose().pushMatrix();
             graphics.pose().translate(centreX, centreY);
-            graphics.pose().rotate(ring % 2 == 0 ? angle : -angle);
+            float turn = angle;
+            if (motion != null) {
+                turn += (float) motion.extraTurn(ring);
+                float scale = (float) motion.ringScale(ring);
+                graphics.pose().scale(scale, scale);
+            }
+            graphics.pose().rotate(ring % 2 == 0 ? turn : -turn);
             graphics.pose().translate(-size / 2F, -size / 2F);
             graphics.blit(
                     RenderPipelines.GUI_TEXTURED,
-                    SequencerSprites.CENTER,
+                    rings,
                     0,
                     0,
                     (ring % RING_SHEET_COLUMNS) * size,
@@ -537,7 +559,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                     size,
                     size,
                     SequencerSprites.CENTER_TEXTURE_WIDTH,
-                    SequencerSprites.CENTER_TEXTURE_HEIGHT);
+                    SequencerSprites.CENTER_TEXTURE_HEIGHT,
+                    ringColour);
             graphics.pose().popMatrix();
         }
         int logo = SequencerFrameLayout.LOGO_SIZE;
@@ -551,7 +574,8 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 logo,
                 logo,
                 SequencerSprites.CENTER_TEXTURE_WIDTH,
-                SequencerSprites.CENTER_TEXTURE_HEIGHT);
+                SequencerSprites.CENTER_TEXTURE_HEIGHT,
+                logoColour);
     }
 
     /** Draws no title and no inventory title, as the screen before the framework. */
@@ -712,61 +736,27 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             return;
         }
         if (clickedSlot == menu.storageDisplaySlot) {
-            toggleSlotExclusive(menu.storageSlot, menu.dnaInputSlot, menu.emptyVialOutputSlot);
+            toggleSlotExclusive(menu.storageSlot);
         } else if (clickedSlot == menu.dnaInputDisplaySlot) {
-            toggleSlotExclusive(menu.dnaInputSlot, menu.storageSlot, menu.emptyVialOutputSlot);
+            toggleSlotExclusive(menu.dnaInputSlot);
         } else if (clickedSlot == menu.emptyVialOutputDisplaySlot) {
-            toggleSlotExclusive(menu.emptyVialOutputSlot, menu.dnaInputSlot, menu.storageSlot);
+            toggleSlotExclusive(menu.emptyVialOutputSlot);
         } else if (clickedSlot == menu.waterInputDisplaySlot) {
-            toggleSlotExclusive(
-                    menu.waterInputSlot,
-                    menu.boneMatterInputSlot,
-                    menu.sugarInputSlot,
-                    menu.plantMatterInputSlot,
-                    menu.emptyVialInputSlot,
-                    menu.dnaTestTubeOutputSlot);
+            toggleSlotExclusive(menu.waterInputSlot);
         } else if (clickedSlot == menu.boneMatterInputDisplaySlot) {
-            toggleSlotExclusive(
-                    menu.boneMatterInputSlot,
-                    menu.waterInputSlot,
-                    menu.sugarInputSlot,
-                    menu.plantMatterInputSlot,
-                    menu.emptyVialInputSlot,
-                    menu.dnaTestTubeOutputSlot);
+            toggleSlotExclusive(menu.boneMatterInputSlot);
         } else if (clickedSlot == menu.sugarInputDisplaySlot) {
-            toggleSlotExclusive(
-                    menu.sugarInputSlot,
-                    menu.boneMatterInputSlot,
-                    menu.waterInputSlot,
-                    menu.plantMatterInputSlot,
-                    menu.emptyVialInputSlot,
-                    menu.dnaTestTubeOutputSlot);
+            toggleSlotExclusive(menu.sugarInputSlot);
         } else if (clickedSlot == menu.plantMatterInputDisplaySlot) {
-            toggleSlotExclusive(
-                    menu.plantMatterInputSlot,
-                    menu.boneMatterInputSlot,
-                    menu.sugarInputSlot,
-                    menu.waterInputSlot,
-                    menu.emptyVialInputSlot,
-                    menu.dnaTestTubeOutputSlot);
-        } else if (clickedSlot == menu.emptyVialInputDisplaySlot) {
-            toggleSlotExclusive(
-                    menu.emptyVialInputSlot,
-                    menu.boneMatterInputSlot,
-                    menu.sugarInputSlot,
-                    menu.plantMatterInputSlot,
-                    menu.waterInputSlot,
-                    menu.dnaTestTubeOutputSlot);
-        }
-
-        if (menu.dnaTestTubeOutputDisplaySlot == clickedSlot) {
-            toggleSlotExclusive(
-                    menu.dnaTestTubeOutputSlot,
-                    menu.boneMatterInputSlot,
-                    menu.sugarInputSlot,
-                    menu.plantMatterInputSlot,
-                    menu.waterInputSlot,
-                    menu.emptyVialInputSlot);
+            toggleSlotExclusive(menu.plantMatterInputSlot);
+        } else if (clickedSlot == menu.embryoInputDisplaySlot) {
+            toggleSlotExclusive(menu.embryoInputSlot);
+        } else if (clickedSlot == menu.synthesisOutputDisplaySlot) {
+            toggleSlotExclusive(menu.synthesisOutputSlot);
+        } else if (clickedSlot == menu.chipDisplaySlot) {
+            toggleSlotExclusive(menu.chipSlot);
+        } else if (clickedSlot == menu.tankDisplaySlot) {
+            toggleSlotExclusive(menu.tankSlot);
         }
         // A click outside the screen has no slot, and List.of refuses null in contains.
         if (clickedSlot != null && this.displaySlots.contains(clickedSlot)) {
@@ -810,10 +800,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
     }
 
-    /**
-     * Returns the pop-up title of a display slot: the three slots of the Sequence tab have one; the
-     * Synthesis tab's slots have none until F1.6 sets them.
-     */
+    /** Returns the title of the pop-up for a display slot. */
     private Component popupTitle(Slot display) {
         SequencerMenu menu = this.menu;
         if (display == menu.storageDisplaySlot) {
@@ -824,6 +811,31 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
         if (display == menu.emptyVialOutputDisplaySlot) {
             return Component.translatable(POPUP_KEY + "leftover");
+        }
+        String key = SynthesisPage.KEY + "popup.";
+        if (display == menu.waterInputDisplaySlot) {
+            return Component.translatable(key + "water");
+        }
+        if (display == menu.boneMatterInputDisplaySlot) {
+            return Component.translatable(key + "bone_matter");
+        }
+        if (display == menu.sugarInputDisplaySlot) {
+            return Component.translatable(key + "sugar");
+        }
+        if (display == menu.plantMatterInputDisplaySlot) {
+            return Component.translatable(key + "plant_matter");
+        }
+        if (display == menu.embryoInputDisplaySlot) {
+            return Component.translatable(key + "embryo");
+        }
+        if (display == menu.synthesisOutputDisplaySlot) {
+            return Component.translatable(key + "result");
+        }
+        if (display == menu.chipDisplaySlot) {
+            return Component.translatable(key + "chip");
+        }
+        if (display == menu.tankDisplaySlot) {
+            return Component.translatable(key + "tank");
         }
         return Component.empty();
     }
@@ -876,14 +888,15 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return hasState ? state : null;
     }
 
-    private void toggleSlotExclusive(Slot toggled, Slot... others) {
+    private void toggleSlotExclusive(Slot toggled) {
         SequencerMenu menu = this.menu;
-        menu.setActive(toggled, !toggled.isActive());
-        for (Slot other : others) {
-            menu.setActive(other, false);
+        boolean open = !toggled.isActive();
+        for (int index = 0; index < SequencerMachine.SLOT_COUNT; index++) {
+            Slot machineSlot = menu.getSlot(index);
+            menu.setActive(machineSlot, machineSlot == toggled && open);
         }
-        menu.inventorySlots.forEach(slot -> menu.setActive(slot, toggled.isActive()));
-        if (toggled.isActive()) {
+        menu.inventorySlots.forEach(slot -> menu.setActive(slot, open));
+        if (open) {
             this.covered.cover(this.pageWidgets);
         } else {
             this.covered.uncover();

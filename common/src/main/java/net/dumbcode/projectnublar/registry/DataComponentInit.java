@@ -27,7 +27,7 @@ public class DataComponentInit {
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS =
             DeferredRegister.create(Constants.MODID, Registries.DATA_COMPONENT_TYPE);
 
-    /** The genome of an egg or a filled test tube ({@code projectnublar:dino_data}). */
+    /** The genome of an egg or a dinosaur-embryo syringe ({@code projectnublar:dino_data}). */
     public static final DeferredSupplier<DataComponentType<DinoData>> DINO_DATA = COMPONENTS.register("dino_data",
             () -> DataComponentType.<DinoData>builder()
                     .persistent(DinoData.CODEC).networkSynchronized(DinoData.STREAM_CODEC).build());
@@ -48,7 +48,7 @@ public class DataComponentInit {
                     .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
     /**
-     * The hidden colours that ride beside {@link #DINO_DATA} on a tube or an egg ({@code
+     * The hidden colours that ride beside {@link #DINO_DATA} on a syringe or an egg ({@code
      * projectnublar:hidden_colours}, D927); a stack of a genome that hides none has no such
      * component.
      */

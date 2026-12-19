@@ -511,9 +511,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             machine.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, 16));
             machine.setItem(
                     SequencerMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, 16));
-            machine.setItem(
-                    SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
-                    new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+            machine.setItem(SequencerMachine.SLOT_EMBRYO_INPUT, SequencerPlayer.birdEmbryo());
         }
 
         /** Five dinosaurs and 25 animals; Brachiosaurus is first by name, so its card shows. */

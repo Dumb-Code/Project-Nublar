@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -24,22 +25,18 @@ import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
-import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
-import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.ItemInit;
-import net.dumbcode.projectnublar.registry.TagInit;
+import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -48,7 +45,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -70,12 +66,14 @@ import org.slf4j.LoggerFactory;
  *       holds at its end with {@code OUTPUT_FULL}. The drive slot holds one drive
  *       ({@link #getMaxStackSize(ItemStack)}), so a run writes exactly one drive.</li>
  *   <li><b>Ingredient intake</b>: water buckets, bone matter, sugar and plant matter in their
- *       slots fill four levels, up to the limits of the tank upgrade. The intake runs at each slot
- *       change on the server ({@link #setChanged}) and takes all that fits; an idle machine does
- *       no work on a tick.</li>
- *   <li><b>Synthesis</b> (task 1, {@link SynthesisTask}): while switched on ({@link #toggleSynth})
- *       and while the inputs are there, it fills an empty test tube with the Edit tab's
- *       {@link DinoData}; its run time is the chip's synthesis time.</li>
+ *       slots fill four levels, up to the limits of the tank upgrade, and pipes fill the water
+ *       ({@link #machineTank}). The intake runs just before each rules check
+ *       ({@link #prepareInputs}) and takes all that fits; an idle machine does no work on a
+ *       tick.</li>
+ *   <li><b>Synthesis</b> (task 1, {@link SynthesisTask}): while switched on
+ *       ({@link #beginSynthesis}) and while the inputs are there, it turns a bird Embryo Syringe
+ *       into a dinosaur-embryo syringe with the {@link DinoData} that the Edit tab had at Begin;
+ *       its run time is the chip's synthesis time.</li>
  * </ol>
  * Both jobs can run at once, and then the Sequencer draws the sum of their draws (D506,
  * {@link #powerDraw}). The framework pays each tick from the 1,000 FE buffer and raises
@@ -109,13 +107,13 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * run holds at its end.
      */
     public static final int DATA_SEQUENCING_SECONDS_LEFT = 1;
-    /** The menu data index of the water level in mB. */
+    /** The menu data index of the water level in mB, less the share that the run has used. */
     public static final int DATA_WATER_LEVEL = 2;
-    /** The menu data index of the bone matter level. */
+    /** The menu data index of the bone matter level, less the share that the run has used. */
     public static final int DATA_BONE_MATTER_LEVEL = 3;
-    /** The menu data index of the sugar level. */
+    /** The menu data index of the sugar level, less the share that the run has used. */
     public static final int DATA_SUGAR_LEVEL = 4;
-    /** The menu data index of the plant matter level. */
+    /** The menu data index of the plant matter level, less the share that the run has used. */
     public static final int DATA_PLANT_MATTER_LEVEL = 5;
     /** The menu data index of the synthesis progress in ticks. */
     public static final int DATA_SYNTH_TIME = 6;
@@ -124,8 +122,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** The menu data index of the water limit in mB. */
     public static final int DATA_MAX_WATER_LEVEL = 8;
     /**
-     * The menu data index of the synthesis run time in ticks: the chip's (at most 12,000), or the
-     * turbo time.
+     * The menu data index of the synthesis run time in ticks: the chip's (at most 32,400, the
+     * largest time of the config), or the turbo time.
      */
     public static final int DATA_MAX_SYNTH_TIME = 9;
     /**
@@ -133,8 +131,26 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * slot, so that no run starts; else 0. It names no species, also for an unidentified sample.
      */
     public static final int DATA_SAMPLE_FULL = 10;
+    /** The menu data index of the water that one synthesis run uses, in mB. */
+    public static final int DATA_WATER_COST = 11;
+    /** The menu data index of the sugar that one synthesis run uses. */
+    public static final int DATA_SUGAR_COST = 12;
+    /** The menu data index of the bone matter that one synthesis run uses. */
+    public static final int DATA_BONE_MATTER_COST = 13;
+    /** The menu data index of the plant matter that one synthesis run uses. */
+    public static final int DATA_PLANT_MATTER_COST = 14;
+    /**
+     * The menu data index of why Begin cannot start, or why the run waits: the
+     * {@link SynthesisBlock#id} of {@link #synthesisBlock}.
+     */
+    public static final int DATA_SYNTHESIS_BLOCK = 15;
+    /**
+     * The menu data index of the synthesis runs that ended with a syringe since the Sequencer was
+     * made or loaded, modulo 32,768. The screen reads a change of it as "a run ended".
+     */
+    public static final int DATA_SYNTHESIS_DONE = 16;
     /** The number of menu data values of {@link #sequencerData}. */
-    public static final int DATA_COUNT = 11;
+    public static final int DATA_COUNT = 17;
 
     /**
      * The mod's logger, the one that {@code Constants.LOG} holds: SLF4J keeps one logger per name.
@@ -144,14 +160,6 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      */
     private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
-    /** The save key of the water level. */
-    private static final String WATER_LEVEL_TAG = "waterLevel";
-    /** The save key of the bone matter level. */
-    private static final String BONE_MATTER_LEVEL_TAG = "boneMatterLevel";
-    /** The save key of the sugar level. */
-    private static final String SUGAR_LEVEL_TAG = "sugarLevel";
-    /** The save key of the plant matter level. */
-    private static final String PLANT_MATTER_LEVEL_TAG = "plantMatterLevel";
     /** The save and sync key of the Edit data. */
     private static final String DINO_DATA_TAG = "DinoData";
     /** The save and sync key of the synthesis switch. */
@@ -170,24 +178,13 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final int OLD_CELL_REMOVAL_FLAGS = Block.UPDATE_CLIENTS
             | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 
-    /** The water limit with no tank, in mB. */
-    private static final int DEFAULT_MAX_WATER_LEVEL = 1_000;
-    /** The limit of the other three levels with no tank. */
-    private static final int DEFAULT_MAX_PLANT_MATTER_LEVEL = 16;
-    /** The water of one bucket, in mB. */
-    private static final int WATER_PER_BUCKET = 1_000;
-    /** The water of one synthesis run, in mB. */
-    private static final int SYNTH_WATER_COST = 500;
-    /** The bone matter, sugar and plant matter of one synthesis run, each. */
-    private static final int SYNTH_RESOURCE_COST = 8;
-    /** The synthesis draw with no chip, or with a chip other than iron and gold, in FE. */
-    private static final int BASE_SYNTHESIS_DRAW_FE = 32;
-    /** The synthesis draw that a gold chip adds, in FE. */
-    private static final int GOLD_CHIP_EXTRA_DRAW_FE = 32;
-    /** The synthesis draw that an iron chip adds, in FE. */
-    private static final int IRON_CHIP_EXTRA_DRAW_FE = 16;
-    /** The most drives that the drive slot holds, so a run writes exactly one drive. */
-    private static final int DRIVE_SLOT_LIMIT = 1;
+    /** One above the largest count of {@link #DATA_SYNTHESIS_DONE}, which a signed short holds. */
+    private static final int SYNTHESIS_DONE_LIMIT = 32_768;
+    /**
+     * The most drives that the drive slot holds, so a run writes exactly one drive, and the most
+     * water buckets that the water slot holds, so the empty bucket has room there.
+     */
+    private static final int ONE_ITEM_LIMIT = 1;
     /** The sounds that {@link #soundsPlayed} counts, in the order of its counters. */
     private static final List<Supplier<SoundEvent>> COUNTED_SOUNDS =
             List.of(
@@ -203,12 +200,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** How often each of {@link #COUNTED_SOUNDS} played on the server; never saved. */
     private final int[] soundCounts = new int[COUNTED_SOUNDS.size()];
     private final SequenceTask sequence = new SequenceTask(this);
-    private int waterLevel;
-    private int boneMatterLevel;
-    private int sugarLevel;
-    private int plantMatterLevel;
+    private final SynthesisTask synthesis = new SynthesisTask(this);
+    /** The value of {@link #DATA_SYNTHESIS_DONE}; never saved. */
+    private int synthesisDoneCount;
     private DinoData dinoData = new DinoData();
-    /** The hidden colours beside {@link #dinoData}, with the saved keys of a newer build. */
+    /** The hidden colours of the Edit data and of the run, with the saved keys of a newer build. */
     private HiddenColours.SavedCompound addedSave = HiddenColours.SavedCompound.EMPTY;
     private boolean synthesizing;
     private @Nullable DyeColor dyeColor;
@@ -256,24 +252,26 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** Returns the sequencing task, then the synthesis task. */
     @Override
     protected List<MachineTask> createTasks() {
-        return List.of(this.sequence, new SynthesisTask(this));
+        return List.of(this.sequence, this.synthesis);
     }
 
     /**
      * Returns {@code NO_INPUT} while a sample waits for a drive or synthesis is switched on
      * with an input missing. Returns {@code OUTPUT_FULL} while a sequencing run holds at its
-     * end for room in the leftover slot.
+     * end for room in the leftover slot, or synthesis is switched on with an item in its output
+     * slot.
      */
     @Override
     protected int findIssues() {
         boolean hasDrive =
                 getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem;
         boolean hasSample = SequencerMachine.isSample(getItem(SequencerMachine.SLOT_DNA_INPUT));
-        boolean synthesisWaits = this.synthesizing && !hasSynthesisInputs();
+        boolean synthesisWaits = this.synthesizing && this.synthesis.inputMissing();
         int issues = (hasSample && !hasDrive) || synthesisWaits
                 ? 1 << MachineIssue.NO_INPUT.bit()
                 : 0;
-        if (this.sequence.waitsForRoom()) {
+        if (this.sequence.waitsForRoom()
+                || (this.synthesizing && this.synthesis.outputHoldsItem())) {
             issues |= 1 << MachineIssue.OUTPUT_FULL.bit();
         }
         return issues;
@@ -288,32 +286,52 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      */
     @Override
     public int powerDraw() {
-        List<MachineTask> all = tasks();
-        int draw = 0;
-        if (all.get(SequencerMachine.SEQUENCE_TASK).running()) {
+        return drawWith(this.synthesis.running());
+    }
+
+    /**
+     * Returns the draw of a tick with synthesis on or off: the one sum of {@link #powerDraw} and
+     * of the power that Begin needs.
+     *
+     * @param synthesis true to add the synthesis draw
+     * @return the draw in FE, at most the buffer's size
+     */
+    int drawWith(boolean synthesis) {
+        int draw = synthesis ? calculateEnergyConsumption() : 0;
+        if (this.sequence.running()) {
             draw += this.sequence.drawFePerTick();
-        }
-        if (all.get(SequencerMachine.SYNTHESIS_TASK).running()) {
-            draw += calculateEnergyConsumption();
         }
         return Math.min(draw, getEnergyStorage().getCapacity());
     }
 
     /**
-     * Returns the synthesis draw per tick: 32 FE, plus 32 with a gold chip or 16 with an iron
-     * chip (the values of the Sequencer before the framework; F1.6 sets the synthesis draw).
+     * Returns the synthesis draw per tick of the chip tier
+     * ({@code power.machine_draw.sequencer.synthesis}: 20 FE with no chip, then 30, 55 and 115 by
+     * default).
      *
      * @return the draw in FE per tick
      */
     public int calculateEnergyConsumption() {
-        Item chip = getItem(SequencerMachine.SLOT_CHIP).getItem();
-        if (chip == ItemInit.GOLD_COMPUTER_CHIP.get()) {
-            return BASE_SYNTHESIS_DRAW_FE + GOLD_CHIP_EXTRA_DRAW_FE;
+        return NublarConfig.sequencerSynthesisDrawFePerTick(tier(SequencerMachine.CHIP_UPGRADE));
+    }
+
+    /** Returns the water store, which pipes fill through any cell; nothing comes out of it. */
+    @Override
+    protected FluidTank machineTank() {
+        return this.synthesis.waterTank();
+    }
+
+    /**
+     * Takes the ingredients in on a finished machine, as the Processor takes its water bucket, then
+     * works out why synthesis cannot start or waits ({@link SynthesisTask#updateBlock}). The tiers
+     * are new here, so a tank that went in or out counts at once.
+     */
+    @Override
+    protected void prepareInputs() {
+        if (isAssembled()) {
+            this.synthesis.takeIngredients();
         }
-        if (chip == ItemInit.IRON_COMPUTER_CHIP.get()) {
-            return BASE_SYNTHESIS_DRAW_FE + IRON_CHIP_EXTRA_DRAW_FE;
-        }
-        return BASE_SYNTHESIS_DRAW_FE;
+        this.synthesis.updateBlock();
     }
 
     /** Returns the Edit tab's data: the species and genes of the next synthesis. */
@@ -337,10 +355,20 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Returns the hidden colours of the Edit data's layers (D927), for the view of the player at
-     * the screen and for the tube. In the save and in no update tag: none on the client.
+     * the screen and for the next synthesis run. In the save and in no update tag: none on the
+     * client.
      */
     public HiddenColours hiddenColours() {
         return this.addedSave.colours();
+    }
+
+    /**
+     * Returns the hidden colours of the genome that Begin gave the synthesis run, for its syringe;
+     * none with no run, and for a run of a save without them. As {@link #hiddenColours}, in the
+     * save and in no update tag.
+     */
+    HiddenColours runHiddenColours() {
+        return this.addedSave.runColours();
     }
 
     /**
@@ -463,54 +491,158 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns true when Begin may switch synthesis on: an empty test tube and enough of each
-     * level are there, and the buffer holds more than one tick of the synthesis draw (the rule of
-     * the Sequencer before the framework).
+     * Returns why Begin cannot start a run, or, while synthesis is switched on, why the run waits:
+     * the first reason that holds, {@code NONE} when nothing does. {@code WAIT} before the first
+     * rules check. Server only: the client reads {@link #DATA_SYNTHESIS_BLOCK}.
      */
-    public boolean canSynth() {
-        return hasSynthesisInputs()
-                && getEnergyStorage().getEnergy() > calculateEnergyConsumption();
+    public SynthesisBlock synthesisBlock() {
+        return this.synthesis.block();
     }
 
     /**
-     * Begin: switches synthesis on when it is off and {@link #canSynth} holds, and off when it is
-     * on. When {@code canSynth} does not hold, it switches synthesis off and sets the synthesis
-     * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
-     * way keeps its progress, as every framework task does. Edit data with no dinosaur base takes
-     * the drive's default base first, and Begin refuses it when the drive gives none at the clone
-     * threshold ({@link #takeDinosaurBase}): synthesis stays off and prints nothing. This is Begin
-     * with no pick, as a menu button press and the GameTests send it.
+     * Returns true when Begin can start a run: synthesis is switched off and {@link
+     * #synthesisBlock} names no reason.
      */
+    public boolean canSynth() {
+        return !this.synthesizing && synthesisBlock() == SynthesisBlock.NONE;
+    }
+
+    /**
+     * Starts a GameTest run only. Skips the drive check for stored edits because a fixture can
+     * supply its own species facts. The base still needs enough DNA to clone.
+     *
+     * @param picked the picked dinosaur, or null for none
+     * @return true when the run started
+     */
+    public boolean beginSynthesis(@Nullable EntityType<?> picked) {
+        return startSynthesis(picked, null);
+    }
+
+    /**
+     * Gives the run the genome that the Edit tab shows for the drive in the slot (D931, {@link
+     * EditRules#genomeToPrint}): the Edit data when this drive allows them, else their form for the
+     * Edit tab, else a clean genome of their base. The Edit data themselves stay. Edit data with no
+     * dinosaur base take the drive's default base first. A late Begin never stops a run.
+     *
+     * @param picked the dinosaur of the Sequence tab's selection, which Edit data with no dinosaur
+     *               base takes when the drive holds it at the clone threshold; null for none
+     * @param base the server's facts for the stored base before the pick
+     * @return true when the run started
+     * @throws NullPointerException if the base facts are null
+     */
+    public boolean beginSynthesis(@Nullable EntityType<?> picked, BaseSpecies base) {
+        return startSynthesis(picked, Objects.requireNonNull(base, "base"));
+    }
+
+    private boolean startSynthesis(@Nullable EntityType<?> picked, @Nullable BaseSpecies base) {
+        if (this.synthesizing || !this.synthesis.canBegin(picked) || !takeDinosaurBase(picked)) {
+            return false;
+        }
+        beginRun(base);
+        switchSynthesis(true);
+        return true;
+    }
+
+    /**
+     * Gives the run a copy of the Edit data, or the genome that Begin makes of them, with the
+     * drive's id. The hidden colours of the Edit data go with it, but a clean genome hides nothing.
+     */
+    private void beginRun(@Nullable BaseSpecies base) {
+        DinoData stored = this.dinoData;
+        // When the stored base was missing, takeDinosaurBase just checked a clean genome.
+        if (base == null || !base.dinosaur()) {
+            beginRun(stored.copy(), hiddenColours());
+            return;
+        }
+        if (this.level instanceof ServerLevel server && nameDrive(server)) {
+            setChanged();
+        }
+        DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
+        EditContext context = EditContext.of(drive, base);
+        DinoData chosen = EditRules.genomeToPrint(stored, context);
+        if (chosen == stored) {
+            beginRun(stored.copy(), hiddenColours());
+            return;
+        }
+        boolean isClean = chosen.equals(DefaultBase.cleanGenome(stored.getBaseDino()));
+        beginRun(
+                EditRules.storedGenome(chosen, context, chosen),
+                isClean ? HiddenColours.NONE : hiddenColours());
+    }
+
+    private void beginRun(DinoData genome, HiddenColours hidden) {
+        this.synthesis.begin(genome);
+        this.addedSave = this.addedSave.withRun(hidden);
+    }
+
+    /**
+     * Cancel: switches synthesis off, takes the share of the ingredients that the run has used and
+     * sets its progress to 0 ({@link SynthesisTask#cancel}). The bird Embryo Syringe stays in its
+     * slot, and the drive is not read. Does nothing while synthesis is off.
+     */
+    public void cancelSynthesis() {
+        if (!this.synthesizing) {
+            return;
+        }
+        this.synthesis.cancel();
+        switchSynthesis(false);
+    }
+
+    /**
+     * Sets the switch, works out the reason for the new state and tells the clients. Off ends the
+     * run, so its hidden colours go.
+     */
+    private void switchSynthesis(boolean on) {
+        this.synthesizing = on;
+        if (!on) {
+            this.addedSave = this.addedSave.withRun(HiddenColours.NONE);
+        }
+        this.synthesis.updateBlock();
+        markSyncDirty();
+        setChanged();
+    }
+
+    /**
+     * Asks for a rules check and marks the chunk for saving after a pipe filled the water store. It
+     * does nothing with the chunk while the block entity has no level.
+     */
+    void synthesisStoresChanged() {
+        markRulesDirty();
+        if (this.level != null) {
+            this.level.blockEntityChanged(this.worldPosition);
+        }
+    }
+
+    /** Counts a run that ended with a syringe ({@link #DATA_SYNTHESIS_DONE}) and switches off. */
+    void synthesisDone() {
+        this.synthesisDoneCount = (this.synthesisDoneCount + 1) % SYNTHESIS_DONE_LIMIT;
+        switchSynthesis(false);
+    }
+
+    /** Starts or cancels a GameTest run without a pick. */
     public void toggleSynth() {
         toggleSynth(null);
     }
 
     /**
-     * Begin with the dinosaur that the Synthesis tab sends from the Sequence tab's selection
-     * ({@code BasePickPayload}): as {@link #toggleSynth()}, where Edit data with no dinosaur base
-     * takes the picked dinosaur when the drive holds it at the clone threshold.
+     * Starts a GameTest run with a pick ({@link #beginSynthesis(EntityType)}) when synthesis is
+     * off, and cancels it ({@link #cancelSynthesis}) when it is on.
      *
      * @param picked the picked dinosaur, or null for none
      */
     public void toggleSynth(@Nullable EntityType<?> picked) {
-        boolean canStart = canSynth();
-        boolean on = canStart && !this.synthesizing && takeDinosaurBase(picked);
-        if (on != this.synthesizing) {
-            this.synthesizing = on;
-            markSyncDirty();
+        if (this.synthesizing) {
+            cancelSynthesis();
+        } else {
+            beginSynthesis(picked);
         }
-        if (!canStart
-                && tasks().get(SequencerMachine.SYNTHESIS_TASK) instanceof SynthesisTask synthesis) {
-            synthesis.restartRun();
-        }
-        setChanged();
     }
 
     /**
      * Returns true when the Edit data has a dinosaur base for synthesis. Edit data with none, such
      * as that of a Sequencer that no edit has touched (its save gives it the Pig, P131), takes the
      * drive's default base first ({@link DefaultBase#of}): the server checks and stores a clean
-     * genome of it as it does an edit ({@link #applyEdit}), so the printed tube has the base that
+     * genome of it as it does an edit ({@link #applyEdit}), so the synthesized embryo has the base that
      * the Edit tab shows: the picked dinosaur when the drive holds it at the clone threshold, else
      * the drive's first dinosaur by id at the threshold. Edit data with a dinosaur base stays, so
      * a late pick never replaces a genome that a player's edit stored ({@code BasePickPayload}).
@@ -601,113 +733,53 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns true when an empty test tube ({@link SequencerMachine#isEmptyTube}: no DNA or
-     * synthesis data) and enough of each level for one run are there.
-     */
-    boolean hasSynthesisInputs() {
-        return SequencerMachine.isEmptyTube(getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT))
-                && this.waterLevel >= SYNTH_WATER_COST
-                && this.boneMatterLevel >= SYNTH_RESOURCE_COST
-                && this.sugarLevel >= SYNTH_RESOURCE_COST
-                && this.plantMatterLevel >= SYNTH_RESOURCE_COST;
-    }
-
-    /**
-     * Returns the synthesis run time: the chip's synthesis time (D139: iron 7, gold 4, diamond 2
-     * minutes), or 10 minutes with no chip; at least 1 tick, because a run takes at least one.
-     */
-    int synthesisRunTicks() {
-        ItemStack chip = getItem(SequencerMachine.SLOT_CHIP);
-        int ticks = chip.getItem() instanceof ComputerChipItem item
-                ? item.getMaxSynthTime()
-                : SynthesisTask.BASE_RUN_TIME_TICKS;
-        return Math.max(1, ticks);
-    }
-
-    /**
-     * Ends one synthesis run: the levels pay its cost, a new test tube with the Edit data and its
-     * hidden colours goes to the output slot (in place of what is there, the rule before the
-     * framework), the empty tube input loses one tube and synthesis switches off. Does nothing when
-     * the rules no longer hold. Edit data that has no dinosaur base at the end, and that the drive
-     * in the slot cannot give one ({@link #takeDinosaurBase}), switches synthesis off with nothing
-     * printed or paid.
-     */
-    void finishSynthesis() {
-        if (!this.synthesizing || !hasSynthesisInputs()) {
-            return;
-        }
-        if (!takeDinosaurBase(null)) {
-            // Edit data with no dinosaur base, such as a run saved before Begin checked it, and
-            // the drive gives none now: nothing is printed and nothing is paid.
-            this.synthesizing = false;
-            markSyncDirty();
-            return;
-        }
-        this.waterLevel -= SYNTH_WATER_COST;
-        this.boneMatterLevel -= SYNTH_RESOURCE_COST;
-        this.sugarLevel -= SYNTH_RESOURCE_COST;
-        this.plantMatterLevel -= SYNTH_RESOURCE_COST;
-        this.synthesizing = false;
-        markSyncDirty();
-        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        this.dinoData.saveTo(tube);
-        hiddenColours().saveTo(tube);
-        setItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, tube);
-        removeItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, 1);
-    }
-
-    /** Returns the water limit: the tank's synthesis water, else 1,000 mB. */
-    private int maxWaterLevel() {
-        return getItem(SequencerMachine.SLOT_TANK).getItem() instanceof TankItem tank
-                ? tank.getSynthFluid()
-                : DEFAULT_MAX_WATER_LEVEL;
-    }
-
-    /** Returns the limit of bone matter, sugar and plant matter: the tank's, else 16. */
-    private int maxPlantMatterLevel() {
-        return getItem(SequencerMachine.SLOT_TANK).getItem() instanceof TankItem tank
-                ? tank.getSynthPlant()
-                : DEFAULT_MAX_PLANT_MATTER_LEVEL;
-    }
-
-    /**
-     * Returns 1 for a drive, so the drive slot holds one drive and a run writes exactly one; for
-     * any other item the container's limit. A drive goes into no other slot. The menu's slots
-     * and the loaders' item wrappers ask this limit for each item.
+     * Returns 1 for a drive, so the drive slot holds one drive and a run writes exactly one, and
+     * for a water bucket, also one that stacks; for any other item the container's limit. Each of
+     * the two goes into no other slot. The menu's slots and the loaders' item wrappers ask this
+     * limit for each item.
      */
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        return stack.getItem() instanceof DiskStorageItem
-                ? DRIVE_SLOT_LIMIT
-                : super.getMaxStackSize(stack);
+        return goesInAlone(stack) ? ONE_ITEM_LIMIT : super.getMaxStackSize(stack);
+    }
+
+    /** Returns true for a drive and a water bucket: their slots hold one item. */
+    private static boolean goesInAlone(ItemStack stack) {
+        return stack.getItem() instanceof DiskStorageItem || stack.is(Items.WATER_BUCKET);
     }
 
     /**
-     * Adds one rule to the framework's: the drive slot takes a drive only while it is empty. A
-     * vanilla hopper grows a stack in a slot up to the item's own limit, so this keeps a hopper
-     * from putting a second drive in.
+     * Adds one rule to the framework's: the drive slot takes a drive, and the water slot a water
+     * bucket, only while it is empty. A vanilla hopper grows a stack in a slot up to the item's own
+     * limit, so this keeps a hopper from putting a second one in.
      */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         return super.canPlaceItem(slot, stack)
-                && (slot != SequencerMachine.SLOT_STORAGE || getItem(slot).isEmpty());
+                && (!goesInAlone(stack) || getItem(slot).isEmpty());
+    }
+
+    /** Adds one rule to the framework's: only an empty bucket comes out of the water slot. */
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return (slot != SequencerMachine.SLOT_WATER || stack.is(Items.BUCKET))
+                && super.canTakeItemThroughFace(slot, stack, side);
     }
 
     /**
-     * Takes the ingredients in and lets the sequencing run check its drive and sample
-     * ({@link SequenceTask#slotsChanged}), then marks the block entity changed as the framework
-     * does. Every slot change ends here, so the levels take what their slots hold at once, and a
-     * swapped drive or sample starts the run again at once. A pipe that only tests a transfer
-     * changes nothing: the item wrappers of both loaders call this method when a transaction is
-     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}). After the
-     * run's check, the drive takes the hatches that wait for it ({@link #takeHatchNews}), and the
-     * Edit data loses a sure pick that the drive does not allow ({@link #dropLostSure}).
+     * Lets the sequencing run check its drive and sample ({@link SequenceTask#slotsChanged}), then
+     * marks the block entity changed as the framework does. Every slot change ends here, so a
+     * swapped drive or sample starts the run again at once; the ingredients go in at the next tick
+     * ({@link #prepareInputs}). A pipe that only tests a transfer changes nothing: the item
+     * wrappers of both loaders call this method when a transaction is committed, never for a
+     * proposed slot content ({@code SequencerPipeGameTests}). After the run's check, the drive
+     * takes the hatches that wait for it ({@link #takeHatchNews}), and the Edit data loses a sure
+     * pick that the drive does not allow ({@link #dropLostSure}).
      */
     @Override
     public void setChanged() {
         if (this.level instanceof ServerLevel server) {
             seeDrive(driveInSlot());
-            takeIngredients();
             this.sequence.slotsChanged();
             // After the run's check, so a drive that just went in has started the run again.
             takeHatchNews(server);
@@ -741,40 +813,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Fills the levels from the ingredient slots: one water bucket while 1,000 mB fit (the bucket
-     * stays as an empty one), and as many bone matter, sugar and plant matter items as fit. It
-     * changes the stacks in place; the caller marks the change.
-     */
-    private void takeIngredients() {
-        NonNullList<ItemStack> items = getItems();
-        if (items.get(SequencerMachine.SLOT_WATER).is(Items.WATER_BUCKET)
-                && this.waterLevel <= maxWaterLevel() - WATER_PER_BUCKET) {
-            this.waterLevel += WATER_PER_BUCKET;
-            items.set(SequencerMachine.SLOT_WATER, new ItemStack(Items.BUCKET));
-        }
-        int limit = maxPlantMatterLevel();
-        this.boneMatterLevel = take(items.get(SequencerMachine.SLOT_BONE_MATTER),
-                TagInit.BONE_MATTER, this.boneMatterLevel, limit);
-        this.sugarLevel = take(items.get(SequencerMachine.SLOT_SUGAR), TagInit.SUGAR,
-                this.sugarLevel, limit);
-        this.plantMatterLevel = take(items.get(SequencerMachine.SLOT_PLANT_MATTER),
-                TagInit.PLANT_MATTER, this.plantMatterLevel, limit);
-    }
-
-    /** Moves as many items of the tag from the stack into a level as fit under the limit. */
-    private static int take(ItemStack stack, TagKey<Item> tag, int level, int limit) {
-        if (level >= limit || !stack.is(tag)) {
-            return level;
-        }
-        int taken = Math.min(stack.getCount(), limit - level);
-        stack.shrink(taken);
-        return level + taken;
-    }
-
-    /**
-     * Gives the drive in the slot an id when it has none (F1.5 Task 9): a random UUID, as vanilla
-     * makes an entity's. Only a screen opening and an applied edit call it, so a drive that a pipe
-     * or a hopper puts in stays the stack it was. The caller marks the change.
+     * Gives the drive in the slot an id when it has none (F1.5 Task 9). Opening the screen,
+     * applying an edit or pressing Begin can give it an id. A pipe or hopper transfer alone
+     * leaves the stack unchanged. The caller marks the change.
      *
      * @return true when the drive changed
      */
@@ -878,16 +919,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Writes the four levels, the Edit data, the synthesis switch, the dye colour (by its name;
-     * none written when there is none), the sequencing run's hold and sample
-     * ({@link SequenceTask#save}) and the hidden colours.
+     * Writes the four levels and the genome of a synthesis run ({@link SynthesisTask#save}), the
+     * Edit data, the synthesis switch, the dye colour (by its name; none written when there is
+     * none), the sequencing run's hold and sample ({@link SequenceTask#save}) and the hidden
+     * colours of the Edit data and of the synthesis run.
      */
     @Override
     protected void saveMachine(ValueOutput output) {
-        output.putInt(WATER_LEVEL_TAG, this.waterLevel);
-        output.putInt(BONE_MATTER_LEVEL_TAG, this.boneMatterLevel);
-        output.putInt(SUGAR_LEVEL_TAG, this.sugarLevel);
-        output.putInt(PLANT_MATTER_LEVEL_TAG, this.plantMatterLevel);
+        this.synthesis.save(output);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
         output.storeNullable(DYE_COLOR_TAG, DyeColor.CODEC, this.dyeColor);
@@ -905,10 +944,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      */
     @Override
     protected void loadMachine(ValueInput input) {
-        this.waterLevel = input.getIntOr(WATER_LEVEL_TAG, 0);
-        this.boneMatterLevel = input.getIntOr(BONE_MATTER_LEVEL_TAG, 0);
-        this.sugarLevel = input.getIntOr(SUGAR_LEVEL_TAG, 0);
-        this.plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
+        this.synthesis.load(input);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
         this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
@@ -976,21 +1012,30 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                         SequencerBlockEntity.this.sequence.shownPerMille();
                 case DATA_SEQUENCING_SECONDS_LEFT ->
                         SequencerBlockEntity.this.sequence.shownSecondsLeft();
-                case DATA_WATER_LEVEL -> SequencerBlockEntity.this.waterLevel;
-                case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel;
-                case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel;
-                case DATA_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.plantMatterLevel;
+                case DATA_WATER_LEVEL -> SequencerBlockEntity.this.synthesis.shownWaterMb();
+                case DATA_BONE_MATTER_LEVEL ->
+                        SequencerBlockEntity.this.synthesis.shownBoneMatter();
+                case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.synthesis.shownSugar();
+                case DATA_PLANT_MATTER_LEVEL ->
+                        SequencerBlockEntity.this.synthesis.shownPlantMatter();
                 // A stopped run keeps its ticks, and a faster chip or turbo can make the run shorter.
                 case DATA_SYNTH_TIME ->
                         Math.min(
-                                tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks(),
-                                tasks().get(SequencerMachine.SYNTHESIS_TASK).currentRunTimeTicks());
-                case DATA_MAX_PLANT_MATTER_LEVEL -> maxPlantMatterLevel();
-                case DATA_MAX_WATER_LEVEL -> maxWaterLevel();
+                                SequencerBlockEntity.this.synthesis.progressTicks(),
+                                SequencerBlockEntity.this.synthesis.currentRunTimeTicks());
+                case DATA_MAX_PLANT_MATTER_LEVEL ->
+                        SequencerBlockEntity.this.synthesis.matterLimit();
+                case DATA_MAX_WATER_LEVEL -> SequencerBlockEntity.this.synthesis.waterLimitMb();
                 case DATA_MAX_SYNTH_TIME ->
-                        tasks().get(SequencerMachine.SYNTHESIS_TASK).currentRunTimeTicks();
+                        SequencerBlockEntity.this.synthesis.currentRunTimeTicks();
                 case DATA_SAMPLE_FULL ->
                         SequencerBlockEntity.this.sequence.sampleIsFull() ? 1 : 0;
+                case DATA_WATER_COST -> NublarConfig.sequencerWaterPerRunMb();
+                case DATA_SUGAR_COST -> NublarConfig.sequencerSugarPerRun();
+                case DATA_BONE_MATTER_COST -> NublarConfig.sequencerBoneMatterPerRun();
+                case DATA_PLANT_MATTER_COST -> NublarConfig.sequencerPlantMatterPerRun();
+                case DATA_SYNTHESIS_BLOCK -> synthesisBlock().id();
+                case DATA_SYNTHESIS_DONE -> SequencerBlockEntity.this.synthesisDoneCount;
                 default -> 0;
             };
         }

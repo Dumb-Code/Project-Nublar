@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
  */
 class EditRulesTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final Genes.Gene IMMUNITY =
             new Genes.Gene("immunity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
     private static final Genes.Gene COLOUR =
@@ -279,6 +281,170 @@ class EditRulesTest {
 
         assertFalse(EditRules.isIsolated(full, GENDER, GeneTable.current()));
         assertFalse(EditRules.allNeedsMet(0, 0));
+    }
+
+    @Test
+    void beginKeepsAStoredGenderPickBelowTheThresholdForANewPick() {
+        DinoData stored = cleanBase().withGenderChoice(GenderChoice.MALE, false);
+        EditContext context = printContext(printDrive(0.6));
+
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(stored, context));
+        assertEquals(EditVerdict.OK, EditRules.check(stored, context, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void beginKeepsTheStoredGenomeWhenOnlyItsColoursAreLocked() {
+        DinoData stored = cleanBase().withLayerColours(Map.of(BASE, LayerColour.of(0x123456)));
+        EditContext context = printContext(printDrive(1.0));
+
+        assertEquals(EditVerdict.COLOUR_LOCKED, EditRules.check(stored, context, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void aWeakerDriveGetsACleanGenomeAndLeavesTheEditsInPlace() {
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+        DinoData before = stored.copy();
+        EditContext full = printContext(printDrive(1.0));
+        EditContext weak = printContext(printDrive(0.5));
+
+        assertEquals(EditVerdict.OK, EditRules.check(stored, full, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, full));
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(stored, weak, stored));
+        assertEquals(cleanBase(), EditRules.genomeToPrint(stored, weak));
+        assertEquals(before, stored);
+    }
+
+    /**
+     * A stored mix with less base than the least share (D919): Begin prints it as the Edit tab
+     * shows it, with each donor cut in proportion and every other part as it is.
+     */
+    @Test
+    void beginCutsTheDonorsOfAStoredMixToTheBaseFloor() {
+        DinoData stored = mix(40, 40, 20);
+        stored.setGeneValue(IMMUNITY, 5);
+        DinoData before = stored.copy();
+        EditContext context = printContext(printDrive(1.0));
+        DinoData cut = mix(50, 33, 17);
+        cut.setGeneValue(IMMUNITY, 5);
+
+        assertEquals(EditVerdict.BASE_BELOW_MIN_SHARE, EditRules.check(stored, context, stored));
+        assertEquals(cut, EditRules.genomeToPrint(stored, context));
+        assertEquals(before, stored);
+    }
+
+    /**
+     * Three equal donors cannot share 50 % in whole percents. The last one by its id gets less, so
+     * the screen and the server give one mix. Each order of the donor map must end so.
+     */
+    @Test
+    void theCutOfEqualDonorsFollowsTheirIds() {
+        EditGates gates = printContext(printDrive(1.0)).gates();
+        List<EntityType<?>> byId =
+                List.of(
+                        EntityTypes.CHICKEN,
+                        EntityTypes.COW,
+                        EntityTypes.FOX,
+                        EntityTypes.PIG,
+                        EntityTypes.TURTLE,
+                        EntityTypes.WOLF);
+        for (int first = 0; first < byId.size(); first++) {
+            for (int second = first + 1; second < byId.size(); second++) {
+                for (int last = second + 1; last < byId.size(); last++) {
+                    List<EntityType<?>> donors =
+                            List.of(byId.get(first), byId.get(second), byId.get(last));
+                    DinoData cut = EditForm.of(withDonors(40, donors, 20, 20, 20), gates);
+
+                    assertEquals(withDonors(50, donors, 17, 17, 16), cut);
+                }
+            }
+        }
+    }
+
+    /** The locked colours of a mix that Begin cuts stay, as those of one that it keeps. */
+    @Test
+    void beginKeepsTheLockedColoursOfAMixThatItCuts() {
+        Map<VariantLayer, LayerColour> locked = Map.of(BASE, LayerColour.of(0x123456));
+        EditContext context = printContext(printDrive(1.0));
+
+        DinoData printed =
+                EditRules.genomeToPrint(mix(40, 30, 30).withLayerColours(locked), context);
+
+        assertEquals(mix(50, 25, 25).withLayerColours(locked), printed);
+        assertEquals(EditVerdict.COLOUR_LOCKED, EditRules.check(printed, context));
+    }
+
+    /** A drive that refuses also the cut mix, here for its gene edit, gives a clean genome. */
+    @Test
+    void beginPrintsACleanGenomeWhenTheCutMixFailsToo() {
+        DinoData stored = mix(40, 60, 0);
+        stored.setGeneValue(IMMUNITY, 5);
+
+        assertEquals(cleanBase(), EditRules.genomeToPrint(stored, printContext(printDrive(0.5))));
+    }
+
+    @Test
+    void beginKeepsTheStoredGenomeWhenEvenTheCleanBaseFails() {
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+        EditContext context = printContext(printDrive(0.49));
+
+        assertEquals(EditVerdict.BASE_BELOW_CLONE_THRESHOLD, EditRules.check(cleanBase(), context));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void theScreenCanChooseACleanGenomeBeforeTheDriveHasAnId() {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.HORSE, 0.5);
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+
+        assertFalse(drive.hasId());
+        assertEquals(cleanBase(), EditRules.genomeToPrint(stored, printContext(drive)));
+    }
+
+    /** The horse stands in for a dinosaur with one colour layer. */
+    private static EditContext printContext(DriveData drive) {
+        BaseSpecies.ColourLayer layer = new BaseSpecies.ColourLayer(BASE, null);
+        BaseSpecies species =
+                new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET), List.of(layer));
+        return new EditContext(drive, GeneTable.current(), GATES, species);
+    }
+
+    private static DriveData printDrive(double baseFraction) {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.HORSE, baseFraction);
+        drive = add(drive, EntityTypes.PIG, 1.0);
+        return add(drive, EntityTypes.TURTLE, 1.0)
+                .withId(UUID.fromString("00000000-0000-0000-0000-00000000d001"));
+    }
+
+    /** The base with a pig and a turtle at these shares; a donor at 0 is not in the mix. */
+    private static DinoData mix(int base, int pig, int turtle) {
+        DinoData genome = cleanBase();
+        genome.setBasePercentage(base);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), pig);
+        if (turtle > 0) {
+            genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), turtle);
+        }
+        return genome;
+    }
+
+    private static DinoData withDonors(int base, List<EntityType<?>> donors, int... shares) {
+        DinoData genome = cleanBase();
+        genome.setBasePercentage(base);
+        for (int i = 0; i < shares.length; i++) {
+            genome.addEntity(new DinoData.EntityInfo(donors.get(i), null), shares[i]);
+        }
+        return genome;
+    }
+
+    private static DinoData cleanBase() {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.HORSE);
+        genome.setBasePercentage(100);
+        return genome;
     }
 
     private static DriveData drive(String json) {

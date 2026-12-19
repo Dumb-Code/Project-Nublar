@@ -316,7 +316,7 @@ public final class GenomeHatchGameTests {
      * that takes the drive to 80 %, the gender sure threshold, leaves it not sure with a free edit
      * slot, as the end of a sequencing run does: the drive in the slot changes in place, then the
      * slot change is marked. Only the player's click makes it sure (D906). Synthesis puts the sure
-     * genome in the tube, and the egg hatches a Male.
+     * genome in the syringe, and the egg hatches a Male.
      */
     public static void aStoredPickTurnsSureOnlyByAClickAtEightyPercent(GameTestHelper helper) {
         SequencerBlockEntity sequencer = rigAtSeventyFivePercent(helper);

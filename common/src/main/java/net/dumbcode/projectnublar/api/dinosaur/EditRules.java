@@ -460,6 +460,40 @@ public final class EditRules {
     }
 
     /**
+     * Chooses the genome that Begin prints, that the Edit tab starts from and that the risk line of
+     * the Synthesis tab shows. The first of these that the check passes, or refuses only for its
+     * locked colours: the stored genome, then its {@link EditForm}. Else a clean genome of the same
+     * base that the check passes. Else the stored genome.
+     *
+     * <p>The caller must leave the result unchanged. The drive needs no id here. At Begin the
+     * server gives the drive an id if needed and stamps it on a new genome with {@link
+     * #storedGenome}.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param context the current drive, gene table, editing values and stored base's facts
+     * @return a new genome when it replaces a refused one, otherwise {@code stored} itself
+     */
+    public static DinoData genomeToPrint(DinoData stored, EditContext context) {
+        EntityType<?> base = stored.getBaseDino();
+        if (base == null || keepsEdits(stored, context, stored)) {
+            return stored;
+        }
+        DinoData form = EditForm.of(stored, context.gates());
+        if (keepsEdits(form, context, stored)) {
+            return form;
+        }
+        DinoData clean = DefaultBase.cleanGenome(base);
+        return check(clean, context) == EditVerdict.OK ? clean : stored;
+    }
+
+    /** Whether the check passes a genome, or refuses it only for the colours that it locks. */
+    private static boolean keepsEdits(DinoData genome, EditContext context, DinoData stored) {
+        // The check asks for the colours last: it refuses nothing else in such a genome.
+        EditVerdict verdict = check(genome, context, stored);
+        return verdict == EditVerdict.OK || verdict == EditVerdict.COLOUR_LOCKED;
+    }
+
+    /**
      * Returns the genome that the server stores for a wish that passed {@link #check}: a copy with
      * the server's own derived values, never the wish's (Global constraints, "Server owns the
      * genome"): the layer colours that the colour rules give ({@link ApplyColours#resolved}), the

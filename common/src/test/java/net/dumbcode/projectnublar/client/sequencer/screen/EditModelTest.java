@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -337,21 +338,21 @@ class EditModelTest {
         stored.addEntity(new DinoData.EntityInfo(EntityTypes.TROPICAL_FISH, null), 50);
         DinoData before = stored.copy();
 
-        DinoData shown = EditModel.toNewForm(stored, GATES);
+        DinoData shown = EditForm.of(stored, GATES);
 
         assertEquals(50, shown.getBasePercentage(), TOLERANCE);
         assertEquals(20, shareOf(shown, EntityTypes.BEE));
         assertEquals(5, shareOf(shown, EntityTypes.GLOW_SQUID));
         assertEquals(25, shareOf(shown, EntityTypes.TROPICAL_FISH));
         assertEquals(before, stored, "the server's genome changed");
-        assertEquals(shown, EditModel.toNewForm(shown, GATES));
+        assertEquals(shown, EditForm.of(shown, GATES));
 
         DinoData small = baseOnly();
         small.setBasePercentage(0);
         small.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 50);
         small.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), 49);
         small.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), 1);
-        DinoData cut = EditModel.toNewForm(small, gates(50, 60));
+        DinoData cut = EditForm.of(small, gates(50, 60));
         assertEquals(60, cut.getBasePercentage(), TOLERANCE);
         assertEquals(20, shareOf(cut, EntityTypes.TURTLE));
         assertEquals(20, shareOf(cut, EntityTypes.WOLF));
@@ -369,7 +370,7 @@ class EditModelTest {
         stored.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 40);
         stored.addEntity(new DinoData.EntityInfo(EntityTypes.GLOW_SQUID, null), 10);
         stored.addEntity(new DinoData.EntityInfo(EntityTypes.TROPICAL_FISH, null), 50);
-        DinoData shown = EditModel.toNewForm(stored, gates(40, 50));
+        DinoData shown = EditForm.of(stored, gates(40, 50));
         assertEquals(50, shown.getBasePercentage(), TOLERANCE);
         assertEquals(20, shareOf(shown, EntityTypes.BEE));
         assertEquals(5, shareOf(shown, EntityTypes.GLOW_SQUID));
@@ -379,7 +380,7 @@ class EditModelTest {
         oneLarge.setBasePercentage(0);
         oneLarge.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 90);
         oneLarge.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), 10);
-        DinoData capped = EditModel.toNewForm(oneLarge, gates(40, 50));
+        DinoData capped = EditForm.of(oneLarge, gates(40, 50));
         assertEquals(40, shareOf(capped, EntityTypes.TURTLE));
         assertEquals(5, shareOf(capped, EntityTypes.WOLF));
         assertEquals(55, capped.getBasePercentage(), TOLERANCE);
@@ -387,7 +388,7 @@ class EditModelTest {
         DinoData aboveTheFloor = baseOnly();
         aboveTheFloor.setBasePercentage(55);
         aboveTheFloor.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 45);
-        DinoData onlyCapped = EditModel.toNewForm(aboveTheFloor, gates(40, 50));
+        DinoData onlyCapped = EditForm.of(aboveTheFloor, gates(40, 50));
         assertEquals(40, shareOf(onlyCapped, EntityTypes.TURTLE));
         assertEquals(60, onlyCapped.getBasePercentage(), TOLERANCE);
     }
@@ -401,7 +402,7 @@ class EditModelTest {
         legacy.addEntity(new DinoData.EntityInfo(base, null), 70);
         legacy.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 30);
 
-        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+        DinoData candidate = EditForm.of(legacy, GATES);
 
         assertEquals(70, candidate.getBasePercentage(), TOLERANCE);
         assertEquals(
@@ -413,7 +414,7 @@ class EditModelTest {
         DinoData rig = new DinoData();
         rig.setBaseDino(base);
         rig.addEntity(new DinoData.EntityInfo(base, null), 100);
-        DinoData rigCandidate = EditModel.toNewForm(rig, GATES);
+        DinoData rigCandidate = EditForm.of(rig, GATES);
         assertEquals(100, rigCandidate.getBasePercentage(), TOLERANCE);
         assertTrue(rigCandidate.getEntityPercentages().isEmpty());
     }
@@ -422,7 +423,7 @@ class EditModelTest {
     void aNewFormGenomeStaysAsItIs() {
         DinoData genome = withShare(baseOnly(), EntityTypes.TURTLE, 20);
 
-        assertEquals(genome, EditModel.toNewForm(genome, GATES));
+        assertEquals(genome, EditForm.of(genome, GATES));
     }
 
     /**
@@ -438,7 +439,7 @@ class EditModelTest {
         legacy.setGeneValue(immunity, 5);
         assertEquals(EditVerdict.GENE_NOT_EDITABLE, model(legacy, drive(100)).verdict());
 
-        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+        DinoData candidate = EditForm.of(legacy, GATES);
 
         assertEquals(Map.of(immunity, 5.0), candidate.getAdvancedGenes());
         assertEquals(GenderChoice.RANDOM, candidate.genderChoice());
@@ -461,14 +462,14 @@ class EditModelTest {
         DinoData picked = baseOnly().withGenderChoice(GenderChoice.FEMALE, false);
         picked.setGeneValue(gender, 2.0);
 
-        DinoData maleForm = EditModel.toNewForm(male, GATES);
+        DinoData maleForm = EditForm.of(male, GATES);
 
         assertEquals(GenderChoice.MALE, maleForm.genderChoice());
         assertFalse(maleForm.genderSure());
         assertTrue(maleForm.getAdvancedGenes().isEmpty());
-        assertEquals(GenderChoice.FEMALE, EditModel.toNewForm(clicked, GATES).genderChoice());
-        assertEquals(GenderChoice.FEMALE, EditModel.toNewForm(picked, GATES).genderChoice());
-        assertTrue(EditModel.toNewForm(picked, GATES).getAdvancedGenes().isEmpty());
+        assertEquals(GenderChoice.FEMALE, EditForm.of(clicked, GATES).genderChoice());
+        assertEquals(GenderChoice.FEMALE, EditForm.of(picked, GATES).genderChoice());
+        assertTrue(EditForm.of(picked, GATES).getAdvancedGenes().isEmpty());
     }
 
     /**

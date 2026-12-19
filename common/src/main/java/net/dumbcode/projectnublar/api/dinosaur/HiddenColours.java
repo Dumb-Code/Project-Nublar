@@ -21,9 +21,10 @@ import net.minecraft.world.level.storage.ValueOutput;
  * The hidden colour of each colour layer of a genome (D799): the colour that the layer showed
  * before the player edited it, for the young of the animal. It rides beside the genome and is never
  * a part of it (D927): the Sequencer, the item component {@link DataComponentInit#HIDDEN_COLOURS}
- * of a tube or an egg, and the animal each keep one. Only the server and the player who holds the
- * item or opens the Edit tab see it: no entity data accessor and no block update tag holds it.
- * Immutable.
+ * of a syringe or an egg, and the animal each keep one. No entity data accessor and no block update
+ * tag holds it, so a player who only sees the animal or the machine does not get it. The Edit tab's
+ * view sends it to the player at the Sequencer, and an item goes to a client with all its
+ * components, as vanilla sends it. Immutable.
  *
  * @param byLayer the hidden colour of each layer, {@code 0xRRGGBB}; no entry is none. At most
  *     {@link DinoData#MAX_LAYER_COLOURS}
@@ -143,7 +144,7 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
     }
 
     /**
-     * Returns the hidden colours of a tube or an egg.
+     * Returns the hidden colours of a syringe or an egg.
      *
      * @param stack the stack
      * @return the colours; {@link #NONE} for a stack with no such component
@@ -195,40 +196,59 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
     }
 
     /**
-     * The compound {@code projectnublar} at the root of a block entity's save, where each saved key
-     * goes that a build adds later: the hidden colours, under {@code hidden_colours}, and an
+     * The compound {@code projectnublar} at the root of a Sequencer's save, where each saved key
+     * goes that a build adds later (BD-39): the hidden colours of the Edit data, under {@code
+     * hidden_colours}, those of the synthesis run, under {@code run_hidden_colours}, and an
      * unchanged copy of each key that this build does not know, so the data of a newer build stay.
      * Immutable.
      */
     public static final class SavedCompound {
         /** No hidden colour and no other key: a save without the compound. */
-        public static final SavedCompound EMPTY = new SavedCompound(NONE, new CompoundTag());
+        public static final SavedCompound EMPTY = new SavedCompound(NONE, NONE, new CompoundTag());
 
         private static final String KEY = Constants.MODID;
         private static final String COLOURS_KEY = "hidden_colours";
+        private static final String RUN_COLOURS_KEY = "run_hidden_colours";
 
         private final HiddenColours colours;
+        private final HiddenColours runColours;
 
         /** The keys that this build does not know; never changed and never given out. */
         private final CompoundTag unknown;
 
-        private SavedCompound(HiddenColours colours, CompoundTag unknown) {
+        private SavedCompound(
+                HiddenColours colours, HiddenColours runColours, CompoundTag unknown) {
             this.colours = Objects.requireNonNull(colours, "colours");
+            this.runColours = Objects.requireNonNull(runColours, "runColours");
             this.unknown = unknown;
         }
 
-        /** Returns the hidden colours. */
+        /** Returns the hidden colours of the Edit data. */
         public HiddenColours colours() {
             return colours;
         }
 
+        /** Returns the hidden colours that Begin gave the synthesis run; none with no run. */
+        public HiddenColours runColours() {
+            return runColours;
+        }
+
         /**
-         * Returns this compound with other hidden colours.
+         * Returns this compound with other hidden colours of the Edit data.
          *
          * @param newColours the hidden colours
          */
         public SavedCompound with(HiddenColours newColours) {
-            return new SavedCompound(newColours, unknown);
+            return new SavedCompound(newColours, runColours, unknown);
+        }
+
+        /**
+         * Returns this compound with other hidden colours of the synthesis run.
+         *
+         * @param newRunColours the hidden colours; {@link HiddenColours#NONE} when the run ends
+         */
+        public SavedCompound withRun(HiddenColours newRunColours) {
+            return new SavedCompound(colours, newRunColours, unknown);
         }
 
         /**
@@ -244,7 +264,11 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
             }
             CompoundTag unknown = saved.copy();
             unknown.remove(COLOURS_KEY);
-            return new SavedCompound(saved.read(COLOURS_KEY, CODEC).orElse(NONE), unknown);
+            unknown.remove(RUN_COLOURS_KEY);
+            return new SavedCompound(
+                    saved.read(COLOURS_KEY, CODEC).orElse(NONE),
+                    saved.read(RUN_COLOURS_KEY, CODEC).orElse(NONE),
+                    unknown);
         }
 
         /**
@@ -256,6 +280,9 @@ public record HiddenColours(Map<VariantLayer, Integer> byLayer) {
             CompoundTag saved = unknown.copy();
             if (!colours.isEmpty()) {
                 saved.store(COLOURS_KEY, CODEC, colours);
+            }
+            if (!runColours.isEmpty()) {
+                saved.store(RUN_COLOURS_KEY, CODEC, runColours);
             }
             if (!saved.isEmpty()) {
                 output.store(KEY, CompoundTag.CODEC, saved);

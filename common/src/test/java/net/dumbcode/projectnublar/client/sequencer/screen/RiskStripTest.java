@@ -2,24 +2,42 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,10 +46,28 @@ import org.junit.jupiter.api.Test;
  */
 class RiskStripTest {
     private static final int BAR = 28;
+    private static final Genes.Gene IMMUNITY =
+            new Genes.Gene("immunity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+
+    /** The loaded gene data before a test, so that the next test class finds them again. */
+    private Map<EntityType<?>, GeneData> loadedBefore;
 
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    /** Only the turtle gives Immunity. */
+    @BeforeEach
+    void publishTheTestTable() {
+        this.loadedBefore = GeneTable.loaded().animals();
+        GeneTable.publishLoaded(
+                Map.of(EntityTypes.TURTLE, new GeneData(Map.of(IMMUNITY, 0.5), Map.of())));
+    }
+
+    @AfterEach
+    void putTheLoadedAnimalsBack() {
+        GeneTable.publishLoaded(this.loadedBefore);
     }
 
     @Test
@@ -90,6 +126,166 @@ class RiskStripTest {
         for (Component line : lines) {
             assertNamesNoBehaviour(line);
         }
+    }
+
+    /**
+     * The Synthesis tab shows what Begin prints: on a drive that refuses the stored edits the line
+     * is the one of the clean genome, and the stored edits stay. With the drive that allows them it
+     * is their own line.
+     */
+    @Test
+    void theSynthesisLineIsOfTheCleanGenomeWhenTheDriveRefusesTheEdits() {
+        DinoData stored = DefaultBase.cleanGenome(EntityTypes.HORSE);
+        stored.setGeneValue(IMMUNITY, 5);
+        DinoData before = stored.copy();
+        DriveData weak = drive(Map.of(EntityTypes.HORSE, 0.5, EntityTypes.TURTLE, 1.0));
+        DriveData full = drive(Map.of(EntityTypes.HORSE, 1.0, EntityTypes.TURTLE, 1.0));
+
+        DinoData ofWeak = genomeOfBegin(stored, weak, null);
+        DinoData ofFull = genomeOfBegin(stored, full, null);
+
+        List<Component> cleanLine = line(DefaultBase.cleanGenome(EntityTypes.HORSE));
+        assertEquals(cleanLine, line(ofWeak));
+        assertSame(stored, ofFull);
+        assertNotEquals(cleanLine, line(ofFull), "the line of the edit");
+        assertEquals(before, stored, "the stored genome");
+    }
+
+    /**
+     * A stored mix with less base than the least share (D919), such as one of an older version: the
+     * Edit tab shows its donors cut to the share, Begin prints it so, and the line gives its risk.
+     */
+    @Test
+    void theSynthesisLineIsOfAMixBelowTheFloorCutToIt() {
+        DinoData stored = mixOf(EntityTypes.TURTLE, 40);
+        DinoData before = stored.copy();
+        DriveData full = drive(Map.of(EntityTypes.HORSE, 1.0, EntityTypes.TURTLE, 1.0));
+
+        DinoData printed = genomeOfBegin(stored, full, null);
+
+        assertEquals(mixOf(EntityTypes.TURTLE, 50), printed);
+        assertEquals(
+                List.of(
+                        Component.translatable(
+                                RiskStrip.SUMMARY_KEY,
+                                25,
+                                Component.translatable(RiskStrip.GENDER_KEY + "random"))),
+                line(printed));
+        assertEquals(before, stored, "the stored genome");
+    }
+
+    /**
+     * Edit data with no dinosaur base: Begin takes the drive's default base first, so the line is
+     * the one of its clean genome, of the picked dinosaur when the drive holds enough of it. With
+     * no such dinosaur there is no line. Begin needs some DNA of it also with a threshold of 0.
+     */
+    @Test
+    void withNoBaseTheSynthesisLineIsOfTheDrivesDefaultBase() {
+        DinoData stored = DefaultBase.cleanGenome(EntityTypes.PIG);
+        DinoData before = stored.copy();
+        DriveData both = drive(Map.of(EntityTypes.DONKEY, 1.0, EntityTypes.HORSE, 1.0));
+        DriveData fewHorse = drive(Map.of(EntityTypes.DONKEY, 1.0, EntityTypes.HORSE, 0.3));
+
+        DinoData donkey = DefaultBase.cleanGenome(EntityTypes.DONKEY);
+        DinoData horse = DefaultBase.cleanGenome(EntityTypes.HORSE);
+        assertEquals(donkey, genomeOfBegin(stored, both, null), "the first by id");
+        assertEquals(horse, genomeOfBegin(stored, both, EntityTypes.HORSE), "the pick");
+        assertEquals(donkey, genomeOfBegin(stored, fewHorse, EntityTypes.HORSE), "a weak pick");
+        assertEquals(donkey, genomeOfBegin(new DinoData(), both, null), "a genome with no base");
+
+        assertNull(genomeOfBegin(stored, drive(Map.of(EntityTypes.HORSE, 0.3)), null));
+        assertNull(genomeOfBegin(stored, drive(Map.of(EntityTypes.PIG, 1.0)), null));
+        assertNull(genomeOfBegin(stored, DriveData.EMPTY, null), "an empty slot");
+        EditGates free = withCloneThreshold(0);
+        DriveData little = drive(Map.of(EntityTypes.HORSE, 0.01));
+        DriveData none = drive(Map.of(EntityTypes.HORSE, 0.0));
+        assertEquals(horse, genomeOfBegin(stored, little, null, free), "a little DNA");
+        assertNull(genomeOfBegin(stored, none, null, free), "a species with no DNA");
+        assertEquals(before, stored, "the stored genome");
+    }
+
+    /**
+     * The line is made again only for other content: a sync after a dye on the Sequencer gives an
+     * equal genome and an equal drive in new objects.
+     */
+    @Test
+    void theSynthesisLineIsMadeAgainOnlyForOtherContent() {
+        RiskStrip.SummaryLine line = new RiskStrip.SummaryLine();
+        DinoData stored = halfOf(EntityTypes.TURTLE);
+        DriveData full = drive(Map.of(EntityTypes.HORSE, 1.0));
+
+        assertTrue(line.hasNewSources(stored, full, null), "the first frame");
+        assertFalse(line.hasNewSources(stored, full, null), "the same objects");
+        DriveData equalDrive = drive(Map.of(EntityTypes.HORSE, 1.0));
+        assertFalse(line.hasNewSources(stored.copy(), equalDrive, null), "equal objects");
+
+        DinoData other = halfOf(EntityTypes.PIG);
+        assertTrue(line.hasNewSources(other, full, null), "another genome");
+        DriveData weak = drive(Map.of(EntityTypes.HORSE, 0.5));
+        assertTrue(line.hasNewSources(other, weak, null), "another drive");
+        assertTrue(line.hasNewSources(other, weak, EntityTypes.HORSE), "another pick");
+        assertFalse(line.hasNewSources(other.copy(), weak, EntityTypes.HORSE), "no change");
+    }
+
+    private static @Nullable DinoData genomeOfBegin(
+            DinoData stored, DriveData drive, @Nullable EntityType<?> picked) {
+        return genomeOfBegin(stored, drive, picked, EditGates.DEFAULTS);
+    }
+
+    /** The line's genome on a drive. The horse and the donkey stand in for dinosaurs. */
+    private static @Nullable DinoData genomeOfBegin(
+            DinoData stored, DriveData drive, @Nullable EntityType<?> picked, EditGates gates) {
+        BaseSpecies dinosaur =
+                new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET), List.of());
+        return RiskStrip.SummaryLine.genomeOfBegin(
+                stored,
+                picked,
+                base -> {
+                    boolean isOne = base == EntityTypes.HORSE || base == EntityTypes.DONKEY;
+                    return new EditContext(
+                            drive,
+                            GeneTable.current(),
+                            gates,
+                            isOne ? dinosaur : BaseSpecies.NOT_A_DINOSAUR);
+                });
+    }
+
+    private static List<Component> line(DinoData genome) {
+        return RiskStrip.summary(riskWithSafeChicken(genome), genome, EditGates.DEFAULTS);
+    }
+
+    private static EditGates withCloneThreshold(int cloneThreshold) {
+        EditGates d = EditGates.DEFAULTS;
+        return new EditGates(
+                cloneThreshold,
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance());
+    }
+
+    private static DriveData drive(Map<EntityType<?>, Double> fractions) {
+        DriveData drive = DriveData.EMPTY;
+        for (Map.Entry<EntityType<?>, Double> entry : fractions.entrySet()) {
+            DNAData sample = new DNAData();
+            sample.setEntityType(entry.getKey());
+            sample.setDnaPercentage(entry.getValue());
+            drive = drive.withSample(sample);
+        }
+        return drive;
     }
 
     /**
@@ -159,10 +355,15 @@ class RiskStripTest {
 
     /** A genome with no edit and a donor at half of the mix. */
     private static DinoData halfOf(EntityType<?> donor) {
+        return mixOf(donor, 50);
+    }
+
+    /** A genome with no edit, the base at {@code baseShare} percent and a donor with the rest. */
+    private static DinoData mixOf(EntityType<?> donor, int baseShare) {
         DinoData genome = new DinoData();
         genome.setBaseDino(EntityTypes.HORSE);
-        genome.setBasePercentage(50);
-        genome.addEntity(new DinoData.EntityInfo(donor, null), 50);
+        genome.setBasePercentage(baseShare);
+        genome.addEntity(new DinoData.EntityInfo(donor, null), 100 - baseShare);
         return genome;
     }
 

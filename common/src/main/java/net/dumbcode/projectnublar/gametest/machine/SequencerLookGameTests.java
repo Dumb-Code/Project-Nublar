@@ -52,10 +52,10 @@ public final class SequencerLookGameTests {
     }
 
     /**
-     * Four Sequencers. Two rigged ones synthesize and sequence: one with a Creative Generator
-     * beside it, one with an empty buffer and no generator. The powered one works and is not dark;
-     * the unpowered one goes dark ({@code NO_POWER}) once its power stall grace ends. Both masters
-     * are {@code ANIMATED}, so the renderer draws them, and a fresh block entity loaded from each
+     * Four Sequencers. Two synthesize and sequence: one with a Creative Generator beside it, one
+     * with no generator, whose buffer then empties. The powered one works and is not dark; the
+     * unpowered one goes dark ({@code NO_POWER}) once its power stall grace ends. Both masters are
+     * {@code ANIMATED}, so the renderer draws them, and a fresh block entity loaded from each
      * update tag, as a client's, reads the same flags: the renderer draws the glow mask on the
      * first and the dark texture with no glow on the second. Work changed no {@code POWERED} of the
      * working one's master.
@@ -70,7 +70,6 @@ public final class SequencerLookGameTests {
         SequencerBlockEntity powered = placeRigged(helper, POWERED_MASTER);
         MachineFrameworkGameTests.placeCreativeGenerator(helper, POWERED_MASTER);
         SequencerBlockEntity unpowered = placeRigged(helper, UNPOWERED_MASTER);
-        unpowered.getEnergyStorage().setEnergy(0);
         SequencerBlockEntity idleLit = SequencerGameTests.placeAssembled(helper, IDLE_LIT_MASTER);
         SequencerBlockEntity idleUnlit =
                 SequencerGameTests.placeAssembled(helper, IDLE_UNLIT_MASTER);
@@ -78,6 +77,16 @@ public final class SequencerLookGameTests {
         int[] syncsBeforeRefill = new int[1];
 
         helper.startSequence()
+                .thenWaitUntil(() -> {
+                    SequencerGameTests.assertCanStart(helper, powered);
+                    SequencerGameTests.assertCanStart(helper, unpowered);
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            powered.beginSynthesis(null) && unpowered.beginSynthesis(null),
+                            "a Sequencer that can start did not begin");
+                    unpowered.getEnergyStorage().setEnergy(0);
+                })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 unpowered.isDark(), "the Sequencer with no power is not dark"))
@@ -365,11 +374,11 @@ public final class SequencerLookGameTests {
                         ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
     }
 
-    /** Places a finished Sequencer and rigs it with both jobs' inputs, synthesis switched on. */
+    /** Places a finished Sequencer with the inputs of both jobs; its synthesis is still off. */
     private static SequencerBlockEntity placeRigged(GameTestHelper helper, BlockPos master) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, master);
-        SequencerMachine.DEFINITION.rig().accept(sequencer);
-        sequencer.toggleSynth();
+        SequencerMachine.rigSynthesis(sequencer);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigOtherSample());
         return sequencer;
     }
 

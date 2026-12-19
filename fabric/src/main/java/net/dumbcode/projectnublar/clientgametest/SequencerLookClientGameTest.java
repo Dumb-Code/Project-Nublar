@@ -6,7 +6,6 @@ import com.geckolib.constant.dataticket.DataTicket;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
-import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.client.sequencer.SequencerScreenState;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
@@ -95,10 +94,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                                 .setBlockAndUpdate(
                                         MASTER.east(),
                                         BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
-                        SequencerBlockEntity sequencer = sequencer(server.overworld());
-                        SequencerMachine.DEFINITION.rig().accept(sequencer);
-                        sequencer.toggleSynth();
                     });
+            SequencerPlayer.beginRiggedSynthesis(world, MASTER);
             Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitFor(client -> {
                 if (!(client.level.getBlockEntity(MASTER)

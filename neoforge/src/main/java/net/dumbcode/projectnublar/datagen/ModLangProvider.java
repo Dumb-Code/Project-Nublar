@@ -207,6 +207,35 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "card.failed", "Failed");
         add(sequencerGui + "helix.seconds", "%ss (%s%%)");
         add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
+        String synthesisGui = sequencerGui + "synthesis.";
+        add(synthesisGui + "chip.water", "Add water");
+        add(synthesisGui + "chip.sugar", "Add sugar");
+        add(synthesisGui + "chip.bone_matter", "Add bone matter");
+        add(synthesisGui + "chip.plant_matter", "Add plant matter");
+        add(synthesisGui + "chip.embryo", "Insert a bird embryo");
+        add(synthesisGui + "chip.ready", "Ready");
+        add(synthesisGui + "chip.synthesizing", "Synthesizing %s%%");
+        add(synthesisGui + "begin", "Begin");
+        add(synthesisGui + "cancel", "Cancel");
+        add(synthesisGui + "begin.off", "Begin is off: %s");
+        add(synthesisGui + "tank.water", "Water");
+        add(synthesisGui + "tank.sugar", "Sugar");
+        add(synthesisGui + "tank.bone_matter", "Bone Matter");
+        add(synthesisGui + "tank.plant_matter", "Plant Matter");
+        add(synthesisGui + "amount.percent", "%s%%");
+        add(synthesisGui + "amount.count", "%s/%s");
+        add(synthesisGui + "upgrades", "Upgrades");
+        add(synthesisGui + "time.minutes", "%sm %ss");
+        add(synthesisGui + "time.seconds", "%ss");
+        add(synthesisGui + "message.ready", "Embryo syringe ready");
+        add(synthesisGui + "popup.water", "Insert Water");
+        add(synthesisGui + "popup.sugar", "Insert Sugar");
+        add(synthesisGui + "popup.bone_matter", "Insert Bone Matter");
+        add(synthesisGui + "popup.plant_matter", "Insert Plant Matter");
+        add(synthesisGui + "popup.embryo", "Insert Syringe");
+        add(synthesisGui + "popup.result", "Collect Syringe");
+        add(synthesisGui + "popup.chip", "Insert Chip");
+        add(synthesisGui + "popup.tank", "Insert Tank");
         add(sequencerGui + "back.species", "Species");
         add(sequencerGui + "back.species.narration", "Back to the species list");
         add(sequencerGui + "back.genes", "Genes");
@@ -277,6 +306,7 @@ public class ModLangProvider extends LanguageProvider {
         addSyringeAnimals();
         add("item.projectnublar.syringe.embryo_of", "Embryo Syringe (%s)");
         add("item.projectnublar.syringe.embryo", "Embryo Syringe");
+        add("item.projectnublar.syringe.dino_embryo", "%s Embryo Syringe");
     }
 
     /**

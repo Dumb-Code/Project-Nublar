@@ -113,7 +113,12 @@
             "net.dumbcode.projectnublar.clientgametest.PlacedEggHatchClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggItemsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.PlacedEggEffectsClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.PlacedEggOpeningClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.PlacedEggOpeningClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.F16SynthesisTabClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.F16SynthesisStartClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.F16EmbryoFloatClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.F16SynthesisDoneClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.F16SequencerChipsClientGameTest"
         ]
     },
     "depends": {

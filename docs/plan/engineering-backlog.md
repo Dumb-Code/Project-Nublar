@@ -2155,14 +2155,14 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
   - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
   - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
   - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).
-- [ ] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
+- [x] Not the same shade (D796): any two active colour layers of an animal differ by at least `colors.min_difference` (3.5 ΔE00, CIEDE2000) on the drawn tint (F2.2 `LayerTint.drawn`). A slightly different shade is enough. Layers that share one colour slot count as one layer.
   - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
   - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
   - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
   - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
 - [ ] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.2 bake calls the same function later. F1.5b makes it, because it does not exist yet.
-- [ ] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
-- [ ] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
+- [x] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
+- [x] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
   - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
   - The colour window shows it under the sliders: "Hidden: none" or the hidden colour.
 - [ ] Apply and presets follow the colour rules. Apply never refuses a colour for closeness: it nudges the pick, and the new view shows the saved colour.
@@ -2210,7 +2210,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - [x] The Triceratops horn set and horn colour lists hold their entries, so the player can pick them at 75 % Triceratops DNA. Today both lists are empty.
   - Below that the look is rolled. The roll stays the same for a genome: a scroll through the list never rolls again.
 - [x] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
-- [ ] The colour window lists every editable colour layer of the species. Check all six species against their layer textures. Today the Brachiosaurus shows only 3.
+- [x] The colour window lists every editable colour layer of the species. The Velociraptor has its own layers on today's model (D935).
 - [ ] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
 
 #### Fossil and Amber Ore (from F1.4c)
@@ -2422,7 +2422,7 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Size:** XL
 - **Depends on:** F1.6, F1.9, F1.10, F1.11
 - **Spec sections:** 11.7, 11.8, 4.4, 7.4
-- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, `J/recipe/UnincubatedEggRecipe` (remove), new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
+- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
 
 **In game:** the Egg Printer matches the video in behaviour (11:12-12:33) and prints the egg in code. This package delivers the whole machine.
 
@@ -2477,7 +2477,7 @@ Matches video 11:38-12:33.
 #### In scope: function
 
 - [ ] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
-  - Remove `UnincubatedEggRecipe` and the crafting step.
+  - The crafting step is gone since F1.6 (D933). There the old printer already takes the syringe and gives this egg.
 - [ ] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
 - [ ] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
   - The egg output gets a cracked artificial egg, and the syringe output gets the empty syringe.
@@ -4674,7 +4674,7 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
   - Priority: next after herd work. It reads only today's layer data, so it can start early.
 - Until the bake lands, cache the layer colour and index per entity. Remove about 40 per-frame `Stream` and `Color` allocations per dinosaur.
 - The bake's colour step lifts each tint channel by 255 ÷ 195 and clamps at 255.
-- Colour check before the colour work (open, lead decides). A render of 2026-12-09 shows two gaps. The Brachiosaurus body layer is a flat dark grey, so the multiply bake only darkens it: a bright yellow pick comes out dark olive. The Velociraptor's colour layers sit on another texture layout and are not registered, so it cannot show edited colours. Decide lighter layer art or another blend, and fit the raptor layers, before colours ship.
+- Colour check before the colour work (open, lead decides). A render of 2026-12-09 shows one gap that is still open. The Brachiosaurus body layer is a flat dark grey, so the multiply bake only darkens it: a bright yellow pick comes out dark olive. The Velociraptor's layers fit its model since F1.5b (D935). Decide lighter layer art or another blend before colours ship.
 - A long neck bends with no gap at the throat. For each `neckN` bone, a `throatN` bone that is not its child takes the same rotation.
 - Overlay and glow passes that the bake does not cover get a bone mask.
   - The client reload listener scans each texture off the render thread.
@@ -10496,8 +10496,12 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D917 | F1.6 | Does the dinosaur-embryo syringe show its species? | Answered 2026-12-17 (lead): yes, with the icon of the DNA test tube, at the bottom left | Answered |
 | D918 | F1.6 | How many chips show inside the Sequencer at each chip tier? | Answered 2026-12-17 (lead): no upgrade 0, iron 1, gold 2, diamond 4 | Answered |
 | D930 | F1.6 | What do the embryo and the rings do when synthesis starts? | Answered 2026-12-17 (lead): "a more expressive and cooler animation when the synthesis starts", then "a more dramatic flourish the pulsing is odd", "a bit more calm and smooth, have it gather and compact even smaller" and "Build it". Everything gathers small, opens and settles. The embryo floats "only when synthesis is in progress", then "reduce the float motion range" and "make the float smoother". The layout of D915 stays | Answered |
+| D931 | F1.6 | What does Cancel take, and which animal does a run make? | Plan default, shown to the lead 2026-12-17, who said "start building". Cancel keeps the bird-embryo syringe and takes the share of the ingredients that the percent on the tab shows. A run makes the animal that the Edit tab had at Begin, so the player can edit the next one during the run | Answered |
+| D932 | F1.6 | What does a bucket do when only a part of it fits? | Plan default, shown to the lead 2026-12-17, who said "start building". It empties when at least 500 mB fit, and the rest is lost, as with a cauldron. Pipes fill any amount. A bone block goes in only when 9 fit. A hopper can take the empty bucket out | Answered |
+| D933 | F1.6, F1.7 | How does the player get the egg until F1.7? | Answered 2026-12-17 (lead): "why would you have 2 embryo syringes? why not just the one in the synthesis gets immediately inserted into the egg in the printer". The old Egg Printer takes the dinosaur-embryo syringe and prints the unincubated egg with its genome, already in F1.6. The crafting recipe goes. The printer refuses a bird-embryo syringe | Answered |
+| D934 | F1.6 | Where do the amounts go in a 320 px window? | Plan default, shown to the lead 2026-12-17, who said "start building". Bone Matter and Plant Matter show their amounts under their bars. Water and Sugar stay beside their names | Answered |
 
-### D919 to D929: the task plan of F1.5b, of 2026-12-17
+### D919 to D929 and D935: the task plan of F1.5b, of 2026-12-17
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
@@ -10512,6 +10516,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D927 | F1.5b | What happens to an edit made on old data? | Technical default 2026-12-17: after a drive change or a data reload the server refuses it. With two players at one Sequencer, the last edit wins, as today. Hidden colours are never sent to other players | Answered |
 | D928 | F1.5b | Where do the genes of a named variant come from? | Technical default 2026-12-17: from the species file on the server, saved at the pick. A pick that the drive no longer allows is dropped, and the rest of the edit stays | Answered |
 | D929 | F1.5b | Which structures keep ores out, and how far around them? | Technical default 2026-12-17: every structure, with 1 block around each piece and 16 blocks below it. `fossils.exposed_vein_chance` starts at 0.42 and is tuned to 30 of 100 chunks | Answered |
+| D935 | F1.5b | The Velociraptor's layer textures fit only its old model. What can the player color? | Answered 2026-12-18 (lead): an agent cuts the layers out of today's skin, pixel for pixel, and the lead approves the pictures. Both sexes: base, belly, stripes, head, and hands and feet ("feet"). The male also has the gold band ("yellow"), the female the back. Claws, mouth, nostrils and eyes keep their own color. The male's head layer is only the dark patch round each eye, as on the artist's old model. The model's upper tooth row that showed snout skin is fixed | Answered |
 
 ## Change log
 
@@ -10682,3 +10687,5 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
 - **2026-12-17 (F1.5b task plan):** D919 to D929. Every species heals by itself in its own time, from 8 to 60 minutes. The × on a donor row always shows, and no name is cut.
 - **2026-12-17 (lead: synthesis start animation):** D930. F1.6: when a run starts, the embryo and the rings gather small, open and settle. The embryo floats while the run makes progress.
+- **2026-12-17 (lead: F1.6 task plan):** D931 to D934. One bird-embryo syringe makes one egg: the old Egg Printer takes the dinosaur-embryo syringe in F1.6, and the crafting recipe goes there, not in F1.7.
+- **2026-12-18 (lead: Velociraptor colour layers):** D935. F1.5b: each part of the Velociraptor takes a color, with layers cut out of the artist's skin.

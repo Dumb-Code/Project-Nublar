@@ -158,6 +158,23 @@ class HiddenColoursTest {
         assertEquals(new CompoundTag(), save(HiddenColours.SavedCompound.EMPTY));
     }
 
+    /** Begin gives the run its own hidden colours, beside those of the Edit data. */
+    @Test
+    void aRunKeepsItsOwnHiddenColoursInTheSave() {
+        HiddenColours ofRun = hidden(BELLY, BLUE);
+        CompoundTag saved =
+                save(HiddenColours.SavedCompound.EMPTY.with(hidden(BASE, RED)).withRun(ofRun));
+
+        HiddenColours.SavedCompound read = load(saved);
+        assertEquals(hidden(BASE, RED), read.colours());
+        assertEquals(ofRun, read.runColours());
+        assertEquals(ofRun, read.with(HiddenColours.NONE).runColours(), "after an edit");
+
+        CompoundTag ended = save(read.withRun(HiddenColours.NONE));
+        assertEquals(Set.of("hidden_colours"), keysAdded(ended));
+        assertEquals(HiddenColours.NONE, load(ended).runColours(), "of a save without the key");
+    }
+
     /** The owner of the compound {@code projectnublar} keeps what a newer build wrote in it. */
     @Test
     void aKeyOfANewerBuildStaysInTheCompound() {
@@ -217,6 +234,10 @@ class HiddenColoursTest {
 
     private static ListTag saved(HiddenColours colours) {
         return (ListTag) HiddenColours.CODEC.encodeStart(NbtOps.INSTANCE, colours).getOrThrow();
+    }
+
+    private static Set<String> keysAdded(CompoundTag root) {
+        return root.getCompoundOrEmpty("projectnublar").keySet();
     }
 
     private static HiddenColours.SavedCompound load(CompoundTag root) {

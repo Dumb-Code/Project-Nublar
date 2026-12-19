@@ -224,9 +224,6 @@ Package net.dumbcode.projectnublar.platform -> net.dumbcode.projectnublar is on 
 Package net.dumbcode.projectnublar.platform -> net.dumbcode.projectnublar.network is on a cycle
 Package net.dumbcode.projectnublar.platform -> net.dumbcode.projectnublar.platform.services is on a cycle
 Package net.dumbcode.projectnublar.platform.services -> net.dumbcode.projectnublar.menutypes is on a cycle
-Package net.dumbcode.projectnublar.recipe -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
-Package net.dumbcode.projectnublar.recipe -> net.dumbcode.projectnublar.item.api is on a cycle
-Package net.dumbcode.projectnublar.recipe -> net.dumbcode.projectnublar.registry is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.api.fossil is on a cycle
@@ -246,7 +243,6 @@ Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.machin
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.menutypes is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.platform is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.platform.services is on a cycle
-Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.recipe is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.worldgen is on a cycle
 Package net.dumbcode.projectnublar.registry -> net.dumbcode.projectnublar.worldgen.placement is on a cycle
 Package net.dumbcode.projectnublar.util -> net.dumbcode.projectnublar is on a cycle

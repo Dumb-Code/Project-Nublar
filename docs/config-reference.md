@@ -51,8 +51,30 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.conduit_loss.cap` | `5000` | int, 0..9000 | 11.11 | F1.4c |
 | `power.unpowered_run_ticks` | `100` | int, 0..1200 | 11.11 | F1.11 |
 | `power.machine_draw.sequencer.sequence` | `20` | int, 0..10000 | 11.5 | F1.4 |
+| `power.machine_draw.sequencer.synthesis.base` | `20` | int, 0..10000 | 11.5 | F1.6 |
+| `power.machine_draw.sequencer.synthesis.iron` | `30` | int, 0..10000 | 11.5 | F1.6 |
+| `power.machine_draw.sequencer.synthesis.gold` | `55` | int, 0..10000 | 11.5 | F1.6 |
+| `power.machine_draw.sequencer.synthesis.diamond` | `115` | int, 0..10000 | 11.5 | F1.6 |
 | `sequencer.drive_seconds.hard_drive` | `20` | int, 1..3600 | 11.5 | F1.4 |
 | `sequencer.drive_seconds.ssd` | `10` | int, 1..3600 | 11.5 | F1.4 |
+| `sequencer.synthesis_minutes.base` | `10` | int, 1..27 | 11.5 | F1.6 |
+| `sequencer.synthesis_minutes.iron` | `7` | int, 1..27 | 11.5 | F1.6 |
+| `sequencer.synthesis_minutes.gold` | `4` | int, 1..27 | 11.5 | F1.6 |
+| `sequencer.synthesis_minutes.diamond` | `2` | int, 1..27 | 11.5 | F1.6 |
+| `sequencer.ingredients_per_run.water` | `500` | int, 1..32000 (mB; a value above the base tank counts as the base tank) | 11.5 | F1.6 |
+| `sequencer.ingredients_per_run.sugar` | `8` | int, 1..99 (a value above the base tank counts as the base tank) | 11.5 | F1.6 |
+| `sequencer.ingredients_per_run.bone_matter` | `8` | int, 1..99 (a value above the base tank counts as the base tank) | 11.5 | F1.6 |
+| `sequencer.ingredients_per_run.plant_matter` | `8` | int, 1..99 (a value above the base tank counts as the base tank) | 11.5 | F1.6 |
+| `sequencer.tank_buckets.base` | `1.0` | double, 0.5..32 | 11.5 | F1.6 |
+| `sequencer.tank_buckets.iron` | `1.5` | double, 0.5..32 | 11.5 | F1.6 |
+| `sequencer.tank_buckets.gold` | `2.0` | double, 0.5..32 | 11.5 | F1.6 |
+| `sequencer.tank_buckets.diamond` | `2.5` | double, 0.5..32 | 11.5 | F1.6 |
+| `sequencer.tank_buckets.netherite` | `3.0` | double, 0.5..32 | 11.5 | F1.6 |
+| `sequencer.tank_matter.base` | `16` | int, 1..99 | 11.5 | F1.6 |
+| `sequencer.tank_matter.iron` | `24` | int, 1..99 | 11.5 | F1.6 |
+| `sequencer.tank_matter.gold` | `32` | int, 1..99 | 11.5 | F1.6 |
+| `sequencer.tank_matter.diamond` | `40` | int, 1..99 | 11.5 | F1.6 |
+| `sequencer.tank_matter.netherite` | `48` | int, 1..99 | 11.5 | F1.6 |
 | `sequencer.syringe_damage` | `1.0` | double, 0..1024 | 11.2 | F1.2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
@@ -164,8 +186,9 @@ Notes:
 - `fossils.exposed_vein_chance` sets the chance that a fossil vein or an Amber Ore vein moves to a cave wall in a new chunk (D591). At the default of 0.42, each buried vein has a 42% chance to seek the nearest suitable wall in its own chunk and depth band. This targets about 30 of 100 chunks with a fossil or Amber Ore touching air. At 0 no vein moves. Cave air must be below the surface of its column. Open sky does not count. A vein that already touches cave air or finds no suitable wall stays in place. A fossil vein seeks a wall in its own biome group and keeps its species, pieces, qualities and group. Amber Ore can move to any fossil biome group within its period band. Each Amber Ore block records the period and biome group where it lands. Blocks that do not fit at the wall stay at their original positions, so the block count stays the same with the shipped settings. A positive `discard_chance_on_air_exposure` can still discard exposed fossil blocks.
 - `fossils.qualities.<quality>.weight` selects the base quality for a fossil vein. `fossils.quality_spread.same`, `.up` and `.down` weight each block's quality relative to that base. A zero total for either roll disables fossil vein placement.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
-- `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` are in the common file and set the power draw of the lab machines on the shared machine framework. A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. The Processor uses this base draw. The Sequencer's sequencing job uses `power.machine_draw.sequencer.sequence`, and an SSD counts as tier 1. Its synthesis job has a fixed draw and uses none of these keys. An upgraded tier draws base draw × speed × factor, rounded to whole FE, where speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing.
+- `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` are in the common file and set the power draw of the lab machines on the shared machine framework. A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. The Processor uses this base draw. The Sequencer's sequencing job uses `power.machine_draw.sequencer.sequence`, and an SSD counts as tier 1. Its synthesis job uses `power.machine_draw.sequencer.synthesis.<chip>`, one key for each chip, and the three factors do not change it. An upgraded tier draws base draw × speed × factor, rounded to whole FE, where speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing.
 - `power.machine_draw.sequencer.sequence` sets the FE per working tick for sequencing on a hard drive. An SSD draws the hard drive value × (hard drive seconds ÷ SSD seconds) × the tier 1 factor in `power.run_cost_factor`. The default draw is 20 FE per tick on a hard drive and 42 FE per tick on an SSD.
+- `power.machine_draw.sequencer.synthesis.<chip>` sets the FE per working tick for synthesis with no chip (`base`) and with the iron, gold or diamond chip.
 - The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
 - `editing.base_min_share` sets the least share of the DNA mix that the base dinosaur keeps (D919). A donor slider stops where the base reaches this share, "+ Add donor" is closed there, and the server refuses an edit with less base. At 100 no donor can join the mix. At 0 the donors can take the whole mix. A mix that was stored with less base does not change when the world loads. The Edit tab shows it with each donor cut in proportion, and the next accepted edit stores that mix.
 - The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.
@@ -177,6 +200,10 @@ Notes:
 - `colors.min_difference` is the least color difference (CIEDE2000) between two layers of one animal. A clone draws a layer's color again when it is too close to another layer, at most `colors.max_draws` times. Then the game shifts the first color until it differs enough.
 - When the mod's own species files cannot meet `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step`, the game uses the defaults of these three keys until the values are corrected, and the log gets one warning that names them. Correct the values in the file. The other `colors.*` keys keep your values.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
+- `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
+- `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
+- `sequencer.tank_buckets.<tank>` sets how many buckets of water the Sequencer holds with no tank upgrade (`base`) and with each tank upgrade. The game rounds the value to whole mB.
+- `sequencer.tank_matter.<tank>` sets how many units the Sequencer holds of sugar, of bone matter and of plant matter, each, with no tank upgrade (`base`) and with each tank upgrade.
 - `sequencer.syringe_damage` sets the damage in health points for a regular syringe draw. The default is 1.0. At 0 the draw deals no damage. Embryo draws always leave the animal unharmed.
 - `power.basic_output_fe_per_tick` sets the Basic Generator's rated output and the FE that one burning tick makes. At the default of 200 FE per tick, one coal burns for 1,600 ticks (80 s) and makes 320,000 FE before buffer limits. The fuel keeps its furnace burn time when this key changes.
 - `power.basic_buffer_fe` sets how much energy each Basic Generator can store. The game reads the value when it creates the storage and limits saved energy to that capacity on load. The default 20,000 FE lasts 100 ticks (5 s) at full default output. At 0, the generator burns fuel but stores and supplies no energy.
