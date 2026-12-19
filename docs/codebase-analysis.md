@@ -580,7 +580,7 @@ These points are from the wiki article and the 2019 demo video. A feature-by-fea
 - Only the egg and breeding set `DINO_BEHAVIOUR`. A dinosaur from a different source has behaviour data of zero.
 - The behaviour JSON is the same for all six: 200 health, attack 5, speed 2.0 and aggression 80.
 
-| Species | Animations missing | Layers registered (`J/client/CommonClientClass.java:42-128`) | Notes |
+| Species | Animations missing | Layers registered (`J/api/dinosaur/SpeciesLayers.java`) | Notes |
 | --- | --- | --- | --- |
 | Tyrannosaurus rex | none | 9, plus `feet` and `yellow` for males only | The only species with sound events (`SoundInit.java:15-21`). The repository has 37 `.ogg` files |
 | Velociraptor | `getup`, `flinch` | `base` only. Comments disable the others at `:58-68` | |

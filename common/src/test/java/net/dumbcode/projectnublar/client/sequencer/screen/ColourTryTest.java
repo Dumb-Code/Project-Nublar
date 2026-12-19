@@ -183,6 +183,22 @@ class ColourTryTest {
         assertEquals(Map.of(BASE, RED), this.colourTry.colours(resynced));
     }
 
+    /** The player tries green and goes back to the sent red while it waits; a refusal keeps red. */
+    @Test
+    void settingTheSentColourBackKeepsTheTryThroughARefusal() {
+        DinoData stored = genome(Map.of());
+        int number = apply(Map.of(BASE, RED), stored);
+        this.colourTry.set(Map.of(BASE, GREEN), stored);
+        this.colourTry.set(Map.of(BASE, RED), stored);
+
+        assertEquals(
+                ColourTry.Answer.REFUSED,
+                this.colourTry.answered(number, EditVerdict.STALE_VIEW, stored));
+
+        assertTrue(this.colourTry.isActive(), "the refusal lost the red");
+        assertEquals(Map.of(BASE, RED), this.colourTry.colours(stored));
+    }
+
     /** Sets a try of {@code colours} and applies it, as Apply does; returns the send's number. */
     private int apply(Map<VariantLayer, LayerColour> colours, DinoData stored) {
         this.colourTry.set(colours, stored);

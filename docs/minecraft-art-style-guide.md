@@ -134,7 +134,7 @@ Read these before you design, draw, place or brief an effect:
 2. Find references: the lead's `Dino VFX.txt`, the films, and Jurassic World Evolution 3 through public footage and descriptions. Name each reference in the brief. Numbers from another mod are not a design for this mod. Use them only where no reference exists, and say so. [decision 2026-12-02]
 3. Decide the material: dust, saliva, water, venom, breath or blood. Each one behaves differently (10.4). The dust style is not the style of every effect. [decision 2026-12-02]
 4. Look at the model. List the head bones with their pivots and cube boxes. Make a placement sheet: the posed head, the bones outlined, the start point and an arrow for the direction. Check the sheet before you draw the effect. [decision 2026-12-02]
-5. Draw the animal as the game draws it: all texture layers of the species (`CommonClientClass`, `DinoLayer`), the default colours, and the state rules (for example the Dilophosaurus frill). Animate it as GeckoLib does: easing, catmullrom keys, pre and post values. Make a sheet of poses through the clip and look at it before you add the effect. [decision 2026-12-02]
+5. Draw the animal as the game draws it: all texture layers of the species (`SpeciesLayers`, `DinoLayer`), the default colours, and the state rules (for example the Dilophosaurus frill). Animate it as GeckoLib does: easing, catmullrom keys, pre and post values. Make a sheet of poses through the clip and look at it before you add the effect. [decision 2026-12-02]
 6. Use the values of the plan. If the plan gives no value, choose one and say that it is a guess.
 
 ### 10.3 Where an effect starts

@@ -69,8 +69,8 @@ final class ColourTry {
     }
 
     /**
-     * Sets new colours as the try. Colours equal to the ones the genome will hold are no try: the
-     * sent colours while they wait, else the genome's.
+     * Sets new colours as the try. Colours equal to the genome's are no try, but not while sent
+     * colours wait: then every colour stays a try, also the sent ones, so a refusal leaves it.
      *
      * @param next the colours; copied, unset colours left out
      * @param genome the candidate genome
@@ -82,9 +82,8 @@ final class ColourTry {
                 copy.put(entry.getKey(), entry.getValue());
             }
         }
-        Map<VariantLayer, LayerColour> waiting = this.sent;
-        Map<VariantLayer, LayerColour> expected = waiting != null ? waiting : genome.layerColours();
-        this.colours = copy.equals(expected) ? null : Map.copyOf(copy);
+        boolean isHeld = this.sent == null && copy.equals(genome.layerColours());
+        this.colours = isHeld ? null : Map.copyOf(copy);
         this.version++;
     }
 
