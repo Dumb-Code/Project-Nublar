@@ -1,12 +1,13 @@
 """A program started by run_on_hidden_desktop.py must not be able to touch the user's real cursor.
 
-Run: python -m unittest (in this folder). It opens nothing and takes about a second.
+Run: python -m unittest (in this folder). It opens nothing and takes a few seconds.
 """
 import ctypes
 import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from ctypes import wintypes
 from pathlib import Path
@@ -48,6 +49,45 @@ class HiddenRunTest(unittest.TestCase):
             self.assertEqual(7, run.returncode, run.stdout + run.stderr)  # the command's own code
             seen = json.loads(result.read_text())
         self.assertEqual({"grabbed": False, "error": 5, "moved": False}, seen)  # 5: access denied
+
+
+    def test_a_limited_cursor_stops_the_run_and_its_children(self):
+        user32 = ctypes.WinDLL("user32")
+        before = wintypes.RECT()
+        user32.GetClipCursor(ctypes.byref(before))
+        # One pixel smaller, so the user does not notice it.
+        smaller = wintypes.RECT(before.left, before.top, before.right - 1, before.bottom)
+        with tempfile.TemporaryDirectory() as folder:
+            script, ticks = Path(folder, "run.py"), Path(folder, "ticks.txt")
+            script.write_text("import sys, time\n"
+                              "for i in range(600):\n"
+                              "    open(sys.argv[1], 'w').write(str(i))\n"
+                              "    time.sleep(0.05)\n", encoding="utf-8")
+            run = subprocess.Popen([sys.executable, str(LAUNCHER), folder, str(Path(folder, "log.txt")),
+                                    sys.executable, str(script), str(ticks)],
+                                   stdout=subprocess.PIPE, text=True)
+            try:
+                self.wait_until(lambda: ticks.exists() or run.poll() is not None)
+                self.assertIsNone(run.poll(), "the run ended before the cursor was limited")
+                end = time.monotonic() + 10
+                while run.poll() is None and time.monotonic() < end:
+                    user32.ClipCursor(ctypes.byref(smaller))
+                    time.sleep(0.02)
+            finally:
+                user32.ClipCursor(None)
+                if run.poll() is None:
+                    run.kill()
+            out = run.communicate(timeout=10)[0]
+            self.assertEqual(92, run.returncode, out)
+            last = ticks.read_text()
+            time.sleep(0.3)
+            self.assertEqual(last, ticks.read_text(), "the child of the run still works")
+
+    def wait_until(self, condition, seconds=15):
+        end = time.monotonic() + seconds
+        while not condition():
+            self.assertLess(time.monotonic(), end, "nothing happened in time")
+            time.sleep(0.02)
 
 
 if __name__ == "__main__":

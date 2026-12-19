@@ -62,7 +62,7 @@ class RestartableAnimationControllerTest {
                     new BoneAnimation("leg", new KeyframeStack(ramp(STRIDE_START, 0D), ramp(0D, 0D), ramp(0D, 0D)),
                             KeyframeStack.EMPTY, KeyframeStack.EMPTY)},
             Animation.KeyframeMarkers.EMPTY);
-    /** The leg rate of a grazing Velociraptor's walk ({@link MovementGait#MIN_ANIMATION_SPEED}): about 0.25. */
+    /** The leg rate of a long-stride walk in a graze ({@link MovementGait#MIN_ANIMATION_SPEED}): about 0.25. */
     private static final double GRAZE_RATE = 0.25D;
     /** Frames of walk that pass the first loop wrap: the blend (15 frames) plus the one-second clip (60 frames). */
     private static final int PAST_A_LOOP_WRAP = 90;

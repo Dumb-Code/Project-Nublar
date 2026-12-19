@@ -30,11 +30,13 @@ class MovementGaitTest {
     private static final double WALK = MovementGait.authoredSpeed(GALLIMIMUS.walk(), 1D, WALK_CYCLE);
     /** Ground speed the adult Gallimimus run is made for: 6.0 blocks per 16 ticks, 0.375. */
     private static final double RUN = MovementGait.authoredSpeed(GALLIMIMUS.run(), 1D, RUN_CYCLE);
-    /** Ground speed the adult Velociraptor walk is made for (render scale 0.6): 6.5 x 0.6 blocks per 20 ticks, 0.195. */
-    private static final double RAPTOR_WALK = MovementGait.authoredSpeed(MovementGait.strides("velociraptor").walk(), 0.6D, 20);
+    /** Ground speed the adult Velociraptor walk is made for (render scale 0.6): 3.2 x 0.6 blocks per 27 ticks, 0.071. */
+    private static final double RAPTOR_WALK = MovementGait.authoredSpeed(MovementGait.strides("velociraptor").walk(), 0.6D, 27);
     private static final MovementGait.LegClip WALK_CLIP = new MovementGait.LegClip(WALK, WALK_CYCLE);
     private static final MovementGait.LegClip RUN_CLIP = new MovementGait.LegClip(RUN, RUN_CYCLE);
-    private static final MovementGait.LegClip RAPTOR_WALK_CLIP = new MovementGait.LegClip(RAPTOR_WALK, 20);
+    private static final MovementGait.LegClip RAPTOR_WALK_CLIP = new MovementGait.LegClip(RAPTOR_WALK, 27);
+    /** A walk with a very long stride, 3.9 blocks per 20 ticks: made for 0.195 blocks per tick. */
+    private static final MovementGait.LegClip LONG_WALK_CLIP = MovementGait.LegClip.of(6.5D, 0.6D, 20);
     /** Adult Brachiosaurus clips (render scale 2.5): move.walk 4.04 s (81 ticks), run 2.79 s (56 ticks). */
     private static final MovementGait.Strides BRACHIOSAURUS = MovementGait.strides("brachiosaurus");
     private static final MovementGait.LegClip BRACHIOSAURUS_WALK =
@@ -140,8 +142,8 @@ class MovementGaitTest {
         assertEquals(1D, settled(WALK).animationSpeed(), 1.0E-6D);
         assertEquals(1D, settled(RUN).animationSpeed(), 1.0E-6D);
         assertEquals(1.5D, settled(WALK * 1.5D).animationSpeed(), 1.0E-6D, "a fast walk");
-        // A Velociraptor at the steering floor would play its long-stride walk at 0.14.
-        assertEquals(MovementGait.MIN_ANIMATION_SPEED, settled(at(0.45D), RAPTOR_WALK_CLIP, RUN_CLIP).animationSpeed(),
+        // At the steering floor the long-stride walk would play at 0.14.
+        assertEquals(MovementGait.MIN_ANIMATION_SPEED, settled(at(0.45D), LONG_WALK_CLIP, RUN_CLIP).animationSpeed(),
                 1.0E-6D, "clamped low");
         // An adult Dilophosaurus run (6.0 blocks x scale 0.5 per 20 ticks) at the per-tick cap would play at 2.8.
         MovementGait.LegClip dilophosaurusRun = new MovementGait.LegClip(MovementGait.authoredSpeed(6D, 0.5D, 20), 20);
@@ -151,14 +153,25 @@ class MovementGaitTest {
     }
 
     @Test
-    void theRaptorWalkPlaysSlowerThanTheOldFloorOnItsUsualWalks() {
-        // The Velociraptor's walk clip covers 3.9 blocks per cycle at its adult size, so its graze (0.6) and its
-        // journey (0.8) play it at about 0.25 and 0.45. A floor of 0.5 made its feet faster than the ground on both.
-        double graze = at(0.6D) / RAPTOR_WALK;
-        double journey = at(0.8D) / RAPTOR_WALK;
+    void aLongStrideWalkPlaysSlowerThanTheOldFloorOnItsUsualWalks() {
+        // A walk of 3.9 blocks per cycle plays at about 0.25 in a graze (0.6) and 0.45 in a journey (0.8). A floor of
+        // 0.5 made the feet faster than the ground on both.
+        double graze = at(0.6D) / LONG_WALK_CLIP.authoredSpeed();
+        double journey = at(0.8D) / LONG_WALK_CLIP.authoredSpeed();
         assertTrue(graze > MovementGait.MIN_ANIMATION_SPEED && graze < 0.5D, "graze rate " + graze);
         assertTrue(journey > MovementGait.MIN_ANIMATION_SPEED && journey < 0.5D, "journey rate " + journey);
-        assertEquals(graze, settled(at(0.6D), RAPTOR_WALK_CLIP, RUN_CLIP).animationSpeed(), 1.0E-6D, "not clamped");
+        assertEquals(graze, settled(at(0.6D), LONG_WALK_CLIP, RUN_CLIP).animationSpeed(), 1.0E-6D, "not clamped");
+    }
+
+    @Test
+    void theRaptorWalkKeepsPaceOnItsUsualWalks() {
+        // The Velociraptor's walk clip covers 1.9 blocks per cycle at its adult size: about 0.7 in a graze (0.6) and
+        // 1.2 in a journey (0.8), both inside the clamp.
+        for (double modifier : new double[]{0.6D, 0.8D}) {
+            double rate = at(modifier) / RAPTOR_WALK;
+            assertEquals(modifier == 0.6D ? 0.7D : 1.24D, rate, 0.02D, "rate at " + modifier);
+            assertEquals(rate, settled(at(modifier), RAPTOR_WALK_CLIP, RUN_CLIP).animationSpeed(), 1.0E-6D, "not clamped");
+        }
     }
 
     @Test
@@ -257,8 +270,8 @@ class MovementGaitTest {
 
     @Test
     void theAuthoredSpeedFollowsTheAnimalsSize() {
-        // Stride x render scale: a growth stage 1 Velociraptor (scale 0.6 x 0.25) covers a quarter of the adult's ground
-        // per cycle, so at one ground speed its legs cycle four times as fast.
+        // Stride x render scale: a growth stage 1 animal (scale 0.6 x 0.25) covers a quarter of the adult's ground per
+        // cycle, so at one ground speed its legs cycle four times as fast.
         double adult = MovementGait.authoredSpeed(6.5D, 0.6D, 20);
         double hatchling = MovementGait.authoredSpeed(6.5D, 0.15D, 20);
         assertEquals(0.195D, adult, 1.0E-9D, "6.5 blocks x 0.6 per 20 ticks");
@@ -272,9 +285,9 @@ class MovementGaitTest {
         int cycle = 20;
         double ground = at(1.5D);
         MovementGait gait = settled(ground, RAPTOR_WALK_CLIP,
-                new MovementGait.LegClip(MovementGait.authoredSpeed(10.4D, 0.6D, cycle), cycle));
+                new MovementGait.LegClip(MovementGait.authoredSpeed(5.8D, 0.6D, cycle), cycle));
         assertSame(MovementGait.Gait.RUN, gait.gait(), "a chase runs");
-        double feet = 10.4D * 0.6D / (cycle / gait.animationSpeed());
+        double feet = 5.8D * 0.6D / (cycle / gait.animationSpeed());
         assertEquals(ground, feet, 1.0E-9D);
     }
 

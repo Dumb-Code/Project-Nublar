@@ -51,8 +51,8 @@ public final class MovementGait {
     public static final int HOLD_TICKS = 8;
     /**
      * Clamp of the leg cycle rate, as a multiple of the rate the animation was made for. The floor is low because a
-     * long-stride walk is made for a fast ground speed: the Velociraptor's walk plays at about 0.25 when it grazes
-     * (modifier 0.6), so a floor of 0.5 made its feet twice as fast as the ground.
+     * long-stride walk is made for a fast ground speed: the Velociraptor's first walk clip played at about 0.25 when it
+     * grazed (modifier 0.6), so a floor of 0.5 made its feet twice as fast as the ground.
      */
     public static final double MIN_ANIMATION_SPEED = 0.2D;
     public static final double MAX_ANIMATION_SPEED = 2.0D;
@@ -115,8 +115,8 @@ public final class MovementGait {
      */
     public static Strides strides(String speciesId) {
         return switch (speciesId) {
-            // move.walk 19.2 ticks: 6.48 / 6.47; run 14.2 ticks: 12.61 / 8.21
-            case "velociraptor" -> new Strides(6.5D, 10.4D);
+            // move.walk 26.6 ticks: 2.90 / 3.57; run 15 ticks: 5.28 / 6.32
+            case "velociraptor" -> new Strides(3.2D, 5.8D);
             // move.walk 33.4 ticks: 4.28 / 5.28; run 25 ticks: 8.47 / 7.86 (the male: 3.99 / 4.85 and 8.96 / 8.03)
             case "tyrannosaurus_rex" -> new Strides(4.7D, 8.3D);
             // move.walk 37.5 ticks: 2.40 / 2.96; run 15.8 ticks: 6.71 / 5.21
