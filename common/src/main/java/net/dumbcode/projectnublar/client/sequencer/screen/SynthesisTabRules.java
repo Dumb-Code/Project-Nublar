@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisLayout.Tank;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
+import net.dumbcode.projectnublar.sequencer.rule.SynthesisRun;
 
 /** What the player sees for the switch and the one reason that the server sent. */
 final class SynthesisTabRules {
@@ -74,6 +76,25 @@ final class SynthesisTabRules {
 
     static boolean canPress(boolean shown, boolean popup, boolean running, SynthesisBlock reason) {
         return shown && !popup && begin(running, reason) != Begin.DIM;
+    }
+
+    /** During a run the Edit data describes the next animal. */
+    static boolean showsRisk(boolean running) {
+        return !running;
+    }
+
+    /** The amount falls as the run uses it. Only the server can say the run lacks an input. */
+    static boolean isTankLow(
+            Tank tank, boolean running, SynthesisBlock reason, int level, int use) {
+        if (!running) {
+            return SynthesisRun.isLow(level, use);
+        }
+        return switch (tank) {
+            case WATER -> reason == SynthesisBlock.WATER;
+            case SUGAR -> reason == SynthesisBlock.SUGAR;
+            case BONE_MATTER -> reason == SynthesisBlock.BONE_MATTER;
+            case PLANT_MATTER -> reason == SynthesisBlock.PLANT_MATTER;
+        };
     }
 
     static int tickX(int width, int use, int limit) {

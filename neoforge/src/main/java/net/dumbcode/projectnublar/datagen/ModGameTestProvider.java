@@ -1016,10 +1016,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("finishonanincubatorpartfindsitscore", 20),
             machineTest("finishchangesnothingonanidlemachine", 40),
             machineTest("thedriveopenseveryedit", 20),
-            // The default base of an untouched Sequencer, registered by GeneTestInit.
+            // The base and the genome at Begin, registered by GeneTestInit.
             machineTest("begingivesanuntouchedsequenceritsfirstdinosaur", 100),
             machineTest("beginrefusesagenomewithnodinosaurbase", 100),
-            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100));
+            machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100),
+            machineTest("beginprintsthegenomeofthedriveintheslot", 100),
+            machineTest("beginkeepsavalidlayerpick", 100));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

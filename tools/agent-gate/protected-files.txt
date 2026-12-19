@@ -576,8 +576,10 @@ common/src/generated/resources/data/projectnublar/test_instance/aworkingsequence
 common/src/generated/resources/data/projectnublar/test_instance/azerogeneratorbufferstoresandoffersnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/azeroweightbyproductneedsnoroom.json
 common/src/generated/resources/data/projectnublar/test_instance/begingivesanuntouchedsequenceritsfirstdinosaur.json
+common/src/generated/resources/data/projectnublar/test_instance/beginkeepsavalidlayerpick.json
 common/src/generated/resources/data/projectnublar/test_instance/beginnameseachreasoninitsorder.json
 common/src/generated/resources/data/projectnublar/test_instance/beginneedsthedrawofthenexttick.json
+common/src/generated/resources/data/projectnublar/test_instance/beginprintsthegenomeofthedriveintheslot.json
 common/src/generated/resources/data/projectnublar/test_instance/beginrefusesagenomewithnodinosaurbase.json
 common/src/generated/resources/data/projectnublar/test_instance/beginwithareasonchangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/bothjobsdrawthesum.json

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
  */
 class EditRulesTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final Genes.Gene IMMUNITY =
             new Genes.Gene("immunity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
     private static final Genes.Gene COLOUR =
@@ -279,6 +281,82 @@ class EditRulesTest {
 
         assertFalse(EditRules.isIsolated(full, GENDER, GeneTable.current()));
         assertFalse(EditRules.allNeedsMet(0, 0));
+    }
+
+    @Test
+    void beginKeepsAStoredGenderPickBelowTheThresholdForANewPick() {
+        DinoData stored = cleanBase().withGenderChoice(GenderChoice.MALE, false);
+        EditContext context = printContext(printDrive(0.6));
+
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(stored, context));
+        assertEquals(EditVerdict.OK, EditRules.check(stored, context, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void beginKeepsTheStoredGenomeWhenOnlyItsColoursAreLocked() {
+        DinoData stored = cleanBase().withLayerColours(Map.of(BASE, LayerColour.of(0x123456)));
+        EditContext context = printContext(printDrive(1.0));
+
+        assertEquals(EditVerdict.COLOUR_LOCKED, EditRules.check(stored, context, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void aWeakerDriveGetsACleanGenomeAndLeavesTheEditsInPlace() {
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+        DinoData before = stored.copy();
+        EditContext full = printContext(printDrive(1.0));
+        EditContext weak = printContext(printDrive(0.5));
+
+        assertEquals(EditVerdict.OK, EditRules.check(stored, full, stored));
+        assertSame(stored, EditRules.genomeToPrint(stored, full));
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, EditRules.check(stored, weak, stored));
+        assertEquals(cleanBase(), EditRules.genomeToPrint(stored, weak));
+        assertEquals(before, stored);
+    }
+
+    @Test
+    void beginKeepsTheStoredGenomeWhenEvenTheCleanBaseFails() {
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+        EditContext context = printContext(printDrive(0.49));
+
+        assertEquals(EditVerdict.BASE_BELOW_CLONE_THRESHOLD, EditRules.check(cleanBase(), context));
+        assertSame(stored, EditRules.genomeToPrint(stored, context));
+    }
+
+    @Test
+    void theScreenCanChooseACleanGenomeBeforeTheDriveHasAnId() {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.HORSE, 0.5);
+        DinoData stored = cleanBase();
+        stored.setGeneValue(IMMUNITY, 5);
+
+        assertFalse(drive.hasId());
+        assertEquals(cleanBase(), EditRules.genomeToPrint(stored, printContext(drive)));
+    }
+
+    /** The horse stands in for a dinosaur with one colour layer. */
+    private static EditContext printContext(DriveData drive) {
+        BaseSpecies.ColourLayer layer = new BaseSpecies.ColourLayer(BASE, null);
+        BaseSpecies species =
+                new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET), List.of(layer));
+        return new EditContext(drive, GeneTable.current(), GATES, species);
+    }
+
+    private static DriveData printDrive(double baseFraction) {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.HORSE, baseFraction);
+        drive = add(drive, EntityTypes.PIG, 1.0);
+        return add(drive, EntityTypes.TURTLE, 1.0)
+                .withId(UUID.fromString("00000000-0000-0000-0000-00000000d001"));
+    }
+
+    private static DinoData cleanBase() {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.HORSE);
+        genome.setBasePercentage(100);
+        return genome;
     }
 
     private static DriveData drive(String json) {

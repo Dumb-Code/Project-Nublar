@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisLayout.Tank;
 import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisTabRules.Begin;
 import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisTabRules.Chip;
 import net.dumbcode.projectnublar.client.sequencer.screen.SynthesisTabRules.Glow;
@@ -132,6 +133,30 @@ class SynthesisTabRulesTest {
     }
 
     @Test
+    void theRiskLineHidesAtBeginAndReturnsAtCancel() {
+        var press = new SynthesisTabRules.Press();
+        assertTrue(SynthesisTabRules.showsRisk(false));
+        press.begin(7);
+        assertFalse(SynthesisTabRules.showsRisk(press.running(false, SynthesisBlock.NONE, 7)));
+        assertFalse(SynthesisTabRules.showsRisk(press.running(true, SynthesisBlock.NO_POWER, 7)));
+        press.cancel();
+        assertTrue(SynthesisTabRules.showsRisk(press.running(true, SynthesisBlock.NO_POWER, 7)));
+    }
+
+    @Test
+    void onlyTheTankNamedByTheServerTurnsAmberDuringARun() {
+        for (Tank tank : Tank.values()) {
+            for (SynthesisBlock reason : SynthesisBlock.values()) {
+                boolean named = tank.name().equals(reason.name());
+                assertEquals(named, SynthesisTabRules.isTankLow(tank, true, reason, 7, 8));
+                assertEquals(named, SynthesisTabRules.isTankLow(tank, true, reason, 8, 8));
+                assertTrue(SynthesisTabRules.isTankLow(tank, false, reason, 7, 8));
+                assertFalse(SynthesisTabRules.isTankLow(tank, false, reason, 8, 8));
+            }
+        }
+    }
+
+    @Test
     void aCompletionShowsDoneWhileTheSwitchIsStillOn() {
         var runs = new SynthesisTabRules.Completions();
         var press = new SynthesisTabRules.Press();
@@ -144,6 +169,7 @@ class SynthesisTabRulesTest {
         for (int tick = 0; tick < 2; tick++) {
             boolean running = press.running(true, reason, 8);
             assertFalse(running);
+            assertTrue(SynthesisTabRules.showsRisk(running));
             row(running, reason, Chip.DONE, Glow.RESULT, Begin.DIM);
             press.tick();
             assertFalse(SynthesisPage.noteCompletion(runs, press, 8));

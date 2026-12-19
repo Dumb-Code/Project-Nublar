@@ -456,6 +456,29 @@ public final class EditRules {
     }
 
     /**
+     * Chooses the genome for Begin and the screen's risk estimate. Keeps the stored genome when the
+     * drive accepts it or refuses only its locked colours. Otherwise uses a clean genome of the
+     * same base if the drive accepts that.
+     *
+     * <p>The caller must leave the result unchanged. The drive needs no id here. At Begin the
+     * server gives the drive an id if needed and stamps it on a clean genome with {@link
+     * #storedGenome}.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param context the current drive, gene table, editing values and stored base's facts
+     * @return the new clean genome when it replaces a refused edit, otherwise {@code stored} itself
+     */
+    public static DinoData genomeToPrint(DinoData stored, EditContext context) {
+        EditVerdict verdict = check(stored, context, stored);
+        EntityType<?> base = stored.getBaseDino();
+        if (verdict == EditVerdict.OK || verdict == EditVerdict.COLOUR_LOCKED || base == null) {
+            return stored;
+        }
+        DinoData clean = DefaultBase.cleanGenome(base);
+        return check(clean, context) == EditVerdict.OK ? clean : stored;
+    }
+
+    /**
      * Returns the genome that the server stores for a wish that passed {@link #check}: a copy with
      * the server's own derived values, never the wish's (Global constraints, "Server owns the
      * genome"): the sure flag of the check ({@link #withServerSure}), the drive's id as its source

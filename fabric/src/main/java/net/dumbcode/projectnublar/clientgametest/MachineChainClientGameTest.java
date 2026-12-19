@@ -490,12 +490,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                         && sequencer.getDinoData().getBasePercentage() == FULL_GENOME_PERCENT
                         && sequencer.getDinoData().getEntityPercentages().isEmpty(),
                 "The Sequencer did not accept the T. rex genome edit packet"));
-        context.runOnClient(client -> {
-            SequencerMenu menu = ((SequencerScreen) client.gui.screen()).getMenu();
-            client.gameMode.handleInventoryButtonClick(menu.containerId,
-                    SequencerMenu.MenuButton.TOGGLE_SYNTH.getId());
-        });
-        world.getConnection().waitForServerboundPackets();
+        SequencerPlayer player = new SequencerPlayer(new PlayerInput(context, world));
+        player.tab(SequencerPlayer.SYNTHESIS_TAB_X);
+        player.begin();
         world.getServer().runOnServer(server -> require(sequencer.isSynthesizing(),
                 "Sequencer Begin did not start T. rex synthesis"));
     }

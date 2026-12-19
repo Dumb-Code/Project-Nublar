@@ -349,7 +349,7 @@ Sections 4.2 and 4.3 describe the two machines. The other rows record the Forge 
 | Colour edit | Preview only | The NBT data does not contain `layerColors` `[v]` |
 | Synthesis | Partial | It uses 500 water and 8 each of bone meal, sugar and plant matter. It takes 10 minutes (`:210-225`) |
 | Egg printer | Partial | `J/block/entity/EggPrinterBlockEntity.java:93-117` |
-| Unincubated egg | Working | `J/recipe/UnincubatedEggRecipe.java:87-100`. This is the only recipe `[v]` |
+| Unincubated egg | Working | The Egg Printer uses a dinosaur-embryo syringe and bone meal. The egg carries the syringe's genome (`J/block/entity/EggPrinterBlockEntity.java`) |
 | Incubator | Partial | `J/block/entity/IncubatorBlockEntity.java:300-333` |
 | Hatch | Working | `J/item/IncubatedEggItem.java:28-50` |
 

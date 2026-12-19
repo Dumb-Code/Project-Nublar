@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.Constants;
@@ -460,23 +461,54 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Begin: switches synthesis on and gives the run a copy of the Edit data, which the finished
-     * syringe carries (D931). It works out every reason of {@link #synthesisBlock} new first, and
-     * changes nothing when one holds, or when synthesis is on already: a late Begin never stops a
-     * run. Edit data with no dinosaur base takes the drive's default base ({@link
-     * #takeDinosaurBase}).
+     * Starts a GameTest run only. Skips the drive check for stored edits because a fixture can
+     * supply its own species facts. The base still needs enough DNA to clone.
      *
-     * @param picked the dinosaur of the Sequence tab's selection, which Edit data with no dinosaur
-     *               base takes when the drive holds it at the clone threshold; null for none
+     * @param picked the picked dinosaur, or null for none
      * @return true when the run started
      */
     public boolean beginSynthesis(@Nullable EntityType<?> picked) {
+        return startSynthesis(picked, null);
+    }
+
+    /**
+     * Gives the run the genome that Edit shows for this drive (D931). A late Begin never stops a
+     * run. Edit data with no dinosaur base takes the drive's default base first. A drive swap can
+     * change the run's copy without replacing the stored edits.
+     *
+     * @param picked the dinosaur of the Sequence tab's selection, which Edit data with no dinosaur
+     *               base takes when the drive holds it at the clone threshold; null for none
+     * @param base the server's facts for the stored base before the pick
+     * @return true when the run started
+     * @throws NullPointerException if the base facts are null
+     */
+    public boolean beginSynthesis(@Nullable EntityType<?> picked, BaseSpecies base) {
+        return startSynthesis(picked, Objects.requireNonNull(base, "base"));
+    }
+
+    private boolean startSynthesis(@Nullable EntityType<?> picked, @Nullable BaseSpecies base) {
         if (this.synthesizing || !this.synthesis.canBegin(picked) || !takeDinosaurBase(picked)) {
             return false;
         }
-        this.synthesis.begin(this.dinoData.copy());
+        this.synthesis.begin(genomeForRun(base));
         switchSynthesis(true);
         return true;
+    }
+
+    /** Copies the stored genome for the run or stamps the drive's id on a clean genome. */
+    private DinoData genomeForRun(@Nullable BaseSpecies base) {
+        // When the stored base was missing, takeDinosaurBase just checked a clean genome.
+        if (base == null || !base.dinosaur()) {
+            return this.dinoData.copy();
+        }
+        if (this.level instanceof ServerLevel server && nameDrive(server)) {
+            setChanged();
+        }
+        DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
+        EditContext context = EditContext.of(drive, base);
+        DinoData stored = this.dinoData;
+        DinoData chosen = EditRules.genomeToPrint(stored, context);
+        return chosen == stored ? stored.copy() : EditRules.storedGenome(chosen, context, chosen);
     }
 
     /**
@@ -517,17 +549,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         switchSynthesis(false);
     }
 
-    /**
-     * Begins a run when synthesis is off and cancels it when it is on, with no pick: the menu
-     * button of the old Synthesis page and the GameTests call it.
-     */
+    /** Starts or cancels a GameTest run without a pick. */
     public void toggleSynth() {
         toggleSynth(null);
     }
 
     /**
-     * Begins a run with a pick ({@link #beginSynthesis}) when synthesis is off, and cancels it
-     * ({@link #cancelSynthesis}) when it is on.
+     * Starts a GameTest run with a pick ({@link #beginSynthesis(EntityType)}) when synthesis is
+     * off, and cancels it ({@link #cancelSynthesis}) when it is on.
      *
      * @param picked the picked dinosaur, or null for none
      */
@@ -713,9 +742,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Gives the drive in the slot an id when it has none (F1.5 Task 9): a random UUID, as vanilla
-     * makes an entity's. Only a screen opening and an applied edit call it, so a drive that a pipe
-     * or a hopper puts in stays the stack it was. The caller marks the change.
+     * Gives the drive in the slot an id when it has none (F1.5 Task 9). Opening the screen,
+     * applying an edit or pressing Begin can give it an id. A pipe or hopper transfer alone
+     * leaves the stack unchanged. The caller marks the change.
      *
      * @return true when the drive changed
      */

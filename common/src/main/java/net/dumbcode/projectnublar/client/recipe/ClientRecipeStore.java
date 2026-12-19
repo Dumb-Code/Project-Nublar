@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.recipe;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -43,16 +42,6 @@ public final class ClientRecipeStore {
     @SuppressWarnings("unchecked") // put files each list under the type of its recipes
     public static <T extends Recipe<?>> List<RecipeHolder<T>> get(RecipeType<T> type) {
         return (List<RecipeHolder<T>>) RECIPES.getOrDefault(type, List.of());
-    }
-
-    /**
-     * Whether the store holds the recipe with this key, of any type.
-     *
-     * @param key the recipe key
-     * @return {@code true} when a stored recipe has this key
-     */
-    public static boolean has(ResourceKey<Recipe<?>> key) {
-        return RECIPES.values().stream().flatMap(List::stream).anyMatch(recipe -> recipe.id().equals(key));
     }
 
     /** Removes every stored recipe. The loaders call it when the client disconnects. */

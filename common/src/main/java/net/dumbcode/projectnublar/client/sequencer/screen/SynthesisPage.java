@@ -20,7 +20,6 @@ import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
-import net.dumbcode.projectnublar.sequencer.rule.SynthesisRun;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -580,7 +579,9 @@ final class SynthesisPage implements SequencerPage {
         this.button.stepLight(step, mouseX, mouseY, this.screen.isLastInputKeyboard());
         this.button.extract(graphics, font);
         this.glow.extract(graphics, this.now);
-        this.risk.extract(graphics, font, this.menu, this.riskLeft, this.top);
+        if (SynthesisTabRules.showsRisk(this.running)) {
+            this.risk.extract(graphics, font, this.menu, this.riskLeft, this.top);
+        }
         if (this.hasMessage) {
             this.message.extract(graphics, font, this.now);
         }
@@ -814,7 +815,7 @@ final class SynthesisPage implements SequencerPage {
             int level = menu.getDataSlot(this.levelIndex);
             int limit = menu.getDataSlot(this.limitIndex);
             int use = menu.getDataSlot(this.costIndex);
-            boolean low = SynthesisRun.isLow(level, use);
+            boolean low = SynthesisTabRules.isTankLow(this.tank, running, serverReason, level, use);
             int colour = low ? SequencerWidgetLooks.NEXT_COLOUR : SequencerWidgetLooks.SYNTH_TEXT;
             sprite(graphics, SequencerSprites.SYNTH_TANK_TRACK, this.track);
             if (limit <= 0) {

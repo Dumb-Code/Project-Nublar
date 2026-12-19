@@ -288,8 +288,8 @@ public final class MachineGameTests {
      * <ul>
      * <li>The species choice in the Sequencer screen: the test calls {@code setDinoData} with the
      * sequenced species at 100 %, as {@code UpdateEditInfoPacket} does on the server.</li>
-     * <li>The Sequencer's Begin button: the test calls {@code toggleSynth()}, as the
-     * {@code SequencerMenu} button does on the server.</li>
+     * <li>The test calls {@code toggleSynth()} to start synthesis when the Sequencer is ready.
+     * A player presses Begin, which sends {@code BasePickPayload}.</li>
      * </ul>
      * <b>Items</b> (P185, P186): the dev SSD sets the Sequencer's sequencing time and the
      * dev chip sets its synthesis time and the Egg Printer's print time. The Incubator uses the dev

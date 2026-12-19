@@ -8,10 +8,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
-import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.InstantFinish;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -184,7 +185,13 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
      * menu slot, a hopper and the print all ask this one rule.
      */
     public static boolean takesSyringe(ItemStack stack) {
-        return DNADataItem.isDinoEmbryo(stack);
+        if (!stack.is(ItemInit.SYRINGE.get())) {
+            return false;
+        }
+        // Apply EggHatch.validGenome without creating an Optional on each print tick.
+        DinoData genome = stack.get(DataComponentInit.DINO_DATA.get());
+        return genome != null && genome.getBaseDino() != null
+                && EntityInit.dinosaurTypes().contains(genome.getBaseDino());
     }
 
     /** True when the syringe slot can take one more empty syringe; a print waits until it can. */

@@ -80,6 +80,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code begingivesanuntouchedsequenceritsfirstdinosaur}
  *   <li>{@code beginrefusesagenomewithnodinosaurbase}
  *   <li>{@code abasepicktakestheselectiononlywhilethegenomehasnone}
+ *   <li>{@code beginprintsthegenomeofthedriveintheslot}
+ *   <li>{@code beginkeepsavalidlayerpick}
  *   <li>{@code aswatchofthedonorsownvariantisaccepted}
  *   <li>{@code aswatchonlyanothervarianthasisrefused}
  * </ul>
@@ -833,9 +835,9 @@ public final class EditCheckGameTests {
     }
 
     /**
-     * Begin with the Sequence tab's Tyrannosaurus picked ({@link BasePickPayload}) stores a clean
-     * Tyrannosaurus, not the first dinosaur by id, and starts synthesis. A late pick of the other
-     * dinosaur, as a delayed claim of an Edit tab, leaves the stored genome as it is.
+     * Begin with the Sequence tab's Tyrannosaurus picked ({@link BasePickPayload}) stores and
+     * prints a clean Tyrannosaurus. A late pick of the first dinosaur by id, Brachiosaurus, leaves
+     * the stored genome as it is.
      */
     public static void aBasePickTakesTheSelectionOnlyWhileTheGenomeHasNone(GameTestHelper helper) {
         EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
@@ -851,17 +853,104 @@ public final class EditCheckGameTests {
         sequencer.setDinoData(untouchedGenome());
         ServerPlayer player = openScreen(helper, sequencer);
         BlockPos pos = sequencer.getBlockPos();
+        DinoData expected = rexWish().withSourceDrive(drive.id().orElseThrow());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
-                    new BasePickPayload(pos, Optional.of(rex), true).handle(player);
+                    new BasePickPayload(pos, Optional.of(rex), true)
+                            .handle(player, SpeciesRegistry::get);
                     helper.assertTrue(
                             sequencer.isSynthesizing(), "Begin with a pick did not start");
-                    assertAccepted(helper, sequencer, drive, DefaultBase.cleanGenome(rex));
-                    new BasePickPayload(pos, Optional.of(brachiosaurus), false).handle(player);
-                    assertAccepted(helper, sequencer, drive, DefaultBase.cleanGenome(rex));
+                    helper.assertValueEqual(sequencer.getDinoData(), expected, "picked genome");
+                    new BasePickPayload(pos, Optional.of(brachiosaurus), false)
+                            .handle(player, SpeciesRegistry::get);
+                    assertUnchanged(helper, sequencer, expected, "the late pick");
                 })
+                .thenWaitUntil(() -> assertSyringe(helper, sequencer, expected))
                 .thenSucceed();
+    }
+
+    /** The clean syringe names the bare drive. Putting the first drive back restores the edits. */
+    public static void beginPrintsTheGenomeOfTheDriveInTheSlot(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        DinoData wish = speedEdit(speedPercent());
+        DriveData drive = driveForEdits(wish);
+        insertDrive(sequencer, drive);
+        ServerPlayer player = openScreen(helper, sequencer);
+        send(player, sequencer, wish);
+        assertAccepted(helper, sequencer, drive, wish);
+        DinoData stored = sequencer.getDinoData().copy();
+
+        int slot = SequencerMachine.SLOT_STORAGE;
+        ItemStack first = sequencer.removeItem(slot, 1);
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        double threshold = NublarConfig.editing().gates().cloneThreshold() / FULL_PERCENT;
+        DriveData bare = DriveData.EMPTY.withSample(sample(rex, threshold));
+        insertDrive(sequencer, bare);
+        assertUnchanged(helper, sequencer, stored, "the drive swap");
+        int input = SequencerMachine.SLOT_EMBRYO_INPUT;
+        ItemStack nextEmbryo = sequencer.getItem(input).copy();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> {
+                    helper.assertFalse(
+                            DriveData.fromStack(sequencer.getItem(slot)).hasId(),
+                            "the bare drive already had an id");
+                    pressBegin(helper, player, sequencer);
+                    helper.assertTrue(
+                            DriveData.fromStack(sequencer.getItem(slot)).hasId(),
+                            "Begin left the bare drive without an id");
+                })
+                .thenWaitUntil(() ->
+                        helper.assertFalse(sequencer.isSynthesizing(), "synthesis did not finish"))
+                .thenExecute(() -> {
+                    DriveData named = DriveData.fromStack(sequencer.getItem(slot));
+                    DinoData clean = rexWish().withSourceDrive(named.id().orElseThrow());
+                    assertSyringe(helper, sequencer, clean);
+                    assertUnchanged(helper, sequencer, stored, "Begin with the bare drive");
+                    sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
+                    sequencer.setItem(input, nextEmbryo);
+                    sequencer.setItem(slot, first);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot start again"))
+                .thenExecute(() -> pressBegin(helper, player, sequencer))
+                .thenWaitUntil(() -> assertSyringe(helper, sequencer, stored))
+                .thenSucceed();
+    }
+
+    /** The real Tyrannosaurus belly layer needs the species palettes at Begin. */
+    public static void beginKeepsAValidLayerPick(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        DriveData drive = rexDrive(UUID.randomUUID()).withHatch(EntityInit.TYRANNOSAURUS_REX.get());
+        insertDrive(sequencer, drive);
+        ServerPlayer player = openScreen(helper, sequencer);
+        LayerPicks picks = new LayerPicks(Map.of(), List.of(VariantLayer.ownSet("belly")));
+        Phenotype phenotype = new Phenotype(Optional.empty(), Optional.empty(), Optional.of(picks));
+        LookChoices look =
+                new LookChoices(phenotype, Optional.empty(), Optional.empty(), List.of());
+        DinoData wish = rexWish().withGenderChoice(GenderChoice.MALE, true).withLookChoices(look);
+        send(player, sequencer, wish);
+        assertAccepted(helper, sequencer, drive, wish);
+        DinoData stored = sequencer.getDinoData().copy();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
+                .thenExecute(() -> pressBegin(helper, player, sequencer))
+                .thenWaitUntil(() -> assertSyringe(helper, sequencer, stored))
+                .thenSucceed();
+    }
+
+    private static void pressBegin(
+            GameTestHelper helper, ServerPlayer player, SequencerBlockEntity sequencer) {
+        new BasePickPayload(sequencer.getBlockPos(), Optional.empty(), true)
+                .handle(player, SpeciesRegistry::get);
+        helper.assertTrue(sequencer.isSynthesizing(), "Begin did not start synthesis");
+    }
+
+    private static void assertSyringe(
+            GameTestHelper helper, SequencerBlockEntity sequencer, DinoData expected) {
+        ItemStack output = sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT);
+        helper.assertTrue(SyringeItem.isDinoEmbryo(output), "no dinosaur-embryo syringe");
+        helper.assertValueEqual(DinoData.fromStack(output), expected, "the syringe's genome");
     }
 
     /**

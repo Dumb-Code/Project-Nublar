@@ -2,8 +2,11 @@ package net.dumbcode.projectnublar.network.c2s;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -28,7 +31,7 @@ import net.minecraft.world.entity.EntityType;
  *
  * @param pos the Sequencer's master position
  * @param picked the picked dinosaur, or empty for none
- * @param begin true for a press of Begin, which switches synthesis on or off after the pick
+ * @param begin true for a press of Begin, which starts synthesis after the pick
  */
 public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, boolean begin)
         implements CustomPacketPayload {
@@ -70,8 +73,11 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
      * or the block is no Sequencer ({@link SequencerPayloadChecks#openSequencer}).
      *
      * @param sender the player who sent the payload
+     * @param species the server's species records for the edit check
+     * @throws NullPointerException if the species lookup is null
      */
-    public void handle(ServerPlayer sender) {
+    public void handle(ServerPlayer sender, Function<EntityType<?>, SpeciesData> species) {
+        Objects.requireNonNull(species, "species");
         SequencerBlockEntity sequencer =
                 SequencerPayloadChecks.openSequencer(
                         sender, ID, pos, menu -> pos.equals(menu.pos()));
@@ -80,7 +86,8 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
         }
         EntityType<?> pick = picked.orElse(null);
         if (begin) {
-            sequencer.beginSynthesis(pick);
+            BaseSpecies base = BaseSpecies.of(sequencer.getDinoData().getBaseDino(), species);
+            sequencer.beginSynthesis(pick, base);
         } else {
             sequencer.takeDinosaurBase(pick);
         }

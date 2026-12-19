@@ -115,7 +115,7 @@ public final class SequencerColourButtons {
             case COLOUR_NATURAL -> ColourTrialResult.NATURAL;
             case COLOUR_RANDOM -> ColourTrialResult.RANDOM;
             case COLOUR_RESET -> ColourTrialResult.RESET;
-            case TOGGLE_SYNTH, CANCEL_SYNTH, SEQUENCE_TAB, EDIT_TAB, SYNTH_TAB ->
+            case CANCEL_SYNTH, SEQUENCE_TAB, EDIT_TAB, SYNTH_TAB ->
                     throw new IllegalArgumentException("not a colour button: " + button);
         };
     }

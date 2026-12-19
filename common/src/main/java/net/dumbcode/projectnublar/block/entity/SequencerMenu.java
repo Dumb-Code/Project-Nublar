@@ -37,12 +37,10 @@ import net.minecraft.world.inventory.Slot;
  */
 public final class SequencerMenu extends MachineMenu {
     /**
-     * The {@code clickMenuButton} ids sent by the Sequencer screen. The numeric wire values
-     * (99–102) are a frozen network contract; the colour buttons of the Edit tab take 103–105 and
-     * Cancel of the Synthesis tab 106.
+     * The screen sends fixed {@code clickMenuButton} ids. The tabs use 100–102, the Edit colour
+     * buttons use 103–105 and Cancel uses 106.
      */
     public enum MenuButton {
-        TOGGLE_SYNTH(99),
         SEQUENCE_TAB(100),
         EDIT_TAB(101),
         SYNTH_TAB(102),
@@ -262,18 +260,13 @@ public final class SequencerMenu extends MachineMenu {
     }
 
     /**
-     * Switches synthesis on or off for {@link MenuButton#TOGGLE_SYNTH} and cancels a run for {@link
-     * MenuButton#CANCEL_SYNTH}; hands a colour button on the server to the colour hook ({@link
-     * #setColourButtons}); accepts the tab ids and does nothing for them.
+     * Cancels a run for {@link MenuButton#CANCEL_SYNTH} and hands colour buttons to the server hook
+     * ({@link #setColourButtons}). Accepts the tab ids and does nothing for them.
      *
-     * @return true for an id of {@link MenuButton}
+     * @return true for a tab, colour button or Cancel
      */
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id == MenuButton.TOGGLE_SYNTH.getId()) {
-            this.sequencer.toggleSynth();
-            return true;
-        }
         if (id == MenuButton.CANCEL_SYNTH.getId()) {
             this.sequencer.cancelSynthesis();
             return true;
