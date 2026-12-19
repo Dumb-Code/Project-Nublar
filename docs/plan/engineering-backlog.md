@@ -2151,7 +2151,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 
 #### Colour rules
 
-- [ ] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
+- [x] Colour families (D718, D797, D798): in the lab hatch roll only, each unset layer of a family draws a matching colour at `colors.family_chance` (0.5), else the plain roll. A match lies within the lead layer's hue ± `colors.family_hue_span` (30°) and within ± `colors.lightness_step` (4 HSL lightness points) of the lead.
   - With no `look.colour_families` in the species file, the lead is the layer named `body`, and every other plain colour layer is a member. A species without `body` has no family.
   - Species `look.colour_families` may list any number of families: a lead and at least one member each, with an optional own chance and hue span. A layer is in one family at most.
   - Edited, inherited and saved colours never change. Bred young never use families (BD-13, BD-31).

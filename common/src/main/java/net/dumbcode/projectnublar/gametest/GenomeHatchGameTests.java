@@ -1,20 +1,33 @@
 package net.dumbcode.projectnublar.gametest;
 
+import it.unimi.dsi.fastutil.HashCommon;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.ColourDistance;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
+import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -27,10 +40,16 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.RandomSupport;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -49,10 +68,16 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
  *   <li>{@code astoredpickturnssureonlybyaclickateightypercent}
  *   <li>{@code astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots}
+ *   <li>{@code alabclonehasnotwolayersofthesameshade}
+ *   <li>{@code abredyoungneverrunsthefamilydraw}
+ *   <li>{@code abredyoungkeepstwocloseinheritedcolours}
+ *   <li>{@code ananimalsavedbeforeloadswithitscolours}
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
- * server file for its run and puts it back at the end.
+ * server file for its run and puts it back at the end. {@code abredyoungneverrunsthefamilydraw}
+ * does the same with the Velociraptor's species record, so it runs only on the GameTest server
+ * ({@link SpeciesRecordSwap}).
  */
 public final class GenomeHatchGameTests {
     /** The risky eggs of the risk behaviour test: each must hatch with a risk behaviour. */
@@ -79,6 +104,26 @@ public final class GenomeHatchGameTests {
 
     /** The last sample of the two sure-flag tests: it takes the drive to 80 %, the threshold. */
     private static final double LAST_SAMPLE = 0.05D;
+
+    /** The clones of the shade test. */
+    private static final int SHADE_CLONES = 100;
+
+    /** The eggs that the shade test tries: most hatch, and few with a morph, which has no roll. */
+    private static final int MAX_SHADE_EGGS = 1000;
+
+    /** The young of the family test. */
+    private static final int FAMILY_YOUNG = 50;
+
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
+    private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
+    private static final VariantLayer BACK = VariantLayer.ownSet("back");
+
+    /**
+     * Two browns closer than the least difference of two layers ({@code colors.min_difference}).
+     */
+    private static final LayerColour BROWN = LayerColour.of(0x806040);
+
+    private static final LayerColour NEAR_BROWN = LayerColour.of(0x886440);
 
     private GenomeHatchGameTests() {
         throw new AssertionError("No GenomeHatchGameTests instances");
@@ -314,6 +359,272 @@ public final class GenomeHatchGameTests {
         helper.assertTrue(!stored.genderSure(), "the Male pick is sure with no free edit slot");
         helper.assertValueEqual(stored.editCount(), 2, "the stored edits");
         helper.succeed();
+    }
+
+    // The colour rules of the hatch (F1.5b)
+
+    /**
+     * 100 clones from lab eggs of an unedited Tyrannosaurus, with the shipped palettes and the
+     * loaded server file: no two colour layers of a clone look the same shade, as the renderer
+     * draws them.
+     */
+    public static void aLabCloneHasNoTwoLayersOfTheSameShade(GameTestHelper helper) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        SpeciesData species = SpeciesRegistry.get(rex);
+        DinoData egg = DefaultBase.cleanGenome(rex);
+        double least = NublarConfig.colours().gates().minDifference();
+        int clones = 0;
+        for (int i = 0; i < MAX_SHADE_EGGS && clones < SHADE_CLONES; i++) {
+            UUID id = UUID.nameUUIDFromBytes(("shade-egg-" + i).getBytes(StandardCharsets.UTF_8));
+            EggHatch.Result baby = EggHatch.roll(egg, species, id, EggOrigin.LAB);
+            if (!baby.hatched() || baby.rolled().variation().morph() != Morph.NONE) {
+                continue;
+            }
+            clones++;
+            double smallest = smallestDifference(species, baby.rolled());
+            helper.assertTrue(
+                    smallest >= least,
+                    "egg " + i + " hatched two layers " + smallest + " apart, not " + least);
+        }
+        helper.assertValueEqual(clones, SHADE_CLONES, "the clones with rolled colours");
+        helper.succeed();
+    }
+
+    /**
+     * A test record of the Velociraptor has a family whose chance is 1: a lab egg always gives the
+     * belly a colour near the base's. 50 young that two animals breed never do. Each has the values
+     * that a roll of its seed gives for the same record with a family chance of 0.
+     */
+    public static void aBredYoungNeverRunsTheFamilyDraw(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        SpeciesData always = withFamily(SpeciesRegistry.get(type), 1);
+        SpeciesData never = withFamily(SpeciesRegistry.get(type), 0);
+        Map<EntityType<?>, SpeciesData> records = new HashMap<>(loaded);
+        records.put(type, always);
+        RandomSource random = helper.getLevel().getRandom();
+        try {
+            SpeciesRegistry.replace(records);
+            Dinosaur mother = parent(helper, type, Gender.FEMALE, Map.of());
+            Dinosaur father = parent(helper, type, Gender.MALE, Map.of());
+            mother.createDinosaurFamily(father);
+            DinoData genome = mother.getDinoData().toBredYoung();
+            int matches = 0;
+            for (int i = 0; i < FAMILY_YOUNG; i++) {
+                long seed = HashCommon.mix((long) i);
+                CloneVariation plain = labRoll(genome, never, random, seed);
+                if (!labRoll(genome, always, random, seed).equals(plain)) {
+                    matches++;
+                }
+                random.setSeed(seed);
+                Dinosaur young = breed(helper, type, mother, father);
+                helper.assertValueEqual(
+                        young.getDinoData().variation(), plain, "the rolled values of young " + i);
+                young.discard();
+            }
+            helper.assertTrue(matches > 0, "no lab egg of the test record matched its base");
+            // Each breeding drops experience.
+            helper.getEntities(EntityTypes.EXPERIENCE_ORB).forEach(Entity::discard);
+        } finally {
+            SpeciesRegistry.replace(loaded);
+            random.setSeed(RandomSupport.generateUniqueSeed());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A mother whose player gave her base and her belly nearly the same brown passes both on, bit
+     * for bit: an inherited colour never changes. A lab egg of the same genome parts the two.
+     */
+    public static void aBredYoungKeepsTwoCloseInheritedColours(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Map<VariantLayer, LayerColour> close = Map.of(BASE, BROWN, BELLY, NEAR_BROWN);
+        Dinosaur mother = parent(helper, type, Gender.FEMALE, close);
+        Dinosaur father = parent(helper, type, Gender.MALE, Map.of());
+        mother.createDinosaurFamily(father);
+
+        Dinosaur young = breed(helper, type, mother, father);
+
+        helper.assertValueEqual(
+                young.getDinoData().layerColours(), close, "the colours that the young inherited");
+        helper.assertTrue(
+                !cloneWithNoMorph(helper, mother).layerColours().equals(close),
+                "a lab egg kept two layers of one shade");
+        helper.succeed();
+    }
+
+    /**
+     * An animal that hatched before the rule, with three layers of nearly one brown, loads with its
+     * colours: neither the load nor its first ticks check or change them.
+     */
+    public static void anAnimalSavedBeforeLoadsWithItsColours(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Map<VariantLayer, LayerColour> picked = Map.of(BASE, BROWN);
+        Map<VariantLayer, LayerColour> rolledColours = Map.of(BELLY, NEAR_BROWN, BACK, BROWN);
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Morph.NONE,
+                        Optional.of(Gender.MALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        rolledColours);
+        Dinosaur old = GenomeGameTests.hatch(helper, type, genome -> {});
+        old.setDinoData(old.getDinoData().withLayerColours(picked).withVariation(variation));
+        CompoundTag saved = DinosaurSaveGameTests.save(helper, old);
+        // The level refuses a second entity with a UUID that it knows.
+        saved.remove(Entity.TAG_UUID);
+        old.discard();
+
+        Dinosaur loaded =
+                HerdGameTests.loadDinosaur(helper, type, saved, GenomeGameTests.ANIMAL_POS);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GenomeGameTests.SETTLE_TICKS,
+                        () -> {
+                            DinoData genome = loaded.getDinoData();
+                            helper.assertValueEqual(
+                                    genome.layerColours(), picked, "the player's colour");
+                            helper.assertValueEqual(
+                                    genome.variation().layerColours(),
+                                    rolledColours,
+                                    "the colours of the hatch");
+                        })
+                .thenSucceed();
+    }
+
+    /** The smallest difference of two colour layers of an animal, as the renderer draws them. */
+    private static double smallestDifference(SpeciesData species, DinoData animal) {
+        List<Integer> drawn = new ArrayList<>();
+        double smallest = Double.POSITIVE_INFINITY;
+        for (Palette.Layer layer : species.look().palettes()) {
+            if (!layer.isFor(animal.gender())) {
+                continue;
+            }
+            // No layer of the shipped Tyrannosaurus follows another one, so none needs a source.
+            int rgb = LayerTint.drawn(animal.colourOf(layer.key().layer()), layer, null);
+            for (int other : drawn) {
+                smallest = Math.min(smallest, ColourDistance.deltaE00(rgb, other));
+            }
+            drawn.add(rgb);
+        }
+        return smallest;
+    }
+
+    /** An adult with a rolled gender and the player's colours, as one half of a breeding pair. */
+    private static Dinosaur parent(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            Gender gender,
+            Map<VariantLayer, LayerColour> colours) {
+        Dinosaur animal = GenomeGameTests.hatch(helper, type, genome -> {});
+        animal.setDinoData(
+                animal.getDinoData()
+                        .withLayerColours(colours)
+                        .withVariation(rolled(gender, RiskBehaviour.NONE)));
+        return animal;
+    }
+
+    /** Breeds a pair one time and returns the young. */
+    private static Dinosaur breed(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            Dinosaur mother,
+            Dinosaur father) {
+        Set<Dinosaur> before = Set.copyOf(helper.getEntities(type));
+        mother.spawnChildFromBreeding(helper.getLevel(), father);
+        List<Dinosaur> young = new ArrayList<>(helper.getEntities(type));
+        young.removeAll(before);
+        helper.assertValueEqual(young.size(), 1, "the young that one breeding made");
+        return young.getFirst();
+    }
+
+    /** What a lab egg of a genome rolls from a seed of the level's random. */
+    private static CloneVariation labRoll(
+            DinoData genome, SpeciesData species, RandomSource random, long seed) {
+        random.setSeed(seed);
+        return CloneRoll.roll(genome, species, EggOrigin.LAB, random).variation();
+    }
+
+    /** The first lab clone of an animal's genome with no morph: a morph parts no colours. */
+    private static DinoData cloneWithNoMorph(GameTestHelper helper, Dinosaur mother) {
+        DinoData genome = mother.getDinoData().toBredYoung();
+        for (long seed = 0; seed < MAX_SHADE_EGGS; seed++) {
+            DinoData clone =
+                    CloneRoll.roll(
+                            genome,
+                            mother.getSpeciesData(),
+                            EggOrigin.LAB,
+                            RandomSource.create(HashCommon.mix(seed)));
+            if (clone.variation().morph() == Morph.NONE) {
+                return clone;
+            }
+        }
+        throw helper.assertionException(
+                Component.literal("each of " + MAX_SHADE_EGGS + " clones has a morph"));
+    }
+
+    /**
+     * A species record with two colour layers in one family of the given chance. Of the two
+     * palettes of the belly only the second one is near the base, and no roll of the two layers
+     * comes too close, so a plain roll takes one draw for each layer.
+     */
+    private static SpeciesData withFamily(SpeciesData record, double chance) {
+        Palette.Layer base = layer(BASE, palette(20, 30, 40, 50, 25, 30));
+        Palette.Layer belly =
+                layer(BELLY, palette(200, 220, 40, 60, 70, 75), palette(45, 50, 95, 100, 25, 34));
+        SpeciesData.Look look = record.look();
+        return new SpeciesData(
+                record.entityType(),
+                record.clade(),
+                record.stats(),
+                record.group(),
+                record.breeding(),
+                record.growth(),
+                record.behaviour(),
+                record.diet(),
+                record.fossil(),
+                record.movement(),
+                new SpeciesData.Look(
+                        look.eggModel(),
+                        look.eggTint(),
+                        look.variants(),
+                        List.of(base, belly),
+                        SpeciesData.Look.DEFAULT_COLOUR_RANGE,
+                        List.of(
+                                new SpeciesData.ColourFamily(
+                                        BASE.layer(),
+                                        List.of(BELLY.layer()),
+                                        Optional.of(chance),
+                                        Optional.empty())),
+                        List.of()),
+                record.carriedOver());
+    }
+
+    private static Palette.Layer layer(VariantLayer key, Palette... palettes) {
+        return new Palette.Layer(
+                key,
+                Optional.empty(),
+                List.of(palettes),
+                Optional.empty(),
+                Optional.of(new Palette.Median(40, 45)));
+    }
+
+    private static Palette palette(
+            int hueMin,
+            int hueMax,
+            int saturationMin,
+            int saturationMax,
+            int lightnessMin,
+            int lightnessMax) {
+        return new Palette(
+                new InclusiveRange<>(hueMin, hueMax),
+                new InclusiveRange<>(saturationMin, saturationMax),
+                new InclusiveRange<>(lightnessMin, lightnessMax),
+                Palette.DEFAULT_WEIGHT);
     }
 
     /** A stocked Sequencer whose new drive holds 75 % Tyrannosaurus DNA, with no sample to run. */

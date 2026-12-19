@@ -3,9 +3,13 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -268,6 +272,105 @@ class LayerTintTest {
         assertEquals(19F / 360, LayerTint.hueOf(DARK_BROWN), 1F / 360);
         assertEquals(0F, LayerTint.hueOf(0x808080), "a grey has hue 0");
         assertEquals(330F / 360, LayerTint.hueOf(0xFF0080), 1F / 360, "below red wraps");
+    }
+
+    private static Palette.Layer layerOf(String name, int hue, int saturation, int lightness) {
+        return new Palette.Layer(
+                VariantLayer.ownSet(name),
+                Optional.empty(),
+                List.of(
+                        new Palette(
+                                new InclusiveRange<>(hue, hue),
+                                new InclusiveRange<>(saturation, saturation),
+                                new InclusiveRange<>(lightness, lightness),
+                                1)),
+                Optional.empty(),
+                Optional.of(new Palette.Median(saturation, lightness)));
+    }
+
+    private static final Palette.Layer BROWN_LAYER = layerOf("base", 30, 50, 40);
+
+    /** The layer {@code outline}: the brown layer's hue plus 60, 10 points darker. */
+    private static final Palette.Layer OUTLINE =
+            new Palette.Layer(
+                    VariantLayer.ownSet("outline"),
+                    List.of(),
+                    Optional.of(new Palette.Offset("base", 60, 0, -10)));
+
+    /** At each tint strength: the shader's steps, and the opacity plays no part. */
+    @Test
+    void drawnIsApplyOfThePaintedTexel() {
+        int texel = ARGB.opaque(BROWN_LAYER.paintedRgb(null));
+        for (int tint = 0; tint <= 100; tint += 5) {
+            LayerColour colour = new LayerColour(0x3A5F2B, 80, 40, tint);
+            int packed = LayerTint.pack(colour, BROWN_LAYER.median().orElseThrow(), true);
+
+            assertEquals(
+                    ARGB.transparent(LayerTint.apply(texel, packed)),
+                    LayerTint.drawn(colour, BROWN_LAYER, null),
+                    tint + " %");
+        }
+        assertEquals(
+                BROWN_LAYER.paintedRgb(null),
+                LayerTint.drawn(LayerColour.UNSET, BROWN_LAYER, null),
+                "a layer with no colour shows the artist's");
+    }
+
+    @Test
+    void anOffsetLayerDrawsFromItsSourcesCentre() {
+        LayerColour noTint = new LayerColour(BLUE, 100, 100, 0);
+        LayerColour centre = LayerColour.of(BROWN_LAYER.paintedRgb(null));
+        LayerColour offset = OUTLINE.offset().orElseThrow().apply(centre);
+
+        assertEquals(offset.rgb(), LayerTint.drawn(noTint, OUTLINE, BROWN_LAYER));
+        assertNotEquals(
+                LayerTint.drawn(noTint, BROWN_LAYER, null),
+                LayerTint.drawn(noTint, OUTLINE, BROWN_LAYER));
+    }
+
+    @Test
+    void anOffsetLayerWithNoSourceIsRefused() {
+        LayerColour blue = LayerColour.of(BLUE);
+        assertThrows(IllegalArgumentException.class, () -> LayerTint.drawn(blue, OUTLINE, null));
+    }
+
+    /** 50 % is 8 of the shader's 15 steps, so the drawn tint is at 8/15, not at a half. */
+    @Test
+    void aTintOfFiftyPercentUsesEightFifteenthsInBoth() {
+        int painted = LayerTint.drawn(new LayerColour(BLUE, 100, 100, 0), BROWN_LAYER, null);
+        int full = LayerTint.drawn(LayerColour.of(BLUE), BROWN_LAYER, null);
+        int half = LayerTint.drawn(new LayerColour(BLUE, 100, 100, 50), BROWN_LAYER, null);
+
+        float step = (8 * ARGB.blue(full) + 7 * ARGB.blue(painted)) / 15F;
+        assertEquals(step, ARGB.blue(half), BYTE_TOLERANCE);
+        assertTrue(
+                Math.abs((ARGB.blue(full) + ARGB.blue(painted)) / 2F - ARGB.blue(half)) > 5,
+                "a half and 8/15 are not told apart");
+    }
+
+    /** Two layers painted in other hues with one saturation and lightness show the same tint. */
+    @Test
+    void atFullTintTheLayersOwnHueIsNotUsed() {
+        Palette.Layer violet = layerOf("stripes", 280, 50, 40);
+        LayerColour green = LayerColour.of(0x3A5F2B);
+        LayerColour half = new LayerColour(0x3A5F2B, 100, 100, 50);
+
+        assertColour(
+                LayerTint.drawn(green, BROWN_LAYER, null), LayerTint.drawn(green, violet, null));
+        assertTrue(
+                ColourDistance.deltaE00(
+                                LayerTint.drawn(half, BROWN_LAYER, null),
+                                LayerTint.drawn(half, violet, null))
+                        > 5);
+    }
+
+    @Test
+    void opacityChangesNothing() {
+        int solid = LayerTint.drawn(new LayerColour(BLUE, 70, 100, 60), BROWN_LAYER, null);
+        for (int opacity = 0; opacity < 100; opacity += 20) {
+            LayerColour colour = new LayerColour(BLUE, 70, opacity, 60);
+            assertEquals(solid, LayerTint.drawn(colour, BROWN_LAYER, null), opacity + " %");
+        }
     }
 
     private static void assertColour(int expected, int actual) {

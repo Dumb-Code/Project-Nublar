@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -196,7 +197,191 @@ class SpeciesValidationTest {
                 [{"layer": "body", "palettes": [{"hue": [20, 40], "saturation": [20, 30],
                   "lightness": [26, 34], "weight": 0}]}]""");
 
-        assertOneBreak(data, "look.palettes[0].palettes", "0");
+        assertOneBreak(data, "look.palettes[0].palettes[0].weight", "0");
+    }
+
+    /** The families and links of these tests name the layers of {@link #withGroups}. */
+    @Test
+    void aFamilyAndALinkOfColourLayersBreakNoRule() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withGroups("""
+                [{"lead": "body", "members": ["belly", "stripes"]}]""", """
+                [{"lead": "belly", "follower": "chin"}]""")));
+    }
+
+    @Test
+    void anExtraKeyInAFamilyOrALinkIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.withColourGroups());
+        JsonObject look = json.getAsJsonObject("look");
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+
+        look.getAsJsonArray("colour_families").get(0).getAsJsonObject().addProperty("span", 5);
+        look.getAsJsonArray("colour_links").get(0).getAsJsonObject().addProperty("chance", 1);
+
+        assertEquals(List.of("look.colour_families[0].span", "look.colour_links[0].chance"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void aFamilyOrALinkOfAnUnknownLayerIsRefused() {
+        assertOneBreak(withFamilies("[{\"lead\": \"tail\", \"members\": [\"belly\"]}]"),
+                "look.colour_families[0]", "tail");
+        assertOneBreak(withFamilies("[{\"lead\": \"body\", \"members\": [\"tail\"]}]"),
+                "look.colour_families[0]", "tail");
+        assertOneBreak(withLinks("[{\"lead\": \"tail\", \"follower\": \"chin\"}]"),
+                "look.colour_links[0]", "tail");
+        assertOneBreak(withLinks("[{\"lead\": \"body\", \"follower\": \"tail\"}]"),
+                "look.colour_links[0]", "tail");
+    }
+
+    @Test
+    void aFamilyWithNoMemberIsRefused() {
+        assertOneBreak(withFamilies("[{\"lead\": \"body\", \"members\": []}]"),
+                "look.colour_families[0].members", "empty");
+    }
+
+    @Test
+    void aLeadInItsOwnMembersIsRefused() {
+        assertOneBreak(withFamilies("[{\"lead\": \"body\", \"members\": [\"belly\", \"body\"]}]"),
+                "look.colour_families[0].members", "body");
+    }
+
+    @Test
+    void aLayerInTwoFamiliesIsRefused() {
+        assertOneBreak(withFamilies("""
+                [{"lead": "body", "members": ["belly"]},
+                 {"lead": "stripes", "members": ["belly"]}]"""),
+                "look.colour_families[1]", "belly");
+    }
+
+    @Test
+    void aLinkFollowerInAFamilyIsRefused() {
+        assertOneBreak(withGroups("[{\"lead\": \"body\", \"members\": [\"chin\"]}]",
+                        "[{\"lead\": \"belly\", \"follower\": \"chin\"}]"),
+                "look.colour_families[0]", "chin");
+    }
+
+    /** An offset layer has no colour of its own: it follows its source. */
+    @Test
+    void anOffsetLayerInAFamilyOrALinkIsRefused() {
+        assertOneBreak(withFamilies("[{\"lead\": \"body\", \"members\": [\"outline\"]}]"),
+                "look.colour_families[0]", "outline");
+        assertOneBreak(withLinks("[{\"lead\": \"belly\", \"follower\": \"outline\"}]"),
+                "look.colour_links[0]", "outline");
+    }
+
+    @Test
+    void aLayerInTwoLinksIsRefused() {
+        assertOneBreak(withLinks("""
+                [{"lead": "belly", "follower": "chin"},
+                 {"lead": "belly", "follower": "stripes"}]"""),
+                "look.colour_links[1]", "belly");
+        assertOneBreak(withLinks("""
+                [{"lead": "belly", "follower": "chin"}, {"lead": "body", "follower": "chin"}]"""),
+                "look.colour_links[1]", "chin");
+    }
+
+    @Test
+    void aFollowerThatLeadsALinkIsRefused() {
+        assertOneBreak(withLinks("""
+                [{"lead": "body", "follower": "belly"}, {"lead": "belly", "follower": "chin"}]"""),
+                "look.colour_links[0].follower", "belly");
+        assertOneBreak(withLinks("[{\"lead\": \"belly\", \"follower\": \"belly\"}]"),
+                "look.colour_links[0].follower", "belly");
+    }
+
+    @Test
+    void aFamilyChanceOutsideZeroToOneIsRefused() {
+        for (String allowed : List.of("0", "1")) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(withFamily("chance", allowed)));
+        }
+        assertOneBreak(withFamily("chance", "-0.1"), "look.colour_families[0].chance", "-0.1");
+        assertOneBreak(withFamily("chance", "1.1"), "look.colour_families[0].chance", "1.1");
+    }
+
+    @Test
+    void aFamilyHueSpanOutsideZeroTo180IsRefused() {
+        for (String allowed : List.of("0", "180")) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(withFamily("hue_span", allowed)));
+        }
+        assertOneBreak(withFamily("hue_span", "-1"), "look.colour_families[0].hue_span", "-1.0");
+        assertOneBreak(withFamily("hue_span", "181"), "look.colour_families[0].hue_span", "181.0");
+    }
+
+    private static SpeciesData withFamily(String key, String value) {
+        return withFamilies("[{\"lead\": \"body\", \"members\": [\"belly\"], \"" + key + "\": "
+                + value + "}]");
+    }
+
+    private static SpeciesData withFamilies(String families) {
+        return withGroups(families, "[]");
+    }
+
+    private static SpeciesData withLinks(String links) {
+        return withGroups("[]", links);
+    }
+
+    /**
+     * {@link SpeciesDataCodecTest#full()} with the families and links, and with the colour layers
+     * body, belly, stripes and chin, each with palettes, and outline, an offset from body.
+     */
+    private static SpeciesData withGroups(String families, String links) {
+        JsonObject colours = JsonParser.parseString("""
+                {"palettes": [
+                  {"layer": "body", "median": {"saturation": 25, "lightness": 40},
+                   "palettes": [{"hue": [20, 40], "saturation": [20, 30], "lightness": [36, 44]}]},
+                  {"layer": "belly", "median": {"saturation": 30, "lightness": 70},
+                   "palettes": [{"hue": [30, 40], "saturation": [25, 35], "lightness": [60, 80]}]},
+                  {"layer": "stripes", "median": {"saturation": 40, "lightness": 70},
+                   "palettes": [{"hue": [20, 40], "saturation": [40, 50], "lightness": [60, 80]}]},
+                  {"layer": "chin", "median": {"saturation": 30, "lightness": 70},
+                   "palettes": [{"hue": [30, 40], "saturation": [25, 35], "lightness": [60, 80]}]},
+                  {"layer": "outline", "median": {"saturation": 25, "lightness": 20},
+                   "offset": {"from": "body", "hue": 0, "saturation": 0, "lightness": -20}}]}""")
+                .getAsJsonObject();
+        colours.add("colour_families", JsonParser.parseString(families));
+        colours.add("colour_links", JsonParser.parseString(links));
+        return edited(json -> json.add("look", colours));
+    }
+
+    /** The shade check is the last look rule: it names the species, the sex and the layer. */
+    @Test
+    void twoLayersOfOneShadeNameTheSpeciesTheSexAndTheLayer() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "base", "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]},
+                 {"layer": "crest", "sex": "male",
+                  "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]}]""");
+
+        assertOneBreak(data, "look.palettes", "crest");
+        String message = SpeciesValidation.ruleBreaks(data).getFirst();
+        assertTrue(message.contains("male projectnublar:tyrannosaurus_rex"), message);
+    }
+
+    @Test
+    void theSixFilesPass() {
+        for (String species : SpeciesDataCodecTest.SHIPPED) {
+            assertEquals(List.of(),
+                    SpeciesValidation.ruleBreaks(SpeciesDataCodecTest.shipped(species)), species);
+        }
+    }
+
+    /** The control of {@link #theSixFilesPass}: one change of a shipped file, and it fails. */
+    @Test
+    void aShippedFileWithTwoLayersOfOneShadeFails() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.shipped("triceratops"));
+        for (JsonElement entry : json.getAsJsonObject("look").getAsJsonArray("palettes")) {
+            JsonObject layer = entry.getAsJsonObject();
+            String name = layer.get("layer").getAsString();
+            if (layer.get("sex").getAsString().equals("female")
+                    && (name.equals("base") || name.equals("belly"))) {
+                layer.add("palettes", JsonParser.parseString(
+                        "[{\"hue\": 60, \"saturation\": 6, \"lightness\": 45}]"));
+            }
+        }
+        SpeciesData data = SpeciesDataCodecTest.parse(json).getOrThrow();
+
+        assertOneBreak(data, "look.palettes", "belly");
+        String message = SpeciesValidation.ruleBreaks(data).getFirst();
+        assertTrue(message.contains("female projectnublar:triceratops"), message);
     }
 
     /**

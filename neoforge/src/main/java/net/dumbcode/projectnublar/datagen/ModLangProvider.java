@@ -695,6 +695,9 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "own", "Default");
         add(advanced + "id.base", "Base");
         add(advanced + "id.belly", "Belly");
+        add(advanced + "id.stripes", "Stripes");
+        add(advanced + "id.head", "Head");
+        add(advanced + "id.blue", "Blue");
         add(advanced + "id.horn1", "Horn set 1");
         add(advanced + "id.horn2", "Horn set 2");
         add(advanced + "id.horn3", "Horn set 3");

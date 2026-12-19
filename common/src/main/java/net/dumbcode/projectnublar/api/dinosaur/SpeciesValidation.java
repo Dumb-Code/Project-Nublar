@@ -8,6 +8,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.config.ColourGates;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -41,6 +43,10 @@ public final class SpeciesValidation {
     /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
     private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
     private static final String PALETTES_FIELD = "look.palettes";
+    private static final String FAMILIES_FIELD = "look.colour_families";
+    private static final String LINKS_FIELD = "look.colour_links";
+    /** The largest hue span of a family: half a turn to each side reaches every hue. */
+    private static final int MAX_HUE_SPAN = 180;
 
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
@@ -147,14 +153,32 @@ public final class SpeciesValidation {
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
      * any named {@code look.egg_model} in {@link EggModels#all()}; each
      * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
-     * its palettes weighing more than 0 in all, and an offset from a layer of the same variant
+     * each of its palettes weighing more than 0, and an offset from a layer of the same variant
      * that has palettes (not from a missing layer, not from another offset layer);
-     * {@code look.colour_range} 0 to 3.
+     * {@code look.colour_range} 0 to 3; each {@code look.colour_families} entry with a member, its
+     * lead not among them, its chance 0 to 1 and its hue span 0 to 180; each name of a family or a
+     * {@code look.colour_links} entry a layer with palettes, in one family and in one link at most;
+     * no link follower in a family or as the lead of a link. When the palettes, families and links
+     * break no rule, each layer must also have a shade of its own for each sex
+     * ({@link ColourSolve}), with each repeated palette counted one time.
+     *
+     * <p>This form checks the shades with the default {@code colors} values.
      *
      * @param data a decoded species file
      * @return the messages, empty when the record breaks no rule; unmodifiable
      */
     public static List<String> ruleBreaks(SpeciesData data) {
+        return ruleBreaks(data, ColourGates.DEFAULTS);
+    }
+
+    /**
+     * {@link #ruleBreaks(SpeciesData)} with the {@code colors} values that the shades must pass.
+     *
+     * @param data a decoded species file
+     * @param colours the least difference of two layers, and the window of a link follower
+     * @return the messages, empty when the record breaks no rule; unmodifiable
+     */
+    public static List<String> ruleBreaks(SpeciesData data, ColourGates colours) {
         Breaks breaks = new Breaks();
         checkFinite(data, breaks);
         checkStats(data.stats(), breaks);
@@ -166,7 +190,13 @@ public final class SpeciesValidation {
         checkCarriedOver(data.carriedOver(), breaks);
         data.look().eggModel().filter(model -> !EggModels.all().contains(model))
                 .ifPresent(model -> breaks.add("look.egg_model", model, "known egg model"));
+        int breaksBefore = breaks.messages().size();
         checkPalettes(data.look().palettes(), breaks);
+        checkFamilies(data.look(), breaks);
+        checkLinks(data.look(), breaks);
+        if (breaks.messages().size() == breaksBefore) {
+            checkShades(data, colours, breaks);
+        }
         breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
         return breaks.messages();
     }
@@ -329,9 +359,8 @@ public final class SpeciesValidation {
             listed.add(layer);
             if (layer.palettes().isEmpty() == layer.offset().isEmpty()) {
                 breaks.add(field, name, "palettes or an offset, not both and not neither");
-            } else if (!layer.palettes().isEmpty() && totalWeight(layer.palettes()) == 0) {
-                breaks.add(field + ".palettes", 0, "weights that add up to more than 0");
             }
+            checkWeights(field, layer.palettes(), breaks);
             layer.offset().ifPresent(offset -> checkOffset(field, layer, offset,
                     withPalettes, offsetLayers, breaks));
         }
@@ -376,12 +405,110 @@ public final class SpeciesValidation {
         }
     }
 
-    private static long totalWeight(List<Palette> palettes) {
-        long total = 0;
-        for (Palette palette : palettes) {
-            total += palette.weight();
+    /** A palette of weight 0 never rolls, so it is a mistake of the file (D436). */
+    private static void checkWeights(String field, List<Palette> palettes, Breaks breaks) {
+        for (int i = 0; i < palettes.size(); i++) {
+            int weight = palettes.get(i).weight();
+            if (weight <= 0) {
+                breaks.add(field + ".palettes[" + i + "].weight", weight, "above 0");
+            }
         }
-        return total;
+    }
+
+    /**
+     * A family names colour layers that get their own colour: a link follower takes its lead's and
+     * an offset layer its source's, so neither is in a family.
+     */
+    private static void checkFamilies(SpeciesData.Look look, Breaks breaks) {
+        Set<String> followers = new HashSet<>();
+        for (SpeciesData.ColourLink link : look.colourLinks()) {
+            followers.add(link.follower());
+        }
+        Set<String> inFamily = new HashSet<>();
+        for (int i = 0; i < look.colourFamilies().size(); i++) {
+            SpeciesData.ColourFamily family = look.colourFamilies().get(i);
+            String field = FAMILIES_FIELD + "[" + i + "]";
+            if (family.members().isEmpty()) {
+                breaks.add(field + ".members", "empty", "at least one member");
+            }
+            if (family.members().contains(family.lead())) {
+                breaks.add(field + ".members", family.lead(), "the members without the lead");
+            }
+            // A set: a member that the file names two times is one member.
+            Set<String> layers = new LinkedHashSet<>();
+            layers.add(family.lead());
+            layers.addAll(family.members());
+            for (String layer : layers) {
+                checkHasPalettes(field, layer, look, breaks);
+                if (followers.contains(layer)) {
+                    breaks.add(field, layer, "a layer that follows no other in "
+                            + LINKS_FIELD);
+                }
+                if (!inFamily.add(layer)) {
+                    breaks.add(field, layer, "each layer in one family at most");
+                }
+            }
+            family.chance().ifPresent(
+                    chance -> breaks.within(field + ".chance", chance, 0, MAX_CHANCE));
+            family.hueSpan().ifPresent(
+                    span -> breaks.within(field + ".hue_span", span, 0, MAX_HUE_SPAN));
+        }
+    }
+
+    /**
+     * A link is one lead and one follower, and no chain: a follower has one colour to follow, and a
+     * lead moves one layer.
+     */
+    private static void checkLinks(SpeciesData.Look look, Breaks breaks) {
+        Set<String> leads = new HashSet<>();
+        Set<String> chained = new HashSet<>();
+        for (SpeciesData.ColourLink link : look.colourLinks()) {
+            leads.add(link.lead());
+            chained.add(link.follower());
+        }
+        chained.retainAll(leads);
+        Set<String> linked = new HashSet<>();
+        for (int i = 0; i < look.colourLinks().size(); i++) {
+            SpeciesData.ColourLink link = look.colourLinks().get(i);
+            String field = LINKS_FIELD + "[" + i + "]";
+            if (chained.contains(link.follower())) {
+                breaks.add(field + ".follower", link.follower(), "a layer that leads no link");
+            }
+            for (String layer : new LinkedHashSet<>(List.of(link.lead(), link.follower()))) {
+                checkHasPalettes(field, layer, look, breaks);
+                // A chain puts its layer in two links too: the message above names it.
+                if (!linked.add(layer) && !chained.contains(layer)) {
+                    breaks.add(field, layer, "each layer in one link at most");
+                }
+            }
+        }
+    }
+
+    /**
+     * A layer that a family or a link names is a colour layer, and has palettes in each variant and
+     * sex that lists it.
+     */
+    private static void checkHasPalettes(
+            String field, String layer, SpeciesData.Look look, Breaks breaks) {
+        List<Palette.Layer> entries = look.palettes().stream()
+                .filter(entry -> entry.key().layer().equals(layer)).toList();
+        if (entries.isEmpty()) {
+            breaks.add(field, layer, "a color layer of " + PALETTES_FIELD);
+        } else if (entries.stream().anyMatch(entry -> entry.offset().isPresent())) {
+            breaks.add(field, layer, "a layer with palettes, not an offset layer");
+        }
+    }
+
+    /** The rules need a correct look, so only a file that breaks no other look rule comes here. */
+    private static void checkShades(SpeciesData data, ColourGates colours, Breaks breaks) {
+        SpeciesData.Look look = data.look().withoutRepeats();
+        for (Gender sex : Gender.values()) {
+            ColourSolve.unsolvedLayer(look, sex, colours).ifPresent(layer -> breaks.add(
+                    PALETTES_FIELD, nameOf(layer), "a palette color of this layer of a "
+                            + sex.getSerializedName() + " " + data.entityType() + " is at least "
+                            + colours.minDifference()
+                            + " (delta E 2000) from the layers before it"));
+        }
     }
 
     /** A layer as a message names it: {@code body}, or {@code sorna/body} for a variant's. */

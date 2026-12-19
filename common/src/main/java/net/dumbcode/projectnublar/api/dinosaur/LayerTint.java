@@ -144,6 +144,26 @@ public final class LayerTint {
     }
 
     /**
+     * Returns the colour that a layer shows, as one colour: what the shader makes of the layer's
+     * painted colour ({@link Palette.Layer#paintedRgb}). It has the shader's steps of the hue, the
+     * shifts and the tint strength. The opacity is not part of it: it is how much of the layers
+     * below shows through. Every test of how alike two layers look measures this colour (D924).
+     *
+     * @param colour the rolled or player colour; {@link LayerColour#UNSET} gives the painted colour
+     * @param layer the palette entry of the layer
+     * @param source the entry that an offset layer follows; not read for a layer with palettes
+     * @return the colour, {@code 0xRRGGBB}
+     * @throws IllegalArgumentException if the layer has no palettes, and no offset from a source
+     *     that has palettes
+     */
+    public static int drawn(
+            LayerColour colour, Palette.Layer layer, Palette.@Nullable Layer source) {
+        int painted = layer.paintedRgb(source);
+        int packed = pack(colour, layer.median().orElse(null), true);
+        return packed == NONE ? painted : apply(ARGB.opaque(painted), packed) & LayerColour.MAX_RGB;
+    }
+
+    /**
      * Returns a percent in the steps of the shader's alpha byte: the nearest fifteenth.
      *
      * @param percent the percent, 0 to 100
@@ -214,7 +234,7 @@ public final class LayerTint {
     }
 
     /** The HSL saturation of a colour, 0 to 1; 0 for a grey. */
-    private static float saturationOf(int rgb) {
+    static float saturationOf(int rgb) {
         float base = Math.max(MIN_SATURATION_BASE, 1 - Math.abs(2 * lightnessOf(rgb) - 1));
         return (highest(rgb) - lowest(rgb)) / base;
     }

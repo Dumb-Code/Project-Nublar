@@ -23,8 +23,13 @@ What it does:
     limit (light); hue and saturation up to their limits.
   The saturation and lightness centre is the entry's "median" (below), the hue centre the median hue.
   A layer with no texels gets no palette and is printed.
+- A near-grey layer (median saturation below GREY_SATURATION) keeps one hue, the mean hue of its texels by
+  chroma weight, and its rolls stay within GREY_REACH saturation points of its median after the species'
+  look.colour_range (F1.5b Task 17).
+- Palettes of one layer with equal ranges join into the first, with the sum of their weights: the roll is the
+  same, and no file repeats a palette (F1.5b Task 17).
 - Each layer is drafted from its own texture only, and each sex gets its own entries ("sex": "male" /
-  "female", D587). It writes look.palettes only.
+  "female", D587). It writes look.palettes and look._basis only, and keeps every other key of the file.
 - Each entry also gets "median": the median saturation and lightness (percent, one decimal) of the
   same texels, without rounding each texel, as palette_sheet.py's median_sl. The in-game recolour
   (F1.5 Task 8c, D587) moves each texel by the rolled colour minus this median.
@@ -62,16 +67,24 @@ RARE_LIGHT_WEIGHT = 1  # the rare palette at the light end: the lead wants pale 
 # A tier's reach, as a share of the way from the median to a channel's limit on each side.
 COMMON_SHARE = 0.15
 UNCOMMON_SHARE = 0.45
-# A layer whose median saturation is below this is near-grey (the lead, 2026-12-11: "Grey layers keep own hue"):
-# its hue there is noise, so each of its palettes keeps the layer's median hue as one value, and its saturation
-# limits are the measured 10th to 90th percentile spread with no margin; the tiers apply inside them.
+# A layer whose recorded "median" saturation (median_sl) is below this is near-grey (the lead, 2026-12-11: "Grey
+# layers keep own hue"): the hue of its greyest texels is noise, so each of its palettes keeps the mean hue by
+# chroma weight (mean_hue) as one value, and its saturation limits are the measured 10th to 90th percentile spread
+# with no margin; the tiers apply inside them, held to GREY_REACH.
 # Controller default, tuned in playtest; SpeciesPalettesTest uses the same number.
 GREY_SATURATION = 12
+# How far, in saturation points, a roll of a near-grey layer can end from the layer's median (F1.5b Task 17): the
+# recolour gives every texel the one hue and adds the rolled saturation minus the median, so a wide roll turns a
+# grey animal red. The game scales a roll's distance from the median by look.colour_range (Palette.scaled), so a
+# factor above 1 narrows the range by it. SpeciesPalettesTest uses the same number.
+GREY_REACH = 2
 BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range"
          " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights"
          " 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8"
          " within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12)"
-         " keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).")
+         " keeps one hue, the mean hue of its texels by chroma weight, and rolls at most 2 saturation points"
+         " from its median after colour_range; equal palettes of one layer are joined into one with the sum of"
+         " their weights (F1.5 Task 8b, D572, D587, F1.5b Task 17).")
 
 
 # One row of SpeciesLayers.java: both("name", index), male(...) or female(...), with an optional third argument,
@@ -120,8 +133,8 @@ def layer_lists():
             for species, sexes in table_lists().items()}
 
 
-def hsl(rgb):
-    """Hue (degrees), saturation and lightness (percent) of an N x 3 array of 0-1 colours."""
+def exact_hsl(rgb):
+    """Hue (degrees), saturation and lightness (percent) of an N x 3 array of 0-1 colours, not rounded."""
     mx, mn = rgb.max(1), rgb.min(1)
     light = (mx + mn) / 2
     chroma = mx - mn
@@ -129,19 +142,29 @@ def hsl(rgb):
     safe = np.where(chroma == 0, 1, chroma)
     r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
     hue = np.where(mx == r, ((g - b) / safe) % 6, np.where(mx == g, (b - r) / safe + 2, (r - g) / safe + 4))
-    hue = np.where(chroma == 0, 0, hue * 60)
-    return np.round(hue) % 360, np.round(np.clip(sat, 0, 1) * 100), np.round(light * 100)
+    return np.where(chroma == 0, 0, hue * 60), np.clip(sat, 0, 1) * 100, light * 100
+
+
+def hsl(rgb):
+    """exact_hsl in whole degrees and percents."""
+    hue, sat, light = exact_hsl(rgb)
+    return np.round(hue) % 360, np.round(sat), np.round(light)
 
 
 def median_sl(rgb):
     """The median saturation and lightness (percent, one decimal) of an N x 3 array of 0-1 colours, each
     texel unrounded, as palette_sheet.py's median_sl: the values the recolour shifts from."""
-    mx, mn = rgb.max(1), rgb.min(1)
-    light = (mx + mn) / 2
-    chroma = mx - mn
-    sat = np.where(chroma == 0, 0, chroma / np.maximum(1e-9, 1 - np.abs(2 * light - 1)))
-    return {"saturation": round(float(np.median(np.clip(sat, 0, 1) * 100)), 1),
-            "lightness": round(float(np.median(light * 100)), 1)}
+    _, sat, light = exact_hsl(rgb)
+    return {"saturation": round(float(np.median(sat)), 1), "lightness": round(float(np.median(light)), 1)}
+
+
+def mean_hue(rgb):
+    """The mean hue on the hue circle (whole degrees, 0 to 359) of an N x 3 array of 0-1 colours, each texel
+    weighted by its chroma, its largest channel less its smallest: the colour that a player sees. A grey or an
+    almost white texel, whose hue is noise, so counts for next to nothing; its HSL saturation can be high."""
+    chroma = rgb.max(1) - rgb.min(1)
+    angle = np.radians(exact_hsl(rgb)[0])
+    return whole(math.degrees(math.atan2((chroma * np.sin(angle)).sum(), (chroma * np.cos(angle)).sum()))) % 360
 
 
 def descendants(bones, root):
@@ -242,11 +265,18 @@ def lightness_bands(median, low, high):
             band(common_hi + 1, uncommon_hi), band(uncommon_hi + 1, high)]
 
 
-def draft(path, species, sex):
+def held(limits, median, colour_range):
+    """A near-grey saturation range held to the whole values whose roll ends within GREY_REACH of the median."""
+    reach = GREY_REACH / max(1, colour_range)
+    low, high = math.ceil(median - reach), math.floor(median + reach)
+    return tuple(min(max(limit, low), high) for limit in limits)
+
+
+def draft(path, species, sex, colour_range):
     """The layer's range, median lightness, palettes and median_sl, or None for a layer with no texels.
 
     Palettes, in order: common lower hue half, common upper hue half, uncommon below, uncommon above,
-    rare dark, rare light."""
+    rare dark, rare light. colour_range is the species' look.colour_range."""
     rgb = texels(path, species, sex)
     if len(rgb) == 0:
         return None
@@ -254,7 +284,7 @@ def draft(path, species, sex):
     turned, start = unwrap(hue)
     medians = median_sl(rgb)
     hue_mid, sat_mid, light_mid = whole(np.median(turned)), medians["saturation"], medians["lightness"]
-    grey = np.median(sat) < GREY_SATURATION
+    grey = sat_mid < GREY_SATURATION
     hue_range, sat_range, light_range = ranges = layer_range(turned, sat, light)
     if grey:
         sat_range = tuple(whole(v) for v in spread(sat))
@@ -271,7 +301,8 @@ def draft(path, species, sex):
         ([hue_range, sat_range, pale], RARE_LIGHT_WEIGHT),
     ]
     if grey:
-        palettes = [([(hue_mid, hue_mid), s, l], weight) for (_, s, l), weight in palettes]
+        own_hue = (mean_hue(rgb) - start) % 360
+        palettes = [([(own_hue, own_hue), held(s, sat_mid, colour_range), l], weight) for (_, s, l), weight in palettes]
     return start, ranges, light_mid, palettes, medians
 
 
@@ -289,6 +320,18 @@ def palette_json(palette, start):
             "weight": weight}
 
 
+def joined(palettes):
+    """The palettes of a layer (palette_json) with equal ranges joined into the first, with the sum of the weights."""
+    out = []
+    for palette in palettes:
+        same = next((p for p in out if all(p[key] == palette[key] for key in ("hue", "saturation", "lightness"))), None)
+        if same:
+            same["weight"] += palette["weight"]
+        else:
+            out.append(palette)
+    return out
+
+
 def main():
     report = []
     for species, sexes in sorted(layer_lists().items()):
@@ -296,13 +339,14 @@ def main():
         if not species_file.exists():
             report.append(f"{species}: no species file, skipped")
             continue
+        colour_range = json.loads(species_file.read_text(encoding="utf-8")).get("look", {}).get("colour_range", 1.0)
         entries = []
         for sex in SEXES:
             for layer in sexes.get(sex, []):
                 path = TEXTURES / species / sex / f"{layer}.png"
                 if not path.exists():
                     continue
-                result = draft(path, species, sex)
+                result = draft(path, species, sex, colour_range)
                 if result is None:
                     report.append(f"{species} {sex} {layer}: no texels, no palette")
                     continue
@@ -312,35 +356,41 @@ def main():
                 report.append(f"{species} {sex} {layer}: hue start {start}, range {range_text}, median L{median:g},"
                               f" L bands {bands}")
                 entries.append({"layer": layer, "sex": sex, "median": medians,
-                                "palettes": [palette_json(p, start) for p in palettes]})
+                                "palettes": joined([palette_json(p, start) for p in palettes])})
         if not CHECK:
             write_palettes(species_file, entries)
     print("\n".join(report))
 
 
-def palettes_text(entries, nl):
-    """The look block as text: one line per palette, so the rest of the file keeps its own layout."""
+def look_text(look, entries, nl):
+    """The look block as text: its other keys one per line in their order, then one line per palette, so the rest
+    of the file keeps its own layout."""
+    keys = {key: value for key, value in look.items() if key != "palettes"}
+    keys["_basis"] = BASIS
+    head = [f"    {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}," for key, value in keys.items()]
     lines = []
     for i, entry in enumerate(entries):
-        head = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
-                f' "median": {json.dumps(entry["median"])}, "palettes": [')
+        start = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
+                 f' "median": {json.dumps(entry["median"])}, "palettes": [')
         body = [f"        {json.dumps(p)}" for p in entry["palettes"]]
-        lines.append(head + nl + ("," + nl).join(body) + nl + "      ]}" + ("," if i < len(entries) - 1 else ""))
-    return (f'  "look": {{{nl}    "_basis": {json.dumps(BASIS)},{nl}    "palettes": [{nl}'
+        lines.append(start + nl + ("," + nl).join(body) + nl + "      ]}" + ("," if i < len(entries) - 1 else ""))
+    return (f'  "look": {{{nl}' + nl.join(head) + f'{nl}    "palettes": [{nl}'
             + nl.join(lines) + f"{nl}    ]{nl}  }}")
 
 
 def write_palettes(species_file, entries):
-    """Adds look.palettes as the file's last key, or replaces the look block this script wrote before."""
+    """Writes look._basis and look.palettes, and keeps the other keys of the look block (colour_range, the egg).
+    The look block is the file's last key; a file without one gets it."""
     text = species_file.read_bytes().decode("utf-8")
     nl = "\r\n" if "\r\n" in text else "\n"
+    look = json.loads(text).get("look", {})
     marker = f',{nl}  "look": {{'
     if marker in text:
         text = text[:text.index(marker)] + nl + "}" + nl
-    if set(json.loads(text).keys()) & {"look"}:
-        raise SystemExit(f"{species_file}: has a look block that this script did not write")
+    if "look" in json.loads(text):
+        raise SystemExit(f"{species_file}: has a look block that this script cannot replace")
     body = text.rstrip()[:-1].rstrip()
-    species_file.write_bytes((body + "," + nl + palettes_text(entries, nl) + nl + "}" + nl).encode("utf-8"))
+    species_file.write_bytes((body + "," + nl + look_text(look, entries, nl) + nl + "}" + nl).encode("utf-8"))
 
 
 if __name__ == "__main__":

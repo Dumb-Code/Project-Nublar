@@ -15,16 +15,23 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.config.ColourConfig;
+import net.dumbcode.projectnublar.config.ColourGates;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -64,6 +71,13 @@ import org.jetbrains.annotations.Nullable;
  * listener lists the folder again to find it ({@link #withUnreadableFiles}), so the log has
  * vanilla's line and one line from this listener.
  *
+ * <p>A palette that repeats in the list of one colour layer does not break a file: the first entry
+ * stays, the others go, and the log gets one warning for the layer. The shade check of {@link
+ * SpeciesValidation} reads the {@code colors} block of the server config. Each load first tests
+ * that block with the mod's own files ({@link ColourConfigCheck}). At a world start the data packs
+ * load before the server config, so the files are judged by the default values first, and again
+ * when the config loads with other ones ({@link #judgeEarlyLoadAgain}).
+ *
  * <p>A file that the loader skipped by its load conditions ({@code neoforge:conditions},
  * {@code fabric:load_conditions}) is not broken. It is also missing from that map, but it parses
  * as JSON and the loader can decode its condition block, so this listener logs nothing for it
@@ -84,6 +98,10 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     private static final FileToIdConverter FILE_TO_ID = FileToIdConverter.json(FOLDER);
     private static final Consumer<String> ERROR_LOG =
             message -> Constants.LOG.error("{}", message);
+    private static final Consumer<String> WARNING_LOG =
+            message -> Constants.LOG.warn("{}", message);
+    /** The last load when it ran before the server config and waits for it; else null. */
+    private static final AtomicReference<@Nullable EarlyLoad> earlyLoad = new AtomicReference<>();
 
     /** Creates the listener of the {@code species} folder. */
     public SpeciesReloadListener() {
@@ -91,7 +109,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         super(ExtraCodecs.JSON, FILE_TO_ID);
     }
 
-    /** Decodes every file, publishes the result and logs one summary line. */
+    /** Adds the files that the scan could not read, then loads every file ({@link #load}). */
     @Override
     protected void apply(
             Map<Identifier, JsonElement> files,
@@ -102,14 +120,62 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
                 : FILE_TO_ID.listMatchingResources(resourceManager).entrySet()) {
             listedFiles.put(FILE_TO_ID.fileToId(entry.getKey()), entry.getValue());
         }
-        Map<Identifier, JsonElement> allFiles = withUnreadableFiles(files, listedFiles.keySet(),
-                fileId -> wasSkippedByLoadConditions(listedFiles.get(fileId)));
-        Map<EntityType<?>, SpeciesData> loaded = decodeAll(allFiles,
+        load(withUnreadableFiles(files, listedFiles.keySet(),
+                fileId -> wasSkippedByLoadConditions(listedFiles.get(fileId))));
+    }
+
+    /**
+     * Decodes the files of one data load, publishes the records and logs one summary line. A load
+     * that runs before the server config keeps its files for {@link #judgeEarlyLoadAgain}.
+     *
+     * @param files the species files, by file id
+     */
+    static void load(Map<Identifier, JsonElement> files) {
+        ColourGates colours = ColourConfigCheck.testForLoad(files.keySet());
+        Set<String> logged = new HashSet<>();
+        earlyLoad.set(NublarConfig.SERVER_SPEC.isLoaded()
+                ? null
+                : new EarlyLoad(files, ColourConfig.Shades.of(colours), logged));
+        publish(files, colours, logged);
+    }
+
+    /**
+     * Ends the wait of a load that ran before the server config, once that config is loaded: with
+     * other shade values than the load used, it decodes the files again, also those that it left
+     * out, and publishes the records. Each load is judged again one time at most. After that the
+     * files are gone, so a live change of the config judges no file before {@code /reload}: the
+     * clients get the species only when they join and at {@code /reload}.
+     */
+    static void judgeEarlyLoadAgain() {
+        if (!NublarConfig.SERVER_SPEC.isLoaded()) {
+            return;
+        }
+        EarlyLoad early = earlyLoad.getAndSet(null);
+        ColourGates colours = NublarConfig.colours().gates();
+        if (early != null && !ColourConfig.Shades.of(colours).equals(early.shades())) {
+            Constants.LOG.info("Checking the species files again with the colors values of the"
+                    + " server config");
+            publish(early.files(), colours, early.logged());
+        }
+    }
+
+    /** Decodes and publishes the files; a line that {@code logged} holds is not logged again. */
+    private static void publish(Map<Identifier, JsonElement> files, ColourGates colours,
+                                Set<String> logged) {
+        Map<EntityType<?>, SpeciesData> loaded = decodeAll(files,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
-                ERROR_LOG);
+                colours, newLines(logged, ERROR_LOG), newLines(logged, WARNING_LOG));
         SpeciesRegistry.replace(loaded);
         Constants.LOG.info("Loaded {} species records from {} species files", loaded.size(),
-                allFiles.size());
+                files.size());
+    }
+
+    private static Consumer<String> newLines(Set<String> logged, Consumer<String> log) {
+        return line -> {
+            if (logged.add(line)) {
+                log.accept(line);
+            }
+        };
     }
 
     /**
@@ -204,6 +270,19 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     }
 
     /**
+     * {@link #decodeAll(Map, Function, Function, ColourGates, Consumer, Consumer)} with the default
+     * {@code colors} values, and each warning in the log of the mod.
+     */
+    static Map<EntityType<?>, SpeciesData> decodeAll(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            Consumer<String> errorLog) {
+        return decodeAll(files, builtInFiles, entityLookup, ColourGates.DEFAULTS, errorLog,
+                WARNING_LOG);
+    }
+
+    /**
      * Decodes the species files of one load (see the class Javadoc): each broken file takes its
      * built-in file when that loads, else it is left out, with one line to {@code errorLog} per
      * broken file. The files are read in sorted file id order, so when two files name one entity
@@ -214,17 +293,22 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * @param files        the species files, by file id
      * @param builtInFiles the built-in file of a file id, empty when there is none
      * @param entityLookup the entity type of an id, empty when none is registered
+     * @param colours      the {@code colors} values of the shade check
      * @param errorLog     receives one line per broken file
+     * @param warningLog   receives one line per colour layer of a loaded file that lists a palette
+     *                     more than one time
      * @return the records that loaded, by entity type; unmodifiable
      */
     static Map<EntityType<?>, SpeciesData> decodeAll(
             Map<Identifier, JsonElement> files,
             Function<Identifier, Optional<JsonElement>> builtInFiles,
             Function<Identifier, Optional<EntityType<?>>> entityLookup,
-            Consumer<String> errorLog) {
+            ColourGates colours,
+            Consumer<String> errorLog,
+            Consumer<String> warningLog) {
         List<Identifier> fileIds = new ArrayList<>(files.keySet());
         Collections.sort(fileIds);
-        Records records = new Records(entityLookup);
+        Records records = new Records(entityLookup, colours, warningLog);
         Map<Identifier, List<String>> brokenFiles = new LinkedHashMap<>();
         for (Identifier fileId : fileIds) {
             List<String> problems = records.load(fileId, files.get(fileId));
@@ -262,7 +346,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      * out even when the codec offers a partial record.
      */
     @Nullable
-    private static SpeciesData decode(JsonElement json, List<String> problems) {
+    private static SpeciesData decode(JsonElement json, ColourGates colours,
+                                      List<String> problems) {
         if (!json.isJsonObject()) {
             problems.add("the file is not a JSON object");
             return null;
@@ -277,7 +362,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             return null;
         }
         SpeciesData data = result.getOrThrow();
-        problems.addAll(SpeciesValidation.ruleBreaks(data));
+        problems.addAll(SpeciesValidation.ruleBreaks(data, colours));
         return data;
     }
 
@@ -293,14 +378,50 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         return type;
     }
 
+    /**
+     * Returns {@code data} with each palette of a colour layer one time, after one warning for each
+     * layer that repeats one.
+     */
+    private static SpeciesData withoutRepeatedPalettes(Identifier fileId, SpeciesData data,
+                                                       Consumer<String> warningLog) {
+        for (Palette.Layer layer : data.look().palettes()) {
+            int repeats = layer.palettes().size() - layer.withoutRepeats().palettes().size();
+            if (repeats > 0) {
+                String variant = layer.key().variant();
+                warningLog.accept("Species file " + fileId + ": layer " + layer.key().layer()
+                        + (variant.isEmpty() ? "" : " of variant " + variant)
+                        + layer.sex().map(sex -> " (" + sex.getSerializedName() + ")").orElse("")
+                        + " lists " + repeats + " repeated palette(s); the first entry of each"
+                        + " stays");
+            }
+        }
+        return data.withoutRepeatedPalettes();
+    }
+
+    /**
+     * A load that ran before the server config. One thread has it at a time.
+     *
+     * @param files  the raw files of the load, by file id; immutable
+     * @param shades the shade values that the load used
+     * @param logged the lines that the load has logged; a second decode adds its own
+     */
+    private record EarlyLoad(Map<Identifier, JsonElement> files, ColourConfig.Shades shades,
+                             Set<String> logged) {
+    }
+
     /** The records of one {@link #decodeAll} call and the file each came from. Not thread-safe. */
     private static final class Records {
         private final Function<Identifier, Optional<EntityType<?>>> entityLookup;
+        private final ColourGates colours;
+        private final Consumer<String> warningLog;
         private final Map<EntityType<?>, SpeciesData> byType = new HashMap<>();
         private final Map<EntityType<?>, Identifier> fileOf = new HashMap<>();
 
-        Records(Function<Identifier, Optional<EntityType<?>>> entityLookup) {
+        Records(Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
+                Consumer<String> warningLog) {
             this.entityLookup = entityLookup;
+            this.colours = colours;
+            this.warningLog = warningLog;
         }
 
         /**
@@ -309,7 +430,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
          */
         List<String> load(Identifier fileId, JsonElement json) {
             List<String> problems = new ArrayList<>();
-            SpeciesData data = decode(json, problems);
+            SpeciesData data = decode(json, colours, problems);
             EntityType<?> type = data == null ? null : lookUp(data, entityLookup, problems);
             if (type != null && problems.isEmpty()) {
                 Identifier firstFile = fileOf.putIfAbsent(type, fileId);
@@ -317,7 +438,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
                     problems.add("entity_type " + data.entityType()
                             + " already loaded from species file " + firstFile);
                 } else {
-                    byType.put(type, data);
+                    byType.put(type, withoutRepeatedPalettes(fileId, data, warningLog));
                 }
             }
             return problems;

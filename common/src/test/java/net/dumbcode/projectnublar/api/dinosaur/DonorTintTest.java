@@ -12,6 +12,7 @@ import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.config.ColourConfig;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.InMemoryConfig;
@@ -289,11 +290,14 @@ class DonorTintTest {
         file.set("colors.max_draws", 8);
         file.set("colors.donor_tint_strength", 0.75);
         NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+        ColourConfig colours = NublarConfig.colours();
         try {
-            assertEquals(
-                    new ColourGates(0.25, 45, 6, 2.5, 8, 0.75), NublarConfig.colours().gates());
+            // What ColourConfigCheck does after its test of the shade values.
+            colours.useShades(ColourConfig.Shades.of(colours.configured()));
+            assertEquals(new ColourGates(0.25, 45, 6, 2.5, 8, 0.75), colours.gates());
         } finally {
             NublarConfig.SERVER_SPEC.acceptConfig(null);
+            colours.useShades(ColourConfig.Shades.DEFAULTS);
         }
     }
 

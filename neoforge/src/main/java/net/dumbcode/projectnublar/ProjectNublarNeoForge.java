@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.data.ColourConfigCheck;
 import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
@@ -94,6 +95,7 @@ public class ProjectNublarNeoForge {
                 NublarConfig.SERVER_FILE);
         container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
                 NublarConfig.CLIENT_FILE);
+        ColourConfigCheck.listen();
         modBus.addListener(ModConfigEvent.Loading.class, event -> countRules(event.getConfig()));
         modBus.addListener(ModConfigEvent.Reloading.class, event -> countRules(event.getConfig()));
         modBus.addListener(RegisterEvent.class, ProjectNublarNeoForge::addIdAliases);

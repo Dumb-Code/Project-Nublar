@@ -132,17 +132,19 @@ public record SpeciesData(
      * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
      * it. Its iteration order is unspecified.
      */
-    static final Map<String, MapCodec<?>> NESTED_CODECS = Map.of(
-            GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC,
-            GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC,
-            GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC,
-            BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC,
-            BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC,
-            LOOK_KEY + ".variants", Variant.MAP_CODEC,
-            LOOK_KEY + ".palettes", Palette.Layer.MAP_CODEC,
-            LOOK_KEY + ".palettes.palettes", Palette.MAP_CODEC,
-            LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC,
-            LOOK_KEY + ".palettes.median", Palette.Median.MAP_CODEC);
+    static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
+            Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
+            Map.entry(GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC),
+            Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".variants", Variant.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".palettes", Palette.Layer.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".palettes.palettes", Palette.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".palettes.median", Palette.Median.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".colour_families", ColourFamily.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".colour_links", ColourLink.MAP_CODEC));
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
@@ -195,6 +197,19 @@ public record SpeciesData(
         Objects.requireNonNull(movement, "movement");
         Objects.requireNonNull(look, "look");
         Objects.requireNonNull(carriedOver, "carriedOver");
+    }
+
+    /**
+     * Returns the record with each palette of a colour layer one time
+     * ({@link Look#withoutRepeats}); this record itself when no palette repeats.
+     */
+    public SpeciesData withoutRepeatedPalettes() {
+        Look single = this.look.withoutRepeats();
+        if (single == this.look) {
+            return this;
+        }
+        return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
+                fossil, movement, single, carriedOver);
     }
 
     /**
@@ -607,7 +622,8 @@ public record SpeciesData(
 
     /**
      * The {@code look} block, optional: the egg model, the colour variants, the natural colour
-     * palettes and the spread of the colours that they roll.
+     * palettes, the spread of the colours that they roll, and the layers whose colours belong
+     * together. {@link ColourUnits} reads the last two.
      *
      * @param eggModel {@code egg_model}: the species' egg model
      * @param eggTint  the shell tint in RGB, white when {@code egg_tint} is absent
@@ -618,9 +634,15 @@ public record SpeciesData(
      *                    centre ({@link Palette.Layer#centre}), as a factor from 0 to 3: below 1
      *                    narrows the species' colours, above 1 widens them;
      *                    {@link #DEFAULT_COLOUR_RANGE} when the key is absent
+     * @param colourFamilies {@code colour_families}: the layers that often hatch in a colour near
+     *                       their lead's; empty when the key is absent, and {@link ColourUnits}
+     *                       then makes one family of the body layer and the others (D925)
+     * @param colourLinks {@code colour_links}: the layers that always follow another layer's
+     *                    colour; empty when the key is absent
      */
     public record Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
-                       List<Palette.Layer> palettes, double colourRange) {
+                       List<Palette.Layer> palettes, double colourRange,
+                       List<ColourFamily> colourFamilies, List<ColourLink> colourLinks) {
         /** The factor of a file that names none: the rolled colours stay as they are. */
         public static final double DEFAULT_COLOUR_RANGE = 1.0;
 
@@ -643,23 +665,50 @@ public record SpeciesData(
                                 .optionalFieldOf("palettes", List.of())
                                 .forGetter(Look::palettes),
                         Codec.DOUBLE.optionalFieldOf("colour_range", DEFAULT_COLOUR_RANGE)
-                                .forGetter(Look::colourRange)
+                                .forGetter(Look::colourRange),
+                        ColourFamily.CODEC.listOf().optionalFieldOf("colour_families", List.of())
+                                .forGetter(Look::colourFamilies),
+                        ColourLink.CODEC.listOf().optionalFieldOf("colour_links", List.of())
+                                .forGetter(Look::colourLinks)
                 ).apply(instance, Look::new));
 
         /** The {@code look} block as a JSON object. */
         public static final Codec<Look> CODEC = MAP_CODEC.codec();
 
-        /** Checks the egg model and copies the variant and palette lists. */
+        /** Checks the egg model and copies the lists. */
         public Look {
             Objects.requireNonNull(eggModel, "eggModel");
             variants = List.copyOf(Objects.requireNonNull(variants, "variants"));
             palettes = List.copyOf(Objects.requireNonNull(palettes, "palettes"));
+            colourFamilies =
+                    List.copyOf(Objects.requireNonNull(colourFamilies, "colourFamilies"));
+            colourLinks = List.copyOf(Objects.requireNonNull(colourLinks, "colourLinks"));
+        }
+
+        /** A block that names no {@code colour_families} and no {@code colour_links}. */
+        public Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
+                    List<Palette.Layer> palettes, double colourRange) {
+            this(eggModel, eggTint, variants, palettes, colourRange, List.of(), List.of());
         }
 
         /** A block that names no {@code egg_tint} and no {@code colour_range}. */
         public Look(Optional<Identifier> eggModel, List<Variant> variants,
                     List<Palette.Layer> palettes) {
             this(eggModel, LayerColour.MAX_RGB, variants, palettes, DEFAULT_COLOUR_RANGE);
+        }
+
+        /**
+         * Returns the block with each palette of a layer one time
+         * ({@link Palette.Layer#withoutRepeats}); this block itself when no palette repeats.
+         */
+        public Look withoutRepeats() {
+            List<Palette.Layer> single =
+                    palettes.stream().map(Palette.Layer::withoutRepeats).toList();
+            if (single.equals(palettes)) {
+                return this;
+            }
+            return new Look(eggModel, eggTint, variants, single, colourRange, colourFamilies,
+                    colourLinks);
         }
     }
 
@@ -687,6 +736,69 @@ public record SpeciesData(
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(biomeGroup, "biomeGroup");
             Objects.requireNonNull(textureSet, "textureSet");
+        }
+    }
+
+    /**
+     * One colour family of the species (D718): a lead layer, and the layers that a lab clone often
+     * hatches in a colour near the lead's. It holds in every variant and sex that has the lead.
+     * {@link SpeciesValidation} checks the names and the ranges.
+     *
+     * @param lead    {@code lead}: the name of the lead layer
+     * @param members {@code members}: the names of the layers that follow it, at least one
+     * @param chance  {@code chance}: the chance, 0 to 1, that a member matches the lead; absent for
+     *                the config's {@code colors.family_chance}
+     * @param hueSpan {@code hue_span}: how far in degrees, 0 to 180 each way, the hue of a match
+     *                can be from the lead's; absent for the config's {@code colors.family_hue_span}
+     */
+    public record ColourFamily(String lead, List<String> members, Optional<Double> chance,
+                               Optional<Integer> hueSpan) {
+        /** The keys of one {@code colour_families} entry, for {@link SpeciesData#NESTED_CODECS}. */
+        static final MapCodec<ColourFamily> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        VariantLayer.ID.fieldOf("lead").forGetter(ColourFamily::lead),
+                        VariantLayer.ID.listOf().fieldOf("members")
+                                .forGetter(ColourFamily::members),
+                        Codec.DOUBLE.optionalFieldOf("chance").forGetter(ColourFamily::chance),
+                        WholeNumber.CODEC.optionalFieldOf("hue_span")
+                                .forGetter(ColourFamily::hueSpan)
+                ).apply(instance, ColourFamily::new));
+
+        /** One entry of the {@code colour_families} list. */
+        public static final Codec<ColourFamily> CODEC = MAP_CODEC.codec();
+
+        /** Checks every component and copies the member list. */
+        public ColourFamily {
+            Objects.requireNonNull(lead, "lead");
+            members = List.copyOf(Objects.requireNonNull(members, "members"));
+            Objects.requireNonNull(chance, "chance");
+            Objects.requireNonNull(hueSpan, "hueSpan");
+        }
+    }
+
+    /**
+     * Two linked colour layers (D796): the follower always hatches in a colour near its lead's, and
+     * moves with the lead on an edit. The link holds in every variant and sex that has both layers.
+     * {@link SpeciesValidation} checks the names.
+     *
+     * @param lead     {@code lead}: the name of the layer that the follower follows
+     * @param follower {@code follower}: the name of the following layer
+     */
+    public record ColourLink(String lead, String follower) {
+        /** The keys of one {@code colour_links} entry, for {@link SpeciesData#NESTED_CODECS}. */
+        static final MapCodec<ColourLink> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        VariantLayer.ID.fieldOf("lead").forGetter(ColourLink::lead),
+                        VariantLayer.ID.fieldOf("follower").forGetter(ColourLink::follower)
+                ).apply(instance, ColourLink::new));
+
+        /** One entry of the {@code colour_links} list. */
+        public static final Codec<ColourLink> CODEC = MAP_CODEC.codec();
+
+        /** Checks every component. */
+        public ColourLink {
+            Objects.requireNonNull(lead, "lead");
+            Objects.requireNonNull(follower, "follower");
         }
     }
 

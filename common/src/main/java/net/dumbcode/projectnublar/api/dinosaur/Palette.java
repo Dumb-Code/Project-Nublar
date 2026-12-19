@@ -6,9 +6,11 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.InclusiveRange;
@@ -32,7 +34,8 @@ import org.jetbrains.annotations.Nullable;
  * @param hue the hue range, degrees, 0 to {@link #MAX_HUE}
  * @param saturation the HSL saturation range, percent, 0 to {@link #MAX_PERCENT}
  * @param lightness the HSL lightness range, percent, 0 to {@link #MAX_PERCENT}
- * @param weight how often the palette is picked against the layer's other palettes; 0 is never
+ * @param weight how often the palette is picked against the layer's other palettes; 0 is never, and
+ *     a species file with it fails ({@link SpeciesValidation})
  */
 public record Palette(
         InclusiveRange<Integer> hue,
@@ -275,7 +278,8 @@ public record Palette(
      * @param lightness percent, 0 to 100
      */
     record HslPoint(float hue, float saturation, float lightness) {
-        private LayerColour toColour() {
+        /** The colour at full saturation, opacity and tint strength. */
+        LayerColour toColour() {
             return LayerColour.of(rgbOf(hue, saturation, lightness));
         }
     }
@@ -379,6 +383,26 @@ public record Palette(
          */
         public boolean isFor(Gender gender) {
             return sex.orElse(gender) == gender;
+        }
+
+        /**
+         * Returns this entry with each palette one time: of the palettes with equal hue, saturation
+         * and lightness ranges, the first stays with its own weight. The species load calls it, so
+         * a loaded layer has no repeat.
+         *
+         * @return the entry without the repeats; this entry itself when it has none
+         */
+        public Layer withoutRepeats() {
+            Set<List<InclusiveRange<Integer>>> seen = new HashSet<>();
+            List<Palette> first = new ArrayList<>(palettes.size());
+            for (Palette palette : palettes) {
+                if (seen.add(List.of(palette.hue(), palette.saturation(), palette.lightness()))) {
+                    first.add(palette);
+                }
+            }
+            return first.size() == palettes.size()
+                    ? this
+                    : new Layer(key, sex, first, offset, median);
         }
 
         /**

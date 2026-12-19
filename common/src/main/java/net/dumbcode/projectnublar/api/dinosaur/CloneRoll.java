@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
@@ -43,10 +42,10 @@ import net.minecraft.world.entity.EntityTypes;
  *       albino chance of up to {@code editing.rabbit_albino_chance} (D579);
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
  *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578);
- *   <li>a natural colour for each layer that the player did not colour, from the species' palettes
- *       (an offset layer follows its source), spread by the species' {@code look.colour_range} and
- *       shifted to the donors' colours ({@link DonorTint}, D878); a morph replaces that palette
- *       roll. The colours sit in the variation, apart from the player's, so they use no edit slot.
+ *   <li>a natural colour for each layer that the player did not colour ({@link HatchColours}); a
+ *       morph replaces that palette roll. The colours sit in the variation, apart from the
+ *       player's, so they use no edit slot. Two of the player's colours that look the same shade
+ *       are parted in a lab egg's clone, and its genome then holds the moved one (D796).
  * </ul>
  *
  * <p>The colour buttons of the Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every
@@ -84,17 +83,20 @@ public final class CloneRoll {
      *
      * @param genome the egg's genome; it does not change
      * @param species the hatching animal's species record
+     * @param origin {@link EggOrigin#LAB} for a printed egg, {@link EggOrigin#NEST} for a bred
+     *     young
      * @param random the level's random
      * @return the animal's genome: a copy of {@code genome} with its rolled values
      * @throws NullPointerException if an argument is null
      */
-    public static DinoData roll(DinoData genome, SpeciesData species, RandomSource random) {
+    public static DinoData roll(
+            DinoData genome, SpeciesData species, EggOrigin origin, RandomSource random) {
         boolean loaded = NublarConfig.SERVER_SPEC.isLoaded();
         EditGates gates = loaded ? NublarConfig.editing().gates() : EditGates.DEFAULTS;
         RiskCoefficients coefficients =
                 loaded ? NublarConfig.editing().risk() : RiskCoefficients.DEFAULTS;
         ColourGates colours = NublarConfig.colours().gates();
-        return roll(genome, species, gates, coefficients, colours, random);
+        return roll(genome, species, origin, gates, coefficients, colours, random);
     }
 
     /**
@@ -103,10 +105,12 @@ public final class CloneRoll {
      * @param genome the egg's genome; it does not change
      * @param species the hatching animal's species record: its gender size weights, height range
      *     and palettes
+     * @param origin {@link EggOrigin#LAB} for a printed egg, {@link EggOrigin#NEST} for a bred
+     *     young: it has no colour of a colour family, and its inherited colours never change
      * @param gates the variation percent, the morph chances, the gender rule, the donor share and
      *     the random-gene range
      * @param coefficients the risk numbers, for the abnormal behaviour chance
-     * @param colours the strength of the donor tint
+     * @param colours the strength of the donor tint and the values of the colour rules
      * @param random the random source
      * @return the animal's genome: a copy of {@code genome} with its rolled values
      * @throws NullPointerException if an argument is null
@@ -114,6 +118,7 @@ public final class CloneRoll {
     public static DinoData roll(
             DinoData genome,
             SpeciesData species,
+            EggOrigin origin,
             EditGates gates,
             RiskCoefficients coefficients,
             ColourGates colours,
@@ -121,6 +126,7 @@ public final class CloneRoll {
         return roll(
                 genome,
                 species,
+                origin,
                 gates,
                 coefficients,
                 colours,
@@ -129,12 +135,14 @@ public final class CloneRoll {
     }
 
     /**
-     * {@link #roll(DinoData, SpeciesData, EditGates, RiskCoefficients, ColourGates, RandomSource)}
-     * with the test of a random-gene donor given: a unit test has no bound entity tags.
+     * {@link #roll(DinoData, SpeciesData, EggOrigin, EditGates, RiskCoefficients, ColourGates,
+     * RandomSource)} with the test of a random-gene donor given: a unit test has no bound entity
+     * tags.
      */
     static DinoData roll(
             DinoData genome,
             SpeciesData species,
+            EggOrigin origin,
             EditGates gates,
             RiskCoefficients coefficients,
             ColourGates colours,
@@ -142,6 +150,7 @@ public final class CloneRoll {
             RandomSource random) {
         Objects.requireNonNull(genome, "genome");
         Objects.requireNonNull(species, "species");
+        Objects.requireNonNull(origin, "origin");
         Objects.requireNonNull(gates, "gates");
         Objects.requireNonNull(coefficients, "coefficients");
         Objects.requireNonNull(colours, "colours");
@@ -159,31 +168,47 @@ public final class CloneRoll {
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, coefficients, random);
         Map<Genes.Gene, Double> randomGenes =
                 rollRandomGenes(genome, gates, randomGeneDonor, random);
-        // A morph replaces the palette roll.
-        Map<VariantLayer, LayerColour> layerColours =
+        // A morph replaces the palette roll, and its player's colours stay as they are.
+        HatchColours.Result hatched =
                 morph == Morph.NONE
-                        ? naturalColours(
+                        ? HatchColours.roll(
                                 species.look(),
                                 gender,
-                                genome.layerColours(),
-                                donorShift(genome, species.look(), gates, colours),
+                                genome,
+                                origin,
+                                GeneTable.current(),
+                                gates,
+                                colours,
                                 random)
-                        : Map.of();
-        return genome.withVariation(
-                new CloneVariation(
-                        statFactors,
-                        sizeFactor,
-                        morph,
-                        Optional.of(gender),
-                        riskBehaviour,
-                        randomGenes,
-                        layerColours));
+                        : HatchColours.Result.NONE;
+        return withNudged(genome, hatched.nudgedFixed())
+                .withVariation(
+                        new CloneVariation(
+                                statFactors,
+                                sizeFactor,
+                                morph,
+                                Optional.of(gender),
+                                riskBehaviour,
+                                randomGenes,
+                                hatched.rolled()));
+    }
+
+    /** A genome with some of its player's colours moved; the genome itself when none has moved. */
+    private static DinoData withNudged(
+            DinoData genome, Map<VariantLayer, LayerColour> nudgedFixed) {
+        if (nudgedFixed.isEmpty()) {
+            return genome;
+        }
+        Map<VariantLayer, LayerColour> colours = new HashMap<>(genome.layerColours());
+        colours.putAll(nudgedFixed);
+        return genome.withLayerColours(colours);
     }
 
     /**
      * Rolls a natural colour for each layer that the species has palettes for, and for each offset
      * layer from its source: the Edit tab's Natural button. Only the entries of {@code gender} and
-     * those for both sexes roll (D587). No donor shifts them: the player takes them as an edit.
+     * those for both sexes roll (D587). The player takes the colours as an edit, so they are plain
+     * draws: no donor shifts them, no family matches them (D925), and none moves away from another.
      *
      * @param species the species record
      * @param gender the animal's gender: its palettes roll
@@ -195,8 +220,24 @@ public final class CloneRoll {
             SpeciesData species, Gender gender, RandomSource random) {
         Objects.requireNonNull(gender, "gender");
         Objects.requireNonNull(random, "random");
-        return Map.copyOf(
-                naturalColours(species.look(), gender, Map.of(), (_, rolled) -> rolled, random));
+        SpeciesData.Look look = species.look();
+        Map<VariantLayer, LayerColour> colours = new HashMap<>();
+        for (Palette.Layer layer : look.palettes()) {
+            if (layer.isFor(gender)) {
+                HatchColours.plainDraw(layer, look.colourRange(), random)
+                        .ifPresent(colour -> colours.put(layer.key(), colour));
+            }
+        }
+        for (Palette.Layer layer : look.palettes()) {
+            if (layer.isFor(gender) && layer.palettes().isEmpty() && layer.offset().isPresent()) {
+                Palette.Offset offset = layer.offset().orElseThrow();
+                LayerColour source = colours.get(offset.source(layer.key()));
+                if (source != null) {
+                    colours.put(layer.key(), offset.apply(source));
+                }
+            }
+        }
+        return Map.copyOf(colours);
     }
 
     /**
@@ -395,79 +436,6 @@ public final class CloneRoll {
     /** min(1, share ÷ the most share that one donor can have), not below 0. */
     private static double shareFactor(double sharePercent, EditGates gates) {
         return Math.clamp(sharePercent / gates.donorMaxShare(), 0.0, 1.0);
-    }
-
-    /**
-     * The donor tint of a hatch (D878), for the palette roll: gives a layer's rolled colour shifted
-     * to the colours of the genome's donors, or the rolled colour itself with no donor. A layer has
-     * the place that it has in the Edit tab's list, so the preview shows the same tint.
-     */
-    private static BiFunction<VariantLayer, LayerColour, LayerColour> donorShift(
-            DinoData genome, SpeciesData.Look look, EditGates gates, ColourGates colours) {
-        GeneTable table = GeneTable.current();
-        List<VariantLayer> listed = EditRules.colourLayers(genome, colourLayersOf(look));
-        return (layer, rolled) ->
-                DonorTint.of(genome, listed.indexOf(layer), table, gates, colours)
-                        .map(tint -> DonorTint.shifted(rolled, tint))
-                        .orElse(rolled);
-    }
-
-    /** Facts with the colour layers of a species record and nothing else, for the layer list. */
-    private static BaseSpecies colourLayersOf(SpeciesData.Look look) {
-        return new BaseSpecies(
-                true,
-                false,
-                false,
-                List.of(VariantLayer.OWN_SET),
-                BaseSpecies.colourLayersOf(look));
-    }
-
-    /**
-     * The palette roll, over the entries of {@code gender} and of both sexes: a colour, scaled by
-     * the species' {@link SpeciesData.Look#colourRange()} and then passed through {@code shift},
-     * for each layer that has palettes and is not in {@code kept} (the player's colours), then for
-     * each offset layer not in {@code kept} whose source has a colour, the player's or a rolled
-     * one. An offset layer follows the shifted colour of its source, so it is not shifted again. It
-     * returns the rolled colours only, and none past {@link DinoData#MAX_LAYER_COLOURS} with {@code
-     * kept}.
-     */
-    private static Map<VariantLayer, LayerColour> naturalColours(
-            SpeciesData.Look look,
-            Gender gender,
-            Map<VariantLayer, LayerColour> kept,
-            BiFunction<VariantLayer, LayerColour, LayerColour> shift,
-            RandomSource random) {
-        Map<VariantLayer, LayerColour> colours = new HashMap<>(kept);
-        for (Palette.Layer layer : look.palettes()) {
-            if (!layer.isFor(gender)
-                    || layer.palettes().isEmpty()
-                    || !hasRoom(colours, layer.key())) {
-                continue;
-            }
-            Palette.pick(layer.palettes(), random)
-                    .map(palette -> palette.roll(random, layer.centre(), look.colourRange()))
-                    .ifPresent(
-                            colour -> colours.put(layer.key(), shift.apply(layer.key(), colour)));
-        }
-        for (Palette.Layer layer : look.palettes()) {
-            if (!layer.isFor(gender)
-                    || layer.offset().isEmpty()
-                    || !hasRoom(colours, layer.key())) {
-                continue;
-            }
-            Palette.Offset offset = layer.offset().orElseThrow();
-            LayerColour source = colours.get(offset.source(layer.key()));
-            if (source != null) {
-                colours.put(layer.key(), offset.apply(source));
-            }
-        }
-        colours.keySet().removeAll(kept.keySet());
-        return colours;
-    }
-
-    /** Whether a layer still needs a colour and the genome has room for one more. */
-    private static boolean hasRoom(Map<VariantLayer, LayerColour> colours, VariantLayer key) {
-        return !colours.containsKey(key) && colours.size() < DinoData.MAX_LAYER_COLOURS;
     }
 
     /**

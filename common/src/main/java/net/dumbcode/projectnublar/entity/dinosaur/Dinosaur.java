@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
+import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -1913,7 +1914,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 // hatch (decision 16), so it is male or female at even odds.
                 DinoData babyData = mother.getDinoData().toBredYoung();
                 dinosaur.setDinoData(
-                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), level.getRandom()));
+                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), EggOrigin.NEST,
+                                level.getRandom()));
                 // Its first server tick applies the species record and fills its need bars.
                 dinosaur.setBaby(true);
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());

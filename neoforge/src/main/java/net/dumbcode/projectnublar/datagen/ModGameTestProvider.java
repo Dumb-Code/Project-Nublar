@@ -719,6 +719,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // Task 8, fix round 1: a carnivore's pack size reader, and a bred young's own roll.
             speciesTest("apacksizeeditchangesavelociraptorpackcapacity"),
             speciesTest("abredyoungrollsitsownvalues"),
+            // The colour rules of the hatch (F1.5b Task 20), registered by GameTestInit. The
+            // family test replaces a species record, so each runs alone.
+            speciesTest("alabclonehasnotwolayersofthesameshade"),
+            speciesTest("abredyoungneverrunsthefamilydraw"),
+            speciesTest("abredyoungkeepstwocloseinheritedcolours"),
+            speciesTest("ananimalsavedbeforeloadswithitscolours"),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),

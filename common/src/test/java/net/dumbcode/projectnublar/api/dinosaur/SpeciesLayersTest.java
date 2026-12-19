@@ -27,7 +27,8 @@ import org.junit.jupiter.api.Test;
  * has no registered entity type, so the lists of that day are written out here. Before the table,
  * the male Tyrannosaurus layers {@code feet} and {@code yellow} and the male Brachiosaurus layer
  * {@code blue} stood in the shared list behind a gender test, so the female lists here do not hold
- * them.
+ * them. One row is newer than that day: the male Brachiosaurus {@code blue} drew fixed, and is a
+ * colour layer at the same place since F1.5b Task 17.
  */
 class SpeciesLayersTest {
     private static final int FIXED = -1;
@@ -117,7 +118,7 @@ class SpeciesLayersTest {
                             List.of(
                                     row("back", 1),
                                     row("belly", 2, "back"),
-                                    row("blue", FIXED),
+                                    row("blue", 3),
                                     row("eyes", FIXED),
                                     row("mouth", FIXED),
                                     row("nostrils", FIXED),

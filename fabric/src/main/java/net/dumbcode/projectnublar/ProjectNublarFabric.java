@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
+import net.dumbcode.projectnublar.data.ColourConfigCheck;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
@@ -111,6 +112,7 @@ public class ProjectNublarFabric implements ModInitializer {
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.
         TeamRebornEnergySwitch.init();
+        ColourConfigCheck.listen();
         // Each load and reload of the server file counts as a reload of the Sequencer's rules.
         ModConfigEvents.loading(Constants.MODID).register(ProjectNublarFabric::countRules);
         ModConfigEvents.reloading(Constants.MODID).register(ProjectNublarFabric::countRules);

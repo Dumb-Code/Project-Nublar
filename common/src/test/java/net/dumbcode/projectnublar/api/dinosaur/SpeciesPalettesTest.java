@@ -30,8 +30,10 @@ import java.util.TreeSet;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +42,8 @@ import org.junit.jupiter.api.Test;
  * through the codec. Each colour layer of each sex has its own palettes, and every range lies
  * inside the 10th to 90th percentile spread of the layer's own texture plus a small margin, as
  * {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1 and up and
- * on a face of the sex's model.
+ * on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one hue, the
+ * mean of its texels by chroma, and rolls that stay close to its median saturation.
  */
 class SpeciesPalettesTest {
     private static final List<String> SPECIES =
@@ -62,7 +65,6 @@ class SpeciesPalettesTest {
                     "eyelids",
                     "mouth",
                     "toes",
-                    "blue",
                     "frills",
                     "frillsgreen",
                     "frillswhite",
@@ -95,10 +97,26 @@ class SpeciesPalettesTest {
     private static final int ROUNDING = 1;
 
     /**
-     * A layer whose median saturation is below this is near-grey, as {@code GREY_SATURATION} of
-     * {@code draft_palettes.py}: a controller default, tuned in playtest.
+     * A layer whose recorded median saturation is below this is near-grey, as {@code
+     * GREY_SATURATION} of {@code draft_palettes.py}: a controller default, tuned in playtest.
      */
     private static final int GREY_SATURATION = 12;
+
+    /**
+     * How far, in saturation points, a roll of a near-grey layer can end from the layer's median,
+     * as {@code GREY_REACH} of {@code draft_palettes.py}. The roll scales its distance from the
+     * median by {@code look.colour_range}, so a factor above 1 narrows the palettes by it.
+     */
+    private static final int GREY_REACH = 2;
+
+    /** The median is a float, so a bound of the reach can be off by its rounding. */
+    private static final double EPSILON = 1e-4;
+
+    private static final int ROLLS = 1_000;
+    private static final long ROLL_SEED = 17;
+
+    /** The plan's limit for the rolls of the female Brachiosaurus back, percent. */
+    private static final int NO_RED_SATURATION = 9;
 
     private static final double MEDIAN_PERCENTILE = 50;
 
@@ -115,6 +133,13 @@ class SpeciesPalettesTest {
      */
     private static final List<Integer> TIER_WEIGHTS = List.of(1, 3, 8, 8, 40, 40);
 
+    /**
+     * The tiers of a near-grey layer: its two common palettes differ only in the hue, and it has
+     * one hue, so they are equal and joined into one of weight 80.
+     */
+    private static final List<Integer> GREY_TIER_WEIGHTS = List.of(1, 3, 8, 8, 80);
+
+    /** The weight of a common palette; a joined one has more. */
     private static final int COMMON_WEIGHT = 40;
 
     /** How far a common palette reaches: this share of the way from the median to each limit. */
@@ -122,32 +147,66 @@ class SpeciesPalettesTest {
 
     private static final int MAX_PERCENT = 100;
 
+    /**
+     * The colour window lists a layer by its palettes ({@link EditRules#colourLayers}), so each
+     * colour layer of the layer table has an entry for each sex that draws it, and no other layer
+     * has one.
+     */
     @Test
-    void everyEditableLayerOfEachSpeciesHasFiveToSevenPalettes() throws IOException {
+    void everyColourLayerOfTheTableHasPalettes() throws IOException {
         for (String species : SPECIES) {
             List<Palette.Layer> layers = palettes(species);
             for (Gender sex : Gender.values()) {
-                String sexName = sex.name().toLowerCase(Locale.ROOT);
-                for (String layerName : colourLayers(species, sex)) {
-                    // A layer with no texture for this sex draws nothing, so it has no colour.
-                    if (SpeciesPalettesTest.class.getResource(
-                                    texturePath(species, sexName, layerName))
-                            == null) {
-                        continue;
+                Set<String> withPalettes = new TreeSet<>();
+                for (Palette.Layer layer : layers) {
+                    if (layer.isFor(sex) && !layer.palettes().isEmpty()) {
+                        withPalettes.add(layer.key().layer());
                     }
-                    assertTrue(
-                            layers.stream()
-                                    .anyMatch(layer ->
-                                            layer.sex().equals(Optional.of(sex))
-                                                    && layer.key().layer().equals(layerName)),
-                            species + " " + sex + " " + layerName + " has no palettes");
                 }
+                assertEquals(colourLayers(species, sex), withPalettes, species + " " + sex);
             }
-            for (Palette.Layer layer : layers) {
+        }
+    }
+
+    /**
+     * The blue of the male Brachiosaurus drew fixed before F1.5b Task 17. The test above cannot see
+     * that: it only compares the files with the table, and both lacked the blue.
+     */
+    @Test
+    void theMaleBrachiosaurusBlueIsAColourLayer() throws IOException {
+        assertTrue(colourLayers("brachiosaurus", Gender.MALE).contains("blue"), "the layer table");
+        assertFalse(
+                layer(look("brachiosaurus"), Gender.MALE, "blue").palettes().isEmpty(),
+                "the species file");
+    }
+
+    @Test
+    void everyEditableLayerOfEachSpeciesHasFiveToSevenPalettes() throws IOException {
+        for (String species : SPECIES) {
+            for (Palette.Layer layer : palettes(species)) {
                 int count = layer.palettes().size();
                 assertTrue(
                         count >= MIN_PALETTES && count <= MAX_PALETTES,
                         name(species, layer) + " has " + count + " palettes");
+            }
+        }
+    }
+
+    /** The script joins equal palettes into one with the sum of their weights (F1.5b Task 17). */
+    @Test
+    void noShippedLayerRepeatsAPalette() throws IOException {
+        for (String species : SPECIES) {
+            for (Palette.Layer layer : palettes(species)) {
+                Set<List<InclusiveRange<Integer>>> seen = new HashSet<>();
+                for (Palette palette : layer.palettes()) {
+                    assertTrue(
+                            seen.add(
+                                    List.of(
+                                            palette.hue(),
+                                            palette.saturation(),
+                                            palette.lightness())),
+                            name(species, layer) + " repeats " + palette);
+                }
             }
         }
     }
@@ -159,12 +218,9 @@ class SpeciesPalettesTest {
                 Spread spread = measure(species, layer);
                 for (Palette palette : layer.palettes()) {
                     String where = name(species, layer) + " " + palette;
-                    for (int hue = palette.hue().minInclusive();
-                            hue <= palette.hue().maxInclusive();
-                            hue++) {
-                        assertTrue(
-                                spread.hueInside(hue),
-                                where + " hue " + hue + " outside " + spread);
+                    // The one hue of a near-grey layer is a mean, so it can lie outside the spread.
+                    if (!isNearGrey(layer)) {
+                        assertHuesMeasured(where, palette.hue(), spread);
                     }
                     assertTrue(
                             inside(
@@ -191,37 +247,119 @@ class SpeciesPalettesTest {
         }
     }
 
+    private static void assertHuesMeasured(
+            String where, InclusiveRange<Integer> hues, Spread spread) {
+        for (int hue = hues.minInclusive(); hue <= hues.maxInclusive(); hue++) {
+            assertTrue(spread.hueInside(hue), where + " hue " + hue + " outside " + spread);
+        }
+    }
+
     /**
-     * The lead's "grey layers keep own hue" (2026-12-11): the hue of a near-grey layer is noise, so
-     * each of its palettes keeps the layer's median hue as one value, and its measured saturation
-     * with no margin. Only the lightness rolls.
+     * The lead's "grey layers keep own hue" (2026-12-11): the hue of a grey texel is noise, so each
+     * palette of a near-grey layer keeps one hue, the mean of the layer's texels by chroma. Its
+     * saturation is the measured spread with no margin, held so close to the median that a roll
+     * ends within {@link #GREY_REACH} points of it.
      */
     @Test
-    void aNearGreyLayerKeepsItsMedianHueAndItsMeasuredSaturation() throws IOException {
+    void aNearGreyLayerKeepsItsMeanHueAndASaturationNearItsMedian() throws IOException {
         for (String species : SPECIES) {
-            for (Palette.Layer layer : palettes(species)) {
-                Spread spread = measure(species, layer);
-                if (spread.medianSaturation() >= GREY_SATURATION) {
+            SpeciesData.Look look = look(species);
+            double reach = GREY_REACH / Math.max(1, look.colourRange()) + EPSILON;
+            for (Palette.Layer layer : look.palettes()) {
+                if (!isNearGrey(layer)) {
                     continue;
                 }
+                Spread spread = measure(species, layer);
+                double median = layer.median().orElseThrow().saturation();
                 for (Palette palette : layer.palettes()) {
                     String where = name(species, layer) + " " + palette;
                     int hue = palette.hue().minInclusive();
                     assertEquals(hue, palette.hue().maxInclusive(), where + " rolls its hue");
-                    int off = Math.floorMod(hue - spread.medianHue(), HUE_TURN);
+                    assertEquals(
+                            0,
+                            Mth.degreesDifference(hue, (float) spread.meanHue()),
+                            ROUNDING,
+                            where + " hue is not the mean " + spread.meanHue());
+                    int low = palette.saturation().minInclusive();
+                    int high = palette.saturation().maxInclusive();
                     assertTrue(
-                            Math.min(off, HUE_TURN - off) <= ROUNDING,
-                            where + " hue is not the median " + spread.medianHue());
-                    assertTrue(
-                            inside(palette.saturation().minInclusive(), spread.saturation(), 0)
-                                    && inside(
-                                            palette.saturation().maxInclusive(),
-                                            spread.saturation(),
-                                            0),
+                            inside(low, spread.saturation(), 0)
+                                    && inside(high, spread.saturation(), 0),
                             where + " saturation outside " + spread);
+                    assertTrue(
+                            low >= median - reach && high <= median + reach,
+                            where + " saturation too far from the median " + median);
                 }
             }
         }
+    }
+
+    /**
+     * The recolour adds the rolled saturation minus the median to every texel, so a wide roll
+     * colours a whole grey animal (F1.5b Task 17: the red Brachiosaurus). The rolls run as the
+     * hatch runs them, with the species' {@code colour_range}. The saturation is read before the
+     * roll becomes an RGB colour: a nearly white RGB colour holds no exact saturation.
+     */
+    @Test
+    void aNearGreyLayerRollsAtMostTwoPointsOverItsMedianSaturation() throws IOException {
+        for (String species : SPECIES) {
+            SpeciesData.Look look = look(species);
+            for (Palette.Layer layer : look.palettes()) {
+                if (!isNearGrey(layer)) {
+                    continue;
+                }
+                double median = layer.median().orElseThrow().saturation();
+                for (Palette.HslPoint rolled : rolls(layer, look.colourRange())) {
+                    assertEquals(
+                            median,
+                            rolled.saturation(),
+                            GREY_REACH + EPSILON,
+                            name(species, layer) + " rolled " + rolled);
+                }
+            }
+        }
+    }
+
+    /** The playtest's "the Brachiosaurus rolls too red" (F1.5b Task 17). */
+    @Test
+    void theFemaleBrachiosaurusBackRollsNoRed() throws IOException {
+        SpeciesData.Look look = look("brachiosaurus");
+        Palette.Layer back = layer(look, Gender.FEMALE, "back");
+        for (Palette.HslPoint rolled : rolls(back, look.colourRange())) {
+            Palette.Hsl shown = Palette.hslOf(rolled.toColour().rgb());
+            assertTrue(shown.saturation() <= NO_RED_SATURATION, "rolled " + shown);
+        }
+    }
+
+    /**
+     * {@link #ROLLS} seeded rolls of a layer as the hatch rolls them, each before it becomes an RGB
+     * colour. {@link Palette#roll} gives only the RGB colour, so a second random of the same seed
+     * draws the same values, and the test fails if they make another colour.
+     */
+    private static List<Palette.HslPoint> rolls(Palette.Layer layer, double colourRange) {
+        RandomSource random = RandomSource.create(ROLL_SEED);
+        RandomSource replay = RandomSource.create(ROLL_SEED);
+        List<Palette.HslPoint> rolled = new ArrayList<>(ROLLS);
+        for (int i = 0; i < ROLLS; i++) {
+            LayerColour colour =
+                    Palette.pick(layer.palettes(), random)
+                            .orElseThrow()
+                            .roll(random, layer.centre(), colourRange);
+            Palette picked = Palette.pick(layer.palettes(), replay).orElseThrow();
+            Palette.HslPoint drawn =
+                    new Palette.HslPoint(
+                            draw(picked.hue(), replay),
+                            draw(picked.saturation(), replay),
+                            draw(picked.lightness(), replay));
+            Palette.HslPoint point = Palette.scaled(drawn, layer.centre(), colourRange);
+            assertEquals(colour, point.toColour(), "the replay of roll " + i);
+            rolled.add(point);
+        }
+        return rolled;
+    }
+
+    private static int draw(InclusiveRange<Integer> range, RandomSource random) {
+        return random.nextIntBetweenInclusive(range.minInclusive(), range.maxInclusive());
     }
 
     /**
@@ -251,13 +389,17 @@ class SpeciesPalettesTest {
         }
     }
 
+    /** A near-grey layer's two common palettes are one, with the weight of both. */
     @Test
     void eachLayerHasTwoCommonTwoUncommonAndTwoRarePalettes() throws IOException {
         for (String species : SPECIES) {
             for (Palette.Layer layer : palettes(species)) {
                 List<Integer> weights =
                         layer.palettes().stream().map(Palette::weight).sorted().toList();
-                assertEquals(TIER_WEIGHTS, weights, name(species, layer) + " weights");
+                assertEquals(
+                        isNearGrey(layer) ? GREY_TIER_WEIGHTS : TIER_WEIGHTS,
+                        weights,
+                        name(species, layer) + " weights");
             }
         }
     }
@@ -267,25 +409,30 @@ class SpeciesPalettesTest {
      * lies within {@link #COMMON_SHARE} of the way from the layer's median to that channel's limit,
      * so a re-draft cannot widen the common palettes unseen. The hue limits are the measured spread
      * plus the margin; the saturation limits the same, or the spread alone for a near-grey layer.
+     * The one hue of a near-grey layer has its own test.
      */
     @Test
     void theCommonPalettesStayInTheInnerBandAroundTheMedian() throws IOException {
         for (String species : SPECIES) {
             for (Palette.Layer layer : palettes(species)) {
-                InnerBands bands = InnerBands.of(measure(species, layer), layer);
+                Spread spread = measure(species, layer);
+                InnerBands bands = InnerBands.of(spread, layer);
                 for (Palette palette : layer.palettes()) {
-                    if (palette.weight() == COMMON_WEIGHT) {
-                        assertCommonPaletteInside(
-                                name(species, layer) + " " + palette, palette, bands);
+                    if (palette.weight() < COMMON_WEIGHT) {
+                        continue;
                     }
+                    String where = name(species, layer) + " " + palette;
+                    if (!isNearGrey(layer)) {
+                        assertHueInside(where, palette.hue(), bands);
+                    }
+                    assertPercentsInside(where, palette, bands);
                 }
             }
         }
     }
 
-    /** Every hue degree and both ends of the saturation and lightness of one common palette. */
-    private static void assertCommonPaletteInside(String where, Palette palette, InnerBands bands) {
-        assertHueInside(where, palette.hue(), bands);
+    /** Both ends of the saturation and the lightness of one common palette. */
+    private static void assertPercentsInside(String where, Palette palette, InnerBands bands) {
         assertRangeInside(
                 where + " saturation",
                 palette.saturation(),
@@ -341,7 +488,6 @@ class SpeciesPalettesTest {
             double[] lightnessLimits) {
         static InnerBands of(Spread spread, Palette.Layer layer) {
             Palette.Median median = layer.median().orElseThrow();
-            boolean grey = spread.medianSaturation() < GREY_SATURATION;
             return new InnerBands(
                     spread.hueStart(),
                     Math.floorMod(spread.medianHue() - spread.hueStart(), HUE_TURN),
@@ -349,7 +495,7 @@ class SpeciesPalettesTest {
                         spread.turnedHue()[0] - HUE_MARGIN, spread.turnedHue()[1] + HUE_MARGIN
                     },
                     median.saturation(),
-                    grey ? spread.saturation() : withMargin(spread.saturation()),
+                    isNearGrey(layer) ? spread.saturation() : withMargin(spread.saturation()),
                     median.lightness(),
                     withMargin(spread.lightness()));
         }
@@ -392,8 +538,9 @@ class SpeciesPalettesTest {
      * The rolls of the lead's palette sheet ({@code tools/palettes/palette_sheet.py}): {@link
      * #SHEET_ROLLS} {@link CloneRoll#rollNatural} rolls per species and sex, written to {@code
      * build/concept/f1.5/palette-rolls.json} as each layer's HSL and the weight of the palette it
-     * rolled from. One random of seed 1 gives each roll a seed of its own, so no two rolls of the
-     * sheet share draws, and the sheet is the same on each run. No shipped class writes them.
+     * rolled from, by which the sheet names its tier. One random of seed 1 gives each roll a seed
+     * of its own, so no two rolls of the sheet share draws, and the sheet is the same on each run.
+     * No shipped class writes them.
      */
     @Test
     void naturalRollsPerSpeciesAndSexAreWrittenForTheSheet() throws IOException {
@@ -435,7 +582,8 @@ class SpeciesPalettesTest {
             LayerColour colour = picked.roll(replay, layer.centre(), data.look().colourRange());
             assertEquals(rolled.get(layer.key()), colour, "the replay of " + layer.key());
             JsonArray value = hslArray(colour);
-            value.add(picked.weight());
+            // Two joined common palettes are still the common tier of the sheet.
+            value.add(Math.min(picked.weight(), COMMON_WEIGHT));
             roll.add(layer.key().layer(), value);
         }
         assertFalse(roll.isEmpty(), sex + " rolled no colour");
@@ -463,11 +611,26 @@ class SpeciesPalettesTest {
     }
 
     private static List<Palette.Layer> palettes(String species) throws IOException {
-        return SpeciesData.CODEC
-                .parse(JsonOps.INSTANCE, file(species))
-                .getOrThrow()
-                .look()
-                .palettes();
+        return look(species).palettes();
+    }
+
+    private static SpeciesData.Look look(String species) throws IOException {
+        return SpeciesData.CODEC.parse(JsonOps.INSTANCE, file(species)).getOrThrow().look();
+    }
+
+    /** The entry of one sex for a layer of the animal's own set. */
+    private static Palette.Layer layer(SpeciesData.Look look, Gender sex, String name) {
+        return look.palettes().stream()
+                .filter(entry ->
+                        entry.sex().equals(Optional.of(sex))
+                                && entry.key().equals(VariantLayer.ownSet(name)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no palettes of " + sex + " " + name));
+    }
+
+    /** Whether a layer follows the near-grey rules: the script decides by the median it records. */
+    private static boolean isNearGrey(Palette.Layer layer) {
+        return layer.median().orElseThrow().saturation() < GREY_SATURATION;
     }
 
     private static JsonObject file(String species) throws IOException {
@@ -546,8 +709,30 @@ class SpeciesPalettesTest {
                 spread(saturation),
                 spread(lightness),
                 medianHue,
+                meanHue(alphaKept),
                 median(saturation),
                 median(lightness));
+    }
+
+    /**
+     * The mean hue of the texels on the hue circle, degrees, as {@code mean_hue} of the script.
+     * Each texel is weighted by its chroma, its largest channel less its smallest. The HSL
+     * saturation would not do: an almost white texel can have a high one, and shows no colour.
+     */
+    private static double meanHue(int[] texels) {
+        double x = 0;
+        double y = 0;
+        for (int texel : texels) {
+            double angle = LayerTint.hueOf(texel) * 2 * Math.PI;
+            int red = ARGB.red(texel);
+            int green = ARGB.green(texel);
+            int blue = ARGB.blue(texel);
+            int chroma =
+                    Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue));
+            x += chroma * Math.cos(angle);
+            y += chroma * Math.sin(angle);
+        }
+        return Math.toDegrees(Math.atan2(y, x));
     }
 
     /**
@@ -744,6 +929,7 @@ class SpeciesPalettesTest {
             double[] saturation,
             double[] lightness,
             int medianHue,
+            double meanHue,
             double medianSaturation,
             double medianLightness) {
         /**
@@ -768,6 +954,8 @@ class SpeciesPalettesTest {
                     + Arrays.toString(lightness)
                     + ", median hue "
                     + medianHue
+                    + ", mean hue "
+                    + meanHue
                     + ", median saturation "
                     + medianSaturation
                     + ", median lightness "

@@ -2,13 +2,20 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -27,10 +34,46 @@ import org.junit.jupiter.api.Test;
  */
 class SpeciesDataCodecTest {
     private static final double DELTA = 1e-9;
+    /** The names of the six shipped species files. */
+    static final List<String> SHIPPED = List.of("tyrannosaurus_rex", "velociraptor",
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+
+    /** The record of one of the {@link #SHIPPED} files. */
+    static SpeciesData shipped(String species) {
+        String path = "/data/projectnublar/species/" + species + ".json";
+        try (var stream = SpeciesDataCodecTest.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path + " is not on the test class path");
+            Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
+            return parse(JsonParser.parseReader(reader).getAsJsonObject()).getOrThrow();
+        } catch (IOException e) {
+            throw new UncheckedIOException(path, e);
+        }
+    }
 
     /**
-     * A record with every key set, the optional ones included. The numbers are test values only,
-     * mostly the Tyrannosaurus row of the M0.B00 table.
+     * {@link #full()} with two more colour layers, a colour family and a link, the only keys that
+     * it leaves out.
+     */
+    static SpeciesData withColourGroups() {
+        JsonObject json = toJson(full());
+        JsonObject look = json.getAsJsonObject("look");
+        look.getAsJsonArray("palettes").addAll(JsonParser.parseString("""
+                [{"layer": "belly", "median": {"saturation": 30, "lightness": 70},
+                  "palettes": [{"hue": [30, 40], "saturation": [25, 35], "lightness": [64, 76]}]},
+                 {"layer": "chin", "median": {"saturation": 30, "lightness": 70},
+                  "palettes": [{"hue": [30, 40], "saturation": [25, 35], "lightness": [60, 80]}]}]
+                """).getAsJsonArray());
+        look.add("colour_families", JsonParser.parseString("""
+                [{"lead": "body", "members": ["belly"], "chance": 0.8, "hue_span": 20}]"""));
+        look.add("colour_links", JsonParser.parseString("""
+                [{"lead": "belly", "follower": "chin"}]"""));
+        return parse(json).getOrThrow();
+    }
+
+    /**
+     * A record with every key set, the optional ones included, but for the colour groups of
+     * {@link #withColourGroups()}. The numbers are test values only, mostly the Tyrannosaurus row
+     * of the M0.B00 table.
      */
     static SpeciesData full() {
         return new SpeciesData(
@@ -95,9 +138,45 @@ class SpeciesDataCodecTest {
 
     @Test
     void roundTripKeepsEveryField() {
-        for (SpeciesData data : List.of(SpeciesData.FALLBACK, full())) {
+        for (SpeciesData data : List.of(SpeciesData.FALLBACK, full(), withColourGroups())) {
             assertEquals(data, parse(toJson(data)).getOrThrow());
         }
+    }
+
+    @Test
+    void aFamilyAndALinkReadEveryKey() {
+        SpeciesData.Look look = withColourGroups().look();
+
+        assertEquals(List.of(new SpeciesData.ColourFamily("body", List.of("belly"),
+                Optional.of(0.8), Optional.of(20))), look.colourFamilies());
+        assertEquals(List.of(new SpeciesData.ColourLink("belly", "chin")), look.colourLinks());
+    }
+
+    @Test
+    void aFamilyNeedsNoChanceAndNoHueSpan() {
+        JsonObject json = toJson(withColourGroups());
+        JsonObject family = json.getAsJsonObject("look").getAsJsonArray("colour_families").get(0)
+                .getAsJsonObject();
+        family.remove("chance");
+        family.remove("hue_span");
+
+        assertEquals(List.of(new SpeciesData.ColourFamily("body", List.of("belly"),
+                Optional.empty(), Optional.empty())),
+                parse(json).getOrThrow().look().colourFamilies());
+    }
+
+    @Test
+    void aFileWithoutFamiliesAndLinksReadsAsBefore() {
+        JsonObject json = toJson(full());
+        JsonObject look = json.getAsJsonObject("look");
+        assertFalse(look.has("colour_families"), "an empty list writes no key");
+        assertFalse(look.has("colour_links"), "an empty list writes no key");
+
+        SpeciesData read = parse(json).getOrThrow();
+
+        assertEquals(full(), read);
+        assertEquals(List.of(), read.look().colourFamilies());
+        assertEquals(List.of(), read.look().colourLinks());
     }
 
     @Test
@@ -163,7 +242,7 @@ class SpeciesDataCodecTest {
     @Test
     void theNestedListNamesEveryNestedRecord() {
         Set<String> freeFormMaps = Set.of("fossil.biomes", "diet.prey_preferences");
-        JsonObject json = toJson(full());
+        JsonObject json = toJson(withColourGroups());
         Set<String> nested = new HashSet<>();
         for (String block : SpeciesData.BLOCK_CODECS.keySet()) {
             addRecords(block, json.getAsJsonObject(block), freeFormMaps, nested);

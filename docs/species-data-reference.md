@@ -63,6 +63,8 @@ How to read the table:
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
+| `colour_families` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that often hatch in a colour near their lead layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
+| `colour_links` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that always follow the colour of another layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
@@ -97,14 +99,37 @@ Each entry names a `layer` (the layer's texture name, `base` for the base pass).
 
 | Key | Type | Rule |
 | --- | --- | --- |
-| `palettes` | list of objects | Each palette has `hue`, `saturation`, `lightness` and an optional `weight`. The weights of the layer add up to more than 0 |
+| `palettes` | list of objects | Each palette has `hue`, `saturation`, `lightness` and an optional `weight`. An empty list stops the file. A palette with the same three ranges as one before it is left out, and the log gets one warning for the layer |
 | `hue` | range of whole numbers | Required in each palette. `[20, 40]`, or one number for a range of one value. Degrees, 0 to 359. The start is at most the end; a red that crosses 0 is two palettes |
 | `saturation`, `lightness` | range of whole numbers | Required in each palette. HSL percent, 0 to 100 |
-| `weight` | whole number | Optional, default 10. 0 or more. A palette of weight 0 is never picked |
+| `weight` | whole number | Optional, default 10. Above 0. A weight of 0 or less stops the file |
 | `offset` | object: `from` (a layer name), `hue`, `saturation`, `lightness` (whole numbers) | Shifts the source colour. Hue offset −180 to 180, saturation and lightness offsets −100 to 100. The source must have palettes in the same variant. A sex-specific entry can use a source for its sex or both sexes. A shared entry needs a shared source |
 | `median` | object: `saturation`, `lightness` (numbers from 0 to 100) | Optional. The texture layer's median saturation and lightness. The renderer uses these values to apply the colour while keeping the texture detail |
 
-The shipped natural palettes use the measured colour spread of each texture layer, from the 10th to the 90th percentile. The Natural button uses the species palettes. The Random button uses any hue with saturation 20 to 35 and lightness 26 to 38.
+The shipped natural palettes use the measured colour spread of each texture layer, from the 10th to the 90th percentile. A layer with a median saturation below 12 is near-grey: each of its palettes has one hue, the mean hue of the texels by chroma, and its rolls end at most 2 saturation points from the median after `colour_range`. Palettes of one layer with equal ranges are one palette with the sum of their weights. `tools/palettes/draft_palettes.py` writes `look.palettes` and `look._basis` and keeps the other keys. The Natural button uses the species palettes. The Random button uses any hue with saturation 20 to 35 and lightness 26 to 38.
+
+### Colour families and links
+
+The lists name layers of `look.palettes` by their layer name. A family or a link holds in every variant and sex that has its lead layer. Where the lead is missing, the other layers of the entry are layers like any other.
+
+| Key | List | Type | Rule |
+| --- | --- | --- | --- |
+| `lead` | `colour_families` | layer name | Required. The layer that the members match. It is not in its own `members` |
+| `members` | `colour_families` | list of layer names | Required. At least one |
+| `chance` | `colour_families` | number | Optional. 0 to 1. The chance that a member hatches in a colour near the lead's. Default: `colors.family_chance` of the server config |
+| `hue_span` | `colour_families` | whole number | Optional. 0 to 180. How far in degrees, each way, the hue of a match can be from the lead's. Default: `colors.family_hue_span` |
+| `lead` | `colour_links` | layer name | Required. The layer that the follower follows |
+| `follower` | `colour_links` | layer name | Required. It always takes a colour near the lead's |
+
+Each name must be a layer with `palettes`, not a layer with an `offset`. A layer is in one family and in one link at most. A link follower is in no family and leads no link.
+
+A species that lists no family has one by itself: the lead is the layer `base`, else `body`, and the members are all other layers but link followers and offset layers. A species with neither layer has no family. A species that lists a family has only the listed ones.
+
+### A shade for each layer
+
+No two colour layers of an animal may look the same shade. So each species needs palettes that can give every layer of the animal's own set a shade of its own, for each sex. The game checks this at each data pack load, after the other rules. It goes through the layers in this order: family leads, family members, link leads, then the others. An offset layer and a link follower go with the layer that they follow. Each layer takes the first colour of its palettes that is at least `colors.min_difference` (3.5 ΔE00) from the layers before it, on the colour that the game draws. The check tries hues in steps of 5 degrees, saturations in steps of 5 and lightnesses in steps of 2, and both ends of each range. A link follower must have palette colours inside its lead's hue ± `colors.family_hue_span` and lightness ± `colors.lightness_step`.
+
+When a layer finds no colour, the file does not load, and the log names the species, the sex and the layer. When a built-in file of the mod fails with the `colors` values of the server config, the whole game uses the default `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step` until these values change, and the log gets one line. The game tests the values at each data load and each time the server config loads or changes. At a world start the data packs load before the server config, so the files are checked with the default values first, and again when the config loads with other ones. A later change of the config checks the files at the next `/reload`.
 
 ## Fossil set files
 

@@ -77,6 +77,9 @@ class CloneRollTest {
     /** A wide, mid-grey palette: enough colour that 8 bits read its hue back closely. */
     private static final Palette WIDE = palette(20, 40, 40, 60, 40, 60, 10);
 
+    /** {@link #WIDE} on the other side of the hue circle. */
+    private static final Palette COLD = palette(200, 220, 40, 60, 40, 60, 10);
+
     private static final Genes.Gene SIZE = gene("size");
     private static final Genes.Gene GENDER = gene("gender");
     private static final Genes.Gene SPEED = gene("speed");
@@ -307,7 +310,7 @@ class CloneRollTest {
     /**
      * Half a bee: the first listed layer, the base, shifts to the bee's first swatch and the body
      * to its second, each one time. The outline follows the shifted body and is not shifted again.
-     * The belly has the player's colour, bit for bit.
+     * The belly has the player's colour, bit for bit. Without families no layer matches another.
      */
     @Test
     void aRolledColourIsShiftedOneTime() {
@@ -315,7 +318,7 @@ class CloneRollTest {
         SpeciesData species =
                 species(
                         layer(BODY, WIDE),
-                        layer(BASE, WIDE),
+                        layer(BASE, COLD),
                         layer(BELLY, WIDE),
                         new Palette.Layer(OUTLINE, List.of(), Optional.of(offset)));
         LayerColour picked = new LayerColour(0x112233, 80, 90, 70);
@@ -348,10 +351,75 @@ class CloneRollTest {
         }
     }
 
-    /** One seed with no morph and no risk behaviour, so the mix changes no random draw. */
+    /** One seed with no morph, risk behaviour or family, so the mix changes no random draw. */
     private static DinoData rollWithNoRisk(DinoData genome, SpeciesData species) {
+        ColourGates d = ColourGates.DEFAULTS;
+        ColourGates noFamily =
+                new ColourGates(
+                        0,
+                        d.familyHueSpan(),
+                        d.lightnessStep(),
+                        d.minDifference(),
+                        d.maxDraws(),
+                        d.donorTintStrength());
+        return CloneRoll.roll(
+                genome,
+                species,
+                EggOrigin.LAB,
+                gates(EditGates.DEFAULTS.variationPercent(), 0),
+                abnormal(0, 0),
+                noFamily,
+                RandomSource.create(22));
+    }
+
+    /**
+     * The player gave the body nearly the colour of the base. A clone of a lab egg holds the moved
+     * body among its player's colours, and the egg's genome keeps its own. A bred young keeps both
+     * colours that it inherited, and so does a morph, whose roll stops before the colours. The
+     * origin changes no draw before them.
+     */
+    @Test
+    void aNudgedColourOfThePlayerIsInTheCloneOnly() {
+        SpeciesData species =
+                species(medianLayer(BASE, WIDE), medianLayer(BODY, WIDE), medianLayer(BELLY, COLD));
+        Map<VariantLayer, LayerColour> picked =
+                Map.of(BASE, LayerColour.of(0x806040), BODY, LayerColour.of(0x886440));
+        DinoData egg = egg().withLayerColours(picked);
+        DinoData before = egg.copy();
         EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
-        return roll(genome, species, noMorph, abnormal(0, 0), RandomSource.create(22));
+
+        DinoData clone = rollFrom(EggOrigin.LAB, egg, species, noMorph);
+        DinoData young = rollFrom(EggOrigin.NEST, egg, species, noMorph);
+        DinoData morph =
+                rollFrom(
+                        EggOrigin.LAB,
+                        egg,
+                        species,
+                        gates(EditGates.DEFAULTS.variationPercent(), 1.0));
+
+        assertEquals(before, egg, "the egg's genome changed");
+        assertEquals(Set.of(BASE, BODY), clone.layerColours().keySet());
+        assertEquals(picked.get(BASE), clone.layerColours().get(BASE));
+        assertNotEquals(picked.get(BODY), clone.layerColours().get(BODY), "the body did not move");
+        assertEquals(clone.layerColours().get(BODY), clone.colourOf("body"));
+        assertEquals(Set.of(BELLY), clone.variation().layerColours().keySet());
+        assertEquals(picked, young.layerColours());
+        assertEquals(picked, morph.layerColours());
+        assertEquals(clone.variation().statFactors(), young.variation().statFactors());
+        assertEquals(clone.variation().sizeFactor(), young.variation().sizeFactor());
+        assertEquals(clone.variation().gender(), young.variation().gender());
+    }
+
+    private static DinoData rollFrom(
+            EggOrigin origin, DinoData genome, SpeciesData species, EditGates gates) {
+        return CloneRoll.roll(
+                genome,
+                species,
+                origin,
+                gates,
+                RiskCoefficients.DEFAULTS,
+                ColourGates.DEFAULTS,
+                RandomSource.create(32));
     }
 
     /**
@@ -656,10 +724,19 @@ class CloneRollTest {
         Palette female = palette(30, 35, 27, 28, 38, 40, 10);
         SpeciesData species =
                 species(sexLayer(BODY, Gender.MALE, male), sexLayer(BODY, Gender.FEMALE, female));
+        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
         int males = 0;
 
         for (int i = 0; i < MANY_ROLLS; i++) {
-            DinoData young = rollWithoutMorph(mother.toBredYoung(), species, random);
+            DinoData young =
+                    CloneRoll.roll(
+                            mother.toBredYoung(),
+                            species,
+                            EggOrigin.NEST,
+                            noMorph,
+                            RiskCoefficients.DEFAULTS,
+                            ColourGates.DEFAULTS,
+                            random);
             boolean isMale = young.gender() == Gender.MALE;
             double[] hsl = hslOf(young.variation().layerColours().get(BODY).rgb());
             assertTrue(isInside(hsl, isMale ? male : female), "young " + i + " hue " + hsl[0]);
@@ -755,6 +832,7 @@ class CloneRollTest {
                     CloneRoll.roll(
                                     egg,
                                     species(),
+                                    EggOrigin.LAB,
                                     EditGates.DEFAULTS,
                                     RiskCoefficients.DEFAULTS,
                                     ColourGates.DEFAULTS,
@@ -776,6 +854,7 @@ class CloneRollTest {
                 CloneRoll.roll(
                                 cow,
                                 species(),
+                                EggOrigin.LAB,
                                 EditGates.DEFAULTS,
                                 RiskCoefficients.DEFAULTS,
                                 ColourGates.DEFAULTS,
@@ -804,6 +883,7 @@ class CloneRollTest {
                     CloneRoll.roll(
                                     egg,
                                     species(),
+                                    EggOrigin.LAB,
                                     EditGates.DEFAULTS,
                                     RiskCoefficients.DEFAULTS,
                                     ColourGates.DEFAULTS,
@@ -901,7 +981,8 @@ class CloneRollTest {
             EditGates gates,
             RiskCoefficients coefficients,
             RandomSource random) {
-        return CloneRoll.roll(genome, species, gates, coefficients, ColourGates.DEFAULTS, random);
+        return CloneRoll.roll(
+                genome, species, EggOrigin.LAB, gates, coefficients, ColourGates.DEFAULTS, random);
     }
 
     /**
@@ -963,6 +1044,16 @@ class CloneRollTest {
 
     private static Palette.Layer layer(VariantLayer key, Palette... palettes) {
         return new Palette.Layer(key, List.of(palettes), Optional.empty());
+    }
+
+    /** A layer with a median, so that its drawn colour follows the lightness of its saved one. */
+    private static Palette.Layer medianLayer(VariantLayer key, Palette... palettes) {
+        return new Palette.Layer(
+                key,
+                Optional.empty(),
+                List.of(palettes),
+                Optional.empty(),
+                Optional.of(new Palette.Median(40, 45)));
     }
 
     private static Palette.Layer sexLayer(VariantLayer key, Gender sex, Palette... palettes) {

@@ -83,13 +83,13 @@ class SpeciesSyncPayloadTest {
     }
 
     /**
-     * The six Beta species with as many medians as their files name (2 to 15, 56 in all), each
+     * The six Beta species with as many medians as their files name (2 to 15, 57 in all), each
      * with a layer name of eight characters: the medians add about 1 kilobyte to the join sync.
      */
     @Test
     void sixSpeciesWithTheirMediansStayUnder2Kilobytes() {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
-                projection("brachiosaurus", 12.43F, "jurassic", 6),
+                projection("brachiosaurus", 12.43F, "jurassic", 7),
                 projection("dilophosaurus", 3.01F, "jurassic", 12),
                 projection("gallimimus", 3.3F, "cretaceous", 15),
                 projection("triceratops", 3.0F, "cretaceous", 11),

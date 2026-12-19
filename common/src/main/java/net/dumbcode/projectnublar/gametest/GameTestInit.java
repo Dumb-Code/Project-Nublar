@@ -745,6 +745,15 @@ public final class GameTestInit {
                 () -> GenomeGameTests::aPackSizeEditChangesAVelociraptorPackCapacity);
         TEST_FUNCTIONS.register("abredyoungrollsitsownvalues",
                 () -> GenomeHatchGameTests::aBredYoungRollsItsOwnValues);
+        // The colour rules of the hatch (F1.5b Task 20).
+        TEST_FUNCTIONS.register("alabclonehasnotwolayersofthesameshade",
+                () -> GenomeHatchGameTests::aLabCloneHasNoTwoLayersOfTheSameShade);
+        TEST_FUNCTIONS.register("abredyoungneverrunsthefamilydraw",
+                () -> GenomeHatchGameTests::aBredYoungNeverRunsTheFamilyDraw);
+        TEST_FUNCTIONS.register("abredyoungkeepstwocloseinheritedcolours",
+                () -> GenomeHatchGameTests::aBredYoungKeepsTwoCloseInheritedColours);
+        TEST_FUNCTIONS.register("ananimalsavedbeforeloadswithitscolours",
+                () -> GenomeHatchGameTests::anAnimalSavedBeforeLoadsWithItsColours);
         // Placed eggs (F1.9).
         TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
                 () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);

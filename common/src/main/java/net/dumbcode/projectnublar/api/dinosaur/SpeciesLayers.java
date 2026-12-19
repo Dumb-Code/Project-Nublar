@@ -115,8 +115,9 @@ public final class SpeciesLayers {
                             both("back", 1),
                             // The art has the back on top.
                             both(BELLY, 2, "back"),
-                            // The JW male skin's blue on the male crest and neck.
-                            male("blue", FIXED),
+                            // The JW male skin's blue on the male crest and neck: markings, as
+                            // Tyrannosaurus and Dilophosaurus pattern.
+                            male("blue", 3),
                             both("eyes", FIXED),
                             both("mouth", FIXED),
                             both("nostrils", FIXED),

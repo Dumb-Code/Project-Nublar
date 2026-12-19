@@ -51,7 +51,7 @@ public final class EggHatch {
         Objects.requireNonNull(eggGenome, "eggGenome");
         RandomSource random = random(eggId);
         boolean hatched = random.nextDouble() < rate(species, origin);
-        DinoData rolled = hatched ? CloneRoll.roll(eggGenome, species, random) : eggGenome;
+        DinoData rolled = hatched ? CloneRoll.roll(eggGenome, species, origin, random) : eggGenome;
         return new Result(hatched, rolled, babyId(eggId));
     }
 
