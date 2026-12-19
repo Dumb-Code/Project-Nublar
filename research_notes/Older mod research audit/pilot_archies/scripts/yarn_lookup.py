@@ -16,7 +16,11 @@ def load(path):
             parts = line.rstrip("\n").split("\t")
             if parts[0] == "c":
                 owner = parts[2].replace("/", ".")
-                names[parts[1].split("/")[-1]] = ("class", "", owner)
+                inter = parts[1].split("/")[-1]
+                names[inter] = ("class", "", owner)
+                # nested classes: class_6910$class_6912 -> also index class_6912
+                if "$" in inter:
+                    names.setdefault(inter.split("$")[-1], ("class", "", owner))
             elif len(parts) >= 5 and parts[1] in ("m", "f") and parts[0] == "":
                 kind = "method" if parts[1] == "m" else "field"
                 names.setdefault(parts[3], (kind, owner, parts[4]))
