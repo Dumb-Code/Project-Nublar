@@ -203,7 +203,10 @@ public final class EditCheckGameTests {
         helper.succeed();
     }
 
-    /** Compares the two edit check paths with real registered species and the loaded tags. */
+    /**
+     * Compares the two edit check paths with real registered species and the loaded tags. Only the
+     * server has the colour units: a client has no palettes, so it leaves those rules to it.
+     */
     private static void assertSpeciesFacts(GameTestHelper helper) {
         var projections = SpeciesRegistry.syncPayload().species();
         helper.assertTrue(!SpeciesRegistry.records().isEmpty(), "No species loaded");
@@ -214,11 +217,27 @@ public final class EditCheckGameTests {
                             .filter(entry -> entry.entityType().equals(id))
                             .findFirst()
                             .orElseThrow();
-            helper.assertValueEqual(
-                    BaseSpecies.of(type, projection),
-                    BaseSpecies.of(type, SpeciesRegistry::get),
-                    "Edit facts of " + id);
+            BaseSpecies client = BaseSpecies.of(type, projection);
+            BaseSpecies server = BaseSpecies.of(type, SpeciesRegistry::get);
+            helper.assertValueEqual(client, withoutUnits(server), "Edit facts of " + id);
+            helper.assertTrue(client.colourUnits().isEmpty(), "a client has units of " + id);
+            for (Gender sex : Gender.values()) {
+                helper.assertFalse(
+                        server.colourUnits().getOrDefault(sex, List.of()).isEmpty(),
+                        "the server has no units of a " + sex + " " + id);
+            }
         }
+    }
+
+    private static BaseSpecies withoutUnits(BaseSpecies species) {
+        return new BaseSpecies(
+                species.dinosaur(),
+                species.noDonorJump(),
+                species.hornLists(),
+                species.variants(),
+                species.colourLayers(),
+                species.lookLists(),
+                species.detailLayers());
     }
 
     /** A player who has no Sequencer screen open changes nothing with the packet. */

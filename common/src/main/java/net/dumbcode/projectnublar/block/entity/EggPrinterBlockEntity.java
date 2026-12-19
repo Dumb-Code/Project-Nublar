@@ -4,6 +4,8 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
@@ -183,6 +185,7 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
                 level.getRandom().nextInt(CRACK_ROLL_BOUND) == getBreakChance()
                         ? ItemInit.CRACKED_ARTIFICIAL_EGG.get()
                         : ItemInit.ARTIFICIAL_EGG.get());
+        HiddenColours.carry(embryoInput, eggOutput);
         embryoInput = ItemStack.EMPTY;
         if (syringeOutput.isEmpty()) {
             syringeOutput = new ItemStack(ItemInit.SYRINGE.get());
@@ -215,11 +218,22 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     protected void saveData(ValueOutput output) {
+        writeData(output, stack -> stack);
+    }
+
+    /** Leaves the hidden colours of the stacks out: every player near the printer gets the tag. */
+    @Override
+    protected void writeSyncData(ValueOutput output) {
+        writeData(output, HiddenColours::withoutHidden);
+    }
+
+    /** Writes the save or the sync data, with the stack of each slot as {@code form} gives it. */
+    private void writeData(ValueOutput output, UnaryOperator<ItemStack> form) {
         SaveVersion.write(output);
-        output.store(EMBRYO_INPUT_TAG, ItemStack.OPTIONAL_CODEC, embryoInput);
-        output.store(BONEMEAL_INPUT_TAG, ItemStack.OPTIONAL_CODEC, bonemealInput);
-        output.store(EGG_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, eggOutput);
-        output.store(SYRINGE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, syringeOutput);
+        output.store(EMBRYO_INPUT_TAG, ItemStack.OPTIONAL_CODEC, form.apply(embryoInput));
+        output.store(BONEMEAL_INPUT_TAG, ItemStack.OPTIONAL_CODEC, form.apply(bonemealInput));
+        output.store(EGG_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, form.apply(eggOutput));
+        output.store(SYRINGE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, form.apply(syringeOutput));
         output.putInt(BONEMEAL_AMOUNT_TAG, bonemealAmount);
         output.putInt(BONEMEAL_MAX_TAG, bonemealMax);
         output.putInt(PROGRESS_TAG, progress);

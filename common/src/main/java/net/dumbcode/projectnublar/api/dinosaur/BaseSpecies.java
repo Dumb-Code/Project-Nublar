@@ -1,9 +1,14 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +38,9 @@ import org.jetbrains.annotations.Nullable;
  *     Triceratops, and no special gene until F2.7 fills that list (decision 12)
  * @param detailLayers the species' detail layers by variant and sex ({@link
  *     SpeciesLayers.Kind#DETAIL}): the layers that keep the artist's colour, horn layers too
+ * @param colourUnits the colour units of each sex ({@link ColourUnits#of}), of every variant, in
+ *     roll order: the rules of two layers of one shade and of linked layers read them ({@link
+ *     ApplyColours}). None on a client, which has no palettes: the server decides there
  */
 public record BaseSpecies(
         boolean dinosaur,
@@ -41,7 +49,8 @@ public record BaseSpecies(
         List<String> variants,
         List<ColourLayer> colourLayers,
         LookLists lookLists,
-        List<DetailLayer> detailLayers) {
+        List<DetailLayer> detailLayers,
+        Map<Gender, List<ColourUnits.Unit>> colourUnits) {
     /** No species, or one that is not a dinosaur of the mod: the check refuses its wish. */
     public static final BaseSpecies NOT_A_DINOSAUR =
             new BaseSpecies(false, false, false, List.of(VariantLayer.OWN_SET), List.of());
@@ -50,9 +59,9 @@ public record BaseSpecies(
     public static final String BASE_LAYER = "base";
 
     /**
-     * Copies the lists and checks them.
+     * Copies the lists and the map, and checks them.
      *
-     * @throws NullPointerException if a list, an entry or the look lists are null
+     * @throws NullPointerException if a list, the map, an entry or the look lists are null
      * @throws IllegalArgumentException if there is no variant
      */
     public BaseSpecies {
@@ -60,9 +69,46 @@ public record BaseSpecies(
         colourLayers = List.copyOf(colourLayers);
         Objects.requireNonNull(lookLists, "lookLists");
         detailLayers = List.copyOf(detailLayers);
+        colourUnits =
+                colourUnits.entrySet().stream()
+                        .collect(
+                                Collectors.toUnmodifiableMap(
+                                        Map.Entry::getKey, units -> List.copyOf(units.getValue())));
         if (variants.isEmpty()) {
             throw new IllegalArgumentException("a species has at least its own set as a variant");
         }
+    }
+
+    /**
+     * Makes the facts of a species with no colour unit, as a client knows it.
+     *
+     * @param dinosaur whether the species is a dinosaur of the mod
+     * @param noDonorJump whether the species takes no jump
+     * @param hornLists whether the species has the horn set and horn colour lists
+     * @param variants the species' variant ids
+     * @param colourLayers the species' colour layers with their sex
+     * @param lookLists the ids that the horn and special gene lists offer
+     * @param detailLayers the species' detail layers by variant and sex
+     * @throws NullPointerException if a list, an entry or the look lists are null
+     * @throws IllegalArgumentException if there is no variant
+     */
+    public BaseSpecies(
+            boolean dinosaur,
+            boolean noDonorJump,
+            boolean hornLists,
+            List<String> variants,
+            List<ColourLayer> colourLayers,
+            LookLists lookLists,
+            List<DetailLayer> detailLayers) {
+        this(
+                dinosaur,
+                noDonorJump,
+                hornLists,
+                variants,
+                colourLayers,
+                lookLists,
+                detailLayers,
+                Map.of());
     }
 
     /**
@@ -110,9 +156,9 @@ public record BaseSpecies(
 
     /**
      * Returns the facts of {@code type}: whether it is a dinosaur of the mod, the {@code
-     * no_donor_jump} tag, the horn lists and, for a dinosaur, the variants and colour layers of its
-     * species record and the detail layers of those variants in the layer table. Needs the loaded
-     * tags and, for a dinosaur, the loaded species records.
+     * no_donor_jump} tag, the horn lists and, for a dinosaur, the variants, colour layers and
+     * colour units of its species record and the detail layers of those variants in the layer
+     * table. Needs the loaded tags and, for a dinosaur, the loaded species records.
      *
      * @param type the base species; null for a wish with none
      * @param species the species record of a dinosaur, as the server holds it
@@ -136,7 +182,8 @@ public record BaseSpecies(
                 variants,
                 colourLayersOf(look),
                 lookListsOf(horns),
-                detailLayersOf(id, variants));
+                detailLayersOf(id, variants),
+                colourUnitsOf(look));
     }
 
     /**
@@ -242,6 +289,29 @@ public record BaseSpecies(
             }
         }
         return layers;
+    }
+
+    /**
+     * Returns the colour units of a species record for each sex: those of each variant that its
+     * {@code look.palettes} name, variant by variant.
+     *
+     * @param look the species record's look; it breaks no rule of {@link SpeciesValidation}
+     * @return the units of each sex, a new map
+     */
+    static Map<Gender, List<ColourUnits.Unit>> colourUnitsOf(SpeciesData.Look look) {
+        Set<String> variants = new LinkedHashSet<>();
+        for (Palette.Layer layer : look.palettes()) {
+            variants.add(layer.key().variant());
+        }
+        Map<Gender, List<ColourUnits.Unit>> units = new EnumMap<>(Gender.class);
+        for (Gender sex : Gender.values()) {
+            List<ColourUnits.Unit> ofSex = new ArrayList<>();
+            for (String variant : variants) {
+                ofSex.addAll(ColourUnits.of(look, variant, sex));
+            }
+            units.put(sex, ofSex);
+        }
+        return units;
     }
 
     /**

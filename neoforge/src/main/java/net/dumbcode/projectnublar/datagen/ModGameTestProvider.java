@@ -820,6 +820,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("oftwoplayersthelasteditwins", 20),
             machineTest("anoversizeddonororgenemapfailsthedecode", 20),
             machineTest("thegenelistfitsitsbound", 20),
+            // The colour rules of an Apply and the hidden colours (F1.5b Task 21).
+            machineTest("apickwithin34issavednudged", 20),
+            machineTest("afollowereditedaloneisrefused", 20),
+            machineTest("anudgedswatchthenanothereditthenthedonorleaves", 20),
+            machineTest("asavedpresetisresolved", 20),
+            machineTest("apresetusedagainisnudgedatapply", 20),
+            machineTest("aneditstorestheoldcolourashidden", 20),
+            speciesTest("hiddencoloursreachtheanimalandnotracker"),
+            machineTest("noblockupdatetagholdsahiddencolour", 20),
+            machineTest("twoeggswithunequalhiddencoloursdonotstack", 20),
+            machineTest("ananimalsavedwithouthiddencoloursloadswithnone", 20),
             speciesTest("therigstillmakesatyrannosaurus"),
             // Right-click draws with an empty syringe (F1.2).
             machineTest("acowdrawgivesonesyringeofcowdna", 40),

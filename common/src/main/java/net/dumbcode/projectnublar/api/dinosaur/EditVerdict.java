@@ -91,6 +91,11 @@ public enum EditVerdict {
      * the species has layers.
      */
     COLOUR_LAYER_UNKNOWN,
+    /**
+     * An edit of a linked follower alone (D796): it moves with its lead only. The answer names the
+     * lead ({@link ApplyColours#leadOfFollowerEditedAlone}).
+     */
+    COLOUR_LINKED_FOLLOWER,
     /** A colour preset with no colour: the check of "Save preset" ({@link ColourPresets#check}). */
     PRESET_EMPTY
 }

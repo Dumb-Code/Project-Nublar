@@ -26,7 +26,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The container form of {@link SyncingBlockEntity}: the saved data ({@link #saveData}) is also the
- * client sync data, and the update tag is built the same way
+ * client sync data, unless a subclass writes another form ({@link #writeSyncData}), and the update
+ * tag is built the same way
  * ({@code TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries)}, then
  * {@code buildResult()}).
  *
@@ -45,6 +46,18 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
 
     protected abstract void loadData(ValueInput input);
 
+    /**
+     * Writes the data of the update tag, which every player near the block gets; {@link #loadData}
+     * reads it on the client. A subclass whose stacks can hold data that only the server and the
+     * player of the stack may see overrides it and leaves those out.
+     *
+     * @implSpec writes {@link #saveData}
+     * @param output where the data goes
+     */
+    protected void writeSyncData(ValueOutput output) {
+        saveData(output);
+    }
+
     @Override
     public void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
@@ -60,7 +73,7 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-        saveData(output);
+        writeSyncData(output);
         return output.buildResult();
     }
 

@@ -141,14 +141,15 @@ public final class HatchColours {
                         .orElse(rolled);
     }
 
-    private static HslPoint hslOf(int rgb) {
+    /** The colour as hue, saturation and lightness. */
+    static HslPoint hslOf(int rgb) {
         return new HslPoint(
                 LayerTint.hueOf(rgb) * HUE_TURN,
                 LayerTint.saturationOf(rgb) * PERCENT,
                 (float) ColourDistance.hslLightness(rgb));
     }
 
-    private static LayerColour withRgb(LayerColour colour, int rgb) {
+    static LayerColour withRgb(LayerColour colour, int rgb) {
         return new LayerColour(
                 rgb,
                 colour.saturationPercent(),
@@ -160,7 +161,7 @@ public final class HatchColours {
      * The saved colour of a point of a window. The bytes of a colour can round a point at the edge
      * to just outside: it then goes step by step to the lead, whose own colour is always inside.
      */
-    private static int rgbIn(Window window, HslPoint point, int leadRgb) {
+    static int rgbIn(Window window, HslPoint point, int leadRgb) {
         for (int step = 0; step < ROUNDING_STEPS; step++) {
             float part = step / (float) ROUNDING_STEPS;
             float hue = Mth.rotLerp(part, point.hue(), window.hue());
@@ -174,6 +175,31 @@ public final class HatchColours {
             }
         }
         return leadRgb;
+    }
+
+    /** The window of a link follower, round the colour of its lead. */
+    static Window linkWindow(LayerColour lead, ColourGates gates) {
+        return windowOf(lead, gates.familyHueSpan(), gates);
+    }
+
+    private static Window windowOf(LayerColour lead, int hueSpan, ColourGates gates) {
+        HslPoint middle = hslOf(lead.rgb());
+        return new Window(
+                middle.hue(),
+                hueSpan,
+                ColourDistance.hslLightness(lead.rgb()),
+                gates.lightnessStep());
+    }
+
+    /** The lead, the follower and the offset layers: a source stands before its followers. */
+    static List<Palette.Layer> layersOf(Unit unit) {
+        List<Palette.Layer> layers = new ArrayList<>();
+        layers.add(unit.lead());
+        if (unit.follower() != null) {
+            layers.add(unit.follower());
+        }
+        layers.addAll(unit.offsets());
+        return layers;
     }
 
     /**
@@ -270,17 +296,6 @@ public final class HatchColours {
             take(unit, moves ? nudged(unit, own, first, null) : own);
         }
 
-        /** The lead, the follower and the offset layers: a source stands before its followers. */
-        private static List<Palette.Layer> layersOf(Unit unit) {
-            List<Palette.Layer> layers = new ArrayList<>();
-            layers.add(unit.lead());
-            if (unit.follower() != null) {
-                layers.add(unit.follower());
-            }
-            layers.addAll(unit.offsets());
-            return layers;
-        }
-
         // The other layers
 
         /** Draws the colours of a unit's layers that have none yet. */
@@ -306,7 +321,7 @@ public final class HatchColours {
             }
             // The player coloured the lead, so the follower moves alone.
             VariantLayer follower = Objects.requireNonNull(unit.follower(), "follower").key();
-            return nudged(unit, first, follower, linkWindow(colours.get(lead)));
+            return nudged(unit, first, follower, linkWindow(colours.get(lead), gates));
         }
 
         /**
@@ -340,7 +355,7 @@ public final class HatchColours {
                                             moved(unit, followers, follower.key(), colour),
                                             leadDrawn),
                             gates.minDifference(),
-                            linkWindow(first.get(unit.lead().key())));
+                            linkWindow(first.get(unit.lead().key()), gates));
             parted.putAll(moved(unit, followers, follower.key(), to));
             return parted;
         }
@@ -369,7 +384,7 @@ public final class HatchColours {
             if (follower != null && !colours.containsKey(follower.key())) {
                 unit.put(
                         follower,
-                        matchDraw(follower, linkWindow(leadColour), leadColour),
+                        matchDraw(follower, linkWindow(leadColour, gates), leadColour),
                         unitColours);
             }
             // The player's own colour of an offset layer stays.
@@ -396,27 +411,13 @@ public final class HatchColours {
             if (lead == null || chance <= 0 || random.nextDouble() >= chance) {
                 return null;
             }
-            Window window = windowOf(lead, family.hueSpan().orElse(gates.familyHueSpan()));
+            Window window = windowOf(lead, family.hueSpan().orElse(gates.familyHueSpan()), gates);
             return palettesIn(unit.lead(), window).isEmpty() ? null : window;
         }
 
         private @Nullable LayerColour familyLeadOf(Unit unit) {
             String variant = unit.lead().key().variant();
             return colours.get(new VariantLayer(variant, unit.family().lead()));
-        }
-
-        /** The window of a link follower. */
-        private Window linkWindow(LayerColour lead) {
-            return windowOf(lead, gates.familyHueSpan());
-        }
-
-        private Window windowOf(LayerColour lead, int hueSpan) {
-            HslPoint middle = hslOf(lead.rgb());
-            return new Window(
-                    middle.hue(),
-                    hueSpan,
-                    ColourDistance.hslLightness(lead.rgb()),
-                    gates.lightnessStep());
         }
 
         // The match draw
@@ -597,8 +598,8 @@ public final class HatchColours {
                                     0F,
                                     Palette.MAX_PERCENT));
             int rgb =
-                    linkWindow(from).contains(colour.rgb())
-                            ? rgbIn(linkWindow(to), point, to.rgb())
+                    linkWindow(from, gates).contains(colour.rgb())
+                            ? rgbIn(linkWindow(to, gates), point, to.rgb())
                             : Palette.rgbOf(point.hue(), point.saturation(), point.lightness());
             return withRgb(colour, rgb);
         }

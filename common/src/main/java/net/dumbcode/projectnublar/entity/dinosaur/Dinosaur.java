@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
@@ -219,6 +220,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * and an animal loaded without it is undecided until its first server tick (P66).
      */
     private static final String SCALE_MODE_KEY = "scale_mode";
+    /** Save key of {@link #hiddenColours}, written only when a layer has a hidden colour. */
+    private static final String HIDDEN_COLOURS_KEY = "hidden_colours";
     /** Save keys of the need bars {@link #HUNGER}, {@link #THIRST} and {@link #STAMINA}. */
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     private static final String THIRST_BAR_KEY = "thirst_bar";
@@ -330,6 +333,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private GeneFactors geneFactors = GeneFactors.NEUTRAL;
     /** What the last stat rebuild read ({@link GenomeEffects}); null before the first one. */
     private @Nullable EffectStamp effectStamp;
+    /** The hidden colour of each layer, beside the genome ({@link #hiddenColours()}). */
+    private HiddenColours hiddenColours = HiddenColours.NONE;
     /**
      * Server: the game time of the next natural heal ({@link GenomeEffects#tickRegen}, D922), or
      * {@link GenomeEffects#REGEN_NOT_SET}. Not saved: after a load the first heal comes one
@@ -865,6 +870,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SaveVersion.write(output);
         super.addAdditionalSaveData(output);
         output.store("dino_data", DinoData.CODEC, this.getDinoData());
+        output.storeNullable(HIDDEN_COLOURS_KEY, HiddenColours.CODEC,
+                this.hiddenColours.isEmpty() ? null : this.hiddenColours);
         output.putFloat(HUNGER_BAR_KEY, this.entityData.get(HUNGER));
         output.putFloat(THIRST_BAR_KEY, this.entityData.get(THIRST));
         output.putFloat(STAMINA_BAR_KEY, this.entityData.get(STAMINA));
@@ -910,6 +917,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.healthFromSave = input.read(LivingEntity.TAG_HEALTH, Codec.FLOAT).isPresent();
         this.savedHealth = input.getFloatOr(LivingEntity.TAG_HEALTH, 0F);
         entityData.set(DINO_DATA, input.read("dino_data", DinoData.CODEC).orElseGet(DinoData::new));
+        this.hiddenColours =
+                input.read(HIDDEN_COLOURS_KEY, HiddenColours.CODEC).orElse(HiddenColours.NONE);
         // The species record replaced the "behaviour_profile" of older saves: that key is ignored.
         this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
         this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
@@ -1035,6 +1044,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (!this.level().isClientSide()) {
             GenomeEffects.apply(this);
         }
+    }
+
+    /**
+     * Returns the hidden colour of each layer, for this animal's young (D927). The server's only:
+     * no accessor syncs it, so a client always reads none.
+     */
+    public HiddenColours hiddenColours() {
+        return this.hiddenColours;
+    }
+
+    /**
+     * Sets the hidden colours that came with this animal's genome; the hatch of a lab egg calls it.
+     *
+     * @param colours the hidden colours, {@link HiddenColours#NONE} for none
+     */
+    public void setHiddenColours(HiddenColours colours) {
+        this.hiddenColours = Objects.requireNonNull(colours, "colours");
     }
 
     /**

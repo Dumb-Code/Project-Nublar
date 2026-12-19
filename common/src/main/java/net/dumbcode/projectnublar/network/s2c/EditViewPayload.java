@@ -1,6 +1,14 @@
 package net.dumbcode.projectnublar.network.s2c;
 
+import io.netty.buffer.ByteBuf;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -11,27 +19,102 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Task 16, D927). The menu sends it when it opens, and when the Sequencer's view version or its
  * stored genome changes; the handler of a stale edit sends it again. The screen keeps the last one
  * of its menu and sends its version back with each edit and each "Save preset", so the server
- * refuses one made on older data. Wire format: the menu id, then the view version, each as a
- * var-int. Immutable.
+ * refuses one made on older data. It also holds what only the server knows of the layer colours
+ * (Task 21): the hidden ones, a pair that is too close, and the links of the species. Immutable.
+ *
+ * <p>Wire format: the menu id and the view version as var-ints, the hidden colours, the close pair,
+ * then the links. A map of more than {@link DinoData#MAX_LAYER_COLOURS} layers fails the decode
+ * before it is made.
  *
  * @param containerId the id of the menu that the view is for
  * @param viewVersion the Sequencer's view version ({@code SequencerBlockEntity#viewVersion})
+ * @param hidden the hidden colours of the stored genome's layers (D799)
+ * @param tooClose the first pair of coloured layers of the stored genome that look alike, so that
+ *     the next clone shifts one of them (D796); empty for none
+ * @param leadOfFollower the lead of each linked follower of the stored genome's species: the player
+ *     cannot edit a follower alone (D796)
  */
-public record EditViewPayload(int containerId, int viewVersion) implements CustomPacketPayload {
+public record EditViewPayload(
+        int containerId,
+        int viewVersion,
+        HiddenColours hidden,
+        Optional<ClosePair> tooClose,
+        Map<VariantLayer, VariantLayer> leadOfFollower)
+        implements CustomPacketPayload {
     /** The payload id, {@code projectnublar:edit_view}. */
     public static final Type<EditViewPayload> TYPE = new Type<>(Constants.modLoc("edit_view"));
 
-    /** The menu id, then the view version. */
+    /** A layer in its saved form; an id that is empty or too long fails the decode. */
+    private static final StreamCodec<ByteBuf, VariantLayer> LAYER_CODEC =
+            ByteBufCodecs.fromCodec(VariantLayer.CODEC);
+
+    private static final StreamCodec<ByteBuf, Map<VariantLayer, Integer>> HIDDEN_CODEC =
+            ByteBufCodecs.map(
+                    HashMap::new, LAYER_CODEC, ByteBufCodecs.VAR_INT, DinoData.MAX_LAYER_COLOURS);
+
+    private static final StreamCodec<ByteBuf, Map<VariantLayer, VariantLayer>> LINKS_CODEC =
+            ByteBufCodecs.map(HashMap::new, LAYER_CODEC, LAYER_CODEC, DinoData.MAX_LAYER_COLOURS);
+
+    private static final StreamCodec<ByteBuf, ClosePair> PAIR_CODEC =
+            StreamCodec.composite(
+                    LAYER_CODEC, ClosePair::first, LAYER_CODEC, ClosePair::second, ClosePair::new);
+
+    /** The components in their order. */
     public static final StreamCodec<RegistryFriendlyByteBuf, EditViewPayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT,
                     EditViewPayload::containerId,
                     ByteBufCodecs.VAR_INT,
                     EditViewPayload::viewVersion,
+                    HIDDEN_CODEC.map(HiddenColours::new, HiddenColours::byLayer),
+                    EditViewPayload::hidden,
+                    ByteBufCodecs.optional(PAIR_CODEC),
+                    EditViewPayload::tooClose,
+                    LINKS_CODEC,
+                    EditViewPayload::leadOfFollower,
                     EditViewPayload::new);
+
+    /**
+     * Checks the components and copies the links.
+     *
+     * @throws NullPointerException if a component, a key or a value is null
+     */
+    public EditViewPayload {
+        Objects.requireNonNull(hidden, "hidden");
+        Objects.requireNonNull(tooClose, "tooClose");
+        leadOfFollower = Map.copyOf(leadOfFollower);
+    }
+
+    /**
+     * Makes a view with no hidden colour, no close pair and no link.
+     *
+     * @param containerId the id of the menu that the view is for
+     * @param viewVersion the Sequencer's view version
+     */
+    public EditViewPayload(int containerId, int viewVersion) {
+        this(containerId, viewVersion, HiddenColours.NONE, Optional.empty(), Map.of());
+    }
 
     @Override
     public Type<EditViewPayload> type() {
         return TYPE;
+    }
+
+    /**
+     * Two layers whose colours look alike on the animal.
+     *
+     * @param first the layer that comes first in the species' roll order
+     * @param second the other layer
+     */
+    public record ClosePair(VariantLayer first, VariantLayer second) {
+        /**
+         * Checks the layers.
+         *
+         * @throws NullPointerException if a layer is null
+         */
+        public ClosePair {
+            Objects.requireNonNull(first, "first");
+            Objects.requireNonNull(second, "second");
+        }
     }
 }

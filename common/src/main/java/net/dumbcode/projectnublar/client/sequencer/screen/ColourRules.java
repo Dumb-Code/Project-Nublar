@@ -356,6 +356,20 @@ final class ColourRules {
      * @param verdict the check's verdict, the screen's or the server's
      */
     static @Nullable Component refusal(EditVerdict verdict) {
+        return refusal(verdict, "");
+    }
+
+    /**
+     * Returns why the server refuses a packet, or null when it accepts it: as {@link
+     * #refusal(EditVerdict)}, but a linked follower edited alone names its lead, "Linked to Base".
+     *
+     * @param verdict the server's verdict
+     * @param detail the detail of the server's answer: the lead's layer name, or ""
+     */
+    static @Nullable Component refusal(EditVerdict verdict, String detail) {
+        if (verdict == EditVerdict.COLOUR_LINKED_FOLLOWER && !detail.isEmpty()) {
+            return ColourNotes.linkedTo(VariantLayer.ownSet(detail));
+        }
         if (verdict == EditVerdict.OK) {
             return null;
         }
@@ -399,7 +413,7 @@ final class ColourRules {
             return presetAnswered.apply(answer);
         }
         colourTry.answered(answer.number(), answer.verdict(), server);
-        return refusal(answer.verdict());
+        return refusal(answer.verdict(), answer.detail());
     }
 
     /**

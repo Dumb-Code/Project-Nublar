@@ -1,16 +1,24 @@
 package net.dumbcode.projectnublar.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -18,6 +26,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -83,18 +92,18 @@ class SpeciesSyncPayloadTest {
     }
 
     /**
-     * The six Beta species with as many medians as their files name (2 to 15, 57 in all), each
-     * with a layer name of eight characters: the medians add about 1 kilobyte to the join sync.
+     * The six Beta species with as many medians as their shipped files name, each with a layer name
+     * of eight characters: the medians add most of the bytes of the join sync.
      */
     @Test
-    void sixSpeciesWithTheirMediansStayUnder2Kilobytes() {
+    void sixSpeciesWithTheirMediansStayUnder2Kilobytes() throws IOException {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
-                projection("brachiosaurus", 12.43F, "jurassic", 7),
-                projection("dilophosaurus", 3.01F, "jurassic", 12),
-                projection("gallimimus", 3.3F, "cretaceous", 15),
-                projection("triceratops", 3.0F, "cretaceous", 11),
-                projection("tyrannosaurus_rex", 4.0F, "cretaceous", 10),
-                projection("velociraptor", 2.1F, "cretaceous", 2)));
+                withShippedMedians("brachiosaurus", 12.43F, "jurassic"),
+                withShippedMedians("dilophosaurus", 3.01F, "jurassic"),
+                withShippedMedians("gallimimus", 3.3F, "cretaceous"),
+                withShippedMedians("triceratops", 3.0F, "cretaceous"),
+                withShippedMedians("tyrannosaurus_rex", 4.0F, "cretaceous"),
+                withShippedMedians("velociraptor", 2.1F, "cretaceous")));
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         int bytes = buf.readableBytes();
@@ -172,6 +181,27 @@ class SpeciesSyncPayloadTest {
         }
         return new SpeciesProjection(Identifier.fromNamespaceAndPath("projectnublar", path),
                 baseHeightBlocks, period, list);
+    }
+
+    /** A projection with as many medians as the shipped file of the species names. */
+    private static SpeciesProjection withShippedMedians(
+            String species, float baseHeightBlocks, String period) throws IOException {
+        String path = "/data/projectnublar/species/" + species + ".json";
+        try (InputStream stream = SpeciesSyncPayloadTest.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path + " is not on the test class path");
+            Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
+            SpeciesData data =
+                    SpeciesData.CODEC
+                            .parse(JsonOps.INSTANCE, GsonHelper.parse(reader))
+                            .getOrThrow();
+            int medians =
+                    Math.toIntExact(
+                            data.look().palettes().stream()
+                                    .filter(layer -> layer.median().isPresent())
+                                    .count());
+            assertTrue(medians > 0, species + " names no median");
+            return projection(species, baseHeightBlocks, period, medians);
+        }
     }
 
     private static RegistryFriendlyByteBuf newBuffer() {

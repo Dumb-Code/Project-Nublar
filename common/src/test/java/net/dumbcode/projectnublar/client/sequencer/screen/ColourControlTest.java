@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
@@ -47,6 +48,7 @@ import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
@@ -85,7 +87,7 @@ class ColourControlTest {
     private static final int PAINTED = 0x6D553C;
 
     /** The species: Base and Belly for both sexes, Stripes for males, eyelids listed by mistake. */
-    private static final BaseSpecies SPECIES =
+    static final BaseSpecies SPECIES =
             new BaseSpecies(
                     true,
                     false,
@@ -121,7 +123,7 @@ class ColourControlTest {
     }
 
     /** A horse genome with a turtle donor at 10 %, the colour gene locked on the drive. */
-    private static DinoData genome() {
+    static DinoData genome() {
         DinoData genome = new DinoData();
         genome.setBaseDino(EntityTypes.HORSE);
         genome.setBasePercentage(90);
@@ -129,7 +131,7 @@ class ColourControlTest {
         return genome;
     }
 
-    private static EditModel model(DinoData wish, BaseSpecies species) {
+    static EditModel model(DinoData wish, BaseSpecies species) {
         return model(wish, species, DriveData.EMPTY);
     }
 
@@ -273,15 +275,91 @@ class ColourControlTest {
         assertEquals(12, listed.size());
         assertEquals(BASE, listed.getFirst());
         assertEquals(BELLY, listed.get(1));
-        List<ColourRows.LayerRow> rows = new ArrayList<>();
-        for (VariantLayer key : listed) {
-            rows.add(new ColourRows.LayerRow(key, ColourRules.layerName(key), -1, false));
-        }
-        ColourRows.LayerList list = new ColourRows.LayerList(key -> {});
-        list.show(rows, String::length);
+        ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
+        ColourNotes notes = new ColourNotes(new TestFont(), -1);
+        list.show(listed, Map.of(), BASE, notes, String::length);
+        assertEquals(listed.size(), list.rows().size());
         assertTrue(list.scroll().canScroll());
         Component stripes = ColourRules.layerName(VariantLayer.ownSet("body-stripes"));
         assertEquals("Body stripes", stripes.getString());
+    }
+
+    /**
+     * The row of a linked follower is greyed and names its lead under the pointer and for the
+     * screen reader. While it is selected, the sliders say the same, and a lead's row stays plain.
+     */
+    @Test
+    void aFollowerRowIsGreyedWithItsLead() {
+        EditViewPayload view =
+                new EditViewPayload(
+                        3, 1, HiddenColours.NONE, Optional.empty(), Map.of(STRIPES, BELLY));
+        Component linked =
+                Component.translatable(
+                        ColourControl.KEY + "linked_to", ColourRules.layerName(BELLY));
+        ColourNotes notes = new ColourNotes(new TestFont(), -1);
+        notes.follow(view, STRIPES, false);
+        ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
+
+        list.show(List.of(BASE, BELLY, STRIPES), Map.of(), STRIPES, notes, text -> 1);
+
+        for (ColourRows.LayerRow row : list.rows()) {
+            boolean follower = row.key().equals(STRIPES);
+            assertEquals(follower, row.greyed(), row.key().toString());
+            assertEquals(follower ? linked : null, row.cutText());
+            assertEquals(
+                    follower ? CommonComponents.joinForNarration(row.name(), linked) : row.name(),
+                    row.narration());
+        }
+        // A name that is cut shows whole over the lead.
+        list.show(List.of(STRIPES), Map.of(), STRIPES, notes, text -> text.length() * 100);
+        assertEquals(
+                CommonComponents.joinLines(ColourRules.layerName(STRIPES), linked),
+                list.rows().getFirst().cutText());
+        ColourControl.LayerTools tools = layerTools(1000, changes -> {});
+        tools.follow(STRIPES, LayerColour.of(RED), PAINTED, notes.lock());
+        Component tip = Component.translatable(ColourControl.KEY + "saturation.tip");
+        assertEquals(CommonComponents.joinLines(tip, linked), tools.tooltip(0));
+        notes.follow(view, BELLY, false);
+        assertNull(notes.lock(), "the lead's tools are locked");
+    }
+
+    /**
+     * A species with two links: each refusal names the lead that its answer names, never only the
+     * lead of one link. An answer with no lead has a text of its own.
+     */
+    @Test
+    void theLinkedRefusalNamesTheLeadOfTheAnswer() {
+        VariantLayer crest = VariantLayer.ownSet("crest");
+        EditView.open(3, answer -> {});
+        try {
+            EditView.accept(
+                    new EditViewPayload(
+                            3,
+                            1,
+                            HiddenColours.NONE,
+                            Optional.empty(),
+                            Map.of(STRIPES, BASE, crest, BELLY)));
+            for (VariantLayer lead : List.of(BASE, BELLY)) {
+                EditAnswerPayload refused =
+                        new EditAnswerPayload(
+                                3,
+                                EditAnswerPayload.Request.EDIT,
+                                1,
+                                EditVerdict.COLOUR_LINKED_FOLLOWER,
+                                lead.layer());
+
+                Component reason =
+                        ColourRules.serverAnswer(
+                                refused, answer -> null, new ColourTry(), genome());
+
+                assertEquals(ColourNotes.linkedTo(lead), reason);
+            }
+        } finally {
+            EditView.clear();
+        }
+        assertEquals(
+                Component.translatable(ColourControl.KEY + "refused.colour_linked_follower"),
+                ColourRules.refusal(EditVerdict.COLOUR_LINKED_FOLLOWER));
     }
 
     @Test
@@ -616,7 +694,11 @@ class ColourControlTest {
                 assertTrue(texts.containsKey(key), verdict + " has no text: " + key);
             }
         }
-        assertTrue(texts.containsKey(ColourControl.KEY + "waiting"));
+        for (String key : List.of("waiting", "hidden.none", "hidden.colour")) {
+            assertTrue(texts.containsKey(ColourControl.KEY + key), key);
+        }
+        assertEquals("Linked to %s", texts.get(ColourControl.KEY + "linked_to"));
+        assertEquals("Too close: %s and %s", texts.get(ColourControl.KEY + "too_close"));
     }
 
     @Test
@@ -780,7 +862,7 @@ class ColourControlTest {
     @Test
     void eachSliderHasItsOwnTip() {
         ColourControl.LayerTools tools = layerTools(1000, changes -> {});
-        tools.follow(BELLY, LayerColour.of(RED), PAINTED, false);
+        tools.follow(BELLY, LayerColour.of(RED), PAINTED, null);
         List<String> keys = List.of("saturation.tip", "opacity.tip", "tint.tip");
         List<Component> tips = new ArrayList<>();
         for (int i = 0; i < keys.size(); i++) {
@@ -795,7 +877,7 @@ class ColourControlTest {
             Component name = ColourTools.SETTINGS.get(i).label();
             assertRowsShow(CommonComponents.joinLines(name, tips.get(i)), narrow, i);
         }
-        tools.follow(BELLY, LayerColour.of(RED), PAINTED, true);
+        tools.follow(BELLY, LayerColour.of(RED), PAINTED, ColourRules.NO_SLOT);
         for (int i = 0; i < keys.size(); i++) {
             Component locked = CommonComponents.joinLines(tips.get(i), ColourRules.NO_SLOT);
             assertRowsShow(locked, tools, i);
@@ -833,7 +915,7 @@ class ColourControlTest {
         ShareSlider opacity = tools.slider(index);
         KeyEvent left = new KeyEvent(GLFW.GLFW_KEY_LEFT, 0, 0);
 
-        layerTools.follow(BASE, faint, PAINTED, false);
+        layerTools.follow(BASE, faint, PAINTED, null);
 
         for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
             assertEquals(i != index, tools.slider(i).isActive(), "slider " + i);
@@ -856,12 +938,12 @@ class ColourControlTest {
         assertEquals(40, changes.getLast().opacityPercent());
 
         // A base with no colour yet holds opacity 0: its first colour is solid, not see-through.
-        layerTools.follow(BASE, LayerColour.UNSET, PAINTED, false);
+        layerTools.follow(BASE, LayerColour.UNSET, PAINTED, null);
         tools.wheel().onClick(new MouseButtonEvent(41, 70, new MouseButtonInfo(0, 0)), false);
         assertEquals(100, changes.getLast().opacityPercent());
 
         // The same colour on another layer: the slider is free and shows its own opacity.
-        layerTools.follow(BELLY, faint, PAINTED, false);
+        layerTools.follow(BELLY, faint, PAINTED, null);
 
         assertEquals(40, opacity.value());
         assertEquals("40%", tools.value(index).getString());
@@ -1309,7 +1391,7 @@ class ColourControlTest {
     }
 
     /** Fixed advances, so a name fits or is cut without the game's glyphs. */
-    private static final class TestFont extends Font {
+    static final class TestFont extends Font {
         TestFont() {
             super(null);
         }

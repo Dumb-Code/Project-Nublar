@@ -86,12 +86,6 @@ def read(species, sex, name):
     return im[..., :3], a
 
 
-def median_sl(species, sex, rgb, a):
-    """The layer's median saturation and lightness, of the texels that draw (on a model face), as the drafter."""
-    _, s, l = rgb2hsl(rgb[(a > 0) & drafter.uv_mask(species, sex, a.shape)])
-    return float(np.median(s * 100)), float(np.median(l * 100))
-
-
 def recolour(rgb, roll, med):
     """One layer's texels in the rolled colour: roll is [hue, saturation, lightness, palette weight]."""
     h, s, l = rgb2hsl(rgb)
@@ -271,7 +265,10 @@ def species_sheet(species, orders):
             continue
         order = [(n, t) for n, t in orders[sex] if n != "eyelids"]  # eyelids show only while resting
         tex = {n: t for n, t in ((n, read(species, sex, n)) for n, _ in [("base", True)] + order) if t is not None}
-        medians = {n: median_sl(species, sex, *tex[n]) for n, tinted in [("base", True)] + order if tinted and n in tex}
+        above = [n for n, _ in order if n != "base"]
+        medians = {n: tuple(drafter.median_sl(drafter.texels(ASSETS / f"textures/entity/{species}/{sex}/{n}.png", species,
+                                                             sex, above if n == "base" else ())).values())
+                   for n, tinted in [("base", True)] + order if tinted and n in tex}
         geo = f"{species}_male" if sex == "male" and (ASSETS / f"geckolib/models/entity/{species}_male.geo.json").exists() else species
         plain = composite(tex, order, None, medians)
         umap = uv_map(geo, sex, plain[..., 3])

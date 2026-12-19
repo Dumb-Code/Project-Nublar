@@ -9,7 +9,9 @@ What it does:
   file has no lists in the table, so it never runs on nothing.
 - For each colour layer of each sex whose texture exists, it measures the HSL of the texels that draw:
   alpha >= 0.1 (entityTranslucent discards less), and inside a face of the sex's model (uv_mask; texels
-  that no face uses never draw). The layer's range is its 10th to 90th percentile
+  that no face uses never draw). The base is measured on its own paint only (texels): a base texel that a
+  layer repeats is that layer's paint (F1.5b Task 17: the Velociraptor's base.png is the whole painted
+  animal, and its layers are cut from it). The layer's range is its 10th to 90th percentile
   spread of hue, saturation and lightness (D587) plus a small margin (HUE_MARGIN, PERCENT_MARGIN),
   saturation and lightness clamped to 0-100. Every palette sits inside that range.
 - It drafts 6 palettes per layer and sex in three tiers. A roll's distance from the layer's median grows
@@ -31,7 +33,7 @@ What it does:
 - Each layer is drafted from its own texture only, and each sex gets its own entries ("sex": "male" /
   "female", D587). It writes look.palettes and look._basis only, and keeps every other key of the file.
 - Each entry also gets "median": the median saturation and lightness (percent, one decimal) of the
-  same texels, without rounding each texel, as palette_sheet.py's median_sl. The in-game recolour
+  same texels, without rounding each texel. The in-game recolour
   (F1.5 Task 8c, D587) moves each texel by the rolled colour minus this median.
 """
 import json
@@ -79,7 +81,8 @@ GREY_SATURATION = 12
 # factor above 1 narrows the range by it. SpeciesPalettesTest uses the same number.
 GREY_REACH = 2
 BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range"
-         " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights"
+         " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base"
+         " without the texels that a layer repeats; weights"
          " 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8"
          " within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12)"
          " keeps one hue, the mean hue of its texels by chroma weight, and rolls at most 2 saturation points"
@@ -153,7 +156,7 @@ def hsl(rgb):
 
 def median_sl(rgb):
     """The median saturation and lightness (percent, one decimal) of an N x 3 array of 0-1 colours, each
-    texel unrounded, as palette_sheet.py's median_sl: the values the recolour shifts from."""
+    texel unrounded: the values the recolour shifts from."""
     _, sat, light = exact_hsl(rgb)
     return {"saturation": round(float(np.median(sat)), 1), "lightness": round(float(np.median(light)), 1)}
 
@@ -209,10 +212,18 @@ def uv_mask(species, sex, shape):
     return mask
 
 
-def texels(path, species, sex):
-    """The 0-1 RGB of the texels that draw: alpha >= MIN_ALPHA and on a face of the model."""
-    image = np.asarray(Image.open(path).convert("RGBA")).astype(float) / 255
-    image = image[uv_mask(species, sex, image.shape[:2])]
+def rgba(path):
+    return np.asarray(Image.open(path).convert("RGBA"))
+
+
+def texels(path, species, sex, above=()):
+    """The 0-1 RGB of the texels that draw: alpha >= MIN_ALPHA and on a face of the model. A texel that a layer of
+    above (names of layers in the same folder) repeats, opaque and in the same colour, is left out."""
+    image = rgba(path)
+    own = uv_mask(species, sex, image.shape[:2])
+    for layer in (rgba(path.with_name(f"{name}.png")) for name in above if path.with_name(f"{name}.png").exists()):
+        own &= ~((layer[..., 3] == 255) & (layer[..., :3] == image[..., :3]).all(-1))
+    image = image[own].astype(float) / 255
     return image[image[:, 3] >= MIN_ALPHA][:, :3]
 
 
@@ -272,12 +283,12 @@ def held(limits, median, colour_range):
     return tuple(min(max(limit, low), high) for limit in limits)
 
 
-def draft(path, species, sex, colour_range):
+def draft(path, species, sex, colour_range, above=()):
     """The layer's range, median lightness, palettes and median_sl, or None for a layer with no texels.
 
     Palettes, in order: common lower hue half, common upper hue half, uncommon below, uncommon above,
-    rare dark, rare light. colour_range is the species' look.colour_range."""
-    rgb = texels(path, species, sex)
+    rare dark, rare light. colour_range is the species' look.colour_range. above: as texels has it."""
+    rgb = texels(path, species, sex, above)
     if len(rgb) == 0:
         return None
     hue, sat, light = hsl(rgb)
@@ -334,6 +345,7 @@ def joined(palettes):
 
 def main():
     report = []
+    table = table_lists()
     for species, sexes in sorted(layer_lists().items()):
         species_file = SPECIES / f"{species}.json"
         if not species_file.exists():
@@ -346,7 +358,8 @@ def main():
                 path = TEXTURES / species / sex / f"{layer}.png"
                 if not path.exists():
                     continue
-                result = draft(path, species, sex, colour_range)
+                above = [name for name, _, _ in table[species][sex] if name != "base"] if layer == "base" else ()
+                result = draft(path, species, sex, colour_range, above)
                 if result is None:
                     report.append(f"{species} {sex} {layer}: no texels, no palette")
                     continue

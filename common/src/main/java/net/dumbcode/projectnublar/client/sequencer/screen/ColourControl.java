@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -45,10 +46,10 @@ import org.jetbrains.annotations.Nullable;
  * changes nothing on the server until Apply sends the candidate in the checked edit packet. The
  * page holds the try, so it outlives the window, a view change and a resize; closing the screen
  * drops it. The page builds a new control on each {@code init} and passes the same try. The rules
- * are in {@link ColourRules}, the tools in {@link ColourTools} and the two lists in {@link
- * ColourRows}. Each text fits its room and shows whole under the pointer when cut (D353), and each
- * slider says there what it does. The base layer is always solid, so its opacity is locked (D920).
- * Client thread only.
+ * are in {@link ColourRules}, the tools in {@link ColourTools}, the two lists in {@link ColourRows}
+ * and the row of the server's view in {@link ColourNotes}. Each text fits its room and shows whole
+ * under the pointer when cut (D353), and each slider says there what it does. The base layer is
+ * always solid, so its opacity is locked (D920). Client thread only.
  */
 final class ColourControl {
     /** The prefix of the window's lang keys. */
@@ -60,7 +61,6 @@ final class ColourControl {
     private static final Identifier USED_PIP = Constants.modLoc("sequencer/edit/edit_pip_filled");
     private static final Identifier EMPTY_PIP = Constants.modLoc("sequencer/edit/edit_pip");
     private static final Component TITLE = Component.translatable(KEY + "title");
-    private static final Component HIDDEN_NONE = Component.translatable(KEY + "hidden_none");
     private static final Component UNAPPLIED = Component.translatable(KEY + "unapplied");
     private static final Component WIDEST_VALUE = Component.literal("100%");
     private static final int BUTTON_HEIGHT = 11;
@@ -87,7 +87,6 @@ final class ColourControl {
     private static final int SLIDER_X = 4;
     private static final int LABEL_Y = 101;
     private static final int VALUE_RIGHT = 100;
-    private static final int HIDDEN_Y = 141;
     private static final int BUTTON_Y = 150;
     private static final int APPLY_Y = 161;
     private static final int RIGHT_X = 106;
@@ -127,7 +126,7 @@ final class ColourControl {
     private final ColourTools tools;
     private final FittedText layersTitle;
     private final FittedText presetsTitle;
-    private final FittedText hiddenText;
+    private final ColourNotes notes;
     private final FittedText windowBadge;
     private final ColourRows.LayerList layers;
     private final ColourRows.PresetList presets;
@@ -209,14 +208,16 @@ final class ColourControl {
         this.tools = this.layerTools.widgets;
         this.layersTitle = FittedText.of(ColourRows.LAYERS_TITLE, RIGHT_WIDTH, this.font, false);
         this.presetsTitle = FittedText.of(ColourRows.PRESETS_TITLE, RIGHT_WIDTH, this.font, false);
-        this.hiddenText = FittedText.of(HIDDEN_NONE, VALUE_RIGHT - SLIDER_X, this.font, false);
+        this.notes = new ColourNotes(this.font, contrast.dimText());
         this.windowBadge = fitBadge(WINDOW_BADGE_WIDTH);
         screen.addPageWidget(this.tools.wheel());
         screen.addPageWidget(this.tools.strip());
         for (int i = 0; i < ColourTools.SETTINGS.size(); i++) {
             screen.addPageWidget(this.tools.slider(i));
         }
-        this.layers = screen.addPageWidget(new ColourRows.LayerList(this::selectLayer));
+        this.layers =
+                screen.addPageWidget(
+                        new ColourRows.LayerList(contrast.dimText(), this::selectLayer));
         this.presets = screen.addPageWidget(new ColourRows.PresetList(this::loadPreset));
         this.natural = screen.addPageWidget(button("natural", 43, () -> press(Roll.NATURAL)));
         this.random = screen.addPageWidget(button("random", 43, () -> press(Roll.RANDOM)));
@@ -353,7 +354,7 @@ final class ColourControl {
     private void updateVisibility() {
         boolean open = this.shown && this.panel.isOpen();
         boolean usable = open && !this.locked;
-        this.tools.show(open, usable);
+        this.tools.show(open, open && this.notes.lock() == null);
         this.layers.visible = open;
         this.presets.visible = open;
         this.presets.active = usable;
@@ -374,8 +375,8 @@ final class ColourControl {
     }
 
     /**
-     * Shows a new model: the candidate with the try. A reference check in each frame; the work runs
-     * only on a change.
+     * Shows a new model, the candidate with the try, and the server's last view. A reference check
+     * in each frame; the work runs only on a change.
      *
      * @param shown the model of the candidate with the try
      * @param candidate the model of the candidate without the try
@@ -384,7 +385,8 @@ final class ColourControl {
         if (isBusy() != this.busyShown) {
             updateVisibility();
         }
-        if (shown == this.model && candidate == this.candidateModel) {
+        EditViewPayload view = EditView.current();
+        if (shown == this.model && candidate == this.candidateModel && view == this.notes.view()) {
             return;
         }
         this.model = shown;
@@ -400,24 +402,18 @@ final class ColourControl {
         int extra = shown.editSlots() - PIPS_IN_VIEW;
         this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
         this.usage = GeneGrid.usage(shown);
-        showRows(shown);
         VariantLayer layer = this.state.selected();
+        this.notes.follow(view, layer, this.locked);
+        showRows(shown);
         int startRgb = ColourRules.startRgb(shown, layer);
-        this.layerTools.follow(layer, selectedColour(), startRgb, this.locked);
+        this.layerTools.follow(layer, selectedColour(), startRgb, this.notes.lock());
         place(this.slide);
         updateVisibility();
     }
 
     private void showRows(EditModel shown) {
-        int dim = this.contrast.dimText();
-        List<ColourRows.LayerRow> rows = new ArrayList<>(this.keys.size());
-        for (VariantLayer key : this.keys) {
-            LayerColour colour = this.colours.getOrDefault(key, LayerColour.UNSET);
-            int swatch = colour.isUnset() ? dim : ARGB.opaque(colour.rgb());
-            boolean selected = key.equals(this.state.selected());
-            rows.add(new ColourRows.LayerRow(key, ColourRules.layerName(key), swatch, selected));
-        }
-        this.layers.show(rows, this.font::width);
+        this.layers.show(
+                this.keys, this.colours, this.state.selected(), this.notes, this.font::width);
         var base = shown.candidate().getBaseDino();
         List<Map<VariantLayer, LayerColour>> saved =
                 base == null ? List.of() : shown.sources().drive().colourPresets(base);
@@ -455,7 +451,7 @@ final class ColourControl {
     /** Puts a colour from the tools on the selected layer, as a try. */
     private void changeColour(LayerColour colour) {
         VariantLayer key = this.state.selected();
-        if (key == null || this.locked) {
+        if (key == null || this.notes.lock() != null) {
             return;
         }
         this.page.changeColourTry(ColourRules.withLayer(this.colours, key, colour));
@@ -465,6 +461,9 @@ final class ColourControl {
         this.state.select(key);
         this.tools.reselect();
         this.model = null;
+        // Before the next frame: a click on the wheel can come in this one.
+        this.notes.follow(EditView.current(), key, this.locked);
+        updateVisibility();
     }
 
     private void loadPreset(int index) {
@@ -571,7 +570,7 @@ final class ColourControl {
         if (text != null) {
             return text;
         }
-        return this.locked && this.window.containsPoint(x, y) ? ColourRules.NO_SLOT : null;
+        return this.window.containsPoint(x, y) ? this.notes.lockTooltip(this.tools, x, y) : null;
     }
 
     private @Nullable Component windowTooltip(int x, int y) {
@@ -612,7 +611,7 @@ final class ColourControl {
         return textTooltip(x - left, y - top);
     }
 
-    /** The whole of a cut heading or hidden line, or a slider's text, at a place in the window. */
+    /** The whole of a cut heading or note, or a slider's text, at a place in the window. */
     private @Nullable Component textTooltip(int x, int y) {
         if (y >= LAYERS_Y && y < LAYERS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
             return cutText(this.layersTitle);
@@ -620,13 +619,9 @@ final class ColourControl {
         if (y >= PRESETS_Y && y < PRESETS_Y + TEXT_HEIGHT && x >= RIGHT_X) {
             return cutText(this.presetsTitle);
         }
-        if (x < SLIDER_X || x >= VALUE_RIGHT) {
-            return null;
-        }
-        if (y >= HIDDEN_Y && y < HIDDEN_Y + TEXT_HEIGHT) {
-            return cutText(this.hiddenText);
-        }
-        return this.layerTools.tooltip(y - LABEL_Y);
+        Component slider =
+                x < SLIDER_X || x >= VALUE_RIGHT ? null : this.layerTools.tooltip(y - LABEL_Y);
+        return slider != null ? slider : this.notes.tooltip(x, y);
     }
 
     /**
@@ -753,13 +748,7 @@ final class ColourControl {
             int valueX = x + VALUE_RIGHT - this.font.width(value);
             graphics.text(this.font, value, valueX, labelY, colour, true);
         }
-        graphics.text(
-                this.font,
-                this.hiddenText.shown(),
-                x + SLIDER_X,
-                y + HIDDEN_Y,
-                this.contrast.dimText(),
-                true);
+        this.notes.extract(graphics, x, y);
     }
 
     private void extractButtons(
@@ -934,7 +923,7 @@ final class ColourControl {
 
         private LayerColour stored = LayerColour.UNSET;
         private boolean onBase;
-        private boolean locked;
+        private @Nullable Component lock;
 
         LayerTools(
                 ContrastLevel contrast, Font font, int nameRoom, Consumer<LayerColour> onChange) {
@@ -947,13 +936,16 @@ final class ColourControl {
             this.tips = makeTips();
         }
 
-        /** Shows the colour of the selected layer; {@code locked} when no edit slot is free. */
+        /** Shows the colour of the selected layer; {@code lock} says why it is locked, or null. */
         void follow(
-                @Nullable VariantLayer layer, LayerColour colour, int startRgb, boolean locked) {
+                @Nullable VariantLayer layer,
+                LayerColour colour,
+                int startRgb,
+                @Nullable Component lock) {
             boolean base = layer != null && BaseSpecies.BASE_LAYER.equals(layer.layer());
-            if (base != this.onBase || locked != this.locked) {
+            if (base != this.onBase || !Objects.equals(lock, this.lock)) {
                 this.onBase = base;
-                this.locked = locked;
+                this.lock = lock;
                 this.tips = makeTips();
                 int opacity = ColourTools.SETTINGS.indexOf(ColourRules.Setting.OPACITY);
                 this.widgets.slider(opacity).setMovable(!base);
@@ -980,7 +972,7 @@ final class ColourControl {
             return onSliders ? this.tips.get(y / ColourTools.SLIDER_PITCH) : null;
         }
 
-        /** The whole of a cut name, what the slider does, and why the window is locked. */
+        /** The whole of a cut name, what the slider does, and why it is locked. */
         private List<Component> makeTips() {
             List<Component> made = new ArrayList<>(this.names.size());
             for (int i = 0; i < this.names.size(); i++) {
@@ -989,7 +981,7 @@ final class ColourControl {
                 if (name.cut()) {
                     tip = CommonComponents.joinLines(name.full(), tip);
                 }
-                made.add(this.locked ? CommonComponents.joinLines(tip, ColourRules.NO_SLOT) : tip);
+                made.add(this.lock == null ? tip : CommonComponents.joinLines(tip, this.lock));
             }
             return List.copyOf(made);
         }

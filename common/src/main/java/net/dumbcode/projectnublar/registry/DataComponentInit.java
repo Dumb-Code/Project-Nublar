@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -45,6 +46,16 @@ public class DataComponentInit {
     public static final DeferredSupplier<DataComponentType<Boolean>> EMBRYO = COMPONENTS.register("embryo",
             () -> DataComponentType.<Boolean>builder()
                     .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
+
+    /**
+     * The hidden colours that ride beside {@link #DINO_DATA} on a tube or an egg ({@code
+     * projectnublar:hidden_colours}, D927); a stack of a genome that hides none has no such
+     * component.
+     */
+    public static final DeferredSupplier<DataComponentType<HiddenColours>> HIDDEN_COLOURS =
+            COMPONENTS.register("hidden_colours", () -> DataComponentType.<HiddenColours>builder()
+                    .persistent(HiddenColours.CODEC)
+                    .networkSynchronized(ByteBufCodecs.fromCodec(HiddenColours.CODEC)).build());
 
     /** The fence post a wire spool is linked to ({@code projectnublar:fence_position}). */
     public static final DeferredSupplier<DataComponentType<BlockPos>> FENCE_POSITION = COMPONENTS.register("fence_position",

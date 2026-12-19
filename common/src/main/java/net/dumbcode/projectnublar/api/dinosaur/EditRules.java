@@ -388,7 +388,8 @@ public final class EditRules {
      *       colour that is not a donor swatch ({@link #donorSwatchLayers}, {@link
      *       #donorSwatchColours}) of a donor with a share above 0; then a colour on a layer that
      *       the species does not have for the chosen sex, which also refuses more colours than the
-     *       species has layers.
+     *       species has layers;
+     *   <li>an edit of a linked follower alone ({@link ApplyColours#check}).
      * </ul>
      *
      * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it. Nor does
@@ -406,7 +407,9 @@ public final class EditRules {
      * @return {@link EditVerdict#OK}, or the first reason of the refusal
      */
     public static EditVerdict check(DinoData wish, EditContext context, DinoData stored) {
-        return checkWish(withServerSure(wish, context, stored), context, stored.genderChoice());
+        EditVerdict verdict =
+                checkWish(withServerSure(wish, context, stored), context, stored.genderChoice());
+        return verdict == EditVerdict.OK ? ApplyColours.check(wish, stored, context) : verdict;
     }
 
     /**
@@ -459,8 +462,9 @@ public final class EditRules {
     /**
      * Returns the genome that the server stores for a wish that passed {@link #check}: a copy with
      * the server's own derived values, never the wish's (Global constraints, "Server owns the
-     * genome"): the sure flag of the check ({@link #withServerSure}), the drive's id as its source
-     * drive and no rolled value.
+     * genome"): the layer colours that the colour rules give ({@link ApplyColours#resolved}), the
+     * sure flag of the check ({@link #withServerSure}), the drive's id as its source drive and no
+     * rolled value.
      *
      * @param wish the genome that passed the check; not changed
      * @param context the context that the check read
@@ -475,7 +479,7 @@ public final class EditRules {
                 drive.id()
                         .orElseThrow(() ->
                                 new IllegalArgumentException("the drive has no id: " + drive));
-        return withServerSure(wish, context, stored)
+        return withServerSure(ApplyColours.resolved(wish, stored, context), context, stored)
                 .withVariation(CloneVariation.EMPTY)
                 .withSourceDrive(id);
     }
@@ -658,7 +662,7 @@ public final class EditRules {
     }
 
     /** The base dinosaur's DNA percent on the drive, the sum of its variants; 0 with no base. */
-    private static double baseDnaPercent(DinoData wish, DriveData drive) {
+    static double baseDnaPercent(DinoData wish, DriveData drive) {
         EntityType<?> base = wish.getBaseDino();
         return base == null ? 0 : drive.speciesHundredths(base) / HUNDREDTHS_PER_PERCENT;
     }
@@ -1017,8 +1021,8 @@ public final class EditRules {
 
     /**
      * The donor swatch rule of a genome, or null while the drive allows colours of the player's own
-     * ({@link #canColourFreely}): a colour must be a swatch of a donor in the mix on one of the
-     * {@link #donorSwatchLayers}.
+     * ({@link #canColourFreely}): the colour that the player picked ({@link LayerColour#picked})
+     * must be a swatch of a donor in the mix on one of the {@link #donorSwatchLayers}.
      */
     private static @Nullable Swatches swatchRule(
             DinoData genome, EditContext context, double baseDna) {
@@ -1056,9 +1060,9 @@ public final class EditRules {
      * @param colours the colours of the donors' swatches
      */
     private record Swatches(List<VariantLayer> layers, Set<LayerColour> colours) {
-        /** True when the colour is a donor swatch and the layer a swatch layer. */
+        /** True when the picked colour is a donor swatch and the layer a swatch layer. */
         boolean allows(VariantLayer layer, LayerColour colour) {
-            return this.layers.contains(layer) && this.colours.contains(colour);
+            return this.layers.contains(layer) && this.colours.contains(colour.picked());
         }
     }
 }

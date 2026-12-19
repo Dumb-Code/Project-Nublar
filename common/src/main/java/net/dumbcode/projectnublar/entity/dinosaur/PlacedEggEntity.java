@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -430,6 +431,8 @@ public final class PlacedEggEntity extends Entity {
         baby.setUUID(result.babyId());
         baby.snapTo(position(), getYRot(), 0);
         baby.prepareHatchling(result.rolled());
+        baby.setHiddenColours(
+                HiddenColours.of(egg).without(result.rolled().variation().layerColours().keySet()));
         if (!level.noCollision(baby) || !level.addFreshEntity(baby)) {
             return retry(level);
         }

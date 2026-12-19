@@ -1,7 +1,15 @@
 package net.dumbcode.projectnublar.network.colour;
 
+import java.util.Map;
+import java.util.Optional;
+import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,10 +30,22 @@ public final class EditViews {
      *
      * @param containerId the id of the menu
      * @param sequencer the Sequencer of the menu
-     * @return the view: the menu id and the Sequencer's view version now
+     * @return the view: the menu id, the Sequencer's view version now, the hidden colours beside
+     *     its genome, the first two layers of the genome that look alike, and the linked layers of
+     *     its base species
      */
     public static EditViewPayload of(int containerId, SequencerBlockEntity sequencer) {
-        return new EditViewPayload(containerId, sequencer.viewVersion());
+        DinoData genome = sequencer.getDinoData();
+        BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
+        double minDifference = NublarConfig.colours().gates().minDifference();
+        Optional<Map.Entry<VariantLayer, VariantLayer>> tooClose =
+                ApplyColours.firstClosePair(genome, base, minDifference);
+        return new EditViewPayload(
+                containerId,
+                sequencer.viewVersion(),
+                sequencer.hiddenColours(),
+                tooClose.map(pair -> new EditViewPayload.ClosePair(pair.getKey(), pair.getValue())),
+                ApplyColours.leadOfFollower(genome, base));
     }
 
     /**

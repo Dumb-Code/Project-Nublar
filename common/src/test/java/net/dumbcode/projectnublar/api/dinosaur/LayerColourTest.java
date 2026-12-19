@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -115,6 +116,27 @@ class LayerColourTest {
                                         .encodeStart(NbtOps.INSTANCE, LayerColour.UNSET)
                                         .getOrThrow())
                         .getOrThrow());
+    }
+
+    /** A colour that the server moved away from its donor swatch saves the swatch beside it. */
+    @Test
+    void theSwatchRoundTripsAndAnOldEntryHasNone() {
+        LayerColour moved = LayerColour.of(0x3A6B2C).withSwatch(0x2E5A1C);
+        CompoundTag tag =
+                (CompoundTag) LayerColour.CODEC.encodeStart(NbtOps.INSTANCE, moved).getOrThrow();
+        assertEquals(moved, LayerColour.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow());
+        assertEquals(LayerColour.of(0x2E5A1C), moved.picked());
+
+        tag.remove("swatch");
+        LayerColour old = LayerColour.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        assertEquals(LayerColour.of(0x3A6B2C), old);
+        assertEquals(Optional.empty(), old.swatch());
+        assertEquals(
+                tag,
+                LayerColour.CODEC.encodeStart(NbtOps.INSTANCE, old).getOrThrow(),
+                "a colour with no swatch saves as before");
+        tag.putInt("swatch", 0x1000000);
+        assertTrue(LayerColour.CODEC.parse(NbtOps.INSTANCE, tag).isError());
     }
 
     @Test

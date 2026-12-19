@@ -3,7 +3,9 @@ package net.dumbcode.projectnublar.block.entity;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import java.util.function.UnaryOperator;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.BulbItem;
@@ -191,6 +193,17 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     protected void saveData(ValueOutput output) {
+        writeData(output, stack -> stack);
+    }
+
+    /** Leaves the hidden colours of the stacks out: every player near the block gets the tag. */
+    @Override
+    protected void writeSyncData(ValueOutput output) {
+        writeData(output, HiddenColours::withoutHidden);
+    }
+
+    /** Writes the save or the sync data, with each stack as {@code form} gives it. */
+    private void writeData(ValueOutput output, UnaryOperator<ItemStack> form) {
         SaveVersion.write(output);
         // TODO(BUG): "slot" + items.indexOf(slot) returns the index of the first equal slot, so
         // two slots with equal contents/positions produce duplicate keys and one entry is lost.
@@ -200,18 +213,18 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
             slotOutput.putInt(SLOT_Y_TAG, slot.y);
             // The stack's fields sit beside x and y, as in 1.20.1; the item map codec cannot encode an empty stack.
             if (!slot.stack.isEmpty()) {
-                slotOutput.store(ItemStack.MAP_CODEC, slot.stack);
+                slotOutput.store(ItemStack.MAP_CODEC, form.apply(slot.stack));
             }
         });
-        output.store(PLANT_MATTER_STACK_TAG, ItemStack.OPTIONAL_CODEC, plantMatterStack);
+        output.store(PLANT_MATTER_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(plantMatterStack));
         output.putInt(PLANT_MATTER_TAG, plantMatter);
-        output.store(CONTAINER_STACK_TAG, ItemStack.OPTIONAL_CODEC, containerStack);
-        output.store(BULB_STACK_TAG, ItemStack.OPTIONAL_CODEC, bulbStack);
-        output.store(TANK_STACK_TAG, ItemStack.OPTIONAL_CODEC, tankStack);
-        output.store(NEST_STACK_TAG, ItemStack.OPTIONAL_CODEC, nestStack);
-        output.store(LID_STACK_TAG, ItemStack.OPTIONAL_CODEC, lidStack);
-        output.store(BASE_STACK_TAG, ItemStack.OPTIONAL_CODEC, baseStack);
-        output.store(ARM_STACK_TAG, ItemStack.OPTIONAL_CODEC, armStack);
+        output.store(CONTAINER_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(containerStack));
+        output.store(BULB_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(bulbStack));
+        output.store(TANK_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(tankStack));
+        output.store(NEST_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(nestStack));
+        output.store(LID_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(lidStack));
+        output.store(BASE_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(baseStack));
+        output.store(ARM_STACK_TAG, ItemStack.OPTIONAL_CODEC, form.apply(armStack));
         output.putInt(ENERGY_TAG, energyStorage.getEnergy());
     }
 
@@ -418,6 +431,7 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
                         data.setIncubationProgress(-1);
                         data.setIncubationTimeLeft(-1);
                         data.saveTo(dinoEgg);
+                        HiddenColours.carry(slot.stack, dinoEgg);
                         slot = slot.withStack(dinoEgg);
                         items.set(i, slot);
                         updateBlock();

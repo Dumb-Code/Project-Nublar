@@ -67,8 +67,20 @@ public final class SpeciesLayers {
                             // The art stacks the feet under the mouth, the yellow under the back.
                             male("feet", 3, "mouth"),
                             male("yellow", 2, "back")),
+                    // Cut from the painted skin in base.png, so no texel is in two layers.
                     "velociraptor",
-                    List.of(both("base", 0)),
+                    List.of(
+                            both("base", 0),
+                            both(BELLY, 2),
+                            female("back", 1),
+                            male("yellow", 2), // as the male Tyrannosaurus yellow
+                            both("stripes", 3),
+                            both("head", 3), // the dark face mask, as the Triceratops head
+                            both("feet", 3), // as the male Tyrannosaurus feet
+                            both("claws", FIXED),
+                            both("mouth", FIXED),
+                            both("nostrils", FIXED),
+                            both("eyes", FIXED)),
                     "dilophosaurus",
                     List.of(
                             both("back", 1),

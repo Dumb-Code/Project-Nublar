@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.util.ARGB;
 
 /**
@@ -21,9 +23,16 @@ import net.minecraft.util.ARGB;
  * @param opacityPercent how opaque the layer is, 0 to 100; the base layer always draws opaque
  * @param tintStrengthPercent how strongly the colour tints the layer: 0 is no tint, 100 the full
  *     colour
+ * @param swatch the donor swatch, {@code 0xRRGGBB}, that the server made this colour from when it
+ *     moved the swatch away from a layer of the same shade ({@link ApplyColours#resolved}, D925);
+ *     empty for every other colour. It draws nothing: only the swatch rule reads it
  */
 public record LayerColour(
-        int rgb, int saturationPercent, int opacityPercent, int tintStrengthPercent) {
+        int rgb,
+        int saturationPercent,
+        int opacityPercent,
+        int tintStrengthPercent,
+        Optional<Integer> swatch) {
     /** The largest colour value: white. */
     public static final int MAX_RGB = 0xFFFFFF;
 
@@ -40,8 +49,9 @@ public record LayerColour(
     private static final Codec<Integer> PERCENT = Codec.intRange(0, MAX_PERCENT);
 
     /**
-     * The saved keys: {@code rgb}, {@code saturation}, {@code opacity}, {@code tintStrength}. A
-     * value out of range fails the decode.
+     * The saved keys: {@code rgb}, {@code saturation}, {@code opacity}, {@code tintStrength}, and
+     * {@code swatch}, which is left out for a colour with none. A value out of range fails the
+     * decode.
      */
     public static final MapCodec<LayerColour> MAP_CODEC =
             RecordCodecBuilder.mapCodec(instance ->
@@ -54,7 +64,10 @@ public record LayerColour(
                                     PERCENT.fieldOf("opacity")
                                             .forGetter(LayerColour::opacityPercent),
                                     PERCENT.fieldOf("tintStrength")
-                                            .forGetter(LayerColour::tintStrengthPercent))
+                                            .forGetter(LayerColour::tintStrengthPercent),
+                                    Codec.intRange(0, MAX_RGB)
+                                            .optionalFieldOf("swatch")
+                                            .forGetter(LayerColour::swatch))
                             .apply(instance, LayerColour::new));
 
     /** The saved form: the keys of {@link #MAP_CODEC} in one compound. */
@@ -63,14 +76,34 @@ public record LayerColour(
     /**
      * Checks the ranges.
      *
-     * @throws IllegalArgumentException if {@code rgb} is outside 0 to {@link #MAX_RGB} or a percent
-     *     is outside 0 to {@link #MAX_PERCENT}
+     * @throws NullPointerException if {@code swatch} is null
+     * @throws IllegalArgumentException if {@code rgb} or the swatch is outside 0 to {@link
+     *     #MAX_RGB} or a percent is outside 0 to {@link #MAX_PERCENT}
      */
     public LayerColour {
+        Objects.requireNonNull(swatch, "swatch");
         checkRange("rgb", rgb, MAX_RGB);
         checkRange("saturationPercent", saturationPercent, MAX_PERCENT);
         checkRange("opacityPercent", opacityPercent, MAX_PERCENT);
         checkRange("tintStrengthPercent", tintStrengthPercent, MAX_PERCENT);
+        if (swatch.isPresent()) {
+            checkRange("swatch", swatch.get(), MAX_RGB);
+        }
+    }
+
+    /**
+     * Makes a colour that comes from no donor swatch.
+     *
+     * @param rgb the colour, {@code 0xRRGGBB}
+     * @param saturationPercent the saturation, 0 to 100
+     * @param opacityPercent the opacity, 0 to 100
+     * @param tintStrengthPercent the tint strength, 0 to 100
+     * @throws IllegalArgumentException if {@code rgb} is outside 0 to {@link #MAX_RGB} or a percent
+     *     is outside 0 to {@link #MAX_PERCENT}
+     */
+    public LayerColour(
+            int rgb, int saturationPercent, int opacityPercent, int tintStrengthPercent) {
+        this(rgb, saturationPercent, opacityPercent, tintStrengthPercent, Optional.empty());
     }
 
     private static void checkRange(String name, int value, int max) {
@@ -88,6 +121,36 @@ public record LayerColour(
      */
     public static LayerColour of(int rgb) {
         return new LayerColour(rgb & MAX_RGB, MAX_PERCENT, MAX_PERCENT, MAX_PERCENT);
+    }
+
+    /**
+     * Returns the colour that the player picked: the donor swatch ({@link #swatch}) that the server
+     * moved, else this colour. The swatch rule of the Edit tab tests it.
+     */
+    public LayerColour picked() {
+        return swatch.map(picked ->
+                        new LayerColour(
+                                picked, saturationPercent, opacityPercent, tintStrengthPercent))
+                .orElse(this);
+    }
+
+    /**
+     * Returns this colour with the donor swatch that it came from.
+     *
+     * @param picked the swatch, {@code 0xRRGGBB}
+     * @return the colour; it draws as this one
+     * @throws IllegalArgumentException if the swatch is outside 0 to {@link #MAX_RGB}
+     */
+    LayerColour withSwatch(int picked) {
+        return new LayerColour(
+                rgb, saturationPercent, opacityPercent, tintStrengthPercent, Optional.of(picked));
+    }
+
+    /** Returns this colour as one that came from no donor swatch; it draws as this one. */
+    LayerColour withoutSwatch() {
+        return swatch.isEmpty()
+                ? this
+                : new LayerColour(rgb, saturationPercent, opacityPercent, tintStrengthPercent);
     }
 
     /** Returns true for {@link #UNSET}: the player did not colour the layer. */

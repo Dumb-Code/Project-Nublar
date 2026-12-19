@@ -717,7 +717,10 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "opacity.base", "The base layer is always solid");
         add(colour + "tint.tip",
                 "How much of the color goes on the layer. 0% keeps the painted look");
-        add(colour + "hidden_none", "Hidden: none");
+        add(colour + "hidden.none", "Hidden: none");
+        add(colour + "hidden.colour", "Hidden");
+        add(colour + "linked_to", "Linked to %s");
+        add(colour + "too_close", "Too close: %s and %s");
         add(colour + "natural", "Natural");
         add(colour + "random", "Random");
         add(colour + "reset", "Reset");
@@ -774,6 +777,7 @@ public class ModLangProvider extends LanguageProvider {
                 "The drive has too little DNA for a sure gender");
         add(colour + "refused.colour_locked",
                 "Only donor swatch colors while the color gene is locked");
+        add(colour + "refused.colour_linked_follower", "This layer is linked to another layer");
         add(colour + "refused.colour_layer_unknown",
                 "A color is on a layer that this animal does not have");
         add(colour + "refused.preset_empty", "A preset needs at least one colored layer");

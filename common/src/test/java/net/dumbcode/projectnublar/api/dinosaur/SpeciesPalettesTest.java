@@ -6,20 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -28,8 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
-import javax.imageio.ImageIO;
-import net.minecraft.resources.Identifier;
+import net.dumbcode.projectnublar.Constants;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.InclusiveRange;
@@ -78,12 +75,10 @@ class SpeciesPalettesTest {
     private static final double HIGH_PERCENTILE = 90;
     private static final int HUE_TURN = 360;
 
-    /** The other gender's crest bone, which {@code DinosaurRenderer} hides (Brachiosaurus only). */
-    private static final Map<String, String> HIDDEN_CREST =
-            Map.of("male", "crestFemale1", "female", "crestMale1");
-
     /** entityTranslucent discards a texel below alpha 0.1. */
     private static final int MIN_ALPHA = 26;
+
+    private static final int SOLID = 255;
 
     /**
      * The margin around a layer's measured spread, as {@code HUE_MARGIN} and {@code PERCENT_MARGIN}
@@ -147,6 +142,9 @@ class SpeciesPalettesTest {
 
     private static final int MAX_PERCENT = 100;
 
+    /** What each layer measured: the textures stay the same, and several tests ask for them. */
+    private static final Map<String, Spread> measured = new HashMap<>();
+
     /**
      * The colour window lists a layer by its palettes ({@link EditRules#colourLayers}), so each
      * colour layer of the layer table has an entry for each sex that draws it, and no other layer
@@ -155,15 +153,11 @@ class SpeciesPalettesTest {
     @Test
     void everyColourLayerOfTheTableHasPalettes() throws IOException {
         for (String species : SPECIES) {
-            List<Palette.Layer> layers = palettes(species);
             for (Gender sex : Gender.values()) {
-                Set<String> withPalettes = new TreeSet<>();
-                for (Palette.Layer layer : layers) {
-                    if (layer.isFor(sex) && !layer.palettes().isEmpty()) {
-                        withPalettes.add(layer.key().layer());
-                    }
-                }
-                assertEquals(colourLayers(species, sex), withPalettes, species + " " + sex);
+                assertEquals(
+                        colourLayers(species, sex),
+                        layersWithPalettes(species, sex),
+                        species + " " + sex);
             }
         }
     }
@@ -178,6 +172,24 @@ class SpeciesPalettesTest {
         assertFalse(
                 layer(look("brachiosaurus"), Gender.MALE, "blue").palettes().isEmpty(),
                 "the species file");
+    }
+
+    /**
+     * The Velociraptor had only its base before F1.5b Task 17. If the table and the file both lost
+     * the new layers, the comparison of the two would still pass, as with the blue.
+     */
+    @Test
+    void theVelociraptorHasSixColourLayersOfEachSex() throws IOException {
+        Map<Gender, Set<String>> expected =
+                Map.of(
+                        Gender.MALE, Set.of("base", "belly", "yellow", "stripes", "head", "feet"),
+                        Gender.FEMALE, Set.of("base", "belly", "back", "stripes", "head", "feet"));
+        for (Gender sex : Gender.values()) {
+            Set<String> layers = expected.get(sex);
+            assertEquals(layers, colourLayers("velociraptor", sex), sex + " in the layer table");
+            assertEquals(
+                    layers, layersWithPalettes("velociraptor", sex), sex + " in the species file");
+        }
     }
 
     @Test
@@ -675,21 +687,46 @@ class SpeciesPalettesTest {
 
     /** The layer's spread, measured as the draft script does. */
     private static Spread measure(String species, Palette.Layer layer) throws IOException {
-        String sex = layer.sex().orElseThrow().name().toLowerCase(Locale.ROOT);
-        String path = texturePath(species, sex, layer.key().layer());
-        BufferedImage image;
-        try (InputStream stream = SpeciesPalettesTest.class.getResourceAsStream(path)) {
-            assertNotNull(stream, path + " is not on the test class path");
-            image = ImageIO.read(stream);
+        String name = name(species, layer);
+        Spread known = measured.get(name);
+        if (known == null) {
+            known = spreadOf(ownTexels(species, layer.sex().orElseThrow(), layer.key().layer()));
+            measured.put(name, known);
         }
-        int width = image.getWidth();
-        int[] argb = image.getRGB(0, 0, width, image.getHeight(), null, 0, width);
-        boolean[] onModel = modelTexels(species, sex, width, image.getHeight());
-        int[] alphaKept =
-                IntStream.range(0, argb.length)
-                        .filter(i -> onModel[i] && argb[i] >>> 24 >= MIN_ALPHA)
-                        .map(i -> argb[i])
-                        .toArray();
+        return known;
+    }
+
+    /**
+     * The texels of a layer that draw, as {@code texels} of the script gives them: alpha 0.1 and up
+     * and on a face of the sex's model. A texel of the base that another layer repeats, solid and
+     * in the same colour, is that layer's paint and left out: {@code base.png} of the Velociraptor
+     * is the whole painted animal, and its layers are cut from it (F1.5b Task 17).
+     */
+    private static int[] ownTexels(String species, Gender sex, String layer) throws IOException {
+        LayerTextures.Texture texture = LayerTextures.read(species, sex, layer);
+        int[] argb = texture.argb();
+        boolean[] own = LayerTextures.onModel(species, sex, texture.width(), texture.height());
+        if (layer.equals(BaseSpecies.BASE_LAYER)) {
+            for (SpeciesLayers.Layer other : table(species, sex)) {
+                if (!other.name().equals(layer)) {
+                    int[] above = LayerTextures.read(species, sex, other.name()).argb();
+                    for (int i = 0; i < argb.length; i++) {
+                        boolean isRepeated =
+                                ARGB.alpha(above[i]) == SOLID
+                                        && (above[i] & LayerColour.MAX_RGB)
+                                                == (argb[i] & LayerColour.MAX_RGB);
+                        own[i] &= !isRepeated;
+                    }
+                }
+            }
+        }
+        return IntStream.range(0, argb.length)
+                .filter(i -> own[i] && ARGB.alpha(argb[i]) >= MIN_ALPHA)
+                .map(i -> argb[i])
+                .toArray();
+    }
+
+    private static Spread spreadOf(int[] alphaKept) {
         double[] hue = new double[alphaKept.length];
         double[] saturation = new double[alphaKept.length];
         double[] lightness = new double[alphaKept.length];
@@ -736,61 +773,12 @@ class SpeciesPalettesTest {
     }
 
     /**
-     * Whether each texel of a layer texture (row by row) lies on a face of the sex's model, as
-     * {@code uv_mask} of the script reads the geo: the male T. rex geo for the male, the other
-     * gender's crest left out. A texel that no face uses never draws.
-     */
-    private static boolean[] modelTexels(String species, String sex, int width, int height)
-            throws IOException {
-        JsonObject geo = geo(species, sex);
-        JsonObject description = geo.getAsJsonObject("description");
-        double scaleX = (double) width / GsonHelper.getAsInt(description, "texture_width");
-        double scaleY = (double) height / GsonHelper.getAsInt(description, "texture_height");
-        JsonArray bones = geo.getAsJsonArray("bones");
-        Set<String> hidden = boneAndBelow(bones, HIDDEN_CREST.get(sex));
-        boolean[] onModel = new boolean[width * height];
-        for (JsonElement element : bones) {
-            JsonObject bone = element.getAsJsonObject();
-            if (hidden.contains(GsonHelper.getAsString(bone, "name"))) {
-                continue;
-            }
-            for (JsonElement cube : GsonHelper.getAsJsonArray(bone, "cubes", new JsonArray())) {
-                for (double[] rect : faceRects(cube.getAsJsonObject())) {
-                    mark(onModel, width, rect, scaleX, scaleY);
-                }
-            }
-        }
-        return onModel;
-    }
-
-    /**
-     * Marks the texels under one face rectangle {u, v, width, height} (geo pixels, scaled to the
-     * texture): every texel that the rectangle touches, as the script's floor and ceiling.
-     */
-    private static void mark(
-            boolean[] onModel, int width, double[] rect, double scaleX, double scaleY) {
-        int height = onModel.length / width;
-        int left = Math.max(0, (int) Math.floor(Math.min(rect[0], rect[0] + rect[2]) * scaleX));
-        int right = Math.min(width, (int) Math.ceil(Math.max(rect[0], rect[0] + rect[2]) * scaleX));
-        int top = Math.max(0, (int) Math.floor(Math.min(rect[1], rect[1] + rect[3]) * scaleY));
-        int bottom =
-                Math.min(height, (int) Math.ceil(Math.max(rect[1], rect[1] + rect[3]) * scaleY));
-        for (int y = top; y < bottom; y++) {
-            Arrays.fill(onModel, y * width + left, y * width + Math.max(left, right), true);
-        }
-    }
-
-    /**
      * The colour layers of a species for one sex, from the layer table ({@link SpeciesLayers}):
      * {@code base} and every layer of the own set that is not a detail layer.
      */
     private static Set<String> colourLayers(String species, Gender sex) {
         Set<String> colour = new TreeSet<>(Set.of(BaseSpecies.BASE_LAYER));
-        for (SpeciesLayers.Layer layer :
-                SpeciesLayers.of(
-                        Identifier.fromNamespaceAndPath("projectnublar", species),
-                        VariantLayer.OWN_SET,
-                        sex)) {
+        for (SpeciesLayers.Layer layer : table(species, sex)) {
             if (layer.kind() != SpeciesLayers.Kind.DETAIL) {
                 colour.add(layer.name());
             }
@@ -798,87 +786,19 @@ class SpeciesPalettesTest {
         return colour;
     }
 
-    private static String texturePath(String species, String sex, String layer) {
-        return "/assets/projectnublar/textures/entity/"
-                + species
-                + "/"
-                + sex
-                + "/"
-                + layer
-                + ".png";
-    }
-
-    /** The sex's geometry: {@code <species>_male.geo.json} for a male when there is one. */
-    private static JsonObject geo(String species, String sex) throws IOException {
-        String folder = "/assets/projectnublar/geckolib/models/entity/" + species;
-        URL male =
-                "male".equals(sex)
-                        ? SpeciesPalettesTest.class.getResource(folder + "_male.geo.json")
-                        : null;
-        URL url = male != null ? male : SpeciesPalettesTest.class.getResource(folder + ".geo.json");
-        assertNotNull(url, folder + ".geo.json is not on the test class path");
-        try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8)) {
-            return GsonHelper.parse(reader)
-                    .getAsJsonArray("minecraft:geometry")
-                    .get(0)
-                    .getAsJsonObject();
-        }
-    }
-
-    /** The names of a bone and of every bone under it. */
-    private static Set<String> boneAndBelow(JsonArray bones, String root) {
-        Set<String> names = new HashSet<>(Set.of(root));
-        boolean grew = true;
-        while (grew) {
-            grew = false;
-            for (JsonElement element : bones) {
-                JsonObject bone = element.getAsJsonObject();
-                if (bone.has("parent") && names.contains(GsonHelper.getAsString(bone, "parent"))) {
-                    grew |= names.add(GsonHelper.getAsString(bone, "name"));
-                }
+    /** The layers of a species for one sex that its file gives palettes. */
+    private static Set<String> layersWithPalettes(String species, Gender sex) throws IOException {
+        Set<String> names = new TreeSet<>();
+        for (Palette.Layer layer : palettes(species)) {
+            if (layer.isFor(sex) && !layer.palettes().isEmpty()) {
+                names.add(layer.key().layer());
             }
         }
         return names;
     }
 
-    /**
-     * The texture rectangles {u, v, width, height} of a cube's faces, in geo pixels: its per-face
-     * UV, or the six faces of box UV.
-     */
-    private static List<double[]> faceRects(JsonObject cube) {
-        JsonElement uv = cube.get("uv");
-        if (uv.isJsonObject()) {
-            List<double[]> rects = new ArrayList<>();
-            for (Map.Entry<String, JsonElement> face : uv.getAsJsonObject().entrySet()) {
-                JsonObject faceUv = face.getValue().getAsJsonObject();
-                double[] at = doubles(faceUv.getAsJsonArray("uv"));
-                double[] size = doubles(faceUv.getAsJsonArray("uv_size"));
-                rects.add(new double[] {at[0], at[1], size[0], size[1]});
-            }
-            return rects;
-        }
-        double[] at = doubles(uv.getAsJsonArray());
-        double[] size = doubles(cube.getAsJsonArray("size"));
-        double u = at[0];
-        double v = at[1];
-        double w = size[0];
-        double h = size[1];
-        double d = size[2];
-        return List.of(
-                new double[] {u, v + d, d, h},
-                new double[] {u + d, v + d, w, h},
-                new double[] {u + d + w, v + d, d, h},
-                new double[] {u + 2 * d + w, v + d, w, h},
-                new double[] {u + d, v, w, d},
-                new double[] {u + d + w, v, w, d});
-    }
-
-    private static double[] doubles(JsonArray array) {
-        double[] values = new double[array.size()];
-        for (int i = 0; i < values.length; i++) {
-            values[i] = array.get(i).getAsDouble();
-        }
-        return values;
+    private static List<SpeciesLayers.Layer> table(String species, Gender sex) {
+        return SpeciesLayers.of(Constants.modLoc(species), VariantLayer.OWN_SET, sex);
     }
 
     /** The first hue after the widest empty arc of the wheel: no part of the layer crosses it. */

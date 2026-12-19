@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
@@ -28,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Shapeless crafting recipe for the unincubated egg: it copies the dinosaur data of the test tube
- * in the grid onto the egg and resets its incubation progress.
+ * in the grid, with its hidden colours, onto the egg and resets its incubation progress.
  *
  * <p>Matching, placement and the recipe book display follow vanilla's {@code ShapelessRecipe}. The
  * JSON fields are the 1.20.1 ones: {@code group}, {@code category}, {@code ingredients} (1 to 9) and
@@ -129,6 +130,7 @@ public class UnincubatedEggRecipe implements CraftingRecipe {
         DinoData dinoData = DinoData.fromStack(testTubeItem);
         dinoData.setIncubationProgress(0);
         dinoData.saveTo(result);
+        HiddenColours.carry(testTubeItem, result);
         return result;
     }
 

@@ -3,13 +3,18 @@ package net.dumbcode.projectnublar.network.c2s;
 import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -84,7 +89,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos, int viewVersion,
      * sent candidate lets go. Else the Sequencer checks the wish against its drive ({@link
      * SequencerBlockEntity#applyEdit}). A refusal logs the player, the position and the reason
      * ({@link SequencerPayloadChecks}); the answer hook tells the sender the verdict, also {@code
-     * OK} ({@link #setServerAnswer}).
+     * OK} ({@link #setServerAnswer}). The detail of {@link EditVerdict#COLOUR_LINKED_FOLLOWER} is
+     * the layer name of the follower's lead.
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it
@@ -97,15 +103,26 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos, int viewVersion,
             return;
         }
         EditVerdict verdict;
+        String detail = "";
         if (viewVersion != sequencer.viewVersion()) {
             verdict = EditVerdict.STALE_VIEW;
             sequencer.resyncGenome();
         } else {
-            verdict = sequencer.applyEdit(info, BaseSpecies.of(info.getBaseDino(), species));
+            BaseSpecies base = BaseSpecies.of(info.getBaseDino(), species);
+            verdict = sequencer.applyEdit(info, base);
+            if (verdict == EditVerdict.COLOUR_LINKED_FOLLOWER) {
+                DriveData drive =
+                        DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
+                detail =
+                        ApplyColours.leadOfFollowerEditedAlone(
+                                        info, sequencer.getDinoData(), EditContext.of(drive, base))
+                                .map(VariantLayer::layer)
+                                .orElse("");
+            }
         }
         if (verdict != EditVerdict.OK) {
             SequencerPayloadChecks.logRefusal(ID, sender, sequencer, verdict);
         }
-        serverAnswer.answered(sender, sender.containerMenu.containerId, request, verdict, "");
+        serverAnswer.answered(sender, sender.containerMenu.containerId, request, verdict, detail);
     }
 }

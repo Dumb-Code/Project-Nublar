@@ -184,6 +184,35 @@ public final class GeneTestInit {
                 () -> EditViewGameTests::anOversizedDonorOrGeneMapFailsTheDecode);
         TEST_FUNCTIONS.register(
                 "thegenelistfitsitsbound", () -> EditViewGameTests::theGeneListFitsItsBound);
+        TEST_FUNCTIONS.register(
+                "apickwithin34issavednudged",
+                () -> ApplyColourGameTests::aPickWithin34IsSavedNudged);
+        TEST_FUNCTIONS.register(
+                "afollowereditedaloneisrefused",
+                () -> ApplyColourGameTests::aFollowerEditedAloneIsRefused);
+        TEST_FUNCTIONS.register(
+                "anudgedswatchthenanothereditthenthedonorleaves",
+                () -> ApplyColourGameTests::aNudgedSwatchThenAnotherEditThenTheDonorLeaves);
+        TEST_FUNCTIONS.register(
+                "asavedpresetisresolved", () -> ApplyColourGameTests::aSavedPresetIsResolved);
+        TEST_FUNCTIONS.register(
+                "apresetusedagainisnudgedatapply",
+                () -> ApplyColourGameTests::aPresetUsedAgainIsNudgedAtApply);
+        TEST_FUNCTIONS.register(
+                "aneditstorestheoldcolourashidden",
+                () -> ApplyColourGameTests::anEditStoresTheOldColourAsHidden);
+        TEST_FUNCTIONS.register(
+                "hiddencoloursreachtheanimalandnotracker",
+                () -> ApplyColourGameTests::hiddenColoursReachTheAnimalAndNoTracker);
+        TEST_FUNCTIONS.register(
+                "noblockupdatetagholdsahiddencolour",
+                () -> ApplyColourGameTests::noBlockUpdateTagHoldsAHiddenColour);
+        TEST_FUNCTIONS.register(
+                "twoeggswithunequalhiddencoloursdonotstack",
+                () -> ApplyColourGameTests::twoEggsWithUnequalHiddenColoursDoNotStack);
+        TEST_FUNCTIONS.register(
+                "ananimalsavedwithouthiddencoloursloadswithnone",
+                () -> ApplyColourGameTests::anAnimalSavedWithoutHiddenColoursLoadsWithNone);
     }
 
     private GeneTestInit() {

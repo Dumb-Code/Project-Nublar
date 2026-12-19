@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -206,6 +208,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private int sugarLevel;
     private int plantMatterLevel;
     private DinoData dinoData = new DinoData();
+    /** The hidden colours beside {@link #dinoData}, with the saved keys of a newer build. */
+    private HiddenColours.SavedCompound addedSave = HiddenColours.SavedCompound.EMPTY;
     private boolean synthesizing;
     private @Nullable DyeColor dyeColor;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
@@ -318,14 +322,25 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Sets the Edit tab's data; the server sends it to the clients that see the Sequencer.
+     * Sets the Edit tab's data; the server sends it to the clients that see the Sequencer. The old
+     * colour of a layer that gets another one can become its hidden colour, and another base
+     * species starts with no hidden colour ({@link HiddenColours#afterEdit}).
      *
      * @param dinoData the new data; the block entity keeps this object
      */
     public void setDinoData(DinoData dinoData) {
+        this.addedSave = this.addedSave.with(hiddenColours().afterEdit(this.dinoData, dinoData));
         this.dinoData = dinoData;
         markSyncDirty();
         setChanged();
+    }
+
+    /**
+     * Returns the hidden colours of the Edit data's layers (D927), for the view of the player at
+     * the screen and for the tube. In the save and in no update tag: none on the client.
+     */
+    public HiddenColours hiddenColours() {
+        return this.addedSave.colours();
     }
 
     /**
@@ -344,13 +359,13 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Checks the edit wish of a player at the screen against the drive in the slot ({@link
      * EditRules#check}, F1.5 Task 10) and, when it passes, stores the server's own copy ({@link
-     * EditRules#storedGenome}): the sure flag of the click or of the stored genome, the drive's id
-     * as its source and no rolled value. A drive with no id gets one first, as at a screen opening
-     * ({@link #nameDrive}), so the copy can name it: the screen's check passes a drive that went in
-     * after the screen opened. An empty slot is refused here ({@link EditVerdict#NO_DRIVE}),
-     * because the check cannot tell it from a blank drive. A refused wish changes nothing, and the
-     * genome goes to the clients again, so the screen that sent the wish takes the stored genome
-     * back. The server thread only.
+     * EditRules#storedGenome}): the colours that the colour rules give, the sure flag of the click
+     * or of the stored genome, the drive's id as its source and no rolled value. A drive with no id
+     * gets one first, as at a screen opening ({@link #nameDrive}), so the copy can name it: the
+     * screen's check passes a drive that went in after the screen opened. An empty slot is refused
+     * here ({@link EditVerdict#NO_DRIVE}), because the check cannot tell it from a blank drive. A
+     * refused wish changes nothing, and the genome goes to the clients again, so the screen that
+     * sent the wish takes the stored genome back. The server thread only.
      *
      * @param wish the genome that the screen sent; not kept
      * @param base the facts of the wish's base species
@@ -378,8 +393,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Saves a colour preset of a player at the screen on the drive in the slot, under the base
      * species of the Edit data (F1.5 Task 11, D584), when {@link ColourPresets#check} passes; with
-     * no drive in the slot it refuses with {@link EditVerdict#NO_DRIVE}. The genome does not
-     * change, and a refused preset changes nothing. The server thread only.
+     * no drive in the slot it refuses with {@link EditVerdict#NO_DRIVE}. Two colours of one shade
+     * are saved apart ({@link ApplyColours#resolvedPreset}). The genome does not change, and a
+     * refused preset changes nothing. The server thread only.
      *
      * @param colours the layer colours of the preset; not kept
      * @param base the facts of the Edit data's base species
@@ -393,7 +409,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         EditVerdict verdict = ColourPresets.check(colours, EditContext.of(drive, base));
         if (verdict == EditVerdict.OK
                 && rewriteDrive(
-                        drive, drive.withColourPreset(this.dinoData.getBaseDino(), colours))) {
+                        drive,
+                        drive.withColourPreset(
+                                this.dinoData.getBaseDino(),
+                                ApplyColours.resolvedPreset(colours, this.dinoData, base)))) {
             setChanged();
         }
         return verdict;
@@ -606,11 +625,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Ends one synthesis run: the levels pay its cost, a new test tube with the Edit data goes to
-     * the output slot (in place of what is there, the rule before the framework), the empty tube
-     * input loses one tube and synthesis switches off. Does nothing when the rules no longer
-     * hold. Edit data that has no dinosaur base at the end, and that the drive in the slot cannot
-     * give one ({@link #takeDinosaurBase}), switches synthesis off with nothing printed or paid.
+     * Ends one synthesis run: the levels pay its cost, a new test tube with the Edit data and its
+     * hidden colours goes to the output slot (in place of what is there, the rule before the
+     * framework), the empty tube input loses one tube and synthesis switches off. Does nothing when
+     * the rules no longer hold. Edit data that has no dinosaur base at the end, and that the drive
+     * in the slot cannot give one ({@link #takeDinosaurBase}), switches synthesis off with nothing
+     * printed or paid.
      */
     void finishSynthesis() {
         if (!this.synthesizing || !hasSynthesisInputs()) {
@@ -631,6 +651,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         markSyncDirty();
         ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
         this.dinoData.saveTo(tube);
+        hiddenColours().saveTo(tube);
         setItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, tube);
         removeItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, 1);
     }
@@ -858,8 +879,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Writes the four levels, the Edit data, the synthesis switch, the dye colour (by its name;
-     * none written when there is none) and the sequencing run's hold and sample
-     * ({@link SequenceTask#save}).
+     * none written when there is none), the sequencing run's hold and sample
+     * ({@link SequenceTask#save}) and the hidden colours.
      */
     @Override
     protected void saveMachine(ValueOutput output) {
@@ -871,6 +892,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
         output.storeNullable(DYE_COLOR_TAG, DyeColor.CODEC, this.dyeColor);
         this.sequence.save(output);
+        this.addedSave.save(output);
         if (this.oldSequencer) {
             output.putBoolean(OLD_SEQUENCER_TAG, true);
         }
@@ -891,6 +913,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
         this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
         this.sequence.load(input);
+        this.addedSave = HiddenColours.SavedCompound.load(input);
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
         this.seenDrive = driveInSlot();
     }

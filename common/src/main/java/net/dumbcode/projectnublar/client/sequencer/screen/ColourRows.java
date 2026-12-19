@@ -1,9 +1,12 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.ToIntFunction;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
@@ -14,7 +17,9 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -33,13 +38,18 @@ final class ColourRows {
         throw new AssertionError("no instances");
     }
 
-    /** A row of the layer list: a layer, its swatch and its name, cut to the row (D353). */
+    /**
+     * A row of the layer list: a layer, its swatch and its name, cut to the row (D353). The row of
+     * a linked follower is greyed and names its lead under the pointer and for the screen reader;
+     * it can still be selected, so the window shows its hidden colour.
+     */
     static final class LayerRow implements ScrollingRows.Row {
         private static final int NAME_WIDTH = 66;
         private final VariantLayer key;
         private final Component name;
         private final ColourSwatch swatch;
         private final boolean selected;
+        private final @Nullable Component linked;
         private Component shown;
         private @Nullable Component cut;
 
@@ -50,13 +60,21 @@ final class ColourRows {
          * @param name its name, with a variant tag
          * @param swatch the ARGB colour of its swatch
          * @param selected true for the selected layer
+         * @param linked "Linked to Base" for a linked follower, or null
          */
-        LayerRow(VariantLayer key, Component name, int swatch, boolean selected) {
+        LayerRow(
+                VariantLayer key,
+                Component name,
+                int swatch,
+                boolean selected,
+                @Nullable Component linked) {
             this.key = key;
             this.name = name;
             this.swatch = new ColourSwatch(swatch, swatch, swatch);
             this.selected = selected;
+            this.linked = linked;
             this.shown = name;
+            this.cut = linked;
         }
 
         VariantLayer key() {
@@ -67,11 +85,24 @@ final class ColourRows {
             return this.selected;
         }
 
+        /** Returns true for a linked follower, whose name draws in the dim text colour. */
+        boolean greyed() {
+            return this.linked != null;
+        }
+
+        /** Returns what the screen reader says of the row: its name, and the lead of a follower. */
+        Component narration() {
+            return this.linked == null
+                    ? this.name
+                    : CommonComponents.joinForNarration(this.name, this.linked);
+        }
+
         @Override
         public Component name() {
             return this.name;
         }
 
+        /** Returns the whole of a cut name, then a follower's lead, or null for neither. */
         @Override
         public @Nullable Component cutText() {
             return this.cut;
@@ -82,7 +113,13 @@ final class ColourRows {
             String full = this.name.getString();
             String fitted = TextFit.fit(full, NAME_WIDTH, textWidth);
             this.shown = Component.literal(fitted);
-            this.cut = fitted.equals(full) ? null : this.name;
+            this.cut = this.linked;
+            if (!fitted.equals(full)) {
+                this.cut =
+                        this.linked == null
+                                ? this.name
+                                : CommonComponents.joinLines(this.name, this.linked);
+            }
         }
     }
 
@@ -144,18 +181,55 @@ final class ColourRows {
         static final int PITCH = 11;
         static final int HEIGHT = 66;
         private static final int ROW_WIDTH = 81;
+        private final int dim;
         private final Consumer<VariantLayer> onSelect;
 
-        LayerList(Consumer<VariantLayer> onSelect) {
+        /** What the screen reader says after the selected layer: {@link ColourNotes#narration}. */
+        private Component notes = Component.empty();
+
+        /**
+         * Makes an empty list.
+         *
+         * @param dim the ARGB colour of a greyed name and of the swatch of a layer with no colour
+         * @param onSelect takes the layer of a clicked row
+         */
+        LayerList(int dim, Consumer<VariantLayer> onSelect) {
             super(
                     new Layout(ROW_WIDTH + 7, HEIGHT, 0, ROW_WIDTH),
                     new ListScroll(HEIGHT, PITCH, 0),
                     LAYERS_TITLE);
+            this.dim = dim;
             this.onSelect = onSelect;
             this.visible = false;
         }
 
-        void show(List<LayerRow> rows, ToIntFunction<String> width) {
+        /**
+         * Shows the layers of the window.
+         *
+         * @param layers the layers in the order of the window
+         * @param colours the colours that the preview shows
+         * @param selected the selected layer, or null
+         * @param notes the notes of the server's view on the selected layer
+         * @param width the width of a text in the font that draws the rows
+         */
+        void show(
+                List<VariantLayer> layers,
+                Map<VariantLayer, LayerColour> colours,
+                @Nullable VariantLayer selected,
+                ColourNotes notes,
+                ToIntFunction<String> width) {
+            List<LayerRow> rows = new ArrayList<>(layers.size());
+            for (VariantLayer layer : layers) {
+                LayerColour colour = colours.getOrDefault(layer, LayerColour.UNSET);
+                rows.add(
+                        new LayerRow(
+                                layer,
+                                ColourRules.layerName(layer),
+                                colour.isUnset() ? this.dim : ARGB.opaque(colour.rgb()),
+                                layer.equals(selected),
+                                ColourNotes.linkedLine(notes.view(), layer)));
+            }
+            this.notes = notes.narration();
             setRows(rows);
             fitRows(width);
         }
@@ -206,7 +280,7 @@ final class ColourRows {
                         PITCH);
             }
             row.swatch.extract(graphics, SequencerWidgetLooks.SWATCH_BAND, 3, 2, 1);
-            graphics.text(font, row.shown, 12, 2, -1, true);
+            graphics.text(font, row.shown, 12, 2, row.greyed() ? this.dim : -1, true);
         }
 
         @Override
@@ -214,7 +288,9 @@ final class ColourRows {
             output.add(NarratedElementType.TITLE, getMessage());
             for (LayerRow row : rows()) {
                 if (row.selected()) {
-                    output.add(NarratedElementType.HINT, row.name());
+                    output.add(
+                            NarratedElementType.HINT,
+                            CommonComponents.joinForNarration(row.narration(), this.notes));
                 }
             }
         }

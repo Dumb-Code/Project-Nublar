@@ -27,8 +27,9 @@ import org.junit.jupiter.api.Test;
  * has no registered entity type, so the lists of that day are written out here. Before the table,
  * the male Tyrannosaurus layers {@code feet} and {@code yellow} and the male Brachiosaurus layer
  * {@code blue} stood in the shared list behind a gender test, so the female lists here do not hold
- * them. One row is newer than that day: the male Brachiosaurus {@code blue} drew fixed, and is a
- * colour layer at the same place since F1.5b Task 17.
+ * them. Two things are newer than that day, from F1.5b Task 17: the male Brachiosaurus {@code blue}
+ * drew fixed and is a colour layer at the same place, and the Velociraptor had only its {@code
+ * base}.
  */
 class SpeciesLayersTest {
     private static final int FIXED = -1;
@@ -80,7 +81,29 @@ class SpeciesLayersTest {
                                     row("feet", 3, "mouth"),
                                     row("yellow", 2, "back"))),
                     "velociraptor",
-                    sexes(List.of(row("base", 0)), List.of(row("base", 0))),
+                    sexes(
+                            List.of(
+                                    row("base", 0),
+                                    row("belly", 2),
+                                    row("back", 1),
+                                    row("stripes", 3),
+                                    row("head", 3),
+                                    row("feet", 3),
+                                    row("claws", FIXED),
+                                    row("mouth", FIXED),
+                                    row("nostrils", FIXED),
+                                    row("eyes", FIXED)),
+                            List.of(
+                                    row("base", 0),
+                                    row("belly", 2),
+                                    row("yellow", 2),
+                                    row("stripes", 3),
+                                    row("head", 3),
+                                    row("feet", 3),
+                                    row("claws", FIXED),
+                                    row("mouth", FIXED),
+                                    row("nostrils", FIXED),
+                                    row("eyes", FIXED))),
                     "dilophosaurus",
                     sexes(dilophosaurus(), dilophosaurus()),
                     "triceratops",
