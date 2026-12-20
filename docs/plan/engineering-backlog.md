@@ -264,7 +264,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.13, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.5 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.4, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
