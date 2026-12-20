@@ -697,7 +697,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
 - A strong jump edit can clear the 3-block low-security fence: jump height = 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. Tyrannosaurus, Triceratops and Brachiosaurus gain no jump.
 - **Agility (D757).** A number gene in core stats. A higher value makes the animal turn faster, a lower value wider. Donors: ocelot +30 %, cat +20 %, rabbit +20 %, turtle −30 %. It has no trade-off pair. Young inherit it.
 - Mob variants change colour only, never genes. Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
-- The cosmetic extras of the older design doc stay: turtle DNA gives a greener skin, and rabbit DNA raises the albino chance. Stat numbers come only from the new donor table.
+- The cosmetic extras of the older design doc stay: turtle DNA gives a greener skin, and rabbit DNA raises the albino chance. Pink axolotl, black cat, blue parrot, horse and calico cat DNA raise their pigment condition the same way (D939). Stat numbers come only from the new donor table.
 
 #### Risk
 
@@ -1189,7 +1189,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 #### The hatchling
 
 - A baby at the start of growth.
-- The hatch rolls the clone's variation: stats within ± 8 % (D725), size by gender weights, layer colours, albino or melanistic at about 5%.
+- The hatch rolls the clone's variation: stats within ± 8 % (D725), size by gender weights, layer colours, and its pigment genes: about 1 clone in 20 shows a condition (D940).
 - Two unedited clones of one species are nearly alike. Edits, donors and breeding make the visible differences.
 - The hatchling has no owner. It stays wild until a player tames it.
 
@@ -2354,7 +2354,8 @@ Every abnormal animal still warns before it attacks. The Debug Stick names the a
 | Gene | How a bred young gets it | Range or limit |
 | --- | --- | --- |
 | Number genes (aggression, intelligence, herd and pack size, tamability, nocturnal, the need and stat genes) | The middle value of its parents plus the clone variation | Inside the edit limits |
-| Choice genes (special gene, morph, skin, Triceratops horn set, Triceratops horn colour) | Each comes from one parent, picked at random | One parent |
+| Choice genes (special gene, skin, Triceratops horn set, Triceratops horn colour) | Each comes from one parent, picked at random | One parent |
+| Pigment genes | One copy of each gene from each parent. A condition shows with two copies (D936). Vitiligo and chimerism are not passed on | Two copies to show |
 | Colour layers | One copy per parent. The more common palette shows and the other copy hides. A tie is drawn once at laying. The shown colour blends 0 to 25 % toward the other copy; the copies passed on stay unblended. A clashing layer tries the parents' copies before a slight tint shift (D799) | Small blend, no drift |
 | Quirks | Each parent that has the quirk passes it with a 50 % chance | 50 % per parent |
 | Abnormal behaviour | It can take the abnormal behaviour of one parent | One parent, 50 % |
@@ -2481,7 +2482,7 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 
 ### F2.2 Appearance
 
-F2.2 makes each animal show its own genome: gender, skin set, layer colours and the rare albino or melanistic morph.
+F2.2 makes each animal show its own genome: gender, skin set, layer colours and its pigment genes.
 
 #### At a glance
 
@@ -2489,7 +2490,7 @@ F2.2 makes each animal show its own genome: gender, skin set, layer colours and 
 - **Skin set from the dig site.** The biome that gave most of the fossils sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
 - **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. Each species has its own eyeshine colour, picked during F2.2. Herbivores and the Gallimimus have no eyeshine.
-- **Rare morphs.** About one clone in twenty (about 5 %) is albino or melanistic.
+- **Pigment genes.** Fourteen hidden colour genes, such as albino, melanistic and piebald, plus vitiligo with age and the rare chimera. About one clone in twenty shows one. Carriers look normal and pass them to their young (D936).
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
 - **Triceratops horns.** Each Triceratops shows one of four horn sets in one horn colour. The player picks and edits both in the Sequencer. Bred young inherit them.
 - **Stuck arrows.** Arrows stay where they hit and drop off over time (D764).
@@ -2506,7 +2507,7 @@ F2.2 makes each animal show its own genome: gender, skin set, layer colours and 
 - Each editable layer varies in colour, tint, opacity and strength.
 - Claws, teeth, nostrils, eyes and mouth never change.
 - Colour editing has a primary and secondary colour mode and a per-layer mode.
-- Albino and melanistic morphs are tints of the normal layers. They have no textures of their own.
+- Pigment conditions are tints of the normal layers. Piebald, abundant, vitiligo and chimera patches are masks that code makes from the model. No condition has a texture of its own.
 - A colour that a clone roll, a laying or an edit gives is never the same shade, as drawn, as the animal's other colour layers, morphs included. A slightly different shade is enough, and a too-close colour shifts a little (D796). Animals already saved keep their colours.
 - A species file may link two marking layers, so that their colours stay related but never equal. None of the six species does this (D796).
 - A new lab clone's unset layers may take colours near its body colour: near in hue and within one lightness step (D718, D798). A species file may sort its layers into more families, each with its own lead layer (D797). Edited, inherited and saved colours never change.
@@ -2564,6 +2565,61 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 - In the game: a player who digs in the obvious place (desert or badlands) gets a classic look. A player who wants a rare look digs in a minor biome on purpose.
 - If the JWD art is late, the river group gives the JP set until the art arrives.
 
+#### Pigment genes
+
+Fourteen colour conditions are hidden genes that every species can carry (D936, D937). Real animals show them rarely: albinism about 1 in 10,000 to 30,000, black big cats about 10 %, piebald deer under 1 to 2 %.
+
+- **Four genes, two copies each.** Each young gets one copy of each gene from each parent. A condition shows only with two copies, so a carrier looks normal. Two carriers give about one showing young in four.
+  - **Dark pigment:** albino, amelanistic, ino, hypomelanistic, isabelline, melanistic.
+  - **Yellow pigment:** axanthic, xanthic, cyan.
+  - **Red pigment:** anerythristic, erythristic.
+  - **Pigment cells:** leucistic, piebald, abundant (stripes that grow and merge).
+- **Looks stack.** Conditions on different genes show together, for example an axanthic, melanistic animal.
+- **They filter the animal's own colours.** A condition changes the shown layer colours, the player's picks and inherited colours included, and the copies passed on stay unchanged. It works on every skin set and both sexes.
+- **Eyes, mouth, claws and the other detail layers change too**, as the condition needs: albino red-pink eyes, ino pink eyes, amelanistic orange eyes. This is the one exception to "fixed layers never change".
+- **Two conditions are not genes and are never passed on (D937):**
+  - **Vitiligo:** white spots appear on 1 adult in 50 a few in-game days after it is fully grown and spread over about 20 days. An animal that stays stressed a long time is twice as likely to get it (D945).
+  - **Chimerism:** 1 egg in 500, lab or nest, hatches with two colour sets split across its body and two eye colours (D946).
+
+**Rarity per lab clone (D940, D941).** About 1 clone in 20 shows a condition, as before. The rest of the time a clone may still carry one copy.
+
+| Tier | Conditions | Carries one copy | Shows |
+| --- | --- | --- | --- |
+| Common | Melanism, hypomelanism, erythrism | 1 in 8 | 1 in 100 |
+| Uncommon | Abundism, xanthism, isabellinism, piebaldism | 1 in 20 | 1 in 330 |
+| Rare | Albinism, amelanism, anerythrism, axanthism, ino, leucism | 1 in 40 | 1 in 800 |
+| Very rare | Cyanism | 1 in 100 | 1 in 1,000 |
+
+**Fossil biome (D947, D948).** Fossils from some biomes make some genes likelier, by that biome's share of the sequenced DNA: up to +50 % on both chances at a 100 % share. For pigment, each fossil and amber remembers its exact biome as well as its biome group. Skin sets still use the groups.
+
+- The exact biome decides first:
+
+| Exact biome | Favours |
+| --- | --- |
+| Snowy biomes | Leucism, albinism |
+| Jungle, dark forest | Melanism, abundism |
+| Badlands, savanna | Erythrism |
+| Desert, beach | Isabellinism, hypomelanism |
+| Swamp, lush caves | Xanthism, axanthism, cyanism |
+
+- A biome not in that table uses its group: taiga white, forest dark, desert pale, swamp and river xanthism, axanthism and cyanism. Plains, hills and caves favour nothing.
+
+**Donors (D939).** Rabbit DNA raises the albino chance (D579). The same rule gives pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo and calico cat chimerism.
+
+**Sequencer (D939).**
+
+- A syringe or egg sample shows what the animal carries ("Carries: albinism").
+- The Phenotype gene has a Pigment row. A condition unlocks on the drive once the player has hatched or sampled one. A pick uses one edit slot and adds the normal edit risk. Vitiligo and chimerism cannot be picked.
+
+**What it does in play (D938).**
+
+- **Albinism, weak sight (D942):** an albino notices players and animals 15 % less far away, 30 % less far in bright daylight. It hears normally. Example: a Velociraptor that notices a walking player at 32 blocks notices at 27, or 22 by day.
+- **Melanism, night hunter (D944):** darkness hides a melanistic carnivore better, so prey notices it less at night. Its sleep windows move 2 hours later. Example: a T. rex that sleeps 22:00 to 03:00 and 13:00 to 15:00 sleeps 00:00 to 05:00 and 15:00 to 17:00.
+- **Piebaldism, weaker body (D943):** 10 % less health and 1 point lower hatch rate. Example: a piebald T. rex has 140 health, and its nest eggs hatch 5 % instead of 6 %.
+- The other conditions change only the look.
+
+All chances and sizes are start values, tuned in playtest.
+
 #### Velociraptor crest and quills
 
 - **From fossils:** a raptor from Nublar biomes comes out Nublar, with the Nublar crest. A raptor from Sorna biomes comes out Sorna, with the Sorna crest.
@@ -2616,7 +2672,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement.
+**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement. Pigment genes replace the albino and melanistic morph roll (D936 to D947).
 
 ### F2.3 Animations, sounds and visual effects per species
 

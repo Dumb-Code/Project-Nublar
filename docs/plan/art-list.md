@@ -73,7 +73,7 @@ Status words:
 - Style reference: the machinery sounds of Jurassic World Evolution 2 and 3.
 
 **Dinosaur skins**
-- The albino and melanistic morphs are tints of the normal layers. They need no textures of their own.
+- Pigment conditions (albino, melanistic, piebald and the rest) are tints of the normal layers, and their patches are masks that code makes. They need no textures of their own (D936).
 - The bioluminescence glow mask is one texture per species. All skin sets of that species use it.
 
 **Dinosaur sounds**

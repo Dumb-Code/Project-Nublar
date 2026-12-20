@@ -4703,7 +4703,7 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
   - Variant textures go by path in resource packs, one data line per variant.
   - A broken variant entry (not an object, no `id` or `texture_set`, a wrong type, an unknown key, a repeated id) is dropped alone with one error. The rest of the file loads. An animal saved with a dropped id uses the base set and the species profile, and keeps its id (BD-35, row G100e).
   - The client resolves each skin set's files once per join projection, per species, variant and gender. A set with a missing file draws the species' base set and logs one error. A broken base set draws the mod's own base set. The renderer reads only this cache. The bake key holds the resolved set id (BD-35, row B2b).
-- Albino and melanistic morphs render as tints of the normal layers. No morph textures.
+- Pigment conditions render as tints of the normal layers, with code-made patch masks. No condition textures (D936).
 - Glow layers come from a `_glowmask.png` through GeckoLib 5 `AutoGlowingGeoLayer`.
   - One glow mask per species serves all its skin sets.
   - Name them without the `_e` suffix for ETF.
@@ -4736,6 +4736,20 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
   - A reload clears every mask.
 - Per-animal render data (colour cache, blink state, cull box, frame stamp) lives in fields of the client entity, never in a static map keyed by id. A new species projection releases the bakes, paths and masks only of a species whose skin data changed (BD-35, row B146b).
 - A coverage-audit switch (development property only) counts opaque overlay texels outside every bone UV box.
+
+#### Scope: pigment genes (D936 to D948)
+
+Replaces the albino and melanistic morph roll of F1.5 (`Morph`, `CloneRoll.rollMorph`, `editing.morph_chance`).
+
+- `DinoData` saves two copies of each of four pigment genes: dark (normal, albino, amelanistic, ino, hypomelanistic, isabelline, melanistic), yellow (normal, axanthic, xanthic, cyan), red (normal, anerythristic, erythristic) and cells (normal, leucistic, piebald, abundant). Two equal non-normal copies show. Two different non-normal copies of one gene show the rarer one.
+- It also saves `vitiligo` (none, or the tick it started) and `chimera` (none, or the second colour set and eye colour).
+- `LayerTint.drawn` applies the shown conditions after the saved colour and before the lift, on every layer, the detail layers too. The copies saved and passed on never change.
+- Piebald, abundant, vitiligo and chimera masks: code builds them at species load from the model's cube faces in 3D, so patches run across cube joins. Edges sit on the skin's own texel block grid (4 × 4 on the 1024 Tyrannosaurus skin). One seed per animal places its patches.
+- Hatch roll per gene: the tier's show chance gives two copies, else the tier's carrier chance gives one. Biome pull: chance × (1 + 0.5 × the favouring biome's DNA share). The drive keeps DNA share by exact biome next to the group share (F1.1 fossils and amber store the exact biome id); a biome off the D947 map counts by its group (D948). Donors: `editing.rabbit_albino_chance` and the same formula for each pigment donor.
+- Chimera roll at every hatch, lab or nest. Vitiligo starts at most once, after growth ends, with a daily chance that doubles after long stress.
+- Albino sight: the F2.6 detection distance × 0.85, × 0.70 in sky light 13 or more by day. Melanism: the F2.6 darkness cost for noticing a melanistic carnivore × 1.5, and the F2.0 sleep windows +2,000 ticks. Piebald: max health × 0.9, nest and lab hatch rate −1 point.
+- Sequencer: samples list carried copies. The Pigment row of the Phenotype gene sets both copies of one gene; one edit slot; unlocked per condition on the drive by a hatch or sample of a showing animal.
+- Debug Stick and hatch trace name the copies, vitiligo and chimera.
 
 #### Scope: skin sets in Beta
 
@@ -4899,7 +4913,7 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 - The Velociraptor registry draws `base` only.
 - Each Triceratops draws one horn set in one horn colour, picked at random and fixed for that animal. No gene holds them yet.
 
-**Changed since last review:** Eyeshine for T. rex, Velociraptor and Dilophosaurus through the glow layer, a colour per species (D812). Skin sets draw on every model of their species, with the model's own detail layers and matched sex (D809). Every species with two sets has mixed looks; detail layers keep the model's shapes and mix only their colour (D810). The Brachiosaurus JP and JW looks are one Nublar set. Triceratops and Brachiosaurus height targets set. Morphs are tints, with no morph textures. One glow mask per species. JW looks only for Brachiosaurus, Gallimimus and Dilophosaurus. Quill card set in Beta. DNA share picks the skin set. Velociraptor crest, quill and breeding rules. CPU bake, no core shader. Triceratops horn set and horn colour are look genes, one of each per animal. A small-cube cut for far animals and its distance gap wait for the lead (D299, D326). Two controllers: the F2.3 head overlay is a bone updater (D341). No garbage per frame in the render path, apart from GeckoLib's own bone-position objects (D343). Stuck arrows (D764). Skin sets may set size and movement (D795). One drawn-tint function for the bake and the colour checks (D796). Skin files resolve once, with the base set as fallback. The bake cache keeps the bakes in view, and only unedited animals fall back to the untinted skin. Render notices and counts.
+**Changed since last review:** Eyeshine for T. rex, Velociraptor and Dilophosaurus through the glow layer, a colour per species (D812). Skin sets draw on every model of their species, with the model's own detail layers and matched sex (D809). Every species with two sets has mixed looks; detail layers keep the model's shapes and mix only their colour (D810). The Brachiosaurus JP and JW looks are one Nublar set. Triceratops and Brachiosaurus height targets set. Morphs are tints, with no morph textures. One glow mask per species. JW looks only for Brachiosaurus, Gallimimus and Dilophosaurus. Quill card set in Beta. DNA share picks the skin set. Velociraptor crest, quill and breeding rules. CPU bake, no core shader. Triceratops horn set and horn colour are look genes, one of each per animal. A small-cube cut for far animals and its distance gap wait for the lead (D299, D326). Two controllers: the F2.3 head overlay is a bone updater (D341). No garbage per frame in the render path, apart from GeckoLib's own bone-position objects (D343). Stuck arrows (D764). Skin sets may set size and movement (D795). Pigment genes replace the morph roll, with code-made patch masks (D936 to D947). One drawn-tint function for the bake and the colour checks (D796). Skin files resolve once, with the base set as fallback. The bake cache keeps the bakes in view, and only unedited animals fall back to the untinted skin. Render notices and counts.
 
 ### F2.3: Animations, sounds and visual effects per species
 
@@ -6409,7 +6423,8 @@ One pure function with tests.
   - The roll runs when the egg is laid, and the egg stores the value, so a syringe can sample it.
   - The per-clone variation rolls at hatch.
   - A parent whose saved data is older than a gene gives the species default for its own half of that gene only; the other parent's half stays. `DinoData` saves a `gene_version`, and each gene of the Java gene registry keeps the version that added it. The young stores every result and the current version (BD-37, row G5a).
-- **Choice traits:** skin, Triceratops horn set, Triceratops horn colour, special gene and morph each come from one parent, plus the normal `editing.morph_chance` roll. The default special gene comes from one parent. Parents with different skin sets give a mixed look: F2.2, Mixed looks of two skin sets (D810).
+- **Choice traits:** skin, Triceratops horn set, Triceratops horn colour and special gene each come from one parent.
+- **Pigment genes (D936):** one copy of each of the four genes from each parent, picked at random at laying; the egg stores them. Vitiligo and chimera are not passed on. Nest eggs roll chimera at hatch like lab eggs. The default special gene comes from one parent. Parents with different skin sets give a mixed look: F2.2, Mixed looks of two skin sets (D810).
 - **Colour layers (D799):** each colour layer holds a shown colour and a hidden colour, or no hidden colour. At laying the young takes one copy per layer from each parent: that parent's shown or hidden copy at 50/50. A parent with no hidden colour gives its shown colour from either draw.
   - The copy from the heavier palette of that layer shows, and the other hides. Equal weight is one 50/50 draw at laying. The two layers of a link take the same parental copy, and each layer shows its own colour from that copy.
   - Small blend: the young's shown colour moves toward the other parent's copy by a random share from 0 to `breeding.colour_blend_max` (0.25, tuned in game). The copies that the young passes on stay unblended, so a line never drifts to one shade. The detail-layer colours of a mixed look blend the same way. The minimum difference (D796) is checked after the blend.
@@ -10552,6 +10567,19 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D932 | F1.6 | What does a bucket do when only a part of it fits? | Plan default, shown to the lead 2026-12-17, who said "start building". It empties when at least 500 mB fit, and the rest is lost, as with a cauldron. Pipes fill any amount. A bone block goes in only when 9 fit. A hopper can take the empty bucket out | Answered |
 | D933 | F1.6, F1.7 | How does the player get the egg until F1.7? | Answered 2026-12-17 (lead): "why would you have 2 embryo syringes? why not just the one in the synthesis gets immediately inserted into the egg in the printer". The old Egg Printer takes the dinosaur-embryo syringe and prints the unincubated egg with its genome, already in F1.6. The crafting recipe goes. The printer refuses a bird-embryo syringe | Answered |
 | D934 | F1.6 | Where do the amounts go in a 320 px window? | Plan default, shown to the lead 2026-12-17, who said "start building". Bone Matter and Plant Matter show their amounts under their bars. Water and Sugar stay beside their names | Answered |
+| D936 | F2.2, F2.5, F1.5 | Are pigment conditions a rare roll or genes? | Answered 2026-12-20 (lead): "Hidden genes". Carriers look normal and pass them on; two copies show. Replaces the albino or melanistic morph roll and D179's two morphs | Answered |
+| D937 | F2.2 | Which pigment conditions exist? | Answered 2026-12-20 (lead): all 14 gene conditions for all six species, plus vitiligo by age and chimerism as an egg accident, neither inherited | Answered |
+| D938 | F2.2, F2.0, F2.6 | Which pigment conditions change play? | Answered 2026-12-20 (lead): albinism (weak sight), melanism (night hunter), piebaldism (weaker health). The white-predator moon freeze was not picked | Answered |
+| D939 | F2.2, F1.5, F2.7 | How does the player control pigment? | Answered 2026-12-20 (lead): samples show carriers; a Sequencer pick as an edit; donors raise the chance (rabbit albino, pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo, calico cat chimerism). The same formula as rabbit for each donor is a plan default | Answered |
+| D940 | F2.2 | Where do the first pigment genes come from? | Answered 2026-12-20 (lead): a rare roll at hatch and the fossil biome. About 1 clone in 20 still shows a condition, rarer looks rarer. Asked about one carrier rate, the lead said "depends on the pigment gene right? some are rarer than others" (D941) | Answered |
+| D941 | F2.2 | How rare is each pigment gene? | Answered 2026-12-20 (lead): four tiers, albinism moved from very rare to rare, tuned in playtest. Common 1 in 8 carries, 1 in 100 shows; uncommon 1 in 20, 1 in 330; rare 1 in 40, 1 in 800; very rare (cyanism) 1 in 100, 1 in 1,000 | Answered |
+| D942 | F2.6 | How weak is albino sight? | Answered 2026-12-20 (lead): 15 % shorter notice distance, 30 % in bright daylight, tuned in playtest | Answered |
+| D943 | F2.2 | What does piebaldism cost? | Answered 2026-12-20 (lead): 10 % less health and 1 point lower hatch rate, tuned in playtest | Answered |
+| D944 | F2.0, F2.6 | How far does a melanistic carnivore shift to night? | Answered 2026-12-20 (lead): its sleep window edges move 2 hours, and darkness hides it better, tuned in playtest | Answered |
+| D945 | F2.2 | How common is vitiligo? | Answered 2026-12-20 (lead): 1 adult in 50; long stress makes it likelier, tuned in playtest | Answered |
+| D946 | F2.2 | How rare is chimerism? | Answered 2026-12-20 (lead): 1 egg in 500; calico cat DNA raises it, tuned in playtest | Answered |
+| D947 | F2.2 | Which biomes favour which pigment genes? | Answered 2026-12-20 (lead): snowy white, jungle and dark forest dark, badlands and savanna red, desert and beach pale, swamp and lush caves yellow and blue shifts; +50 % at a 100 % share, tuned in playtest | Answered |
+| D948 | F2.2, F1.1 | Pigment names snowy, jungle, savanna, beach and lush caves, but fossils keep only 9 biome groups. How does the map work? | Answered 2026-12-20 (lead): both "Map onto the 9 groups" and "Fossils remember the exact biome". Plan reading: the exact biome decides first; a biome not on the D947 map uses its group (taiga white, forest dark, desert pale, swamp and river yellow and blue shifts; plains, hills and caves nothing). Skin sets keep the groups | Answered |
 
 ## Change log
 
@@ -10722,3 +10750,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-17 (lead: looks of F1.5b and F1.6):** D914 to D918. The Basic and Advanced switch is two words with an underline. The Synthesis tab has an "Upgrades" box at the bottom left. The dinosaur-embryo syringe is pale yellow with the species icon. The Sequencer shows 0, 1, 2 or 4 chips.
 - **2026-12-17 (lead: synthesis start animation):** D930. F1.6: when a run starts, the embryo and the rings gather small, open and settle. The embryo floats while the run makes progress.
 - **2026-12-17 (lead: F1.6 task plan):** D931 to D934. One bird-embryo syringe makes one egg: the old Egg Printer takes the dinosaur-embryo syringe in F1.6, and the crafting recipe goes there, not in F1.7.
+- **2026-12-20 (lead: pigment genes):** D936 to D948. Fourteen pigment conditions become hidden genes for all species, with vitiligo by age and rare chimeras. Albinism weakens sight, melanism makes a night hunter, piebaldism costs health. They replace the albino and melanistic morph roll.
