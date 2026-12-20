@@ -2575,11 +2575,15 @@ Fourteen colour conditions are hidden genes that every species can carry (D936, 
   - **Red pigment:** anerythristic, erythristic.
   - **Pigment cells:** leucistic, piebald, abundant (stripes that grow and merge).
 - **Looks stack.** Conditions on different genes show together, for example an axanthic, melanistic animal.
+- **No two alike (D949).** Each animal rolls its own strength for a colour condition at hatch: 60 to 100 % of the way from its natural colours to the condition's colours. Two xanthic animals are both clearly yellow, one softer than the other. A young rolls its own strength; it does not inherit its parents'.
+- **Patches are its own (D950).** Young inherit a condition, never its patches: every animal rolls its own patch layout at hatch.
+  - **Piebald:** 1 to 8 white patches anywhere on the body, covering 10 to 80 % of it, from one small patch to an almost all-white animal.
+  - **Abundant:** each animal rolls how far its stripes grow, from slightly thicker stripes (20 %) to stripes merged into dark blocks with a little base colour showing (100 %) (D953).
 - **They filter the animal's own colours.** A condition changes the shown layer colours, the player's picks and inherited colours included, and the copies passed on stay unchanged. It works on every skin set and both sexes.
 - **Eyes, mouth, claws and the other detail layers change too**, as the condition needs: albino red-pink eyes, ino pink eyes, amelanistic orange eyes. This is the one exception to "fixed layers never change".
 - **Two conditions are not genes and are never passed on (D937):**
-  - **Vitiligo:** white spots appear on 1 adult in 50 a few in-game days after it is fully grown and spread over about 20 days. An animal that stays stressed a long time is twice as likely to get it (D945).
-  - **Chimerism:** 1 egg in 500, lab or nest, hatches with two colour sets split across its body and two eye colours (D946).
+  - **Vitiligo:** white spots appear on 1 adult in 50 a few in-game days after it is fully grown. An animal that stays stressed a long time is twice as likely to get it (D945). Each animal gets 5 to 20 spots and spreads at its own speed, over 10 to 40 in-game days. About a third stop spreading part way and stay lightly spotted for life (D951).
+  - **Chimerism:** 1 egg in 500, lab or nest, hatches with two colour sets across its body and two eye colours (D946). Its second colour set is a normal palette roll of its species. The split runs nose to tail, across the body or slanted, rolled per animal; 1 chimera in 5 shows a patchwork of large blocks of each set instead of one line (D952).
 
 **Rarity per lab clone (D940, D941).** About 1 clone in 20 shows a condition, as before. The rest of the time a clone may still carry one copy.
 
@@ -2672,7 +2676,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement. Pigment genes replace the albino and melanistic morph roll (D936 to D947).
+**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement. Pigment genes replace the albino and melanistic morph roll (D936 to D948). Each animal rolls its own condition strength and patch layout (D949 to D953).
 
 ### F2.3 Animations, sounds and visual effects per species
 
