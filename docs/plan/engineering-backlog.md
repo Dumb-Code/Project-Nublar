@@ -732,6 +732,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 - F1.7: Egg Printer.
 - F1.8: Incubator.
 - F1.10: only the shared code that every machine needs first.
+- F1.13: the update to GeckoLib 5.5.8 on both loaders (D412).
 
 **Order inside M1** (from the `Depends on` lines):
 
@@ -746,6 +747,8 @@ flowchart LR
   F14c --> F14d["F1.4d"]
   F111 --> F111b["F1.11b"]
   G3 --> F111b
+  F15b --> F113["F1.13"]
+  G3 --> F113
 ```
 
 F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5. F1.9 runs beside F1.6 in lane 2, and F1.11b (the Large Generator) follows it there.
@@ -3693,6 +3696,56 @@ None.
 
 **Changed since last review:** Recipe table approved with changes. Four machines cost about 50 iron, 4 gold and 14 quartz slabs. No stone in lab parts. Recipe book unlocks on the first fossil or amber. Ids renamed. Advancement list set. Two creative items per lab machine. A fourth species advancement waits for the tablet (D727).
 
+### F1.13: GeckoLib 5.5.8
+
+F1.13 moves both loaders to GeckoLib 5.5.8 and fits the dinosaur animation code to it (D412).
+
+- **Size:** S
+- **Depends on:** F1.5b and F1.6 merged, so one shared in-game round checks all three on the new version.
+- **Lane:** 1.
+- **Blocks:** F2.3, whose layers build on the GeckoLib 5.5.8 blend code. The M1 exit gate.
+- **Touches:** `gradle.properties`, `build-logic/src/main/groovy/multiloader-common.gradle`, `fabric/build.gradle`, `fabric.mod.json`, `RestartableAnimationController`, `DinoAnimator`, `Dinosaur.registerControllers`, their two unit tests, and the comments and docs that name the old versions.
+
+**In game:** machines, feeders and fences animate smoothly on a world of any age. Today they move in half-tick steps after about 58 hours of play on one world. Dinosaurs blend between walk, run, idle and actions as they do now, with no snap.
+
+#### What changes in GeckoLib
+
+Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). Not yet compiled or run with the mod. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
+
+| Change | Effect on the mod |
+| --- | --- |
+| `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps (D412) |
+| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reaches Molang. Its unit tests read the clock directly, so they can stay green while the clock does nothing in game. Six clip files use Molang time: Brachiosaurus, Gallimimus, Triceratops, both Tyrannosaurus files and Velociraptor |
+| A clip that blends out keeps its own Molang time | It can replace the reason for the carried clock: the old pose no longer jumps to time 0 in a blend |
+| `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It can replace a part of `blendToRest` |
+| `isAnimatingBones` is false when neither the clip nor the clip before it has bones | `blendToRest` and the hand-over read it |
+| Additive mode keeps a bone's model rotation | The fault behind D341 is fixed. D341 stays: F2.3 needs a weight and a bone filter for the head overlay, and GeckoLib's additive mode has neither |
+| Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker |
+
+#### Steps
+
+- [ ] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
+- [ ] Compile both loaders and run the unit tests before any code change. Write down each failure.
+- [ ] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
+- [ ] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
+- [ ] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
+- [ ] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
+- [ ] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
+- [ ] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
+
+#### Out of scope
+
+- New animation layers, new clips and any change of a blend length.
+- Updates of other libraries.
+
+#### Acceptance (both loaders)
+
+- `./gradlew build`, the unit tests and the server GameTests pass on both loaders.
+- `git grep geckolib_fabric_version` finds no build file, and both mod files ask for GeckoLib 5.5.8 or newer.
+- Unit test: at a game time of more than 58 hours, two partial ticks 0.1 apart give two different GeckoLib ticks, 0.1 apart.
+- Unit test: no bone jumps on the first frame of walk to run, idle to walk, walk to stop and a repeated attack.
+- In the shared in-game round: the existing scenes with a dinosaur, a machine and a fence pass. A golden picture that differs only in the light on a flat part goes to the lead as one before and after pair.
+
 ---
 ## M2. Dinosaurs
 
@@ -4853,7 +4906,7 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 F2.3 gives each species its own clips, sounds and visual effects, with no borrowed assets.
 
 - **Size:** XL
-- **Depends on:** F2.1 part B, F2.2
+- **Depends on:** F1.13, F2.1 part B, F2.2
 - **Touches:** `MOD/animations/entity/*`, `MOD/geo/entity/*` (control bones only), `MOD/sounds/entity/**`, `MOD/sounds.json`, `J/registry/SoundInit`, `ThreatDisplay`, `DinoAnimator`, `DinosaurRenderer`, `IdleSway`, new bone updaters, the clip and event tables of F2.1, new particle types and client effect classes, overlay layers.
 
 **In game:** each species moves, eats, drinks, calls, sleeps, fights and dies with its own clips and its own sounds. No species borrows another's roar or clip. Heads turn toward what the animal watches, tails swing behind turns, and no gap opens at a joint.
