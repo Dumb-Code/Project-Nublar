@@ -2444,7 +2444,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon hum | A hum loop near a pylon | Placeholder | F3.2 | Stand-in: the fence hum loop obj_electric_fence_lp.ogg |
-| Large Generator running loop | Running | Placeholder | F1.11b | Stand-in: REPO machines/_common/sounds/mechanical/ (generic). Generators get sounds of their own (Machine sounds rule) |
+| Large Generator running loop | Running | Placeholder | F1.11b | Stand-in: REPO `machines/_common/sounds/conveyor/obj_conveyor_lp.ogg` (the lead's pick, D977), to be in the mod as `sounds/block/large_generator/run.ogg`. Generators get sounds of their own (Machine sounds rule) |
 | Large Generator ignite | Fuel starts to burn | Missing | F1.11b | Artist makes it |
 | Large Generator fuel out | The last fuel burns out, the buffer runs down | Missing | F1.11b | Artist makes it |
 
@@ -2459,7 +2459,7 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F1.11b | Agent makes it (D310): the Basic Generator frame, 16 rows taller, with four slot frames and a bolt box; no flame icon. By `tools/generator/make_large_generator_assets.py` |
+| Large Generator screen | A screen of its own: four fuel slots, the bolt, energy bar, network load | Missing | F1.11b | Agent makes it (D310): the Basic Generator frame, 16 rows taller, with four slot frames and a bolt box; no flame icon. By `tools/generator/make_large_generator_assets.py` |
 
 **Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art. Its hull is pine green, and a dye mask lets the player dye it (D534).
 

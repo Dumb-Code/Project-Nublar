@@ -3592,7 +3592,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 #### Produces and art
 
 - **Produces:** `GeneratorBlockEntity` (large).
-- **Art:** see Art list → Power (the Large Generator rows). The lead closed the package with the three sound rows open (2026-12-21). The item shows the machine's model and needs no sprite. An agent makes the screen frame from the Basic Generator's (D310).
+- **Art:** see Art list → Power (the Large Generator rows). The package may close with the three sound rows open (D977). The item shows the machine's model and needs no sprite. An agent makes the screen frame from the Basic Generator's (D310).
 
 #### Acceptance (both loaders)
 
