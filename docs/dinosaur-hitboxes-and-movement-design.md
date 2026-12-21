@@ -52,7 +52,7 @@
 | Hit parts | Hits land on visible sections | Unspawned square parts, aligned IDs | Vanilla dragon, Alex's Caves, Ice and Fire CE |
 | Server truth | Parts follow the animation | Baked poses and a synced pose state | New |
 | Neck and tail bend | Hit parts and model agree near blocks | Server IK, synced bend side | New |
-| Leg IK | Feet on the ground | Client only, with distance detail | CHAOS branch code, reworked |
+| Leg IK | Feet on the ground | Client only, with distance detail | Nublar's own direct solver, by the Book of Dragons method (D956) |
 | Growth | Box, parts and model grow together | 26.2 `scale` attribute, growth guard | Vanilla 26.2, Fossils |
 
 ## Terms
@@ -115,8 +115,8 @@ The lead made these decisions after the research and the review. Each row gives 
 | Body pose | The server lifts, pitches and rolls the body to fit the ground under the feet, and syncs 3 bytes when they change. The model and the torso, neck and tail parts follow it. Leg parts do not move (D380). | — |
 | Ground reads | One block-top sampler for the body pose and the leg IK. It reads block shapes directly, with no raycasts (D381). | Ground raycasts |
 | Leg IK | Client only, visual only. Once per tick, lerped per frame, within 32 blocks. Every other tick from 32 to 48 blocks. A leg root shift with no knee solve from 48 to 64 blocks. None past 64 blocks (D393). | CHAOS branch: per-frame solve and server step planner |
-| Leg IK foot target and guards | The foot target keeps the clip's lift. The kept solver gets reach, straight-leg, knee-plane and joint-limit tests (D403). | — |
-| CHAOS branch IK code | Part of the mod. The team uses it together with its sources: Mowzie's Mobs, the spider repo and others that apply. Credit is given as the Mowzie's Mobs terms require. The lead handles licence questions. | — |
+| Leg IK foot target and guards | The foot target keeps the clip's lift. The solver gets reach, straight-leg, knee-plane and joint-limit tests (D403). | — |
+| CHAOS branch IK code | Not used for the legs (D956). Part of the mod as the closest fit for a later neck reach chain. The team uses it together with its sources: Mowzie's Mobs, the spider repo and others that apply. Credit is given as the Mowzie's Mobs terms require. The lead handles licence questions. | — |
 | Head contact | Eating and drinking count only when the head touches the source. The animal must be able to reach it. | — |
 | Neck reach IK | Deferred until eating and drinking animations exist | — |
 
@@ -694,7 +694,7 @@ Both are in [Movement](#corner-test-and-the-follower-danger-term). They reduce h
 | Weight by gait | Full when standing, less when walking, 30 % when running, so run clips keep their stride (D381). |
 | Ground reads | The ground sampler above. It reads block shapes directly and creates no entity. |
 | Foot target | The sampled ground under the foot plus the height at which the clip holds that foot above the model's ground plane. A foot that the clip lifts stays lifted (D403, AzureLib review AZ6). |
-| Solver guards | Unit tests on the kept solver: a target at or past full reach gives finite angles, a leg that is straight at rest bends to the species' knee side, the knee stays in the clip's plane, and the joint limits apply after each solver step (D403, AZ5). |
+| Solver guards | Unit tests on the leg solver: a target at or past full reach gives finite angles, a leg that is straight at rest bends to the species' knee side, the knee stays in the clip's plane, and the joint limits hold the fold before the aim (D403, AZ5, D956). |
 
 The frame rate matters here. With 20 Gallimimus on screen, colour layers already cost about 80 % of the frame, at about 26 fps ([herd-movement handoff](../docs/superpowers/handoffs/2026-10-09-herd-movement-handoff.md)).
 
