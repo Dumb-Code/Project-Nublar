@@ -2646,7 +2646,8 @@ All chances and sizes are start values, tuned in playtest.
 
 - **Horn sets:** the model has four horn sets. Each animal shows exactly one horn set.
 - **Horn colours:** Brown, Grey and Black, from the art's colour files. Each animal shows exactly one horn colour. The colour is a choice among the files, not a tint layer.
-- **Genes:** horn set and horn colour are look genes. The player picks and edits each one in the Sequencer, like the other look choices.
+- **Yellow horn tips (D954):** a yellow tip drawn over the horn tips, on any horn colour. About 1 lab clone in 10 has them; the player can also pick them in the Sequencer.
+- **Genes:** horn set, horn colour and yellow tips are look genes. The player picks and edits each one in the Sequencer, like the other look choices.
 - **Bred young:** takes each horn trait from a random parent, one roll per trait.
 
 #### Stuck arrows

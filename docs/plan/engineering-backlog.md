@@ -4806,8 +4806,9 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - The model has four horn sets. Each animal draws exactly one horn set in exactly one horn colour.
 - One art file paints one horn set: `Horn1` paints set 2, `Horn2` set 3, `Horn3` set 1 and `Horn4` set 4. Each file also paints the shared nose horn, beak and frill spikes.
 - Horn colour is a choice among the art's colour files (Brown, Grey, Black). It is not a tint layer.
-- Horn set and horn colour are look genes. They are choice genes: the player picks and edits them in the Sequencer Advanced view.
-- Breeding: a young takes the horn set and the horn colour each from a random parent, one roll per trait.
+- Yellow horn tips (D954): an on/off look gene that draws the horn set's `Black/Yellow/Trike_Black_Horn<N>_Yellow.png` tip layer over the horn, on any horn colour. An unedited lab clone rolls it on at 1 in 10; the player can also pick it in the Sequencer.
+- Horn set, horn colour and yellow tips are look genes. They are choice genes: the player picks and edits them in the Sequencer Advanced view.
+- Breeding: a young takes the horn set, the horn colour and the yellow tips each from a random parent, one roll per trait.
 - The horn set and horn colour of a clone that the player does not edit: value open, lead decides.
 
 ##### Skin sets on other models (D809)
@@ -10591,6 +10592,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D951 | F2.2 | How varied is vitiligo? | Answered 2026-12-20 (lead): 5 to 20 spots, each animal spreads over 10 to 40 in-game days, about a third stop part way, tuned in playtest | Answered |
 | D952 | F2.2 | How varied is a chimera? | Answered 2026-12-20 (lead): the split runs in any direction, some show a patchwork instead, and the second colour set is a normal palette roll, tuned in playtest. Follow-up: 1 chimera in 5 is a patchwork | Answered |
 | D953 | F2.2 | Does abundism vary per animal? | Answered 2026-12-20 (lead): yes, each animal rolls its stripe growth from 20 % (slightly thicker) to 100 % (merged into dark blocks), tuned in playtest | Answered |
+| D954 | F2.2 | The art has yellow Triceratops horn tips (Black/Yellow files, tips only). Are they in the game, and how? | Answered 2026-12-20 (lead): yes, a yellow-tip look gene on any horn colour; about 1 lab clone in 10 rolls it, and the Sequencer can pick it | Answered |
 
 ## Change log
 
@@ -10763,3 +10765,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-17 (lead: F1.6 task plan):** D931 to D934. One bird-embryo syringe makes one egg: the old Egg Printer takes the dinosaur-embryo syringe in F1.6, and the crafting recipe goes there, not in F1.7.
 - **2026-12-20 (lead: pigment genes):** D936 to D948. Fourteen pigment conditions become hidden genes for all species, with vitiligo by age and rare chimeras. Albinism weakens sight, melanism makes a night hunter, piebaldism costs health. They replace the albino and melanistic morph roll.
 - **2026-12-20 (lead: pigment variation):** D949 to D953. Each animal rolls its own condition strength and its own piebald, abundant, vitiligo and chimera layout; young inherit the condition, never the layout.
+- **2026-12-20 (lead: Triceratops horn tips):** D954. Yellow horn tips are a look gene on any horn colour, 1 lab clone in 10, Sequencer pick.

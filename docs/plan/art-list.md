@@ -191,7 +191,6 @@ The Decisions register in the Engineering backlog holds the answers to all other
 - Q20. **Vehicle dye tint (artist).** Dye tints the colours of a vehicle. Which parts of each Jeep and Explorer texture take the tint?
 - Q22. **Triceratops horn files (artist and lead).**
   - Each horn colour has a `v1` and a `v2` file per horn set. `v2` also paints horn colour on the two frill cheeks. What is `v2` for, and which file ships?
-  - Is Black/Yellow a fourth horn colour, or an overlay on Black?
   - The mod uses the `v1` files today.
 
 ---
@@ -924,7 +923,8 @@ REPO folders: textures/_skins/jp3_female/ and jp3_male/. None is in the mod.
 - One file paints one horn set: `Horn1` paints set 2, `Horn2` set 3, `Horn3` set 1 and `Horn4` set 4.
 - Each file also paints the shared nose horn, beak and frill spikes.
 - Each animal draws one horn set in one horn colour. Horn colour is a choice among the colour files Brown, Grey and Black. It is not a tint layer.
-- Open for the artist and lead: the `v2` files and the Black/Yellow overlays (Q22).
+- Yellow horn tips (D954): the Black/Yellow files are tip overlays, drawn over the horn on any horn colour when the animal has the yellow-tip gene.
+- Open for the artist and lead: the `v2` files (Q22).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
