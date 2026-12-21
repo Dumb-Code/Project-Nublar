@@ -38,9 +38,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Basic Generator and the Creative Generator ({@link Kind}). The block entity
- * ({@link GeneratorBlockEntity}) makes and holds the energy; the block opens its screen and
- * switches it on and off.
+ * The Basic and Creative Generators and the base for the Large Generator ({@link Kind}). The
+ * block entity ({@link GeneratorBlockEntity}) makes and holds the energy. A generator with
+ * several cells identifies its core through {@link #isSource}.
  *
  * <p>Only the Basic Generator has {@link #LIT} and {@link #FACING}: it faces the player who placed
  * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
@@ -97,6 +97,16 @@ public class GeneratorBlock extends BaseEntityBlock {
     /** Returns which generator this block is. */
     public Kind kind() {
         return this.kind;
+    }
+
+    /**
+     * Returns whether this cell owns the generator's power source. A generator with several cells
+     * overrides this to return true only at its core.
+     *
+     * @param state the state of this generator cell
+     */
+    public boolean isSource(BlockState state) {
+        return true;
     }
 
     @Override
@@ -206,7 +216,9 @@ public class GeneratorBlock extends BaseEntityBlock {
         /** The Basic Generator: burns furnace fuel, faces the placer and gives light while lit. */
         BASIC("basic"),
         /** The Creative Generator: full every tick; no facing and no light. */
-        CREATIVE("creative");
+        CREATIVE("creative"),
+        /** The Large Generator has one source and fifteen other conducting cells. */
+        LARGE("large");
 
         /** The codec of a kind, by its name. */
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);

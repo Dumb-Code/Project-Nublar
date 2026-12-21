@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.power;
 
 import static net.dumbcode.projectnublar.power.ConduitPaths.COPPER;
 import static net.dumbcode.projectnublar.power.ConduitPaths.GENERATOR;
+import static net.dumbcode.projectnublar.power.ConduitPaths.GENERATOR_CELL;
 import static net.dumbcode.projectnublar.power.ConduitPaths.GOLD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -30,6 +31,33 @@ class ConduitPathsTest {
         contact(1);
         compute(DEFAULTS);
         assertEquals(0, losses.get(pos(1)));
+    }
+
+    @Test
+    void aGeneratorCellCarriesPowerWithNoLoss() {
+        start(0);
+        conductor(pos(1), GENERATOR_CELL);
+        conductor(pos(2), GENERATOR_CELL);
+        copper(3, 3);
+        contact(4);
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(pos(4)));
+    }
+
+    @Test
+    void aGeneratorCellIsNoStartOfALine() {
+        PowerNetwork network = new PowerNetwork(1);
+        network.addConductor(pos(0), GENERATOR);
+        network.addConductor(pos(1), GENERATOR_CELL);
+        assertEquals(2, network.conductorCount());
+        assertEquals(1, network.sourceCount());
+
+        start(0);
+        copper(1, 4);
+        conductor(pos(5), GENERATOR_CELL);
+        contact(6);
+        compute(DEFAULTS);
+        assertEquals(100, losses.get(pos(6)));
     }
 
     @Test

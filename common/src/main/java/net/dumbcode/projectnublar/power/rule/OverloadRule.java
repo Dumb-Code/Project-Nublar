@@ -1,9 +1,6 @@
 package net.dumbcode.projectnublar.power.rule;
 
-/**
- * The overload rule of a power network: a demand above the supply of its burning generators trips
- * every generator on it, and they start again when the supply covers the demand.
- */
+/** The overload, reserve and restart rules for a power network. */
 public final class OverloadRule {
 
     private OverloadRule() {
@@ -11,14 +8,14 @@ public final class OverloadRule {
     }
 
     /**
-     * Returns whether a network trips its generators. A network with no burning supply is not
-     * overloaded: it has no power. A demand equal to the supply does not trip.
+     * Returns whether a network would trip without a reserve. A network with no burning supply
+     * cannot overload. A demand equal to the supply does not trip.
      *
      * @param demandFePerTick the source load including line loss, at least 0
      * @param burningSupplyFePerTick the rated output of the network's generators that are switched
      *     on and burn, at least 0
      * @param overloadTrips the value of {@code power.overload_trips}; {@code false} never trips
-     * @return {@code true} when the generators trip
+     * @return {@code true} when the network needs a ride to avoid a trip
      * @throws IllegalArgumentException if a value is below 0
      */
     public static boolean trips(
@@ -27,6 +24,16 @@ public final class OverloadRule {
         return overloadTrips
                 && burningSupplyFePerTick > 0
                 && demandFePerTick > burningSupplyFePerTick;
+    }
+
+    /**
+     * Returns the FE a ride must add to the normal offers to cover the load, including line loss.
+     *
+     * @throws IllegalArgumentException if either value is negative
+     */
+    public static long rideNeedFe(long loadFePerTick, long offeredFe) {
+        checkNotNegative(loadFePerTick, offeredFe);
+        return Math.max(0L, loadFePerTick - offeredFe);
     }
 
     /**

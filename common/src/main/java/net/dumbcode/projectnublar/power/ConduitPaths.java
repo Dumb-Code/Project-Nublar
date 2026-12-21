@@ -18,6 +18,7 @@ final class ConduitPaths {
     static final byte GENERATOR = 0;
     static final byte COPPER = 1;
     static final byte GOLD = 2;
+    static final byte GENERATOR_CELL = 3;
 
     private static final Direction[] directions = Direction.values();
     private static final int UNREACHED = Integer.MAX_VALUE;
@@ -41,7 +42,7 @@ final class ConduitPaths {
 
         private int step(byte tier) {
             return switch (tier) {
-                case GENERATOR -> 0;
+                case GENERATOR, GENERATOR_CELL -> 0;
                 case COPPER -> copper;
                 case GOLD -> gold;
                 default -> throw new IllegalArgumentException("Unknown conductor tier " + tier);

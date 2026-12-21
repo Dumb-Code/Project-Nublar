@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.power.rule;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +37,14 @@ class OverloadRuleTest {
     void theSwitchOffNeverTrips() {
         assertFalse(
                 OverloadRule.trips(PowerBudget.SECOND_PADDOCK_FE_PER_TICK, ONE_GENERATOR, false));
+    }
+
+    @Test
+    void theNeedIsLoadLessOffersAndNeverBelowZero() {
+        assertEquals(200L, OverloadRule.rideNeedFe(1000, 800));
+        assertEquals(0L, OverloadRule.rideNeedFe(800, 800));
+        assertEquals(0L, OverloadRule.rideNeedFe(700, 800));
+        assertEquals(3_000_000_000L, OverloadRule.rideNeedFe(3_000_000_800L, 800));
     }
 
     @Test

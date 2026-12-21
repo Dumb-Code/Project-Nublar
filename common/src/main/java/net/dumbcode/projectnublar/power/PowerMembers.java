@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.power;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -48,15 +49,19 @@ final class PowerMembers {
         return ConduitBlock.isConductor(state);
     }
 
-    /** Returns the stored tier of a known conductor. Only generators have no conduit loss. */
+    /** Returns the tier of a known conductor. Only a generator's source cell starts a line. */
     static byte conductorTier(BlockState state) {
-        if (!(state.getBlock() instanceof ConduitBlock conduit)) {
-            return ConduitPaths.GENERATOR;
+        Block block = state.getBlock();
+        if (block instanceof ConduitBlock conduit) {
+            return switch (conduit.tier()) {
+                case COPPER -> ConduitPaths.COPPER;
+                case GOLD -> ConduitPaths.GOLD;
+            };
         }
-        return switch (conduit.tier()) {
-            case COPPER -> ConduitPaths.COPPER;
-            case GOLD -> ConduitPaths.GOLD;
-        };
+        if (block instanceof GeneratorBlock generator && !generator.isSource(state)) {
+            return ConduitPaths.GENERATOR_CELL;
+        }
+        return ConduitPaths.GENERATOR;
     }
 
     /**
