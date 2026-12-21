@@ -122,19 +122,19 @@ Status words:
 | Lab items | 12 | 3 | 2 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 11 | 0 | 0 |
-| Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
+| Park power | 0 | 0 | 4 | 1 | 6 | 0 | 0 |
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **104** | **175** | **70** | **453** | **33** | **3** |
+| **Total (without guns)** | **250** | **104** | **175** | **70** | **452** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1085 (guns not included).
-- **Work left:** 802 rows (453 to make, 70 to export or convert, 175 to import, 104 to check in game), plus 33 shared files for the artist to confirm.
+- **Counted rows:** 1084 (guns not included).
+- **Work left:** 801 rows (452 to make, 70 to export or convert, 175 to import, 104 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 250.
-- **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 53 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -2405,10 +2405,10 @@ Milestone: Park.
 - The player sets the height of a pylon pole.
 - A fence post keeps its height of 3 or 8 blocks.
 
-**To make (4)**
+**To make (3)**
 
 - Sounds (1): Pylon hum (placeholder).
-- Sprites (2): Large Generator item; Pylon head item.
+- Sprites (1): Pylon head item.
 - GUI (1): Large Generator screen.
 
 **To import (4)**
@@ -2452,14 +2452,14 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator item | Inventory | Missing | F1.11b | None |
 | Pylon head item | Inventory | Missing | F3.2 | None |
+| Large Generator item | Inventory | No art needed (the item shows the machine model) | F1.11b | By `tools/generator/make_large_generator_assets.py` |
 
 ### GUI
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F1.11b | None |
+| Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F1.11b | Agent makes it (D310): the Basic Generator frame, 16 rows taller, with four slot frames and a bolt box; no flame icon. By `tools/generator/make_large_generator_assets.py` |
 
 **Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art. Its hull is pine green, and a dye mask lets the player dye it (D534).
 

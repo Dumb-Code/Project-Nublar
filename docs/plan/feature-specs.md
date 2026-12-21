@@ -3692,7 +3692,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 - **Grow.** The fences of a larger park need more power than the machines, so the player builds a Large Generator.
 - **Pump.** The player works a pump handle on the machine to switch it on and off (D530).
 - **Dye.** The Large Generator is pine green. The player can dye it (D534).
-- **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows the fuel, the flame, the energy and the line status.
+- **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the height of that pylon pole. Pylons hum.
 - **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable follows any slope, like a fence wire.
 - **Fuel ends.** The generator runs on its buffer for about 5 s. Then the lamps go dark post by post over about 2 s.
@@ -3777,7 +3777,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 
 #### Screen
 
-- The Large Generator has a screen of its own: fuel slots, a burning flame, an energy bar and the line status.
+- The Large Generator has a screen of its own: four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977).
 
 #### Animations
 
