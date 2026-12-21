@@ -477,7 +477,7 @@ and time left. `J/client/processor/` draws the screen and the model.
   ring takes the place of the blue marks during work. The marks return at rest. Both screens
   close to a line and then a dot that fades to black. On startup they open from a dot to a line
   and then to the full picture.
-- Use vanilla dye on any cell of the finished machine to colour its black panels. The master saves and syncs the dye. The renderer applies a dye mask. The idle model reads the colour from `SequencerDyeCache` through a block tint.
+- Use vanilla dye on any cell of the finished machine to colour its black panels. The master saves and syncs the dye. The renderer applies a dye mask. The idle model reads the colour from `MachineDyeCache` through a block tint.
 - Pick block on any machine cell gives the creative item that places the assembled machine. This also works on an unfinished machine. The item places a full buffer and uses the standard configuration, including when the player picks with data.
 
 ### 4.4 Egg printer and incubator
