@@ -221,6 +221,60 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "ananimalsavedwithouthiddencoloursloadswithnone",
                 () -> ApplyColourGameTests::anAnimalSavedWithoutHiddenColoursLoadsWithNone);
+        // The named variants and the variant of the biome on the server (F1.5b Task 24).
+        TEST_FUNCTIONS.register(
+                "athreegenevariantapplieswithnofreeeditslot",
+                () -> NamedVariantGameTests::aThreeGeneVariantAppliesWithNoFreeEditSlot);
+        TEST_FUNCTIONS.register(
+                "agenethatisnotisolatedisrefused",
+                () -> NamedVariantGameTests::aGeneThatIsNotIsolatedIsRefused);
+        TEST_FUNCTIONS.register(
+                "adriveat99percentisrefused",
+                () -> NamedVariantGameTests::aDriveAt99PercentIsRefused);
+        TEST_FUNCTIONS.register(
+                "anamedvariantwishofanoldversionisrefused",
+                () -> NamedVariantGameTests::aNamedVariantWishOfAnOldVersionIsRefused);
+        TEST_FUNCTIONS.register(
+                "aforgededitofalockedgeneisrefused",
+                () -> NamedVariantGameTests::aForgedEditOfALockedGeneIsRefused);
+        TEST_FUNCTIONS.register(
+                "askinthatthespecieslacksisrefused",
+                () -> NamedVariantGameTests::aSkinThatTheSpeciesLacksIsRefused);
+        TEST_FUNCTIONS.register(
+                "apickwithahealtheditinonewishpasses",
+                () -> NamedVariantGameTests::aPickWithAHealthEditInOneWishPasses);
+        TEST_FUNCTIONS.register(
+                "athousandhatchesneverpickanamedvariant",
+                () -> NamedVariantGameTests::aThousandHatchesNeverPickANamedVariant);
+        TEST_FUNCTIONS.register(
+                "ayoungdoesnotinheritthename",
+                () -> NamedVariantGameTests::aYoungDoesNotInheritTheName);
+        TEST_FUNCTIONS.register(
+                "anamedvariantgeneshowsontheeggandtheanimal",
+                () -> NamedVariantGameTests::aNamedVariantGeneShowsOnTheEggAndTheAnimal);
+        TEST_FUNCTIONS.register(
+                "therowthepreviewandthetubehaveonevariant",
+                () -> NamedVariantGameTests::theRowThePreviewAndTheTubeHaveOneVariant);
+        TEST_FUNCTIONS.register(
+                "adriveswapdropsthepickatsynthesis",
+                () -> NamedVariantGameTests::aDriveSwapDropsThePickAtSynthesis);
+        TEST_FUNCTIONS.register(
+                "anuntouchedsequencerprintsthebiomevariant",
+                () -> NamedVariantGameTests::anUntouchedSequencerPrintsTheBiomeVariant);
+        TEST_FUNCTIONS.register(
+                "arefusedbegintakesnobase", () -> NamedVariantGameTests::aRefusedBeginTakesNoBase);
+        TEST_FUNCTIONS.register(
+                "adriveat99percentdropsthekeptpickandstoresthehealthedit",
+                () ->
+                        NamedVariantGameTests
+                                ::aDriveAt99PercentDropsTheKeptPickAndStoresTheHealthEdit);
+        // The named-variant log line and the debug preset command (F1.5b Task 26).
+        TEST_FUNCTIONS.register(
+                "arangechangelogsthecutgenesonetime",
+                () -> PresetCommandGameTests::aRangeChangeLogsTheCutGenesOneTime);
+        TEST_FUNCTIONS.register(
+                "debugpresetchangesnothingandneedslevel2",
+                () -> PresetCommandGameTests::debugPresetChangesNothingAndNeedsLevel2);
     }
 
     private GeneTestInit() {

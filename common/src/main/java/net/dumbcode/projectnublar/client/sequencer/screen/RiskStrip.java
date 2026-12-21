@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -487,9 +488,7 @@ final class RiskStrip extends AbstractWidget {
             this.lines.clear();
             DinoData genome =
                     genomeOfBegin(
-                            stored,
-                            picked,
-                            base -> EditContext.of(drive, EditPage.baseSpecies(base)));
+                            stored, picked, base -> EditContext.of(drive, factsOf(base, stored)));
             if (genome == null) {
                 return;
             }
@@ -498,6 +497,15 @@ final class RiskStrip extends AbstractWidget {
             for (Component line : summary(risk, genome, editing.gates())) {
                 this.lines.add(FittedText.of(line, MAX_WIDTH, font, false));
             }
+        }
+
+        /**
+         * Returns the facts of a base species, with the variants of the Edit tab's view when the
+         * view is of that species: it is of the Sequencer's stored genome (F1.5b Task 25).
+         */
+        private static BaseSpecies factsOf(@Nullable EntityType<?> base, DinoData stored) {
+            boolean ofBase = base != null && base == stored.getBaseDino();
+            return EditPage.baseSpecies(base, ofBase ? EditView.current() : null, BaseSpecies::of);
         }
 
         /**

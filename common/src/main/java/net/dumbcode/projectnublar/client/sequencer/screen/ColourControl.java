@@ -460,9 +460,15 @@ final class ColourControl {
     private void selectLayer(VariantLayer key) {
         this.state.select(key);
         this.tools.reselect();
-        this.model = null;
-        // Before the next frame: a click on the wheel can come in this one.
+        // The next frame shows the whole window again.
+        this.candidateModel = null;
+        // A click on the wheel can come before it, so the tools take the new layer now.
         this.notes.follow(EditView.current(), key, this.locked);
+        EditModel shown = this.model;
+        if (shown != null) {
+            int startRgb = ColourRules.startRgb(shown, key);
+            this.layerTools.follow(key, selectedColour(), startRgb, this.notes.lock());
+        }
         updateVisibility();
     }
 

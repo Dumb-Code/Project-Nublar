@@ -316,14 +316,14 @@ class GeneControlTest {
         var sent = new AtomicReference<DinoData>();
         var layers = new ChoiceList.Layers(changed::set, () -> sent.set(changed.get()));
         layers.visible = true;
-        layers.show(model(100, male), String::length, -1, List.of());
+        layers.show(model(100, male), String::length, -1);
         KeyEvent tab = new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0);
         assertTrue(layers.keyPressed(tab)); // Base
         assertTrue(layers.keyPressed(tab)); // Belly
         assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, GLFW.GLFW_MOD_SHIFT)));
         var belly = new VariantLayer("sorna", "belly");
         assertEquals(belly, ChoiceList.order(model(100, sent.get())).get(1));
-        layers.show(model(100, sent.get()), String::length, -1, List.of());
+        layers.show(model(100, sent.get()), String::length, -1);
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "place", layers.rows().get(4).name(), 2, 2),
                 layers.getMessage());

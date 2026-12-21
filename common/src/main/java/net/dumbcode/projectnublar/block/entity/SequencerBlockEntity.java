@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -390,10 +391,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * EditRules#storedGenome}): the colours that the colour rules give, the sure flag of the click
      * or of the stored genome, the drive's id as its source and no rolled value. A drive with no id
      * gets one first, as at a screen opening ({@link #nameDrive}), so the copy can name it: the
-     * screen's check passes a drive that went in after the screen opened. An empty slot is refused
-     * here ({@link EditVerdict#NO_DRIVE}), because the check cannot tell it from a blank drive. A
-     * refused wish changes nothing, and the genome goes to the clients again, so the screen that
-     * sent the wish takes the stored genome back. The server thread only.
+     * screen's check passes a drive that went in after the screen opened. A named variant that the
+     * drive no longer allows leaves the wish before the check, so the other edits are stored ({@link
+     * NamedVariants#withoutLostPick}). An empty slot is refused here ({@link EditVerdict#NO_DRIVE}),
+     * because the check cannot tell it from a blank drive. A refused wish changes nothing, and the
+     * genome goes to the clients again, so the screen that sent the wish takes the stored genome
+     * back. The server thread only.
      *
      * @param wish the genome that the screen sent; not kept
      * @param base the facts of the wish's base species
@@ -409,6 +412,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             return EditVerdict.NO_DRIVE;
         }
         EditContext context = EditContext.of(drive, base);
+        wish = NamedVariants.withoutLostPick(wish, this.dinoData, context);
         EditVerdict verdict = EditRules.check(wish, context, this.dinoData);
         if (verdict == EditVerdict.OK) {
             setDinoData(EditRules.storedGenome(wish, context, this.dinoData));
@@ -526,7 +530,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      *
      * @param picked the dinosaur of the Sequence tab's selection, which Edit data with no dinosaur
      *               base takes when the drive holds it at the clone threshold; null for none
-     * @param base the server's facts for the stored base before the pick
+     * @param base the server's facts for the base that the run prints ({@link #dinosaurBase} of
+     *             the pick); Begin takes that base only after its checks
      * @return true when the run started
      * @throws NullPointerException if the base facts are null
      */
@@ -564,7 +569,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             beginRun(stored.copy(), hiddenColours());
             return;
         }
-        boolean isClean = chosen.equals(DefaultBase.cleanGenome(stored.getBaseDino()));
+        // Below 100 % DNA a clean genome has the biome's variant too.
+        DinoData clean = DefaultBase.cleanGenome(stored.getBaseDino());
+        boolean isClean = chosen.equals(EditRules.genomeToPrint(clean, context));
         beginRun(
                 EditRules.storedGenome(chosen, context, chosen),
                 isClean ? HiddenColours.NONE : hiddenColours());
@@ -656,22 +663,35 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * @return true when the Edit data has a dinosaur base now
      */
     public boolean takeDinosaurBase(@Nullable EntityType<?> picked) {
-        if (DefaultBase.isDinosaur(this.dinoData.getBaseDino())) {
-            return true;
+        EntityType<?> base = dinosaurBase(picked);
+        if (base == null || base == this.dinoData.getBaseDino()) {
+            return base != null;
+        }
+        BaseSpecies facts = BaseSpecies.of(base, (SpeciesProjection) null);
+        return applyEdit(DefaultBase.cleanGenome(base), facts) == EditVerdict.OK;
+    }
+
+    /**
+     * Returns the dinosaur base of the Edit data, else the one that {@link #takeDinosaurBase}
+     * takes for this pick. Writes nothing, so Begin can read the facts of the base before its
+     * checks.
+     *
+     * @param picked the dinosaur that the client picks, or null for none
+     * @return the base, or null when the Edit data and the drive give none
+     */
+    public @Nullable EntityType<?> dinosaurBase(@Nullable EntityType<?> picked) {
+        EntityType<?> stored = this.dinoData.getBaseDino();
+        if (DefaultBase.isDinosaur(stored)) {
+            return stored;
         }
         DriveData drive = driveInSlot();
         EditGates gates = NublarConfig.editing().gates();
         if (drive == null
                 || DefaultBase.missing(drive, DefaultBase::isDinosaur, gates)
                         != DefaultBase.Missing.NONE) {
-            return false;
+            return null;
         }
-        EntityType<?> base = DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
-        if (base == null) {
-            return false;
-        }
-        BaseSpecies facts = BaseSpecies.of(base, (SpeciesProjection) null);
-        return applyEdit(DefaultBase.cleanGenome(base), facts) == EditVerdict.OK;
+        return DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
     }
 
     /**

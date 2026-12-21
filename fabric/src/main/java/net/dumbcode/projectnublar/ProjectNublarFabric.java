@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.data.ColourConfigCheck;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
@@ -113,6 +114,8 @@ public class ProjectNublarFabric implements ModInitializer {
         // inside register. It loads the server file later, when a server starts.
         TeamRebornEnergySwitch.init();
         ColourConfigCheck.listen();
+        // After the check above, which can load the species again: the log reads the last load.
+        RuleReloads.onChange(NamedVariantLog::log);
         // Each load and reload of the server file counts as a reload of the Sequencer's rules.
         ModConfigEvents.loading(Constants.MODID).register(ProjectNublarFabric::countRules);
         ModConfigEvents.reloading(Constants.MODID).register(ProjectNublarFabric::countRules);

@@ -488,7 +488,8 @@ public class DinoData {
 
     /**
      * Returns the genome that a bred young of this animal hatches from: a copy with no rolled
-     * values, the gender choice Random (not sure) and no old gender gene. The young's own hatch
+     * values, the gender choice Random (not sure), no old gender gene and no named variant: its
+     * name and genes are this animal's alone, and the skin stays (D800). The young's own hatch
      * roll ({@link CloneRoll}) then gives it a gender at even odds, as for an unedited egg,
      * whatever gender this genome picked, held or rolled.
      *
@@ -500,7 +501,7 @@ public class DinoData {
                 false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive()));
         // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
         young.advancedGenes.remove(GENDER_GENE);
-        return young;
+        return NamedVariants.withoutName(young);
     }
 
     /** A copy of this genome with {@code fields} as its F1.5 fields. */
@@ -646,8 +647,9 @@ public class DinoData {
     }
 
     /**
-     * Returns the player's number edits with donor effects and trade-offs, and the egg's other
-     * display values. A hatch roll must affect neither a displayed gene nor the old gender tag.
+     * Returns the player's number edits and the genes of a named variant, with donor effects and
+     * trade-offs, and the egg's other display values. A hatch roll must affect neither a displayed
+     * gene nor the old gender tag.
      */
     public EggValues eggValues() {
         DinoData egg = variation().isEmpty() ? this : withVariation(CloneVariation.EMPTY);
@@ -665,8 +667,9 @@ public class DinoData {
             return new EggValues(Map.of(), 0, choice, incubationTimeLeft);
         }
 
-        if (advancedGenes.isEmpty()
-                || advancedGenes.size() == 1 && advancedGenes.containsKey(GENDER_GENE)) {
+        Map<Genes.Gene, Double> variantGenes = lookChoices().phenotype().namedVariantGenes();
+        if (variantGenes.isEmpty() && (advancedGenes.isEmpty()
+                || advancedGenes.size() == 1 && advancedGenes.containsKey(GENDER_GENE))) {
             return new EggValues(Map.of(), failure, choice, incubationTimeLeft);
         }
         GeneValues values;
@@ -679,8 +682,10 @@ public class DinoData {
         }
         Map<String, Double> effects = new LinkedHashMap<>();
         for (Genes.Gene gene : GeneInit.getList()) {
+            // As in GeneValues: a gene that the variant sets, also at 0, in place of the own edit.
             Double edit = advancedGenes.get(gene);
-            if (gene.kind() == GeneKind.NUMBER && edit != null && edit != 0) {
+            boolean set = variantGenes.containsKey(gene) || edit != null && edit != 0;
+            if (gene.kind() == GeneKind.NUMBER && set) {
                 effects.put(gene.name(), values.percent(gene));
             }
         }
@@ -690,7 +695,8 @@ public class DinoData {
     /**
      * The unrolled values of an egg, in gene order.
      *
-     * @param effects final percent of each edited number gene, by gene id
+     * @param effects final percent of each number gene that an edit or a named variant sets, by
+     *     gene id
      * @param failureChance incubation failure probability, from 0 to 1
      * @param gender the saved pick or the gender of a legacy gene
      * @param timeLeftTicks remaining incubation ticks, or -1 when unset

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -85,6 +86,21 @@ final class GeneGrid extends AbstractWidget {
         return Component.translatable("gene." + Constants.MODID + "." + gene.name() + ".full");
     }
 
+    /**
+     * Returns why the bar of a gene that the picked named variant sets is locked (D800), "Set by
+     * Blue"; null for any other bar.
+     */
+    private static @Nullable Component setBy(Bar bar, EditModel model) {
+        if (bar.gene() == null || !model.namedVariantGenes().containsKey(bar.gene())) {
+            return null;
+        }
+        DinoData genome = model.candidate();
+        String id = genome.lookChoices().phenotype().namedVariant().orElseThrow();
+        return Component.translatable(
+                KEY + "named_variant.set_by",
+                VariantPicks.namedVariantName(genome.getBaseDino(), id));
+    }
+
     /** Returns the tooltip of a bar that opens: the full name of a gene, or the name of a look. */
     private static Component openTip(Bar bar) {
         return bar.gene() != null ? fullName(bar.gene()) : name(bar);
@@ -95,13 +111,17 @@ final class GeneGrid extends AbstractWidget {
             return false;
         }
         return bar.gene() != null
-                ? model.isGeneOpen(bar.gene())
+                ? model.isGeneOpen(bar.gene()) && !model.namedVariantGenes().containsKey(bar.gene())
                 : bar.look() != null && model.isLookOpen(bar.look());
     }
 
     static Component reason(Bar bar, EditModel model) {
         var gates = model.sources().gates();
         Genes.Gene gene = bar.gene();
+        Component setBy = setBy(bar, model);
+        if (setBy != null) {
+            return setBy;
+        }
         if (!EditRules.canEdit(model.baseDnaPercent(), gates)) {
             return needs(name(bar), gates.editThreshold());
         }

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.dumbcode.projectnublar.Constants;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -200,6 +202,40 @@ class GeneGridTest {
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "locked", GeneGrid.name(locked)),
                 grid.tooltip(locked.x(), locked.y()));
+    }
+
+    /**
+     * A gene that the picked named variant sets (D800) has no open bar, and its tooltip and
+     * narration say which variant set it.
+     */
+    @Test
+    void aBarSetByANamedVariantIsLocked() {
+        Genes.Gene aggression = Genes.byName("aggression");
+        GeneTable.publishLoaded(
+                Map.of(EntityTypes.TURTLE, new GeneData(Map.of(aggression, 50D), Map.of())));
+        GeneGridLayout.Bar bar = bar("aggression");
+        assertTrue(GeneGrid.editable(bar, model(100, genome())), "the bar of an isolated gene");
+
+        DinoData picked =
+                ChoiceList.phenotype(
+                        genome(),
+                        new Phenotype(
+                                Optional.of("sorna"),
+                                Optional.of("blue"),
+                                Optional.empty(),
+                                Map.of(aggression, 30D)));
+        EditModel model = model(100, picked);
+
+        assertFalse(GeneGrid.editable(bar, model), "the bar of a gene that the variant sets");
+        assertEquals(
+                Component.translatable(
+                        GeneGrid.KEY + "named_variant.set_by",
+                        VariantPicks.namedVariantName(EntityTypes.HORSE, "blue")),
+                GeneGrid.reason(bar, model));
+        assertEquals(0, GeneControl.range(model, aggression), "its slider still moves");
+        GeneGrid grid = new GeneGrid(opened -> {});
+        grid.show(model);
+        assertFalse(grid.canOpen(bar), "the bar opens its control");
     }
 
     /** The grid at the top left corner, with a genome at 100 % DNA. */

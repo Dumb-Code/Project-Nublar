@@ -241,8 +241,11 @@ class SpeciesDataCodecTest {
      */
     @Test
     void theNestedListNamesEveryNestedRecord() {
-        Set<String> freeFormMaps = Set.of("fossil.biomes", "diet.prey_preferences");
+        Set<String> freeFormMaps =
+                Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes");
         JsonObject json = toJson(withColourGroups());
+        json.getAsJsonObject("look").add("named_variants", JsonParser.parseString("""
+                [{"id": "blue", "skin": "plain", "genes": {"aggression": 40}}]"""));
         Set<String> nested = new HashSet<>();
         for (String block : SpeciesData.BLOCK_CODECS.keySet()) {
             addRecords(block, json.getAsJsonObject(block), freeFormMaps, nested);

@@ -7,11 +7,14 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.ExtraCodecs;
@@ -144,7 +147,8 @@ public record SpeciesData(
             Map.entry(LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC),
             Map.entry(LOOK_KEY + ".palettes.median", Palette.Median.MAP_CODEC),
             Map.entry(LOOK_KEY + ".colour_families", ColourFamily.MAP_CODEC),
-            Map.entry(LOOK_KEY + ".colour_links", ColourLink.MAP_CODEC));
+            Map.entry(LOOK_KEY + ".colour_links", ColourLink.MAP_CODEC),
+            Map.entry(LOOK_KEY + ".named_variants", NamedVariant.MAP_CODEC));
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
@@ -622,8 +626,8 @@ public record SpeciesData(
 
     /**
      * The {@code look} block, optional: the egg model, the colour variants, the natural colour
-     * palettes, the spread of the colours that they roll, and the layers whose colours belong
-     * together. {@link ColourUnits} reads the last two.
+     * palettes, the spread of the colours that they roll, the layers whose colours belong together
+     * ({@link ColourUnits} reads these two lists), and the named variants.
      *
      * @param eggModel {@code egg_model}: the species' egg model
      * @param eggTint  the shell tint in RGB, white when {@code egg_tint} is absent
@@ -639,10 +643,16 @@ public record SpeciesData(
      *                       then makes one family of the body layer and the others (D925)
      * @param colourLinks {@code colour_links}: the layers that always follow another layer's
      *                    colour; empty when the key is absent
+     * @param namedVariants {@code named_variants}: the variants with a name and genes of their own
+     *                      (D800); empty when the key is absent
      */
     public record Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
                        List<Palette.Layer> palettes, double colourRange,
-                       List<ColourFamily> colourFamilies, List<ColourLink> colourLinks) {
+                       List<ColourFamily> colourFamilies, List<ColourLink> colourLinks,
+                       List<NamedVariant> namedVariants) {
+        /** The most {@code variants} entries of one species. */
+        public static final int MAX_VARIANTS = 16;
+
         /** The factor of a file that names none: the rolled colours stay as they are. */
         public static final double DEFAULT_COLOUR_RANGE = 1.0;
 
@@ -651,7 +661,8 @@ public record SpeciesData(
 
         /**
          * The keys of the {@code look} block. The palette list holds at most one entry per layer
-         * colour that a genome can hold ({@link DinoData#MAX_LAYER_COLOURS}).
+         * colour that a genome can hold ({@link DinoData#MAX_LAYER_COLOURS}); the two variant lists
+         * are bounded because the Edit tab's view sends them.
          */
         public static final MapCodec<Look> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -659,7 +670,8 @@ public record SpeciesData(
                         ExtraCodecs.STRING_RGB_COLOR.xmap(ARGB::transparent, ARGB::opaque)
                                 .optionalFieldOf("egg_tint", LayerColour.MAX_RGB)
                                 .forGetter(Look::eggTint),
-                        Variant.CODEC.listOf().optionalFieldOf("variants", List.of())
+                        Variant.CODEC.sizeLimitedListOf(MAX_VARIANTS)
+                                .optionalFieldOf("variants", List.of())
                                 .forGetter(Look::variants),
                         Palette.Layer.CODEC.sizeLimitedListOf(DinoData.MAX_LAYER_COLOURS)
                                 .optionalFieldOf("palettes", List.of())
@@ -669,7 +681,10 @@ public record SpeciesData(
                         ColourFamily.CODEC.listOf().optionalFieldOf("colour_families", List.of())
                                 .forGetter(Look::colourFamilies),
                         ColourLink.CODEC.listOf().optionalFieldOf("colour_links", List.of())
-                                .forGetter(Look::colourLinks)
+                                .forGetter(Look::colourLinks),
+                        NamedVariant.CODEC.sizeLimitedListOf(NamedVariant.MAX_PER_SPECIES)
+                                .optionalFieldOf("named_variants", List.of())
+                                .forGetter(Look::namedVariants)
                 ).apply(instance, Look::new));
 
         /** The {@code look} block as a JSON object. */
@@ -683,6 +698,15 @@ public record SpeciesData(
             colourFamilies =
                     List.copyOf(Objects.requireNonNull(colourFamilies, "colourFamilies"));
             colourLinks = List.copyOf(Objects.requireNonNull(colourLinks, "colourLinks"));
+            namedVariants = List.copyOf(Objects.requireNonNull(namedVariants, "namedVariants"));
+        }
+
+        /** A block that names no {@code named_variants}. */
+        public Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
+                    List<Palette.Layer> palettes, double colourRange,
+                    List<ColourFamily> colourFamilies, List<ColourLink> colourLinks) {
+            this(eggModel, eggTint, variants, palettes, colourRange, colourFamilies, colourLinks,
+                    List.of());
         }
 
         /** A block that names no {@code colour_families} and no {@code colour_links}. */
@@ -708,12 +732,13 @@ public record SpeciesData(
                 return this;
             }
             return new Look(eggModel, eggTint, variants, single, colourRange, colourFamilies,
-                    colourLinks);
+                    colourLinks, namedVariants);
         }
     }
 
     /**
-     * One colour variant of the species.
+     * One colour variant of the species. Each text has at most {@link VariantLayer#MAX_ID_LENGTH}
+     * characters, and the id at least 1: the empty id is the own set.
      *
      * @param id         {@code id}: the variant's name
      * @param biomeGroup {@code biome_group}: the biome group the variant belongs to
@@ -723,13 +748,23 @@ public record SpeciesData(
         /** The keys of one {@code variants} entry, for {@link SpeciesData#NESTED_CODECS}. */
         static final MapCodec<Variant> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
-                        Codec.STRING.fieldOf("id").forGetter(Variant::id),
-                        Codec.STRING.fieldOf("biome_group").forGetter(Variant::biomeGroup),
-                        Codec.STRING.fieldOf("texture_set").forGetter(Variant::textureSet)
+                        VariantLayer.ID.fieldOf("id").forGetter(Variant::id),
+                        Codec.sizeLimitedString(VariantLayer.MAX_ID_LENGTH).fieldOf("biome_group")
+                                .forGetter(Variant::biomeGroup),
+                        Codec.sizeLimitedString(VariantLayer.MAX_ID_LENGTH).fieldOf("texture_set")
+                                .forGetter(Variant::textureSet)
                 ).apply(instance, Variant::new));
 
         /** One entry of the {@code variants} list. */
         public static final Codec<Variant> CODEC = MAP_CODEC.codec();
+
+        /** The synced form: the three texts; one that is too long fails the decode. */
+        public static final StreamCodec<ByteBuf, Variant> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::id,
+                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::biomeGroup,
+                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::textureSet,
+                        Variant::new);
 
         /** Checks every component. */
         public Variant {

@@ -101,18 +101,21 @@ final class PreviewSubject<A> {
      * Returns the genome that the preview's animal shows for a candidate: the one of {@link
      * #shownGenome(DinoData)}, in a copy that holds the tints of its donors ({@link
      * DonorTint#preview}, D878) as rolled layer colours. So each layer with no colour of the
-     * player's shows its donors at once, and the player's colours lie over the tints. The candidate
-     * does not change, so the genome that the page sends holds no rolled value.
+     * player's shows its donors at once, and the player's colours lie over the tints. Below 100 %
+     * DNA the copy has the variant of the Variant row ({@link VariantPicks#shownVariant}), which
+     * the biome decides. The candidate does not change, so the genome that the page sends holds no
+     * rolled value and no such variant.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate
      * @return the genome to show
      */
     static DinoData shownGenome(DinoData candidate, EditModel.Sources sources) {
-        DinoData shown = shownGenome(candidate);
+        DinoData looked = withShownVariant(candidate, sources);
+        DinoData shown = shownGenome(looked);
         Map<VariantLayer, LayerColour> tints =
                 DonorTint.preview(
-                        candidate,
+                        looked,
                         sources.base(),
                         sources.table(),
                         sources.gates(),
@@ -121,6 +124,14 @@ final class PreviewSubject<A> {
             return shown;
         }
         return withRolled(shown, shown.variation().gender().orElse(null), tints);
+    }
+
+    /** The candidate, or a copy with the variant of the Variant row when that is another one. */
+    private static DinoData withShownVariant(DinoData candidate, EditModel.Sources sources) {
+        String variant = VariantPicks.shownVariant(candidate, sources);
+        return variant.equals(candidate.lookChoices().phenotype().modelVariant())
+                ? candidate
+                : ChoiceList.phenotype(candidate, VariantPicks.whole(variant));
     }
 
     /**

@@ -1,0 +1,283 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import java.util.List;
+import java.util.Optional;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The rules of a named variant pick (D800, D928) and of the variant that the biome gives below 100
+ * % DNA. {@link EditRules} calls them, so the screen and the server have one rule.
+ *
+ * <p>A pick is <em>kept</em> when the Sequencer's genome has the same id and the same base species;
+ * any other pick is <em>new</em>. A new pick takes its skin and its genes from the species record,
+ * never from the wish. A kept pick keeps the skin and the gene values that the server stored with
+ * it, also after a data reload gave the id other ones: they are what the animal gets. {@code
+ * allowed} is the one test of a pick, at an edit and at Begin.
+ *
+ * <p>Pure functions of their arguments; none changes a genome that it gets.
+ */
+public final class NamedVariants {
+    private NamedVariants() {
+        throw new AssertionError("No NamedVariants instances");
+    }
+
+    /**
+     * Checks a wish that passed the other steps of {@link EditRules#check}: first its named variant
+     * pick, then the colour rules that need the stored genome ({@link ApplyColours#check}), on the
+     * wish with the skin that the server stores ({@link #withServerPick}). Only a new pick can be
+     * refused for itself. With any pick, an own edit of a gene that the pick sets must be the
+     * stored one: its bar is locked.
+     *
+     * @param wish the genome that the player's screen sent
+     * @param stored the genome on the Sequencer before this wish
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@link EditVerdict#OK}, the reason why the drive does not allow a new pick, {@link
+     *     EditVerdict#GENE_SET_BY_VARIANT}, or the refusal of the colour rules
+     */
+    public static EditVerdict check(DinoData wish, DinoData stored, EditContext context) {
+        EditVerdict verdict = checkPick(wish, stored, context);
+        return verdict == EditVerdict.OK
+                ? ApplyColours.check(withServerPick(wish, stored, context), stored, context)
+                : verdict;
+    }
+
+    private static EditVerdict checkPick(DinoData wish, DinoData stored, EditContext context) {
+        String id = phenotypeOf(wish).namedVariant().orElse(null);
+        if (id == null) {
+            return EditVerdict.OK;
+        }
+        boolean kept = isKept(wish, stored);
+        if (!kept) {
+            EditVerdict verdict = allowed(id, null, wish, context);
+            if (verdict != EditVerdict.OK) {
+                return verdict;
+            }
+        }
+        Phenotype pick =
+                kept ? phenotypeOf(stored) : fresh(listed(id, context.base()), context.gates());
+        for (Genes.Gene gene : pick.namedVariantGenes().keySet()) {
+            if (ownEdit(wish, gene) != storedEdit(wish, stored, gene)) {
+                return EditVerdict.GENE_SET_BY_VARIANT;
+            }
+        }
+        return EditVerdict.OK;
+    }
+
+    /**
+     * The one test of a pick against the drive and the species record. It tests, in this order: the
+     * id is a named variant of the species and the pick sets a gene ({@link
+     * EditVerdict#NAMED_VARIANT_UNKNOWN}); the Phenotype gene is open ({@link EditRules#isOpen}:
+     * 100 % base DNA on the drive); the skin is the own set or a variant of the species; the drive
+     * has isolated each gene that the pick sets.
+     *
+     * @param id the id of the pick
+     * @param kept the stored look of a kept pick, tested with its own skin and genes; null for a
+     *     new pick, tested with the skin and the genes of the species record
+     * @param genome the genome that has the pick: its base species
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@link EditVerdict#OK}, or the first reason why the drive does not allow the pick
+     */
+    private static EditVerdict allowed(
+            String id, @Nullable Phenotype kept, DinoData genome, EditContext context) {
+        BaseSpecies species = context.base();
+        NamedVariant listed = listed(id, species);
+        if (listed == null) {
+            return EditVerdict.NAMED_VARIANT_UNKNOWN;
+        }
+        Phenotype pick = kept != null ? kept : fresh(listed, context.gates());
+        if (pick.namedVariantGenes().isEmpty()) {
+            return EditVerdict.NAMED_VARIANT_UNKNOWN;
+        }
+        if (!isPhenotypeOpen(genome, context)) {
+            return EditVerdict.LOOK_CLOSED;
+        }
+        if (!pick.variant().map(species::hasVariant).orElse(true)) {
+            return EditVerdict.PHENOTYPE_UNKNOWN_VARIANT;
+        }
+        for (Genes.Gene gene : pick.namedVariantGenes().keySet()) {
+            if (!EditRules.isIsolated(context.drive(), gene, context.table())) {
+                return EditVerdict.NAMED_VARIANT_GENE_NOT_ISOLATED;
+            }
+        }
+        return EditVerdict.OK;
+    }
+
+    /**
+     * Returns a genome without a kept pick that the drive or the species record does not allow any
+     * more, such as a saved id with no genes: the pick, its genes and its skin go away. Below 100 %
+     * DNA its layer picks go too, as the check refuses any look there; every other edit stays. A
+     * caller does this before the check, at an edit, at Begin and on the screen.
+     *
+     * @param genome the genome, such as a wish
+     * @param stored the genome on the Sequencer; {@code genome} itself to test its own pick
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@code genome} itself when it has no such pick, else a copy
+     */
+    public static DinoData withoutLostPick(DinoData genome, DinoData stored, EditContext context) {
+        if (!isKept(genome, stored)) {
+            return genome;
+        }
+        Phenotype look = phenotypeOf(stored);
+        String id = look.namedVariant().orElseThrow();
+        if (allowed(id, look, stored, context) == EditVerdict.OK) {
+            return genome;
+        }
+        return isPhenotypeOpen(genome, context)
+                ? withLook(genome, null)
+                : withPhenotype(genome, Phenotype.NONE);
+    }
+
+    /**
+     * Returns a wish with its named variant pick as the server stores it, never with the wish's own
+     * values: a kept pick has the stored skin and gene values, and a new one the skin of the
+     * species record and its genes as they act at the gene slider range of 100 % DNA ({@link
+     * NamedVariant#appliedAt}).
+     *
+     * @param wish a genome that passed {@link #check}
+     * @param stored the genome on the Sequencer that the check read
+     * @param context the context that the check read
+     * @return {@code wish} itself when it has no pick, else a copy; a pick of an id that the
+     *     species does not list is dropped
+     */
+    public static DinoData withServerPick(DinoData wish, DinoData stored, EditContext context) {
+        Phenotype look = phenotypeOf(wish);
+        String id = look.namedVariant().orElse(null);
+        if (id == null) {
+            return wish;
+        }
+        NamedVariant listed = listed(id, context.base());
+        Phenotype pick;
+        if (isKept(wish, stored)) {
+            pick = phenotypeOf(stored);
+        } else if (listed != null) {
+            pick = fresh(listed, context.gates());
+        } else {
+            return withLook(wish, null);
+        }
+        return withPhenotype(wish, pick.withLayers(look.layers().orElse(null)));
+    }
+
+    /**
+     * Returns the wish as the server stores its look and its colours: the named variant pick of
+     * {@link #withServerPick}, then the colours of the colour rules ({@link
+     * ApplyColours#resolved}), which read the layers of the pick's skin.
+     *
+     * @param wish a genome that passed {@link #check}
+     * @param stored the genome on the Sequencer that the check read
+     * @param context the context that the check read
+     * @return {@code wish} itself when nothing changes, else a copy
+     */
+    public static DinoData resolved(DinoData wish, DinoData stored, EditContext context) {
+        return ApplyColours.resolved(withServerPick(wish, stored, context), stored, context);
+    }
+
+    /**
+     * Returns the genome that Begin prints ({@link EditRules#genomeToPrint}): first a pick that the
+     * drive does not allow goes away ({@link #withoutLostPick}); then the first of these that the
+     * check passes, or refuses only for its locked colours ({@code EditRules.allowedGenome}): that
+     * genome, its {@link EditForm}, a clean genome of its base, else that genome itself; then,
+     * while the Phenotype gene is closed, the variant that the drive's biomes give ({@link
+     * EditRules#biomeVariant}), or the own set for none. No edit stores that variant, so a drive
+     * that was swapped with no edit after it counts too.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@code stored} itself when nothing changes, as for a species with no variant; else a
+     *     copy
+     */
+    public static DinoData printedGenome(DinoData stored, EditContext context) {
+        DinoData kept = withoutLostPick(stored, stored, context);
+        DinoData genome = EditRules.allowedGenome(kept, context);
+        EntityType<?> base = genome.getBaseDino();
+        List<SpeciesData.Variant> variants = context.base().variantData();
+        if (base == null || variants.isEmpty() || isPhenotypeOpen(genome, context)) {
+            return genome;
+        }
+        Optional<String> variant =
+                EditRules.biomeVariant(variants, context.drive().biomeShare(base));
+        return variant.equals(phenotypeOf(genome).variant())
+                ? genome
+                : withLook(genome, variant.orElse(null));
+    }
+
+    /**
+     * Returns the genome of an animal's young without the animal's named variant (D800): the name
+     * and its genes are the animal's alone, and the young keeps the skin.
+     *
+     * @param genome the genome that the young takes over
+     * @return {@code genome} itself when it has no named variant, else a copy
+     */
+    static DinoData withoutName(DinoData genome) {
+        Phenotype look = phenotypeOf(genome);
+        if (look.namedVariant().isEmpty()) {
+            return genome;
+        }
+        return withLook(genome, look.variant().orElse(null));
+    }
+
+    /** Whether the genome has the pick that the Sequencer's genome has: one id on one base. */
+    private static boolean isKept(DinoData genome, DinoData stored) {
+        Optional<String> id = phenotypeOf(genome).namedVariant();
+        return id.isPresent()
+                && id.equals(phenotypeOf(stored).namedVariant())
+                && genome.getBaseDino() == stored.getBaseDino();
+    }
+
+    /** The look of a new pick: the skin of the species record and its genes as they act. */
+    private static Phenotype fresh(NamedVariant listed, EditGates gates) {
+        Optional<String> skin =
+                Optional.of(listed.skin()).filter(set -> !set.equals(VariantLayer.OWN_SET));
+        return new Phenotype(
+                skin,
+                Optional.of(listed.id()),
+                Optional.empty(),
+                listed.appliedAt(gates.sliderRangeAtFull()).genes());
+    }
+
+    private static @Nullable NamedVariant listed(String id, BaseSpecies species) {
+        for (NamedVariant variant : species.namedVariants()) {
+            if (variant.id().equals(id)) {
+                return variant;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isPhenotypeOpen(DinoData genome, EditContext context) {
+        double baseDna = EditRules.baseDnaPercent(genome, context.drive());
+        return EditRules.isOpen(LookChoice.PHENOTYPE, baseDna, context.base(), context.gates());
+    }
+
+    /** The player's own edit of a gene; 0 is no edit. */
+    private static double ownEdit(DinoData genome, Genes.Gene gene) {
+        return genome.getAdvancedGenes().getOrDefault(gene, 0D);
+    }
+
+    /** The own edit that the Sequencer has under a wish's pick: none after a new base. */
+    private static double storedEdit(DinoData wish, DinoData stored, Genes.Gene gene) {
+        return wish.getBaseDino() == stored.getBaseDino() ? ownEdit(stored, gene) : 0;
+    }
+
+    private static Phenotype phenotypeOf(DinoData genome) {
+        return genome.lookChoices().phenotype();
+    }
+
+    /**
+     * A copy with this variant, null for the own set, no named variant and the layer picks that the
+     * genome has.
+     */
+    private static DinoData withLook(DinoData genome, @Nullable String variant) {
+        Optional<LayerPicks> layers = phenotypeOf(genome).layers();
+        return withPhenotype(
+                genome, new Phenotype(Optional.ofNullable(variant), Optional.empty(), layers));
+    }
+
+    private static DinoData withPhenotype(DinoData genome, Phenotype phenotype) {
+        LookChoices look = genome.lookChoices();
+        return genome.withLookChoices(
+                new LookChoices(phenotype, look.hornSet(), look.hornColour(), look.specialGenes()));
+    }
+}

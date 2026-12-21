@@ -207,7 +207,10 @@ final class EffectPanel extends AbstractWidget {
         return false;
     }
 
-    /** The bar parts of a gene's parts: a donor in its colours, an edit purple, every loss red. */
+    /**
+     * The bar parts of a gene's parts: a donor in its colours, an edit and a named variant's gene
+     * purple, every loss red.
+     */
     private static List<BarPart> partsOf(List<GeneValues.Part> parts, EditModel model) {
         List<BarPart> bar = new ArrayList<>(parts.size());
         for (GeneValues.Part part : parts) {
@@ -226,6 +229,9 @@ final class EffectPanel extends AbstractWidget {
                         case GeneValues.EditPart edit ->
                                 new BarPart(
                                         GeneValues.EditPart.class, EDIT_COLOURS, edit.percent());
+                        case GeneValues.NamedVariantPart named ->
+                                new BarPart(
+                                        GeneValues.EditPart.class, EDIT_COLOURS, named.percent());
                         case GeneValues.TradeOffPart cost ->
                                 new BarPart(cost.gain(), COST_COLOURS, cost.percent());
                     };

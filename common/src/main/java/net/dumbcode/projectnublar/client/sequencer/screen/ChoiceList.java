@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -17,8 +18,8 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -32,6 +33,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
@@ -68,6 +70,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         return !entries(choice, model).isEmpty()
                 && (choice != LookChoice.PHENOTYPE
                         || !model.sources().base().colourLayers().isEmpty()
+                        || !model.sources().base().namedVariants().isEmpty()
                         || !model.sources()
                                 .base()
                                 .variants()
@@ -154,9 +157,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 if (!model.sources().base().hasVariant(id)) {
                     return genome;
                 }
-                Optional<String> variant = id.isEmpty() ? Optional.empty() : Optional.of(id);
-                return phenotype(
-                        genome, new Phenotype(variant, Optional.empty(), Optional.empty()));
+                return phenotype(genome, VariantPicks.whole(id));
             }
             case HORN_SET -> set = togglePick(set, id);
             case HORN_COLOUR -> colour = togglePick(colour, id);
@@ -213,13 +214,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
 
     /** Belly starts below the patterns. An explicit order contains only the switched-on rows. */
     static List<VariantLayer> order(EditModel model) {
-        Phenotype look = model.candidate().lookChoices().phenotype();
+        DinoData genome = model.candidate();
+        Phenotype look = genome.lookChoices().phenotype();
         if (look.layers().isPresent()) {
             return look.layers().orElseThrow().order();
         }
+        String variant = VariantPicks.shownVariant(genome, model.sources());
         List<VariantLayer> result = new ArrayList<>();
         for (VariantLayer key : available(model)) {
-            if (key.variant().equals(look.modelVariant())) {
+            if (key.variant().equals(variant)) {
                 if (BELLY.equals(key.layer())) {
                     result.addFirst(key);
                 } else {
@@ -238,9 +241,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     private static DinoData withLayers(DinoData genome, LayerPicks layers) {
-        Phenotype old = genome.lookChoices().phenotype();
-        return phenotype(
-                genome, new Phenotype(old.variant(), old.namedVariant(), Optional.of(layers)));
+        return phenotype(genome, genome.lookChoices().phenotype().withLayers(layers));
     }
 
     static DinoData toggle(EditModel model, VariantLayer key) {
@@ -321,6 +322,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         default void fit(ToIntFunction<String> width) {
             caption().fit(width, 84, false);
         }
+
+        /** Returns true when the row draws in the dim colour. */
+        default boolean greyed() {
+            return false;
+        }
     }
 
     /** Only the fitted text changes when the font changes. */
@@ -375,17 +381,60 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         DinoData change(EditModel model);
 
         @Override
+        default boolean greyed() {
+            return !enabled();
+        }
+
+        @Override
         default void fit(ToIntFunction<String> width) {
             caption().fit(width, 78, true);
         }
     }
 
-    private record Variant(Caption caption, VariantLayer key, boolean enabled) implements Action {
+    /**
+     * The Variant row. Its entries are the variants, then the named variants.
+     *
+     * @param next the place of the entry that a click goes to
+     * @param missing why the shown named variant cannot be picked, or null
+     */
+    private record Variant(
+            Caption caption,
+            VariantLayer key,
+            boolean enabled,
+            int next,
+            @Nullable Component missing)
+            implements Action {
         @Override
         public DinoData change(EditModel model) {
-            List<String> variants = model.sources().base().variants();
-            int next = (variants.indexOf(key.variant()) + 1) % variants.size();
-            return pick(model, LookChoice.PHENOTYPE, variants.get(next));
+            return pick(model, null);
+        }
+
+        /**
+         * Returns the genome with the entry that a click goes to.
+         *
+         * @param stored the genome that the server will hold ({@link EditCandidate#storedGenome}),
+         *     or null for none
+         */
+        DinoData pick(EditModel model, @Nullable DinoData stored) {
+            NamedVariant named = namedAt(model, next);
+            return named != null
+                    ? VariantPicks.pickNamed(model, named, stored)
+                    : ChoiceList.pick(
+                            model,
+                            LookChoice.PHENOTYPE,
+                            model.sources().base().variants().get(next));
+        }
+
+        /** Returns the named variant at a place of the row, or null for a plain variant. */
+        static @Nullable NamedVariant namedAt(EditModel model, int place) {
+            BaseSpecies species = model.sources().base();
+            int named = place - species.variants().size();
+            return named < 0 ? null : species.namedVariants().get(named);
+        }
+
+        @Override
+        public boolean greyed() {
+            return missing != null || !enabled;
         }
     }
 
@@ -442,9 +491,22 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
 
         private final Consumer<DinoData> change;
         private final Runnable release;
+
+        /** The genome that a pick is checked against ({@link EditCandidate#storedGenome}). */
+        private final Supplier<@Nullable DinoData> stored;
+
         private EditModel model;
+        private ToIntFunction<String> width;
         private int dim;
         private int cursor;
+
+        /**
+         * The named variant that a click reached but that cannot be picked: the Variant row shows
+         * it greyed while the candidate keeps its look, and the next click goes on from it; null
+         * for none.
+         */
+        private @Nullable NamedVariant blocked;
+
         private int firstMoving;
         private int count;
         private @Nullable VariantLayer held;
@@ -453,56 +515,63 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         private boolean onGrip;
         private boolean layerPicks;
 
+        /** A list with no stored genome: each pick of a named variant is a new pick. */
         Layers(Consumer<DinoData> change, Runnable release) {
+            this(change, release, () -> null);
+        }
+
+        /**
+         * Makes the list.
+         *
+         * @param change takes the candidate that a row makes
+         * @param release ends the hold of the list
+         * @param stored gives the genome that the server will hold, read at each pick: a named
+         *     variant that it keeps is tested as the server tests it ({@link
+         *     VariantPicks#blockedReason})
+         */
+        Layers(Consumer<DinoData> change, Runnable release, Supplier<@Nullable DinoData> stored) {
             super(
                     new Layout(94, HEIGHT, 1, 87),
                     new ListScroll(HEIGHT, PITCH, 0),
                     Component.translatable(KEY + "phenotype"));
             this.change = change;
             this.release = release;
+            this.stored = stored;
             this.visible = false;
         }
 
         void close() {
             endDrag();
             this.held = null;
+            this.blocked = null;
             this.visible = false;
             this.cursor = 0;
             scroll().reset();
             setRows(List.of());
         }
 
-        void show(
-                EditModel model,
-                ToIntFunction<String> width,
-                int dim,
-                List<SpeciesData.Variant> variants) {
+        /**
+         * Shows the list of a model.
+         *
+         * @param model the page's model
+         * @param width the width of a text in the font that draws the rows
+         * @param dim the colour of dim text
+         */
+        void show(EditModel model, ToIntFunction<String> width, int dim) {
             this.model = model;
+            this.width = width;
             this.dim = dim;
             this.layerPicks = layersOpen(model);
             DinoData genome = model.candidate();
             Phenotype look = genome.lookChoices().phenotype();
             boolean editable = model.isLookOpen(LookChoice.PHENOTYPE);
-            String variant =
-                    editable
-                            ? look.modelVariant()
-                            : EditRules.biomeVariant(
-                                            variants,
-                                            model.sources()
-                                                    .drive()
-                                                    .biomeShare(genome.getBaseDino()))
-                                    .orElse(VariantLayer.OWN_SET);
+            String variant = VariantPicks.shownVariant(genome, model.sources());
             List<Line> lines = new ArrayList<>();
-            var caption =
-                    new Caption(
-                            Component.translatable(KEY + "variant"),
-                            tag(look.namedVariant().orElse(variant)));
-            lines.add(
-                    new Variant(
-                            caption,
-                            new VariantLayer(variant, "variant"),
-                            editable && model.sources().base().variants().size() > 1));
-            if (editable) {
+            Variant row = variantRow(look, variant, editable);
+            lines.add(row);
+            if (row.missing() != null) {
+                lines.add(new Alert(new Caption(row.missing(), Component.empty())));
+            } else if (editable) {
                 addAlert(lines, genome);
             }
             lines.add(heading("layers"));
@@ -514,6 +583,49 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             follow(lines);
             fitRows(width);
             describe();
+        }
+
+        /**
+         * Returns the Variant row: the pick of the candidate, or the named variant that a click
+         * reached but that cannot be picked ({@link #blocked}). The named variants are entries only
+         * while the gene is open.
+         */
+        private Variant variantRow(Phenotype look, String variant, boolean editable) {
+            BaseSpecies species = this.model.sources().base();
+            List<String> variants = species.variants();
+            List<NamedVariant> named = editable ? species.namedVariants() : List.of();
+            NamedVariant reached = this.blocked;
+            Component missing =
+                    reached != null && named.contains(reached)
+                            ? VariantPicks.blockedReason(this.model, reached, this.stored.get())
+                            : null;
+            String pickedId = editable ? look.namedVariant().orElse(null) : null;
+            if (missing == null) {
+                this.blocked = null;
+            } else {
+                pickedId = reached.id();
+            }
+            int place = variants.indexOf(variant);
+            for (int i = 0; i < named.size(); i++) {
+                if (named.get(i).id().equals(pickedId)) {
+                    place = variants.size() + i;
+                }
+            }
+            int count = variants.size() + named.size();
+            // A single entry cycles too while the row shows none of them, such as the own set of
+            // a species that lists one variant: else that variant could never be picked.
+            boolean cycles = count > 1 || place < 0;
+            EntityType<?> base = this.model.candidate().getBaseDino();
+            Component name =
+                    pickedId == null
+                            ? label(variant)
+                            : VariantPicks.namedVariantName(base, pickedId);
+            return new Variant(
+                    new Caption(Component.translatable(KEY + "variant"), cycled(name, cycles)),
+                    new VariantLayer(variant, "variant"),
+                    editable && cycles,
+                    (place + 1) % count,
+                    missing);
         }
 
         private void addAlert(List<Line> lines, DinoData genome) {
@@ -535,10 +647,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private Component tag(String variant) {
-            Component name = label(variant);
-            return this.model.sources().base().variants().size() > 1
-                    ? Component.translatable(KEY + "cycle", name)
-                    : name;
+            return cycled(label(variant), this.model.sources().base().variants().size() > 1);
+        }
+
+        private static Component cycled(Component name, boolean cycles) {
+            return cycles ? Component.translatable(KEY + "cycle", name) : name;
         }
 
         private static Line heading(String id) {
@@ -650,8 +763,20 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private void activate(Line line) {
-            if (line instanceof Action action && action.enabled()) {
-                this.change.accept(action.change(this.model));
+            if (!(line instanceof Action action) || !action.enabled()) {
+                return;
+            }
+            DinoData next;
+            if (action instanceof Variant row) {
+                next = row.pick(this.model, this.stored.get());
+                this.blocked = Variant.namedAt(this.model, row.next());
+            } else {
+                next = action.change(this.model);
+            }
+            this.change.accept(next);
+            if (action instanceof Variant) {
+                // To or from a blocked entry the genome stays, so no new model shows the row again.
+                show(this.model, this.width, this.dim);
             }
         }
 
@@ -733,7 +858,12 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         Component.translatable(
                                 KEY + "place", line.name(), moving.place() + 1, this.count));
             } else {
-                setMessage(Component.translatable(KEY + "row", line.name(), line.caption().tag));
+                Component text =
+                        Component.translatable(KEY + "row", line.name(), line.caption().tag);
+                setMessage(
+                        line instanceof Variant row && row.missing() != null
+                                ? CommonComponents.joinForNarration(text, row.missing())
+                                : text);
             }
         }
 
@@ -804,7 +934,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         SequencerWidgetLooks.CHIP_PLATE);
                 colour = SequencerWidgetLooks.NEXT_COLOUR;
             } else if (line instanceof Action action) {
-                colour = action.enabled() ? -1 : this.dim;
+                colour = action.greyed() ? this.dim : -1;
                 textX = drawMarks(graphics, action, colour);
                 Component tag = action.caption().shownTag;
                 graphics.text(
@@ -812,7 +942,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         tag,
                         87 - font.width(tag),
                         1,
-                        action.enabled() ? SequencerWidgetLooks.HIGHLIGHT : this.dim,
+                        action.greyed() ? this.dim : SequencerWidgetLooks.HIGHLIGHT,
                         true);
             }
             graphics.text(font, line.caption().shown, textX, 1, colour, true);
@@ -825,7 +955,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             }
             String first = this.model.sources().base().variants().getFirst();
             int dot = line.key().variant().equals(first) ? FIRST_VARIANT : SECOND_VARIANT;
-            int tint = line.enabled() ? dot : this.dim;
+            int tint = line.greyed() ? this.dim : dot;
             if (line instanceof Pattern) {
                 graphics.blitSprite(
                         RenderPipelines.GUI_TEXTURED, placed ? ON : OFF, 4, 1, 6, 6, colour);

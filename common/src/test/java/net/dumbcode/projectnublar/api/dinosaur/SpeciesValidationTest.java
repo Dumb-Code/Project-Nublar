@@ -343,6 +343,59 @@ class SpeciesValidationTest {
         return edited(json -> json.add("look", colours));
     }
 
+    /**
+     * A skin is a {@code look.variants} id: {@link SpeciesDataCodecTest#full()} lists plain. The
+     * same entries with a skin that it does not list break the rule.
+     */
+    @Test
+    void aNamedVariantWithAListedSkinOrTheOwnSetBreaksNoRule() {
+        String entries = """
+                [{"id": "blue", "skin": "%s", "genes": {"aggression": 40}},
+                 {"id": "delta", "genes": {"agility": 10}}]""";
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                withNamedVariants(entries.formatted("plain"))));
+        assertOneBreak(withNamedVariants(entries.formatted("sorna")),
+                "look.named_variants[0].skin", "sorna");
+    }
+
+    @Test
+    void aNamedVariantWithASkinThatTheSpeciesLacksIsRefused() {
+        assertOneBreak(withNamedVariants("""
+                [{"id": "blue", "genes": {"aggression": 40}},
+                 {"id": "delta", "skin": "sorna", "genes": {"agility": 10}}]"""),
+                "look.named_variants[1].skin", "sorna");
+    }
+
+    @Test
+    void aNamedVariantListedTwiceIsRefused() {
+        assertOneBreak(withNamedVariants("""
+                [{"id": "blue", "genes": {"aggression": 40}},
+                 {"id": "blue", "skin": "plain", "genes": {"agility": 10}}]"""),
+                "look.named_variants[1].id", "blue");
+    }
+
+    /** A genome saves a pick by its genes, so one with none would be gone after a load. */
+    @Test
+    void aNamedVariantWithNoGeneIsRefused() {
+        assertOneBreak(withNamedVariants("[{\"id\": \"blue\", \"genes\": {}}]"),
+                "look.named_variants[0].genes", "empty");
+    }
+
+    @Test
+    void anExtraKeyInANamedVariantIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(
+                withNamedVariants("[{\"id\": \"blue\", \"genes\": {\"agility\": 10}}]"));
+        json.getAsJsonObject("look").getAsJsonArray("named_variants").get(0).getAsJsonObject()
+                .addProperty("skn", "plain");
+
+        assertEquals(List.of("look.named_variants[0].skn"), SpeciesValidation.unknownKeys(json));
+    }
+
+    private static SpeciesData withNamedVariants(String entries) {
+        return edited(json -> json.getAsJsonObject("look")
+                .add("named_variants", JsonParser.parseString(entries)));
+    }
+
     /** The shade check is the last look rule: it names the species, the sex and the layer. */
     @Test
     void twoLayersOfOneShadeNameTheSpeciesTheSexAndTheLayer() {

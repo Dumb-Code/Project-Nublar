@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.datagen.ModRecipeProvider;
 import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
+import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
@@ -98,6 +99,8 @@ public class ProjectNublarNeoForge {
         container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
                 NublarConfig.CLIENT_FILE);
         ColourConfigCheck.listen();
+        // After the check above, which can load the species again: the log reads the last load.
+        RuleReloads.onChange(NamedVariantLog::log);
         modBus.addListener(ModConfigEvent.Loading.class, event -> countRules(event.getConfig()));
         modBus.addListener(ModConfigEvent.Reloading.class, event -> countRules(event.getConfig()));
         modBus.addListener(RegisterEvent.class, ProjectNublarNeoForge::addIdAliases);

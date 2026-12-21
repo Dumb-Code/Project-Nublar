@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -38,6 +39,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -79,6 +81,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code /projectnublar drive <dinosaur>} gives the player who runs it a Hard Drive that opens
  * every edit of that dinosaur ({@link TesterDrive}). {@code <dinosaur>} is the entity id's path,
  * such as {@code gallimimus}, which the command suggests.
+ * <p>
+ * {@code /projectnublar debug preset <variant id>} is in {@link PresetCommand}.
  * <p>
  * Each loader calls {@link #register} from its command registration event.
  */
@@ -123,8 +127,8 @@ public final class MachineCommand {
     }
 
     /**
-     * Registers {@code /projectnublar machine} with its five subcommands, and
-     * {@code /projectnublar drive}.
+     * Registers {@code /projectnublar machine} with its five subcommands,
+     * {@code /projectnublar drive} and {@code /projectnublar debug}.
      *
      * @param dispatcher the server's command dispatcher
      */
@@ -147,7 +151,8 @@ public final class MachineCommand {
                                 .executes(MachineCommand::finish)))
                 .then(Commands.literal("drive")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(dinosaurArgument().executes(MachineCommand::giveDrive))));
+                        .then(dinosaurArgument().executes(MachineCommand::giveDrive)))
+                .then(PresetCommand.node()));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> machineArgument() {
@@ -303,14 +308,9 @@ public final class MachineCommand {
      *         looks at no egg and no machine with timed runs
      */
     public static OptionalInt finishInSight(Player player) {
-        HitResult look = player.pick(player.blockInteractionRange(), 1, false);
-        Vec3 from = player.getEyePosition();
-        // The ray ends at the block, so a wall hides what stands behind it.
-        Vec3 to = look.getLocation();
-        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, from, to,
-                new AABB(from, to).inflate(1), PlacedEggEntity.class::isInstance,
-                from.distanceToSqr(to));
-        if (entity != null && entity.getEntity() instanceof PlacedEggEntity egg) {
+        HitResult look = lookOf(player);
+        if (entityInSight(player, look, PlacedEggEntity.class::isInstance)
+                instanceof PlacedEggEntity egg) {
             return OptionalInt.of(switch (egg.completeHatchNow()) {
                 case HATCHED, FAILED -> 1;
                 case NO_ROOM, IGNORED -> 0;
@@ -319,6 +319,35 @@ public final class MachineCommand {
         return look instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
                 ? finishRuns(player.level(), hit.getBlockPos())
                 : OptionalInt.empty();
+    }
+
+    /**
+     * Returns the block that the player looks at, up to the player's block reach: the look of
+     * {@code machine finish} and {@code debug preset}.
+     *
+     * @param player the player who looks
+     * @return the hit; a miss when no block is in reach
+     */
+    static HitResult lookOf(Player player) {
+        return player.pick(player.blockInteractionRange(), 1, false);
+    }
+
+    /**
+     * Returns the nearest entity that the player looks at on the ray of {@code look}, which ends at
+     * the block in sight, so a wall hides what stands behind it.
+     *
+     * @param player the player who looks
+     * @param look the player's look ({@link #lookOf})
+     * @param matching which entities count
+     * @return the entity; null for none
+     */
+    static @Nullable Entity entityInSight(
+            Player player, HitResult look, Predicate<Entity> matching) {
+        Vec3 from = player.getEyePosition();
+        Vec3 to = look.getLocation();
+        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, from, to,
+                new AABB(from, to).inflate(1), matching, from.distanceToSqr(to));
+        return entity == null ? null : entity.getEntity();
     }
 
     /**

@@ -21,8 +21,8 @@ import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.sequencer.screen.EditCandidate.SpeciesFacts;
 import net.dumbcode.projectnublar.config.EditGates;
-import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
+import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -312,8 +313,8 @@ final class EditPage implements SequencerPage {
 
     /**
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
-     * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive or the
-     * gene table changed. An Apply that the server accepted shows the new count of the edit slots.
+     * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive, the
+     * gene table or the species' variants changed. An accepted Apply shows the new edit slot count.
      * Last, the page has shown the last view of the Sequencer ({@link EditView#show}).
      */
     private void refresh() {
@@ -327,6 +328,7 @@ final class EditPage implements SequencerPage {
         this.shownSpecies = species;
         this.shownDrive = drive;
         this.shownTable = table;
+        this.candidate.followView(EditView.current(), gates());
         DinoData server = serverGenome();
         boolean followed = server != null && this.candidate.follow(server, gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
@@ -354,15 +356,17 @@ final class EditPage implements SequencerPage {
 
     /** Builds the model of a candidate from the drive in the slot and the gene table shown. */
     private EditModel modelOf(DinoData candidate) {
-        EditingConfig editing = NublarConfig.editing();
         return EditModel.of(
                 candidate,
                 new EditModel.Sources(
                         this.shownDrive,
                         GeneTable.current(),
-                        editing.gates(),
-                        editing.risk(),
-                        baseSpecies(candidate.getBaseDino()),
+                        gates(),
+                        NublarConfig.editing().risk(),
+                        baseSpecies(
+                                candidate.getBaseDino(),
+                                this.candidate.viewOf(candidate),
+                                BaseSpecies::of),
                         this::coloursOf));
     }
 
@@ -370,9 +374,17 @@ final class EditPage implements SequencerPage {
         return NublarConfig.editing().gates();
     }
 
-    /** Reads the server's projection, also when connected to a dedicated server. */
-    static BaseSpecies baseSpecies(@Nullable EntityType<?> base) {
-        return BaseSpecies.of(base, base == null ? null : SpeciesRegistry.projection(base));
+    /** Returns the facts of a base from its projection and its view: {@code facts} builds them. */
+    static BaseSpecies baseSpecies(
+            @Nullable EntityType<?> base, @Nullable EditViewPayload view, SpeciesFacts facts) {
+        SpeciesProjection projection = base == null ? null : SpeciesRegistry.projection(base);
+        return EditCandidate.factsOf(base, projection, view, facts);
+    }
+
+    /** Returns the genome that a pick is checked against ({@link EditCandidate#storedGenome}). */
+    @Nullable
+    DinoData storedGenome() {
+        return this.candidate.storedGenome();
     }
 
     /** Returns the three colours of a donor ({@link ColourRules#donorColours}). */

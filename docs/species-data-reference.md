@@ -60,7 +60,8 @@ How to read the table:
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
-| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
+| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. Each text has at most 64 characters, and an `id` has at least 1. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.2 |
+| `named_variants` | `look` | list of objects (see "Named variants") | Optional, default empty. At most 16 entries. Variants with a name and gene values of their own, which the player picks in the Variant row of the Edit tab. No Beta file sets it | `BaseSpecies`, `SpeciesValidation` |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
 | `colour_families` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that often hatch in a colour near their lead layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
@@ -130,6 +131,29 @@ A species that lists no family has one by itself: the lead is the layer `base`, 
 No two colour layers of an animal may look the same shade. So each species needs palettes that can give every layer of the animal's own set a shade of its own, for each sex. The game checks this at each data pack load, after the other rules. It goes through the layers in this order: family leads, family members, link leads, then the others. An offset layer and a link follower go with the layer that they follow. Each layer takes the first colour of its palettes that is at least `colors.min_difference` (3.5 ΔE00) from the layers before it, on the colour that the game draws. The check tries hues in steps of 5 degrees, saturations in steps of 5 and lightnesses in steps of 2, and both ends of each range. A link follower must have palette colours inside its lead's hue ± `colors.family_hue_span` and lightness ± `colors.lightness_step`.
 
 When a layer finds no colour, the file does not load, and the log names the species, the sex and the layer. When a built-in file of the mod fails with the `colors` values of the server config, the whole game uses the default `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step` until these values change, and the log gets one line. The game tests the values at each data load and each time the server config loads or changes. At a world start the data packs load before the server config, so the files are checked with the default values first, and again when the config loads with other ones. A later change of the config checks the files at the next `/reload`.
+
+## Named variants
+
+A named variant is a skin set with a name and gene values of its own, for example a Velociraptor with the name `blue`. The player can pick one in the Variant row of the Edit tab at 100 % DNA of the species. A pick puts on the skin set and sets the genes. It uses no edit slot.
+
+```json
+"named_variants": [
+  {
+    "id": "blue",
+    "genes": { "aggression": 40, "intelligence": 25, "agility": 10 }
+  }
+]
+```
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `id` | string | Required. 1 to 32 characters: small letters, digits and `_`. Once in each file |
+| `skin` | string | Optional. The skin set: an `id` of `look.variants`. Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file. Until F2.2 the animal draws its own set with every skin |
+| `genes` | object: gene name to number | Required. At least one gene. The percent of each gene, −100 to 100. Only these genes: `aggression`, `intelligence`, `social`, `tamability`, `nocturnal`, `stress_tolerance`, `agility` |
+
+The animal gets each value cut to the range of the gene sliders at 100 % DNA, `editing.slider_range.at_full` in the [server config](config-reference.md). With a range of 30, `40` gives +30 and `-45` gives −30. The log names each gene that the range cuts.
+
+A fault in one entry, or a list that is too long, stops the file from loading.
 
 ## Fossil set files
 

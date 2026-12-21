@@ -53,6 +53,8 @@ class EditRulesCheckTest {
             new Genes.Gene("health", GeneGroup.CORE, GeneKind.NUMBER);
     private static final Genes.Gene INTELLIGENCE =
             new Genes.Gene("intelligence", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
+    private static final Genes.Gene AGGRESSION =
+            new Genes.Gene("aggression", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
     private static final Genes.Gene COLOUR =
             new Genes.Gene("color", GeneGroup.LOOK, GeneKind.COLOUR);
     private static final Genes.Gene GENDER =
@@ -154,6 +156,8 @@ class EditRulesCheckTest {
                         new GeneData(Map.of(HEALTH, 20.0), Map.of()),
                         EntityTypes.PARROT,
                         new GeneData(Map.of(INTELLIGENCE, 10.0), Map.of()),
+                        EntityTypes.FOX,
+                        new GeneData(Map.of(AGGRESSION, 20.0), Map.of()),
                         EntityTypes.ZOMBIE,
                         new GeneData(Map.of(), Map.of()),
                         EntityTypes.ZOMBIE_HORSE,
@@ -812,23 +816,93 @@ class EditRulesCheckTest {
                 check(mix(100).withLookChoices(look(variantPick(NUBLAR))), drive(100), TWO_SETS));
     }
 
+    /**
+     * A new named variant pick (D800) is refused for each fault of {@code NamedVariants.allowed}:
+     * an id that the species does not list, a drive below 100 %, a skin that the species lacks and
+     * a gene that the drive has not isolated. The same pick passes on a drive that allows it.
+     */
     @Test
-    void aNamedVariantIsRefused() {
-        Phenotype named =
-                new Phenotype(Optional.empty(), Optional.of("albino_rex"), Optional.empty());
+    void aNewNamedVariantIsRefusedForEachFault() {
+        BaseSpecies species = withNamed(TWO_SETS, alpha());
+        DriveData fox = drive(100).withSample(dna(EntityTypes.FOX, null, 1.0));
+        DinoData picked = namedPick(mix(100), Optional.of(SORNA), "alpha");
+        NamedVariant isla = new NamedVariant("alpha", "isla", Map.of(AGGRESSION, 40.0));
+        NamedVariant clever = new NamedVariant("alpha", SORNA, Map.of(INTELLIGENCE, 10.0));
 
-        Phenotype namedWithVariant =
-                new Phenotype(Optional.of(SORNA), Optional.of("albino_rex"), Optional.empty());
+        assertEquals(EditVerdict.OK, checkAgainst(picked, fox, species, mix(100)));
+        assertEquals(
+                EditVerdict.NAMED_VARIANT_UNKNOWN,
+                checkAgainst(picked, fox, withNamed(TWO_SETS), mix(100)));
+        assertEquals(
+                EditVerdict.LOOK_CLOSED,
+                checkAgainst(
+                        picked,
+                        drive(99).withSample(dna(EntityTypes.FOX, null, 1.0)),
+                        species,
+                        mix(100)));
+        assertEquals(
+                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
+                checkAgainst(
+                        namedPick(mix(100), Optional.empty(), "alpha"),
+                        fox,
+                        withNamed(TWO_SETS, isla),
+                        mix(100)));
+        assertEquals(
+                EditVerdict.NAMED_VARIANT_GENE_NOT_ISOLATED,
+                checkAgainst(picked, fox, withNamed(TWO_SETS, clever), mix(100)));
+    }
 
+    /**
+     * A pick that the Sequencer holds is never a reason to refuse: a data reload took its id away
+     * and the drive has not isolated its gene, and the wish with an immunity edit passes.
+     */
+    @Test
+    void aKeptNamedVariantIsNoReasonToRefuse() {
+        DinoData stored = namedPick(mix(100), Optional.of(SORNA), "alpha");
+        DinoData wish = withEdit(namedPick(mix(100), Optional.of(SORNA), "alpha"), IMMUNITY, 5);
+
+        assertEquals(EditVerdict.OK, checkAgainst(wish, drive(100), withNamed(TWO_SETS), stored));
+    }
+
+    /**
+     * An own edit of a gene that the pick sets must stay as it is stored: its bar is locked. The
+     * same edits with no pick pass.
+     */
+    @Test
+    void anOwnEditOfAGeneThatTheNamedVariantSetsIsRefused() {
+        BaseSpecies species = withNamed(TWO_SETS, alpha());
+        DriveData fox = drive(100).withSample(dna(EntityTypes.FOX, null, 1.0));
+        DinoData stored = withEdit(namedPick(mix(100), Optional.of(SORNA), "alpha"), AGGRESSION, 5);
+        DinoData changed =
+                withEdit(namedPick(mix(100), Optional.of(SORNA), "alpha"), AGGRESSION, 6);
+
+        assertEquals(EditVerdict.GENE_SET_BY_VARIANT, checkAgainst(changed, fox, species, stored));
         assertEquals(
-                EditVerdict.PHENOTYPE_NAMED_VARIANT,
-                check(mix(100).withLookChoices(look(named)), drive(100), TWO_SETS));
-        assertEquals(
-                EditVerdict.PHENOTYPE_NAMED_VARIANT,
-                check(mix(100).withLookChoices(look(namedWithVariant)), drive(100), TWO_SETS));
+                EditVerdict.GENE_SET_BY_VARIANT,
+                checkAgainst(changed.copy(), fox, species, mix(100)),
+                "a new pick with an own edit of its gene");
+        assertEquals(EditVerdict.OK, checkAgainst(stored.copy(), fox, species, stored));
         assertEquals(
                 EditVerdict.OK,
-                check(mix(100).withLookChoices(look(variantPick(SORNA))), drive(100), TWO_SETS));
+                checkAgainst(withEdit(mix(100), AGGRESSION, 6), fox, species, stored));
+    }
+
+    /**
+     * Below 100 % DNA a wish with a Phenotype is still refused: no edit stores the biome's. At 100
+     * % the same wishes pass, so the DNA is the one reason.
+     */
+    @Test
+    void aPhenotypeBelowOneHundredPercentIsStillRefusedWithANamedVariant() {
+        BaseSpecies species = withNamed(TWO_SETS, alpha());
+        DriveData fox = drive(99).withSample(dna(EntityTypes.FOX, null, 1.0));
+        DriveData fullFox = drive(100).withSample(dna(EntityTypes.FOX, null, 1.0));
+        DinoData stored = namedPick(mix(100), Optional.of(SORNA), "alpha");
+        DinoData sorna = mix(100).withLookChoices(look(variantPick(SORNA)));
+
+        assertEquals(EditVerdict.LOOK_CLOSED, checkAgainst(stored.copy(), fox, species, stored));
+        assertEquals(EditVerdict.LOOK_CLOSED, checkAgainst(sorna, fox, species, mix(100)));
+        assertEquals(EditVerdict.OK, checkAgainst(stored.copy(), fullFox, species, stored));
+        assertEquals(EditVerdict.OK, checkAgainst(sorna, fullFox, species, mix(100)));
     }
 
     @Test
@@ -1616,6 +1690,39 @@ class EditRulesCheckTest {
 
     private static LookChoices specials(String... genes) {
         return new LookChoices(Phenotype.NONE, Optional.empty(), Optional.empty(), List.of(genes));
+    }
+
+    /** A named variant of the Sorna skin that sets aggression, which the fox gives. */
+    private static NamedVariant alpha() {
+        return new NamedVariant("alpha", SORNA, Map.of(AGGRESSION, 40.0));
+    }
+
+    /** {@code species} with these named variants. */
+    private static BaseSpecies withNamed(BaseSpecies species, NamedVariant... named) {
+        return new BaseSpecies(
+                species.dinosaur(),
+                species.noDonorJump(),
+                species.hornLists(),
+                species.variants(),
+                species.colourLayers(),
+                species.lookLists(),
+                species.detailLayers(),
+                species.colourUnits(),
+                List.of(named),
+                species.variantData());
+    }
+
+    /** A copy of the wish with a named variant pick, as the screen sends it. */
+    private static DinoData namedPick(DinoData wish, Optional<String> skin, String id) {
+        Phenotype pick =
+                new Phenotype(skin, Optional.of(id), Optional.empty(), Map.of(AGGRESSION, 30.0));
+        return wish.withLookChoices(look(pick));
+    }
+
+    /** The server's check of a wish against the genome that the Sequencer holds. */
+    private static EditVerdict checkAgainst(
+            DinoData wish, DriveData drive, BaseSpecies species, DinoData stored) {
+        return EditRules.check(wish, context(drive, species, GATES), stored);
     }
 
     private static Phenotype variantPick(String variant) {

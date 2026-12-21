@@ -46,6 +46,8 @@ import org.junit.jupiter.api.Test;
 class DinoDataCodecTest {
     private static final Genes.Gene AGGRESSION =
             new Genes.Gene("aggression", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
+    private static final Genes.Gene STRESS_TOLERANCE =
+            new Genes.Gene("stress_tolerance", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
     private static final Genes.Gene SPEED =
             new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER);
     private static final Genes.Gene SIZE =
@@ -109,7 +111,8 @@ class DinoDataCodecTest {
         LayerPicks picks = new LayerPicks(
                 Map.of("base", "nublar", "eyes", "sorna"),
                 List.of(new VariantLayer("nublar", "belly"), SORNA_STRIPES, NUBLAR_STRIPES));
-        return new Phenotype(Optional.of("sorna"), Optional.of("sorna_alpha"), Optional.of(picks));
+        return new Phenotype(Optional.of("sorna"), Optional.of("sorna_alpha"), Optional.of(picks),
+                Map.of(AGGRESSION, 30.0, STRESS_TOLERANCE, -12.5));
     }
 
     /** What a hatch could roll, with the given gender. */
@@ -479,8 +482,8 @@ class DinoDataCodecTest {
 
         String longest = "x".repeat(VariantLayer.MAX_ID_LENGTH);
         LayerPicks picks = new LayerPicks(Map.of(longest, VariantLayer.OWN_SET), List.of());
-        Phenotype phenotype =
-                new Phenotype(Optional.of(longest), Optional.of(longest), Optional.of(picks));
+        Phenotype phenotype = new Phenotype(Optional.of(longest), Optional.of(longest),
+                Optional.of(picks), Map.of(AGGRESSION, 5.0));
         DinoData edge = full().withLookChoices(new LookChoices(
                 phenotype, Optional.of(longest), Optional.of(longest), List.of(longest)));
         assertEquals(edge, parse(encode(edge)), "the longest ids and the own set save");
@@ -493,6 +496,8 @@ class DinoDataCodecTest {
         assertEquals(mixedLook(), decoded.lookChoices().phenotype());
         Phenotype phenotype = decoded.lookChoices().phenotype();
         assertEquals(Optional.of("sorna_alpha"), phenotype.namedVariant());
+        assertEquals(Map.of(AGGRESSION, 30.0, STRESS_TOLERANCE, -12.5),
+                phenotype.namedVariantGenes());
         assertEquals("sorna", phenotype.modelVariant());
         LayerPicks picks = phenotype.layers().orElseThrow();
         assertEquals(Map.of("base", "nublar", "eyes", "sorna"), picks.fixedLayers());

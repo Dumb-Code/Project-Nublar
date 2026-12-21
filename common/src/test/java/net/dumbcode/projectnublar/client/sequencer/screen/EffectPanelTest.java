@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -17,6 +19,8 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -175,6 +179,35 @@ class EffectPanelTest {
         assertEquals(2, rows.size(), rows::toString);
         assertEquals(gene("speed"), rows.get(0).gene());
         assertOneRedCost(rowOf(rows, "energy"), "speed", -5);
+    }
+
+    /**
+     * A gene that the picked named variant sets (D800) draws as an edit does: one purple part of
+     * its value, which the gene values hold as the variant's part.
+     */
+    @Test
+    void aNamedVariantGeneShowsAsAnEditPart() {
+        Genes.Gene intelligence = gene("intelligence");
+        DinoData picked =
+                ChoiceList.phenotype(
+                        baseOnly(),
+                        new Phenotype(
+                                Optional.empty(),
+                                Optional.of("blue"),
+                                Optional.empty(),
+                                Map.of(intelligence, 20D)));
+
+        List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(picked), type -> false);
+
+        EffectPanel.Row row = rowOf(rows, "intelligence");
+        assertEquals(20.0, row.percent(), 1e-9);
+        EffectPanel.BarPart part = row.parts().getFirst();
+        assertEquals(EffectPanel.EDIT_COLOURS, part.colours());
+        assertEquals(GeneValues.EditPart.class, part.key(), "an edit and a variant share one key");
+        GeneValues.Part value = model(picked).geneValues().parts(intelligence).getFirst();
+        assertEquals(
+                new GeneValues.NamedVariantPart("blue", 20.0),
+                assertInstanceOf(GeneValues.NamedVariantPart.class, value));
     }
 
     private static void assertOneRedCost(EffectPanel.Row row, String gain, double percent) {

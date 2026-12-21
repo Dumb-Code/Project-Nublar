@@ -287,12 +287,12 @@ public final class EditRules {
     }
 
     /**
-     * Returns the variant of the largest matching DNA share, keeping file order on a tie. With no
-     * matching sample or no variants the read-only row shows the species' own set.
+     * Returns the variant of the largest matching DNA share. A tie at the largest share, or no
+     * matching sample or no variants, gives the species' own set (D180).
      *
-     * @param variants the species variants in file order
+     * @param variants the species variants
      * @param shares the drive's biome shares for this species
-     * @return the variant id when a matching share exists
+     * @return the variant id; empty for the own set
      */
     public static Optional<String> biomeVariant(
             List<SpeciesData.Variant> variants, Map<BiomeGroup, Double> shares) {
@@ -301,9 +301,9 @@ public final class EditRules {
         for (SpeciesData.Variant variant : variants) {
             BiomeGroup group = BiomeGroup.byName(variant.biomeGroup());
             double share = group == null ? 0 : shares.getOrDefault(group, 0D);
-            if (share > largest) {
+            if (share > 0 && share >= largest) {
+                pick = share > largest ? variant.id() : null;
                 largest = share;
-                pick = variant.id();
             }
         }
         return Optional.ofNullable(pick);
@@ -358,7 +358,7 @@ public final class EditRules {
      * @return the first refusal or {@link EditVerdict#OK}
      */
     public static EditVerdict check(DinoData wish, EditContext context) {
-        return checkWish(wish, context, GenderChoice.RANDOM);
+        return checkWish(wish, wish, context, GenderChoice.RANDOM);
     }
 
     /**
@@ -386,10 +386,10 @@ public final class EditRules {
      *   <li>a sure gender claimed below the gender threshold;
      *   <li>while the drive allows no colour of the player's own ({@link #canColourFreely}), a
      *       colour that is not a donor swatch ({@link #donorSwatchLayers}, {@link
-     *       #donorSwatchColours}) of a donor with a share above 0; then a colour on a layer that
-     *       the species does not have for the chosen sex, which also refuses more colours than the
-     *       species has layers;
-     *   <li>an edit of a linked follower alone ({@link ApplyColours#check}).
+     *       #donorSwatchColours}) of a donor with a share above 0, on the server's skin ({@link
+     *       NamedVariants#withServerPick}); then a colour on a layer that the species does not have
+     *       for the chosen sex, which also refuses more colours than the species has layers;
+     *   <li>a named variant pick, then a follower edited alone ({@link NamedVariants#check}).
      * </ul>
      *
      * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it. Nor does
@@ -407,9 +407,10 @@ public final class EditRules {
      * @return {@link EditVerdict#OK}, or the first reason of the refusal
      */
     public static EditVerdict check(DinoData wish, EditContext context, DinoData stored) {
-        EditVerdict verdict =
-                checkWish(withServerSure(wish, context, stored), context, stored.genderChoice());
-        return verdict == EditVerdict.OK ? ApplyColours.check(wish, stored, context) : verdict;
+        DinoData sure = withServerSure(wish, context, stored);
+        DinoData drawn = NamedVariants.withServerPick(sure, stored, context);
+        EditVerdict verdict = checkWish(sure, drawn, context, stored.genderChoice());
+        return verdict == EditVerdict.OK ? NamedVariants.check(wish, stored, context) : verdict;
     }
 
     /**
@@ -429,8 +430,9 @@ public final class EditRules {
                 : withoutLostSure(wish, context.drive(), context.gates());
     }
 
+    /** The steps of the check; the colours are those of {@code drawn}, on the server's skin. */
     private static EditVerdict checkWish(
-            DinoData wish, EditContext context, GenderChoice storedChoice) {
+            DinoData wish, DinoData drawn, EditContext context, GenderChoice storedChoice) {
         Objects.requireNonNull(wish, "wish");
         Objects.requireNonNull(context, "context");
         EditVerdict verdict = checkValues(wish, context.base());
@@ -456,24 +458,24 @@ public final class EditRules {
                 && baseDna < context.gates().genderSureThreshold()) {
             verdict = EditVerdict.GENDER_SURE_BELOW_THRESHOLD;
         }
-        return verdict == EditVerdict.OK ? checkColours(wish, context, baseDna) : verdict;
+        return verdict == EditVerdict.OK ? checkColours(drawn, context, baseDna) : verdict;
     }
 
     /**
-     * Chooses the genome that Begin prints, that the Edit tab starts from and that the risk line of
-     * the Synthesis tab shows. The first of these that the check passes, or refuses only for its
-     * locked colours: the stored genome, then its {@link EditForm}. Else a clean genome of the same
-     * base that the check passes. Else the stored genome.
-     *
-     * <p>The caller must leave the result unchanged. The drive needs no id here. At Begin the
-     * server gives the drive an id if needed and stamps it on a new genome with {@link
-     * #storedGenome}.
+     * Chooses the genome that Begin prints, the Edit tab starts from and the risk line of the
+     * Synthesis tab shows ({@link NamedVariants#printedGenome}); the caller must leave it as it is.
+     * At Begin the server names the drive and stamps it on a new genome ({@link #storedGenome}).
      *
      * @param stored the Sequencer's stored Edit data
      * @param context the current drive, gene table, editing values and stored base's facts
-     * @return a new genome when it replaces a refused one, otherwise {@code stored} itself
+     * @return a new genome when something changes, otherwise {@code stored} itself
      */
     public static DinoData genomeToPrint(DinoData stored, EditContext context) {
+        return NamedVariants.printedGenome(stored, context);
+    }
+
+    /** The genome that keeps its edits, the second step of {@link NamedVariants#printedGenome}. */
+    static DinoData allowedGenome(DinoData stored, EditContext context) {
         EntityType<?> base = stored.getBaseDino();
         if (base == null || keepsEdits(stored, context, stored)) {
             return stored;
@@ -496,9 +498,9 @@ public final class EditRules {
     /**
      * Returns the genome that the server stores for a wish that passed {@link #check}: a copy with
      * the server's own derived values, never the wish's (Global constraints, "Server owns the
-     * genome"): the layer colours that the colour rules give ({@link ApplyColours#resolved}), the
-     * sure flag of the check ({@link #withServerSure}), the drive's id as its source drive and no
-     * rolled value.
+     * genome"): a named variant's skin and genes and the layer colours that the colour rules give
+     * ({@link NamedVariants#resolved}), the sure flag of the check ({@link #withServerSure}), the
+     * drive's id as its source drive and no rolled value.
      *
      * @param wish the genome that passed the check; not changed
      * @param context the context that the check read
@@ -513,7 +515,7 @@ public final class EditRules {
                 drive.id()
                         .orElseThrow(() ->
                                 new IllegalArgumentException("the drive has no id: " + drive));
-        return withServerSure(ApplyColours.resolved(wish, stored, context), context, stored)
+        return withServerSure(NamedVariants.resolved(wish, stored, context), context, stored)
                 .withVariation(CloneVariation.EMPTY)
                 .withSourceDrive(id);
     }
@@ -937,9 +939,6 @@ public final class EditRules {
         }
         if (!hasOnlyVariantsOf(phenotype, species)) {
             return EditVerdict.PHENOTYPE_UNKNOWN_VARIANT;
-        }
-        if (phenotype.namedVariant().isPresent()) {
-            return EditVerdict.PHENOTYPE_NAMED_VARIANT;
         }
         return phenotype
                 .layers()

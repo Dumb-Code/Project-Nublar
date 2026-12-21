@@ -86,7 +86,9 @@ public record BasePickPayload(BlockPos pos, Optional<EntityType<?>> picked, bool
         }
         EntityType<?> pick = picked.orElse(null);
         if (begin) {
-            BaseSpecies base = BaseSpecies.of(sequencer.getDinoData().getBaseDino(), species);
+            // The facts of the base that Begin takes, worked out with no write: a refused Begin
+            // leaves an untouched Sequencer untouched.
+            BaseSpecies base = BaseSpecies.of(sequencer.dinosaurBase(pick), species);
             sequencer.beginSynthesis(pick, base);
         } else {
             sequencer.takeDinosaurBase(pick);

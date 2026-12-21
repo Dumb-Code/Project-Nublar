@@ -19,11 +19,12 @@ import net.minecraft.world.entity.EntityType;
 /**
  * The percent delta of each number gene of a genome, and the parts it is made of: what each donor
  * gives ({@link DonorEffects}), what a random-gene donor rolled at hatch (D578), the edit (decision
- * 9), and the costs of the stat trade-offs ({@link TradeOffPairs}). Each cost is the trade-off
- * strength of {@link GenomeRisk} times a gain before any cost applies, so a cost never feeds
- * another cost. Only these parts of the genome cost: a value of the species record, such as the
- * Velociraptor's intelligence, costs nothing. The Edit tab and the animal ({@code GenomeEffects})
- * read the same values. Immutable and thread-safe.
+ * 9) or, in its place, what the picked named variant sets (D800), and the costs of the stat
+ * trade-offs ({@link TradeOffPairs}). Each cost is the trade-off strength of {@link GenomeRisk}
+ * times a gain before any cost applies, so a cost never feeds another cost. A named variant's gene
+ * is a gain as an edit is. Only these parts of the genome cost: a value of the species record, such
+ * as the Velociraptor's intelligence, costs nothing. The Edit tab and the animal ({@code
+ * GenomeEffects}) read the same values. Immutable and thread-safe.
  */
 public final class GeneValues {
     /**
@@ -48,7 +49,7 @@ public final class GeneValues {
     /**
      * Works out the value of every number gene of a genome.
      *
-     * @param genome the genome; its donors, edits and rolled variation are read
+     * @param genome the genome; its donors, edits, named variant and rolled variation are read
      * @param table the gene data of the donors
      * @param noDonorJump whether the base species gains no jump ({@link DonorEffects#noDonorJump}):
      *     its jump gene then has no part, from a donor, a roll or an edit (D575)
@@ -116,8 +117,10 @@ public final class GeneValues {
 
     /**
      * The donor parts, the rolled random part and the edit part of one gene, before costs; none for
-     * a gene that the base species gains nothing in ({@link #gainsNothing(Genes.Gene, boolean)}).
-     * The list is mutable: a trade-off cost may join it.
+     * a gene that the base species gains nothing in ({@link #gainsNothing(Genes.Gene, boolean)}). A
+     * gene that the picked named variant sets has its value in place of the own edit, which stays
+     * in the genome and counts again after the pick is cleared. The list is mutable: a trade-off
+     * cost may join it.
      */
     private static List<Part> ownParts(
             Genes.Gene gene,
@@ -141,8 +144,13 @@ public final class GeneValues {
         if (rolled != null && rolled != 0) {
             parts.add(new RandomPart(rolled));
         }
+        Phenotype look = genome.lookChoices().phenotype();
+        Double set = look.namedVariantGenes().get(gene);
         Double edit = genome.getAdvancedGenes().get(gene);
-        if (edit != null && edit != 0) {
+        if (set != null) {
+            // Also at 0: the variant sets the gene and holds the own edit back.
+            parts.add(new NamedVariantPart(look.namedVariant().orElseThrow(), set));
+        } else if (edit != null && edit != 0) {
             parts.add(new EditPart(edit));
         }
         return parts;
@@ -189,8 +197,9 @@ public final class GeneValues {
 
     /**
      * Returns the parts of a gene's percent, for the effect bars: the donors, the largest share
-     * first and at an equal share by entity id; then the rolled random part, the edit, and the
-     * trade-off costs in {@link TradeOffPairs#ALL} order. A part of 0 is left out.
+     * first and at an equal share by entity id; then the rolled random part, the edit or the named
+     * variant in its place, and the trade-off costs in {@link TradeOffPairs#ALL} order. A part of 0
+     * is left out, but the named variant's: a gene that it sets at 0 shows that it is set.
      *
      * @param gene the gene
      * @return the parts: an immutable list, empty for a gene with none
@@ -206,7 +215,8 @@ public final class GeneValues {
     }
 
     /** One part of a gene's percent delta. */
-    public sealed interface Part permits DonorPart, RandomPart, EditPart, TradeOffPart {
+    public sealed interface Part
+            permits DonorPart, RandomPart, EditPart, NamedVariantPart, TradeOffPart {
         /** Returns the part's percent delta. */
         double percent();
     }
@@ -241,6 +251,23 @@ public final class GeneValues {
      * @param percent the percent delta
      */
     public record EditPart(double percent) implements Part {}
+
+    /**
+     * What the picked named variant (D800) sets for a gene, in place of the own edit.
+     *
+     * @param variantId the id of the named variant
+     * @param percent the percent delta, as the server applied it at the pick
+     */
+    public record NamedVariantPart(String variantId, double percent) implements Part {
+        /**
+         * Checks the id.
+         *
+         * @throws NullPointerException if {@code variantId} is null
+         */
+        public NamedVariantPart {
+            Objects.requireNonNull(variantId, "variantId");
+        }
+    }
 
     /**
      * The cost that a gain in another gene puts on this one.

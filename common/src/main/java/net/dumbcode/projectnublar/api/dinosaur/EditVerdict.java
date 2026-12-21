@@ -71,8 +71,6 @@ public enum EditVerdict {
     LOOK_CLOSED,
     /** A Variant pick or a fixed layer of a variant that the species does not list. */
     PHENOTYPE_UNKNOWN_VARIANT,
-    /** A named variant pick: no species names one yet (D800). */
-    PHENOTYPE_NAMED_VARIANT,
     /** Layer picks while the gender choice is Random. */
     PHENOTYPE_GENDER_RANDOM,
     /** Layer picks before the drive has hatched every variant of the species. */
@@ -96,6 +94,12 @@ public enum EditVerdict {
      * lead ({@link ApplyColours#leadOfFollowerEditedAlone}).
      */
     COLOUR_LINKED_FOLLOWER,
+    /** A new named variant pick (D800) with an id that the base species does not list. */
+    NAMED_VARIANT_UNKNOWN,
+    /** A new named variant pick that sets a gene that the drive has not isolated. */
+    NAMED_VARIANT_GENE_NOT_ISOLATED,
+    /** A changed own edit of a gene that the wish's named variant sets: its bar is locked. */
+    GENE_SET_BY_VARIANT,
     /** A colour preset with no colour: the check of "Save preset" ({@link ColourPresets#check}). */
     PRESET_EMPTY
 }

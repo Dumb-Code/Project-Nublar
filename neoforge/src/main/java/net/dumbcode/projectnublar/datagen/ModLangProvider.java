@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
+import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -621,6 +622,11 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineCommand.FINISH_NO_MACHINE_KEY, "Look at a machine or an egg in reach");
         add(MachineCommand.DRIVE_KEY, "Gave a Hard Drive with every edit open for the %s");
         add(MachineCommand.UNKNOWN_DINOSAUR_KEY, "No dinosaur is named %s");
+        add(PresetCommand.HEADER_KEY, "%s as %s, slider range ±%s %%:");
+        add(PresetCommand.GENE_KEY, "%s: now %s %%, written %s %%, applied %s %%");
+        add(PresetCommand.GENE_EFFECT_KEY, "%s: now %s %%, written %s %%, applied %s %% (%s)");
+        add(PresetCommand.NO_ANIMAL_KEY, "Look at a dinosaur in reach");
+        add(PresetCommand.UNKNOWN_KEY, "The %s has no named variant %s");
         add(GeneratorBlockEntity.OVERLOAD_KEY, "Overload");
         add(GeneratorBlockEntity.OFF_KEY, "Off");
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
@@ -723,6 +729,8 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "place", "%s, place %s of %s");
         add(advanced + "row", "%s %s");
         add(advanced + "own", "Default");
+        add(advanced + "named_variant.isolate_first", "Isolate first: %s");
+        add(advanced + "named_variant.set_by", "Set by %s");
         add(advanced + "id.base", "Base");
         add(advanced + "id.belly", "Belly");
         add(advanced + "id.stripes", "Stripes");
@@ -798,7 +806,10 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "refused.special_gene_twice", "A special gene is in the edit two times");
         add(colour + "refused.look_closed", "A look choice is not open yet");
         add(colour + "refused.phenotype_unknown_variant", "A variant is not one of this animal's");
-        add(colour + "refused.phenotype_named_variant", "Named variants are not available yet");
+        add(colour + "refused.named_variant_unknown", "This animal does not have this variant");
+        add(colour + "refused.named_variant_gene_not_isolated",
+                "The drive has not isolated a gene of this variant");
+        add(colour + "refused.gene_set_by_variant", "The picked variant sets an edited gene");
         add(colour + "refused.phenotype_gender_random", "Layer picks need a gender, not Random");
         add(colour + "refused.phenotype_not_hatched", "Layer picks need a hatch of each variant");
         add(colour + "refused.phenotype_layer_invalid",

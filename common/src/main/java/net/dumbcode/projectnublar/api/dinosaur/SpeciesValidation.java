@@ -45,6 +45,7 @@ public final class SpeciesValidation {
     private static final String PALETTES_FIELD = "look.palettes";
     private static final String FAMILIES_FIELD = "look.colour_families";
     private static final String LINKS_FIELD = "look.colour_links";
+    private static final String NAMED_VARIANTS_FIELD = "look.named_variants";
     /** The largest hue span of a family: half a turn to each side reaches every hue. */
     private static final int MAX_HUE_SPAN = 180;
 
@@ -158,9 +159,11 @@ public final class SpeciesValidation {
      * {@code look.colour_range} 0 to 3; each {@code look.colour_families} entry with a member, its
      * lead not among them, its chance 0 to 1 and its hue span 0 to 180; each name of a family or a
      * {@code look.colour_links} entry a layer with palettes, in one family and in one link at most;
-     * no link follower in a family or as the lead of a link. When the palettes, families and links
-     * break no rule, each layer must also have a shade of its own for each sex
-     * ({@link ColourSolve}), with each repeated palette counted one time.
+     * no link follower in a family or as the lead of a link; each {@code look.named_variants} id
+     * listed once, with at least one gene and with the skin of a {@code look.variants} entry or the
+     * own set. When the palettes, families and links break no rule, each layer must also have a
+     * shade of its own for each sex ({@link ColourSolve}), with each repeated palette counted one
+     * time.
      *
      * <p>This form checks the shades with the default {@code colors} values.
      *
@@ -198,6 +201,7 @@ public final class SpeciesValidation {
             checkShades(data, colours, breaks);
         }
         breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
+        checkNamedVariants(data.look(), breaks);
         return breaks.messages();
     }
 
@@ -496,6 +500,30 @@ public final class SpeciesValidation {
             breaks.add(field, layer, "a color layer of " + PALETTES_FIELD);
         } else if (entries.stream().anyMatch(entry -> entry.offset().isPresent())) {
             breaks.add(field, layer, "a layer with palettes, not an offset layer");
+        }
+    }
+
+    /**
+     * The codec checks the id, the genes and their values of each entry ({@link NamedVariant}). A
+     * genome saves a pick by its genes, so an entry with no gene would not stay picked.
+     */
+    private static void checkNamedVariants(SpeciesData.Look look, Breaks breaks) {
+        Set<String> skins = look.variants().stream().map(SpeciesData.Variant::id)
+                .collect(Collectors.toSet());
+        skins.add(VariantLayer.OWN_SET);
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < look.namedVariants().size(); i++) {
+            NamedVariant variant = look.namedVariants().get(i);
+            String field = NAMED_VARIANTS_FIELD + "[" + i + "]";
+            if (!ids.add(variant.id())) {
+                breaks.add(field + ".id", variant.id(), "each named variant listed once");
+            }
+            if (!skins.contains(variant.skin())) {
+                breaks.add(field + ".skin", variant.skin(), "an id of look.variants");
+            }
+            if (variant.genes().isEmpty()) {
+                breaks.add(field + ".genes", "empty", "at least one gene");
+            }
         }
     }
 

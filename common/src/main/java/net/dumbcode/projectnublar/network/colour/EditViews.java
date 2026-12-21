@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.network.colour;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -31,8 +33,9 @@ public final class EditViews {
      * @param containerId the id of the menu
      * @param sequencer the Sequencer of the menu
      * @return the view: the menu id, the Sequencer's view version now, the hidden colours beside
-     *     its genome, the first two layers of the genome that look alike, and the linked layers of
-     *     its base species
+     *     its genome, the first two layers of the genome that look alike, and the linked layers,
+     *     the variants and the named variants of its base species. The genes of a named variant are
+     *     those that the server gives a pick: cut to the gene sliders' range at 100 % DNA
      */
     public static EditViewPayload of(int containerId, SequencerBlockEntity sequencer) {
         DinoData genome = sequencer.getDinoData();
@@ -40,12 +43,19 @@ public final class EditViews {
         double minDifference = NublarConfig.colours().gates().minDifference();
         Optional<Map.Entry<VariantLayer, VariantLayer>> tooClose =
                 ApplyColours.firstClosePair(genome, base, minDifference);
+        int sliderRange = NublarConfig.editing().gates().sliderRangeAtFull();
+        List<NamedVariant> namedVariants =
+                base.namedVariants().stream()
+                        .map(variant -> variant.appliedAt(sliderRange))
+                        .toList();
         return new EditViewPayload(
                 containerId,
                 sequencer.viewVersion(),
                 sequencer.hiddenColours(),
                 tooClose.map(pair -> new EditViewPayload.ClosePair(pair.getKey(), pair.getValue())),
-                ApplyColours.leadOfFollower(genome, base));
+                ApplyColours.leadOfFollower(genome, base),
+                base.variantData(),
+                namedVariants);
     }
 
     /**

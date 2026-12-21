@@ -1076,7 +1076,29 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("beginrefusesagenomewithnodinosaurbase", 100),
             machineTest("abasepicktakestheselectiononlywhilethegenomehasnone", 100),
             machineTest("beginprintsthegenomeofthedriveintheslot", 100),
-            machineTest("beginkeepsavalidlayerpick", 100));
+            machineTest("beginkeepsavalidlayerpick", 100),
+            // The named variants and the variant of the biome on the server (F1.5b Task 24),
+            // registered by GeneTestInit. A test that hatches, changes the server file or loads
+            // the species records again runs alone.
+            machineTest("athreegenevariantapplieswithnofreeeditslot", 20),
+            machineTest("agenethatisnotisolatedisrefused", 20),
+            machineTest("adriveat99percentisrefused", 20),
+            speciesTest("anamedvariantwishofanoldversionisrefused"),
+            machineTest("aforgededitofalockedgeneisrefused", 20),
+            machineTest("askinthatthespecieslacksisrefused", 20),
+            machineTest("apickwithahealtheditinonewishpasses", 20),
+            machineTest("athousandhatchesneverpickanamedvariant", 20),
+            machineTest("ayoungdoesnotinheritthename", 20),
+            speciesTest("anamedvariantgeneshowsontheeggandtheanimal"),
+            configuredMachineTest("therowthepreviewandthetubehaveonevariant", 200),
+            machineTest("adriveswapdropsthepickatsynthesis", 100),
+            machineTest("anuntouchedsequencerprintsthebiomevariant", 100),
+            machineTest("arefusedbegintakesnobase", 100),
+            machineTest("adriveat99percentdropsthekeptpickandstoresthehealthedit", 20),
+            // The named-variant log line and the debug preset command (F1.5b Task 26). Both
+            // change the species records, so each runs alone.
+            speciesTest("arangechangelogsthecutgenesonetime"),
+            speciesTest("debugpresetchangesnothingandneedslevel2"));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

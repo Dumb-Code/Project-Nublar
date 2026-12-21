@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -149,7 +148,9 @@ final class GeneControl {
                                 () -> chooseGender(CYCLE.indexOf(GenderChoice.RANDOM))));
         this.back = screen.addPageWidget(button("back", 90, page::closeGene));
         this.choices = screen.addPageWidget(new ChoiceList(this::change));
-        this.layers = screen.addPageWidget(new ChoiceList.Layers(this::change, this::release));
+        this.layers =
+                screen.addPageWidget(
+                        new ChoiceList.Layers(this::change, this::release, page::storedGenome));
         screen.addPageWidget(this.pips);
         screen.addPageWidget(this.donors);
         place(0);
@@ -209,8 +210,13 @@ final class GeneControl {
         return pip < model.editsUsed();
     }
 
+    /**
+     * Returns how far the slider of a number gene moves: 0 while it is locked, also for a gene that
+     * the candidate's named variant sets (D800).
+     */
     static int range(EditModel model, Genes.Gene gene) {
         if (!model.isGeneOpen(gene)
+                || model.namedVariantGenes().containsKey(gene)
                 || (model.editSlotsFree() == 0
                         && model.candidate().getAdvancedGenes().getOrDefault(gene, 0D) == 0)) {
             return 0;
@@ -252,8 +258,7 @@ final class GeneControl {
                         || look.layers().orElseThrow().order().stream()
                                 .anyMatch(layer ->
                                         !model.sources().base().isColourLayer(layer, choice)))) {
-            return ChoiceList.phenotype(
-                    next, new Phenotype(look.variant(), look.namedVariant(), Optional.empty()));
+            return ChoiceList.phenotype(next, look.withLayers(null));
         }
         return next;
     }
@@ -326,9 +331,11 @@ final class GeneControl {
     }
 
     private void adjust(int percent) {
-        if (this.picked != null && this.picked.gene() != null) {
+        Genes.Gene gene = this.picked == null ? null : this.picked.gene();
+        // The named variant sets the gene (D800): its slider and its Reset change nothing.
+        if (gene != null && !this.model.namedVariantGenes().containsKey(gene)) {
             DinoData start = this.dragStart == null ? this.model.candidate() : this.dragStart;
-            change(number(start, this.picked.gene(), percent));
+            change(number(start, gene, percent));
         }
     }
 
@@ -404,8 +411,7 @@ final class GeneControl {
             return;
         }
         if (isPhenotype()) {
-            // No look.variants definitions ship or travel until F2.2.
-            this.layers.show(model, this.font::width, this.contrast.dimText(), List.of());
+            this.layers.show(model, this.font::width, this.contrast.dimText());
             return;
         }
         if (bar.gene() != null && bar.gene().kind() == GeneKind.COLOUR) {
@@ -459,10 +465,10 @@ final class GeneControl {
         this.value = Component.literal((percent > 0 ? "+" : "") + percent + "%");
         this.slider.setMessage(Component.translatable(KEY + "row", this.title.full(), this.value));
         if (range == 0) {
-            Component reason =
+            boolean noSlot =
                     this.model.isGeneOpen(gene)
-                            ? NO_SLOT
-                            : GeneGrid.reason(this.picked, this.model);
+                            && !this.model.namedVariantGenes().containsKey(gene);
+            Component reason = noSlot ? NO_SLOT : GeneGrid.reason(this.picked, this.model);
             this.lock = fitLock(reason, this.box.width(), this.font);
         }
         this.donors.show(gene);

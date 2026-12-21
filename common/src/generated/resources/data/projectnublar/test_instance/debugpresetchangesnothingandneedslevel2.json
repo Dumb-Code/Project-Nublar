@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:debugpresetchangesnothingandneedslevel2",
+  "function": "projectnublar:debugpresetchangesnothingandneedslevel2",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

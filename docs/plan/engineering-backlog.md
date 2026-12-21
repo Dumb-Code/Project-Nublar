@@ -2174,7 +2174,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 #### Named variants
 
 - [x] Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). The edit check then also checks detail-layer names in a Phenotype's fixed layers, and allows named variants.
-- [ ] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), each −100 to +100. The six species ship none.
+- [x] Named variants (D800): species `look.named_variants` (up to 16) gives each entry an id, one skin set and any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), each −100 to +100. The six species ship none.
   - The Variant row lists them after the variants, only at 100 % DNA. A pick puts on the skin set and sets those genes, clamped to the 100 % slider range. Their bars lock ("Set by <name>"). Clearing the pick brings back the drive's own edits.
   - The pick counts as one skin-set pick. Its genes use no edit slot and add no per-edit risk. Each gene it sets must be isolated first. Until then the entry is greyed ("Isolate first: Aggression 2/4").
   - The server checks the pick on Apply: 100 % DNA read on the server, the skin set open for this drive, every gene isolated. A hatch never picks one by chance, and bred young do not inherit the name (BD-32).

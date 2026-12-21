@@ -1156,14 +1156,14 @@ public final class EditCheckGameTests {
     }
 
     /** A drive that holds all the Tyrannosaurus DNA and {@code id}. */
-    private static DriveData rexDrive(UUID id) {
+    static DriveData rexDrive(UUID id) {
         return DriveData.EMPTY
                 .withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
                 .withId(id);
     }
 
     /** The drive with all the DNA of each animal that gives {@code gene}: the gene is isolated. */
-    private static DriveData withAllDonorsOf(DriveData drive, Genes.Gene gene) {
+    static DriveData withAllDonorsOf(DriveData drive, Genes.Gene gene) {
         DriveData full = drive;
         for (EntityType<?> donor : GeneTable.current().donors(gene)) {
             full = full.withSample(fullSample(donor));
@@ -1171,11 +1171,11 @@ public final class EditCheckGameTests {
         return full;
     }
 
-    private static DNAData fullSample(EntityType<?> type) {
+    static DNAData fullSample(EntityType<?> type) {
         return sample(type, 1D);
     }
 
-    private static DNAData sample(EntityType<?> type, double fraction) {
+    static DNAData sample(EntityType<?> type, double fraction) {
         DNAData sample = new DNAData();
         sample.setEntityType(type);
         sample.setDnaPercentage(fraction);
@@ -1183,13 +1183,13 @@ public final class EditCheckGameTests {
     }
 
     /** Places a Sequencer with a Hard Drive that holds {@code drive}. */
-    private static SequencerBlockEntity place(GameTestHelper helper, DriveData drive) {
+    static SequencerBlockEntity place(GameTestHelper helper, DriveData drive) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
         insertDrive(sequencer, drive);
         return sequencer;
     }
 
-    private static void insertDrive(SequencerBlockEntity sequencer, DriveData drive) {
+    static void insertDrive(SequencerBlockEntity sequencer, DriveData drive) {
         ItemStack stack = new ItemStack(ItemInit.HARD_DRIVE.get());
         drive.saveTo(stack);
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, stack);
@@ -1201,7 +1201,7 @@ public final class EditCheckGameTests {
     }
 
     /** A player opens the Sequencer's screen on the server, as a use on the machine does. */
-    private static ServerPlayer openScreen(GameTestHelper helper, SequencerBlockEntity sequencer) {
+    static ServerPlayer openScreen(GameTestHelper helper, SequencerBlockEntity sequencer) {
         ServerPlayer player = playerAt(helper, sequencer);
         Services.PLATFORM.openMenu(player, sequencer, sequencer.getBlockPos());
         helper.assertTrue(
@@ -1211,7 +1211,7 @@ public final class EditCheckGameTests {
     }
 
     /** A Tyrannosaurus at 100 % share with no donor and no edit: what the screen sends first. */
-    private static DinoData rexWish() {
+    static DinoData rexWish() {
         EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
         DinoData wish = new DinoData();
         wish.setBaseDino(rex);
@@ -1230,7 +1230,7 @@ public final class EditCheckGameTests {
      * Fails unless the Sequencer's genome equals {@code before}, a copy taken before the refused
      * wish: a check that changed the stored genome in place fails here too.
      */
-    private static void assertUnchanged(
+    static void assertUnchanged(
             GameTestHelper helper, SequencerBlockEntity sequencer, DinoData before, String wish) {
         helper.assertTrue(
                 sequencer.getDinoData().equals(before),

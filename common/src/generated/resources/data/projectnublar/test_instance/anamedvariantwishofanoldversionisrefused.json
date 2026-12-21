@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anamedvariantwishofanoldversionisrefused",
+  "function": "projectnublar:anamedvariantwishofanoldversionisrefused",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

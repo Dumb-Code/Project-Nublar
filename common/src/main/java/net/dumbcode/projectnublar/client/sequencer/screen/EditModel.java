@@ -606,6 +606,14 @@ final class EditModel {
         return this.openGenes.contains(gene);
     }
 
+    /**
+     * Returns the genes that the candidate's named variant sets (D800), each with its percent; none
+     * with no such pick. The player cannot edit them. Immutable.
+     */
+    Map<Genes.Gene, Double> namedVariantGenes() {
+        return this.candidate.lookChoices().phenotype().namedVariantGenes();
+    }
+
     /** Returns the edit slots that the candidate uses (D576), a sure pick among them. */
     int editsUsed() {
         return this.editsUsed;

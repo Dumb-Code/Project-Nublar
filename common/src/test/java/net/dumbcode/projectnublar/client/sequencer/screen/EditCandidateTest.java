@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -19,8 +21,16 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditForm;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -28,6 +38,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -36,6 +47,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * The candidate genome of the Edit page through one edit (F1.5 Task 15, fix round 1): a control
@@ -60,6 +72,16 @@ class EditCandidateTest {
                     false,
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
+
+    /** The two variants that a view can give the page (F1.5b Task 25). */
+    private static final List<SpeciesData.Variant> VARIANTS =
+            List.of(
+                    new SpeciesData.Variant("sorna", "forest", "sorna"),
+                    new SpeciesData.Variant("nublar", "plains", "nublar"));
+
+    /** A named variant of the test species: the Sorna skin and an aggression value. */
+    private static final NamedVariant BLUE =
+            new NamedVariant("blue", "sorna", Map.of(Genes.byName("aggression"), 30.0));
 
     /** The first colour of the Blue Parrot's coat, the first coat of the parrot's file. */
     private static final int PARROT_BLUE = 0x112DEC;
@@ -783,7 +805,130 @@ class EditCandidateTest {
         assertEquals(List.of(EntityTypes.DONKEY), this.claims);
     }
 
+    /**
+     * A view with other variants or named variants builds the model again, so the Variant row and
+     * the screen's own check know them (F1.5b Task 25). The same view builds nothing again.
+     */
+    @Test
+    void aViewWithOtherVariantsMakesTheModelAgain() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        EditCandidate candidate = following(baseOnly());
+        candidate.followView(EditView.current(), GATES);
+        EditModel before = candidate.model();
+
+        candidate.followView(EditView.current(), GATES);
+        assertSame(before, candidate.model(), "the same view built the model again");
+
+        showSpeciesView(4, VARIANTS, List.of(BLUE));
+        candidate.followView(EditView.current(), GATES);
+
+        EditModel after = candidate.model();
+        assertNotSame(before, after, "the new view built no model");
+        assertEquals(List.of("sorna", "nublar"), after.sources().base().variants());
+        assertEquals(List.of(BLUE), after.sources().base().namedVariants());
+    }
+
+    /**
+     * A drive that does not allow the stored named variant any more, 99 % DNA, drops the pick, its
+     * genes and its layer picks at the start; every other edit stays, so one step leads out of the
+     * genome (D928). The drive's DNA is of the forest, so Begin would print the Sorna variant: the
+     * start does not take it over, as the check refuses each wish with a closed look.
+     */
+    @Test
+    void aStartAt99PercentDropsThePickAndKeepsTheHealthEdit() {
+        Genes.Gene health = Genes.byName("health");
+        GeneTable.publishLoaded(
+                Map.of(
+                        EntityTypes.TURTLE,
+                        new GeneData(
+                                Map.of(health, 50.0, Genes.byName("aggression"), 50.0), Map.of())));
+        EditView.open(MENU, answer -> {});
+        showSpeciesView(3, VARIANTS, List.of(BLUE));
+        DNAData forest = dna(base, 0.99);
+        forest.setBiomeGroup(BiomeGroup.FOREST);
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(forest)
+                        .withSample(dna(EntityTypes.TURTLE, 1.0))
+                        .withSample(dna(EntityTypes.WOLF, 1.0))
+                        .withId(DRIVE_ID);
+        DinoData server = baseOnly();
+        server.setGeneValue(health, 5);
+        server = withNamedVariant(server);
+
+        EditCandidate candidate = following(server);
+
+        DinoData start = candidate.model().candidate();
+        assertEquals(Phenotype.NONE, start.lookChoices().phenotype(), "a closed look stayed");
+        assertEquals(Map.of(health, 5.0), start.getAdvancedGenes(), "the health edit went");
+        assertEquals(EditVerdict.OK, candidate.model().verdict());
+        assertEquals(
+                "sorna",
+                candidate.model().genomeToPrint(server).lookChoices().phenotype().modelVariant(),
+                "Begin prints no biome variant: the test proves nothing");
+    }
+
+    /**
+     * The Sequencer keeps Blue with aggression, and a data reload made Blue a social variant. The
+     * player clears the pick and picks Blue again before the server answers: the Variant row checks
+     * the pick against the genome that the server will hold, the last one sent, so Blue is a new
+     * pick of the view's genes, not the kept pick of the last sync (F1.5b Task 25).
+     */
+    @Test
+    void aRepickBeforeTheAnswerToAClearTakesTheViewsGenes() {
+        Genes.Gene social = Genes.byName("social");
+        Map<Genes.Gene, Double> both = Map.of(Genes.byName("aggression"), 50.0, social, 50.0);
+        GeneTable.publishLoaded(Map.of(EntityTypes.TURTLE, new GeneData(both, Map.of())));
+        NamedVariant reloaded = new NamedVariant(BLUE.id(), BLUE.skin(), Map.of(social, 20.0));
+        EditView.open(MENU, answer -> {});
+        showSpeciesView(3, VARIANTS, List.of(reloaded));
+        // No layer picks: the check refuses them beside the random sex of the base genome.
+        DinoData server = withNamedVariant(baseOnly(), null);
+        EditCandidate candidate = following(server);
+        candidate.followView(EditView.current(), GATES);
+        assertEquals(BLUE.genes(), lookOf(candidate).namedVariantGenes(), "the start lost Blue");
+        Object list = new Object();
+        var layers =
+                new ChoiceList.Layers(
+                        next -> {
+                            // A key press completes one step, as the gene panel does.
+                            candidate.change(list, next);
+                            candidate.release(list);
+                        },
+                        () -> {},
+                        candidate::storedGenome);
+        layers.visible = true;
+
+        // Blue goes on to Sorna, which clears it, then to Nublar and to Blue again.
+        clickVariantRow(layers, candidate);
+        assertEquals(Optional.empty(), lookOf(candidate).namedVariant(), "the clear kept Blue");
+        clickVariantRow(layers, candidate);
+        assertEquals("nublar", lookOf(candidate).modelVariant());
+        clickVariantRow(layers, candidate);
+
+        assertEquals(3, this.sent.size(), "a click was not sent: " + this.sent);
+        assertEquals(Optional.of(BLUE.id()), lookOf(candidate).namedVariant());
+        assertEquals(
+                Map.of(social, 20.0),
+                lookOf(candidate).namedVariantGenes(),
+                "the re-pick took the genes of the last sync");
+        assertEquals(this.sent.getLast(), candidate.model().candidate());
+    }
+
     // Fixtures.
+
+    /** The Phenotype pick of a candidate. */
+    private static Phenotype lookOf(EditCandidate candidate) {
+        return candidate.model().candidate().lookChoices().phenotype();
+    }
+
+    /** Shows the list of a candidate's model, as the gene panel does, and presses Enter on it. */
+    private static void clickVariantRow(ChoiceList.Layers layers, EditCandidate candidate) {
+        layers.show(candidate.model(), String::length, -1);
+        // The Variant row is the first row, so the list opens with it under the cursor.
+        assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)), "the row took none");
+    }
 
     /** A candidate that follows {@code server}, with models of the test's drive. */
     private EditCandidate following(DinoData server) {
@@ -796,6 +941,47 @@ class EditCandidateTest {
                         this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
+    }
+
+    /** A view with the variants and named variants of the base species reaches the screen. */
+    private static void showSpeciesView(
+            int version, List<SpeciesData.Variant> variants, List<NamedVariant> named) {
+        EditView.accept(
+                new EditViewPayload(
+                        MENU,
+                        version,
+                        HiddenColours.NONE,
+                        Optional.empty(),
+                        Map.of(),
+                        variants,
+                        named));
+        EditView.show();
+    }
+
+    /**
+     * The genome with the named variant {@link #BLUE} as the server stores a pick of it, with the
+     * Sorna belly as a layer pick.
+     */
+    private static DinoData withNamedVariant(DinoData genome) {
+        LayerPicks belly = new LayerPicks(Map.of(), List.of(new VariantLayer("sorna", "belly")));
+        return withNamedVariant(genome, belly);
+    }
+
+    /**
+     * The genome with the named variant {@link #BLUE} as the server stores a pick of it, with these
+     * layer picks or none. The check refuses layer picks beside a random sex.
+     */
+    private static DinoData withNamedVariant(DinoData genome, @Nullable LayerPicks layers) {
+        return genome.withLookChoices(
+                new LookChoices(
+                        new Phenotype(
+                                Optional.of(BLUE.skin()),
+                                Optional.of(BLUE.id()),
+                                Optional.ofNullable(layers),
+                                BLUE.genes()),
+                        Optional.empty(),
+                        Optional.empty(),
+                        List.of()));
     }
 
     /** The server's view {@code version} reaches the open screen, and the page shows it. */
@@ -821,8 +1007,47 @@ class EditCandidateTest {
                         GeneTable.current(),
                         GATES,
                         RiskCoefficients.DEFAULTS,
-                        isDinosaur(species) ? DINOSAUR : BaseSpecies.NOT_A_DINOSAUR,
+                        isDinosaur(species) ? dinosaurFacts(species) : BaseSpecies.NOT_A_DINOSAUR,
                         type -> DIM));
+    }
+
+    /**
+     * The facts of a dinosaur of the test, with the variants of the view, through the Edit page's
+     * one way to build them; a stand-in builds them in place of {@code BaseSpecies.of}.
+     */
+    private static BaseSpecies dinosaurFacts(EntityType<?> species) {
+        return EditPage.baseSpecies(species, EditView.current(), EditCandidateTest::viewFacts);
+    }
+
+    /** The facts that a client has of the test's dinosaur with these variants of a view. */
+    private static BaseSpecies viewFacts(
+            @Nullable EntityType<?> species,
+            @Nullable SpeciesProjection projection,
+            List<SpeciesData.Variant> variants,
+            List<NamedVariant> named) {
+        if (variants.isEmpty() && named.isEmpty()) {
+            return DINOSAUR;
+        }
+        List<String> ids = new ArrayList<>();
+        List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
+        for (SpeciesData.Variant variant : variants) {
+            ids.add(variant.id());
+            for (String layer : List.of(BaseSpecies.BASE_LAYER, "belly")) {
+                layers.add(
+                        new BaseSpecies.ColourLayer(new VariantLayer(variant.id(), layer), null));
+            }
+        }
+        return new BaseSpecies(
+                true,
+                false,
+                false,
+                ids,
+                layers,
+                BaseSpecies.LookLists.NONE,
+                List.of(),
+                Map.of(),
+                named,
+                variants);
     }
 
     private static boolean isDinosaur(@Nullable EntityType<?> type) {

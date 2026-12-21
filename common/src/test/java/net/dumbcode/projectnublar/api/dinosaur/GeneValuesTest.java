@@ -138,6 +138,33 @@ class GeneValuesTest {
         assertIntelligenceCost(valuesOf(all, table, false), 0.85 * (20 + 10 + 5));
     }
 
+    /**
+     * A named variant's gene is a gain like an edit and pays its trade-off, but the pick is no
+     * edit: with no edit and no donor the trade-off strength stays at 20 %, where an edit of the
+     * same value makes it 25 % (D800).
+     */
+    @Test
+    void aNamedVariantGeneIsNoEditForTheTradeOffStrength() {
+        Phenotype pick =
+                new Phenotype(
+                        Optional.empty(),
+                        Optional.of("alpha"),
+                        Optional.empty(),
+                        Map.of(INTELLIGENCE, 20.0));
+        LookChoices look = new LookChoices(pick, Optional.empty(), Optional.empty(), List.of());
+        DinoData picked = new DinoData().withLookChoices(look);
+        DinoData edited = new DinoData();
+        edited.setGeneValue(INTELLIGENCE, 20);
+
+        GeneValues values = valuesOf(picked);
+        assertEquals(0, picked.editCount());
+        assertEquals(
+                List.of(new GeneValues.NamedVariantPart("alpha", 20)), values.parts(INTELLIGENCE));
+        assertEquals(20, values.percent(INTELLIGENCE), TOLERANCE);
+        assertIntelligenceCost(values, 0.20 * 20);
+        assertIntelligenceCost(valuesOf(edited), 0.25 * 20);
+    }
+
     private static void assertIntelligenceCost(GeneValues values, double cost) {
         assertEquals(-cost, values.percent(FERTILITY), TOLERANCE);
         assertEquals(-cost / 2, values.percent(STRESS_TOLERANCE), TOLERANCE);
