@@ -170,6 +170,9 @@ public class ModModelProvider extends ModelProvider {
                 )
                 .map(Supplier::get)
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
+        // The development chip has the diamond chip's tier and no texture of its own.
+        itemModels.generateFlatItem(ItemInit.DEV_COMPUTER_CHIP.get(),
+                ItemInit.DIAMOND_COMPUTER_CHIP.get(), ModelTemplates.FLAT_ITEM);
         sequencerItems(itemModels);
         Stream.of(
                         BlockInit.EGG_PRINTER,
@@ -240,7 +243,6 @@ public class ModModelProvider extends ModelProvider {
      * hand-written definition.
      * <ul>
      *   <li>{@code dev_filter}: no item model or texture.</li>
-     *   <li>{@code dev_computer_chip}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
      *   <li>{@code dev_bulb}: no item model or texture.</li>
      *   <li>{@code iron_plant_tank_ugprade}: no item model or texture.</li>
@@ -258,7 +260,6 @@ public class ModModelProvider extends ModelProvider {
     protected Stream<? extends Holder<Item>> getKnownItems() {
         Set<Item> withoutDefinition = Set.of(
                 ItemInit.DEV_FILTER.get(),
-                ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DEV_SSD.get(),
                 ItemInit.DEV_BULB.get(),
                 ItemInit.IRON_PLANT_TANK.get(),

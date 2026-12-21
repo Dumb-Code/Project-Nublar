@@ -33,11 +33,9 @@ import net.minecraft.world.item.ItemStack;
  * held with {@link EmbryoPicture#holdFloatForTest} at 0, half a screen pixel and one screen pixel
  * down. This is done at GUI scales 2 and 3 (the 351 px frame) and 4 (the 320 px frame).
  *
- * <p>Code checks on the saved pictures, at each scale, inside the embryo's drawn box: every pixel
- * that differs much between the 0 and the 1 pixel frame has, in the half pixel frame, a shade
- * strictly between the two (the edges glide), also in the rows of the top of the cyan fill; the 1
- * pixel frame is the 0 pixel frame moved down by one screen pixel; and the output slot's well has
- * the same pixels in all three frames, each GUI pixel one flat block of screen pixels (sharp).
+ * <p>At each scale the half frame must show intermediate shades along strong edges and intermediate
+ * cyan coverage across the two rows swept by the top of the fill. The one-pixel frame must match
+ * the still frame shifted down one row. The output well must stay sharp and unchanged.
  *
  * <p>{@code f16_p3_scale_<n>_0}, {@code _half} and {@code _one} for n = 2, 3, 4: the Synthesis tab
  * of a run at 40 %, "Synthesizing 40%" on the chip, "Cancel" on the button, the cyan rings standing
@@ -55,11 +53,10 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
     private static final int HELD_TICKS = 4;
     private static final int MAX_STEPS = 40;
     private static final float CUT_FROM_OUTLINE_TOP = 1 + 128 * (1 - 0.4F);
-    private static final int CUT_BAND = 4;
     private static final int STRONG = 48;
     private static final int SHIFT_SLACK = 12;
     private static final int MIN_EDGES = 40;
-    private static final int MIN_CUT_EDGES = 3;
+    private static final int MIN_CUT_COLUMNS = 3;
     private static final double GLIDE_SHARE = 0.9;
     private static final double SHIFT_SHARE = 0.85;
     private static final int OUTPUT_WELL_X = 93;
@@ -116,11 +113,21 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                     require(
                             task.progressTicks() == HELD_TICKS && machine.isSynthesizing(),
                             "The run stopped at tick " + task.progressTicks());
+                    // Frozen game time cannot reach the pending block update's due tick.
+                    // The switch and run clock travel separately from the menu's progress.
+                    var player = scene.world.getConnection().getServerPlayer();
+                    require(
+                            player.containerMenu instanceof SequencerMenu menu
+                                    && menu.machine() == machine,
+                            "The player is no longer viewing the held Sequencer");
+                    player.connection.send(machine.getUpdatePacket());
+                    player.containerMenu.broadcastChanges();
                 });
         scene.fixture.sync();
         scene.context.waitFor(client -> {
             SequencerMenu menu = SynthesisScene.screen(client).getMenu();
             return ((SequencerBlockEntity) menu.machine()).isSynthesizing()
+                    && menu.machine().clock(SequencerMachine.SYNTHESIS_TASK).running()
                     && menu.getDataSlot(SequencerBlockEntity.DATA_SYNTH_TIME) == HELD_TICKS
                     && menu.getDataSlot(SequencerBlockEntity.DATA_MAX_SYNTH_TIME) == RUN_TICKS;
         });
@@ -142,6 +149,7 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                 still.getWidth() == moved.getWidth() && still.getWidth() == half.getWidth(),
                 prefix + ": the pictures have different sizes");
         checkEdgesGlide(still, half, moved, region, prefix);
+        checkFillGlides(still, half, moved, region, prefix);
         checkWellStaysSharp(still, half, moved, region.well(), scale, prefix);
     }
 
@@ -169,7 +177,7 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                                 "textures/gui/synthesis/embryo_outline_" + factor + "x.png"));
         require(outline.size() == 1, "Expected one embryo outline, found " + outline.size());
         ScreenRectangle box = SynthesisScene.boundsOf(outline.getFirst());
-        int cutRow = Math.round((box.top() + CUT_FROM_OUTLINE_TOP) * scale);
+        int cutRow = (int) Math.floor((box.top() + CUT_FROM_OUTLINE_TOP) * scale);
         ScreenRectangle well =
                 new ScreenRectangle(
                         SynthesisScene.stripLeft(screen) + OUTPUT_WELL_X,
@@ -185,10 +193,7 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                 well);
     }
 
-    /**
-     * Every pixel that differs much between the still and the moved frame is strictly between them
-     * in the half frame, and equals the still frame's pixel one row up in the moved frame.
-     */
+    /** Checks intermediate shades and the one-row shift over all strong edge pixels. */
     private static void checkEdgesGlide(
             BufferedImage still,
             BufferedImage half,
@@ -197,8 +202,6 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
             String prefix) {
         int edges = 0;
         int glides = 0;
-        int cutEdges = 0;
-        int cutGlides = 0;
         int shifted = 0;
         int bottom = Math.min(region.bottom() + 2, still.getHeight());
         int right = Math.min(region.right(), still.getWidth());
@@ -214,14 +217,8 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                 }
                 edges++;
                 int middle = part(half.getRGB(x, y), channel);
-                int room = (high - low) / 4;
-                boolean between = middle >= low + room && middle <= high - room;
-                if (between) {
+                if (inMiddleHalf(low, middle, high)) {
                     glides++;
-                }
-                if (Math.abs(y - region.cutRow()) <= CUT_BAND) {
-                    cutEdges++;
-                    cutGlides += between ? 1 : 0;
                 }
                 if (!Pictures.differs(b, still.getRGB(x, y - 1), SHIFT_SLACK)) {
                     shifted++;
@@ -234,20 +231,72 @@ public final class F16EmbryoFloatClientGameTest implements FabricClientGameTest 
                         + " edge pixels, "
                         + glides
                         + " glide, "
-                        + cutEdges
-                        + " at the fill's top with "
-                        + cutGlides
-                        + " gliding, "
                         + shifted
                         + " moved by one row)";
         require(edges >= MIN_EDGES, prefix + ": the embryo did not move" + counts);
         require(glides >= GLIDE_SHARE * edges, prefix + ": the edges step, not glide" + counts);
         require(
-                cutEdges >= MIN_CUT_EDGES && cutGlides >= GLIDE_SHARE * cutEdges,
-                prefix + ": the top of the cyan fill steps" + counts);
-        require(
                 shifted >= SHIFT_SHARE * edges,
                 prefix + ": the 1 pixel frame is not the still frame one row down" + counts);
+    }
+
+    /**
+     * The cut can leave one row before the half frame. Sum both rows in each column so a half-pixel
+     * change in coverage still gives an intermediate shade in the strongest channel.
+     */
+    private static void checkFillGlides(
+            BufferedImage still,
+            BufferedImage half,
+            BufferedImage moved,
+            Region region,
+            String prefix) {
+        int y = region.cutRow();
+        require(y >= 0 && y + 1 < still.getHeight(), prefix + ": missing fill rows at " + y);
+        int columns = 0;
+        int glides = 0;
+        int right = Math.min(region.right(), still.getWidth());
+        for (int x = Math.max(region.left(), 0); x < right; x++) {
+            int channel = 0;
+            int low = 0;
+            int high = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                int a = rowSum(still, x, y, shift);
+                int b = rowSum(moved, x, y, shift);
+                if (Math.abs(a - b) > high - low) {
+                    low = Math.min(a, b);
+                    high = Math.max(a, b);
+                    channel = shift;
+                }
+            }
+            if (high - low < STRONG) {
+                continue;
+            }
+            columns++;
+            if (inMiddleHalf(low, rowSum(half, x, y, channel), high)) {
+                glides++;
+            }
+        }
+        require(
+                columns >= MIN_CUT_COLUMNS && glides >= GLIDE_SHARE * columns,
+                prefix
+                        + ": the top of the cyan fill steps ("
+                        + glides
+                        + " of "
+                        + columns
+                        + " strong columns glide across rows "
+                        + y
+                        + " and "
+                        + (y + 1)
+                        + ")");
+    }
+
+    private static int rowSum(BufferedImage frame, int x, int y, int channel) {
+        return part(frame.getRGB(x, y), channel) + part(frame.getRGB(x, y + 1), channel);
+    }
+
+    private static boolean inMiddleHalf(int low, int middle, int high) {
+        int room = (high - low) / 4;
+        return middle >= low + room && middle <= high - room;
     }
 
     /** The well has the same pixels in all frames, and each GUI pixel is one flat block. */

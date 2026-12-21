@@ -5,6 +5,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -15,6 +19,8 @@ import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
@@ -56,6 +62,7 @@ public final class F16SynthesisStartClientGameTest implements FabricClientGameTe
     private static final Identifier BLUE_RINGS = Constants.modLoc("textures/gui/center_pieces.png");
     private static final int RING_COUNT = 5;
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
+    private static final long TICK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
     private static final int START_TIMEOUT_TICKS = 20;
 
     @Override
@@ -74,8 +81,7 @@ public final class F16SynthesisStartClientGameTest implements FabricClientGameTe
                 scene.waitForReason(SynthesisBlock.NONE);
                 context.runOnClient(F16SynthesisStartClientGameTest::checkAtRest);
 
-                scene.pressBegin();
-                long start = context.computeOnClient(client -> System.nanoTime());
+                long start = pressBegin(scene);
                 scene.park();
                 world.getServer()
                         .waitFor(
@@ -119,15 +125,65 @@ public final class F16SynthesisStartClientGameTest implements FabricClientGameTe
                 "Before Begin the tab draws a start light");
     }
 
-    /** Waits until the time after the click, checks the frame and saves the picture. */
+    /** Records the press on the client before pressBegin waits for the server and client. */
+    private static long pressBegin(SynthesisScene scene) {
+        AtomicLong click = new AtomicLong();
+        scene.context.runOnClient(client -> {
+            SequencerScreen screen = SynthesisScene.screen(client);
+            ScreenMouseEvents.beforeMouseClick(screen)
+                    .register((current, event) -> {
+                        if (SynthesisScene.begin(screen).isMouseOver(event.x(), event.y())) {
+                            click.compareAndSet(0, System.nanoTime());
+                        }
+                    });
+        });
+        scene.pressBegin();
+        require(click.get() != 0, "No click reached Begin");
+        return click.get();
+    }
+
+    /** Checks the GUI state extracted for the picture, before Fabric ticks to save it. */
     private static void frameAt(
             SynthesisScene scene, long start, double seconds, String name, Moment moment) {
         long target = start + (long) (seconds * NANOS_PER_SECOND);
-        while (scene.context.computeOnClient(client -> System.nanoTime()) < target) {
+        while (target - System.nanoTime() > TICK_NANOS) {
             scene.context.waitTick();
         }
-        scene.context.runOnClient(client -> check(client, moment, name));
+        // A whole tick here could overshoot. Only the test thread waits for the remainder.
+        try {
+            TimeUnit.NANOSECONDS.sleep(target - System.nanoTime());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for " + name, interrupted);
+        }
+
+        // The first extraction is the screenshot. Run once and report any failure after saving
+        // so Minecraft does not turn a failed assertion into a screen rendering crash.
+        FutureTask<Void> sample =
+                scene.context.computeOnClient(client -> {
+                    var task =
+                            new FutureTask<Void>(
+                                    () -> {
+                                        long late = System.nanoTime() - target;
+                                        require(
+                                                late >= 0 && late <= TICK_NANOS,
+                                                name
+                                                        + ": expected 0 to "
+                                                        + TICK_NANOS
+                                                        + " ns late, got "
+                                                        + late);
+                                        check(client, moment, name);
+                                    },
+                                    null);
+                    ScreenEvents.afterExtract(SynthesisScene.screen(client))
+                            .register((screen, graphics, x, y, tick) -> task.run());
+                    return task;
+                });
         scene.fixture.capture(name);
+        require(sample.isDone(), name + ": the Sequencer frame was not extracted");
+        if (sample.state() == Future.State.FAILED) {
+            throw new IllegalStateException(name + ": frame check failed", sample.exceptionNow());
+        }
     }
 
     private static void check(Minecraft client, Moment moment, String name) {
@@ -136,7 +192,7 @@ public final class F16SynthesisStartClientGameTest implements FabricClientGameTe
                 ((SequencerBlockEntity) screen.getMenu().machine()).isSynthesizing()
                         && SynthesisScene.begin(screen).getMessage().getString().equals("Cancel"),
                 name + ": the run is not on, or Begin does not say Cancel");
-        GuiRenderState state = SynthesisScene.frame(client);
+        GuiRenderState state = client.gameRenderer.gameRenderState().guiRenderState;
         List<BlitRenderState> rings = SynthesisScene.textureBlits(client, state, WHITE_RINGS);
         require(
                 rings.size() == RING_COUNT,

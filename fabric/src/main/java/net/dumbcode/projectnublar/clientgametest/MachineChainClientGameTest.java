@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import com.mojang.blaze3d.platform.Window;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -45,6 +47,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -72,8 +75,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *
  * <ul>
  * <li>{@code m0_lab_processor.png} shows the slate Processor panel centred on screen, with no
- * title. The filter, the empty bucket, three fossils, three test tubes and the diamond chip are
- * in their slots. At the top right, the dark cyan status chip shows a cyan ring and the white
+ * title. The filter, the empty bucket, three fossils and three test tubes are in their slots.
+ * At bottom right the tank slot is empty, with a light blue Diamond chip in the slot below it.
+ * At the top right, the dark cyan status chip shows a cyan ring and the white
  * text "Processing · 0m 55s". The central arrow has a soft cyan glow and its first light rows.
  * The blue water gauge on the left has a light surface row, a light grey notch near the bottom
  * and pale flecks. No slot has an amber glow or label. The ring, the glow and the flecks stand
@@ -96,8 +100,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * <li>{@code m0_lab_incubator.png} shows one egg near the centre of the Incubator's bed in the
  * upper half of the panel, with the green plant-matter bar below it. The screen's only bar
  * measures plant matter. The code check proves incubation progress.</li>
- * <li>{@code m0_lab_hatched_t_rex.png} shows a fully textured baby T. rex from snout to tail
- * standing on the white hatching pad.</li>
+ * <li>{@code m0_lab_hatched_t_rex.png} shows a fully textured baby T. rex side-on, from
+ * snout to tail, standing on the white hatching pad.</li>
  * </ul>
  *
  * <p>The Processor preview shows the diamond chip. Turbo finishes the
@@ -147,6 +151,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
     private static final int PRINTER_PREVIEW_PROGRESS = 2;
     private static final int HATCH_GROWTH_STAGE = 1;
+    private static final String HATCH_PICTURE = "m0_lab_hatched_t_rex";
+    private static final float SIDE_ANGLE = 90.0F;
+    private static final float SIDE_ANGLE_TOLERANCE = 1.0F;
     // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
     private static final int SEQUENCER_PANEL_HEIGHT = 199;
@@ -599,11 +606,12 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tp @p 36.5 -60 -3.5 facing 36.5 -60 0.5");
         useBlock(context, world, new BlockHitResult(Vec3.atBottomCenterOf(HATCH_PAD.above()),
                 Direction.UP, HATCH_PAD, false));
-        world.getServer().runOnServer(server -> checkHatchedRex(server.overworld()));
-        captureHatchedRex(context, world);
+        UUID baby = world.getServer().computeOnServer(
+                server -> checkHatchedRex(server.overworld()));
+        captureHatchedRex(context, world, baby);
     }
 
-    private static void checkHatchedRex(ServerLevel level) {
+    private static UUID checkHatchedRex(ServerLevel level) {
         var placed = level.getEntities(EntityInit.PLACED_EGG.get(),
                 new AABB(HATCH_PAD.above()).inflate(1), Entity::isAlive);
         require(placed.size() == 1, "Expected one placed egg at " + HATCH_PAD);
@@ -616,34 +624,49 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         require(hatchlings.size() == 1 && hatchlings.getFirst().position()
                         .distanceTo(Vec3.atBottomCenterOf(HATCH_PAD.above())) < 5D,
                 "Using the incubated egg did not hatch one live T. rex beside " + HATCH_PAD);
-        int stage = hatchlings.getFirst().getGrowthStage();
+        TyrannosaurusRexEntity baby = hatchlings.getFirst();
+        int stage = baby.getGrowthStage();
         require(stage == HATCH_GROWTH_STAGE, "Expected a baby T. rex, growth stage "
                 + HATCH_GROWTH_STAGE + ", found " + stage);
+        // Keep the verified hatchling on the pad while it climbs out and the shell clears.
+        baby.setNoAi(true);
+        baby.setDeltaMovement(Vec3.ZERO);
+        return baby.getUUID();
     }
 
     private static void captureHatchedRex(ClientGameTestContext context,
-                                          TestSingleplayerContext world) {
+                                          TestSingleplayerContext world, UUID baby) {
         world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:air");
-        world.getServer().runCommand("execute at"
-                + " @e[type=projectnublar:tyrannosaurus_rex,limit=1,sort=nearest]"
-                + " anchored eyes run tp @p ~2.5 -60 ~-5.5 facing ~ ~1.4 ~");
-        waitForCamera(context, world);
+        world.getServer().waitFor(server -> server.overworld()
+                .getEntities(EntityInit.EGG_SHELL.get(), Entity::isAlive).isEmpty());
         world.getConnection().waitForClientboundEntityUpdates(EntityInit.TYRANNOSAURUS_REX.get());
-        boolean tracked = context.computeOnClient(client -> hasClientRex(
-                client.level.entitiesForRendering()));
-        require(tracked, "The hatched T. rex did not reach the client for its screenshot");
+        float yaw = context.computeOnClient(client ->
+                hatchlingYaw(client.level.entitiesForRendering(), baby));
+        // Two blocks to the animal's left, looking down from eye height at its midsection.
+        world.getServer().runCommand(String.format(Locale.ROOT,
+                "execute at %s rotated %.3f 0 run tp @p ^2 ^ ^ %.3f 29",
+                baby, yaw, yaw + SIDE_ANGLE));
+        waitForCamera(context, world);
+        float angle = context.computeOnClient(client -> Mth.degreesDifferenceAbs(
+                client.player.getYRot(), hatchlingYaw(client.level.entitiesForRendering(), baby)));
+        require(Math.abs(angle - SIDE_ANGLE) <= SIDE_ANGLE_TOLERANCE,
+                "The hatched T. rex is " + angle + " degrees from the camera heading");
         require(context.computeOnClient(client -> client.player.getMainHandItem().isEmpty()),
                 "The player's hand must be empty for the T. rex picture");
-        ClientGameTestScreenshots.capture(context, "m0_lab_hatched_t_rex");
+        ClientGameTestScreenshots.requireEntityInView(context, baby, HATCH_PICTURE);
+        ClientGameTestScreenshots.capture(context, HATCH_PICTURE);
     }
 
-    private static boolean hasClientRex(Iterable<Entity> entities) {
+    private static float hatchlingYaw(Iterable<Entity> entities, UUID baby) {
         for (Entity entity : entities) {
-            if (entity.getType() == EntityInit.TYRANNOSAURUS_REX.get() && entity.isAlive()) {
-                return true;
+            if (entity instanceof TyrannosaurusRexEntity rex && rex.getUUID().equals(baby)
+                    && rex.getType() == EntityInit.TYRANNOSAURUS_REX.get() && rex.isAlive()) {
+                require(rex.getGrowthStage() == HATCH_GROWTH_STAGE && rex.eggClimbPose(0F) == null,
+                        "Expected a standing baby T. rex for " + HATCH_PICTURE);
+                return rex.yBodyRot;
             }
         }
-        return false;
+        throw new IllegalStateException("The client did not track the live T. rex " + baby);
     }
 
     private static void requireRexData(ItemStack stack, String stage) {

@@ -162,6 +162,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /** The diets on the cards of the rig's first two species rows, Chicken and Cow. */
     private static final List<String> ROW_CARDS =
             List.of("Modern \u00b7 Omnivore", "Modern \u00b7 Herbivore");
+    private static final String PREVIEW_HAND = "PreviewHand";
     private static final Identifier MESSAGE_ACCENT = Constants.modLoc("sequencer/message_accent");
     /** The clip of a fully shown event message: its 14 px body and 5 px below it. */
     private static final int MESSAGE_CLIP_HEIGHT = 19;
@@ -1185,6 +1186,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         require(screen(client).getMenu().storageDisplaySlot.isActive()
                         && !screen(client).getMenu().waterInputDisplaySlot.isActive(),
                 when + ": the Sequence tab is not shown");
+        require(screen(client).children().stream().anyMatch(child ->
+                        child instanceof AbstractWidget widget && widget.isActive()
+                                && widget.getClass().getSimpleName().equals(PREVIEW_HAND)),
+                when + ": the Sequence preview hand is missing or inactive");
     }
 
     /** Requires the Edit tab: its view switch with both labels and the cyan line. */
@@ -1243,8 +1248,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static String describe(AbstractWidget widget) {
-        return widget.getClass().getSimpleName() + " '" + widget.getMessage().getString()
-                + "' at " + widget.getX() + ", " + widget.getY();
+        String type = widget.getClass().getSimpleName();
+        // The same preview hand narrates Chicken or Cow as the row selection changes.
+        String label = type.equals(PREVIEW_HAND)
+                ? "" : " '" + widget.getMessage().getString() + "'";
+        return type + label + " at " + widget.getX() + ", " + widget.getY();
     }
 
     /**
