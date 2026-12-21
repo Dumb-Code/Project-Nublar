@@ -148,6 +148,22 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
 - Name the fallback in the decisions list.
 
+## Claude 2, the second Claude account
+- The lead has two Claude Ultra accounts (2026-12-21). Claude 1 is the desktop app. Claude 2 is the CLI, started with `claude2`. A session is Claude 2 when the environment variable `CLAUDE_CONFIG_DIR` ends in `.claude-2`. Every other session is Claude 1, and only the bullets that name Claude 1 are for it.
+- Priority, not a fixed split (lead, 2026-12-17). Claude 2 takes the XL packages of lane 1 first. Claude 1 takes lane 2, the S, M and L packages and the playtest-fix packages first. When one account is busy, the other may take the next package that is ready.
+- The lead starts each Claude 2 session by hand. No session starts, messages or steers a session of the other account. Only files in the repository pass between them: the task plan, the hand-back and the findings file.
+- Claude 2 never runs Codex: no launcher, no `codex exec`, no `codex review`. Where this file gives a step to Codex, Claude 2 does this:
+  - Plan: Claude 1 has the task plan written and reviewed, and gets the lead's go. Claude 2 starts at "Build each task". With no approved task plan in `docs/superpowers/plans/`, stop and tell the lead.
+  - Port tasks and tasks tagged medium: Opus builds them, by the Opus rule in "Models and efforts".
+  - Task reviews: a fresh Opus `nublar-reviewer` that did not build the task.
+  - Final reviews: only the fresh Opus review of the whole branch.
+  - Client GameTest scenes, the shared in-game round, mock-ups and art renders: not on Claude 2. Name each open one in the hand-back.
+  - Opus out: Fable, effort high. Both out: stop and tell the lead.
+- Claude 2 has none of Claude 1's memories. The lead's rules reach it through `CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, this file and the task plan. When Claude 1 plans a package for Claude 2, it puts every standing rule that the package needs into the plan's Global constraints.
+- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one Astra review (effort high) of the tasks tagged xhigh, and writes the client GameTest scenes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. The package merges after that, on the lead's go.
+- Both accounts share one PC. Each package has its own worktree. Before a full build or a GameTest run, look for a Java process whose command line holds `runGameTest` or `runClientGameTest`, and wait for it to end (60 minutes at most, then tell the lead).
+- Plan status: Claude 2 commits the same plan files as Claude 1. A claude.ai plan page that it cannot edit goes into the hand-back by name, and Claude 1 updates it.
+
 ## Lanes
 - Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.1B, F2.1C, F2.5, F2.0, F2.4, F3.2, F3.1, F3.5, F4.2, BH.1
 - Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.2, F2.3, F2.7, F2.6, F3.3, F3.4, F4.1, BH.2
