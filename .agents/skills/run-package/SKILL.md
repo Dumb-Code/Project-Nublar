@@ -62,8 +62,8 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Sonnet runs the full suite on the starting commit and files what already fails.
 
 ## Plan
-- A fresh Opus writes the task plan, effort xhigh. It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
-- `codex exec` (GPT-6.3 Astra, effort high) reviews the plan before the lead sees it. Its brief says: read and report, edit nothing. Fixes go back to the plan writer.
+- Fable writes the task plan, effort high (lead, 2026-12-21). It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
+- `codex exec` (GPT-6.3 Astra, effort high) reviews the plan before the lead sees it. Its brief says: read and report, edit nothing. Fixes go back to Fable.
 - Stop once for the lead's go. For "plan <package>", stop here.
 
 ## Build each task
@@ -97,7 +97,7 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 
 ## Final reviews
 - Run `codex review --base <base branch>` as a background command.
-- A fresh Opus that built and planned nothing in the package reviews the whole branch, effort xhigh.
+- A fresh Opus that built nothing in the package reviews the whole branch, effort xhigh.
 - Put both lists into one fix pass. A finding counts only if it names an unmet acceptance line or real breakage.
 
 ## Agent playtest
@@ -144,7 +144,7 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - The webhook URL is a secret in `~/.project-nublar/discord-webhook.txt`. Never print it, commit it or put it in a brief.
 
 ## When a call fails or a model hits its limit
-- Fable: use Opus on max. Opus: Fable (effort high) writes the plan and does the final review, and `codex exec` does the rest. Astra: use Opus. Sol: use Opus. Terra: two GPT-6.3 Astra runs judge; if Codex is out, Opus judges alone, and every picture line also goes to the lead.
+- Fable: use Opus on max. Opus: Fable (effort high) does the final review, and `codex exec` does the rest. Astra: use Opus. Sol: use Opus. Terra: two GPT-6.3 Astra runs judge; if Codex is out, Opus judges alone, and every picture line also goes to the lead.
 - If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
 - Name the fallback in the decisions list.
 
