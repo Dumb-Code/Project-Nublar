@@ -7,9 +7,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * How the colour of a dinosaur's layer draws (D587, D920): one function packs it for the renderer,
  * and one does the shader's maths on the CPU. Each texel takes the colour's hue, and its saturation
- * and lightness move by the colour's minus the layer's median, each clamped to 0 to 1, so the
- * texture keeps its own light and dark detail. The tint strength then mixes the painted texel with
- * that result, and the opacity is the alpha of the layer over the layers below.
+ * and lightness move by the colour's minus the layer's median, so the texture keeps its own light
+ * and dark detail. The saturation is clamped to 0 to 1; the lightness has a soft shoulder at black
+ * and at white ({@link #movedLightness}), and a black or white colour draws a little inside the
+ * range ({@link #MIN_TARGET}), so a layer keeps its pattern in every colour. The tint strength then
+ * mixes the painted texel with that result, and the opacity is the alpha of the layer over the
+ * layers below.
  *
  * <p>The renderer gives the shader {@code projectnublar:core/dino_recolour} the colour as the
  * vertex colour, in the form that {@link #pack} makes:
@@ -18,7 +21,9 @@ import org.jetbrains.annotations.Nullable;
  *   <li>alpha: the tint strength in the high four bits and the opacity in the low four, each in
  *       steps of a fifteenth;
  *   <li>red: the hue, in 256 steps of a turn;
- *   <li>green and blue: the saturation and lightness shifts, each 127 plus the shift times 127.
+ *   <li>green and blue: the saturation and lightness shifts, each 127 plus the shift times 127. The
+ *       lightness shift goes past the difference for a colour in a shoulder, and the lowest and
+ *       highest 19 lightness bytes are a scale to black and to white in place of a shift.
  * </ul>
  *
  * <p>Green and blue stay at 254 or less, so no packed value is {@link #NONE}. {@link #apply} and
@@ -48,8 +53,23 @@ public final class LayerTint {
     /** The bytes from a shift of 0 to a shift of 1. */
     private static final int SHIFT_STEPS = 127;
 
+    /** The byte of a shift of 1, the largest. */
+    private static final int MAX_SHIFT_BYTE = ZERO_SHIFT + SHIFT_STEPS;
+
     private static final float PERCENT = 100F;
     private static final float CHANNEL_MAX = 255F;
+
+    /** The part of the lightness range at black, and at white, that is a shoulder. */
+    private static final float SHOULDER = 0.15F;
+
+    /** The bytes at each end of the lightness byte that no shift of a median needs. */
+    private static final int SCALE_STEPS = 19;
+
+    /** The darkest lightness that a median goes to: a black layer still shows its pattern. */
+    private static final float MIN_TARGET = 0.04F;
+
+    /** The lightest lightness that a median goes to, for the same reason. */
+    private static final float MAX_TARGET = 1 - MIN_TARGET;
 
     /** The hue circle's sixths, one per pair of primary and secondary colours. */
     private static final float SECTORS = 6F;
@@ -72,10 +92,11 @@ public final class LayerTint {
     }
 
     /**
-     * Packs a layer's colour for the shader. The shifts are those of {@link
-     * LayerColour#saturatedRgb} from the layer's median; a shift past -1 or 1 is clamped. The hue
-     * is the one of the colour before its saturation: they are the same, but a grey has none, and
-     * the hue of a nearly grey colour is rounding.
+     * Packs a layer's colour for the shader. The shifts are those that move the layer's median to
+     * {@link LayerColour#saturatedRgb}, so a texel of the median draws the colour's lightness, but
+     * from {@link #MIN_TARGET} to {@link #MAX_TARGET}: black draws the median at 4 %, about {@code
+     * #0A0A0A}, and white at 96 %. The hue is the one of the colour before its saturation: they are
+     * the same, but a grey has none, and the hue of a nearly grey colour is rounding.
      *
      * @param colour the rolled or player colour of the layer
      * @param median the median saturation and lightness of the layer's texture, or null when it is
@@ -105,14 +126,14 @@ public final class LayerTint {
         int lightnessByte =
                 median == null
                         ? ZERO_SHIFT
-                        : shiftByte(lightnessOf(rgb) - median.lightness() / PERCENT);
+                        : lightnessByte(lightnessOf(rgb), median.lightness() / PERCENT);
         return ARGB.color(tint << OPACITY_BITS | opacity, hueByte, saturationByte, lightnessByte);
     }
 
     /**
-     * Draws one texel as the shader does: the packed hue, and the texel's saturation and lightness
-     * moved by the packed shifts, each clamped to 0 to 1; the painted texel mixed with that by the
-     * tint strength; and the texel's alpha times the opacity.
+     * Draws one texel as the shader does: the packed hue, the texel's saturation moved by its shift
+     * and clamped to 0 to 1, and its lightness moved by its byte ({@link #movedLightness}); the
+     * painted texel mixed with that by the tint strength; and the texel's alpha times the opacity.
      *
      * @param texelArgb the painted texel
      * @param packed a value of {@link #pack}, not {@link #NONE}
@@ -122,7 +143,7 @@ public final class LayerTint {
         float hue = ARGB.red(packed) / (float) HUE_STEPS;
         float newSaturation =
                 Mth.clamp(saturationOf(texelArgb) + shiftOf(ARGB.green(packed)), 0F, 1F);
-        float newLightness = Mth.clamp(lightnessOf(texelArgb) + shiftOf(ARGB.blue(packed)), 0F, 1F);
+        float newLightness = movedLightness(lightnessOf(texelArgb), ARGB.blue(packed));
         float chroma = (1 - Math.abs(2 * newLightness - 1)) * newSaturation;
 
         float tint = (ARGB.alpha(packed) >> OPACITY_BITS) / (float) MAX_SIXTEENTH;
@@ -237,6 +258,64 @@ public final class LayerTint {
     static float saturationOf(int rgb) {
         float base = Math.max(MIN_SATURATION_BASE, 1 - Math.abs(2 * lightnessOf(rgb) - 1));
         return (highest(rgb) - lowest(rgb)) / base;
+    }
+
+    /**
+     * Moves a texel's lightness by the packed byte. A darker shift that would take it below {@link
+     * #SHOULDER} scales it instead, so the texels under the shoulder share the room above black and
+     * keep their order; a lighter shift does the same below white. The two parts meet at the
+     * shoulder. The {@link #SCALE_STEPS} bytes at each end scale every texel, down to all black at
+     * 0 and all white at 254; they go on from the strongest shift, which scales every texel too.
+     *
+     * @param lightness the texel's lightness, 0 to 1
+     * @param lightnessByte the blue byte of a packed colour, 0 to 254
+     * @return the new lightness, 0 to 1
+     */
+    static float movedLightness(float lightness, int lightnessByte) {
+        int fromWhite = MAX_SHIFT_BYTE - lightnessByte;
+        if (lightnessByte < SCALE_STEPS) {
+            return lightness * SHOULDER * lightnessByte / SCALE_STEPS;
+        }
+        if (fromWhite < SCALE_STEPS) {
+            return 1 - (1 - lightness) * SHOULDER * fromWhite / SCALE_STEPS;
+        }
+        float shift = shiftOf(lightnessByte);
+        float moved = lightness + shift;
+        if (shift < 0 && moved < SHOULDER) {
+            return SHOULDER * lightness / (SHOULDER - shift);
+        }
+        if (shift > 0 && moved > 1 - SHOULDER) {
+            return 1 - SHOULDER * (1 - lightness) / (SHOULDER + shift);
+        }
+        return moved;
+    }
+
+    /**
+     * The byte that moves the median to a colour's lightness, kept from {@link #MIN_TARGET} to
+     * {@link #MAX_TARGET}: {@link #movedLightness} solved for the byte. A target below {@link
+     * #SHOULDER} times the median needs a scale; every other one has a shift of at most 1 - {@link
+     * #SHOULDER}, whose byte is outside the scales.
+     */
+    private static int lightnessByte(float wanted, float median) {
+        float target = Mth.clamp(wanted, MIN_TARGET, MAX_TARGET);
+        if (target < SHOULDER * median) {
+            return scaleSteps(target / median);
+        }
+        if (1 - target < SHOULDER * (1 - median)) {
+            return MAX_SHIFT_BYTE - scaleSteps((1 - target) / (1 - median));
+        }
+        if (target < median && target < SHOULDER) {
+            return shiftByte(SHOULDER - SHOULDER * median / target);
+        }
+        if (target > median && target > 1 - SHOULDER) {
+            return shiftByte(SHOULDER * (1 - median) / (1 - target) - SHOULDER);
+        }
+        return shiftByte(target - median);
+    }
+
+    /** A scale of 0 to {@link #SHOULDER} in steps of the byte. */
+    private static int scaleSteps(float scale) {
+        return Math.round(SCALE_STEPS * scale / SHOULDER);
     }
 
     private static int shiftByte(float shift) {

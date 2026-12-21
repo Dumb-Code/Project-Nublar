@@ -16,10 +16,11 @@ import net.minecraft.util.Mth;
  * </ul>
  *
  * <p>So the texture's median texel draws the layer's colour, as in the recolour; every texel takes
- * that hue, and the texture keeps its light and dark detail. Against the recolour, over the 56
- * palette entries of the six species and eight natural rolls each, the lightness is 1.2 points off
- * on average and the saturation 2.9 points; the hue is exact. 6 % of the texels (the brightest)
- * reach a mask of 1, and 27 of the 448 rolls (the lightest) draw a little darker.
+ * that hue, and the texture keeps its light and dark detail. Against the recolour as it was before
+ * its soft shoulder at black and white ({@code LayerTint}), over the 56 palette entries of the six
+ * species and eight natural rolls each, the lightness is 1.2 points off on average and the
+ * saturation 2.9 points; the hue is exact. 6 % of the texels (the brightest) reach a mask of 1, and
+ * 27 of the 448 rolls (the lightest) draw a little darker.
  *
  * <p>Pure functions of their arguments; no state.
  */

@@ -173,6 +173,11 @@ public class ModModelProvider extends ModelProvider {
         // The development chip has the diamond chip's tier and no texture of its own.
         itemModels.generateFlatItem(ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DIAMOND_COMPUTER_CHIP.get(), ModelTemplates.FLAT_ITEM);
+        // Stand-ins until the plant tank upgrades get textures of their own.
+        itemModels.generateFlatItem(ItemInit.IRON_PLANT_TANK.get(),
+                ItemInit.IRON_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
+        itemModels.generateFlatItem(ItemInit.GOLD_PLANT_TANK.get(),
+                ItemInit.GOLD_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
         sequencerItems(itemModels);
         Stream.of(
                         BlockInit.EGG_PRINTER,
@@ -245,8 +250,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
      *   <li>{@code dev_bulb}: no item model or texture.</li>
-     *   <li>{@code iron_plant_tank_ugprade}: no item model or texture.</li>
-     *   <li>{@code gold_plant_tank_upgrade}: no item model or texture.</li>
      *   <li>{@code leveling_sensor}: no item model or texture.</li>
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
@@ -262,8 +265,6 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_SSD.get(),
                 ItemInit.DEV_BULB.get(),
-                ItemInit.IRON_PLANT_TANK.get(),
-                ItemInit.GOLD_PLANT_TANK.get(),
                 ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),

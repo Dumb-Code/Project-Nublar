@@ -94,7 +94,8 @@ final class RiskStrip extends AbstractWidget {
     private static final double PERCENT = 100.0;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
-    // The places of the mock-up from the strip's left top corner (105, 186).
+    // The places of the mock-up from the strip's left top corner (105, 186). A long odd behaviour
+    // percent moves left, with its bar.
     private static final int HATCH_LABEL_X = 3;
     private static final int TEXT_Y = 1;
     private static final int HATCH_BAR_X = 56;
@@ -106,6 +107,10 @@ final class RiskStrip extends AbstractWidget {
     private static final int ODD_BAR_X = 187;
     private static final int ODD_BAR_WIDTH = 10;
     private static final int ODD_PERCENT_X = 200;
+
+    /** The least room between the odd behaviour bar and its percent. */
+    private static final int ODD_BAR_GAP = 2;
+
     private static final int LABEL_GAP = 1;
 
     private final ExactSpring hatch = new ExactSpring(VALUE_CHANGE, 0);
@@ -117,6 +122,7 @@ final class RiskStrip extends AbstractWidget {
     private Component oddText = percentText(0);
     private Component tradeOff = tradeOffText(this.risk, RiskCoefficients.DEFAULTS);
     private @Nullable Font font;
+    private int oddPercentX = ODD_PERCENT_X;
     private Identifier trackSprite = TRACK;
     private int dimText = ContrastLevel.STANDARD.dimText();
 
@@ -152,6 +158,27 @@ final class RiskStrip extends AbstractWidget {
      */
     static Component percentText(double chance) {
         return Component.literal(wholePercent(chance) + "%");
+    }
+
+    /**
+     * Returns the place of the odd behaviour percent: the mock-up's, or as far left of it as the
+     * percent needs to end inside the strip.
+     *
+     * @param stripWidth the strip's width in GUI pixels
+     * @param percentWidth the width of the percent's text
+     */
+    static int oddPercentX(int stripWidth, int percentWidth) {
+        return Math.min(ODD_PERCENT_X, stripWidth - percentWidth);
+    }
+
+    /**
+     * Returns the place of the odd behaviour bar: the mock-up's, or left of a percent that would
+     * cover it.
+     *
+     * @param percentX the place of the percent ({@link #oddPercentX})
+     */
+    static int oddBarX(int percentX) {
+        return Math.min(ODD_BAR_X, percentX - ODD_BAR_GAP - ODD_BAR_WIDTH);
     }
 
     private static int wholePercent(double chance) {
@@ -227,13 +254,20 @@ final class RiskStrip extends AbstractWidget {
                         HATCH_BAR_X - HATCH_LABEL_X - LABEL_GAP,
                         font,
                         false);
+        // The label keeps its text while the percent changes, so it leaves the room of 100 %.
+        int leftmostBar = oddBarX(oddPercentX(box.width(), font.width(percentText(1))));
         this.oddLabel =
                 FittedText.of(
                         Component.translatable(ODD_KEY),
-                        ODD_BAR_X - ODD_LABEL_X - LABEL_GAP,
+                        leftmostBar - ODD_LABEL_X - LABEL_GAP,
                         font,
                         false);
+        placeOddPercent(font);
         this.stepped = false;
+    }
+
+    private void placeOddPercent(Font shownFont) {
+        this.oddPercentX = oddPercentX(getWidth(), shownFont.width(this.oddText));
     }
 
     /**
@@ -249,6 +283,9 @@ final class RiskStrip extends AbstractWidget {
         this.odd.set(next.abnormalChance());
         this.hatchText = percentText(next.failureChance());
         this.oddText = percentText(next.abnormalChance());
+        if (this.font != null) {
+            placeOddPercent(this.font);
+        }
         this.tradeOff = tradeOffText(next, coefficients);
         setMessage(narration(next));
     }
@@ -310,19 +347,20 @@ final class RiskStrip extends AbstractWidget {
                 SequencerWidgetLooks.NEXT_COLOUR,
                 true);
         graphics.text(shownFont, this.oddLabel.shown(), x + ODD_LABEL_X, y + TEXT_Y, dim, true);
-        extractBar(graphics, x + ODD_BAR_X, y + BAR_Y, ODD_BAR_WIDTH);
+        int oddBarX = x + oddBarX(this.oddPercentX);
+        extractBar(graphics, oddBarX, y + BAR_Y, ODD_BAR_WIDTH);
         int oddFill = fillWidth(this.odd.value(), ODD_BAR_WIDTH);
         if (oddFill > 0) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     ODD_FILL,
-                    x + ODD_BAR_X,
+                    oddBarX,
                     y + BAR_Y,
                     oddFill,
                     BAR_HEIGHT,
                     SequencerWidgetLooks.GAIN);
         }
-        graphics.text(shownFont, this.oddText, x + ODD_PERCENT_X, y + TEXT_Y, TEXT_COLOUR, true);
+        graphics.text(shownFont, this.oddText, x + this.oddPercentX, y + TEXT_Y, TEXT_COLOUR, true);
     }
 
     private void extractBar(GuiGraphicsExtractor graphics, int x, int y, int width) {

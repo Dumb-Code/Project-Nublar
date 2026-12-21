@@ -798,7 +798,8 @@ final class SynthesisPage implements SequencerPage {
                 int widest = font.width(amountText(full, limit));
                 boolean below = layout.amountBelow(this.tank, font.width(this.name), widest);
                 this.amountY = below ? this.belowY : this.nameY;
-                int room = below ? this.fill.width() : Math.max(0, this.fill.width() - widest);
+                int taken = below ? 0 : widest + SynthesisLayout.NAME_GAP;
+                int room = Math.max(0, this.fill.width() - taken);
                 this.fittedName = FittedText.of(this.name, room, font, false);
             }
             this.shownLimit = limit;

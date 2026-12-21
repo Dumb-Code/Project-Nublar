@@ -266,7 +266,6 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WARM_BULB,
                 ItemInit.WARMER_BULB,
                 ItemInit.HOT_BULB,
-                ItemInit.IRON_PLANT_TANK,
                 ItemInit.GOLD_PLANT_TANK,
                 ItemInit.INCUBATOR_ARM_BASE,
                 ItemInit.INCUBATOR_ARM,
@@ -274,6 +273,8 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.INCUBATOR_NEST,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        // Its registry id has a typo that saves keep, so its name does not come from the id.
+        addItem(ItemInit.IRON_PLANT_TANK, "Iron Plant Tank Upgrade");
         addMachineFramework();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
@@ -749,7 +750,7 @@ public class ModLangProvider extends LanguageProvider {
         add(colour + "presets", "Presets");
         add(colour + "saturation", "Saturation");
         add(colour + "opacity", "Opacity");
-        add(colour + "tint", "Tint strength");
+        add(colour + "tint", "Tint");
         add(colour + "saturation.tip", "How colorful the layer is. 0% is gray");
         add(colour + "opacity.tip", "How solid the layer is over the layers under it");
         add(colour + "opacity.base", "The base layer is always solid");

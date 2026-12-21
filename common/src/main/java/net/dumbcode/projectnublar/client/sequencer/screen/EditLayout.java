@@ -20,6 +20,9 @@ final class EditLayout {
     /** The width of the preview with no panel beside it, and of the effect panel. */
     private static final int RIGHT_SIDE_WIDTH = 236;
 
+    /** The width of the risk strip: its texts end 4 px before the frame's "PN" corner piece. */
+    private static final int RISK_WIDTH = 217;
+
     private static final int PREVIEW_Y = 24;
     private static final int PREVIEW_HEIGHT = 101;
 
@@ -173,7 +176,7 @@ final class EditLayout {
 
     /** Returns the strip of the hatch risk and the odd behaviour chance, under the effect panel. */
     static ScreenRectangle riskStrip() {
-        return new ScreenRectangle(RIGHT_SIDE_X, 186, RIGHT_SIDE_WIDTH, 9);
+        return new ScreenRectangle(RIGHT_SIDE_X, 186, RISK_WIDTH, 9);
     }
 
     /**

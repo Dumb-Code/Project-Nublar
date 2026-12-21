@@ -23,8 +23,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A layer gets a recolour only when the player or the hatch coloured it ({@link
  * DinoData#colourOf}); a fixed layer (basic layer -1) and a layer with no colour get {@link
- * LayerTint#NONE} and draw as before. The shift is the colour's saturation and lightness minus the
- * median of the layer's texture for the animal's sex, which the server sends in the species
+ * LayerTint#NONE} and draw as before. The shifts take the median of the layer's texture for the
+ * animal's sex to the colour's saturation and lightness; the server sends the median in the species
  * projection. A layer whose median the client does not have takes the hue only. The tint for a
  * shader pack goes back to the layer's painted colour at a low tint strength, which the projection
  * holds too. The layer {@code base} is always solid: nothing is under it (D920).

@@ -604,6 +604,24 @@ class EditPreviewTest {
         assertEquals(INSPECT.right(), WIDE.hitRight(true, true, INSPECT.right()));
     }
 
+    /** "Brachiosaurus · 100% DNA" takes 144 px of the test font and the name alone 78. */
+    @Test
+    void besideTheColourWindowTheNameShowsWholeWithoutThePercent() {
+        var font = new EditNarrowLayoutTest.TestFont();
+        Component name = Component.literal("Brachiosaurus");
+        Component text = Component.literal("Brachiosaurus · 100% DNA");
+
+        FittedText both = EditPreview.nameBeforePercent(text, name, 144, font);
+        FittedText nameOnly = EditPreview.nameBeforePercent(text, name, 143, font);
+
+        assertEquals("Brachiosaurus · 100% DNA", both.shown().getString());
+        assertFalse(both.cut());
+        assertEquals("Brachiosaurus", nameOnly.shown().getString());
+        assertEquals(78, nameOnly.width());
+        assertTrue(nameOnly.cut(), "the whole text does not show on hover");
+        assertEquals(text, nameOnly.full());
+    }
+
     @Test
     void theTextsGrowOnlyOnceTheBoxIsWideAgain() {
         MotionSettings.setSource(MotionSettings.DEFAULTS);
