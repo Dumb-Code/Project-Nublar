@@ -85,6 +85,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     public void onInitializeClient() {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        ClientRegistrationHolder.registerParticleProviders();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();

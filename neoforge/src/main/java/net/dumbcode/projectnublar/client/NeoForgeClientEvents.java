@@ -30,6 +30,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
@@ -51,8 +52,14 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
+@Mod(value = Constants.MODID, dist = Dist.CLIENT)
 @EventBusSubscriber(modid = Constants.MODID, value = Dist.CLIENT)
 public final class NeoForgeClientEvents {
+
+    /** Queues the providers with Architectury before {@code RegisterParticleProvidersEvent}. */
+    public NeoForgeClientEvents() {
+        ClientRegistrationHolder.registerParticleProviders();
+    }
 
     /**
      * Tints the bone faces at index 0 towards the host stone colour. Tint strength varies
@@ -191,8 +198,5 @@ public final class NeoForgeClientEvents {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.registerCategory(MachineKeys.CATEGORY);
         event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
-    }
-
-    private NeoForgeClientEvents() {
     }
 }

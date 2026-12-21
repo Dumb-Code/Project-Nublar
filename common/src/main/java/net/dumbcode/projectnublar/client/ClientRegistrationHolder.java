@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
 import net.dumbcode.projectnublar.client.renderer.*;
 import net.dumbcode.projectnublar.client.renderer.dinosaurs.*;
 import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
@@ -13,6 +15,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -22,6 +25,11 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 public class ClientRegistrationHolder {
+
+    /** Registers sprite providers once at client startup, before the particle atlas loads. */
+    public static void registerParticleProviders() {
+        ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
+    }
 
     public static void registerEntityRenderers() {
         EntityRenderers.register(EntityInit.PLACED_EGG.get(), PlacedEggRenderer::new);
