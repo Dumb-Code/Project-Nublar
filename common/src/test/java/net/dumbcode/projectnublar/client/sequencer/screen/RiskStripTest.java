@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityType;
@@ -76,6 +77,32 @@ class RiskStripTest {
         assertEquals(12, RiskStrip.fillWidth(0.13, BAR), "the mock-up's bar is full at 30%");
         assertEquals(BAR, RiskStrip.fillWidth(1.0, BAR));
         assertEquals(BAR, RiskStrip.fillWidth(0.30, BAR));
+    }
+
+    /**
+     * The "PN" corner piece starts at x 325 of the wide frame. The widths are those of the game's
+     * font, whose last column is empty: 24 for "100%", 18 for "10%", 12 for "3%", 66 for the label.
+     */
+    @Test
+    void theOddBehaviourPercentEndsFourPixelsBeforeTheCornerPiece() {
+        ScreenRectangle strip = EditLayout.riskStrip();
+        for (int width : new int[] {12, 18, 24}) {
+            int percent = RiskStrip.oddPercentX(strip.width(), width);
+            int inkRight = strip.left() + percent + width - 1;
+            assertTrue(325 - inkRight >= 4, width + " px ends at " + inkRight);
+            assertTrue(RiskStrip.oddBarX(percent) + 10 <= percent - 2, "the bar is covered");
+            assertTrue(RiskStrip.oddBarX(percent) >= 113 + 66 + 1, "the label is covered");
+        }
+        int twoDigits = RiskStrip.oddPercentX(strip.width(), 18);
+        assertEquals(187, RiskStrip.oddBarX(twoDigits), "the bar keeps its place up to 99%");
+    }
+
+    @Test
+    void inTheNarrowFrameTheOddBehaviourPercentKeepsItsPlace() {
+        int percent = RiskStrip.oddPercentX(EditLayout.forFrame(true).risk.width(), 24);
+
+        assertEquals(200, percent);
+        assertEquals(187, RiskStrip.oddBarX(percent));
     }
 
     @Test

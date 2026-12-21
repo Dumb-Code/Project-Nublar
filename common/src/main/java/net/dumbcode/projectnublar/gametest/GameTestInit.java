@@ -1094,6 +1094,8 @@ public final class GameTestInit {
                 () -> OreStructureGameTests::aVeinAtAChunkBorderIsChecked);
         TEST_FUNCTIONS.register("everyfossiloreandamberoreoccludes",
                 () -> OreOcclusionGameTests::everyFossilOreAndAmberOreOccludes);
+        TEST_FUNCTIONS.register("everyitemhasitsmodelandtexture",
+                () -> ItemLookGameTests::everyItemHasItsModelAndTexture);
         TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",
                 () -> SyringeGameTests::aSilverfishDrawGivesSilverfishDna);
         TEST_FUNCTIONS.register("arightclickinstallsanetheritetank",

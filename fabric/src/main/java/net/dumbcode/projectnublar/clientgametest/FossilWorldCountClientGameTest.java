@@ -236,7 +236,9 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         require(!starts.isEmpty(), "The located desert temple has no structure start");
         var temple = starts.getFirst();
         require(temple.isValid(), "The located desert temple has no pieces");
-        var box = temple.getBoundingBox();
+        // The start keeps the box that it had before the temple was built, with its floor at y 64.
+        // Only the temple's one piece has the height at which it stands.
+        var box = temple.getPieces().getFirst().getBoundingBox();
         var from = new BlockPos(box.minX() - TEMPLE_MARGIN, box.minY() - TEMPLE_BELOW,
                 box.minZ() - TEMPLE_MARGIN);
         var to = new BlockPos(box.maxX() + TEMPLE_MARGIN, box.maxY() + TEMPLE_MARGIN,

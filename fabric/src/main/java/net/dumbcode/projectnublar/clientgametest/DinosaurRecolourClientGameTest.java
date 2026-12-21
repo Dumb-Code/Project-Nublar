@@ -32,9 +32,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * where the body layers retain their surface shading. The same pictures with a shader pack are in
  * {@code DinosaurRecolourIrisClientGameTest}.
  *
- * <p>Last, the same raptor from the south ({@link RaptorRecolourScene.Setup#SOUTH}), as the Iris
- * test may see it: {@code f15_raptor_south_unedited} and {@code f15_raptor_south_removed} must give
- * the same outline, {@code f15_raptor_silhouette.png}.
+ * <p>For {@code f15_raptor_south_unedited}, the camera and the raptor both turn 180 degrees ({@link
+ * RaptorRecolourScene.Setup#SOUTH}). The camera now looks north. The same flank still faces the
+ * camera with the head on the right. Against {@code f15_raptor_south_removed}, the outline must
+ * still match {@code f15_raptor_silhouette.png}.
  */
 public final class DinosaurRecolourClientGameTest implements FabricClientGameTest {
     private static final String UNEDITED = "f15_raptor_unedited";

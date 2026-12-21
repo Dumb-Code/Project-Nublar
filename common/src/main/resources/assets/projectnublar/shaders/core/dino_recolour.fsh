@@ -1,10 +1,11 @@
 #version 330
 
 // The fragment half of the dinosaur layer recolour (F1.5 Task 8c, D587, D920): each texel takes the
-// packed hue, and its saturation and lightness move by the packed shifts, each clamped to 0 to 1.
-// The texture keeps its own light and dark detail; nothing is multiplied. The tint strength then
-// mixes the painted texel with that, and the opacity is the layer's alpha. The maths is
-// LayerTint.apply on the CPU; keep the two in step. After it, as vanilla's core/entity:
+// packed hue, and its saturation and lightness move by the packed shifts. The saturation is clamped
+// to 0 to 1; the lightness has a soft shoulder at black and white, so the texture keeps its own
+// light and dark detail. The tint strength then mixes the painted texel with that, and the opacity
+// is the layer's alpha. The maths is LayerTint.apply on the CPU; keep the two in step. After it, as
+// vanilla's core/entity:
 // the face light, the colour modulator, the hurt overlay, the lightmap and the fog.
 
 #moj_import <minecraft:fog.glsl>
@@ -27,6 +28,31 @@ float shift_of(float channel) {
     return (round(channel * 255.0) - 127.0) / 127.0;
 }
 
+const float SHOULDER = 0.15;
+const float SCALE_STEPS = 19.0;
+
+// LayerTint.movedLightness: the plain shift, and a scale to black or white inside a shoulder. The 19
+// lowest and highest bytes are that scale for every texel, down to all black and all white.
+float moved_lightness(float lightness, float channel) {
+    float from_black = round(channel * 255.0);
+    float from_white = 254.0 - from_black;
+    if (from_black < SCALE_STEPS) {
+        return lightness * SHOULDER * from_black / SCALE_STEPS;
+    }
+    if (from_white < SCALE_STEPS) {
+        return 1.0 - (1.0 - lightness) * SHOULDER * from_white / SCALE_STEPS;
+    }
+    float shift = shift_of(channel);
+    float moved = lightness + shift;
+    if (shift < 0.0 && moved < SHOULDER) {
+        return SHOULDER * lightness / (SHOULDER - shift);
+    }
+    if (shift > 0.0 && moved > 1.0 - SHOULDER) {
+        return 1.0 - SHOULDER * (1.0 - lightness) / (SHOULDER + shift);
+    }
+    return moved;
+}
+
 vec3 recoloured(vec3 texel) {
     float high = max(texel.r, max(texel.g, texel.b));
     float low = min(texel.r, min(texel.g, texel.b));
@@ -34,7 +60,7 @@ vec3 recoloured(vec3 texel) {
     float saturation = (high - low) / max(1.0e-6, 1.0 - abs(2.0 * lightness - 1.0));
     float hue = round(recolour.r * 255.0) / 256.0;
     float newSaturation = clamp(saturation + shift_of(recolour.g), 0.0, 1.0);
-    float newLightness = clamp(lightness + shift_of(recolour.b), 0.0, 1.0);
+    float newLightness = moved_lightness(lightness, recolour.b);
     float chroma = (1.0 - abs(2.0 * newLightness - 1.0)) * newSaturation;
     vec3 weight = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
     return clamp(newLightness + chroma * (weight - 0.5), 0.0, 1.0);

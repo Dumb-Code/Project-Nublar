@@ -239,6 +239,24 @@ final class EditPreview {
         return Math.floorMod((long) Math.floor(nowSeconds / STATIC_FRAME_SECONDS), STATIC_FRAMES);
     }
 
+    /**
+     * Fits the species chip beside the colour window: the whole text, or the name alone when the
+     * DNA percent does not fit too. The whole text then shows on hover, as for a cut text.
+     *
+     * @param text the name with the DNA percent
+     * @param name the species' name
+     * @param maxWidth the room of the text in GUI pixels
+     * @param font the font that draws the text
+     */
+    static FittedText nameBeforePercent(Component text, Component name, int maxWidth, Font font) {
+        FittedText whole = FittedText.of(text, maxWidth, font, false);
+        if (!whole.cut()) {
+            return whole;
+        }
+        FittedText alone = FittedText.of(name, maxWidth, font, false);
+        return new FittedText(text, alone.shown(), alone.width(), true);
+    }
+
     /** Places the preview on the page at its left top corner. Call it on open and on resize. */
     void place(int left, int top, Font font, EditLayout layout) {
         this.layout = layout;
@@ -402,14 +420,7 @@ final class EditPreview {
                         : FittedText.EMPTY;
         int zoomRoom = zoomed ? zoomChipWidth() + CHIP_GAP : 0;
         int chipRoom = roomWidth - chipInset() - SWATCH_CHIP_TEXT_X - CHIP_TEXT_X - CHIP_INSET;
-        Component chipText =
-                this.inspecting
-                        ? Component.translatable(KEY + "inspect_chip", this.species)
-                        : Component.translatable(KEY + "chip", this.species, this.dnaPercent);
-        this.chip =
-                this.subject.base() == null
-                        ? FittedText.EMPTY
-                        : FittedText.of(chipText, chipRoom - zoomRoom, this.font, false);
+        this.chip = this.subject.base() == null ? FittedText.EMPTY : fitChip(chipRoom - zoomRoom);
         this.hint =
                 FittedText.of(
                         this.inspecting ? INSPECT_HINT : HINT,
@@ -418,6 +429,17 @@ final class EditPreview {
                         false);
         this.hand.setMessage(this.chip.full());
         this.hand.setUsage(this.hint.full());
+    }
+
+    private FittedText fitChip(int room) {
+        if (this.inspecting) {
+            Component text = Component.translatable(KEY + "inspect_chip", this.species);
+            return FittedText.of(text, room, this.font, false);
+        }
+        Component text = Component.translatable(KEY + "chip", this.species, this.dnaPercent);
+        return this.colourOpen.getAsBoolean()
+                ? nameBeforePercent(text, this.species, room, this.font)
+                : FittedText.of(text, room, this.font, false);
     }
 
     /** Returns the room that the buttons take from the hint; the pause button keeps its place. */

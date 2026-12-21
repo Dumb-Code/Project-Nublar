@@ -958,6 +958,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             caveTest("areferencetoastartthatisnotheldcountsasastructure"),
             caveTest("afossilatanunloadedborderreadsnoneighbour"),
             caveTest("aveinatachunkborderischecked"),
+            machineTest("everyitemhasitsmodelandtexture", 20),
             machineTest("asilverfishdrawgivessilverfishdna", 40),
             machineTest("arightclickinstallsanetheritetank", 20),
             machineTest("themaxupgradedprocessorholdsanetheritetank", 20),

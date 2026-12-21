@@ -29,6 +29,9 @@ record SynthesisLayout(boolean narrow) {
     static final int TICK_RISE = 2;
     static final int TEXT_HEIGHT = 9;
 
+    /** The least room between a tank's name and its amount on the same line. */
+    static final int NAME_GAP = 4;
+
     private static final int WELL_SIZE = 18;
     private static final int TRACK_HEIGHT = 10;
     private static final int STATUS_LEFT = 6;
@@ -82,7 +85,7 @@ record SynthesisLayout(boolean narrow) {
 
     /** The Upgrades box leaves no room under Sugar. Fit both names on the left instead. */
     boolean amountBelow(Tank tank, int nameWidth, int widestAmount) {
-        return right(tank) && nameWidth + widestAmount > fillWidth();
+        return right(tank) && nameWidth + NAME_GAP + widestAmount > fillWidth();
     }
 
     int amountRight(Tank tank) {

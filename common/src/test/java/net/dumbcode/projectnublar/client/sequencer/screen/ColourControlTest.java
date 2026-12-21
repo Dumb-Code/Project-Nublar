@@ -929,8 +929,8 @@ class ColourControlTest {
 
     /**
      * A slider's name ends 1 px left of the handle at 100 %: a full share's handle covers no
-     * letter, and a longer name, such as "Tint strength", is cut and shows whole on hover (playtest
-     * P9). The window is the same in the wide and the 320 px layout.
+     * letter, and a longer name is cut and shows whole on hover (playtest P9). The window is the
+     * same in the wide and the 320 px layout.
      */
     @Test
     void aSliderNameEndsLeftOfTheHandleAtAFullShare() {

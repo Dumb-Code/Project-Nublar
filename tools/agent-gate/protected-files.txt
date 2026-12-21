@@ -681,6 +681,7 @@ common/src/generated/resources/data/projectnublar/test_instance/everycellofamach
 common/src/generated/resources/data/projectnublar/test_instance/everychickenandparrotvariantcountsathalf.json
 common/src/generated/resources/data/projectnublar/test_instance/everycontrolroundtripsthroughtheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/everyfossiloreandamberoreoccludes.json
+common/src/generated/resources/data/projectnublar/test_instance/everyitemhasitsmodelandtexture.json
 common/src/generated/resources/data/projectnublar/test_instance/everymoditemhasatooltipfamily.json
 common/src/generated/resources/data/projectnublar/test_instance/everyspecieshasablockforitspiecesonly.json
 common/src/generated/resources/data/projectnublar/test_instance/farpoststayspoweredwhenthebottomrowiscut.json
@@ -969,6 +970,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/GenomeHatchGameTests.ja
 common/src/main/java/net/dumbcode/projectnublar/gametest/HatchLedgerGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/HealingGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/HerdGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/ItemLookGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/LeftoverDinosaurCleanup.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/MachineGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/OreOcclusionGameTests.java

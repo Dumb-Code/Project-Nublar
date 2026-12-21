@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -35,10 +36,10 @@ import net.minecraft.world.level.BlockGetter;
  *   <li>{@code f13_p12_machine_right.png}: the same machine from the other front corner, also with
  *       four blue tanks in a row along the foot of the side that shows: eight tanks in all.
  *   <li>{@code f13_p12_screen.png}: the Processor screen. The gauge on the left is full of blue
- *       water up to its top, with a light grey notch near the bottom. The two slots at the bottom
- *       right hold a Netherite Tank and a light blue Diamond chip. The energy bar at the left edge
- *       is full and green. The filter slot glows amber and the chip at the top right reads "Insert
- *       a filter". All other slots of the machine are empty.
+ *       water, with a short light grey notch at the bottom left of the gauge. The two slots at the
+ *       bottom right hold a Netherite Tank above a light blue Diamond chip. The energy bar at the
+ *       left edge is full and green. The filter slot glows amber. The top right status chip reads
+ *       "Insert a filter" (D531). All other slots of the machine are empty.
  * </ul>
  */
 public final class ProcessorCreativeClientGameTest implements FabricClientGameTest {
@@ -70,15 +71,34 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
                 context.waitFor(client ->
                         client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity placed
                                 && placed.isPowered()
-                                && placed.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TANK_TIER);
+                                && placed.tier(ProcessorMachine.TANK_UPGRADE) == BEST_TANK_TIER
+                                && placed.powerFlipGameTime() >= 0
+                                && client.level.getGameTime() - placed.powerFlipGameTime()
+                                        >= ScreenTimes.POWER_UP);
                 context.runOnClient(client -> checkMachine(client.level));
                 scene.scene.view(7.6, -60, -1.6, 4.0, -58.8, 1.0);
-                scene.captureMachine("f13_p12_machine_left");
+                captureOpenMachine(scene, "f13_p12_machine_left");
                 scene.scene.view(0.4, -60, -1.6, 4.0, -58.8, 1.0);
-                scene.captureMachine("f13_p12_machine_right");
+                captureOpenMachine(scene, "f13_p12_machine_right");
                 showScreen(scene);
             }
         }
+    }
+
+    private static void captureOpenMachine(ProcessorScene scene, String picture) {
+        ProcessorScreensClientGameTest.frames(scene)
+                .live((machine, screens) -> {
+                    require(
+                            machine.isPowered()
+                                    && screens.width() > 1 - ScreenFrames.TOLERANCE
+                                    && screens.height() > 1 - ScreenFrames.TOLERANCE
+                                    && screens.pictureLight() > ScreenFrames.TOLERANCE,
+                            picture
+                                    + " expected open, lit screens. "
+                                    + ScreenFrames.describe(screens));
+                    return null;
+                });
+        scene.captureMachine(picture);
     }
 
     private static void checkMachine(BlockGetter level) {

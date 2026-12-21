@@ -148,17 +148,19 @@ class SynthesisLayoutTest {
     }
 
     @Test
-    void plantMatterAndBoneMatterGoUnderTheirBarsOnlyInTheNarrowFrame() {
+    void theAmountsOfPlantMatterAndBoneMatterGoUnderTheirBars() {
         for (SynthesisLayout layout : FRAMES) {
-            assertEquals(layout.narrow(), layout.amountBelow(Tank.PLANT_MATTER, 61, 35));
-            assertEquals(layout.narrow(), layout.amountBelow(Tank.BONE_MATTER, 60, 35));
+            assertTrue(layout.amountBelow(Tank.PLANT_MATTER, 61, 35));
+            assertTrue(layout.amountBelow(Tank.BONE_MATTER, 60, 35));
         }
     }
 
     @Test
-    void aWiderFontPutsThemUnderTheirBarsInTheWideFrameToo() {
-        assertTrue(WIDE.amountBelow(Tank.PLANT_MATTER, 62, 35));
-        assertTrue(WIDE.amountBelow(Tank.BONE_MATTER, 62, 35));
+    void anAmountStaysBesideANameThatLeavesFourPixels() {
+        assertFalse(WIDE.amountBelow(Tank.PLANT_MATTER, 57, 35));
+        assertTrue(WIDE.amountBelow(Tank.PLANT_MATTER, 58, 35));
+        assertFalse(NARROW.amountBelow(Tank.BONE_MATTER, 45, 35));
+        assertTrue(NARROW.amountBelow(Tank.BONE_MATTER, 46, 35));
     }
 
     @Test

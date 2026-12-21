@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.util.ARGB;
@@ -15,8 +17,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The colour maths of a dinosaur's layer (D587, D920): the packed vertex colour, and {@link
  * LayerTint#apply}, the CPU form of the shader {@code dino_recolour.fsh}. A texel takes the
- * colour's hue, its saturation and lightness move by the packed shifts and are clamped, the tint
- * strength mixes it with the painted texel, and the opacity scales its alpha.
+ * colour's hue, its saturation and lightness move by the packed shifts, the lightness with a soft
+ * shoulder at black and white, the tint strength mixes it with the painted texel, and the opacity
+ * scales its alpha.
  */
 class LayerTintTest {
     private static final int ZERO_SHIFT = 127;
@@ -34,6 +37,12 @@ class LayerTintTest {
 
     /** One step of a byte, the rounding of the maths. */
     private static final int BYTE_TOLERANCE = 1;
+
+    /** The lightness range at each end that has the soft shoulder. */
+    private static final float SHOULDER = 0.15F;
+
+    /** One step of the packed shift. */
+    private static final float SHIFT_STEP = 1F / 127;
 
     private static int hueOnly(int rgb) {
         return LayerTint.pack(LayerColour.of(rgb), null, false);
@@ -66,14 +75,14 @@ class LayerTintTest {
     void theShiftIsTheColourMinusTheMedianClampedTo1() {
         // DARK_BROWN against a median of 30 % and 40 %: shifts of +0.07 and -0.2.
         int packed = packed(DARK_BROWN, 30F, 40F);
-        // White against a median lightness of 0 %, black against 100 %: shifts of +1 and -1.
+        // White against a median lightness of 0 %, black against 100 %: 96 % and 4 % of the range.
         int lighter = packed(0xFFFFFF, 0F, 0F);
         int darker = packed(0x000000, 0F, 100F);
 
         assertEquals(ZERO_SHIFT + 9, ARGB.green(packed), 1);
         assertEquals(ZERO_SHIFT - 25, ARGB.blue(packed), 1);
-        assertEquals(254, ARGB.blue(lighter));
-        assertEquals(0, ARGB.blue(darker));
+        assertEquals(249, ARGB.blue(lighter));
+        assertEquals(5, ARGB.blue(darker));
     }
 
     @Test
@@ -133,16 +142,187 @@ class LayerTintTest {
     }
 
     @Test
-    void aShiftPastTheEndIsClampedTo0Or1() {
-        int lighter = ARGB.color(255, 0, ZERO_SHIFT, 254);
-        int darker = ARGB.color(255, 0, ZERO_SHIFT, 0);
+    void aSaturationShiftPastTheEndIsClampedTo0Or1() {
         int grey = ARGB.color(255, 0, 0, ZERO_SHIFT);
         int full = ARGB.color(255, 0, 254, ZERO_SHIFT);
 
-        assertColour(0xFFFFFFFF, LayerTint.apply(MID_BROWN, lighter));
-        assertColour(0xFF000000, LayerTint.apply(MID_BROWN, darker));
         assertColour(0xFF666666, LayerTint.apply(MID_BROWN, grey));
         assertColour(0xFFCC0000, LayerTint.apply(MID_BROWN, full));
+    }
+
+    private static float lightnessOf(int rgb) {
+        return (float) (ColourDistance.hslLightness(rgb) / 100);
+    }
+
+    /** The lightness that the median of a layer draws for a pick: 4 % to 96 %. */
+    private static float targetOf(int picked) {
+        return Math.clamp(picked / 255F, 0.04F, 0.96F);
+    }
+
+    private static int grey(int value) {
+        return ARGB.color(255, value, value, value);
+    }
+
+    /** The female Velociraptor's pale belly in a dark colour: its shaded texels turned black. */
+    @Test
+    void aDarkColourOnAPaleLayerLeavesNoTexelBlackAndKeepsTheirOrder() {
+        for (int target : new int[] {0x0D0D0D, 0x1A1A1A, 0x333333}) {
+            int packed = packed(target, 0F, 77F);
+            int last = 0;
+            for (int value = 13; value <= 255; value++) {
+                int drawn = ARGB.red(LayerTint.apply(grey(value), packed));
+                assertTrue(drawn > 0, value + " is black at " + Integer.toHexString(target));
+                assertTrue(drawn >= last, value + " is darker than the texel below it");
+                last = drawn;
+            }
+            assertEquals(0, ARGB.red(LayerTint.apply(grey(0), packed)), "black stays black");
+        }
+    }
+
+    @Test
+    void aPaleColourOnADarkLayerLeavesNoTexelWhiteAndKeepsTheirOrder() {
+        for (int target : new int[] {0xF2F2F2, 0xE5E5E5, 0xCCCCCC}) {
+            int packed = packed(target, 0F, 23F);
+            int last = 255;
+            for (int value = 242; value >= 0; value--) {
+                int drawn = ARGB.red(LayerTint.apply(grey(value), packed));
+                assertTrue(drawn < 255, value + " is white at " + Integer.toHexString(target));
+                assertTrue(drawn <= last, value + " is lighter than the texel above it");
+                last = drawn;
+            }
+            assertEquals(255, ARGB.red(LayerTint.apply(grey(255), packed)), "white stays white");
+        }
+    }
+
+    @Test
+    void theMedianDrawsThePickedLightnessFromFourToNinetySixPercent() {
+        for (int picked : new int[] {0, 5, 13, 26, 51, 128, 204, 230, 242, 250, 255}) {
+            for (int median = 1; median < 255; median++) {
+                int packed = packed(grey(picked) & 0xFFFFFF, 0F, median / 2.55F);
+                assertEquals(
+                        targetOf(picked) * 255,
+                        ARGB.red(LayerTint.apply(grey(median), packed)),
+                        SHIFT_STEP * 255,
+                        picked + " on a median of " + median);
+            }
+        }
+    }
+
+    /** The medians of a dark and of a pale layer, such as the Velociraptor's back and belly. */
+    @Test
+    void aNearBlackOrNearWhitePickLandsWithinOneByteOnAPaleAndADarkMedian() {
+        for (float target : new float[] {0F, 0.02F, 0.05F, 0.95F, 0.98F, 1F}) {
+            for (float median : new float[] {0.23F, 0.77F}) {
+                int picked = Math.round(target * 255);
+                int packed = packed(grey(picked) & 0xFFFFFF, 0F, median * 100);
+                assertEquals(
+                        targetOf(picked),
+                        LayerTint.movedLightness(median, ARGB.blue(packed)),
+                        1.05F / 255,
+                        target + " on a median of " + median);
+            }
+        }
+    }
+
+    @Test
+    void blackAndNearBlackDifferOnTheRaptorsBelly() {
+        int texel = grey(197);
+        int black = LayerTint.apply(texel, packed(0x000000, 29.8F, 77.3F));
+        int nearBlack = LayerTint.apply(texel, packed(0x0D0D0D, 29.8F, 77.3F));
+
+        assertEquals(10, ARGB.red(black), BYTE_TOLERANCE);
+        assertEquals(13, ARGB.red(nearBlack), BYTE_TOLERANCE);
+        assertNotEquals(black, nearBlack);
+    }
+
+    /** The shipped base has texels well above its median: they stay visible under a black pick. */
+    @Test
+    void aBlackPickKeepsThePatternOfTheRaptorsBase() throws IOException {
+        int packed = packed(0x000000, 47.3F, 39F);
+        int[] lightness =
+                Arrays.stream(LayerTextures.read("velociraptor", Gender.FEMALE, "base").argb())
+                        .filter(texel -> ARGB.alpha(texel) >= 26)
+                        .distinct()
+                        .map(texel -> Math.round(lightnessOf(LayerTint.apply(texel, packed)) * 255))
+                        .distinct()
+                        .sorted()
+                        .toArray();
+        int median = Math.round(LayerTint.movedLightness(0.39F, ARGB.blue(packed)) * 255);
+
+        assertTrue(lightness.length >= 3, "only " + lightness.length + " shades");
+        assertTrue(
+                lightness[lightness.length - 1] >= median + 5,
+                "the lightest is " + lightness[lightness.length - 1] + " over " + median);
+    }
+
+    @Test
+    void aHigherLightnessByteNeverDrawsATexelDarker() {
+        for (int value = 0; value <= 255; value++) {
+            float last = 0;
+            for (int lightnessByte = 0; lightnessByte <= 254; lightnessByte++) {
+                float moved = LayerTint.movedLightness(value / 255F, lightnessByte);
+                assertTrue(moved >= last, value + " falls at byte " + lightnessByte);
+                last = moved;
+            }
+            assertEquals(1F, last, "byte 254 is white");
+        }
+    }
+
+    @Test
+    void aBlackOrWhiteMedianMovesToTheEndOfTheTargets() {
+        int black = LayerTint.apply(grey(0), packed(0x000000, 0F, 0F));
+        int white = LayerTint.apply(grey(255), packed(0xFFFFFF, 0F, 100F));
+
+        assertEquals(10, ARGB.red(black), BYTE_TOLERANCE);
+        assertEquals(245, ARGB.red(white), BYTE_TOLERANCE);
+    }
+
+    /** Outside the shoulders a texel moves by the shift alone, and the two parts meet. */
+    @Test
+    void outsideTheShouldersTheLightnessIsThePlainShift() {
+        for (int shiftStep = -127; shiftStep <= 127; shiftStep++) {
+            float shift = shiftStep / 127F;
+            for (int step = 0; step <= 255; step++) {
+                float lightness = step / 255F;
+                float plain = lightness + shift;
+                float moved = LayerTint.movedLightness(lightness, shiftStep + ZERO_SHIFT);
+                assertTrue(moved >= 0 && moved <= 1, lightness + " by " + shift + ": " + moved);
+                if (plain >= SHOULDER && plain <= 1 - SHOULDER) {
+                    assertEquals(plain, moved, 1e-6, lightness + " by " + shift);
+                }
+            }
+        }
+        // A shift of 51/127, 0.4016: the texels just inside the shoulders.
+        assertEquals(SHOULDER, LayerTint.movedLightness(0.5515F, ZERO_SHIFT - 51), 1e-3);
+        assertEquals(1 - SHOULDER, LayerTint.movedLightness(0.4485F, ZERO_SHIFT + 51), 1e-3);
+    }
+
+    /** The shipped belly in the lead's dark brown: 5.7 % of its texels were black. */
+    @Test
+    void theRaptorsBellyKeepsItsShadeInADarkBrown() throws IOException {
+        int brown = 0x542614;
+        int packed = packed(brown, 29.8F, 77.3F);
+        int[] texels =
+                Arrays.stream(LayerTextures.read("velociraptor", Gender.FEMALE, "belly").argb())
+                        .filter(texel -> ARGB.alpha(texel) >= 26)
+                        .distinct()
+                        .toArray();
+        assertTrue(texels.length > 10, "only " + texels.length + " colours");
+
+        float darkest = 1;
+        float lightest = 0;
+        for (int texel : texels) {
+            float drawn = lightnessOf(LayerTint.apply(texel, packed));
+            assertTrue(drawn > 0.05F, Integer.toHexString(texel) + " draws at " + drawn);
+            darkest = Math.min(darkest, drawn);
+            lightest = Math.max(lightest, drawn);
+        }
+        assertTrue(lightest - darkest > 0.1F, "the shade is gone: " + darkest + "-" + lightest);
+        int median = Palette.rgbOf(30, 29.8F, 77.3F);
+        assertEquals(
+                lightnessOf(brown),
+                lightnessOf(LayerTint.apply(ARGB.opaque(median), packed)),
+                SHIFT_STEP);
     }
 
     @Test

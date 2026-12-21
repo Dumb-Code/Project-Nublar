@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.geckolib.constant.dataticket.DataTicket;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -12,12 +13,14 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,6 +40,8 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
     // ChoiceList uses the default ListScroll spacing.
     private static final int CHOICE_ROW_PITCH = 16;
     private static final int CHOICE_TOP_PADDING = 2;
+    // Forced gender, horn colour and horn set each use one slot.
+    private static final int REQUIRED_EDITS = 3;
     private static final BlockPos EGG_FLOOR = new BlockPos(7, -61, -3);
 
     @Override
@@ -50,6 +55,10 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
                     var window = test.scene.window(Playtest.WIDE)) {
                 var type = EntityInit.TRICERATOPS.get();
                 var drive = Playtest.sample(Playtest.driveWith(), type, 1.0).withHatch(type);
+                var gates = NublarConfig.editing().gates();
+                while (EditRules.editSlots(drive.cloneCount(type), gates) < REQUIRED_EDITS) {
+                    drive = drive.withHatch(type);
+                }
                 test.place(
                         drive, Playtest.genome(type).withGenderChoice(GenderChoice.FEMALE, true));
                 test.openEdit();
@@ -57,6 +66,16 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
                 test.look(LookChoice.HORN_COLOUR);
                 pickRow(test, HornLook.COLOURS.indexOf("brown"));
                 test.syncGenome(data -> data.lookChoices().hornColour().orElse("").equals("brown"));
+                // An outside click would only dismiss the colour panel.
+                test.escape();
+                context.runOnClient(client ->
+                        require(
+                                Playtest.widgets(client, AbstractWidget.class).stream()
+                                        .noneMatch(widget ->
+                                                widget.getClass()
+                                                        .getSimpleName()
+                                                        .equals("ChoiceList")),
+                                "Horn Colour stayed open after Escape"));
                 test.look(LookChoice.HORN_SET);
                 pick(test, 0, "f15b_horns_first");
                 pick(test, 1, "f15b_horns_second");
@@ -98,9 +117,11 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
 
     private static void pickRow(Playtest test, int index) {
         var list = test.box("ChoiceList");
-        test.click(
-                list.left() + list.width() / 2,
-                list.top() + CHOICE_TOP_PADDING + index * CHOICE_ROW_PITCH + CHOICE_ROW_PITCH / 2);
+        int row = CHOICE_TOP_PADDING + index * CHOICE_ROW_PITCH + CHOICE_ROW_PITCH / 2;
+        require(
+                index >= 0 && list.width() > 0 && row < list.height(),
+                "Choice row " + index + " is outside the visible list " + list);
+        test.click(list.left() + list.width() / 2, list.top() + row);
     }
 
     private static void hatch(Playtest test) {
