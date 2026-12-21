@@ -58,7 +58,9 @@
     {"package": "F1.4b", "label": "T", "path": "docs/superpowers/plans/2026-12-10-f1.4b-playtest-fixes.md", "default": "To do",
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
-     "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
+     "ranges": [{"from": 1, "to": 13, "status": "Done"}]},
+    {"package": "F1.13", "label": "T", "path": "docs/superpowers/plans/2026-12-21-f1.13-geckolib-5.5.8.md", "default": "To do",
+     "ranges": [{"from": 1, "to": 1, "status": "Done"}, {"from": 2, "to": 2, "status": "In progress"}]}
   ],
   "tasks": {
     "F1.4d-S14": {"status": "Done", "note": "Marked done by the lead 2026-12-17. Built: the monitor and the small screen keep their light while the door moves. Not seen in game yet; it is on the list of the next shared test build"},
