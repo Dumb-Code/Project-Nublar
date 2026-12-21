@@ -130,7 +130,7 @@
         "minecraft": "~${minecraft_version}",
         "fabricloader": ">=${fabric_loader_version}",
         "fabric-api": "*",
-        "geckolib": ">=${geckolib_fabric_version}",
+        "geckolib": ">=${geckolib_version}",
         "smartbrainlib": ">=${sbl_version}",
         "balm": ">=${balm_version}",
         "architectury": ">=${architectury_api_version}"

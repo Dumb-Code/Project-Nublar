@@ -9,7 +9,7 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
-    implementation "com.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_fabric_version}"
+    implementation "com.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_version}"
     implementation "net.tslat:smartbrainlib-fabric-${minecraft_version}:${sbl_version}"
     implementation "net.blay09.mods:balm-fabric:${balm_version}"
     implementation "dev.architectury:architectury-fabric:${architectury_api_version}"
