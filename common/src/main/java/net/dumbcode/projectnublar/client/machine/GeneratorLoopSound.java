@@ -5,26 +5,24 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
-import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * The run loop of one Basic Generator ({@code block.basic_generator.run}): it plays again and again
- * at the generator, in {@code SoundSource.BLOCKS}, while the generator's synced burning flag is on
- * ({@link GeneratorSounds#isLoopOn}). {@link #startUnlessPlaying} starts it after a sync; it stops
- * itself at its first tick after the flag turns off or the block entity is removed (its block
- * broken or its chunk unloaded). The machines' {@link MachineLoopSound} follows a machine's {@code
- * ACTIVE} flag, so the generator has its own. Client thread only.
+ * The run loop of one generator. It plays again and again at the generator, in {@code
+ * SoundSource.BLOCKS}, while the generator's synced burning flag is on ({@link
+ * GeneratorSounds#isLoopOn}). {@link #startUnlessPlaying} starts it after a sync; it stops itself
+ * at its first tick after the flag turns off or the block entity is removed (its block broken or
+ * its chunk unloaded). The machines' {@link MachineLoopSound} follows a machine's {@code ACTIVE}
+ * flag, so the generator has its own. Client thread only.
  */
 final class GeneratorLoopSound extends AbstractTickableSoundInstance {
-    /** The offset from a block's corner to its centre, in blocks. */
-    private static final double HALF_BLOCK = 0.5;
-
     /**
      * The last loop started for each generator. The keys are weak, so a block entity that its level
      * drops leaves the map. The values are weak too: a sound holds its block entity, and only the
@@ -35,23 +33,15 @@ final class GeneratorLoopSound extends AbstractTickableSoundInstance {
 
     private final GeneratorBlockEntity generator;
 
-    /**
-     * Makes the loop of a generator, at the centre of its block, with no start delay.
-     *
-     * @param generator the generator's block entity on the client
-     */
-    private GeneratorLoopSound(GeneratorBlockEntity generator) {
-        super(
-                SoundInit.BASIC_GENERATOR_RUN.get(),
-                SoundSource.BLOCKS,
-                SoundInstance.createUnseededRandom());
+    /** Starts at the same point as the server's edge sounds, with no delay. */
+    private GeneratorLoopSound(GeneratorBlockEntity generator, SoundEvent event, Vec3 pos) {
+        super(event, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
         this.generator = generator;
         this.looping = true;
         this.delay = 0;
-        BlockPos pos = generator.getBlockPos();
-        this.x = pos.getX() + HALF_BLOCK;
-        this.y = pos.getY() + HALF_BLOCK;
-        this.z = pos.getZ() + HALF_BLOCK;
+        this.x = pos.x;
+        this.y = pos.y;
+        this.z = pos.z;
     }
 
     /**
@@ -67,7 +57,13 @@ final class GeneratorLoopSound extends AbstractTickableSoundInstance {
         if (playing != null && !playing.isStopped() && sounds.isActive(playing)) {
             return;
         }
-        GeneratorLoopSound sound = new GeneratorLoopSound(generator);
+        SoundEvent event =
+                BuiltInRegistries.SOUND_EVENT.getValue(GeneratorSounds.runEvent(generator));
+        if (event == null) {
+            return;
+        }
+        GeneratorLoopSound sound =
+                new GeneratorLoopSound(generator, event, GeneratorSounds.loopPos(generator));
         playingLoops.put(generator, new WeakReference<>(sound));
         sounds.play(sound);
     }

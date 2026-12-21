@@ -45,6 +45,9 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.machine_base_draw_fe_per_tick` | `20` | int, 0..10000 | 11.8 | F1.10 |
 | `power.basic_output_fe_per_tick` | `200` | int, 1..100000 | 11.11 | F1.11 |
 | `power.basic_buffer_fe` | `20000` | int, 0..10000000 | 11.11 | F1.11 |
+| `power.large_output_multiplier` | `4` | int, 1..64 | 11.11 | F1.11b |
+| `power.large_fuel_multiplier` | `2` | int, 1..64 | 11.11 | F1.11b |
+| `power.large_buffer_fe` | `80000` | int, 0..10000000 | 11.11 | F1.11b |
 | `power.overload_trips` | `true` | boolean | 11.11 | F1.11 |
 | `power.conduit_loss.copper` | `25` | int, 0..10000 | 11.11 | F1.4c |
 | `power.conduit_loss.gold` | `10` | int, 0..10000 | 11.11 | F1.4c |
@@ -207,6 +210,9 @@ Notes:
 - `sequencer.syringe_damage` sets the damage in health points for a regular syringe draw. The default is 1.0. At 0 the draw deals no damage. Embryo draws always leave the animal unharmed.
 - `power.basic_output_fe_per_tick` sets the Basic Generator's rated output and the FE that one burning tick makes. At the default of 200 FE per tick, one coal burns for 1,600 ticks (80 s) and makes 320,000 FE before buffer limits. The fuel keeps its furnace burn time when this key changes.
 - `power.basic_buffer_fe` sets how much energy each Basic Generator can store. The game reads the value when it creates the storage and limits saved energy to that capacity on load. The default 20,000 FE lasts 100 ticks (5 s) at full default output. At 0, the generator burns fuel but stores and supplies no energy.
+- `power.large_output_multiplier` multiplies `power.basic_output_fe_per_tick` to set the Large Generator's rated output and the energy it makes each burning tick. The defaults give 200 × 4 = 800 FE per tick.
+- `power.large_fuel_multiplier` multiplies each fuel item's furnace burn time. With the default factor of 2, one coal burns for 3,200 ticks (160 s).
+- `power.large_buffer_fe` sets the Large Generator's storage capacity. The default is 80,000 FE. Saved energy is limited to that capacity on load. At 0, the generator burns fuel but stores and supplies no energy.
 - The three `power.conduit_loss` values are in ten-thousandths (1 = 0.01 %). Each machine uses the path with the lowest total loss from any generator offering energy, including a switched-off generator with charge left. Each copper block adds 0.25 % by default and each gold block adds 0.10 %. Generator blocks add nothing. The default cap limits a line to 50 % loss. It does not guarantee delivery when the offer is too small. Set both block values to 0 to turn off line loss.
 - `power.overload_trips` lets a fully present network trip its generators when rated demand exceeds the rated output of generators that are on and have fuel. When `false`, a short supply is shared in the normal split order (section 11.11). Buffer room does not count as demand.
 - `power.unpowered_run_ticks` sets how many working ticks a framework machine can pay from its own charge after the last real fill. The default is 100 ticks (5 s). At the limit the machine shows "No power" and keeps its progress. An actual fill from the network or an outside cable resets the saved count. Idle ticks and zero-draw ticks leave the count unchanged. A tick that starts with a full buffer can still run at the limit, including when the limit is 0. If the buffer cannot pay the draw, the separate 20-unpaid-tick rule applies.

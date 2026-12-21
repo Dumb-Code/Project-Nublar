@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -633,6 +634,10 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
         add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
         add(GeneratorBlockEntity.LINE_LOSS_KEY, "Line loss %s %%");
+        add(LargeGeneratorDisplay.STARTING_KEY, "Starting");
+        add(LargeGeneratorDisplay.NO_FUEL_KEY, "No fuel");
+        add(LargeGeneratorDisplay.WORKING_KEY, "Working");
+        add(LargeGeneratorDisplay.TRIPPED_KEY, "Tripped");
         add(GeneratorScreen.STORED_KEY, "Stored");
         add(GeneratorScreen.DRAINING_KEY, "Draining");
         add(GeneratorScreen.ENERGY_READOUT_KEY, "%s / %s FE");
@@ -642,6 +647,9 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.ignite()), "Large Generator starts");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.run()), "Large Generator runs");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.fuelOut()), "Large Generator stops");
         add("subtitles.projectnublar.block.processor.start", "Fossil Processor starts");
         add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
         add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");

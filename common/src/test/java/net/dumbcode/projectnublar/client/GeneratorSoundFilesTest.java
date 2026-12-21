@@ -23,7 +23,13 @@ final class GeneratorSoundFilesTest {
             RepositoryFiles.resolve(
                     Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
     private static final List<Identifier> EVENTS =
-            List.of(GeneratorSounds.IGNITE_ID, GeneratorSounds.RUN_ID, GeneratorSounds.FUEL_OUT_ID);
+            List.of(
+                    GeneratorSounds.IGNITE_ID,
+                    GeneratorSounds.RUN_ID,
+                    GeneratorSounds.FUEL_OUT_ID,
+                    GeneratorSounds.LARGE.ignite(),
+                    GeneratorSounds.LARGE.run(),
+                    GeneratorSounds.LARGE.fuelOut());
 
     @Test
     void soundsJsonHasEachGeneratorEventAsABlockSoundWithNoFileYet() throws IOException {
@@ -38,6 +44,21 @@ final class GeneratorSoundFilesTest {
                     event.toString());
             assertTrue(entry.getAsJsonArray("sounds").isEmpty(), event.toString());
         }
+    }
+
+    @Test
+    void theLargeGeneratorHasItsOwnSubtitles() throws IOException {
+        JsonObject lang = read(LANG);
+        GeneratorSounds.Events events = GeneratorSounds.LARGE;
+        assertSubtitle(lang, events.ignite(), "Large Generator starts");
+        assertSubtitle(lang, events.run(), "Large Generator runs");
+        assertSubtitle(lang, events.fuelOut(), "Large Generator stops");
+    }
+
+    private static void assertSubtitle(JsonObject lang, Identifier event, String expected) {
+        String key = GeneratorSounds.subtitleKey(event);
+        assertTrue(lang.has(key), "no English text for " + key);
+        assertEquals(expected, lang.get(key).getAsString(), key);
     }
 
     @Test

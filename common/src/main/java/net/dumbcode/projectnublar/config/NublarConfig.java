@@ -49,8 +49,8 @@ import org.jetbrains.annotations.Nullable;
  * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
  * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
  * one for each tier from 1 to 3. An invalid list takes the full default list on load. The lab
- * power keys (F1.11) set the Basic Generator's output and buffer, the overload trip and how long a
- * machine runs on its own charge.
+ * power keys set the Basic Generator's output and buffer, the Large Generator's multipliers
+ * and buffer, the overload trip and how long a machine runs on its own charge.
  */
 public final class NublarConfig {
 
@@ -418,6 +418,21 @@ public final class NublarConfig {
      */
     public static int basicBufferFe() {
         return common.basicBufferFe.getAsInt();
+    }
+
+    /** Returns the Basic Generator's output times {@code power.large_output_multiplier}. */
+    public static int largeOutputFePerTick() {
+        return basicOutputFePerTick() * common.largeOutputMultiplier.getAsInt();
+    }
+
+    /** Returns the factor applied to furnace burn times in a Large Generator. */
+    public static int largeFuelMultiplier() {
+        return common.largeFuelMultiplier.getAsInt();
+    }
+
+    /** Returns the Large Generator's buffer capacity in FE, including zero for no storage. */
+    public static int largeBufferFe() {
+        return common.largeBufferFe.getAsInt();
     }
 
     /**
@@ -828,6 +843,9 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
+        private final ModConfigSpec.IntValue largeOutputMultiplier;
+        private final ModConfigSpec.IntValue largeFuelMultiplier;
+        private final ModConfigSpec.IntValue largeBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
         private final ModConfigSpec.IntValue copperConduitLoss;
         private final ModConfigSpec.IntValue goldConduitLoss;
@@ -934,6 +952,18 @@ public final class NublarConfig {
                     .comment("The energy in FE that a Basic Generator's buffer holds. The",
                             "default is 5 s of full output.")
                     .defineInRange("basic_buffer_fe", 20_000, 0, 10_000_000);
+            largeOutputMultiplier = builder
+                    .comment("A Large Generator makes the Basic Generator's FE per tick",
+                            "times this factor while it burns fuel.")
+                    .defineInRange("large_output_multiplier", 4, 1, 64);
+            largeFuelMultiplier = builder
+                    .comment("Multiply the furnace burn time of each fuel item by this",
+                            "factor in a Large Generator.")
+                    .defineInRange("large_fuel_multiplier", 2, 1, 64);
+            largeBufferFe = builder
+                    .comment("The energy in FE that a Large Generator's buffer holds.",
+                            "At zero it burns fuel but stores and supplies no energy.")
+                    .defineInRange("large_buffer_fe", 80_000, 0, 10_000_000);
             overloadTrips = builder
                     .comment("When true, a network whose demand is more than the supply of",
                             "its burning generators trips every generator on it. When false,",

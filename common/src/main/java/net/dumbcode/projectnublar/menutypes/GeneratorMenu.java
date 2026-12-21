@@ -7,13 +7,16 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import java.util.List;
+
 /**
- * The menu of the Basic Generator and the Creative Generator: the fuel slot, the player's
+ * The generator menu with its fuel slots, the player's
  * inventory and the values that the generator screen shows (F1.11, D512).
  *
  * <p>Values: {@link #VALUE_COUNT} ints, read with {@link #value}, at the indices
@@ -23,7 +26,7 @@ import net.minecraft.world.level.Level;
  *
  * <p>Switch: the screen's button sends the vanilla menu-button click with
  * {@link #SWITCH_BUTTON_ID}. On the server, {@link #clickMenuButton} sets the switch data slot,
- * and the generator's data switches the generator ({@code setSwitchedOn}), so the menu needs no
+ * and the generator's data switches the generator ({@code toggleSwitch}), so the menu needs no
  * packet and no reference to the block entity.
  *
  * <p>The static methods are the screen's pure rules: the bolt meter, the green bar and the load
@@ -62,21 +65,10 @@ public class GeneratorMenu extends AbstractContainerMenu {
     /** The height of the bolt meter in rows (its sprites are 16 × 16). */
     public static final int BOLT_ROWS = 16;
 
-    private static final int FUEL_SLOT = 0;
-    private static final int MACHINE_SLOT_COUNT = 1;
     /** The fuel slot sits in the T2b housing's baked slot frame. */
-    private static final int FUEL_SLOT_X = 8;
-    private static final int FUEL_SLOT_Y = 47;
-    private static final int PLAYER_INVENTORY_ROWS = 3;
-    private static final int PLAYER_INVENTORY_COLUMNS = 9;
-    private static final int PLAYER_INVENTORY_START = 1;
-    private static final int PLAYER_INVENTORY_END = 28;
-    private static final int HOTBAR_START = 28;
-    private static final int HOTBAR_END = 37;
+    private static final List<FuelSlot> BASIC_FUEL_SLOTS = List.of(new FuelSlot(8, 47));
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = 84;
-    private static final int HOTBAR_Y = 142;
-    private static final int SLOT_SPACING = 18;
     private static final int HALF_BITS = 16;
     private static final int LOW_HALF = 0xFFFF;
     /** Ticks that each pulse frame shows: 8 steps of 5 ticks make a 2 s cycle. */
@@ -87,13 +79,24 @@ public class GeneratorMenu extends AbstractContainerMenu {
 
     private final Container container;
     private final ContainerData data;
+    private final int fuelSlotCount;
+
+    /**
+     * The top left of a fuel slot in the menu.
+     *
+     * @implSpec The list index gives the corresponding fuel container slot.
+     * @param x horizontal position in pixels
+     * @param y vertical position in pixels
+     */
+    protected record FuelSlot(int x, int y) {
+    }
 
     /** Makes the client's menu, with an empty container and data that the server fills. */
     public GeneratorMenu(int containerId, Inventory playerInventory) {
         this(
                 containerId,
                 playerInventory,
-                new SimpleContainer(MACHINE_SLOT_COUNT),
+                new SimpleContainer(BASIC_FUEL_SLOTS.size()),
                 new SimpleContainerData(DATA_SLOT_COUNT));
     }
 
@@ -106,13 +109,33 @@ public class GeneratorMenu extends AbstractContainerMenu {
      * @param data            the generator's {@link #DATA_SLOT_COUNT} data slots
      */
     public GeneratorMenu(int containerId, Inventory playerInventory, Container container, ContainerData data) {
-        super(MenuTypeInit.GENERATOR_MENU.get(), containerId);
-        checkContainerSize(container, MACHINE_SLOT_COUNT);
-        checkContainerDataCount(data, DATA_SLOT_COUNT);
+        this(MenuTypeInit.GENERATOR_MENU.get(), containerId, playerInventory, container, data,
+                BASIC_FUEL_SLOTS, PLAYER_INVENTORY_Y, VALUE_COUNT);
+    }
+
+    /**
+     * Creates a generator menu with the given fuel slots and player inventory origin.
+     *
+     * @implSpec Adds the fuel slots in list order, then the standard inventory and hotbar.
+     *     Each menu value uses two data slots.
+     * @throws IllegalArgumentException if there are no fuel slots or too few slots or data
+     */
+    protected GeneratorMenu(MenuType<?> type, int containerId, Inventory playerInventory,
+            Container container, ContainerData data, List<FuelSlot> fuelSlots,
+            int playerInventoryY, int valueCount) {
+        super(type, containerId);
+        if (fuelSlots.isEmpty()) {
+            throw new IllegalArgumentException("A generator menu needs a fuel slot");
+        }
+        this.fuelSlotCount = fuelSlots.size();
+        checkContainerSize(container, this.fuelSlotCount);
+        checkContainerDataCount(data, valueCount * 2);
         this.container = container;
-        addFuelSlot(container, playerInventory.player.level());
-        addPlayerInventorySlots(playerInventory);
-        addPlayerHotbarSlots(playerInventory);
+        Level level = playerInventory.player.level();
+        for (int slot = 0; slot < this.fuelSlotCount; slot++) {
+            addFuelSlot(container, level, slot, fuelSlots.get(slot));
+        }
+        addStandardInventorySlots(playerInventory, PLAYER_INVENTORY_X, playerInventoryY);
         this.data = data;
         this.addDataSlots(data);
     }
@@ -273,49 +296,38 @@ public class GeneratorMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public ItemStack quickMoveStack(Player pPlayer, int pIndex) {
-        ItemStack itemstack = ItemStack.EMPTY;
-        Slot slot = this.slots.get(pIndex);
-        if (slot != null && slot.hasItem()) {
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-
-            if (pIndex > 0) {
-                if (this.slots.get(FUEL_SLOT).mayPlace(itemstack1)) {
-                    if (this.moveItemStackTo(itemstack1, FUEL_SLOT, MACHINE_SLOT_COUNT, false)) {
-                        return ItemStack.EMPTY;
-                    }
-                }
-                if (pIndex < PLAYER_INVENTORY_END
-                        && this.moveItemStackTo(itemstack1, HOTBAR_START, HOTBAR_END, false)) {
-                    return ItemStack.EMPTY;
-                }
-                if (this.moveItemStackTo(
-                        itemstack1, PLAYER_INVENTORY_START, PLAYER_INVENTORY_END, false)) {
-                    return ItemStack.EMPTY;
-                }
-            }
-            if (this.moveItemStackTo(itemstack1, HOTBAR_START, HOTBAR_END, false)) {
-                return ItemStack.EMPTY;
-            } else if (this.moveItemStackTo(
-                    itemstack1, PLAYER_INVENTORY_START, PLAYER_INVENTORY_END, false)) {
-                return ItemStack.EMPTY;
-            }
-
-            if (itemstack1.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
-
-            if (itemstack1.getCount() == itemstack.getCount()) {
-                return ItemStack.EMPTY;
-            }
-
-            slot.onTake(pPlayer, itemstack1);
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = this.slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
         }
 
-        return itemstack;
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        int end = this.fuelSlotCount + Inventory.INVENTORY_SIZE;
+        int hotbar = end - Inventory.SELECTION_SIZE;
+        boolean moved;
+        if (index < this.fuelSlotCount) {
+            moved = moveItemStackTo(stack, hotbar, end, false)
+                    || moveItemStackTo(stack, this.fuelSlotCount, hotbar, false);
+        } else {
+            moved = this.slots.get(0).mayPlace(stack)
+                    && moveItemStackTo(stack, 0, this.fuelSlotCount, false);
+            if (!moved) {
+                moved = index < hotbar ? moveItemStackTo(stack, hotbar, end, false)
+                        : moveItemStackTo(stack, this.fuelSlotCount, hotbar, false);
+            }
+        }
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        slot.onTake(player, stack);
+        return original;
     }
 
     /**
@@ -327,37 +339,13 @@ public class GeneratorMenu extends AbstractContainerMenu {
         return this.container.stillValid(pPlayer);
     }
 
-    /** Adds the fuel slot; it takes any furnace fuel and nothing else. */
-    private void addFuelSlot(Container container, Level level) {
-        this.addSlot(new Slot(container, FUEL_SLOT, FUEL_SLOT_X, FUEL_SLOT_Y) {
+    /** Adds one slot that accepts furnace fuel. */
+    private void addFuelSlot(Container container, Level level, int index, FuelSlot place) {
+        this.addSlot(new Slot(container, index, place.x(), place.y()) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return level.fuelValues().isFuel(stack);
             }
         });
-    }
-
-    private void addPlayerInventorySlots(Inventory playerInventory) {
-        for (int row = 0; row < PLAYER_INVENTORY_ROWS; ++row) {
-            for (int column = 0; column < PLAYER_INVENTORY_COLUMNS; ++column) {
-                this.addSlot(
-                        new Slot(
-                                playerInventory,
-                                column + (row + 1) * PLAYER_INVENTORY_COLUMNS,
-                                PLAYER_INVENTORY_X + column * SLOT_SPACING,
-                                PLAYER_INVENTORY_Y + row * SLOT_SPACING));
-            }
-        }
-    }
-
-    private void addPlayerHotbarSlots(Inventory playerInventory) {
-        for (int column = 0; column < PLAYER_INVENTORY_COLUMNS; ++column) {
-            this.addSlot(
-                    new Slot(
-                            playerInventory,
-                            column,
-                            PLAYER_INVENTORY_X + column * SLOT_SPACING,
-                            HOTBAR_Y));
-        }
     }
 }

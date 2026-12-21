@@ -114,6 +114,27 @@
     "sounds": []
   },
 
+  "block.large_generator.ignite":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.large_generator.ignite",
+    "sounds": []
+  },
+
+  "block.large_generator.run":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.large_generator.run",
+    "sounds": []
+  },
+
+  "block.large_generator.fuel_out":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.large_generator.fuel_out",
+    "sounds": []
+  },
+
   "block.processor.start":
   {
     "category": "block",

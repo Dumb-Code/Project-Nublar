@@ -730,6 +730,18 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
         TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
                 () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
+        TEST_FUNCTIONS.register("largegeneratorbaseloadsanf111save",
+                () -> GeneratorGameTests::largeGeneratorBaseLoadsAnF111Save);
+        TEST_FUNCTIONS.register("largegeneratorbasekeepsunknowncompoundkeys",
+                () -> GeneratorGameTests::largeGeneratorBaseKeepsUnknownCompoundKeys);
+        TEST_FUNCTIONS.register("largegeneratorbasesyncsthelititemtimesandnofuelstack",
+                () -> GeneratorGameTests::largeGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack);
+        TEST_FUNCTIONS.register("largegeneratorbasesyncswhenthenextsameitemlights",
+                () -> GeneratorGameTests::largeGeneratorBaseSyncsWhenTheNextSameItemLights);
+        TEST_FUNCTIONS.register("largegeneratorbaseplaysitssoundsatitsblock",
+                () -> GeneratorGameTests::largeGeneratorBasePlaysItsSoundsAtItsBlock);
+        TEST_FUNCTIONS.register("largegeneratorbasefeedsanewcablewithin20ticks",
+                () -> GeneratorGameTests::largeGeneratorBaseFeedsANewCableWithin20Ticks);
         // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
         TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
                 () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);

@@ -1,11 +1,11 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import com.mojang.serialization.DynamicOps;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
-import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.EnergySync;
@@ -19,12 +19,17 @@ import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -34,31 +39,34 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * The Basic Generator and the Creative Generator ({@link GeneratorBlock.Kind}).
+ * Game-thread base for fuel-burning generators and the Creative Generator.
  *
- * <p>The Basic Generator burns any furnace fuel at the furnace rate: when no item burns, it lights
- * the next one from its slot ({@link FuelValues#burnDuration}), also with a full buffer and with no
- * load. Each burning tick adds one fuel tick's energy ({@link FuelBurn},
- * {@link NublarConfig#basicOutputFePerTick()}) to its buffer of
- * {@link NublarConfig#basicBufferFe()}. A switched-off or tripped generator lights nothing and
- * keeps the burn time of its lit item. {@link GeneratorBlock#LIT} follows the burn, and changes
- * only on a burning edge. While fuel burns, the Basic Generator puffs vanilla smoke above its
+ * <p>Fuel burns in slot order, even with a full buffer and no load. {@link GeneratorRules}
+ * supplies the furnace time multiplier, energy per tick and buffer capacity. A switched-off or
+ * tripped generator lights nothing and keeps the burn time of its lit item. Where present,
+ * {@link GeneratorBlock#LIT} follows the burn and changes only on a burning edge.
+ * While fuel burns, the Basic Generator puffs vanilla smoke above its
  * block every {@value #SMOKE_INTERVAL_TICKS} ticks, the first at once. The Creative Generator fills
  * its buffer every tick while it is on, and never trips. Edges and loop: {@link GeneratorSounds}.
  *
- * <p>Catch-up burn: each tick of the Basic Generator burns the game time that passed since its last
- * tick ({@code last_burn_game_time}), 1 tick in normal play. After its chunk was away (not loaded,
- * or loaded but not block-ticking), a generator that burned when it went away first burns the burn
- * time of the ticks it was away, item by item through its slot, with no energy (plan decision 1);
- * then the present tick burns and makes energy as usual. A switched-off or tripped generator burns
+ * <p>Each fuel-burning generator tracks the game time of its last tick
+ * ({@code last_burn_game_time}). If it burned before its chunk stopped ticking, it uses up
+ * the intervening fuel in slot order without making energy. The present tick burns and makes
+ * energy as usual. A switched-off or tripped generator burns
  * nothing, and switching it on or starting it again ({@link #setSwitchedOn}, {@link #setTripped})
  * starts its burn clock at the present tick, so a save that is older than the switch burns no fuel
  * for the time the generator was off or tripped.
@@ -81,18 +89,16 @@ import java.util.function.Consumer;
  *
  * <p>Save: the fuel, the burn ticks left, the burn ticks of the lit item, the stored energy (cut
  * to the buffer size on load), the game time of the last tick, the tripped flag and the
- * switch ({@code switched_off}; a save without it loads switched on).
+ * switch ({@code switched_off}, default from the rules). Additional slots and the burning flag
+ * for a generator without a lit property live inside {@code projectnublar}.
  *
  * <p>Sync: the generator ticks on the server only. Its update tag holds the synced stored energy,
  * the synced burning flag (fuel burned at the last tick), the tripped flag, the switch, the
- * network's load and the fuel time (plan decision 21): while the Basic Generator burns, the game
- * time at which its fuel ends, so the client counts down with no sync; while it does not burn
- * (switched off, tripped or out of fuel), the burn time it holds. Both count the lit item and the
- * fuel in the slot. The update tag never holds the fuel or the burn times themselves. A block
- * update sends the values when the burning flag, a flag, the load or the fuel time changes (fuel
- * added, taken, or paused), and when the energy changes by the {@link EnergySync} rule: at once
- * when it reaches or leaves 0 or full, else at most once a second and only for a change of at
- * least 1 % of the capacity. The hover box shows the synced values.
+ * network's load and two clocks for the lit item and all fuel. The client counts down to
+ * synced end times or shows the remaining ticks held while stopped. The update tag never
+ * includes inventory stacks or the save compound. A block update sends the values when a flag,
+ * the load or either clock changes. By default {@link EnergySync} sends changes to or from
+ * empty or full at once, other changes of at least 1 % at most once a second.
  *
  * <p>Menu: an open menu's data ({@link GeneratorMenu}) holds the stored energy, the buffer size,
  * the burn times, the switch, the tripped and burning flags, the network's load and the creative
@@ -129,6 +135,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** The language key of the hover box's whole percent of load lost in transit. */
     public static final String LINE_LOSS_KEY = "gui.projectnublar.generator.line_loss";
     private static final String FUEL_TAG = "fuel";
+    private static final String ADDED_TAG = "projectnublar";
+    private static final String BURNING_TAG = "burning";
     private static final String BURN_TICKS_LEFT_TAG = "burn_ticks_left";
     private static final String LIT_ITEM_BURN_TICKS_TAG = "lit_item_burn_ticks";
     private static final String ENERGY_TAG = "energy";
@@ -147,7 +155,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
     /** The update tag key for line loss as a whole percent. A save never has it. */
     private static final String SYNCED_LINE_LOSS_TAG = "synced_line_loss";
-    private static final int CONTAINER_SIZE = 1;
+    private static final int OUTSIDE_REFRESH_TICKS = 20;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
     private static final int CREATIVE_DISTRIBUTION_LIMIT = 256;
@@ -173,11 +181,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** The particles' speed: none; smoke rises on its own. */
     private static final double SMOKE_SPEED = 0.0;
 
-    /** The six blocks next to the generator, by {@link Direction#get3DDataValue()}. */
-    private final BlockPos[] neighbours = new BlockPos[DIRECTIONS.length];
+    private final GeneratorRules rules;
+    private final NonNullList<ItemStack> fuel;
+    private CompoundTag added = new CompoundTag();
+    private final List<OutsideNeighbour> neighbours = new ArrayList<>(DIRECTIONS.length);
+    private final List<OutsideNeighbour> outsideTargets = new ArrayList<>();
+    private boolean neighboursKnown;
+    private long nextOutsideRefresh;
 
     private EnergyStorage energyStorage;
-    private ItemStack fuelStack = ItemStack.EMPTY;
     /** The burn ticks left of the lit fuel item; 0 when none burns. Saved. */
     private int burnTicksLeft;
     /** The burn ticks of the lit fuel item when it was lit. Saved. */
@@ -205,7 +217,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private final GeneratorFuelDisplay fuelDisplay = new GeneratorFuelDisplay();
     /** The saves and update tags read; on the client it changes with each sync. */
     private int syncsRead;
-    /** On the server, true while the Basic Generator burns: fuel burned at its last tick. */
+    /** Fuel burned on the previous server tick, even if it used the item's final tick. */
     private boolean burning;
     /**
      * On the server, {@link #hasFuel()} at the Basic Generator's last tick; a change tells the
@@ -213,17 +225,17 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     private boolean fuelledAtLastTick;
     /** On the server, the burning flag that the last sync sent; on the client, the synced one. */
-    boolean syncedBurning;
+    private boolean syncedBurning;
     /** On the server, the stored energy that the last sync sent; on the client, the synced one. */
     private int syncedEnergy;
-    /** The game time from which a small energy change may sync again ({@link EnergySync}). */
-    private long nextEnergySyncTick;
+    /** Every update carries energy, including one sent because another field changed. */
+    private long lastEnergySyncTime;
     /** The block updates this generator asked for since it was made or loaded. */
     private int blockUpdatesSent;
     /** The smoke puffs this generator sent since it was made or loaded. */
     private int smokePuffsSent;
     /** The generator's sound state: the last edge event it played ({@link GeneratorSounds}). */
-    final GeneratorSounds sounds = new GeneratorSounds();
+    final GeneratorSounds sounds;
     /** The game time from which a burning Basic Generator puffs smoke again; not saved. */
     private long nextSmokeGameTime;
     /**
@@ -234,16 +246,31 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     private int keptForNetworkFe = Integer.MAX_VALUE;
 
+    /** Creates a Basic or Creative Generator with the original single fuel slot. */
     public GeneratorBlockEntity(BlockPos pos, BlockState state) {
-        super(BlockInit.GENERATOR.get(), pos, state);
-        for (Direction side : DIRECTIONS) {
-            this.neighbours[side.get3DDataValue()] = pos.relative(side);
-        }
+        this(BlockInit.GENERATOR.get(), pos, state, GeneratorRules.BASIC);
     }
 
     /**
-     * The menu's data ({@link GeneratorMenu}): each value in two 16-bit data slots. A set of the
-     * switch slot, which the menu's button click makes on the server, switches the generator.
+     * Creates a generator of the given type with empty fuel slots and its initial switch state.
+     *
+     * @implSpec Defers the buffer and outside neighbour lookups until after construction.
+     * @throws NullPointerException if the rules are missing
+     */
+    protected GeneratorBlockEntity(BlockEntityType<? extends GeneratorBlockEntity> type,
+            BlockPos pos, BlockState state, GeneratorRules rules) {
+        super(type, pos, state);
+        this.rules = Objects.requireNonNull(rules);
+        this.fuel = NonNullList.withSize(rules.fuelSlots(), ItemStack.EMPTY);
+        this.switchedOff = rules.startsOff();
+        this.sounds = new GeneratorSounds(rules.sounds());
+    }
+
+    /**
+     * The menu's data, with each value in two 16-bit data slots.
+     *
+     * @implSpec Uses menuValueCount and menuValue. Calls toggleSwitch only for a change
+     *     requested through the low half of the switch value.
      */
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -253,29 +280,41 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
         @Override
         public void set(int slot, int value) {
-            if (slot == GeneratorMenu.lowDataSlot(GeneratorMenu.SWITCHED_ON)) {
-                setSwitchedOn(value != 0);
+            if (slot == GeneratorMenu.lowDataSlot(GeneratorMenu.SWITCHED_ON)
+                    && (value != 0) != isSwitchedOn()) {
+                toggleSwitch();
             }
         }
 
         @Override
         public int getCount() {
-            return GeneratorMenu.DATA_SLOT_COUNT;
+            return menuValueCount() * 2;
         }
     };
 
     /**
+     * Returns the number of whole values in this generator's menu.
+     *
+     * @implSpec The base supplies ten. Each value takes two data slots.
+     */
+    protected int menuValueCount() {
+        return GeneratorMenu.VALUE_COUNT;
+    }
+
+    /**
      * Returns a value of the generator's menu, on the server: see the value indices of
      * {@link GeneratorMenu}. The load is the one the network last showed ({@link #showLoad}).
+     *
+     * @implSpec Reads the live buffer and switch. Returns zero for an unknown index.
      */
-    private int menuValue(int index) {
+    protected int menuValue(int index) {
         return switch (index) {
             // The menu can open before the first tick has made the buffer.
             case GeneratorMenu.STORED_ENERGY -> getEnergyStorage().getEnergy();
             case GeneratorMenu.CAPACITY -> getEnergyStorage().getCapacity();
             case GeneratorMenu.BURN_TICKS_LEFT -> this.burnTicksLeft;
             case GeneratorMenu.LIT_ITEM_BURN_TICKS -> this.litItemBurnTicks;
-            case GeneratorMenu.SWITCHED_ON -> this.switchedOff ? 0 : 1;
+            case GeneratorMenu.SWITCHED_ON -> isSwitchedOn() ? 1 : 0;
             case GeneratorMenu.TRIPPED -> this.tripped ? 1 : 0;
             case GeneratorMenu.BURNING -> isCreative() || this.burning ? 1 : 0;
             case GeneratorMenu.LOAD_DEMAND -> this.loadDemandFePerTick;
@@ -285,28 +324,122 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         };
     }
 
+    /**
+     * Returns the mutable, generator-owned copy of the additional save data.
+     *
+     * @implSpec Loading replaces this copy. Callers must leave unrelated keys alone.
+     */
+    protected CompoundTag added() {
+        return this.added;
+    }
+
+    /**
+     * Adds the kind's saved fields after the base has updated its fuel data.
+     *
+     * @implSpec The base adds nothing else. Remove obsolete keys here.
+     */
+    protected void saveAdded(CompoundTag added) {
+    }
+
+    /**
+     * Loads the kind's saved fields from the owned compound.
+     *
+     * @implSpec The base does nothing. The compound can be empty on older saves and syncs.
+     */
+    protected void loadAdded(CompoundTag added) {
+    }
+
+    /**
+     * Adds the kind's display fields to the update tag.
+     *
+     * @implSpec The base adds nothing else. Keep inventory and private save data out.
+     */
+    protected void writeShown(CompoundTag tag) {
+    }
+
+    /**
+     * Reads the kind's display fields.
+     *
+     * @implSpec The base does nothing. Called after loadAdded, also for saves without sync data.
+     */
+    protected void readShown(ValueInput input) {
+    }
+
+    /**
+     * Saves the F1.11 root fields and any additional data.
+     *
+     * @implSpec Calls saveAdded once before writing the owned compound.
+     */
     @Override
     protected void saveData(ValueOutput output) {
         SaveVersion.write(output);
-        output.store(FUEL_TAG, ItemStack.OPTIONAL_CODEC, fuelStack);
+        if (this.fuel.get(0).isEmpty()) {
+            output.discard(FUEL_TAG);
+        } else {
+            output.store(FUEL_TAG, ItemStack.OPTIONAL_CODEC, this.fuel.get(0));
+        }
         output.putInt(BURN_TICKS_LEFT_TAG, this.burnTicksLeft);
         output.putInt(LIT_ITEM_BURN_TICKS_TAG, this.litItemBurnTicks);
         output.putInt(ENERGY_TAG, getEnergyStorage().getEnergy());
         output.putLong(LAST_BURN_GAME_TIME_TAG, this.lastBurnGameTime);
         output.putBoolean(TRIPPED_TAG, this.tripped);
         output.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
+        if (this.fuel.size() > 1) {
+            saveExtraFuel();
+        }
+        if (!isCreative() && !getBlockState().hasProperty(GeneratorBlock.LIT)) {
+            added().putBoolean(BURNING_TAG, this.burning);
+        }
+        saveAdded(added());
+        if (!added().isEmpty()) {
+            output.store(ADDED_TAG, CompoundTag.CODEC, added().copy());
+        }
     }
 
+    private void saveExtraFuel() {
+        DynamicOps<Tag> ops = this.level == null ? NbtOps.INSTANCE
+                : this.level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (int slot = 1; slot < this.fuel.size(); slot++) {
+            String key = FUEL_TAG + "_" + slot;
+            ItemStack stack = this.fuel.get(slot);
+            if (stack.isEmpty()) {
+                added().remove(key);
+            } else {
+                added().store(key, ItemStack.CODEC, ops, stack);
+            }
+        }
+    }
+
+    /**
+     * Reads either a save or a display update.
+     *
+     * @implSpec Calls loadAdded after restoring the base and readShown after both fuel clocks.
+     */
     @Override
     protected void loadData(ValueInput input) {
-        fuelStack = input.read(FUEL_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        this.added = input.read(ADDED_TAG, CompoundTag.CODEC)
+                .map(CompoundTag::copy).orElseGet(CompoundTag::new);
+        this.fuel.set(0, input.read(FUEL_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
+        if (this.fuel.size() > 1) {
+            // The input carries registry access for stack components even before setLevel.
+            ValueInput extra = input.childOrEmpty(ADDED_TAG);
+            for (int slot = 1; slot < this.fuel.size(); slot++) {
+                this.fuel.set(slot, extra.read(FUEL_TAG + "_" + slot, ItemStack.CODEC)
+                        .orElse(ItemStack.EMPTY));
+            }
+        }
         this.burnTicksLeft = Math.max(0, input.getIntOr(BURN_TICKS_LEFT_TAG, 0));
         this.litItemBurnTicks = Math.max(0, input.getIntOr(LIT_ITEM_BURN_TICKS_TAG, 0));
         this.lastBurnGameTime = input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
-        this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, false);
+        this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
+        BlockState state = getBlockState();
+        this.burning = state.hasProperty(GeneratorBlock.LIT)
+                ? state.getValue(GeneratorBlock.LIT)
+                : !isCreative() && added().getBooleanOr(BURNING_TAG, false);
         EnergyStorage storage = getEnergyStorage();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
+        loadAdded(added());
         // Only an update tag holds these; a loaded save has synced nothing yet.
         this.syncedEnergy = input.getIntOr(SYNCED_ENERGY_TAG, 0);
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
@@ -314,15 +447,16 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
         this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         this.fuelDisplay.read(input);
+        readShown(input);
         this.syncsRead++;
         GeneratorSounds.afterRead(this);
     }
 
     /**
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
-     * energy and burning flag, the tripped flag, the switch, the network's load and the fuel time
-     * (an end game time while it burns, else the burn time held). It holds no fuel and no burn
-     * time of its own.
+     * energy and burning flag, the tripped flag, the switch, the load and the two fuel clocks.
+     *
+     * @implSpec Calls writeShown after the base fields. Never copies the save.
      */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -334,23 +468,23 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putInt(SYNCED_LOAD_DEMAND_TAG, this.loadDemandFePerTick);
         tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
         tag.putInt(SYNCED_LINE_LOSS_TAG, this.lineLossPercent);
-        this.fuelDisplay.write(tag);
+        this.fuelDisplay.write(tag, this.syncedBurning);
+        writeShown(tag);
         return tag;
     }
 
     /**
-     * Returns the generator's buffer: for the Basic Generator {@link NublarConfig#basicBufferFe()}
-     * that gives up to {@link NublarConfig#basicOutputFePerTick()} per drain, read when the buffer
-     * is made; for the Creative Generator {@value #CREATIVE_CAPACITY_FE} FE. It takes no energy
-     * from outside.
+     * Returns the generator's buffer. Fuel generators read the capacity and drain limit from
+     * the rules when the buffer is made. The Creative Generator holds
+     * {@value #CREATIVE_CAPACITY_FE} FE. Neither accepts energy from outside.
      */
     @Override
     public EnergyStorage getEnergyStorage() {
         if (this.energyStorage == null) {
             this.energyStorage = isCreative()
                     ? new GeneratorEnergyStorage(CREATIVE_CAPACITY_FE, CREATIVE_CAPACITY_FE)
-                    : new GeneratorEnergyStorage(NublarConfig.basicBufferFe(),
-                            NublarConfig.basicOutputFePerTick());
+                    : new GeneratorEnergyStorage(this.rules.bufferFe().getAsInt(),
+                            this.rules.outputFePerTick().getAsInt());
         }
         return this.energyStorage;
     }
@@ -361,7 +495,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * the neighbours that are on no power network ({@link #pushToOutside}), then sends the synced
      * values when they changed ({@link #syncShownState}). The power network takes its share later
      * in the level's tick.
-     * Allocates nothing, unless a block update, an outside push or a smoke puff does.
+     *
+     * @implSpec Enumerates outside positions on the first tick. Uses soundPos on a burning
+     * edge and shownEnergyFe and energySyncDue for the display update.
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         long gameTime = level.getGameTime();
@@ -370,25 +506,25 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (isCreative()) {
             tickCreativeGenerator();
         } else {
-            tickBasicGenerator(level, pos, state, elapsedTicks);
+            tickFuelGenerator(level, pos, state, elapsedTicks);
         }
         pushToOutside(level);
         syncShownState(level, pos);
     }
 
-    /** Returns true while the player has the generator switched on; a new generator is on. */
+    /** Returns true while the player has the generator switched on. */
     @Override
     public boolean isSwitchedOn() {
         return !this.switchedOff;
     }
 
     /**
-     * Returns {@link NublarConfig#basicOutputFePerTick()} for the Basic Generator and
+     * Returns the rules' output for fuel generators and
      * {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator.
      */
     @Override
     public int ratedOutputFePerTick() {
-        return isCreative() ? CREATIVE_DISTRIBUTION_LIMIT : NublarConfig.basicOutputFePerTick();
+        return isCreative() ? CREATIVE_DISTRIBUTION_LIMIT : this.rules.outputFePerTick().getAsInt();
     }
 
     /**
@@ -429,21 +565,36 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return this.tripped;
     }
 
-    /**
-     * Returns true for the Creative Generator, and for the Basic Generator while an item burns or
-     * its slot holds fuel.
-     */
+    /** Returns true for creative supply, a lit item, or fuel waiting in any slot. */
     @Override
     public boolean hasFuel() {
-        return isCreative()
-                || this.burnTicksLeft > 0
-                || (this.level != null && this.level.fuelValues().isFuel(this.fuelStack));
+        return isCreative() || this.burnTicksLeft > 0
+                || (this.level != null && firstFuelSlot(this.level.fuelValues()) >= 0);
+    }
+
+    private int firstFuelSlot(FuelValues fuelValues) {
+        for (int slot = 0; slot < this.fuel.size(); slot++) {
+            if (fuelValues.isFuel(this.fuel.get(slot))) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** Returns the game time of the generator's last tick ({@code last_burn_game_time}). */
     @Override
     public long lastTickGameTime() {
         return this.lastBurnGameTime;
+    }
+
+    /**
+     * Handles a player's click on the switch.
+     *
+     * @implSpec Passes the opposite of isSwitchedOn to setSwitchedOn.
+     * @throws IllegalStateException if called on the client
+     */
+    public void toggleSwitch() {
+        setSwitchedOn(!isSwitchedOn());
     }
 
     /**
@@ -466,9 +617,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         this.switchedOff = off;
         if (switchedOn) {
-            startBurnClock();
+            restartBurnClock();
         }
-        this.shownValuesChanged = true;
+        markShown();
         markForSave();
         PowerHooks.demandChanged(this.level, this.worldPosition);
     }
@@ -485,9 +636,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         this.tripped = tripped;
         if (!tripped) {
-            startBurnClock();
+            restartBurnClock();
         }
-        this.shownValuesChanged = true;
+        markShown();
         markForSave();
     }
 
@@ -495,8 +646,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Sets {@code last_burn_game_time} to the present game time: the next tick burns only itself.
      * A save written while the generator was off or tripped holds an old time, and a load must not
      * turn that time into a catch-up burn.
+     *
+     * @implSpec Sets the clock only when the generator has a level.
      */
-    private void startBurnClock() {
+    protected final void restartBurnClock() {
         if (this.level != null) {
             this.lastBurnGameTime = this.level.getGameTime();
         }
@@ -511,14 +664,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         this.loadDemandFePerTick = demandFePerTick;
         this.loadSupplyFePerTick = supplyFePerTick;
-        this.shownValuesChanged = true;
+        markShown();
     }
 
     @Override
     public void showLineLoss(int percent) {
         if (this.lineLossPercent != percent) {
             this.lineLossPercent = percent;
-            this.shownValuesChanged = true;
+            markShown();
         }
     }
 
@@ -527,9 +680,39 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return this.burnTicksLeft;
     }
 
-    /** Returns the burn ticks of the lit fuel item when it was lit (its furnace burn time). */
+    /** Returns the duration assigned to the fuel item when it was lit. */
     public int litItemBurnTicks() {
         return this.litItemBurnTicks;
+    }
+
+    /** Returns the lit item's synced countdown or the ticks held while paused. */
+    public int litItemTicksLeft(long gameTime) {
+        return this.fuelDisplay.litItemTicksLeft(gameTime, this.syncedBurning);
+    }
+
+    /** Returns the full duration of the synced lit item in ticks. */
+    public int syncedLitItemBurnTicks() {
+        return this.fuelDisplay.litItemBurnTicks();
+    }
+
+    /** Returns whether fuel burned at the last synced tick. */
+    public boolean isSyncedBurning() {
+        return this.syncedBurning;
+    }
+
+    /** Returns the stored FE sent in the last update. */
+    public int syncedEnergy() {
+        return this.syncedEnergy;
+    }
+
+    /** Returns the demand in FE per tick last shown by the network, synced on the client. */
+    public int loadDemandFePerTick() {
+        return this.loadDemandFePerTick;
+    }
+
+    /** Returns the supply in FE per tick last shown by the network, synced on the client. */
+    public int loadSupplyFePerTick() {
+        return this.loadSupplyFePerTick;
     }
 
     /**
@@ -549,18 +732,17 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Gives the hover box lines from the synced fields, in this order: the block's name; the state
-     * ({@link #stateKey}), "Overload" in the fault colour; the network's load, "Load: 180 / 200
-     * FE/t", followed by line loss when at least one percent shows. The Basic Generator adds
-     * the burn time left, "Fuel: 1:20" ({@link #fuelTimeText}). Stored energy comes last.
+     * Gives the hover box the name, state, load, optional line loss, fuel time for a fuel
+     * generator and stored energy. The clocks and energy come from the last sync.
      *
+     * @implSpec Calls shownStateKey once. The F1.11 overload line uses the fault colour.
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
      */
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
         lines.accept(getBlockState().getBlock().getName());
-        String state = stateKey(this.switchedOff, this.tripped, isBurning());
+        String state = shownStateKey();
         MutableComponent stateLine = Component.translatable(state);
         lines.accept(OVERLOAD_KEY.equals(state) ? stateLine.withColor(FAULT_COLOUR) : stateLine);
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
@@ -578,6 +760,24 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         lines.accept(Component.translatable(ENERGY_KEY, this.syncedEnergy)
                 .withColor(DETAIL_COLOUR));
+    }
+
+    /**
+     * Returns the single state line's translation key.
+     *
+     * @implSpec Uses the F1.11 priority of off, overload, burning and idle.
+     */
+    protected String shownStateKey() {
+        return stateKey(this.switchedOff, this.tripped, isBurning());
+    }
+
+    /**
+     * Returns the number of saves and updates read by this instance.
+     *
+     * @implSpec Advances once per loadData call, including a client update.
+     */
+    protected final int syncsRead() {
+        return this.syncsRead;
     }
 
     /**
@@ -631,7 +831,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return GeneratorFuelDisplay.fuelTimeText(ticks);
     }
 
-    /** Returns true for the creative generator, or while the Basic Generator burns (synced). */
+    /** Returns true for the Creative Generator or while the synced fuel burns. */
     private boolean isBurning() {
         return isCreative() || this.syncedBurning;
     }
@@ -641,19 +841,46 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Sends a block update with the synced values when the burning flag, the tripped flag, the
-     * switch, the network's load or the Basic Generator's fuel time changed or the energy change
-     * is due by the {@link EnergySync} rule (never for a buffer of 0 FE, which holds nothing), and
-     * keeps the energy and the burning flag as the synced values.
+     * Requests a single update on the next server tick.
+     *
+     * @implSpec Coalesces changes until the next display sync.
+     */
+    protected final void markShown() {
+        this.shownValuesChanged = true;
+    }
+
+    /**
+     * Returns the FE value to compare and send for the display.
+     *
+     * @implSpec Reads the live buffer at the sync check.
+     */
+    protected int shownEnergyFe() {
+        return getEnergyStorage().getEnergy();
+    }
+
+    /**
+     * Returns whether the energy change needs a display update.
+     *
+     * @implSpec Uses EnergySync for a positive capacity. A zero-capacity buffer never changes.
+     */
+    protected boolean energySyncDue(int syncedFe, int storedFe, int capacityFe,
+            long ticksSinceSync) {
+        return capacityFe > 0 && EnergySync.isDue(syncedFe, storedFe, capacityFe,
+                ticksSinceSync >= EnergySync.INTERVAL_TICKS);
+    }
+
+    /**
+     * Sends one update when a flag, either clock or the load changes, or energy is due.
+     * Samples the shown energy once so the comparison and the packet agree.
      */
     private void syncShownState(Level level, BlockPos pos) {
-        EnergyStorage storage = getEnergyStorage();
-        int stored = storage.getEnergy();
+        int stored = shownEnergyFe();
         long gameTime = level.getGameTime();
-        boolean energyDue = storage.getCapacity() > 0 && EnergySync.isDue(this.syncedEnergy,
-                stored, storage.getCapacity(), gameTime >= this.nextEnergySyncTick);
+        boolean energyDue = energySyncDue(this.syncedEnergy, stored,
+                getEnergyStorage().getCapacity(), gameTime - this.lastEnergySyncTime);
         boolean fuelDue = !isCreative() && this.fuelDisplay.refresh(level.fuelValues(),
-                this.fuelStack, this.burnTicksLeft, this.burning, gameTime);
+                this.fuel, this.rules, this.burnTicksLeft, this.litItemBurnTicks, this.burning,
+                gameTime);
         if (!energyDue && !fuelDue && this.burning == this.syncedBurning
                 && !this.shownValuesChanged) {
             return;
@@ -661,14 +888,18 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedEnergy = stored;
         this.syncedBurning = this.burning;
         this.shownValuesChanged = false;
-        this.nextEnergySyncTick = gameTime + EnergySync.INTERVAL_TICKS;
+        this.lastEnergySyncTime = gameTime;
         BlockState state = getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         this.blockUpdatesSent++;
     }
 
-    /** Marks the chunk for saving, with no comparator update: the generator gives no signal. */
-    private void markForSave() {
+    /**
+     * Marks the chunk for saving without a comparator update.
+     *
+     * @implSpec Only marks the owning level, if attached. Does not request a sync.
+     */
+    protected final void markForSave() {
         if (this.level != null) {
             this.level.blockEntityChanged(this.worldPosition);
         }
@@ -706,32 +937,37 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     public int getContainerSize() {
-        return CONTAINER_SIZE;
+        return this.fuel.size();
     }
 
     @Override
     public boolean isEmpty() {
-        return fuelStack.isEmpty();
+        for (int slot = 0; slot < this.fuel.size(); slot++) {
+            if (!this.fuel.get(slot).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
     public ItemStack getItem(int pSlot) {
-        return fuelStack;
+        return this.fuel.get(pSlot);
     }
 
     @Override
     public ItemStack removeItem(int pSlot, int pAmount) {
-        return fuelStack.split(pAmount);
+        return ContainerHelper.removeItem(this.fuel, pSlot, pAmount);
     }
 
     @Override
     public ItemStack removeItemNoUpdate(int pSlot) {
-        return ItemStack.EMPTY;
+        return ContainerHelper.takeItem(this.fuel, pSlot);
     }
 
     @Override
     public void setItem(int pSlot, ItemStack pStack) {
-        fuelStack = pStack;
+        this.fuel.set(pSlot, pStack);
     }
 
     /** Returns true for fuel only ({@link FuelValues#isFuel}); hoppers obey it too. */
@@ -748,7 +984,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     public void clearContent() {
-        fuelStack = ItemStack.EMPTY;
+        this.fuel.clear();
     }
 
     private void tickCreativeGenerator() {
@@ -758,30 +994,45 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns the fuel of the ticks since the last tick ({@link #burn}), and on a burning edge sets
-     * {@link GeneratorBlock#LIT} and tells the power network that the supply changed. It tells the
+     * Returns the shared origin of the server edge sounds and the client loop.
+     *
+     * @implSpec Uses the centre of the generator block.
+     */
+    protected Vec3 soundPos() {
+        return Vec3.atCenterOf(this.worldPosition);
+    }
+
+    /**
+     * Burns the elapsed fuel and mirrors an edge to the lit property when present. It tells the
      * network too when the generator gets fuel or loses it ({@link #hasFuel()}): a tripped or
      * switched-off generator burns nothing, so fuel put in or taken out makes no burning edge, but
      * it changes the supply that the overload rule counts.
      *
      * @param elapsedTicks the game time since the last tick; 1 in normal play
      */
-    private void tickBasicGenerator(Level level, BlockPos pos, BlockState state,
+    private void tickFuelGenerator(Level level, BlockPos pos, BlockState state,
             long elapsedTicks) {
-        this.burning = burn(level.fuelValues(), elapsedTicks, state.getValue(GeneratorBlock.LIT));
+        boolean hasLit = state.hasProperty(GeneratorBlock.LIT);
+        boolean burnedBefore = hasLit ? state.getValue(GeneratorBlock.LIT) : this.burning;
+        this.burning = burn(level.fuelValues(), elapsedTicks, burnedBefore);
         boolean fuelled = hasFuel();
         boolean supplyChanged = fuelled != this.fuelledAtLastTick;
         this.fuelledAtLastTick = fuelled;
-        if (state.getValue(GeneratorBlock.LIT) != this.burning) {
-            level.setBlock(pos, state.setValue(GeneratorBlock.LIT, this.burning), Block.UPDATE_ALL);
-            this.sounds.playEdge(level, pos, !this.burning, this.burning);
-            this.blockUpdatesSent++;
+        if (burnedBefore != this.burning) {
+            if (hasLit) {
+                level.setBlock(pos, state.setValue(GeneratorBlock.LIT, this.burning),
+                        Block.UPDATE_ALL);
+                this.blockUpdatesSent++;
+            } else {
+                markForSave();
+            }
+            this.sounds.playEdge(level, soundPos(), burnedBefore, this.burning);
             supplyChanged = true;
         }
         if (supplyChanged) {
             PowerHooks.demandChanged(level, pos);
         }
-        if (this.burning && level instanceof ServerLevel server) {
+        if (this.burning && this.rules.vanillaSmoke() && level instanceof ServerLevel server) {
             puffSmoke(server, pos);
         }
     }
@@ -805,16 +1056,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns the fuel of {@code elapsedTicks}: when the generator burned at its last tick (it has a
-     * lit item, or it is {@link GeneratorBlock#LIT}, which the save keeps, so an item that ran out
-     * at the last tick before a save still counts), first the ticks before the present one, with
-     * no energy ({@link #burnWhileAway}); then the present tick, which lights the next fuel item
-     * when none burns and adds one fuel tick's energy ({@link FuelBurn}) to the buffer, up to its
-     * size. A normal tick has 1 elapsed tick and burns only the present tick. A switched-off or
-     * tripped generator burns nothing.
+     * Burns the ticks spent away without energy, then the present tick with energy. The saved
+     * edge covers the gap between two fuel items when the first one's counter just reached zero.
      *
      * @param elapsedTicks the game time since the last tick
-     * @param lit whether the block is {@link GeneratorBlock#LIT}: fuel burned at the last tick
+     * @param lit whether fuel burned at the last tick, including a saved last-item edge
      * @return true when fuel burned at the present tick
      */
     private boolean burn(FuelValues fuelValues, long elapsedTicks, boolean lit) {
@@ -829,7 +1075,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         int left = FuelBurn.burnTicksLeftAfter(this.burnTicksLeft, ONE_TICK);
         generate(FuelBurn.energyFor(this.burnTicksLeft - left,
-                NublarConfig.basicOutputFePerTick()));
+                this.rules.outputFePerTick().getAsInt()));
         this.burnTicksLeft = left;
         markForSave();
         return true;
@@ -856,17 +1102,21 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Lights the next fuel item: takes one from the slot and starts its furnace burn time. When the
+     * Lights one item from the first slot with fuel for its scaled furnace duration. When the
      * slot empties, it holds the item's remainder, as a furnace's does (a lava bucket leaves its
      * bucket).
      *
      * @return true when an item was lit; false when the slot holds no fuel
      */
-    // NeoForge deprecates burnDuration and getCraftingRemainder in favour of its stack-aware
-    // extensions, which common code cannot call; for vanilla fuels both give the furnace's values.
+    // Common code cannot call NeoForge's stack-aware crafting remainder extension.
     @SuppressWarnings("deprecation")
     private boolean lightNextItem(FuelValues fuelValues) {
-        int burnTicks = fuelValues.burnDuration(fuelStack);
+        int slot = firstFuelSlot(fuelValues);
+        if (slot < 0) {
+            return false;
+        }
+        ItemStack fuelStack = this.fuel.get(slot);
+        int burnTicks = this.rules.burnTicks(fuelValues, fuelStack);
         if (burnTicks <= 0) {
             return false;
         }
@@ -874,7 +1124,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         fuelStack.shrink(1);
         if (fuelStack.isEmpty()) {
             ItemStackTemplate remainder = fuelItem.getCraftingRemainder();
-            fuelStack = remainder == null ? ItemStack.EMPTY : remainder.create();
+            this.fuel.set(slot, remainder == null ? ItemStack.EMPTY : remainder.create());
         }
         this.burnTicksLeft = burnTicks;
         this.litItemBurnTicks = burnTicks;
@@ -908,6 +1158,67 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
                 : Math.max(0, getEnergyStorage().getEnergy() - this.keptForNetworkFe);
     }
 
+    /** One position outside the generator and the face of that block towards the generator. */
+    private record OutsideNeighbour(BlockPos pos, Direction face) {
+        boolean acceptsOutsidePower(Level level) {
+            if (level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
+                    SectionPos.blockToSectionCoord(pos.getZ())) == null) {
+                return false;
+            }
+            BlockState state = level.getBlockState(pos);
+            return !state.isAir() && !PowerHooks.connects(level, pos, state);
+        }
+    }
+
+    /**
+     * Supplies the outside positions and their faces towards this generator, in push order.
+     *
+     * @implSpec Called once on the first server tick. The base visits all six adjacent blocks.
+     */
+    protected void forEachOutsideNeighbour(BiConsumer<BlockPos, Direction> sink) {
+        for (Direction side : DIRECTIONS) {
+            sink.accept(this.worldPosition.relative(side), side.getOpposite());
+        }
+    }
+
+    /**
+     * Requests a fresh check of the cached positions at the next tick.
+     *
+     * @implSpec Invalidates only the target list. The footprint stays fixed.
+     */
+    public void outsideNeighbourChanged() {
+        this.nextOutsideRefresh = Long.MIN_VALUE;
+    }
+
+    /** Returns whether the last outside scan selected this position for energy pushes. */
+    public final boolean hasOutsideTarget(BlockPos pos) {
+        for (int i = 0; i < this.outsideTargets.size(); i++) {
+            if (this.outsideTargets.get(i).pos().equals(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void refreshOutsideTargets(Level level) {
+        long gameTime = level.getGameTime();
+        if (!this.neighboursKnown) {
+            forEachOutsideNeighbour((pos, face) ->
+                    this.neighbours.add(new OutsideNeighbour(pos.immutable(), face)));
+            this.neighboursKnown = true;
+        } else if (gameTime < this.nextOutsideRefresh) {
+            return;
+        }
+        this.nextOutsideRefresh = gameTime + OUTSIDE_REFRESH_TICKS;
+        this.outsideTargets.clear();
+        for (int i = 0; i < this.neighbours.size(); i++) {
+            OutsideNeighbour neighbour = this.neighbours.get(i);
+            if (neighbour.acceptsOutsidePower(level)) {
+                this.outsideTargets.add(neighbour);
+            }
+        }
+    }
+
     /**
      * Gives energy to the neighbours that are on no power network, blocks of other mods, through
      * the loader's energy lookup ({@code IPlatformHelper.insertEnergy}): up to what the network
@@ -919,19 +1230,18 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * a block of another mod may.
      */
     private void pushToOutside(Level level) {
-        EnergyStorage storage = getEnergyStorage();
+        refreshOutsideTargets(level);
         int left = outsideShareFe();
-        for (int i = 0; i < DIRECTIONS.length && left > 0; i++) {
-            Direction side = DIRECTIONS[i];
-            BlockPos at = this.neighbours[side.get3DDataValue()];
-            BlockState neighbour = level.getBlockState(at);
-            if (neighbour.isAir() || PowerHooks.connects(level, at, neighbour)) {
+        for (int i = 0; i < this.outsideTargets.size() && left > 0; i++) {
+            OutsideNeighbour target = this.outsideTargets.get(i);
+            // A chunk can unload or a cable become a network block between scans.
+            if (!target.acceptsOutsidePower(level)) {
                 continue;
             }
-            int accepted = Math.clamp(
-                    Services.PLATFORM.insertEnergy(level, at, side.getOpposite(), left, false),
-                    0, left);
+            int accepted = Math.clamp(Services.PLATFORM.insertEnergy(level, target.pos(),
+                    target.face(), left, false), 0, left);
             if (accepted > 0) {
+                EnergyStorage storage = getEnergyStorage();
                 storage.setEnergy(storage.getEnergy() - accepted);
                 left -= accepted;
             }
