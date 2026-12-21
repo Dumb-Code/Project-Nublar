@@ -261,7 +261,7 @@ This section gives the state of branch `m0.p2/port-26.2`, the port to Minecraft 
 | Java / Minecraft / Parchment | 25 / 26.2 / none | `gradle.properties`. The 26.2 game code has no obfuscation, so the build uses no mappings |
 | NeoForge | 26.2.0.93 | `gradle.properties` |
 | Fabric loader / API | 0.20.1 / 0.161.0+26.2 | `gradle.properties` |
-| GeckoLib | 5.5.6 in `common` and on NeoForge, 5.5.5 on Fabric | Models and animation. GeckoLib 5.5.6 has no Fabric build |
+| GeckoLib | 5.5.8 in `common` and on both loaders | Models and animation. One property, `geckolib_version` |
 | SmartBrainLib | 2.0.3 | Dinosaur AI |
 | Architectury API | 21.1.12 | Registration only |
 | Balm | 26.2.0.9 | Energy on 7 block entities. The Processor's water tank |
