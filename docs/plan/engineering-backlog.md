@@ -503,7 +503,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - [ ] Port datagen to run on NeoForge with the same output. Add a Fabric datagen entrypoint only if needed.
 - [ ] Update CI for Java 25 and the new module names.
 - [ ] Update `docs/codebase-analysis.md` sections 3.1 and 3.4. Keep its STE style.
-- [ ] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the six block renderers animate in half-tick steps (GeckoLib issue 912). Check the F2.3 bone position listener again on 5.5.8.
+- [x] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the feeder animates in half-tick steps (GeckoLib issue 912). The other block renderers play no GeckoLib clip. Check the F2.3 bone position listener again on 5.5.8. Done in F1.13.
 
 #### Out of scope
 
@@ -3732,7 +3732,7 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 - [x] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
 - [x] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
 - [x] A clip that replaces a clip on the same controller gets the rest keys of the hand-over, so a transform that the new clip does not key eases to rest and does not jump. A change inside a running ease-in stays as it is (F2.3).
-- [ ] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
+- [x] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
 - [ ] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
 
 #### Out of scope
@@ -5310,7 +5310,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 - [ ] Clean-up: idle effect buffers (swipe ring, wake point, crossing samples) go after 100 ticks with no write. Client-wide effect state drops an animal's entries when it leaves the client level, and clears on a level change and on disconnect. No static field holds a level or an entity (BD-36, rows B164a, B163a).
 - [ ] Effects start at the body part (D339):
   - Mouth effects start inside the mouth, between the upper and the lower jaw (D500). They never start at a jaw tip or at a bone pivot. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
-  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.5 (Fabric) and 5.5.6 (NeoForge). The position is the bone's pivot.
+  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.8 on both loaders. The position is the bone's pivot. The world position takes the animal's position without the partial tick, so for a moving animal it is up to one tick of movement ahead of the drawn bone.
   - Per species, species data holds the mouth points, measured on the posed model: a throat point inside the mouth, an opening point between the front teeth or beak tips, and the mouth line from the jaw hinge through the opening. For an effect outside the mouth, the effect bone is the existing bone whose pivot sits nearest the place, with an offset where the pivot is too far away. No model change.
   - For each spitting species, F2.3 measures `mouth.spit_opening` in the `spit` clip's release pose, with the D500 effect-bone offset (F2.6; BD-38, rows G95a, G42a).
   - A yawn starts in the mouth. A sneeze and a snort start at the nostrils (D514).
