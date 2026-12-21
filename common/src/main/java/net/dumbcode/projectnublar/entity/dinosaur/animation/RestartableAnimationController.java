@@ -193,7 +193,7 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             setAnimationSpeed(1D);
             return PlayState.CONTINUE;
         }
-        if (isBlendingToRest()) {
+        if (isInFirstStage()) {
             return PlayState.CONTINUE;
         }
         reset();
@@ -244,13 +244,15 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
 
     /**
      * Through an ease-in with rest keys, shows the ease-in point and keeps GeckoLib's own clip
-     * point to give back; when the ease-in ends, drops both, so the clip itself plays.
+     * point to give back; when the ease-in ends, drops both, so the clip itself plays. The ease-in
+     * is the timeline's first stage: GeckoLib is also transitioning in the last one, where a held
+     * clip stays after its end.
      */
     private void showEaseInPoint() {
         if (this.easeInPoint == null) {
             return;
         }
-        if (isTransitioning()) {
+        if (isTransitioning() && isInFirstStage()) {
             this.clipPoint = this.animationPoint;
             this.animationPoint = this.easeInPoint;
         } else {
@@ -322,10 +324,11 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     }
 
     /**
-     * Whether the {@link #REST_BLEND} timeline is still in its first stage, the blend. Called from the handler, after
-     * GeckoLib moved the time on for this frame, so the frame that passes the end of the blend already stops.
+     * Whether the timeline is still in its first stage: the blend into the clip, when the
+     * controller has transition ticks. Called after GeckoLib moved the time on for this frame, so
+     * the frame that passes the end of the blend is already past it.
      */
-    private boolean isBlendingToRest() {
+    private boolean isInFirstStage() {
         return this.timeline != null && this.timelineTime >= 0D
                 && this.timelineTime < this.timeline.stages()[0].endTime();
     }

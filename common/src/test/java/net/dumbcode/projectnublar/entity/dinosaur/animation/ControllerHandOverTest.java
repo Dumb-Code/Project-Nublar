@@ -147,11 +147,17 @@ class ControllerHandOverTest {
                     rotated(BODY, onX(triangle(0.2D, 1.0D, 1D), 0D)),
                     rotated(TAIL, onY(molang("math.sin(query.anim_time * 360) * 0.4", 1D)))},
             Animation.KeyframeMarkers.EMPTY);
+    /** A clip held on its last frame, as {@code dead}; it ends far from the pose it starts with. */
+    private static final Animation DEAD_CLIP = Animation.create("dead", 1D,
+            LoopType.HOLD_ON_LAST_FRAME,
+            new BoneAnimation[] {rotated(BODY, onX(triangle(0.2D, 1.0D, 2D), 0D))},
+            Animation.KeyframeMarkers.EMPTY);
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop(IDLE_CLIP.name());
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop(WALK_CLIP.name());
     private static final RawAnimation RUN = RawAnimation.begin().thenLoop(RUN_CLIP.name());
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay(ATTACK_CLIP.name());
     private static final RawAnimation BITE = RawAnimation.begin().thenPlay(BITE_CLIP.name());
+    private static final RawAnimation DEAD = RawAnimation.begin().thenPlay(DEAD_CLIP.name());
 
     private boolean moving;
     /** The gait clip the movement controller plays while moving. */
@@ -188,7 +194,8 @@ class ControllerHandOverTest {
 
         @Override
         public Animation getBakedAnimation(Animatable animatable, String name) {
-            Animation[] clips = {IDLE_CLIP, WALK_CLIP, RUN_CLIP, ATTACK_CLIP, BITE_CLIP};
+            Animation[] clips =
+                    {IDLE_CLIP, WALK_CLIP, RUN_CLIP, ATTACK_CLIP, BITE_CLIP, DEAD_CLIP};
             for (Animation clip : clips) {
                 if (clip.name().equals(name)) {
                     return clip;
@@ -473,6 +480,28 @@ class ControllerHandOverTest {
     }
 
     /**
+     * A held clip replaces the idle, the animal leaves the view inside the ease-in, and it is drawn
+     * again after the clip's length: it lies in the clip's end pose, not in its first frame.
+     */
+    @Test
+    void aHeldClipThatEndsOutOfViewInsideItsEaseInShowsItsEndPose() {
+        play(IDLE_FRAMES);
+        this.mainClip = DEAD;
+        assertEndPoseAfterOutOfView();
+    }
+
+    /** The same for a held clip that takes its pose from the walk, by the hand-over. */
+    @Test
+    void aHeldClipOutOfAWalkThatEndsOutOfViewInsideItsEaseInShowsItsEndPose() {
+        this.mainClip = null;
+        this.moving = true;
+        play(WALK_FRAMES);
+        this.moving = false;
+        this.mainClip = DEAD;
+        assertEndPoseAfterOutOfView();
+    }
+
+    /**
      * An attack that starts during a walk blends from the walk pose on the bone it moves, and leaves every other bone
      * to the walk ({@link RestartableAnimationController.HandOver#SHARED_BONES}): a fade there would freeze the walk's
      * own bone and the tail, then let them jump back into the walk.
@@ -542,6 +571,18 @@ class ControllerHandOverTest {
         assertNull(this.main.getCurrentAnimationPoint());
         assertPose(idle, this.movementOnly, "the walk alone shows the idle pose");
         assertPose(idle, first, "on screen");
+    }
+
+    /**
+     * Draws the first frame of {@link #DEAD_CLIP}, then nothing for 60 ticks, three times the
+     * clip's length; checks that the next frame shows the clip's end pose.
+     */
+    private void assertEndPoseAfterOutOfView() {
+        frame();
+        assertTrue(this.main.isTransitioning(), "the animal leaves the view inside the ease-in");
+        this.age += 60D;
+        assertPose(new double[] {1D, 0D, 0D, 0D, 0D, 1D}, frame(), "the end pose");
+        assertClipPlays(DEAD_CLIP, 1D, this.main);
     }
 
     /** Checks that {@code controller} plays {@code clip} itself at {@code time} seconds. */

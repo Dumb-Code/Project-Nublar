@@ -3707,17 +3707,17 @@ F1.13 moves both loaders to GeckoLib 5.5.8 and fits the dinosaur animation code 
 - **Blocks:** F2.3, whose layers build on the GeckoLib 5.5.8 blend code. The M1 exit gate.
 - **Touches:** `gradle.properties`, `build-logic/src/main/groovy/multiloader-common.gradle`, `fabric/build.gradle`, `fabric.mod.json`, `RestartableAnimationController`, `DinoAnimator`, `Dinosaur.registerControllers`, their two unit tests, and the comments and docs that name the old versions.
 
-**In game:** a feeder's door moves smoothly on a world of any age. Today it moves in half-tick steps after about 58 hours of play on one world. Machines and fences play no GeckoLib clip, dinosaurs do not depend on the world's age, and every later block with a GeckoLib clip is safe too. Dinosaurs blend between walk, run, idle and actions with no snap, and no bone jumps when a clip changes from a settled pose.
+**In game:** a feeder's door moves smoothly on a world of any age. Today it moves in half-tick steps after about 58 hours of play on one world. Machines and fences play no GeckoLib clip, dinosaurs do not depend on the world's age, and every later block with a GeckoLib clip is safe too. Dinosaurs blend between walk, run, idle and actions with no snap, and no bone jumps when a clip starts from a settled pose.
 
 #### What changes in GeckoLib
 
-Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). Not yet compiled or run with the mod. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
+Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). The mod builds and passes its unit tests and server GameTests on 5.5.8 on both loaders (2026-12-21); nobody has looked at it in game yet. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
 
 | Change | Effect on the mod |
 | --- | --- |
 | `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps of the feeder, the only block that plays a GeckoLib clip on game time (D412) |
-| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reaches Molang. Three of its unit tests read only the clock, so they can stay green while the clock does nothing in game. Five clip files use `query.anim_time`: Brachiosaurus, Triceratops, both Tyrannosaurus files and Velociraptor. The Gallimimus uses `query.life_time`, which did not change |
-| A clip that blends out keeps its own Molang time | It can replace the reason for the carried clock: the old pose no longer jumps to time 0 in a blend |
+| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reached Molang, so F1.13 removed it and the unit tests that read only the clock. Five clip files use `query.anim_time`: Brachiosaurus, Triceratops, both Tyrannosaurus files and Velociraptor. The Gallimimus uses `query.life_time`, which did not change |
+| A clip that blends out keeps its own Molang time | It replaces the carried clock: the old pose no longer jumps to time 0 in a blend |
 | `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It does not replace `blendToRest`: GeckoLib's end blend starts from the clip's end pose and runs at the controller's speed |
 | `isAnimatingBones` is false when neither the clip nor the clip before it has bones | `blendToRest` and the hand-over read it |
 | Additive mode keeps a bone's model rotation | The fault behind D341 is fixed. D341 stays: F2.3 needs a weight and a bone filter for the head overlay, and GeckoLib's additive mode has neither |
