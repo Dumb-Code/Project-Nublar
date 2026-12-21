@@ -2980,7 +2980,7 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 
 - T. rex sounds: the artist names the folder that holds the real T. rex recordings (D91). New dinosaur sounds come from Jurassic World Evolution 3.
 - Animation speed that follows body size: not built. The lead parked this decision (D14).
-- Walk speed, run speed and the walk-to-run switch of each species: value open, lead decides (D292).
+- The walk-to-run switch of each species: value open, lead decides (D292). The walk and run speeds are set (D960).
 - Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The width of that band: value open, lead decides with D292 (D411).
 
 #### Today in the code
