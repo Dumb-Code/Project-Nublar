@@ -673,7 +673,7 @@ Both are in [Movement](#corner-test-and-the-follower-danger-term). They reduce h
 |---|---|
 | Side | Server, deterministic. Clients lerp the synced lift, pitch and roll by partial tick (D380). |
 | Who follows | The model and the torso, neck and tail parts. Leg parts do not move. |
-| Support | Two legs: lift and roll, no pitch. Four legs: lift, pitch and roll with 3 or 4 feet down. With 2 feet, only the axes those feet show. |
+| Support | Two legs: lift and roll from the feet, and pitch from one ground sample ahead of the feet and one behind (D957). Four legs: lift, pitch and roll with 3 or 4 feet down. With 2 feet, only the axes those feet show. |
 | Caps | From leg length L and scale s: step up 0.35 × L × s, step down 0.9 × L × s, pitch 12°, roll 6° (two legs) or 8° (four legs). Start values, tuned in game. |
 | Fades to flat | Sleeping, dead, ridden or swimming, in about 0.35 s. No support: hold 0.75 s, then fade. |
 | Cost | Solve again only on a move, turn, growth step or sample cache expiry (10 ticks, offset per animal). A still animal costs almost nothing. |

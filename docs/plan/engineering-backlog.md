@@ -4492,6 +4492,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
     - The knee stays in the plane that the clip put it in.
     - The joint limits hold the fold before the aim, so the foot still points at its target when a limit stops the fold.
   - When the animal stops, the legs freeze and the IK pins the feet where they stand.
+  - Leg yaw in a turn (D957): while an animal on the ground turns, the legs of one side twist with the body about the hip before they step. Left legs answer one turn direction and right legs the other. The twist is at most 25° and eases back after the turn. A turn below 0.8° per tick does nothing. Client only, with no sync. A pinned foot still lets go past 40°.
   - Hock and reach (BD-35, row B132b): a leg recipe may name an optional `hock` bone and the limits `reach_up` (1.0) and `reach_down` (1.5) blocks, times the size ratio. With a hock the three-link solve runs, within the bend budgets. Where no ground lies inside the reach limits, the foot's IK weight eases to 0 over 4 ticks. A bad recipe fails the bake and names the model and the leg.
   - Standing steps (BD-35, row B134b): of each support pair, at most one foot swings at a time. A swinging foot moves its target toward the new landing at `ik.landing_retarget_rate` (0.5) per solve. The lift grows with the step and is full from `ik.full_lift_step_share` (0.4) of the leg length.
   - The 2024 board's open IK items (angle constraints, model and entity integration, movement and idle cycles) are context.
@@ -4523,8 +4524,12 @@ Part C needs part B: the bake gives the foot spots, the sampler gives the ground
 - [ ] Body pose on uneven ground (D380). Before the leg IK, the body lifts, pitches and rolls to fit the ground under the feet.
   - The server solves the pose each tick. It syncs lift, pitch and roll as 3 quantised bytes when they change. Clients lerp them by partial tick. The pose shows at every distance.
   - The model and the torso, neck and tail parts use the synced pose, so hits match the visible body on a slope. Leg parts do not move.
-  - Support: a two-legged animal with both feet on the ground lifts and rolls, and never pitches. A four-legged animal with 3 or 4 feet on the ground lifts, pitches and rolls. With 2 feet it uses only the axes that those feet can show. Fewer feet give a weaker fit.
-  - Caps come from leg length L and scale s (start values, tuned in game): step up 0.35 × L × s, step down 0.9 × L × s, pitch at most 12°, roll at most 6° on two legs or 8° on four. A species can scale its tilt down (Brachiosaurus).
+  - Support: every species lifts, pitches and rolls (D957). A four-legged animal with 3 or 4 feet on the ground takes all three from its feet. With 2 feet it uses only the axes that those feet can show. A two-legged animal with both feet on the ground takes lift and roll from its feet. Fewer feet give a weaker fit.
+  - Pitch of a two-legged animal (D957): two more samples of the same ground sampler, one ahead of the feet and one behind them.
+    - Each lies half the body box width from the feet. The one in front adds 4 ticks of travel.
+    - A sample with no ground within its reach is a drop and gives no pitch, so a cliff edge does not tip the animal.
+    - The pitch eases 35 % of the way per tick, at most 4° per tick.
+  - Caps come from leg length L and scale s (start values, tuned in game): step up 0.35 × L × s, step down 0.9 × L × s, pitch at most 12° on two or four legs, roll at most 6° on two legs or 8° on four. A species can scale its tilt down (Brachiosaurus).
   - Rate limits stop the body popping at a ledge. With no support, the pose holds for 0.75 s, then fades back to flat.
   - A sleeping, dead, ridden or swimming animal fades to flat in about 0.35 s.
   - A still animal costs almost nothing. The solve runs again only when the animal moves, turns, grows or its sample cache expires: 10 ticks, offset per animal.
@@ -4644,12 +4649,14 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - Client GameTest: a Triceratops on a slab path at 20 and at 40 blocks pins and releases every foot at least once per two strides. The drawn foot drifts at most 0.02 block in a stance (BD-34, row B133c). Unit test: after the solve, the foot keeps its clip world angle within 1° while the knee moves (row B132c).
 - In-game playtest: walk each species that has a Done walk clip on flat ground and up a slab path. If a foot pops or a leg stretches with the full pin, set `ik.walk_full_pin` to false and name the species (BD-34, row B133c).
 - Client GameTest: 100 Gallimimus with sequential ids at 40 blocks each solve their legs 100 times in 200 ticks, and 49 to 51 solve on each tick. GameTest with `perf.chain_rest` set to compare: a grazing herd logs a rest, a wake and a fresh solve, and no mismatch (BD-8, row I5).
+- Unit test: a turn of 5° per tick twists the leg of one side only, never past 25°. The leg is back within 1° in 10 ticks after the turn. A turn of 0.7° per tick gives no twist (D957).
 - An operator previews a clip on a watched Gallimimus: only that client sees it, the server pose and path match a control run, and no sound plays. `events` lists a heard block and an arrow hit, newest first, and the list is gone 41 ticks later. A watched T. rex leg records only that leg (BD-34, rows M131a, M133b, B184a).
 
 #### Acceptance, part C (both loaders)
 
 - A Triceratops that stands across a 1-block step tilts its body, and all four feet rest on blocks. An arrow at its visible back hits the torso part.
 - A T. rex on a slope: its torso part sits within 0.1 blocks of the visible torso, on server and client.
+- A T. rex and a Velociraptor that stand or walk up a slope of 1-block steps pitch nose up, at most 12°, with both feet on blocks. On flat ground and at a cliff edge the pitch is 0. Server and client hold the same pitch (D957).
 - A sleeping T. rex on a slope lies flat within 0.5 s.
 - A still animal re-solves its body pose no more than once per 10 ticks (debug log).
 
@@ -10513,11 +10520,12 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D874 | F1.5b, F2.4, F2.7 | Which ideas of the review stay out? | Answered 2026-12-15 (lead): more risk for clones of clones, strength from cow DNA and the lab screen lines. Also not taken: a fixed cost per donor, dust baths, boredom of clever animals | Answered |
 ### D875: what F2.1 waits for, of 2026-12-15
 | D875 | F2.1 | Which M1 packages does F2.1 wait for? | Answered 2026-12-15 (lead): only F1.5, F1.4c, F1.5b and F1.9, not all of M1 and not the M1 exit gate. F1.9 does not need F1.6 (D876), so F2.1 does not wait for F1.6. Parts B and C keep their M2 dependencies | Answered |
-### D956: the leg solver of F2.1 part B, of 2026-12-21
+### D956 and D957: the leg solver, body pitch and leg yaw of F2.1, of 2026-12-21
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
 | D956 | F2.1 | Which leg solver does part B use: the CHAOS solver (D334) or the Book of Dragons method? | Answered 2026-12-21 (lead): "Switch it". A direct solve in Nublar's own code, one fold and one aim, for legs with and without a hock. It replaces the CHAOS solver and foot planner of D334. The GeckoLib 5 bone writer (D334), the soft reach (D426) and the server body tilt (D380) stay | Answered |
+| D957 | F2.1 | Do all species pitch on slopes, and do the legs follow a turn? The plan gave two-legged animals roll only | Answered 2026-12-21 (lead): "make sure we are also doing pitch, yaw, and roll as well", then "Add both". Part C: two-legged animals pitch too, from ground samples ahead of and behind the feet, on the server. Part B: the legs of one side twist with the body in a turn, at most 25°. Start values, tuned in game. Turn lean stays after the Beta (D337) | Answered |
 
 ### D876: F1.9 beside F1.6, of 2026-12-15
 | D876 | F1.9, F1.11b | Does F1.9 wait for F1.6, and which goes first in lane 2, F1.9 or F1.11b? | Answered 2026-12-15 (lead): "Move F1.9 first", then "Drop the dependency". Nothing in F1.9 uses the synthesis output; the Egg Printer (F1.7) does. F1.9 runs beside F1.6 in lane 2, after F1.4c, and F1.11b follows it | Answered |
@@ -10800,3 +10808,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-20 (lead: Triceratops horn tips):** D954. Yellow horn tips are a look gene on any horn colour, 1 lab clone in 10, Sequencer pick.
 - **2026-12-21 (lead: debug preset):** D955. The part of `/projectnublar debug preset` that reads the watched animal moves to F2.1, with `debug watch`.
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
+- **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
