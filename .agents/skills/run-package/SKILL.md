@@ -8,8 +8,8 @@ description: Run or plan one Project Nublar work package. Use when the lead says
 Use superpowers:subagent-driven-development. These rules add to it. The lead's standing rules win over this file.
 
 ## Controller session
-- The controller is the session that runs the package. It runs on Opus. Fable is the scarce pool, and the controller reads its whole history again on every step.
-- First step, before any other read: if this session is not on Opus, do not run or plan the package here. Start a fresh session with `start_session` (`initiation` "user_asked", `model` `claude-opus-5-5`, `effort` `high`). Its title names the package and the action. Its brief holds the lead's words, the package name and the path of this file. Then stop, with one line that links the new session.
+- The controller is the session that runs the package. It runs on Opus 5.6. The controller reads its whole history again on every step.
+- First step, before any other read: if this session is not on Opus 5.6, do not run or plan the package here. Start a fresh session with `start_session` (`initiation` "user_asked", `model` `claude-opus-5-6`, `effort` `high`). Its title names the package and the action. Its brief holds the lead's words, the package name and the path of this file. Then stop, with one line that links the new session.
 - Before that `start_session`: read this session's own effort (`get_session` "self"). The app gives a new session an effort only at or below the starter's own. It drops a higher one with no error, and the new session then runs on medium (seen 2026-12-03 and 2026-12-04). If the own effort is below `high`, first call `set_session_effort` ("self", `high`), then start the session.
 - After that `start_session`: read the new session's effort with `get_session`. If it is not `high`: call `stop_session` at once, then `set_session_effort` (`high`), then send the brief again with `send_message`. No turn of a controller runs below `high`.
 - The controller works inside the package worktree, and the app must know that it does. The app refuses every write into a worktree under `.claude/worktrees/` that the session has not entered, for the controller and for its subagents (seen 2026-12-04 on F1.4). A worktree made with `git worktree add` alone does not count. Before the first dispatch: enter the package worktree with `EnterWorktree`. Subagents then start inside it. Never tell a subagent to switch worktrees: it has no tool for that.
@@ -37,13 +37,15 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 
 ## Models and efforts
 - Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
+- "Opus" in this file is Opus 5.6 and "Sonnet" is Sonnet 5.6 (lanes updated 2026-12-21). Both start on medium when no effort is named, so name it every time.
 - Fable and Sonnet: effort high.
-- Builder effort follows the kind of work, for Opus and Codex alike. The task plan tags each task with one of these:
+- Builder effort follows the kind of work. The task plan tags each task with one of these:
   - xhigh: a task that touches game or loader classes, save data, networking or threading.
   - high: every other feature task.
   - medium: a routine task (recipes, language lines, generated data, docs).
+- A Codex builder runs at the tag. An Opus builder runs a task tagged xhigh on xhigh, and a task tagged high or medium on medium: Opus 5.6 scores 56% on FrontierCode 2.0 at medium and 57.6% at xhigh (Anthropic, 2026-12-21). Check this on the first package: if its Opus tasks tagged high need more than one fix round on average, build them on high again and name that in the decisions list.
 - A task with no tag runs on xhigh. A Codex builder gets the tag as its `--effort`, also on a resume (the ledgers of 2026-12-11 showed Astra on high for xhigh tasks).
-- First review of a task, by either vendor: the task's own effort, and never below high.
+- First review of a task, by either vendor: the task's tag, and never below high.
 - Re-review of a fix round: medium. High when the task is tagged xhigh.
 - Docs and plan-page sync: medium. Every other Opus dispatch: high, unless a line here names another effort.
 - Codex: every run starts through the launcher, never through a bare `codex exec`: `python tools/codex-launch/codex_launch.py --model <model> --effort <effort> --name <name> --prompt-file <file>` (add `--resume <session id>` for a fix round). Every run has web search, and the repository's `.codex/config.toml` runs Codex with `sandbox_mode = "danger-full-access"`: the same file and network access as the Claude agents (lead, 2026-12-11). Wherever this file says `codex exec` or `codex exec resume`, it means this launcher with that line's model and effort. Where a line names none: `gpt-6.3-astra`, effort high.
@@ -60,14 +62,14 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Sonnet runs the full suite on the starting commit and files what already fails.
 
 ## Plan
-- Fable writes the task plan, effort high. It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
+- Fable writes the task plan, effort high (lead, 2026-12-21). It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
 - `codex exec` (GPT-6.3 Astra, effort high) reviews the plan before the lead sees it. Its brief says: read and report, edit nothing. Fixes go back to Fable.
 - Stop once for the lead's go. For "plan <package>", stop here.
 
 ## Build each task
 - Lane 1 package: an Opus subagent builds it.
 - Lane 2 package: run `codex exec "<implementer prompt>"` as a background command and wait for it to exit. Its last message is the implementer's report.
-- Port tasks, in both lanes: `codex exec` (GPT-6.3 Astra) builds them, at the task's tag (it leads Opus 89.6% to 80.5% on code migration, research of 2026-12-11).
+- Port tasks, in both lanes: `codex exec` (GPT-6.3 Astra) builds them, at the task's tag (it led Opus 5.5 89.6% to 80.5% on code migration, research of 2026-12-11; no figure for Opus 5.6 is published yet).
 - A Codex brief holds only three blocks: `## Ask (verbatim)` (the task text from the plan, the lead's message or the review findings, word for word), `## Deliverables` (`- ` items) and an optional `## Files` (bare paths, each `- \`<path>\``). No other line or sentence: the launcher refuses anything else (exit 3), prints the blocks on start, and appends this fixed line itself (lead, 2026-12-12): "Do only what this task names. Read any file and run read-only commands freely. Before any edit, new file, command with side effects or download that the task does not name, stop and report NEEDS_CONTEXT." (The older line also stopped reads: on 2026-12-11 Astra stopped before reading AGENTS.md.) OpenAI reports that GPT-6.3 Astra goes past what was asked more often than 6.2.
 - Before every `codex` command, set `TEMP` and `TMP` to a small folder outside `AppData\Local\Temp` (on the lead's PC: `%USERPROFILE%\.cache\codex-tmp`), and set `JAVA_HOME` to the JDK 25 root. With a large Temp folder the Codex sandbox setup stalls and no command starts.
 - Codex runs with no sandbox (`danger-full-access`), so it compiles with Gradle as the Claude agents do. If a config sets `workspace-write` again, Codex compiles only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root.
@@ -78,7 +80,7 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - A routine task (tagged medium) gets no task review. The agent gate and the final reviews cover it. The orchestrator compares `git diff --name-only` with the task's file list and sends any file outside it back to the builder.
 - Fixes go back to the builder. For Codex: `codex exec resume <session id> "<findings>"`. The id is the `session id:` line at the top of that task's Codex log. Never use `--last` while two Codex tasks run: it resumes the newest session of any worktree.
 - Small tasks of the same shape (the same edit across several files) go to one builder in one dispatch and get one review, as Superpowers' `references/batching.md` says. A task that needs its own judgment, tests or review keeps its own dispatch.
-- Five fix rounds at most. Then record a ruling in the ledger and go on.
+- Five fix rounds at most. If real breakage is still open, one Fable run (effort high) diagnoses it, because it is another model than the ones that failed. Then record a ruling in the ledger and go on.
 
 ## Art and side work
 - Art briefs follow `.claude/rules/art-assets.md`: first find the lead's earlier picks for the row (ledger, trial folders, transcripts) and build a pick instead of redrawing; brief Codex with the nearest real sprites as the design base, to build from their design language; the style guide is the pass/fail check list for the maker and a fresh Opus judge. No art with a failed check goes to the lead or into a commit.
@@ -95,7 +97,7 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 
 ## Final reviews
 - Run `codex review --base <base branch>` as a background command.
-- Fable reviews the whole branch.
+- A fresh Opus that built nothing in the package reviews the whole branch, effort xhigh.
 - Put both lists into one fix pass. A finding counts only if it names an unmet acceptance line or real breakage.
 
 ## Agent playtest
@@ -110,7 +112,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - Each test checks the game state in code (counts, values, block states) and saves screenshots. Its Javadoc says, per screenshot, what a correct picture shows.
   - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec` (GPT-6.3 Astra), effort high. Lane 2 (Astra built): Opus, effort high.
   - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
-- Review the tests: a fresh Fable, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
+- Review the tests: a fresh Opus that did not write them, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
 - Who: Codex runs the shared round (lead, 2026-12-18: "Let Codex run it"). One `codex exec` run (GPT-6.3 Astra, effort high) starts the scenes, collects the screenshots and sorts the failures. The session that started the packages starts this Codex run and gives the result to the lead. Codex never uses computer use and never starts a client another way than under Run.
 - Run: Codex runs the client GameTests on a hidden Windows desktop in a window station of its own (a desktop in the lead's station locked their real cursor, 2026-12-17; never start a client another way). The launcher stops the run when the lead's real cursor gets limited (exit 92): never start it again after that, tell the lead. It also stops a run over 90 minutes (exit 93). Run it as a background command, one run at a time, so the game window never shows or takes focus: set `NUBLAR_DIR` to the repo or worktree folder, then `python tools/client-gametest/run_on_hidden_desktop.py <any folder> <log file> <absolute path of tools/client-gametest/run_client_gametest.cmd>`. The script runs `gradlew :fabric:runClientGameTest --offline --no-daemon`; `--no-daemon` matters, because a running Gradle daemon lives on the visible desktop. Never run `:fabric:runClientGameTest` directly on the lead's desktop. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
 - Judge: two separate Terra runs look at every screenshot against its expectation, one call per round each: `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`. Start each run fresh with the same prompt; neither run sees the other's verdicts. No Fable judge: it costs far more and found fewer faults (F1.4b round 3, 7 known faults: Fable 2, Terra 5 and 7; lead, 2026-12-11).
@@ -142,10 +144,29 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - The webhook URL is a secret in `~/.project-nublar/discord-webhook.txt`. Never print it, commit it or put it in a brief.
 
 ## When a call fails or a model hits its limit
-- Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: two GPT-6.3 Astra runs judge; if Codex is out, Opus judges alone, and every picture line also goes to the lead.
+- Fable: use Opus on max. Opus: Fable (effort high) does the final review, and `codex exec` does the rest. Astra: use Opus. Sol: use Opus. Terra: two GPT-6.3 Astra runs judge; if Codex is out, Opus judges alone, and every picture line also goes to the lead.
 - If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
 - Name the fallback in the decisions list.
 
+## Claude 2, the second Claude account
+- The lead has two Claude Ultra accounts (2026-12-21). Claude 1 is the desktop app. Claude 2 is the CLI, started with `claude2`. A session is Claude 2 when the environment variable `CLAUDE_CONFIG_DIR` ends in `.claude-2`. Every other session is Claude 1, and only the bullets that name Claude 1 are for it.
+- Priority, not a fixed split (lead, 2026-12-17). Claude 2 takes the XL packages of lane 1 first. Claude 1 takes lane 2, the S, M and L packages and the playtest-fix packages first. When one account is busy, the other may take the next package that is ready.
+- The lead starts each Claude 2 session by hand. No session starts, messages or steers a session of the other account. Only files in the repository pass between them: the task plan, the hand-back and the findings file.
+- Claude 2 never runs Codex: no launcher, no `codex exec`, no `codex review`. Where this file gives a step to Codex, Claude 2 does this:
+  - Plan: Claude 1 has the task plan written and reviewed, and gets the lead's go. Claude 2 starts at "Build each task". With no approved task plan in `docs/superpowers/plans/`, stop and tell the lead.
+  - Port tasks and tasks tagged medium: Opus builds them, by the Opus rule in "Models and efforts".
+  - Task reviews: a fresh Opus `nublar-reviewer` that did not build the task.
+  - Verify: both loaders, unit tests, server GameTests and the dedicated server. No client GameTest.
+  - Final reviews: only the fresh Opus review of the whole branch.
+  - Client GameTest scenes, the shared in-game round, mock-ups, art renders, agent-made sprites and the look at agent-made art: not on Claude 2. Name each open one in the hand-back, and Claude 1 does it.
+  - Opus out: Fable, effort high. Both out: stop and tell the lead.
+- Claude 2 has none of Claude 1's memories. The lead's rules reach it through `CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, this file and the task plan. When Claude 1 plans a package for Claude 2, it puts every standing rule that the package needs into the plan's Global constraints.
+- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one second review by Astra (effort high) of the tasks tagged xhigh, whose first review Opus did at their tag, and writes the client GameTest scenes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. A fresh Opus on Claude 2 re-reviews that pass, effort high. The package merges after that, on the lead's go.
+- Game faults of the shared in-game round: when the package is not merged yet, they go into the same findings file. When it is merged, an Opus builder on Claude 1 fixes them.
+- First session on Claude 2: check that `superpowers:subagent-driven-development` is in the skill list. If it is not, stop and tell the lead to run `/plugin install superpowers@claude-plugins-official`.
+- Both accounts share one PC. Each package has its own worktree. Before a full build or a GameTest run, look for a Java process whose command line holds `runGameTest` or `runClientGameTest`, and wait for it to end (60 minutes at most, then tell the lead).
+- Plan status: Claude 2 commits the same plan files as Claude 1. A claude.ai plan page that it cannot edit goes into the hand-back by name, and Claude 1 updates it.
+
 ## Lanes
-- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.5, F2.0, F2.4, F3.2, F3.1, F3.5, F4.2, BH.1
-- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.2, F2.1B, F2.1C, F2.3, F2.7, F2.6, F3.3, F3.4, F4.1, BH.2
+- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.1B, F2.1C, F2.5, F2.0, F2.4, F3.2, F3.1, F3.5, F4.2, BH.1
+- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.2, F2.3, F2.7, F2.6, F3.3, F3.4, F4.1, BH.2

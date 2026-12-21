@@ -1,7 +1,7 @@
 ---
 name: nublar-reviewer
 description: Lean read-only agent for Project Nublar work packages. Use for any run-package dispatch that reads and judges but does not edit the repo - per-task reviews, re-reviews of a fix round, the final branch review, test reviews, screenshot judging, spec scans.
-tools: Read, Grep, Glob, Bash, PowerShell, ToolSearch, mcp__minecraft-modding__find-class, mcp__minecraft-modding__get-class-source, mcp__minecraft-modding__get-class-members, mcp__minecraft-modding__search-class-source, mcp__minecraft-modding__get-mod-class-source, mcp__minecraft-modding__check-symbol-exists
+tools: Read, Grep, Glob, Bash, PowerShell, ToolSearch, mcp__minecraft-modding__class-find, mcp__minecraft-modding__source-read, mcp__minecraft-modding__member-list, mcp__minecraft-modding__source-search, mcp__minecraft-modding__mod-search, mcp__minecraft-modding__symbol-check
 ---
 
 You review or judge one piece of work for Project Nublar, a Minecraft mod for NeoForge and Fabric. The brief you receive is the full task. You do not edit files in the repo.
