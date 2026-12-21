@@ -5,6 +5,7 @@ Usage:
     python tools/agent-usage/session_usage.py <id prefix>  the session whose id starts with the prefix
 
 It reads the local session logs only (~/.claude/projects and ~/.codex/sessions). It sends nothing.
+With CLAUDE_CONFIG_DIR set (the second Claude account), it reads that folder's projects instead of ~/.claude.
 Spend is in cost-weighted tokens: input 1, cache write 1.25, cache read 0.1, output 5.
 The weights are the public price ratios between token kinds, so the totals compare parts of a
 session with each other. They are not plan percentages.
@@ -30,7 +31,8 @@ ROLES = (("re-review", re.compile(r"re-review", re.I)),
 def project_log_dir():
     """The folder that holds this project's session logs."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(os.getcwd()))
-    return os.path.join(os.path.expanduser("~"), ".claude", "projects", slug)
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    return os.path.join(config, "projects", slug)
 
 
 def scan(path):

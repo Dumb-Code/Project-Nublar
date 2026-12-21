@@ -156,11 +156,14 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
   - Plan: Claude 1 has the task plan written and reviewed, and gets the lead's go. Claude 2 starts at "Build each task". With no approved task plan in `docs/superpowers/plans/`, stop and tell the lead.
   - Port tasks and tasks tagged medium: Opus builds them, by the Opus rule in "Models and efforts".
   - Task reviews: a fresh Opus `nublar-reviewer` that did not build the task.
+  - Verify: both loaders, unit tests, server GameTests and the dedicated server. No client GameTest.
   - Final reviews: only the fresh Opus review of the whole branch.
-  - Client GameTest scenes, the shared in-game round, mock-ups and art renders: not on Claude 2. Name each open one in the hand-back.
+  - Client GameTest scenes, the shared in-game round, mock-ups, art renders, agent-made sprites and the look at agent-made art: not on Claude 2. Name each open one in the hand-back, and Claude 1 does it.
   - Opus out: Fable, effort high. Both out: stop and tell the lead.
 - Claude 2 has none of Claude 1's memories. The lead's rules reach it through `CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, this file and the task plan. When Claude 1 plans a package for Claude 2, it puts every standing rule that the package needs into the plan's Global constraints.
-- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one Astra review (effort high) of the tasks tagged xhigh, and writes the client GameTest scenes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. The package merges after that, on the lead's go.
+- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one second review by Astra (effort high) of the tasks tagged xhigh, whose first review Opus did at their tag, and writes the client GameTest scenes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. A fresh Opus on Claude 2 re-reviews that pass, effort high. The package merges after that, on the lead's go.
+- Game faults of the shared in-game round: when the package is not merged yet, they go into the same findings file. When it is merged, an Opus builder on Claude 1 fixes them.
+- First session on Claude 2: check that `superpowers:subagent-driven-development` is in the skill list. If it is not, stop and tell the lead to run `/plugin install superpowers@claude-plugins-official`.
 - Both accounts share one PC. Each package has its own worktree. Before a full build or a GameTest run, look for a Java process whose command line holds `runGameTest` or `runClientGameTest`, and wait for it to end (60 minutes at most, then tell the lead).
 - Plan status: Claude 2 commits the same plan files as Claude 1. A claude.ai plan page that it cannot edit goes into the hand-back by name, and Claude 1 updates it.
 
