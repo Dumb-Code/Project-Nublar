@@ -28,7 +28,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
  * rate can lie outside the clamp for those few ticks; the target never does.
  * <p>
  * The limit only softens the rate; it does not protect the leg phase. GeckoLib 5 adds each frame's time times the
- * speed to the clip's time ({@code AnimationController.checkControllerState}, javap of 5.5.6), so a change of the
+ * speed to the clip's time ({@code AnimationController.checkControllerState}, 5.5.8 source), so a change of the
  * speed never moves the leg phase. (GeckoLib 4 played a cycle at the speed times the ticks since its start, so there a
  * change also moved the phase, and 1.20.1 limited the change for that reason.)
  */

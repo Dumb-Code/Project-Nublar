@@ -109,7 +109,7 @@ Every work package follows these rules.
   - SmartBrainLib 2 ticks the brain. Remove the manual brain tick.
   - Gate sensors with `onlyScanIf` and set a scan rate per entity. No always-on block scan.
   - Use the built-in sensors and behaviours for nearby entities, players, hurt-by, attack targets, flee, follow and breeding.
-  - Use GeckoLib 5 triggered animations and bone updaters. Do not use additive controllers: they drop a keyed bone's model rotation (D341). GeckoLib 5 applies the scale attribute.
+  - Use GeckoLib 5 triggered animations and bone updaters. Do not use additive controllers: GeckoLib's additive mode has no weight and no bone filter (D341). GeckoLib 5 applies the scale attribute.
   - Write Nublar code only where no hook exists (stamina chases, dominance, nests, herd formation, the incubator arm solver). Build it on the library's base classes. Use the library's extension points. Do not fork a library.
 - **Three rules for the mod's own code** (tech survey, section 12.2):
   1. Still things use static geometry. Fence posts, wires and idle machines draw from the chunk mesh or a block model, not from a block-entity renderer every frame.
@@ -503,7 +503,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - [ ] Port datagen to run on NeoForge with the same output. Add a Fabric datagen entrypoint only if needed.
 - [ ] Update CI for Java 25 and the new module names.
 - [ ] Update `docs/codebase-analysis.md` sections 3.1 and 3.4. Keep its STE style.
-- [ ] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the six block renderers animate in half-tick steps (GeckoLib issue 912). Check the F2.3 bone position listener again on 5.5.8.
+- [x] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the feeder animates in half-tick steps (GeckoLib issue 912). The other block renderers play no GeckoLib clip. Check the F2.3 bone position listener again on 5.5.8. Done in F1.13.
 
 #### Out of scope
 
@@ -3708,37 +3708,38 @@ None.
 F1.13 moves both loaders to GeckoLib 5.5.8 and fits the dinosaur animation code to it (D412).
 
 - **Size:** S
-- **Depends on:** F1.5b and F1.6 merged, so one shared in-game round checks all three on the new version.
+- **Depends on:** F1.5b and F1.6 merged. Its scenes run in the shared round of F1.7 and F1.11b (lead, 2026-12-21).
 - **Lane:** 1.
 - **Blocks:** F2.3, whose layers build on the GeckoLib 5.5.8 blend code. The M1 exit gate.
 - **Touches:** `gradle.properties`, `build-logic/src/main/groovy/multiloader-common.gradle`, `fabric/build.gradle`, `fabric.mod.json`, `RestartableAnimationController`, `DinoAnimator`, `Dinosaur.registerControllers`, their two unit tests, and the comments and docs that name the old versions.
 
-**In game:** machines, feeders and fences animate smoothly on a world of any age. Today they move in half-tick steps after about 58 hours of play on one world. Dinosaurs blend between walk, run, idle and actions as they do now, with no snap.
+**In game:** a feeder's door moves smoothly on a world of any age. Today it moves in half-tick steps after about 58 hours of play on one world. Machines and fences play no GeckoLib clip, dinosaurs do not depend on the world's age, and every later block with a GeckoLib clip is safe too. Dinosaurs blend between walk, run, idle and actions with no snap, and no bone jumps when a clip starts from a settled pose.
 
 #### What changes in GeckoLib
 
-Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). Not yet compiled or run with the mod. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
+Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). The mod builds and passes its unit tests and server GameTests on 5.5.8 on both loaders (2026-12-21); nobody has looked at it in game yet. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
 
 | Change | Effect on the mod |
 | --- | --- |
-| `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps (D412) |
-| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reaches Molang. Its unit tests read the clock directly, so they can stay green while the clock does nothing in game. Six clip files use Molang time: Brachiosaurus, Gallimimus, Triceratops, both Tyrannosaurus files and Velociraptor |
-| A clip that blends out keeps its own Molang time | It can replace the reason for the carried clock: the old pose no longer jumps to time 0 in a blend |
-| `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It can replace a part of `blendToRest` |
+| `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps of the feeder, the only block that plays a GeckoLib clip on game time (D412) |
+| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reached Molang, so F1.13 removed it and the unit tests that read only the clock. Five clip files use `query.anim_time`: Brachiosaurus, Triceratops, both Tyrannosaurus files and Velociraptor. The Gallimimus uses `query.life_time`, which did not change |
+| A clip that blends out keeps its own Molang time | It replaces the carried clock: the old pose no longer jumps to time 0 in a blend |
+| `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It does not replace `blendToRest`: GeckoLib's end blend starts from the clip's end pose and runs at the controller's speed |
 | `isAnimatingBones` is false when neither the clip nor the clip before it has bones | `blendToRest` and the hand-over read it |
 | Additive mode keeps a bone's model rotation | The fault behind D341 is fixed. D341 stays: F2.3 needs a weight and a bone filter for the head overlay, and GeckoLib's additive mode has neither |
 | Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker. The Egg Printer has one cube of size 0, the contact of its cable port, flat on z. North and south have one shade, so 5.5.8 changes nothing there |
 
 #### Steps
 
-- [ ] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
-- [ ] Compile both loaders and run the unit tests before any code change. Write down each failure.
-- [ ] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
-- [ ] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
-- [ ] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
-- [ ] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
-- [ ] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
-- [ ] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
+- [x] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
+- [x] Compile both loaders and run the unit tests before any code change. Write down each failure.
+- [x] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
+- [x] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
+- [x] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
+- [x] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
+- [x] A clip that replaces a clip on the same controller gets the rest keys of the hand-over, so a transform that the new clip does not key eases to rest and does not jump. A change inside a running ease-in stays as it is (F2.3).
+- [x] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
+- [x] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
 
 #### Out of scope
 
@@ -3751,7 +3752,7 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 - `git grep geckolib_fabric_version` finds no build file, and both mod files ask for GeckoLib 5.5.8 or newer.
 - Unit test: at a game time of more than 58 hours, two partial ticks 0.1 apart give two different GeckoLib ticks, 0.1 apart.
 - Unit test: no bone jumps on the first frame of walk to run, idle to walk, walk to stop and a repeated attack.
-- In the shared in-game round: the existing scenes with a dinosaur, a machine and a fence pass. A golden picture that differs only in the light on a flat part goes to the lead as one before and after pair.
+- In the shared round of F1.7 and F1.11b: the existing scenes with a dinosaur, a machine and a fence pass. A golden picture that differs only in the light on a flat part goes to the lead as one before and after pair.
 
 ---
 ## M2. Dinosaurs
@@ -5152,7 +5153,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - A Nublar bone updater samples the overlay clip with its own clip clock and adds the clip's angles to the pose below. It fades in and out.
   - Rotation and position add the clip's offset from the rest pose, times the layer weight. Scale multiplies the pose below by 1 + (clip scale ÷ rest scale − 1) × weight. A bone's rest rotation is never added twice and never dropped (D403, AZ2).
   - The sampler keeps each bone's last keyframe index and continues from it. A loop or a jump falls back to a binary search over the keyframe times. It makes no object per frame (D403, AZ9, F2.2).
-  - It does not use GeckoLib's additive mode. In GeckoLib 5.5.5 and 5.5.6 that mode drops each keyed bone's model rotation, and 14 to 26 head, neck, jaw and tail bones per species have one.
+  - It does not use GeckoLib's additive mode. That mode has no weight and no bone filter (D341). GeckoLib 5.5.8 fixed the dropped model rotation of 5.5.5 and 5.5.6.
   - Today only the Triceratops `speak`, `lookleft`, `lookright`, `headshake`, `sniffair`, `attack1` and `attack2` key none of the walk bones. Other look and speak clips qualify after the static-bone cleanup.
   - Warning over a slow walk: when a T. rex, Triceratops or Brachiosaurus walks during its `roar`, the legs, hips and root play the walk and the overlay keeps the roar on the rest of the body, with no jump at the switch. At a run the roar fades out. Standing or turning in place, the whole body plays it. Another species joins when its warning clip is Done. Visual only: hit parts, server timing and events do not change (BD-36, row B127b).
 - [ ] Head look:
@@ -5315,7 +5316,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 - [ ] Clean-up: idle effect buffers (swipe ring, wake point, crossing samples) go after 100 ticks with no write. Client-wide effect state drops an animal's entries when it leaves the client level, and clears on a level change and on disconnect. No static field holds a level or an entity (BD-36, rows B164a, B163a).
 - [ ] Effects start at the body part (D339):
   - Mouth effects start inside the mouth, between the upper and the lower jaw (D500). They never start at a jaw tip or at a bone pivot. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
-  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.5 (Fabric) and 5.5.6 (NeoForge). The position is the bone's pivot.
+  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.8 on both loaders. The position is the bone's pivot. The world position takes the animal's position without the partial tick, so for a moving animal it is up to one tick of movement ahead of the drawn bone.
   - Per species, species data holds the mouth points, measured on the posed model: a throat point inside the mouth, an opening point between the front teeth or beak tips, and the mouth line from the jaw hinge through the opening. For an effect outside the mouth, the effect bone is the existing bone whose pivot sits nearest the place, with an offset where the pivot is too far away. No model change.
   - For each spitting species, F2.3 measures `mouth.spit_opening` in the `spit` clip's release pose, with the D500 effect-bone offset (F2.6; BD-38, rows G95a, G42a).
   - A yawn starts in the mouth. A sneeze and a snort start at the nostrils (D514).
@@ -5519,9 +5520,9 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - No bone turns the head: the brain turns the vanilla head, and nothing reads it. Eight synced clip flags are never set, among them the look and turn flags.
 - Breathing sway adds to every clip with the Gallimimus amounts.
 - The shipped Gallimimus `move.walk` slides each foot 5 to 7.5 px forward when it lands. `move.walk` and `run` sink a foot about 1 px into the ground. `sentry` has keys 0.01 s after its end. The clip proof of 2026-11-03 found these. Nobody has seen them in game yet.
-- GeckoLib 5.5.5 and 5.5.6 additive mode drops a keyed bone's model rotation, also on the newest GeckoLib branch.
+- GeckoLib's additive mode has no weight and no bone filter. 5.5.8 fixed the dropped model rotation.
 - Clip files total 12.4 MB; the T. rex file is 5.7 MB.
-- Fabric builds against GeckoLib 5.5.5 and NeoForge against 5.5.6. `RestartableAnimationController` uses 5.5.6 internals.
+- Both loaders build against GeckoLib 5.5.8. `RestartableAnimationController` uses 5.5.8 internals.
 
 **Changed since last review:** The blink sweeps the lid down and up row by row (D745). Clip aliases in species data (D744). Blinking on rigs with an eyelid layer, open eyes while resting awake, and moving pupils after Beta (D745). The wound kind follows its cause in three tag groups, with a puncture decal (D794). From the research designs (BD-22, BD-30, BD-36): an attachment baseline test and event-name checks, a strike claim on the striking limb, a warning roar over a slow walk, a short-way and steady head look, a gait phase that ignores jumps, effect records, clean-up and per-species switches, clocks for foggy breath and sleep bubbles, water crossings, a wake and a water budget, a swipe trail, a seeded spit splash, a voice gate, hearing ranges per sound, calls that wait for the ground, soft calls, and regression tests for blends and clip events (C5). Walk and run mix around the switch speed, once D292 sets the speeds (D411). One layer runner applies the code layers: each has a weight and a fade, none drifts or pops, and a draw never steps a layer. The tail lag grows toward the tip and stays out of the legs and the ground. The head overlay keeps each bone's rest rotation and continues from its last keyframe. A layer weight eases back when a clip ends early (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). The footsteps of one species share a pool per client (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each footstep key names its foot (D406 to D409). The dust ground factors start at 1.5 on loose ground and 0.5 on hard ground (D410). T. rex breathing and low growls follow its action: code starts walk, run, idle and eat sounds at set rates (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow and blood overlays build up and fade, draw in 4 steps from fill-order masks, and wash off in water (D366, D367, D369). Wet skin below the waterline and on the back in rain (D368). Sand, dirt and mud coats are in Beta, each its own layer, from walking and resting (D370 to D372). A body pose layer runs between the footfall bounce and the leg IK (D380). Short sounds never stream, every dinosaur sound varies in pitch and volume, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour, and the run fallback spawns by a chance from speed (D357, D358). Long-lived particles update less often far away (D359). Each animal breathes on its own phase and rate (D360). Head overlay clips play through a Nublar bone updater, not GeckoLib additive mode (D341). Breathing sway runs before the leg IK (D342). Effects start at the bone nearest the tip, with the listener on only when an effect can start (D343). A clip check in the unit tests (D344). Gallimimus walk and sentry fixes go to an agent (D345). No turning on the spot (D346). A light footfall bounce and control bones (D347, D348). Exact springs for tail lag and head look. The artist's GeckoLib plugin is 4.2.5. Agents make no new clips; the artist makes every new clip (D331). A quality bar and clip checks for every clip. Head look, neck reach, tail lag and an additive overlay controller for head clips are in Beta (D333). Panting breath, effects from bone positions, and a dust trail of agent-made dust sprites tinted by the ground (D338 to D340). Turn lean waits until after Beta (D337). Every species gets own clips and sounds, placeholders count as missing. Per-species warning sounds. Only T. rex and Velociraptor have nesting clips. Limp in Beta below 30 % health. Get-up idle fallback is development only. Gallimimus gets blood effects. Screen shake for three large species. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down. Two art-tool proposals wait for the lead (D320, D321). The screen shake rule is set (D324, D395, D396). A hit leaves a wound decal sized by the attacker, and some wounds heal into scars (D485).
 ### F2.4: Needs

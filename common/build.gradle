@@ -17,7 +17,7 @@ dependencies {
 
     compileOnly 'org.jetbrains:annotations:24.1.0'
 
-    // GeckoLib has no common artifact; compile against the NeoForge jar and use only its loader-neutral classes.
+    // Compile against the NeoForge jar and use only its loader-neutral classes.
     compileOnly "com.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
     // GeckoLib makes vanilla render states implement GeoRenderState by interface injection; apply it to common's vanilla jar.
     interfaceInjectionData "com.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
