@@ -12,7 +12,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.api.gene.Genes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -133,54 +132,70 @@ class ColourTryTest {
         assertTrue(this.colourTry.isActive(), "the stored genome's sync dropped the try");
     }
 
+    /**
+     * While the colours of an Apply wait, the page's send holds its later releases, as the server
+     * can store other colours than the sent ones: from the send until the saved genome after the
+     * {@code OK}, or until a refusal (final fix 4).
+     */
     @Test
-    void aLaterSendTakesOverTheWait() {
+    void theSendHoldsTheReleasesUntilTheWaitEnds() {
         DinoData stored = genome(Map.of());
-        int applied = apply(Map.of(BASE, RED), stored);
-        // A donor leaves before the answer: the page sends its candidate without the swatch.
-        int later = this.send.send(genome(Map.of()), VIEW_VERSION);
+        assertFalse(this.send.holds(), "a send with no Apply held");
+        int number = apply(Map.of(BASE, RED), stored);
 
-        assertEquals(
-                Map.of(),
-                this.colourTry.colours(genome(Map.of(BASE, RED))),
-                "the try kept the swatch that the send dropped");
-        this.colourTry.answered(applied, EditVerdict.OK, stored);
-        assertEquals(ColourTry.Answer.NONE, this.colourTry.follow(genome(Map.of(BASE, RED))));
-        assertTrue(this.colourTry.isAwaited(), "the answer of the replaced send ended the wait");
-        this.colourTry.answered(later, EditVerdict.OK, stored);
-        assertEquals(ColourTry.Answer.ACCEPTED, this.colourTry.follow(genome(Map.of())));
-        assertFalse(this.colourTry.isAwaited());
-        assertFalse(this.colourTry.isActive(), "the try outlived the saved genome");
-        assertEquals(List.of(VIEW_VERSION, VIEW_VERSION), this.versions);
+        assertTrue(this.send.holds());
+        this.colourTry.answered(number, EditVerdict.OK, stored);
+        assertTrue(this.send.holds(), "the answer ended the hold before the saved genome came");
+        this.colourTry.follow(genome(Map.of(BASE, NUDGED_RED)));
+        assertFalse(this.send.holds(), "the saved genome kept the hold");
+        int refused = apply(Map.of(BASE, GREEN), stored);
+        this.colourTry.answered(refused, EditVerdict.STALE_VIEW, stored);
+        assertFalse(this.send.holds(), "the refusal kept the hold");
     }
 
     /**
-     * Apply red, then a gene change that keeps red goes out before either answer: the try stays.
-     * Both sends come back stale. The first refusal is not the wait's, and after the second the try
-     * still holds red, to apply again.
+     * Apply red and try green on the belly; a donor leaves while red waits. The release waits for
+     * the saved genome and goes out just after it without the donor's swatch: the try drops that
+     * swatch and keeps green, which still waits for Apply. A later send is no such release.
      */
     @Test
-    void aLaterSendWithTheSameColoursKeepsTheTryThroughBothRefusals() {
+    void theReleaseThatWaitedForTheSavedGenomeTakesTheTryAlong() {
         DinoData stored = genome(Map.of());
-        int applied = apply(Map.of(BASE, RED), stored);
-        DinoData geneChange = stored.withLayerColours(Map.of(BASE, RED));
-        geneChange.setGeneValue(Genes.byName("speed"), 5);
-        int later = this.send.send(geneChange, VIEW_VERSION);
+        int number = apply(Map.of(BASE, RED), stored);
+        this.colourTry.set(Map.of(BASE, RED, BELLY, GREEN), stored);
+        this.colourTry.answered(number, EditVerdict.OK, stored);
+        DinoData saved = genome(Map.of(BASE, NUDGED_RED));
+        assertEquals(ColourTry.Answer.ACCEPTED, this.colourTry.follow(saved));
+        assertEquals(Map.of(BASE, NUDGED_RED, BELLY, GREEN), this.colourTry.colours(saved));
+        int version = this.colourTry.version();
 
-        assertTrue(this.colourTry.isActive(), "the later send with the same red ended the try");
-        assertEquals(
-                ColourTry.Answer.NONE,
-                this.colourTry.answered(applied, EditVerdict.STALE_VIEW, stored));
-        assertTrue(this.colourTry.isAwaited());
-        assertEquals(
-                ColourTry.Answer.REFUSED,
-                this.colourTry.answered(later, EditVerdict.STALE_VIEW, stored));
+        this.send.send(genome(Map.of()), VIEW_VERSION);
 
-        assertFalse(this.colourTry.isAwaited());
-        assertTrue(this.colourTry.isActive(), "the two refusals lost the red");
-        DinoData resynced = genome(Map.of());
-        assertEquals(ColourTry.Answer.NONE, this.colourTry.follow(resynced));
-        assertEquals(Map.of(BASE, RED), this.colourTry.colours(resynced));
+        assertEquals(Map.of(BELLY, GREEN), this.colourTry.colours(saved));
+        assertTrue(this.colourTry.version() > version, "the preview did not follow the try");
+        assertTrue(this.colourTry.isActive());
+        assertEquals(ColourTry.Answer.NONE, this.colourTry.follow(saved));
+        this.send.send(genome(Map.of(BELLY, RED)), VIEW_VERSION);
+        assertEquals(Map.of(BELLY, GREEN), this.colourTry.colours(saved));
+    }
+
+    /**
+     * The one rule of the try and of the page's candidate after an Apply: a layer that still holds
+     * the sent colour takes the stored one, or none, and a layer changed since stays; a layer that
+     * the server coloured on its own, such as a moved link follower, takes its colour.
+     */
+    @Test
+    void rebasedTakesTheStoredColourOnlyWhereTheSentOneStayed() {
+        Map<VariantLayer, LayerColour> sent = Map.of(BASE, RED, BELLY, RED);
+
+        assertEquals(
+                Map.of(BASE, NUDGED_RED, BELLY, GREEN),
+                ColourTry.rebased(Map.of(BASE, RED, BELLY, GREEN), sent, Map.of(BASE, NUDGED_RED)));
+        assertEquals(Map.of(), ColourTry.rebased(Map.of(BASE, RED), Map.of(BASE, RED), Map.of()));
+        assertEquals(
+                Map.of(BASE, RED, BELLY, GREEN),
+                ColourTry.rebased(
+                        Map.of(BASE, RED), Map.of(BASE, RED), Map.of(BASE, RED, BELLY, GREEN)));
     }
 
     /** The player tries green and goes back to the sent red while it waits; a refusal keeps red. */

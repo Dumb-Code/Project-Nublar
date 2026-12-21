@@ -197,19 +197,21 @@ public final class ApplyColours {
     /**
      * Returns the colours of a new preset with no two of them too close: the ones that an Apply of
      * the preset would store on a genome with no colour yet. A preset can colour layers of both
-     * sexes, whatever the sex of the genome: each sex is tested on its own.
+     * sexes, whatever the sex of the genome: each sex is tested on its own. The layers are those of
+     * the variant that the animal draws, as for an edit ({@link NamedVariants#withBiomeVariant}).
      *
      * @param colours the colours of a preset that passed {@link ColourPresets#check}
-     * @param genome the genome on the Sequencer: the variant that it draws
-     * @param base the facts of its base species
+     * @param genome the genome on the Sequencer
+     * @param context the context that the check read
      * @return the colours, without the unset ones
      */
     public static Map<VariantLayer, LayerColour> resolvedPreset(
-            Map<VariantLayer, LayerColour> colours, DinoData genome, BaseSpecies base) {
+            Map<VariantLayer, LayerColour> colours, DinoData genome, EditContext context) {
+        DinoData drawn = NamedVariants.withBiomeVariant(genome, context);
         return new ColourEdit(
                         Map.of(),
                         genome.withLayerColours(colours).layerColours(),
-                        unitsOfSexes(genome, EnumSet.allOf(Gender.class), base),
+                        unitsOfSexes(drawn, EnumSet.allOf(Gender.class), context.base()),
                         true,
                         NublarConfig.colours().gates())
                 .resolve();

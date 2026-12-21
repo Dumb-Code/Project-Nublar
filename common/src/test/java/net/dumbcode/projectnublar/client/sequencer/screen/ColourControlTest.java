@@ -32,8 +32,10 @@ import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -157,6 +159,35 @@ class ColourControlTest {
                         RiskCoefficients.DEFAULTS,
                         species,
                         type -> ColourSwatch.WHITE));
+    }
+
+    /** A model of a species with a Sorna and a Nublar look, on a drive with 80 % of the plains. */
+    private static EditModel onThePlains(DinoData wish, DriveData extra) {
+        List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
+        for (String variant : List.of("sorna", "nublar")) {
+            for (String layer : List.of("base", "belly")) {
+                layers.add(new BaseSpecies.ColourLayer(new VariantLayer(variant, layer), null));
+            }
+        }
+        BaseSpecies twoLooks =
+                new BaseSpecies(
+                        true,
+                        false,
+                        false,
+                        List.of("sorna", "nublar"),
+                        layers,
+                        BaseSpecies.LookLists.NONE,
+                        List.of(),
+                        Map.of(),
+                        List.of(),
+                        List.of(
+                                new SpeciesData.Variant("sorna", "forest", "sorna"),
+                                new SpeciesData.Variant("nublar", "plains", "nublar")));
+        DNAData plains = new DNAData();
+        plains.setEntityType(EntityTypes.HORSE);
+        plains.setDnaPercentage(0.3);
+        plains.setBiomeGroup(BiomeGroup.PLAINS);
+        return model(wish, twoLooks, extra.withSample(plains), 0.5);
     }
 
     /** A model of the species on a given drive, such as the drive that the server synced. */
@@ -631,6 +662,9 @@ class ColourControlTest {
         assertEquals(ColourRules.NO_SLOT, ColourRules.refusal(EditVerdict.TOO_MANY_EDITS));
         assertTrue(colourTry.isActive());
         assertEquals(green, colourTry.colours(candidate.model().candidate()));
+        // The sent colours stand for the server's genome until its answer; the next refresh goes
+        // back.
+        candidate.follow(again, EditGates.DEFAULTS);
         assertTrue(candidate.model().candidate().layerColours().isEmpty());
         // A refusal of another edit packet, with no colours sent, is not the try's.
         assertEquals(
@@ -749,6 +783,61 @@ class ColourControlTest {
         assertTrue(model.candidate().layerColours().isEmpty());
         assertNull(ColourRules.preset(model, true, 0));
         assertNull(ColourRules.preset(model, false, 1));
+    }
+
+    /**
+     * Below 100 % DNA the window and the preview show the variant of the drive's biomes, the
+     * plains' Nublar here. Random gives each layer of the species a colour, and "Save preset" takes
+     * those of the shown variant; with none there is nothing to save.
+     */
+    @Test
+    void savePresetTakesTheColoursOfTheShownVariantOnly() {
+        VariantLayer sornaBase = new VariantLayer("sorna", "base");
+        VariantLayer nublarBase = new VariantLayer("nublar", "base");
+        VariantLayer nublarBelly = new VariantLayer("nublar", "belly");
+        LayerColour red = LayerColour.of(RED);
+        LayerColour olive = LayerColour.of(TURTLE_OLIVE);
+        DinoData random =
+                genome().withLayerColours(
+                                Map.of(sornaBase, olive, nublarBase, red, nublarBelly, olive));
+        DinoData unseen = genome().withLayerColours(Map.of(sornaBase, olive));
+
+        SaveColourPresetPacket packet =
+                ColourRules.presetPacket(7, onThePlains(random, DriveData.EMPTY), 12, 3);
+
+        assertEquals(Map.of(nublarBase, red, nublarBelly, olive), packet.colours());
+        assertTrue(PresetSave.isEmpty(onThePlains(unseen, DriveData.EMPTY)));
+    }
+
+    /**
+     * A preset saved on the Sorna look loads on the layers of the shown Nublar look, by name. A
+     * colour that the preset has for the shown layer itself goes first, and a preset with no layer
+     * of the window loads nothing.
+     */
+    @Test
+    void aPresetOfAnotherVariantLoadsOnTheShownOne() {
+        VariantLayer sornaBase = new VariantLayer("sorna", "base");
+        VariantLayer sornaBelly = new VariantLayer("sorna", "belly");
+        VariantLayer nublarBase = new VariantLayer("nublar", "base");
+        VariantLayer nublarBelly = new VariantLayer("nublar", "belly");
+        LayerColour red = LayerColour.of(RED);
+        LayerColour olive = LayerColour.of(TURTLE_OLIVE);
+        LayerColour green = LayerColour.of(TURTLE_GREEN);
+        DriveData saved =
+                DriveData.EMPTY
+                        .withColourPreset(
+                                EntityTypes.HORSE, Map.of(sornaBase, red, sornaBelly, olive))
+                        .withColourPreset(
+                                EntityTypes.HORSE, Map.of(sornaBase, red, nublarBase, green))
+                        .withColourPreset(
+                                EntityTypes.HORSE, Map.of(new VariantLayer("sorna", "crest"), red));
+
+        EditModel shown = onThePlains(genome(), saved);
+
+        assertEquals(
+                Map.of(nublarBase, red, nublarBelly, olive), ColourRules.preset(shown, false, 0));
+        assertEquals(Map.of(nublarBase, green), ColourRules.preset(shown, false, 1));
+        assertNull(ColourRules.preset(shown, false, 2));
     }
 
     @Test
@@ -952,13 +1041,13 @@ class ColourControlTest {
     }
 
     /**
-     * Apply, then the donor of the applied swatch leaves before the server's sync: the later send
-     * takes over the wait with its number and colours, and the wait ends when its genome lands
-     * after its answer, so Apply and Save preset come back on. Another base sent before the sync
-     * takes the same way (F3, F4).
+     * Apply, then the donor of the applied swatch leaves before the server's sync: the release
+     * waits for the Apply's genome, as the server can store other colours than the sent ones, and
+     * Apply stays off until it went. It goes out in the refresh that takes that genome, without the
+     * swatch, and Apply and Save preset come back on (F3, F4, final fix 4).
      */
     @Test
-    void aSendAfterAnApplyEndsTheWaitWhenItsGenomeLands() {
+    void aReleaseWhileAnApplyWaitsGoesOutAfterItsGenomeLands() {
         List<DinoData> sent = new ArrayList<>();
         ColourTry colourTry = new ColourTry();
         EditCandidate candidate =
@@ -982,28 +1071,33 @@ class ColourControlTest {
                         candidate.model().candidate(), turtle, 0, EditGates.DEFAULTS);
         candidate.change(slider, atZero);
         candidate.change(slider, candidate.model().withoutEmptyDonors());
-        assertTrue(candidate.release(slider));
-        DinoData landed = sent.getLast().copy();
-        assertTrue(landed.layerColours().isEmpty(), "the leaving donor kept its swatch");
-        assertEquals(ColourTry.Answer.NONE, colourTry.answered(1, EditVerdict.OK, server));
-        assertEquals(ColourTry.Answer.NONE, colourTry.follow(landed), "the old answer ended it");
-        colourTry.answered(2, EditVerdict.OK, server);
-        candidate.follow(landed, EditGates.DEFAULTS);
-        colourTry.follow(landed);
+        assertFalse(candidate.release(slider), "the release went out while the Apply waited");
+        assertEquals(1, sent.size());
+        DinoData saved = sent.getFirst().copy();
+        colourTry.answered(1, EditVerdict.OK, server);
+        assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(saved));
+        assertFalse(colourTry.isActive(), "the applied swatch stays as a try");
+        assertTrue(candidate.waitsForApply(), "the release went before the candidate followed");
+        assertEquals(
+                ColourRules.WAITING,
+                ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
 
-        assertFalse(colourTry.isAwaited(), "the replaced Apply still waits");
+        candidate.follow(saved, EditGates.DEFAULTS);
+
+        assertEquals(2, sent.size());
+        assertTrue(sent.getLast().layerColours().isEmpty(), "the leaving donor kept its swatch");
+        assertFalse(candidate.waitsForApply());
         assertFalse(ColourRules.isBusy(colourTry, new PresetSave()));
-        assertFalse(colourTry.isActive(), "the leaving donor's swatch stays as a try");
-        assertEquals(Map.of(), colourTry.colours(candidate.model().candidate()));
+        assertFalse(colourTry.isActive());
     }
 
     /**
      * Apply, then a change of the player, then the donor of the applied swatch leaves before the
-     * server's sync: the try drops the swatch that the later send dropped and keeps the player's
-     * newer change, which still waits for Apply.
+     * server's sync: the release waits for the Apply's genome, and as it goes out the try drops the
+     * swatch that it dropped and keeps the player's newer change, which still waits for Apply.
      */
     @Test
-    void aLaterSendDropsTheAppliedSwatchFromTheTryAndKeepsANewerChange() {
+    void theReleaseAfterAnApplyDropsTheAppliedSwatchFromTheTryAndKeepsANewerChange() {
         List<DinoData> sent = new ArrayList<>();
         ColourTry colourTry = new ColourTry();
         EditCandidate candidate =
@@ -1021,7 +1115,6 @@ class ColourControlTest {
         Map<VariantLayer, LayerColour> newer =
                 Map.of(BASE, LayerColour.of(TURTLE_GREEN), BELLY, LayerColour.of(RED));
         colourTry.set(newer, candidate.model().candidate());
-        int version = colourTry.version();
 
         Object slider = new Object();
         DinoData.EntityInfo turtle = new DinoData.EntityInfo(EntityTypes.TURTLE, null);
@@ -1030,7 +1123,14 @@ class ColourControlTest {
                         candidate.model().candidate(), turtle, 0, EditGates.DEFAULTS);
         candidate.change(slider, atZero);
         candidate.change(slider, candidate.model().withoutEmptyDonors());
-        assertTrue(candidate.release(slider));
+        assertFalse(candidate.release(slider));
+        DinoData saved = sent.getFirst().copy();
+        colourTry.answered(1, EditVerdict.OK, server);
+        assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(saved));
+        assertEquals(newer, colourTry.colours(candidate.model().candidate()));
+        int version = colourTry.version();
+
+        candidate.follow(saved, EditGates.DEFAULTS);
 
         assertTrue(sent.getLast().layerColours().isEmpty(), "the leaving donor kept its swatch");
         assertEquals(
@@ -1040,7 +1140,7 @@ class ColourControlTest {
         DinoData landed = sent.getLast().copy();
         colourTry.answered(2, EditVerdict.OK, server);
         candidate.follow(landed, EditGates.DEFAULTS);
-        assertEquals(ColourTry.Answer.ACCEPTED, colourTry.follow(landed));
+        colourTry.follow(landed);
         assertTrue(colourTry.isActive(), "the newer change waits for Apply");
         assertEquals(
                 Map.of(BELLY, LayerColour.of(RED)),

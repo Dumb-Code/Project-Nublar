@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.ArrayList;
@@ -323,6 +324,89 @@ class NamedVariantTest {
                         forged.withLayerColours(Map.of(new VariantLayer(SORNA, "base"), swatch)),
                         locked,
                         stored));
+    }
+
+    /**
+     * Below 100 % DNA the clone has the variant of the drive's biomes, the forest's Sorna here, and
+     * while colours are locked a donor swatch may go on a swatch layer of that variant, the one
+     * that the preview shows, and not of another. The stored genome holds no pick of the variant,
+     * which the check refuses below 100 % (final fix 3).
+     */
+    @Test
+    void theSwatchRuleReadsTheBiomeVariantBelowFullDna() {
+        DriveData drive =
+                biomeDrive(0.99, BiomeGroup.FOREST).withSample(sample(EntityTypes.TURTLE, 1.0));
+        EditContext forest = context(drive, linkedTwoSets());
+        DinoData stored = clean();
+        stored.setBasePercentage(50);
+        stored.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 50);
+        LayerColour swatch = LayerColour.of(TURTLE_RGB);
+        DinoData sorna = stored.withLayerColours(Map.of(new VariantLayer(SORNA, "base"), swatch));
+        DinoData nublar = stored.withLayerColours(Map.of(new VariantLayer(NUBLAR, "base"), swatch));
+
+        assertEquals(EditVerdict.OK, EditRules.check(sorna, forest, stored));
+        assertEquals(EditVerdict.COLOUR_LOCKED, EditRules.check(nublar, forest, stored));
+        assertEquals(Phenotype.NONE, phenotype(EditRules.storedGenome(sorna, forest, stored)));
+    }
+
+    /**
+     * Below 100 % DNA the link rules read the units of the drive's biome variant, which the clone
+     * draws: in the forest the Sorna belly follows the Sorna base. The belly edited alone is
+     * refused, and a moved base moves the belly, while the stored genome holds no pick of Sorna
+     * (final fix 3).
+     */
+    @Test
+    void theLinkRulesReadTheBiomeVariantBelowFullDna() {
+        DriveData drive = biomeDrive(0.99, BiomeGroup.FOREST);
+        for (DyeColor colour : DriveData.GENE_COLOURS) {
+            drive = drive.withFishColour(colour);
+        }
+        EditContext forest = context(drive, linkedTwoSets());
+        VariantLayer base = new VariantLayer(SORNA, "base");
+        VariantLayer belly = new VariantLayer(SORNA, "belly");
+        LayerColour storedBelly = hsl(30, 40, 43);
+        DinoData stored =
+                clean().withLayerColours(Map.of(base, hsl(20, 40, 40), belly, storedBelly));
+        DinoData bellyAlone =
+                stored.withLayerColours(Map.of(base, hsl(20, 40, 40), belly, hsl(120, 40, 40)));
+        DinoData baseMoved =
+                stored.withLayerColours(Map.of(base, hsl(25, 40, 40), belly, storedBelly));
+
+        assertEquals(
+                EditVerdict.COLOUR_LINKED_FOLLOWER, EditRules.check(bellyAlone, forest, stored));
+        assertEquals(
+                Optional.of(base),
+                NamedVariants.leadOfFollowerEditedAlone(bellyAlone, stored, forest),
+                "the refusal's text names no lead");
+        assertEquals(EditVerdict.OK, EditRules.check(baseMoved, forest, stored));
+        DinoData moved = EditRules.storedGenome(baseMoved, forest, stored);
+        assertNotEquals(storedBelly, moved.layerColour(belly), "the belly did not follow its base");
+        assertEquals(Phenotype.NONE, phenotype(moved), "the biome's variant was stored as a pick");
+    }
+
+    /**
+     * Below 100 % DNA "Save preset" sends the colours of the drive's biome variant, which the
+     * window and the preview show: the server keeps two of one shade apart as at 100 %, where the
+     * genome holds the pick of that variant (final fix pass, round 2).
+     */
+    @Test
+    void aPresetBelowFullDnaIsKeptApartOnTheBiomeVariant() {
+        BaseSpecies species = linkedTwoSets();
+        VariantLayer base = new VariantLayer(SORNA, "base");
+        VariantLayer belly = new VariantLayer(SORNA, "belly");
+        Map<VariantLayer, LayerColour> oneShade =
+                Map.of(base, hsl(20, 40, 40), belly, hsl(20, 40, 40));
+        Phenotype sorna = new Phenotype(Optional.of(SORNA), Optional.empty(), Optional.empty());
+
+        Map<VariantLayer, LayerColour> below =
+                ApplyColours.resolvedPreset(
+                        oneShade, clean(), context(biomeDrive(0.99, BiomeGroup.FOREST), species));
+
+        assertNotEquals(below.get(base), below.get(belly), "the shown colours are one shade");
+        assertEquals(
+                ApplyColours.resolvedPreset(
+                        oneShade, withPhenotype(clean(), sorna), context(fullDrive(), species)),
+                below);
     }
 
     /** A species with no listed variant, as each of the six, prints the stored genome itself. */

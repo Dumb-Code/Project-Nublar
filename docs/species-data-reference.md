@@ -11,7 +11,7 @@ How to read the table:
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement` and `look` are optional, and no Beta file has them yet.
+- The blocks `movement` and `look` are optional. All six Beta files have `look`, and none has `movement` yet.
 
 ## Keys
 

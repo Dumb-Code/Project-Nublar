@@ -6,9 +6,13 @@ import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -35,11 +39,15 @@ public final class EditViews {
      * @return the view: the menu id, the Sequencer's view version now, the hidden colours beside
      *     its genome, the first two layers of the genome that look alike, and the linked layers,
      *     the variants and the named variants of its base species. The genes of a named variant are
-     *     those that the server gives a pick: cut to the gene sliders' range at 100 % DNA
+     *     those that the server gives a pick: cut to the gene sliders' range at 100 % DNA. The
+     *     layers are those of the variant that the animal draws, below 100 % DNA the biome's
+     *     ({@link NamedVariants#withBiomeVariant}), as the server's colour rules read them
      */
     public static EditViewPayload of(int containerId, SequencerBlockEntity sequencer) {
-        DinoData genome = sequencer.getDinoData();
-        BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
+        DinoData stored = sequencer.getDinoData();
+        BaseSpecies base = BaseSpecies.of(stored.getBaseDino(), SpeciesRegistry::get);
+        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
+        DinoData genome = NamedVariants.withBiomeVariant(stored, EditContext.of(drive, base));
         double minDifference = NublarConfig.colours().gates().minDifference();
         Optional<Map.Entry<VariantLayer, VariantLayer>> tooClose =
                 ApplyColours.firstClosePair(genome, base, minDifference);

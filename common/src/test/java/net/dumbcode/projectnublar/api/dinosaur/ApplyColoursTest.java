@@ -305,7 +305,9 @@ class ApplyColoursTest {
         assertEquals(red, stored.get(CREST));
         assertInWindow(red, stored.get(TIP));
         assertEquals(30, LayerTint.hueOf(stored.get(TIP).rgb()) * 360, 1.5);
-        assertEquals(stored, ApplyColours.resolvedPreset(wish, genome(Map.of()), LINKED));
+        assertEquals(
+                stored,
+                ApplyColours.resolvedPreset(wish, genome(Map.of()), context(freeDrive(), LINKED)));
     }
 
     /** A preset can set both layers of a link: its follower colour counts, not the stored step. */
@@ -465,12 +467,15 @@ class ApplyColoursTest {
 
         Map<VariantLayer, LayerColour> preset =
                 ApplyColours.resolvedPreset(
-                        Map.of(BASE, BROWN, BELLY, close, BACK, LayerColour.UNSET), genome, PLAIN);
+                        Map.of(BASE, BROWN, BELLY, close, BACK, LayerColour.UNSET),
+                        genome,
+                        context(freeDrive(), PLAIN));
 
         assertEquals(Set.of(BASE, BELLY), preset.keySet());
         assertApart(preset.get(BASE), preset.get(BELLY));
         Map<VariantLayer, LayerColour> apart = Map.of(BASE, BROWN, BELLY, GREEN);
-        assertEquals(apart, ApplyColours.resolvedPreset(apart, genome, PLAIN));
+        assertEquals(
+                apart, ApplyColours.resolvedPreset(apart, genome, context(freeDrive(), PLAIN)));
     }
 
     /** The preset of a female can colour the layers of the male, who then shows them. */
@@ -489,7 +494,7 @@ class ApplyColoursTest {
                 ApplyColours.resolvedPreset(
                         Map.of(BASE, GREEN, BELLY, BROWN, BACK, BROWN, CREST, BROWN),
                         female,
-                        species);
+                        context(freeDrive(), species));
 
         assertApart(preset.get(BELLY), preset.get(BACK));
         assertEquals(GREEN, preset.get(BASE));

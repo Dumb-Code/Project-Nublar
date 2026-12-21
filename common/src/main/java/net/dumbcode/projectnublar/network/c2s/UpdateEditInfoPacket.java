@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.network.c2s;
 import java.util.Objects;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.ApplyColours;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -11,6 +10,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -114,7 +114,7 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos, int viewVersion,
                 DriveData drive =
                         DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
                 detail =
-                        ApplyColours.leadOfFollowerEditedAlone(
+                        NamedVariants.leadOfFollowerEditedAlone(
                                         info, sequencer.getDinoData(), EditContext.of(drive, base))
                                 .map(VariantLayer::layer)
                                 .orElse("");

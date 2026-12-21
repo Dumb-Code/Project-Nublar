@@ -92,7 +92,6 @@ final class GeneControl {
     private boolean pressed;
     private boolean pending;
     private boolean dragging;
-    private @Nullable DinoData dragStart;
     private boolean shown;
     private int slide;
     private int pipStart;
@@ -150,7 +149,8 @@ final class GeneControl {
         this.choices = screen.addPageWidget(new ChoiceList(this::change));
         this.layers =
                 screen.addPageWidget(
-                        new ChoiceList.Layers(this::change, this::release, page::storedGenome));
+                        new ChoiceList.Layers(
+                                this::change, this::release, page.candidate()::storedGenome));
         screen.addPageWidget(this.pips);
         screen.addPageWidget(this.donors);
         place(0);
@@ -334,8 +334,7 @@ final class GeneControl {
         Genes.Gene gene = this.picked == null ? null : this.picked.gene();
         // The named variant sets the gene (D800): its slider and its Reset change nothing.
         if (gene != null && !this.model.namedVariantGenes().containsKey(gene)) {
-            DinoData start = this.dragStart == null ? this.model.candidate() : this.dragStart;
-            change(number(start, gene, percent));
+            change(number(this.page.candidate().startOf(this), gene, percent));
         }
     }
 
@@ -383,7 +382,6 @@ final class GeneControl {
         this.pressed = false;
         this.pending = false;
         this.dragging = false;
-        this.dragStart = null;
         setShown(false);
     }
 
@@ -515,7 +513,6 @@ final class GeneControl {
             this.pressed = true;
             this.dragging =
                     this.slider.isMouseOver(event.x(), event.y()) && !this.slider.isLocked();
-            this.dragStart = this.dragging ? this.model.candidate() : null;
         }
         return false;
     }
@@ -524,7 +521,6 @@ final class GeneControl {
         if (event.button() == 0 && this.pressed) {
             this.pressed = false;
             this.dragging = false;
-            this.dragStart = null;
             release();
         }
     }

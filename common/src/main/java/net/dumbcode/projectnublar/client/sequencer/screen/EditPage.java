@@ -12,7 +12,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditForm;
-import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -330,8 +329,8 @@ final class EditPage implements SequencerPage {
         this.shownTable = table;
         this.candidate.followView(EditView.current(), gates());
         DinoData server = serverGenome();
-        boolean followed = server != null && this.candidate.follow(server, gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
+        boolean followed = server != null && this.candidate.follow(server, gates());
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild(gates());
         }
@@ -381,10 +380,9 @@ final class EditPage implements SequencerPage {
         return EditCandidate.factsOf(base, projection, view, facts);
     }
 
-    /** Returns the genome that a pick is checked against ({@link EditCandidate#storedGenome}). */
-    @Nullable
-    DinoData storedGenome() {
-        return this.candidate.storedGenome();
+    /** Returns the page's candidate, for the page's controls and for the screen as it closes. */
+    EditCandidate candidate() {
+        return this.candidate;
     }
 
     /** Returns the three colours of a donor ({@link ColourRules#donorColours}). */
@@ -927,8 +925,8 @@ final class EditPage implements SequencerPage {
 
     /**
      * Puts the colour of a donor swatch on a layer as a try: the first swatch on the first swatch
-     * layer of the server's rule ({@link EditRules#donorSwatchLayers}), the second on the second;
-     * the swap changes the two. It works with the colour gene locked.
+     * layer of the server's rule ({@link ColourRules#swatchLayers}), the second on the second; the
+     * swap changes the two. It works with the colour gene locked.
      */
     private void putSwatch(int rgb, int swatch) {
         if (!this.candidate.hasModel()) {
@@ -937,7 +935,7 @@ final class EditPage implements SequencerPage {
         EditModel model = this.candidate.model();
         DinoData genome = model.candidate();
         List<VariantLayer> targets =
-                EditRules.donorSwatchLayers(this.colourTry.applyTo(genome), model.sources().base());
+                ColourRules.swatchLayers(this.colourTry.applyTo(genome), model);
         boolean toFirst = (swatch == 0) != this.colourTry.isSwapped();
         changeColourTry(
                 ColourRules.swatchTry(this.colourTry.colours(genome), targets, rgb, toFirst));

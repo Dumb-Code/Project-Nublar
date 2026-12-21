@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
+import net.dumbcode.projectnublar.api.dinosaur.SequencerEditState;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -211,10 +212,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private @Nullable DyeColor dyeColor;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
     private boolean oldSequencer;
-    /** The drive data in the slot as the Sequencer last saw them, null for none; never saved. */
-    private @Nullable DriveData seenDrive;
-    /** How often other drive data came into the slot since the load ({@link #viewVersion}). */
-    private int driveChanges;
+    /** The drive changes of the view version ({@link #viewVersion}); never saved. */
+    private final SequencerEditState editState = new SequencerEditState();
 
     /**
      * Makes the block entity; the Sequencer's block entity type calls this.
@@ -377,7 +376,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * did not write, plus {@link RuleReloads#count}; it only grows. In no save and no update tag.
      */
     public int viewVersion() {
-        return this.driveChanges + RuleReloads.count();
+        return this.editState.driveChanges() + RuleReloads.count();
     }
 
     /** Sends the Edit data to the clients again, as after a refused edit: a screen lets go. */
@@ -438,13 +437,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         if (drive == null) {
             return EditVerdict.NO_DRIVE;
         }
-        EditVerdict verdict = ColourPresets.check(colours, EditContext.of(drive, base));
+        EditContext context = EditContext.of(drive, base);
+        EditVerdict verdict = ColourPresets.check(colours, context);
         if (verdict == EditVerdict.OK
-                && rewriteDrive(
-                        drive,
-                        drive.withColourPreset(
-                                this.dinoData.getBaseDino(),
-                                ApplyColours.resolvedPreset(colours, this.dinoData, base)))) {
+                && rewriteDrive(drive, drive.withColourPreset(
+                        this.dinoData.getBaseDino(),
+                        ApplyColours.resolvedPreset(colours, this.dinoData, context)))) {
             setChanged();
         }
         return verdict;
@@ -549,37 +547,22 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Gives the run a copy of the Edit data, or the genome that Begin makes of them, with the
-     * drive's id. The hidden colours of the Edit data go with it, but a clean genome hides nothing.
+     * Gives the run the genome and the hidden colours that Begin chooses ({@link
+     * SequencerEditState#runStart}). For a dinosaur base a drive with no id gets one first.
      */
     private void beginRun(@Nullable BaseSpecies base) {
-        DinoData stored = this.dinoData;
+        EditContext context = null;
         // When the stored base was missing, takeDinosaurBase just checked a clean genome.
-        if (base == null || !base.dinosaur()) {
-            beginRun(stored.copy(), hiddenColours());
-            return;
+        if (base != null && base.dinosaur()) {
+            if (this.level instanceof ServerLevel server && nameDrive(server)) {
+                setChanged();
+            }
+            DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
+            context = EditContext.of(drive, base);
         }
-        if (this.level instanceof ServerLevel server && nameDrive(server)) {
-            setChanged();
-        }
-        DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
-        EditContext context = EditContext.of(drive, base);
-        DinoData chosen = EditRules.genomeToPrint(stored, context);
-        if (chosen == stored) {
-            beginRun(stored.copy(), hiddenColours());
-            return;
-        }
-        // Below 100 % DNA a clean genome has the biome's variant too.
-        DinoData clean = DefaultBase.cleanGenome(stored.getBaseDino());
-        boolean isClean = chosen.equals(EditRules.genomeToPrint(clean, context));
-        beginRun(
-                EditRules.storedGenome(chosen, context, chosen),
-                isClean ? HiddenColours.NONE : hiddenColours());
-    }
-
-    private void beginRun(DinoData genome, HiddenColours hidden) {
-        this.synthesis.begin(genome);
-        this.addedSave = this.addedSave.withRun(hidden);
+        var start = SequencerEditState.runStart(this.dinoData, hiddenColours(), context);
+        this.synthesis.begin(start.genome());
+        this.addedSave = this.addedSave.withRun(start.hidden());
     }
 
     /**
@@ -799,7 +782,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     @Override
     public void setChanged() {
         if (this.level instanceof ServerLevel server) {
-            seeDrive(driveInSlot());
+            this.editState.seeDrive(driveInSlot());
             this.sequence.slotsChanged();
             // After the run's check, so a drive that just went in has started the run again.
             takeHatchNews(server);
@@ -862,12 +845,6 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 && rewriteDrive(drive, HatchLedger.of(level).collect(drive));
     }
 
-    /** Counts drive data in the slot that differ from the ones the Sequencer last saw. */
-    private void seeDrive(@Nullable DriveData now) {
-        this.driveChanges += Objects.equals(now, this.seenDrive) ? 0 : 1;
-        this.seenDrive = now;
-    }
-
     /** Returns the data of the drive in the slot, or null when the slot holds no drive. */
     private @Nullable DriveData driveInSlot() {
         ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
@@ -888,7 +865,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         ItemStack stack = getItem(SequencerMachine.SLOT_STORAGE);
         ItemStack old = stack.copy();
         after.saveTo(stack);
-        this.seenDrive = after;
+        this.editState.ownDrive(after);
         this.sequence.driveRewritten(old);
         return true;
     }
@@ -971,7 +948,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.sequence.load(input);
         this.addedSave = HiddenColours.SavedCompound.load(input);
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
-        this.seenDrive = driveInSlot();
+        this.editState.ownDrive(driveInSlot());
     }
 
     /**

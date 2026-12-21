@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -27,9 +28,9 @@ public final class NamedVariants {
     /**
      * Checks a wish that passed the other steps of {@link EditRules#check}: first its named variant
      * pick, then the colour rules that need the stored genome ({@link ApplyColours#check}), on the
-     * wish with the skin that the server stores ({@link #withServerPick}). Only a new pick can be
-     * refused for itself. With any pick, an own edit of a gene that the pick sets must be the
-     * stored one: its bar is locked.
+     * wish with the skin that the server stores ({@link #withServerPick}) and that its animal draws
+     * ({@link #withBiomeVariant}). Only a new pick can be refused for itself. With any pick, an own
+     * edit of a gene that the pick sets must be the stored one: its bar is locked.
      *
      * @param wish the genome that the player's screen sent
      * @param stored the genome on the Sequencer before this wish
@@ -40,8 +41,28 @@ public final class NamedVariants {
     public static EditVerdict check(DinoData wish, DinoData stored, EditContext context) {
         EditVerdict verdict = checkPick(wish, stored, context);
         return verdict == EditVerdict.OK
-                ? ApplyColours.check(withServerPick(wish, stored, context), stored, context)
+                ? ApplyColours.check(drawnPick(wish, stored, context), stored, context)
                 : verdict;
+    }
+
+    /** The wish with the server's pick on the variant that its animal draws: the colours' skin. */
+    private static DinoData drawnPick(DinoData wish, DinoData stored, EditContext context) {
+        return withBiomeVariant(withServerPick(wish, stored, context), context);
+    }
+
+    /**
+     * Returns the lead of the first link follower that a wish edits alone, on the skin that {@link
+     * #check} reads, so the refusal's text names the lead that the check found.
+     *
+     * @param wish the genome that the player's screen sent
+     * @param stored the genome on the Sequencer before this wish
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return the lead; empty when no follower is edited alone
+     */
+    public static Optional<VariantLayer> leadOfFollowerEditedAlone(
+            DinoData wish, DinoData stored, EditContext context) {
+        DinoData drawn = drawnPick(wish, stored, context);
+        return ApplyColours.leadOfFollowerEditedAlone(drawn, stored, context);
     }
 
     private static EditVerdict checkPick(DinoData wish, DinoData stored, EditContext context) {
@@ -163,7 +184,9 @@ public final class NamedVariants {
     /**
      * Returns the wish as the server stores its look and its colours: the named variant pick of
      * {@link #withServerPick}, then the colours of the colour rules ({@link
-     * ApplyColours#resolved}), which read the layers of the pick's skin.
+     * ApplyColours#resolved}), which read the layers of the skin that its animal draws ({@link
+     * #withBiomeVariant}). Only the colours come from that skin: a variant of the biome is never
+     * stored.
      *
      * @param wish a genome that passed {@link #check}
      * @param stored the genome on the Sequencer that the check read
@@ -171,7 +194,11 @@ public final class NamedVariants {
      * @return {@code wish} itself when nothing changes, else a copy
      */
     public static DinoData resolved(DinoData wish, DinoData stored, EditContext context) {
-        return ApplyColours.resolved(withServerPick(wish, stored, context), stored, context);
+        DinoData picked = withServerPick(wish, stored, context);
+        Map<VariantLayer, LayerColour> colours =
+                ApplyColours.resolved(withBiomeVariant(picked, context), stored, context)
+                        .layerColours();
+        return colours.equals(picked.layerColours()) ? picked : picked.withLayerColours(colours);
     }
 
     /**
@@ -190,7 +217,23 @@ public final class NamedVariants {
      */
     public static DinoData printedGenome(DinoData stored, EditContext context) {
         DinoData kept = withoutLostPick(stored, stored, context);
-        DinoData genome = EditRules.allowedGenome(kept, context);
+        return withBiomeVariant(EditRules.allowedGenome(kept, context), context);
+    }
+
+    /**
+     * Returns a genome with the variant that its animal draws while the Phenotype gene is closed,
+     * below 100 % DNA: the one that the drive's biomes give ({@link EditRules#biomeVariant}), or
+     * the own set for none. Begin prints it ({@link #printedGenome}), and the colour rules of the
+     * Edit tab and of the check read its layers, so a colour lands on a layer that the preview and
+     * the clone draw. The check refuses each wish with a closed look, so a caller never stores the
+     * result: it is for the look and the layers only.
+     *
+     * @param genome the genome, such as a wish
+     * @param context the drive, the gene table, the editing values and the base species' facts
+     * @return {@code genome} itself while the gene is open, for a species with no variant and for a
+     *     genome with that variant; else a copy with no named variant
+     */
+    public static DinoData withBiomeVariant(DinoData genome, EditContext context) {
         EntityType<?> base = genome.getBaseDino();
         List<SpeciesData.Variant> variants = context.base().variantData();
         if (base == null || variants.isEmpty() || isPhenotypeOpen(genome, context)) {

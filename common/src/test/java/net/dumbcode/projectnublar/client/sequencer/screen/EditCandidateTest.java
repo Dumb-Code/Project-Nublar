@@ -42,6 +42,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -86,6 +87,12 @@ class EditCandidateTest {
     /** The first colour of the Blue Parrot's coat, the first coat of the parrot's file. */
     private static final int PARROT_BLUE = 0x112DEC;
 
+    private static final VariantLayer OWN_BASE = VariantLayer.ownSet(BaseSpecies.BASE_LAYER);
+    private static final LayerColour RED = LayerColour.of(0xFF0000);
+
+    /** The red that the server stored in place of the sent one, as a nudge does. */
+    private static final LayerColour NUDGED = LayerColour.of(0xE01010);
+
     private static EntityType<?> base;
     private static DinoData.EntityInfo greenParrot;
 
@@ -104,6 +111,9 @@ class EditCandidateTest {
     private final List<EntityType<?>> claims = new ArrayList<>();
 
     private DriveData drive = drive(100);
+
+    /** The editing values of the models, which a reload of the rules can change. */
+    private EditGates gates = GATES;
 
     /** The dinosaur that the Sequence tab selects, or null for none. */
     private @Nullable EntityType<?> selected;
@@ -169,6 +179,35 @@ class EditCandidateTest {
         candidate.release(apply);
 
         assertEquals(List.of(4, 6), this.sentVersions);
+    }
+
+    /**
+     * The gene slider is pressed, and a new view and the genome of another edit come before its
+     * first step: the hold takes that genome and that view together, and each later step works from
+     * them. So a wish never carries a newer version than the genome that it was built on, and never
+     * brings the older genome back (final fix 2, round 3).
+     */
+    @Test
+    void aHoldTakesItsStartAndItsVersionAtItsFirstChange() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        EditCandidate candidate = following(baseOnly());
+        assertEquals(baseOnly(), candidate.startOf(this.turtleSlider), "the start at the press");
+
+        DinoData other = baseOnly();
+        other.setGeneValue(Genes.byName("speed"), 5);
+        candidate.follow(other, GATES);
+        showView(4);
+        for (int share : new int[] {5, 10}) {
+            DinoData start = candidate.startOf(this.turtleSlider);
+            assertEquals(other, start, "the start of the step to " + share);
+            candidate.change(this.turtleSlider, withShare(start, EntityTypes.TURTLE, share));
+            showView(5);
+        }
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(withShare(other, EntityTypes.TURTLE, 10)), this.sent);
+        assertEquals(List.of(4), this.sentVersions);
     }
 
     /**
@@ -916,6 +955,295 @@ class EditCandidateTest {
         assertEquals(this.sent.getLast(), candidate.model().candidate());
     }
 
+    /**
+     * A reload of the rules raises the view version alone, with the same variants: the model takes
+     * the new editing values at once, so the page checks the next edit with the values of the
+     * version that it sends (final fix 1).
+     */
+    @Test
+    void aNewViewVersionWithTheSameVariantsMakesTheModelAgain() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        EditCandidate candidate = following(baseOnly());
+        candidate.followView(EditView.current(), GATES);
+        EditModel before = candidate.model();
+        this.gates = withStartingEditSlots(GATES.startingEditSlots() + 1);
+
+        showView(4);
+        candidate.followView(EditView.current(), GATES);
+
+        assertNotSame(before, candidate.model(), "the reload's view built no model");
+        assertEquals(this.gates, candidate.model().sources().gates());
+    }
+
+    /**
+     * Below 100 % DNA Begin prints the variant of the drive's biomes, the plains' Nublar here: the
+     * colour window and the donor swatches list its layers, as the server's colour check reads
+     * them, and the candidate holds no pick of it, which the check refuses (final fix 3).
+     */
+    @Test
+    void belowFullDnaTheColourWindowListsTheLayersOfTheBiomesVariant() {
+        EditView.open(MENU, answer -> {});
+        showSpeciesView(3, VARIANTS, List.of());
+        DNAData plains = dna(base, 0.99);
+        plains.setBiomeGroup(BiomeGroup.PLAINS);
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(plains)
+                        .withSample(dna(EntityTypes.TURTLE, 1.0))
+                        .withId(DRIVE_ID);
+
+        EditCandidate candidate = following(baseOnly());
+
+        EditModel model = candidate.model();
+        List<VariantLayer> nublar =
+                List.of(
+                        new VariantLayer("nublar", BaseSpecies.BASE_LAYER),
+                        new VariantLayer("nublar", "belly"));
+        assertEquals(Phenotype.NONE, lookOf(candidate), "the start holds the biome's variant");
+        assertEquals(nublar, ColourRules.layers(model));
+        assertEquals(nublar, ColourRules.swatchLayers(model.candidate(), model));
+    }
+
+    /**
+     * Apply sets the base, and the server stores another colour, as a nudge or a moved link
+     * follower does. A donor slider let go while the Apply waits sends nothing until the saved
+     * genome came, and then sends the stored colour, not the sent one, which the server would
+     * refuse as a follower edited alone (final fix 4).
+     */
+    @Test
+    void aReleaseWhileAnApplyWaitsGoesOutAfterItWithTheStoredColours() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        DinoData turtle = withShare(candidate.model().candidate(), EntityTypes.TURTLE, 10);
+
+        candidate.change(this.turtleSlider, turtle);
+        assertFalse(candidate.release(this.turtleSlider), "the release went while Apply waited");
+        assertFalse(candidate.isHeld());
+        refresh(candidate, colourTry, server);
+        assertEquals(1, this.sent.size());
+        colourTry.answered(1, EditVerdict.OK, server);
+        refresh(candidate, colourTry, savedWithNudge());
+
+        assertEquals(2, this.sent.size());
+        assertEquals(Map.of(OWN_BASE, NUDGED), this.sent.getLast().layerColours());
+        assertEquals(turtleShares(), this.sent.getLast().getEntityPercentages());
+        assertEquals(this.sent.getLast(), candidate.model().candidate());
+        assertFalse(colourTry.isActive(), "the stored colour stays as a try");
+    }
+
+    /**
+     * A donor slider held while the server answers an Apply and let go after the saved genome came:
+     * its release sends the stored colour, as the start of its hold had the sent one.
+     */
+    @Test
+    void aControlHeldThroughTheApplysAnswerSendsTheStoredColours() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        DinoData start = candidate.model().candidate();
+        candidate.change(this.turtleSlider, withShare(start, EntityTypes.TURTLE, 5));
+        colourTry.answered(1, EditVerdict.OK, server);
+        refresh(candidate, colourTry, savedWithNudge());
+
+        candidate.change(this.turtleSlider, withShare(start, EntityTypes.TURTLE, 10));
+        assertTrue(candidate.release(this.turtleSlider));
+
+        assertEquals(Map.of(OWN_BASE, NUDGED), this.sent.getLast().layerColours());
+        assertEquals(turtleShares(), this.sent.getLast().getEntityPercentages());
+    }
+
+    /**
+     * A slider is pressed while an Apply waits, and the saved genome comes before its first step:
+     * that step starts from the stored colours, not from the sent ones of the press (final fix 4,
+     * round 3).
+     */
+    @Test
+    void aSliderPressedBeforeTheSavedGenomeStartsFromTheStoredColours() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        DinoData pressed = candidate.startOf(this.turtleSlider);
+        assertEquals(Map.of(OWN_BASE, RED), pressed.layerColours());
+
+        colourTry.answered(1, EditVerdict.OK, server);
+        refresh(candidate, colourTry, savedWithNudge());
+        DinoData start = candidate.startOf(this.turtleSlider);
+        candidate.change(this.turtleSlider, withShare(start, EntityTypes.TURTLE, 10));
+
+        assertTrue(candidate.release(this.turtleSlider));
+        assertEquals(Map.of(OWN_BASE, NUDGED), this.sent.getLast().layerColours());
+        assertEquals(turtleShares(), this.sent.getLast().getEntityPercentages());
+    }
+
+    /**
+     * An Apply takes the red off, and the player picks another base while it waits. The server
+     * refuses the Apply, so the horse keeps its red: the clean donkey that waited goes out with no
+     * colour of the horse (final fix pass, round 3).
+     */
+    @Test
+    void aRefusedApplyPutsNoColourOnAnotherBase() {
+        this.drive = freeColourDrive().withSample(dna(EntityTypes.DONKEY, 1.0));
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly().withLayerColours(Map.of(OWN_BASE, RED));
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        colourTry.set(Map.of(), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()));
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
+        DinoData donkey = EditModel.cleanGenome(EntityTypes.DONKEY);
+        candidate.change(this.turtleSlider, donkey);
+        candidate.release(this.turtleSlider);
+
+        colourTry.answered(1, EditVerdict.COLOUR_LINKED_FOLLOWER, server);
+        refresh(candidate, colourTry, synced(server));
+
+        assertEquals(2, this.sent.size());
+        assertEquals(donkey, this.sent.getLast(), "the horse's red went on the donkey");
+    }
+
+    /**
+     * The screen closes while a release waits for an Apply: the release goes out at once, one time,
+     * with the version of its hold. With nothing that waits, a close sends nothing (round 3).
+     */
+    @Test
+    void aCloseSendsTheReleaseThatWaits() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        EditCandidate candidate = following(baseOnly(), colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        candidate.sendWaiting();
+        assertEquals(1, this.sent.size(), "a close with nothing that waits sent something");
+        DinoData turtle = withShare(candidate.model().candidate(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+        showView(4);
+
+        candidate.sendWaiting();
+        candidate.sendWaiting();
+
+        assertEquals(List.of(this.sent.getFirst(), turtle), this.sent);
+        assertEquals(List.of(3, 3), this.sentVersions);
+    }
+
+    /**
+     * The server refuses an Apply and syncs its old genome again: a release that waited for the
+     * answer goes out without the refused colour.
+     */
+    @Test
+    void aReleaseThatWaitedForARefusedApplyLeavesItsColourOut() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        candidate.change(
+                this.turtleSlider,
+                withShare(candidate.model().candidate(), EntityTypes.TURTLE, 10));
+        assertFalse(candidate.release(this.turtleSlider));
+
+        colourTry.answered(1, EditVerdict.STALE_VIEW, server);
+        refresh(candidate, colourTry, synced(server));
+
+        assertEquals(2, this.sent.size());
+        assertEquals(Map.of(), this.sent.getLast().layerColours());
+        assertEquals(turtleShares(), this.sent.getLast().getEntityPercentages());
+    }
+
+    /**
+     * Another player's edit, or a sample on the drive, syncs the old genome while an Apply waits:
+     * the page keeps the sent colour and the edit slot that it takes. So an edit in the last slot
+     * waits, one more is refused at once with its reason, and the one that waits still goes out
+     * (final fix pass, round 2: the page counted without the colour, took both edits and lost them
+     * when the Apply landed).
+     */
+    @Test
+    void aSyncBeforeTheAnswerKeepsTheSlotOfTheSentColour() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+
+        DinoData between = synced(server);
+        refresh(candidate, colourTry, between);
+        assertEquals(1, candidate.model().editsUsed(), "the sync took the sent colour away");
+        DinoData speed = candidate.model().candidate().copy();
+        speed.setGeneValue(Genes.byName("speed"), 5);
+        candidate.change(this.wolfSlider, speed);
+        candidate.release(this.wolfSlider);
+        DinoData third = candidate.model().candidate().copy();
+        third.setGeneValue(Genes.byName("immunity"), 5);
+        candidate.change(this.turtleSlider, third);
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(EditVerdict.TOO_MANY_EDITS), this.refusals);
+        assertEquals(speed, candidate.model().candidate(), "the refusal took the waiting edit");
+        colourTry.answered(1, EditVerdict.OK, between);
+        refresh(candidate, colourTry, savedWithNudge());
+        assertEquals(1, this.refusals.size(), "the edit that waited was refused");
+        assertEquals(2, this.sent.size());
+        assertEquals(speed.withLayerColours(Map.of(OWN_BASE, NUDGED)), this.sent.getLast());
+    }
+
+    /** A pick that is only looked at while an Apply waits goes back to the edit that waits. */
+    @Test
+    void aDiscardWhileAnApplyWaitsKeepsTheReleaseThatWaits() {
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        DinoData turtle = withShare(candidate.model().candidate(), EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, turtle);
+        candidate.release(this.turtleSlider);
+
+        candidate.change(this.wolfSlider, withShare(turtle, EntityTypes.WOLF, 10));
+        candidate.discard(this.wolfSlider);
+
+        assertEquals(turtle, candidate.model().candidate());
+        colourTry.answered(1, EditVerdict.OK, server);
+        refresh(candidate, colourTry, savedWithNudge());
+        assertEquals(turtleShares(), this.sent.getLast().getEntityPercentages());
+    }
+
+    /**
+     * The drive is swapped for one that allows less while a release waits for an Apply: the edit
+     * passed the check when the player let go, so the screen gives no reason of the new drive. It
+     * goes out with the version of its hold, and the server refuses it as stale, as any late edit.
+     */
+    @Test
+    void aReleaseThatWaitedThroughADriveSwapEndsAsAStaleEdit() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        this.drive = freeColourDrive();
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        applyRed(candidate, colourTry);
+        DinoData speed = candidate.model().candidate().copy();
+        speed.setGeneValue(Genes.byName("speed"), 5);
+        candidate.change(this.wolfSlider, speed);
+        candidate.release(this.wolfSlider);
+
+        this.drive = DriveData.EMPTY;
+        showView(4);
+        candidate.rebuild(GATES);
+        colourTry.answered(1, EditVerdict.OK, server);
+        refresh(candidate, colourTry, savedWithNudge());
+
+        assertEquals(List.of(), this.refusals, "the screen refused an edit that it had passed");
+        assertEquals(List.of(3, 3), this.sentVersions);
+    }
+
     // Fixtures.
 
     /** The Phenotype pick of a candidate. */
@@ -932,15 +1260,70 @@ class EditCandidateTest {
 
     /** A candidate that follows {@code server}, with models of the test's drive. */
     private EditCandidate following(DinoData server) {
+        return following(server, this::recordSend);
+    }
+
+    /** A candidate that follows {@code server} and sends through {@code send}. */
+    private EditCandidate following(DinoData server, EditCandidate.Send send) {
         EditCandidate candidate =
                 new EditCandidate(
                         this::model,
-                        this::recordSend,
+                        send,
                         this.refusals::add,
                         () -> AnimalPicker.firstBase(pool(), this.selected),
                         this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
+    }
+
+    /** One refresh of the page: the try sees the client's genome first, then the candidate. */
+    private static void refresh(EditCandidate candidate, ColourTry colourTry, DinoData client) {
+        colourTry.follow(client);
+        candidate.follow(client, GATES);
+    }
+
+    /** The genome that the server saved for the first send, with a nudged red. */
+    private DinoData savedWithNudge() {
+        return synced(this.sent.getFirst().withLayerColours(Map.of(OWN_BASE, NUDGED)));
+    }
+
+    /** The donors of the base with the turtle at 10 %, which the tests' donor slider sets. */
+    private static Map<DinoData.EntityInfo, Double> turtleShares() {
+        return withShare(baseOnly(), EntityTypes.TURTLE, 10).getEntityPercentages();
+    }
+
+    /** Tries red on the own base and applies it, as the colour window's Apply does. */
+    private void applyRed(EditCandidate candidate, ColourTry colourTry) {
+        colourTry.set(Map.of(OWN_BASE, RED), candidate.model().candidate());
+        EditModel tried = model(colourTry.applyTo(candidate.model().candidate()));
+        assertEquals(EditVerdict.OK, tried.verdict(), "the drive refuses red");
+        assertNull(ColourRules.apply(candidate, colourTry, new PresetSave(), tried));
+        assertTrue(colourTry.isAwaited());
+    }
+
+    /** The editing values with another count of starting edit slots, as a reload can give. */
+    private static EditGates withStartingEditSlots(int slots) {
+        EditGates d = GATES;
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                slots,
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance(),
+                d.baseMinShare());
     }
 
     /** A view with the variants and named variants of the base species reaches the screen. */
@@ -1005,7 +1388,7 @@ class EditCandidateTest {
                 new EditModel.Sources(
                         this.drive,
                         GeneTable.current(),
-                        GATES,
+                        this.gates,
                         RiskCoefficients.DEFAULTS,
                         isDinosaur(species) ? dinosaurFacts(species) : BaseSpecies.NOT_A_DINOSAUR,
                         type -> DIM));
@@ -1139,6 +1522,13 @@ class EditCandidateTest {
         genome.setBaseDino(base);
         genome.setBasePercentage(100);
         return genome;
+    }
+
+    /** The test's full drive with a sample of each fish colour: it allows free colours. */
+    private static DriveData freeColourDrive() {
+        DNAData fish = dna(EntityTypes.TROPICAL_FISH, 1.0);
+        fish.setAllVariants(DriveData.GENE_COLOURS.stream().map(DyeColor::getName).toList());
+        return drive(100).withSample(fish);
     }
 
     /** A drive with an id, {@code basePercent} of the base, and all of the turtle and wolf. */

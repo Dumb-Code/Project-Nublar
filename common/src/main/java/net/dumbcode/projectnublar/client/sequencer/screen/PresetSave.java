@@ -28,13 +28,14 @@ final class PresetSave {
     }
 
     /**
-     * Returns true when there is nothing to save: the shown genome has no layer colour, and the
-     * server refuses an empty preset ({@code ColourPresets.check}). Save preset is off then.
+     * Returns true when there is nothing to save: no shown layer has a colour ({@link
+     * ColourRules#presetColours}), and the server refuses an empty preset ({@code
+     * ColourPresets.check}). Save preset is off then.
      *
      * @param shown the model of the candidate with the try
      */
     static boolean isEmpty(EditModel shown) {
-        return shown.candidate().layerColours().isEmpty();
+        return ColourRules.presetColours(shown).isEmpty();
     }
 
     /**

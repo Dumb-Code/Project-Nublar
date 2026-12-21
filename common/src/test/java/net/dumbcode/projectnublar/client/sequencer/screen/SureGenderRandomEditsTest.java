@@ -283,6 +283,9 @@ class SureGenderRandomEditsTest {
         /** True while a click on the gender control holds the candidate, set by that click. */
         private boolean genderClick;
 
+        /** True while the release of such a click waits for the end of an Apply's wait. */
+        private boolean clickWaits;
+
         /** The candidate that the player's last control made. */
         private @Nullable DinoData attempted;
 
@@ -307,6 +310,7 @@ class SureGenderRandomEditsTest {
             this.clientDrive = server.drive == null ? DriveData.EMPTY : server.drive;
             this.shownDrive = DriveData.EMPTY;
             this.colourTry = new ColourTry();
+            this.clickWaits = false;
             this.candidate =
                     new EditCandidate(
                             this::model,
@@ -330,7 +334,9 @@ class SureGenderRandomEditsTest {
 
         private int send(DinoData wish, int viewVersion) {
             assertTrue(
-                    this.genderClick || !wish.genderSure(), "an edit with no click asks for sure");
+                    this.genderClick || this.clickWaits || !wish.genderSure(),
+                    "an edit with no click asks for sure");
+            this.clickWaits = false;
             this.sends++;
             this.wishesOnTheWay.add(new Sent(wish, this.sends));
             return this.sends;
@@ -350,8 +356,8 @@ class SureGenderRandomEditsTest {
         private void tick() {
             boolean driveChanged = this.clientDrive != this.shownDrive;
             this.shownDrive = this.clientDrive;
-            boolean followed = this.candidate.follow(this.clientGenome, GATES);
             this.colourTry.follow(this.clientGenome);
+            boolean followed = this.candidate.follow(this.clientGenome, GATES);
             if (!followed && (driveChanged || !this.candidate.hasModel())) {
                 this.candidate.rebuild(GATES);
             }
@@ -386,7 +392,11 @@ class SureGenderRandomEditsTest {
             if (!kept.equals(this.candidate.model().candidate())) {
                 this.candidate.change(control, kept);
             }
+            boolean waits = this.candidate.waitsForApply();
             this.candidate.release(control);
+            // A refused release went back, so the candidate has no sure pick of this click then.
+            boolean isSure = this.candidate.model().candidate().genderSure();
+            this.clickWaits |= waits && this.genderClick && isSure;
         }
 
         private boolean hasNothingOnTheWay() {
@@ -620,6 +630,8 @@ class SureGenderRandomEditsTest {
                 return "another tab and back";
             }
             if (chance(30)) {
+                // SequencerScreen#onClose
+                screen.candidate.sendWaiting();
                 screen.open(this.server);
                 return "reopen";
             }

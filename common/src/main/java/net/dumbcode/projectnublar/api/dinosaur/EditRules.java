@@ -1053,17 +1053,17 @@ public final class EditRules {
     }
 
     /**
-     * The donor swatch rule of a genome, or null while the drive allows colours of the player's own
-     * ({@link #canColourFreely}): the colour that the player picked ({@link LayerColour#picked})
-     * must be a swatch of a donor in the mix on one of the {@link #donorSwatchLayers}.
+     * The donor swatch rule, or null with free colours ({@link #canColourFreely}): each picked
+     * colour ({@link LayerColour#picked}) is a donor swatch on a swatch layer of the drawn variant.
      */
     private static @Nullable Swatches swatchRule(
             DinoData genome, EditContext context, double baseDna) {
         if (canColourFreely(context.drive(), baseDna, context.gates())) {
             return null;
         }
+        DinoData drawn = NamedVariants.withBiomeVariant(genome, context);
         return new Swatches(
-                donorSwatchLayers(genome, context.base()), donorSwatches(genome, context.table()));
+                donorSwatchLayers(drawn, context.base()), donorSwatches(drawn, context.table()));
     }
 
     /**

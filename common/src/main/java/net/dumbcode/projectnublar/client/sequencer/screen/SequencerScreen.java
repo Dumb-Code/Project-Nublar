@@ -965,6 +965,14 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     @Override
+    public void onClose() {
+        // Before super.onClose(): it sends the container close packet, and the server takes no edit
+        // after that.
+        this.editPage.candidate().sendWaiting();
+        super.onClose();
+    }
+
+    @Override
     public void removed() {
         EditView.clear();
         super.removed();

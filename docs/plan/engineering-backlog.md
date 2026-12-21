@@ -2163,16 +2163,16 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
   - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
   - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
   - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
-- [ ] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.2 bake calls the same function later. F1.5b makes it, because it does not exist yet.
+- [x] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.2 bake calls the same function later. F1.5b makes it, because it does not exist yet.
 - [x] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
 - [x] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
   - Each colour layer saves its hidden colour or none, on the animal (`hidden_colours`) and as the item component `projectnublar:hidden_colours`, never in an entity data accessor or a block update tag.
   - The colour window shows it under the sliders: "Hidden: none" or the hidden colour.
-- [ ] Apply and presets follow the colour rules. Apply never refuses a colour for closeness: it nudges the pick, and the new view shows the saved colour.
+- [x] Apply and presets follow the colour rules. Apply never refuses a colour for closeness: it nudges the pick, and the new view shows the saved colour.
   - Apply refuses an edit of a linked follower alone ("Linked to <lead>"). A linked follower moves with its lead.
   - "Too close: <a> and <b>" shows in the Advanced view as information only, for a drive pair that the next clone nudges (D796, BD-31).
-- [ ] The species file check holds the palette rules: a palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less fails the file (D436; BD-35, row G2b).
-- [ ] The Brachiosaurus no longer rolls too red. Its palettes stay near its skin colours.
+- [x] The species file check holds the palette rules: a palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less fails the file (D436; BD-35, row G2b).
+- [x] The Brachiosaurus no longer rolls too red. Its palettes stay near its skin colours.
 
 #### Named variants
 
@@ -2214,7 +2214,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
   - Below that the look is rolled. The roll stays the same for a genome: a scroll through the list never rolls again.
 - [x] Saturation, opacity and tint strength each do a different, visible thing. Each has a tooltip and shows at once in the preview (lead, 2026-12-13). Today opacity does nothing, and the other two look the same.
 - [x] The colour window lists every editable colour layer of the species. The Velociraptor has its own layers on today's model (D935).
-- [ ] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
+- [x] Below 100 % DNA the Phenotype list shows the variant that the biome decides (D811).
 
 #### Fossil and Amber Ore (from F1.4c)
 

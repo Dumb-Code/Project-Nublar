@@ -34,8 +34,17 @@ import org.jetbrains.annotations.Nullable;
  * that genome, and a refusal of the check gives its reason to the page. While a sent candidate
  * waits for the server's answer, the sent candidate stands in for the Sequencer's genome, so a
  * quick change back to the old value is sent too. A send carries the version of the view that the
- * edit began on ({@link EditView}): the one at the first change of a hold, so a drive swapped
- * during a drag never gives the old candidate the new version (D927).
+ * edit began on ({@link EditView}): the one at the first change of a hold, taken together with the
+ * genome that the hold starts from ({@link #startOf}), so a drive swapped during a drag never gives
+ * the old candidate the new version (D927).
+ *
+ * <p>The server can store other colours than an Apply sent: it moves a link follower with its lead
+ * and nudges a colour that comes too close to another (D796). So while the colours of an Apply wait
+ * for the server ({@link Send#holds}), the sent candidate stands for the server's genome, no sync
+ * takes its place, and a release that passes the check waits ({@link #waiting}). At the end of the
+ * wait it goes out with the stored colour on each layer that still has the sent one ({@link
+ * #takeAppliedColours}), and the server checks it again: a drive that changed meanwhile refuses it
+ * as any late edit.
  *
  * <p>While no control is held, the candidate follows the Sequencer's genome when the server syncs a
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
@@ -81,11 +90,29 @@ final class EditCandidate {
     /** The control that changed the candidate and has not let go yet; null for none. */
     private @Nullable Object heldControl;
 
+    /** The candidate before the first change of {@link #heldControl} ({@link #startOf}). */
+    private DinoData heldStart = this.candidate;
+
     /** The view version at the start of the hold: its release sends with it. */
     private int heldViewVersion = EditView.NO_VERSION;
 
     /** The candidate last sent, from the send until the server syncs its genome; null for none. */
     private @Nullable DinoData awaited;
+
+    /**
+     * The candidate that the releases during the wait of an Apply made, until the wait ends ({@link
+     * #followApply}); null for none.
+     */
+    private @Nullable Waiting waiting;
+
+    /** True from a look at the wait of an Apply ({@link Send#holds}) until its end is taken. */
+    private boolean applyWaitSeen;
+
+    /**
+     * The colours that the server stored for the last Apply beside the ones sent, from the end of
+     * its wait until the next release or start from the server's genome; null for none.
+     */
+    private @Nullable StoredColours applied;
 
     /**
      * The editing values of a change of the sources while a control held the candidate: the start
@@ -139,7 +166,9 @@ final class EditCandidate {
      * Takes the Sequencer's genome as the candidate, unless a control is held: when its content
      * changed, or when a sent candidate waits for the server's answer. The candidate is the genome
      * in the page's form, or a clean genome of its base ({@link #startFrom}). Builds the new model
-     * then.
+     * then. While the colours of an Apply wait, a synced genome is of another submission and
+     * changes nothing: the server stores the Apply over it, or refuses it and syncs again. The end
+     * of that wait comes first ({@link #followApply}).
      *
      * @param server the Sequencer's genome as the client has it; a new object at each sync
      * @param gates the editing values
@@ -147,7 +176,11 @@ final class EditCandidate {
      */
     boolean follow(DinoData server, EditGates gates) {
         Objects.requireNonNull(server, "server");
-        if (server == this.followed || this.heldControl != null) {
+        if (this.send.holds()) {
+            this.applyWaitSeen = true;
+            return false;
+        }
+        if (followApply(server) || server == this.followed || this.heldControl != null) {
             return false;
         }
         // The client loads a new object at each block update; only new content is a change,
@@ -163,6 +196,46 @@ final class EditCandidate {
     }
 
     /**
+     * Takes the end of the wait of an Apply, by the server's refusal or by its synced genome
+     * ({@link ColourTry}): notes the server's colours beside the sent ones ({@link #applied}) and
+     * sends the candidate that waited for them, with the view version of its first hold. The screen
+     * checked it at its release and does not check it again: what changed since is the server's to
+     * refuse.
+     *
+     * @param server the Sequencer's genome as the client has it
+     * @return true when the waiting candidate went out, which stands for this genome then
+     */
+    private boolean followApply(DinoData server) {
+        if (!this.applyWaitSeen) {
+            return false;
+        }
+        this.applyWaitSeen = false;
+        DinoData sent = lastSent();
+        StoredColours colours = StoredColours.of(sent, server);
+        this.applied = colours;
+        Waiting next = this.waiting;
+        if (next == null) {
+            return false;
+        }
+        this.waiting = null;
+        if (this.heldControl == null) {
+            takeAppliedColours();
+        }
+        send(colours.applyTo(next.genome()), colours.applyTo(sent), next.viewVersion());
+        this.followed = server;
+        return true;
+    }
+
+    /**
+     * Returns true while the colours of an Apply wait for the server, or came and the candidate has
+     * not taken them yet ({@link #followApply}): then no release sends, and no Apply ({@link
+     * ColourRules#apply}).
+     */
+    boolean waitsForApply() {
+        return this.send.holds() || this.applyWaitSeen;
+    }
+
+    /**
      * Starts the candidate and its model from the genome that Begin makes of the Sequencer's genome
      * on the drive in the slot ({@link EditRules#genomeToPrint}), in the page's form ({@link
      * EditForm}). So the page shows what synthesis prints. With no drive or too little DNA for the
@@ -173,6 +246,9 @@ final class EditCandidate {
      */
     private void startFrom(DinoData server, EditGates gates) {
         this.restartGates = null;
+        // A start from the server's genome holds its colours: nothing to take from an Apply.
+        this.applyWaitSeen = false;
+        this.applied = null;
         EditModel start = this.modelOf.apply(EditForm.of(server, gates));
         this.withoutBase = !start.sources().base().dinosaur();
         if (this.withoutBase) {
@@ -271,9 +347,10 @@ final class EditCandidate {
     /**
      * Installs a changed candidate from a control of the page and builds its model at once. The
      * control holds the candidate until it lets go ({@link #release}); the first change of a hold
-     * notes the version of the view now ({@link EditView}), which the release sends. A change drops
-     * the colours that the drive locks in the start ({@link #withoutLocked}); a control that is
-     * back at the start changes nothing and keeps them.
+     * notes the candidate that it starts from ({@link #startOf}) and the version of the view now
+     * ({@link EditView}), which the release sends. A change drops the colours that the drive locks
+     * in the start ({@link #withoutLocked}); a control that is back at the start changes nothing
+     * and keeps them.
      *
      * @param control the control that changed it, such as a donor slider
      * @param next the new candidate; the model keeps its own copy
@@ -283,12 +360,28 @@ final class EditCandidate {
         if (this.heldControl == null) {
             this.heldViewVersion = EditView.version();
         }
+        if (control != this.heldControl) {
+            this.heldStart = this.candidate;
+        }
+        this.applyWaitSeen |= this.send.holds();
         this.heldControl = Objects.requireNonNull(control, "control");
         Objects.requireNonNull(next, "next");
         boolean dropsLocked = !this.lockedColours.isEmpty() && !next.equals(this.unchanged);
         this.candidate =
                 dropsLocked ? next.withLayerColours(withoutLocked(next.layerColours())) : next;
         buildModel();
+    }
+
+    /**
+     * Returns the genome that the changes of a control start from, such as each step of a slider's
+     * drag: the candidate before the first change of its hold, or now while it holds nothing. A
+     * press alone takes no start: another genome can come before the first step, such as the one
+     * that the server saved for an Apply, and an older start would bring its colours back.
+     *
+     * @param control the control
+     */
+    DinoData startOf(Object control) {
+        return control == this.heldControl ? this.heldStart : this.candidate;
     }
 
     /**
@@ -309,22 +402,31 @@ final class EditCandidate {
      * hold, with the view version of the hold's start: the candidate last sent while its answer is
      * awaited, else the Sequencer's genome. Any other candidate goes back to that genome ({@link
      * #goBack}); when the check refused it, its reason goes to the page, so the player sees why.
-     * The release of another control does nothing.
+     * The release of another control does nothing. While the colours of an Apply wait ({@link
+     * #waitsForApply}), a candidate that would go out waits for them ({@link #followApply}); the
+     * first release after them takes the colours that the server stored for that Apply ({@link
+     * #takeAppliedColours}).
      *
      * @param control the control that the player let go of
-     * @return true when the release sent the candidate
+     * @return true when the release sent the candidate, false also when the candidate waits
      */
     boolean release(Object control) {
         if (control != this.heldControl) {
             return false;
         }
         this.heldControl = null;
+        takeAppliedColours();
         DinoData expected = expected();
         EditModel shown = model();
         if (shown.isSendable(expected)) {
-            DinoData sent = shown.candidate();
-            this.awaited = sent;
-            this.send.send(wishOf(sent, expected), this.heldViewVersion);
+            DinoData next = shown.candidate();
+            if (waitsForApply()) {
+                Waiting before = this.waiting;
+                int version = before == null ? this.heldViewVersion : before.viewVersion();
+                this.waiting = new Waiting(next, version);
+                return false;
+            }
+            send(next, expected, this.heldViewVersion);
             return true;
         }
         boolean changed = !this.candidate.equals(expected);
@@ -337,10 +439,54 @@ final class EditCandidate {
     }
 
     /**
+     * Sends the candidate that waits for the end of an Apply's wait at once, with the colours that
+     * the page has; the server judges it. The screen calls it before it closes: no later refresh
+     * sends that candidate, and the server takes no edit of a closed menu.
+     */
+    void sendWaiting() {
+        Waiting next = this.waiting;
+        if (next != null) {
+            this.waiting = null;
+            send(next.genome(), lastSent(), next.viewVersion());
+        }
+    }
+
+    private void send(DinoData next, DinoData expected, int viewVersion) {
+        this.awaited = next;
+        this.send.send(wishOf(next, expected), viewVersion);
+    }
+
+    /**
+     * Gives the candidate, the sent one and the start the colours that the server stored for the
+     * last Apply, on each layer that still has the sent colour ({@link ColourTry#rebased}). So a
+     * control whose start was taken before they came, such as a held slider, never sends the sent
+     * colours back: the server would refuse a moved follower that seems edited alone.
+     */
+    private void takeAppliedColours() {
+        StoredColours colours = this.applied;
+        if (colours == null) {
+            return;
+        }
+        // Once: a later Apply of the sent colour is the player's own wish.
+        this.applied = null;
+        DinoData sent = this.awaited;
+        if (sent != null) {
+            this.awaited = colours.applyTo(sent);
+        }
+        this.unchanged = colours.applyTo(this.unchanged);
+        DinoData next = colours.applyTo(this.candidate);
+        if (next != this.candidate) {
+            this.candidate = next;
+            buildModel();
+        }
+    }
+
+    /**
      * Ends the hold of a control and never sends: the candidate goes back to the genome the server
      * will hold ({@link #goBack}), as for a refused release, but with no reason. For a candidate
      * that is only looked at, such as a base below the clone threshold in the preview (decision
-     * 23). The discard of another control does nothing.
+     * 23). The discard of another control does nothing. The genome goes back with the colours that
+     * the server stored for the last Apply ({@link #takeAppliedColours}).
      *
      * @param control the control whose candidate is dropped
      */
@@ -349,6 +495,7 @@ final class EditCandidate {
             return;
         }
         this.heldControl = null;
+        takeAppliedColours();
         goBack(expected());
     }
 
@@ -363,20 +510,28 @@ final class EditCandidate {
         return wasSure ? sent.withGenderChoice(choice, false) : sent;
     }
 
-    /** The genome that the server will hold: the last send while it waits, else the start. */
+    /**
+     * The genome that the server will hold: the candidate that waits for the end of an Apply's
+     * wait, else the last one sent.
+     */
     private DinoData expected() {
+        return this.waiting != null ? this.waiting.genome() : lastSent();
+    }
+
+    /** The last send while its answer is awaited, else the start. */
+    private DinoData lastSent() {
         return this.awaited != null ? this.awaited : this.unchanged;
     }
 
     /**
-     * Returns the Sequencer's genome that a pick is checked against: the candidate last sent while
-     * its answer is awaited, else the genome last synced; null before the first sync. A named
-     * variant that the server will keep is tested with its stored genes ({@link
+     * Returns the Sequencer's genome that a pick is checked against: the candidate last sent, or
+     * let go to be sent, while its answer is awaited, else the genome last synced; null before the
+     * first sync. A named variant that the server will keep is tested with its stored genes ({@link
      * VariantPicks#blockedReason}).
      */
     @Nullable
     DinoData storedGenome() {
-        return this.awaited != null ? this.awaited : this.followed;
+        return this.waiting != null || this.awaited != null ? expected() : this.followed;
     }
 
     /**
@@ -428,10 +583,11 @@ final class EditCandidate {
     }
 
     /**
-     * Takes the server's view: one with other variants or named variants builds the model again
-     * ({@link #rebuild}), as the check and the Variant row read them. Any other view changes
-     * nothing. The page calls it in each tick, and a view that it took already is one reference
-     * compare.
+     * Takes the server's view: one of another version, or with other variants or named variants,
+     * builds the model again ({@link #rebuild}). The check and the Variant row read the variants,
+     * and a new version can come from a reload of the rules alone, whose new editing values the
+     * model must take before the page sends that version. Any other view changes nothing. The page
+     * calls it in each tick, and a view that it took already is one reference compare.
      *
      * @param next the last view of the open menu, or null before the server sent one
      * @param gates the editing values
@@ -440,10 +596,13 @@ final class EditCandidate {
         if (next == this.view) {
             return;
         }
+        boolean sameVersion = versionOf(next) == versionOf(this.view);
         this.view = next;
         List<SpeciesData.Variant> variants = variantsOf(next);
         List<NamedVariant> namedVariants = namedVariantsOf(next);
-        if (variants.equals(this.viewVariants) && namedVariants.equals(this.viewNamedVariants)) {
+        if (sameVersion
+                && variants.equals(this.viewVariants)
+                && namedVariants.equals(this.viewNamedVariants)) {
             return;
         }
         this.viewVariants = variants;
@@ -475,6 +634,10 @@ final class EditCandidate {
 
     private static List<NamedVariant> namedVariantsOf(@Nullable EditViewPayload view) {
         return view == null ? List.of() : view.namedVariants();
+    }
+
+    private static int versionOf(@Nullable EditViewPayload view) {
+        return view == null ? EditView.NO_VERSION : view.viewVersion();
     }
 
     /**
@@ -529,6 +692,59 @@ final class EditCandidate {
          * @return the number of the send, which the server's answer carries
          */
         int send(DinoData wish, int viewVersion);
+
+        /**
+         * Returns true while the colours of an Apply wait for the server, which can store others
+         * ({@link ColourTry#isAwaited}): a release then waits for them. A send with no colour try
+         * never holds.
+         */
+        default boolean holds() {
+            return false;
+        }
+    }
+
+    /**
+     * A candidate that passed the check at its release and waits for the end of an Apply's wait.
+     *
+     * @param genome the candidate, with every change since the Apply
+     * @param viewVersion the view version of the first hold that changed it
+     */
+    private record Waiting(DinoData genome, int viewVersion) {}
+
+    /**
+     * The colours that the server stored for an Apply, beside the ones that the candidate sent.
+     * They are of one base species: a candidate of another base keeps its own.
+     *
+     * @param base the base of the sent candidate
+     * @param sent the colours of the sent candidate that the later candidates are built on
+     * @param stored the colours of the server's genome at the end of the Apply's wait
+     */
+    private record StoredColours(
+            @Nullable EntityType<?> base,
+            Map<VariantLayer, LayerColour> sent,
+            Map<VariantLayer, LayerColour> stored) {
+        /** The colours of a sent candidate and of the server's genome; of another base, none. */
+        static StoredColours of(DinoData sent, DinoData server) {
+            boolean sameBase = sent.getBaseDino() == server.getBaseDino();
+            DinoData stored = sameBase ? server : sent;
+            return new StoredColours(
+                    sent.getBaseDino(), sent.layerColours(), stored.layerColours());
+        }
+
+        /**
+         * Returns the genome with the stored colour on each layer that has the sent one; the genome
+         * itself when it has another base.
+         */
+        DinoData applyTo(DinoData genome) {
+            if (genome.getBaseDino() != this.base) {
+                return genome;
+            }
+            Map<VariantLayer, LayerColour> colours =
+                    ColourTry.rebased(genome.layerColours(), this.sent, this.stored);
+            return colours.equals(genome.layerColours())
+                    ? genome
+                    : genome.withLayerColours(colours);
+        }
     }
 
     /** Builds the facts of a base species: {@code BaseSpecies.of}, or a unit test's stand-in. */

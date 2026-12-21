@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
@@ -107,14 +110,41 @@ final class ColourRules {
     /**
      * Returns the colour layers that the window lists, in the one order of the window and of the
      * donor swatches ({@link EditRules#colourLayers}, D811): Base, then Belly and the pattern
-     * layers that are on, each once, never a detail layer ({@link #FIXED_LAYERS}). While the gender
-     * choice is Random, the layers of both sexes show.
+     * layers that are on, each once, never a detail layer ({@link #FIXED_LAYERS}), of the variant
+     * that the animal draws ({@link #drawn}). While the gender choice is Random, the layers of both
+     * sexes show.
      *
      * @param model the model of the candidate with the try
      * @return the layers; immutable
      */
     static List<VariantLayer> layers(EditModel model) {
-        return EditRules.colourLayers(model.candidate(), model.sources().base());
+        return EditRules.colourLayers(drawn(model.candidate(), model), model.sources().base());
+    }
+
+    /**
+     * Returns the layers that the donor swatches of a genome of the page colour, the first swatch
+     * the first one ({@link EditRules#donorSwatchLayers}): those of the variant that its animal
+     * draws ({@link #drawn}), as the server's swatch rule reads them.
+     *
+     * @param genome a genome of the page, such as the candidate with the try
+     * @param model the model of the page
+     * @return the layers; immutable
+     */
+    static List<VariantLayer> swatchLayers(DinoData genome, EditModel model) {
+        return EditRules.donorSwatchLayers(drawn(genome, model), model.sources().base());
+    }
+
+    /**
+     * Returns a genome of the page with the variant that its animal draws: below 100 % DNA the one
+     * that the biome of the drive's DNA gives, which the preview shows and the clone gets ({@link
+     * NamedVariants#withBiomeVariant}, the server's one rule). For its layers only: the candidate
+     * never holds that variant, as the check refuses each wish with a closed look.
+     *
+     * @param genome a genome of the page; not changed
+     * @param model the model of the page, for the drive and the species' facts
+     */
+    static DinoData drawn(DinoData genome, EditModel model) {
+        return NamedVariants.withBiomeVariant(genome, model.context());
     }
 
     /**
@@ -193,15 +223,16 @@ final class ColourRules {
      * Returns the colour that a layer shows while the player has not coloured it, so the first move
      * of a tool starts from what the preview shows: the painted colour for the sex that the preview
      * shows, which the server sends with the species, drawn as the preview draws it with the tint
-     * of the donors ({@link DonorTint#preview}, D878): the shader's maths ({@link LayerTint}) on
-     * that one texel, with the layer's median. With no donor it is the painted colour.
+     * of the donors ({@link DonorTint#preview}, D878) on the variant that the animal draws ({@link
+     * #drawn}): the shader's maths ({@link LayerTint}) on that one texel, with the layer's median.
+     * With no donor it is the painted colour.
      *
      * @param shown the model of the candidate that the window shows
      * @param key the layer, or null for none
      * @return the colour, {@code 0xRRGGBB}; white for no layer, no species or before the sync
      */
     static int startRgb(EditModel shown, @Nullable VariantLayer key) {
-        DinoData genome = shown.candidate();
+        DinoData genome = drawn(shown.candidate(), shown);
         EntityType<?> base = genome.getBaseDino();
         SpeciesProjection species = base == null ? null : SpeciesRegistry.projection(base);
         if (key == null || species == null) {
@@ -439,11 +470,12 @@ final class ColourRules {
 
     /**
      * Apply, one at a time: sends the candidate with the try in the checked edit packet while
-     * nothing waits ({@link #isBusy}) and the check passes it as a release runs it, with the stored
-     * gender choice ({@link EditCandidate#verdictOf}). Only a packet that went out starts the wait
-     * ({@link ColourTry#sent}), so Apply is off until the server answers that send. The try ends
-     * with the saved genome after the server's {@code OK}; a refusal of the server keeps it ({@link
-     * ColourTry#answered}).
+     * nothing waits ({@link #isBusy}), nor the page's candidate for the colours of the last Apply
+     * ({@link EditCandidate#waitsForApply}), and the check passes it as a release runs it, with the
+     * stored gender choice ({@link EditCandidate#verdictOf}). Only a packet that went out starts
+     * the wait ({@link ColourTry#sent}), so Apply is off until the server answers that send. The
+     * try ends with the saved genome after the server's {@code OK}; a refusal of the server keeps
+     * it ({@link ColourTry#answered}).
      *
      * @param candidate the page's candidate
      * @param colourTry the page's try; the control that holds the candidate for the send
@@ -454,7 +486,7 @@ final class ColourRules {
      */
     static @Nullable Component apply(
             EditCandidate candidate, ColourTry colourTry, PresetSave presetSave, EditModel tried) {
-        if (isBusy(colourTry, presetSave)) {
+        if (isBusy(colourTry, presetSave) || candidate.waitsForApply()) {
             return WAITING;
         }
         // The check as a release runs it, with the stored gender: an unchanged Male stays.
@@ -474,7 +506,8 @@ final class ColourRules {
 
     /**
      * Returns the colours of a saved preset to load as a try, or null when there is none to load:
-     * no base, a locked window or no such preset.
+     * no base, a locked window, no such preset or none of its layers in the window ({@link
+     * #onLayers}).
      *
      * @param shown the model of the candidate with the try
      * @param locked true while the window's tools are locked ({@link #isLocked})
@@ -487,11 +520,58 @@ final class ColourRules {
             return null;
         }
         List<Map<VariantLayer, LayerColour>> saved = shown.sources().drive().colourPresets(base);
-        return index >= 0 && index < saved.size() ? saved.get(index) : null;
+        if (index < 0 || index >= saved.size()) {
+            return null;
+        }
+        Map<VariantLayer, LayerColour> loaded = onLayers(saved.get(index), layers(shown));
+        return loaded.isEmpty() ? null : loaded;
     }
 
     /**
-     * Returns the packet of "Save preset": the layer colours that the preview shows now.
+     * Returns the colours of a preset on the layers that the window lists now. A preset can come
+     * from another variant than the one that the animal draws: a colour whose layer is not listed
+     * goes on the listed layer of the same name, such as the Sorna belly's on the Nublar belly. A
+     * listed layer keeps its own colour of the preset; a colour with no such layer is left out.
+     *
+     * @param preset the saved colours; not changed
+     * @param layers the layers of the window ({@link #layers})
+     */
+    private static Map<VariantLayer, LayerColour> onLayers(
+            Map<VariantLayer, LayerColour> preset, List<VariantLayer> layers) {
+        Map<VariantLayer, LayerColour> loaded = new LinkedHashMap<>(preset);
+        loaded.keySet().retainAll(layers);
+        List<VariantLayer> others = new ArrayList<>(preset.keySet());
+        others.removeAll(layers);
+        // Of two variants with the layer, always the same one gives its colour.
+        others.sort(Comparator.comparing(VariantLayer::variant));
+        for (VariantLayer other : others) {
+            for (VariantLayer layer : layers) {
+                if (layer.layer().equals(other.layer())) {
+                    loaded.putIfAbsent(layer, preset.get(other));
+                }
+            }
+        }
+        return loaded;
+    }
+
+    /**
+     * Returns the colours that "Save preset" saves: those of the layers that the window lists and
+     * the preview shows ({@link #layers}). A colour of another variant's layer, as Random gives
+     * each layer of the species, stays out: the player does not see it, and the server keeps only
+     * the colours of the shown variant apart ({@code ApplyColours.resolvedPreset}).
+     *
+     * @param shown the model of the candidate with the try
+     * @return a new map
+     */
+    static Map<VariantLayer, LayerColour> presetColours(EditModel shown) {
+        Map<VariantLayer, LayerColour> colours =
+                new LinkedHashMap<>(shown.candidate().layerColours());
+        colours.keySet().retainAll(layers(shown));
+        return colours;
+    }
+
+    /**
+     * Returns the packet of "Save preset": the colours of {@link #presetColours}.
      *
      * @param containerId the menu id
      * @param shown the model of the candidate with the try
@@ -500,8 +580,7 @@ final class ColourRules {
      */
     static SaveColourPresetPacket presetPacket(
             int containerId, EditModel shown, int viewVersion, int request) {
-        return new SaveColourPresetPacket(
-                containerId, shown.candidate().layerColours(), viewVersion, request);
+        return new SaveColourPresetPacket(containerId, presetColours(shown), viewVersion, request);
     }
 
     /**

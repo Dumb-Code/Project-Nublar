@@ -515,8 +515,8 @@ final class EditModel {
         return EditRules.withoutLockedColours(this.candidate.copy(), context());
     }
 
-    /** The context of the server's check: the same snapshot that the open bars read. */
-    private EditContext context() {
+    /** Returns the context of the server's check: the same snapshot that the open bars read. */
+    EditContext context() {
         return new EditContext(
                 this.sources.drive(),
                 this.sources.table(),
