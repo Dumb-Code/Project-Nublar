@@ -3267,7 +3267,7 @@ The main results:
 | 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.3 | A turning T. rex bends its tail, and the tail never passes through a leg |
 | 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.3 | No code layer drifts, pops or leaves a bone turned |
 | 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.3 | A head clip over a walk keeps the head's normal tilt |
-| 4 | The leg IK foot target keeps the clip's lift, and the kept solver gets guard tests | F2.1 part B | A lifted foot clears a step, and no knee flips at full stretch |
+| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.1 part B | A lifted foot clears a step, and no knee flips at full stretch |
 | 5 | A layer weight returns through its fade when a clip ends early | F2.3 | Head look eases back in after a roar that was cut short |
 | 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
 
