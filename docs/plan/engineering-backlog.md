@@ -3727,11 +3727,11 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 
 - [x] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
 - [x] Compile both loaders and run the unit tests before any code change. Write down each failure.
-- [ ] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
-- [ ] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
-- [ ] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
-- [ ] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
-- [ ] A clip that replaces a clip on the same controller gets the rest keys of the hand-over, so a transform that the new clip does not key eases to rest and does not jump. A change inside a running ease-in stays as it is (F2.3).
+- [x] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
+- [x] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
+- [x] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
+- [x] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
+- [x] A clip that replaces a clip on the same controller gets the rest keys of the hand-over, so a transform that the new clip does not key eases to rest and does not jump. A change inside a running ease-in stays as it is (F2.3).
 - [ ] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
 - [ ] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
 

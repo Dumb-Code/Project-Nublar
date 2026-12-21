@@ -39,29 +39,37 @@ import java.util.Objects;
  * so the bones blend from rest into the first frame, as in GeckoLib 4.
  * <p>
  * Hand-over (Task 58): a dinosaur's two controllers animate one model, the later one written over every bone they
- * share ({@code AnimationProcessor.createBoneSnapshots}, javap of 5.5.6), so a start from rest as the other one stops
- * snaps the shared bones to rest. {@link #setAnimation(RawAnimation, RestartableAnimationController, HandOver)} lets
- * a start with nothing playing blend from a copy of the other controller's clip point instead. GeckoLib writes all
- * three transforms of each bone a clip animates and, in a blend, puts a transform the new clip has no keyframes for
- * at rest at once ({@code findTransitionPointValue}), so a hand-over's ease-in plays a copy of the clip with a rest
- * key there; then the clip plays unchanged. GeckoLib blends from one clip point: a controller still in its own
- * ease-in hands over its next clip's first frame, not the pose shown.
+ * share ({@code AnimationProcessor.createBoneSnapshots}, 5.5.8 source), so a start from rest as the
+ * other one stops snaps the shared bones to rest.
+ * {@link #setAnimation(RawAnimation, RestartableAnimationController, HandOver)} lets a start with
+ * nothing playing blend from a copy of the other controller's clip point instead.
  * <p>
- * One clock: a controller has one Molang clock ({@link #getCurrentAnimationTime}, {@code query.anim_time}), and
- * GeckoLib works out the pose it blends from with it too (the Brachiosaurus idle and walk move the tail with it). So
- * a hand-over's clock starts at the other controller's clock, holds through the ease-in, then drifts into step with
- * the clip's own time (the same time within a whole number of cycles) over one cycle, by at most half a cycle. A
- * controller built with {@link SwitchClock#CARRY} also keeps its clock in this way when a new clip replaces the clip
- * that plays (the walk and run, Task 61); a {@link SwitchClock#RESTART} controller starts the new clip at time 0.
+ * Rest keys: GeckoLib writes all three transforms of each bone a clip animates and, in a blend,
+ * puts a transform the new clip has no keyframes for at rest at once
+ * ({@code findTransitionPointValue}). So the ease-in of a hand-over, and of a clip that replaces a
+ * clip of this controller, plays a copy of the new clip with a rest key there; then the clip plays
+ * unchanged. GeckoLib blends from one clip point: a controller still in its own ease-in hands over
+ * that clip's first frame, not the pose shown, and a clip that replaces it there blends from that
+ * first frame too.
  * <p>
- * Stop with a blend (Task 53): GeckoLib 5 has no fade for a stopped loop (GeckoLib 4 faded the bones back over the
- * transition ticks), and {@code reset()} alone snaps the bones to rest. {@link #blendToRest} plays an empty clip
- * ({@link #REST_BLEND}) instead. GeckoLib keeps the pose of the clip that played as the point to blend from, and
- * during the blend it moves every bone of that point that the empty clip does not animate (all of them) from its
- * pose to rest ({@code AnimationProcessor.createBoneSnapshots}, javap of 5.5.6). Molang reads the time of that pose
- * during the blend ({@link #getCurrentAnimationTime}). When the blend ends, {@code reset()} ends the animation, so
- * no bone moves after it. The empty clip must not play to its own end: GeckoLib keeps the from-point through the
- * clip, so the fade at the end of the clip would move the bones from the old pose to rest a second time.
+ * Molang time: each clip point has its own {@code query.anim_time}, the time of that point
+ * ({@code MolangQueries}, 5.5.8 source). So the pose a blend starts from keeps its time through the
+ * blend, and every clip starts at its own time 0.
+ * <p>
+ * Stop with a blend (Task 53): GeckoLib's own stop (a handler that returns {@code STOP}) runs at
+ * the controller's speed and does not blend from the pose on screen, so it is not used. After the
+ * clip's first loop wrap it blends to rest from the clip's end pose; before it, the from-point of
+ * the clip's start is still set, and it blends from that point. {@code reset()} alone snaps the
+ * bones to rest. {@link #blendToRest} plays an empty clip ({@link #REST_BLEND}) instead. GeckoLib
+ * keeps the pose of the clip that played as the point to blend from, and during the blend it moves
+ * every bone of that point that the empty clip does not animate (all of them) from its pose to rest
+ * ({@code createBoneSnapshots}). When the blend ends, {@code reset()} ends the animation, so no
+ * bone moves after it. The empty clip must not play to its own end: GeckoLib keeps the from-point
+ * through the clip, so the fade at the end of the clip would move the bones from the old pose to
+ * rest a second time.
+ * <p>
+ * A stop of this controller must go through {@code reset()} or {@link #blendToRest}: after a bare
+ * {@code STOP} GeckoLib 5.5.8 takes the same clip again, and this class would not see that start.
  *
  * @param <T> the animatable type
  */
@@ -75,66 +83,32 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      */
     private static final RawAnimation REST_BLEND = RawAnimation.begin().thenWait(1);
 
-    /** What the clock does when a new clip replaces a clip that plays on this controller (P194). */
-    public enum SwitchClock {
-        /**
-         * The clock goes on from the time shown, so a bone that Molang moves with the time in the old clip does not
-         * jump on the switch's first frame. For the walk and run, whose Molang waves (the Brachiosaurus tail) run free.
-         */
-        CARRY,
-        /**
-         * The new clip starts at its own time 0, as Molang timed to its keyframes expects (a T. rex bite, a
-         * Velociraptor drink). A bone that Molang moves with the time in the old clip jumps to its pose at time 0 on
-         * the switch's first frame (up to 21 degrees of Brachiosaurus tail out of its idle).
-         */
-        RESTART
-    }
-
-    /** Which bones of the other controller's pose a hand-over blends from. */
+    /** Which bones of the old pose a new clip blends from. */
     enum HandOver {
-        /** Every bone: the other controller stops, so a bone only its clip moves fades to rest here. */
+        /**
+         * Every bone: the other controller stops, or the new clip replaces a clip of this
+         * controller, so a bone only the old clip moves fades to rest here.
+         */
         WHOLE_POSE,
         /** Only the bones the new clip moves: the other controller keeps playing or blending the others. */
         SHARED_BONES
     }
 
-    /** What the clock does at a clip switch. */
-    private final SwitchClock switchClock;
-    /** The clock start of the current clip (class comment, one clock); 0 for GeckoLib's own clock. */
-    private double clockStart;
-    /** Whether the current clip has played one full cycle, so its clock drift is over. */
-    private boolean clockInStep;
-    /** The clip time on the last frame, to see the first loop wrap. */
-    private double lastClipTime;
-    /** A hand-over that started this frame, until GeckoLib loaded the new clip; {@code null} otherwise. */
+    /**
+     * Set when a hand-over or a clip that replaces a clip starts, until GeckoLib loaded the new
+     * clip; {@code null} otherwise.
+     */
     private @Nullable HandOver handOverBones;
-    /** The new clip's first frame with rest keys, shown through a hand-over's ease-in; {@code null} otherwise. */
+    /** The new clip's first frame with rest keys, shown in its ease-in; {@code null} otherwise. */
     private @Nullable AnimationPoint easeInPoint;
     /** GeckoLib's own point during that ease-in, given back to GeckoLib before each frame step. */
     private @Nullable AnimationPoint clipPoint;
 
     /**
-     * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}; a clip switch
-     * starts the new clip at its own time 0 ({@link SwitchClock#RESTART}).
+     * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}.
      */
     public RestartableAnimationController(String name, int transitionTicks, AnimationStateHandler<T> handler) {
-        this(name, transitionTicks, handler, SwitchClock.RESTART);
-    }
-
-    /**
-     * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}, with what the
-     * clock does at a clip switch.
-     *
-     * @param name            the controller's name
-     * @param transitionTicks the blend length, in ticks
-     * @param handler         the state handler
-     * @param switchClock     what the clock does when a new clip replaces a clip that plays here
-     * @throws NullPointerException when {@code switchClock} is {@code null}
-     */
-    public RestartableAnimationController(String name, int transitionTicks, AnimationStateHandler<T> handler,
-            SwitchClock switchClock) {
         super(name, transitionTicks, handler);
-        this.switchClock = Objects.requireNonNull(switchClock, "switchClock");
     }
 
     /**
@@ -153,12 +127,10 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
 
     /**
      * GeckoLib's {@code setAnimation} with a hand-over (class comment): a new animation with no pose to blend from
-     * blends from {@code giver}'s pose and starts at its clock, or blends from {@link #REST} when {@code giver}
-     * animates no bone. A new animation that replaces a clip playing here keeps this controller's clock when it was
-     * built with {@link SwitchClock#CARRY}, because GeckoLib 5 works out the old clip's pose with the clock on every
-     * frame of the blend, so a bone that Molang moves with the time would else jump to its pose at time 0 (52 degrees
-     * of Brachiosaurus tail at a run to walk switch); with {@link SwitchClock#RESTART} it starts at its own time 0.
-     * The handler calls it on every frame the clip should play; it acts on the frame the clip starts.
+     * blends from {@code giver}'s pose, or from {@link #REST} when {@code giver} animates no bone.
+     * A new animation that replaces a clip playing here blends from that clip's whole pose, with
+     * rest keys through its ease-in (class comment). The handler calls it on every frame the clip
+     * should play; it acts on the frame the clip starts.
      *
      * @param giver the animatable's other controller, or {@code null} for none
      * @param bones which bones of {@code giver}'s pose to blend from
@@ -169,8 +141,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         // A null in handOverBones means no hand-over: the from-point would stay the giver's own point.
         Objects.requireNonNull(bones, "bones");
         RawAnimation previous = this.currentRawAnimation;
-        // Read before super, which drops the clip point the clock reads.
-        double clock = getCurrentAnimationTime();
         super.setAnimation(animation);
         // Only when super took a new animation: GeckoLib also clears the from-point while a clip plays (at each loop
         // wrap), and the handler calls this every frame, so without the check REST would be set on every frame of a
@@ -178,15 +148,13 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         if (this.currentRawAnimation == previous) {
             return;
         }
-        this.clockStart = 0D;
-        this.clockInStep = false;
-        this.lastClipTime = 0D;
         this.handOverBones = null;
         this.easeInPoint = null;
         if (this.transitionFromPoint != null) {
-            // GeckoLib blends from the clip that played here; CARRY: the clock goes on from the time shown.
-            if (this.switchClock == SwitchClock.CARRY) {
-                this.clockStart = clock;
+            // GeckoLib blends from the clip that played here. The empty clip of a blend to rest
+            // needs no rest keys: GeckoLib fades every bone it lacks.
+            if (animation != REST_BLEND) {
+                this.handOverBones = HandOver.WHOLE_POSE;
             }
             return;
         }
@@ -197,7 +165,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         }
         // Copied in checkControllerState, once GeckoLib loaded the new clip, before the giver moves on.
         this.transitionFromPoint = pose;
-        this.clockStart = giver.getCurrentAnimationTime();
         this.handOverBones = bones;
     }
 
@@ -221,12 +188,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
                 reset();
                 return PlayState.STOP;
             }
-            double stopClock = getCurrentAnimationTime();
             // GeckoLib keeps the current point as the point to blend from (setAnimation).
             setAnimation(REST_BLEND);
-            // setAnimation carries the clock only for CARRY, and only when GeckoLib keeps a from-point (timeline time
-            // above 0); the blend always needs the stop time.
-            this.clockStart = stopClock;
             setAnimationSpeed(1D);
             return PlayState.CONTINUE;
         }
@@ -238,32 +201,10 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     }
 
     /**
-     * GeckoLib's clip time, which Molang reads as {@code query.anim_time} (and a keyframe event as its tick), from a
-     * carried start (class comment, one clock). The clip time is 0 through an ease-in and a {@link #blendToRest}, so
-     * the clock holds its start there: GeckoLib works out the pose it blends from on every frame, and a bone that a
-     * Molang expression of the time moves would else jump (21 degrees of Brachiosaurus tail at a stop).
-     */
-    @Override
-    public double getCurrentAnimationTime() {
-        double clipTime = super.getCurrentAnimationTime();
-        if (this.clockStart == 0D || this.animationPoint == null) {
-            return clipTime;
-        }
-        double cycle = this.animationPoint.animation().length();
-        if (cycle <= 0D) {
-            return clipTime + this.clockStart;
-        }
-        // The part of the start that is not a whole number of cycles: at most half a cycle.
-        double drift = this.clockStart - cycle * Math.rint(this.clockStart / cycle);
-        double share = this.clockInStep ? 1D : Math.min(1D, clipTime / cycle);
-        return clipTime + this.clockStart - drift * share;
-    }
-
-    /**
-     * GeckoLib's frame step, wrapped for the hand-over and the one clock (class comment). Through a hand-over's
-     * ease-in GeckoLib gets its own clip point back before each step, so it makes no new point per frame; after the
-     * step come the hand-over points ({@link #copyHandOverPoints}) and the ease-in point ({@link #showEaseInPoint}).
-     * The first loop wrap ends the clock drift.
+     * GeckoLib's frame step, wrapped for the rest keys (class comment). Through an ease-in with
+     * rest keys GeckoLib gets its own clip point back before each step, so it makes no new point
+     * per frame; after the step come the points of a new blend ({@link #copyHandOverPoints}) and
+     * the ease-in point ({@link #showEaseInPoint}).
      */
     @Override
     protected boolean checkControllerState(T animatable, GeoRenderState renderState, AnimatableManager<T> manager,
@@ -274,19 +215,16 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         boolean animating = super.checkControllerState(animatable, renderState, manager, model);
         copyHandOverPoints();
         showEaseInPoint();
-        double clipTime = super.getCurrentAnimationTime();
-        if (clipTime < this.lastClipTime) {
-            this.clockInStep = true;
-        }
-        this.lastClipTime = clipTime;
         return animating;
     }
 
     /**
-     * On the frame a hand-over starts, once GeckoLib loaded the new clip: makes the from-point a copy of the giver's
-     * point, with only the new clip's bones for {@link HandOver#SHARED_BONES}, and builds the ease-in point, the new
-     * clip's first frame with rest keys. The copy is needed because GeckoLib moves a point's keyframe indices on in
-     * place ({@code createNext}), so a giver that plays on would move the from-point with it.
+     * On the frame a hand-over or a clip that replaces a clip starts, once GeckoLib loaded the new
+     * clip: makes the from-point a copy of the old clip's point (the giver's, or this controller's
+     * own), with only the new clip's bones for {@link HandOver#SHARED_BONES}, and builds the
+     * ease-in point, the new clip's first frame with rest keys. The copy is needed because GeckoLib
+     * moves a point's keyframe indices on in place ({@code createNext}), so a giver that plays on
+     * would move the from-point with it.
      */
     private void copyHandOverPoints() {
         if (this.handOverBones == null || this.animationPoint == null || this.transitionFromPoint == null) {
@@ -305,8 +243,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     }
 
     /**
-     * Through a hand-over's ease-in, shows the ease-in point and keeps GeckoLib's own clip point to give back; when
-     * the ease-in ends, drops both, so the clip itself plays.
+     * Through an ease-in with rest keys, shows the ease-in point and keeps GeckoLib's own clip
+     * point to give back; when the ease-in ends, drops both, so the clip itself plays.
      */
     private void showEaseInPoint() {
         if (this.easeInPoint == null) {
@@ -350,7 +288,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
 
     /**
      * A copy of {@code clip} with a rest key on every axis of every transform it has no keyframes for. A bone with
-     * keys on every axis is kept as it is, so a hand-over makes new objects only where a key is missing.
+     * keys on every axis is kept as it is, so a clip start makes new objects only where a key is
+     * missing.
      */
     private static Animation withRestKeys(Animation clip) {
         BoneAnimation[] bones = new BoneAnimation[clip.boneAnimations().length];
