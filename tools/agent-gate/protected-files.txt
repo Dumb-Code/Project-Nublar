@@ -381,6 +381,7 @@ common/src/generated/resources/data/projectnublar/test_instance/amovedveinkeepsi
 common/src/generated/resources/data/projectnublar/test_instance/amovedveinnevertakesitsownrolledplaces.json
 common/src/generated/resources/data/projectnublar/test_instance/anacceptededitisstoredwiththedrivesid.json
 common/src/generated/resources/data/projectnublar/test_instance/anadventureplayertakesnodye.json
+common/src/generated/resources/data/projectnublar/test_instance/anadventureplayerwithaspongechangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anallvarianttubeissequencedontothedrive.json
 common/src/generated/resources/data/projectnublar/test_instance/anallvarianttubestartsitsownrun.json
 common/src/generated/resources/data/projectnublar/test_instance/anamberplacewithnobiomegroupisnevertaken.json
@@ -550,6 +551,7 @@ common/src/generated/resources/data/projectnublar/test_instance/asecondlevelings
 common/src/generated/resources/data/projectnublar/test_instance/asecondpaddocktripseverygenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondrebuildwithanunchangedstampwritesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/asecondtubeaddsandneverresets.json
+common/src/generated/resources/data/projectnublar/test_instance/asequencersavedbeforethechangekeepsitscolour.json
 common/src/generated/resources/data/projectnublar/test_instance/asequencerwithheldprogresssendsnoupdatepertick.json
 common/src/generated/resources/data/projectnublar/test_instance/asheepdrawrecordsitsvariant.json
 common/src/generated/resources/data/projectnublar/test_instance/ashellisnotsavedandcannotbehit.json
@@ -627,6 +629,8 @@ common/src/generated/resources/data/projectnublar/test_instance/awaitingwaterbuc
 common/src/generated/resources/data/projectnublar/test_instance/awalkingdinosaurpushesaplacedegg.json
 common/src/generated/resources/data/projectnublar/test_instance/awaterbucketfillsthetankandcomesbackempty.json
 common/src/generated/resources/data/projectnublar/test_instance/awaterlevelabovethenewlimitloadsandstays.json
+common/src/generated/resources/data/projectnublar/test_instance/awetspongeclearsthesequencerscolourandstayswet.json
+common/src/generated/resources/data/projectnublar/test_instance/awetspongeonasequencerwithnocolouropensnoscreen.json
 common/src/generated/resources/data/projectnublar/test_instance/awishofanoldversionisrefusedandgetstheview.json
 common/src/generated/resources/data/projectnublar/test_instance/awolfdrawrecordsitsvariant.json
 common/src/generated/resources/data/projectnublar/test_instance/aworkingsequencersyncsitspowerflipimmediately.json
@@ -903,6 +907,7 @@ common/src/generated/resources/data/projectnublar/test_instance/thesamecolouruse
 common/src/generated/resources/data/projectnublar/test_instance/thesavedwateramountisunchanged.json
 common/src/generated/resources/data/projectnublar/test_instance/thescreenbuttonswitchesthegeneratorontheserver.json
 common/src/generated/resources/data/projectnublar/test_instance/thesequencersowndrivewritesdonot.json
+common/src/generated/resources/data/projectnublar/test_instance/thesequencerstillsavesitscolouratthesaveroot.json
 common/src/generated/resources/data/projectnublar/test_instance/theserverholdsacardforashippedfile.json
 common/src/generated/resources/data/projectnublar/test_instance/theshownlevelsfallwhiletherungoeson.json
 common/src/generated/resources/data/projectnublar/test_instance/theswitchsurvivessaveandload.json

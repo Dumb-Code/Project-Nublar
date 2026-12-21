@@ -2,9 +2,9 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
@@ -13,13 +13,14 @@ import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -80,9 +81,10 @@ public final class NeoForgeClientEvents {
      * @param event the block tint registration event
      */
     @SubscribeEvent
-    public static void registerSequencerDyeTint(RegisterColorHandlersEvent.BlockTintSources event) {
-        event.register(List.of(new SequencerDyeTint(SequencerDyeCache.client())),
-                BlockInit.SEQUENCER.block().get());
+    public static void registerSequencerTint(RegisterColorHandlersEvent.BlockTintSources event) {
+        MachineDyeTint tint = MachineDyeTint.body(
+                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
+        event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
     }
 
     /**

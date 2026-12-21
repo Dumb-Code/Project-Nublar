@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -49,6 +51,33 @@ public final class MachineShapes {
     public MachineShapes(MachineDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
         this.turnedOffsets = turnOffsets(definition);
+    }
+
+    /**
+     * Returns a world point in the north-facing machine's coordinates. The turn undoes
+     * {@link Shapes#rotateHorizontal} about the centre of the master cell, even for a click
+     * on a part outside that cell.
+     *
+     * @param point  the world point in blocks
+     * @param master the position of the master cell
+     * @param facing the horizontal direction of the master
+     * @throws IllegalArgumentException if the facing is vertical
+     */
+    public static Vec3 toLocal(Vec3 point, BlockPos master, Direction facing) {
+        Objects.requireNonNull(point, "point");
+        Objects.requireNonNull(master, "master");
+        Objects.requireNonNull(facing, "facing");
+        double x = point.x - master.getX();
+        double y = point.y - master.getY();
+        double z = point.z - master.getZ();
+        return switch (facing) {
+            case NORTH -> new Vec3(x, y, z);
+            case EAST -> new Vec3(z, y, 1.0 - x);
+            case SOUTH -> new Vec3(1.0 - x, y, 1.0 - z);
+            case WEST -> new Vec3(1.0 - z, y, x);
+            case UP, DOWN -> throw new IllegalArgumentException(
+                    "machine facing " + facing + " is not horizontal");
+        };
     }
 
     /**

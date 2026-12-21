@@ -778,6 +778,16 @@ public final class GameTestInit {
                 () -> SequencerDyeGameTests::aLockedSequencerTakesNoDye);
         TEST_FUNCTIONS.register("anadventureplayertakesnodye",
                 () -> SequencerDyeGameTests::anAdventurePlayerTakesNoDye);
+        TEST_FUNCTIONS.register("awetspongeclearsthesequencerscolourandstayswet",
+                () -> SequencerDyeGameTests::aWetSpongeClearsTheSequencersColourAndStaysWet);
+        TEST_FUNCTIONS.register("awetspongeonasequencerwithnocolouropensnoscreen",
+                () -> SequencerDyeGameTests::aWetSpongeOnASequencerWithNoColourOpensNoScreen);
+        TEST_FUNCTIONS.register("asequencersavedbeforethechangekeepsitscolour",
+                () -> SequencerDyeGameTests::aSequencerSavedBeforeTheChangeKeepsItsColour);
+        TEST_FUNCTIONS.register("thesequencerstillsavesitscolouratthesaveroot",
+                () -> SequencerDyeGameTests::theSequencerStillSavesItsColourAtTheSaveRoot);
+        TEST_FUNCTIONS.register("anadventureplayerwithaspongechangesnothing",
+                () -> SequencerDyeGameTests::anAdventurePlayerWithASpongeChangesNothing);
         // The Sequencer's sound events (F1.4 Task 10).
         TEST_FUNCTIONS.register("eachsequencerstateplaysitsownevent",
                 () -> SequencerSoundGameTests::eachSequencerStatePlaysItsOwnEvent);

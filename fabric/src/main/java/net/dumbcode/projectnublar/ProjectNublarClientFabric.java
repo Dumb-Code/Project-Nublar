@@ -4,12 +4,12 @@ import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
@@ -18,7 +18,6 @@ import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -28,6 +27,8 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -89,7 +90,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
-        registerSequencerDyeTint();
+        registerSequencerTint();
         PictureInPictureRendererRegistry.register(
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
@@ -139,7 +140,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
      * species projection, the animal cards and the gene data, so the next world loads with its own
      * values.
-     * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
@@ -147,7 +148,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
-        SequencerDyeCache.client().clear();
+        MachineDyeCache.client().clear();
     }
 
     /**
@@ -196,9 +197,9 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
      * faces, read from the client's dye cache.
      */
-    private static void registerSequencerDyeTint() {
-        BlockColorRegistry.register(
-                List.of(new SequencerDyeTint(SequencerDyeCache.client())),
-                BlockInit.SEQUENCER.block().get());
+    private static void registerSequencerTint() {
+        MachineDyeTint tint = MachineDyeTint.body(
+                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
+        BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
     }
 }
