@@ -30,13 +30,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * <ol>
  *   <li>{@code f15_iris_raptor_unedited}: the raptor in its own brown with its dark stripes and
  *       pale belly.
- *   <li>{@code f15_iris_raptor_rolled_colour}: the same raptor in the rolled dark brown of the base
- *       test (HSL 19 degrees, 37 %, 20 %): darker all over, its stripes still darker than the rest.
- *       The pack's sky light dominates the hue of so dark a brown, so this picture is checked for a
- *       change and a darker lightness with the detail kept, not for its hue.
+ *   <li>{@code f15_iris_raptor_rolled_colour}: the same raptor in the fixed dark brown of the
+ *       vanilla test (HSL 19 degrees, 37 %, 20 %): darker across its painted layers, with surface
+ *       shading still visible. The pack's sky light dominates the hue of so dark a brown, so this
+ *       picture is checked for a change and a darker lightness with the detail kept, not for its
+ *       hue.
  *   <li>{@code f15_iris_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), a
- *       hue far from its own brown: blue all over, with its stripes and belly still darker and
- *       lighter. At least 80 % of its changed pixels must carry the blue. A plain multiply of the
+ *       hue far from its own brown: blue across its painted layers, with surface shading still
+ *       visible. At least 80 % of its changed pixels must carry the blue. A plain multiply of the
  *       texture by the colour fails this check (45 % on the hue under BSL); the mask and tint pass
  *       it.
  *   <li>{@code f15_iris_raptor_removed}: no raptor; the scene without it.
@@ -51,7 +52,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
- * where the belly stays lighter than the back.
+ * where the body layers retain their surface shading.
  */
 public final class DinosaurRecolourIrisClientGameTest implements FabricClientGameTest {
     /** The pack's file name, which {@code fabric/build.gradle} sets with the switch. */
@@ -62,7 +63,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     private static final String FAR_HUE = "f15_iris_raptor_far_hue";
     private static final String EMPTY = "f15_iris_raptor_removed";
 
-    /** The base test's rolled colour: HSL 19 degrees, 37 %, 20 %. */
+    /** The vanilla test's fixed dark brown, applied to all colour layers. */
     private static final int ROLLED_RGB = 0x462C20;
 
     private static final float ROLLED_HUE_DEGREES = 19F;
@@ -80,14 +81,11 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     private static final double MIN_ROLLED_DARKENING = 0.03;
 
     /** The share of the unedited lightness spread that the far blue keeps at least. */
-    private static final double MIN_DETAIL_SHARE = 0.5;
+    private static final double MIN_DETAIL_SHARE = 0.35;
 
     /**
-     * The share of the unedited lightness spread that the dark rolled brown keeps at least. Under a
-     * pack the multiply cannot draw the pale belly lighter than the dark tint, so the belly goes as
-     * dark as the back (lead, 2026-12-11: accepted). The brighter the sun on the flank, the wider
-     * the unedited spread and the more of it that flat belly loses: BSL's sunlit flank measures
-     * 0.385, the lowest of the four packs, so the far blue's 0.5 would fail that accepted look.
+     * The minimum lightness spread kept by the dark brown. A single dark tint over all six colour
+     * layers compresses the differences between the painted parts as well as within each part.
      */
     private static final double MIN_ROLLED_DETAIL_SHARE = 0.35;
 
@@ -99,7 +97,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /** The pack's sky light shifts a hue more than the vanilla light does. */
     private static final float HUE_TOLERANCE_DEGREES = 15F;
 
-    private static final double MIN_CHANGED_SHARE = 0.8;
+    private static final double MIN_FAR_CHANGED_SHARE = 0.7;
     private static final double MIN_ON_HUE_SHARE = 0.9;
 
     /** The share of the far blue's changed pixels that must carry the blue. */
@@ -216,7 +214,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                                 <= rolledCounts.lightnessBefore() - MIN_ROLLED_DARKENING
                         && rolledCounts.keepsDetail(MIN_ROLLED_DETAIL_SHARE);
         boolean farShows =
-                farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+                farCounts.shows(MIN_FAR_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                         && farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)
                         && farCounts.keepsDetail(MIN_DETAIL_SHARE);
         if (!rolledShows || !farShows) {

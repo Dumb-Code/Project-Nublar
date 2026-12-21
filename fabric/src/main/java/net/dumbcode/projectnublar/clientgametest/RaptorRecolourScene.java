@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,10 +15,12 @@ import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -34,9 +37,9 @@ import net.minecraft.world.entity.Entity;
 /**
  * The scene of the recolour client GameTests (F1.5 Task 8c): one Velociraptor side-on, five blocks
  * from the player, in a world frozen before the raptor exists, so every run draws the first frame
- * of its idle animation. The hatch's rolled colour goes onto its base layer; at the end the raptor
- * is removed, so a last picture shows the scene without it. The checks count only the raptor's body
- * pixels ({@link #body}).
+ * of its idle animation. The hatch's rolled colour goes onto every colour layer. The last picture
+ * shows the scene after the raptor is removed. The checks count only the raptor's body pixels
+ * ({@link #body}).
  *
  * <p>Close-ups ({@link #closeUps}) look at the head, with its fixed eyes and teeth, and at the
  * flank and belly, from about a block and a half, for a person or an agent to judge.
@@ -172,7 +175,9 @@ final class RaptorRecolourScene {
         context.waitTicks(SETTLE_TICKS);
     }
 
-    /** Gives the raptor's base layer the hatch's rolled colour {@code rgb} and waits for it. */
+    /**
+     * Gives every colour layer of the raptor the test hatch colour {@code rgb} and waits for it.
+     */
     static void colour(
             ClientGameTestContext context, TestSingleplayerContext world, UUID raptor, int rgb) {
         world.getServer().runOnServer(server -> giveRolledColour(server.overworld(), raptor, rgb));
@@ -216,7 +221,7 @@ final class RaptorRecolourScene {
         }
     }
 
-    /** What a hatch rolls onto the egg's genome: here only the base layer's colour. */
+    /** Sets a rolled colour on every editable layer, leaving the artist's details alone. */
     private static void giveRolledColour(ServerLevel level, UUID id, int rgb) {
         if (!(level.getEntity(id) instanceof Dinosaur raptor)) {
             throw new IllegalStateException("The server has no velociraptor " + id);
@@ -229,13 +234,32 @@ final class RaptorRecolourScene {
                         Optional.empty(),
                         RiskBehaviour.NONE,
                         Map.of(),
-                        Map.of(VariantLayer.ownSet("base"), LayerColour.of(rgb)));
+                        rolledLayers(raptor.getDinoData(), rgb));
         raptor.setDinoData(raptor.getDinoData().withVariation(rolled));
     }
 
     private static boolean hasColour(Minecraft client, UUID id, int rgb) {
         return client.level.getEntity(id) instanceof Dinosaur raptor
-                && raptor.getDinoData().colourOf("base").rgb() == rgb;
+                && raptor.getDinoData()
+                        .variation()
+                        .layerColours()
+                        .equals(rolledLayers(raptor.getDinoData(), rgb));
+    }
+
+    private static Map<VariantLayer, LayerColour> rolledLayers(DinoData genome, int rgb) {
+        var layers =
+                SpeciesLayers.of(
+                        Constants.modLoc("velociraptor"), VariantLayer.OWN_SET, genome.gender());
+        Map<VariantLayer, LayerColour> colours = new LinkedHashMap<>();
+        for (var layer : layers) {
+            if (layer.kind() != SpeciesLayers.Kind.DETAIL) {
+                colours.put(VariantLayer.ownSet(layer.name()), LayerColour.of(rgb));
+            }
+        }
+        if (colours.isEmpty()) {
+            throw new IllegalStateException("The velociraptor has no colour layers");
+        }
+        return colours;
     }
 
     private static void discard(ServerLevel level, UUID id) {

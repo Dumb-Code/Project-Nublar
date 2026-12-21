@@ -33,6 +33,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.Worl
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -40,6 +41,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -55,6 +57,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -94,6 +97,8 @@ import org.jetbrains.annotations.Nullable;
  * cannot tell which chunks were generated during world creation. No check depends on the time.
  *
  * <ul>
+ * <li>{@code f15b_desert_temple.png} shows a generated sandstone desert temple from above
+ * and to one side. The block scan checks its blocks and buried chamber for both ores.</li>
  * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
  * by night vision, with the HUD hidden: the stone, sandstone or deepslate in front of a fossil
  * vein is cut away, so several fossil ores (host stone with a bone overlay) of one vein stand in
@@ -115,6 +120,10 @@ import org.jetbrains.annotations.Nullable;
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
     // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
     private static final String SEED = "20261130";
+    private static final int TEMPLE_SEARCH_RADIUS = 32;
+    private static final int TEMPLE_MARGIN = 1;
+    private static final int TEMPLE_BELOW = 16;
+
     /** "100 chunks" (plan, playtest row 3): chunks 0 to 9 on x and on z. */
     private static final int CHUNKS_PER_SIDE = 10;
     private static final int CHUNK_COUNT = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE;
@@ -169,6 +178,11 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                             counts.getLast().caveAmber(), "f14c_default_cave_amber"));
                 }
                 if (scene == Scene.DESERT) {
+                    try {
+                        photographTemple(context, world);
+                    } catch (IllegalStateException failure) {
+                        failures.add("Desert temple: " + failure.getMessage());
+                    }
                     String pictureProblem = photographVein(context, world, counts.getLast());
                     if (pictureProblem != null) {
                         failures.add(scene.label + " picture: " + pictureProblem);
@@ -189,6 +203,56 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     + String.join("; ", failures.subList(0,
                     Math.min(failures.size(), MAX_LISTED_VIOLATIONS))));
         }
+    }
+
+    private static void photographTemple(ClientGameTestContext context, TestSingleplayerContext world) {
+        BlockPos centre = world.getServer().computeOnServer(server -> inspectTemple(server.overworld()));
+        world.getServer().runCommand("gamemode spectator @p");
+        world.getServer().runCommand(String.format(Locale.ROOT,
+                "tp @p %d %d %d facing %d %d %d",
+                centre.getX() - 22, centre.getY() + 17, centre.getZ() - 22,
+                centre.getX(), centre.getY(), centre.getZ()));
+        world.getConnection().waitForClientboundPackets();
+        world.getConnection().waitForChunksRender();
+        setHudHidden(context, true);
+        try {
+            ClientGameTestScreenshots.capture(context, "f15b_desert_temple");
+        } finally {
+            setHudHidden(context, false);
+            world.getServer().runCommand("gamemode creative @p");
+        }
+    }
+
+    private static BlockPos inspectTemple(ServerLevel level) {
+        var pyramid = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(BuiltinStructures.DESERT_PYRAMID);
+        var found = level.getChunkSource().getGenerator().findNearestMapStructure(
+                level, HolderSet.direct(pyramid), BlockPos.ZERO, TEMPLE_SEARCH_RADIUS, false);
+        require(found != null, "No desert temple found in the desert world");
+        var chunk = ChunkPos.containing(found.getFirst());
+        level.getChunk(chunk.x(), chunk.z());
+        var starts = level.structureManager().startsForStructure(
+                chunk, structure -> structure == pyramid.value());
+        require(!starts.isEmpty(), "The located desert temple has no structure start");
+        var temple = starts.getFirst();
+        require(temple.isValid(), "The located desert temple has no pieces");
+        var box = temple.getBoundingBox();
+        var from = new BlockPos(box.minX() - TEMPLE_MARGIN, box.minY() - TEMPLE_BELOW,
+                box.minZ() - TEMPLE_MARGIN);
+        var to = new BlockPos(box.maxX() + TEMPLE_MARGIN, box.maxY() + TEMPLE_MARGIN,
+                box.maxZ() + TEMPLE_MARGIN);
+        // Finish all touching chunks first so across-chunk veins have already generated.
+        for (int x = from.getX() >> 4; x <= to.getX() >> 4; x++) {
+            for (int z = from.getZ() >> 4; z <= to.getZ() >> 4; z++) {
+                level.getChunk(x, z);
+            }
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if (isOre(level.getBlockState(pos))) {
+                throw new IllegalStateException("Ore at " + pos + " in the desert temple");
+            }
+        }
+        return box.getCenter();
     }
 
     private static Consumer<WorldCreationUiState> settings(Scene scene) {

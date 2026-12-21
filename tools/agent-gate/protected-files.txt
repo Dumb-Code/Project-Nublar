@@ -1087,6 +1087,10 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dCardPreviewCl
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dNamesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dSequencerClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F14dWorldLooksClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F15bAnimalColourClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F15bBasicEditClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F15bColourLayersClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F15bTriceratopsHornsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16EmbryoFloatClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SequencerChipsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/F16SynthesisDoneClientGameTest.java

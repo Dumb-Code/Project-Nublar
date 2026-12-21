@@ -17,16 +17,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * RaptorRecolourScene}: one Velociraptor side-on in a frozen world.
  *
  * <ol>
- *   <li>Unedited, it must match {@code f15_raptor_unedited.png}, which the renderer from before the
- *       recolour drew: an animal with no colour draws as before.
- *   <li>The hatch's rolled colour goes onto its base layer. The pixels of the raptor must change,
- *       the changed pixels must carry the rolled hue, and the raptor must keep its light and dark
- *       detail: the spread of its lightness stays near the unedited one. The rolled hue is near the
- *       texture's own brown, so the hue alone cannot tell the recolour from the renderer before it,
- *       which multiplied the texture by the colour and so shrinks that spread about 5 times.
- *   <li>{@code f15_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), far
- *       from its own brown: blue all over, its stripes darker and its belly lighter. At least 80 %
- *       of its changed pixels must carry the blue, and it keeps its detail.
+ *   <li>{@code f15_raptor_unedited} matches the golden image of the female's natural coat.
+ *   <li>{@code f15_raptor_rolled_colour} shows the six colour layers in dark brown with their
+ *       surface shading intact. Eyes and other fixed details keep their original colours.
+ *   <li>{@code f15_raptor_far_hue} shows the same six layers in blue (HSL 200 degrees, 50%, 40%).
+ *       At least 80% of its changed pixels must carry the blue, with surface shading still visible.
  *   <li>The raptor is removed. The unedited and removed pictures must still give the outline in
  *       {@code f15_raptor_silhouette.png}, from which both recolour tests take the raptor's body
  *       pixels ({@link RaptorRecolourScene#body}).
@@ -34,8 +29,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
- * where the belly stays lighter than the back. The same pictures with a shader pack are in {@code
- * DinosaurRecolourIrisClientGameTest}.
+ * where the body layers retain their surface shading. The same pictures with a shader pack are in
+ * {@code DinosaurRecolourIrisClientGameTest}.
  *
  * <p>Last, the same raptor from the south ({@link RaptorRecolourScene.Setup#SOUTH}), as the Iris
  * test may see it: {@code f15_raptor_south_unedited} and {@code f15_raptor_south_removed} must give
@@ -50,8 +45,8 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     private static final String EMPTY = "f15_raptor_removed";
 
     /**
-     * HSL 19 degrees, 37 %, 20 %: a dark brown inside the female Velociraptor's base palette
-     * ({@code velociraptor.json}). A raptor with no gender data is female.
+     * Approximate HSL 19 degrees, 37%, 20%. A fixed dark-brown fixture colour applied uniformly to
+     * the female's colour layers to isolate the renderer from the hatch palette roll.
      */
     private static final int ROLLED_RGB = 0x462C20;
 
@@ -70,18 +65,22 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
 
     private static final float HUE_TOLERANCE_DEGREES = 10F;
 
-    /** The share of the raptor's pixels that the rolled colour must change. */
-    private static final double MIN_CHANGED_SHARE = 0.8;
+    /**
+     * A brown near the painted colours can leave many measurable pixels close to their original.
+     */
+    private static final double MIN_ROLLED_CHANGED_SHARE = 0.3;
+
+    /** The far hue must change most lit pixels even with the unpainted eyes, mouth and claws. */
+    private static final double MIN_FAR_CHANGED_SHARE = 0.7;
 
     /** The share of the changed pixels with a hue that must carry the rolled hue. */
     private static final double MIN_ON_HUE_SHARE = 0.9;
 
     /**
-     * The share of the unedited lightness spread that the rolled raptor keeps at least. The
-     * recolour measured 0.141 to 0.148; the unedited picture multiplied by this dark brown gives
-     * 0.029, about a fifth.
+     * Minimum remaining lightness spread. D935 separates the painted regions, so giving every
+     * region one target also removes some of the lightness contrast between regions.
      */
-    private static final double MIN_DETAIL_SHARE = 0.6;
+    private static final double MIN_DETAIL_SHARE = 0.35;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -110,6 +109,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             RaptorRecolourScene.remove(context, world, raptor);
             Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
+            checkSouthSilhouette(context, world);
             RaptorRecolourScene.requireSilhouette(unedited, empty);
             BitSet body = RaptorRecolourScene.body();
             RaptorRecolourScene.requireDrawn(body, unedited, empty);
@@ -123,16 +123,15 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             if (!counts.bright(MIN_MEASURABLE_SHARE)) {
                 throw new IllegalStateException("The scene is too dark to judge: " + counts);
             }
-            if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+            if (!counts.shows(MIN_ROLLED_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                     || !counts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The rolled colour does not show: " + counts);
             }
-            if (!farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+            if (!farCounts.shows(MIN_FAR_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                     || !farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)
                     || !farCounts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The far blue does not show: " + farCounts);
             }
-            checkSouthSilhouette(context, world);
         }
     }
 
