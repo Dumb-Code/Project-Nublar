@@ -906,7 +906,7 @@ Match the screen of video 11:35-12:18.
 - **Left column, top to bottom.** Bone meal gauge, bone meal slot, syringe slot.
 - **Centre.** A large egg picture. Thin progress lines along its top and bottom edges grow with the print (low confidence).
 - **Right column.** Egg output slot on top, empty-syringe slot below. Tooltip "10m 0s (0%)".
-- **Upgrade slots:** chip and Leveling Sensor (F1.10). The screen mock-up sets where they go.
+- **Upgrade slots:** chip and Leveling Sensor, side by side under the egg picture. The status chip is at the top right. After a broken egg it says "Print failed" in red (D970, D975).
 
 #### Inputs, outputs and numbers
 
@@ -1515,7 +1515,7 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
   - Basic Generator, power conduit, fossil pouch.
   - No Identification Tag.
 - **No recipe.** The two creative items of each lab machine, assembled and max-upgraded (creative only), fossils and amber (world drops), machine outputs (tubes, filled syringes, eggs, the cracked artificial egg).
-- **Bone meal.** A cracked artificial egg crafts into bone meal. The count is a proposal: 3 (lead decides).
+- **Bone meal.** A cracked artificial egg crafts into 3 bone meal (D974).
 - **Ids.** `basic_generator` replaces `coal_generator`, and `iron_plant_tank_upgrade` replaces `iron_plant_tank_ugprade`. A `*_base` part item starts each machine in survival.
 
 #### Materials and cost

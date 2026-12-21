@@ -2425,7 +2425,7 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Size:** XL
 - **Depends on:** F1.6, F1.9, F1.10, F1.11
 - **Spec sections:** 11.7, 11.8, 4.4, 7.4
-- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
+- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` (bone split by the developer; one art change: the cable port of the asset repo's model, commit `1e21d732`, comes in, D973), the Egg Printer part items, sound events. The artist's `.bbmodel` in the asset repo is not changed.
 
 **In game:** the Egg Printer matches the video in behaviour (11:12-12:33) and prints the egg in code. This package delivers the whole machine.
 
@@ -2453,7 +2453,8 @@ Matches video 11:12-11:33.
   - The developer splits them into bones (bone split below).
 - [ ] The F1.10 master and part code places each part. Only placed parts show.
 - [ ] The full machine looks like the current model `geo/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
-  - Bones: `Printer` (root), `Panel` (platform, 16 by 14 px, y 2.5-3.5), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
+  - Bones: `Printer` (root), `Panel` (platform: a plate of 14 by 14 px at y 2.5-3.5 and a flat plane of 16 by 14 px at y 3), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
+  - The cable port (bone `power_port` under `Body`) shows with the body part (D973).
 - [ ] A creative-only item places a full Egg Printer (F1.10 rule).
 
 #### In scope: bone split (developer, no new art)
@@ -2463,7 +2464,7 @@ Matches video 11:12-11:33.
   - The needle cube (x 7.5-8.5, y 13.5-15.5, under the middle of the cross-rail) goes into bone `needle`, a child of `rail`.
   - The base cubes go into bone `base`.
   - The side-rail planes (x -2.5 and x 18.5, y 16-18, z -5 to 6) stay in `Body`.
-- [ ] Keep each cube's position, size and UV. The texture does not change. No artist work is needed.
+- [ ] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels at (110 to 127, 126 to 127). No other pixel changes.
   - Reason: GeckoLib animates bones, not single cubes. The raster moves the needle and the rail apart, and the base is its own build step.
 
 #### In scope: screen
@@ -2474,6 +2475,8 @@ Matches video 11:38-12:33.
 - [ ] Left column: a slim bone-meal gauge that fills as bone meal goes in, the bone meal slot, the syringe slot.
 - [ ] Centre: a large egg picture with progress lines.
 - [ ] Right column: the egg output and the empty syringe output.
+- [ ] Upgrade slots: the chip slot and the Leveling Sensor slot sit side by side under the egg picture, and the status chip is at the top right (the lead's pick of 2026-12-21, D970, `docs/mockups/2026-12-21-egg-printer-screen-approved.png`).
+- [ ] While a Cracked Artificial Egg waits in the egg output, the status chip says "Print failed" in red. "Egg ready" shows only for a good egg (lead, 2026-12-21, D975).
 - [ ] Hover shows time and percent ("10m 0s (0%)").
 - [ ] The Egg Printer tab icon for the F1.10 tab host: an egg, in an active and an inactive look.
 
@@ -2492,7 +2495,7 @@ Matches video 11:38-12:33.
 - [ ] Use bone meal and refill on events, not one item per tick with a block update.
 - [ ] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
 - [ ] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
-- [ ] The cracked artificial egg crafts into bone meal (recipe table row, proposed). The creative tab holds the cracked artificial egg.
+- [ ] The cracked artificial egg crafts into 3 bone meal (D974). The creative tab holds the cracked artificial egg.
   - The unincubated and incubated egg sprites need their own art first (Art list).
 
 #### In scope: upgrades and their looks
@@ -2551,8 +2554,9 @@ Matches video 11:44-11:55.
 - [ ] The egg grows from the bottom up with progress.
   - A clip plane or a scaled and masked `Egg` bone cuts it. The cut face is solid cream (`0xFFF7F1DD`).
   - The egg sits on `Panel` and moves down with it. With an egg in the output, progress shows as 1.
+  - An egg model higher than the 10.5 px under the needle is drawn smaller in the printer: the Tyrannosaurus egg at 83 % (lead, 2026-12-21, D971).
 - [ ] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
-- [ ] With no job and no output, the platform shows a ghost egg outline.
+- [ ] With no job and no output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid, with only its outer faces drawn (lead, 2026-12-21, D972).
 - [ ] A failed print plays the egg-break effect on the platform egg.
 - [ ] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
@@ -2563,16 +2567,16 @@ Matches video 11:44-11:55.
 
 #### In scope: sounds
 
-- [ ] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own file.
+- [ ] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own entry. Start, finished, lid open and lid close have no file until the lead picks one by ear on the listening page of the build (lead, 2026-12-21, D976).
 - [ ] Sound assets: each event uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### In scope: faults
 
-- [ ] The printer raises NO_POWER, NO_INPUT (no syringe or no bone meal) and OUTPUT_FULL in the F1.10 fault mask.
+- [ ] The printer raises NO_POWER, NO_INPUT (a syringe that waits for bone meal; D818) and OUTPUT_FULL in the F1.10 fault mask.
 
 #### Recipe rows
 
-- Egg Printer base, needle, platform and body. Leveling Sensor. Bone meal from the cracked artificial egg (proposed).
+- Egg Printer base, needle, platform and body. Leveling Sensor. 3 bone meal from the cracked artificial egg (D974).
 - This package adds the rows to the recipe provider from the approved recipe table.
 - Chips are shared items of F1.10.
 
@@ -2585,9 +2589,11 @@ Matches video 11:44-11:55.
 | `printer.bone_meal_per_egg` | 16 |
 | `power.machine_draw.printer.<chip>` | 20, 26, 37, 58 FE per tick (F1.11 power numbers) |
 
+The gauge holds 30 bone meal. `printer.bone_meal_per_egg` is 1 to 30.
+
 #### Produces
 
-`EggPrinterBlock` with its part list. `UnincubatedEggItem` with `DinoData`. The printer's synced animation state.
+`EggPrinterMachine.DEFINITION` with its part list (the blocks are the framework's). `UnincubatedEggItem` with `DinoData`. The printer's synced animation state.
 
 #### Art
 
@@ -2604,9 +2610,9 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - A failed print plays the egg-break effect. The output holds a cracked artificial egg, and the bone meal and the empty syringe come back. No embryo comes out.
 - An idle printer with an empty output shows the ghost egg outline. During a print the platform shows the species' egg model with the printed texture.
 - Each chip tier and the sensor show their approved texture swaps.
-- Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps.
+- Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps. Checked on two client copies of one printer's synced state, with no two-player run.
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
-- After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
+- After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged but for the 24 pixels of the cable port (D973).
 - The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power" in red, and the machine smokes and goes dark.
 - GameTest: a dye on the lid window colours only the glass, and a dye on the shell colours only the body. Each uses one dye, and the same colour uses none. Both colours survive a reload (D539).
 - GameTest: a wet sponge clears the glass colour and leaves the body colour, and the other way round. The sponge stays wet (D539).
@@ -3721,7 +3727,7 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 | `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It can replace a part of `blendToRest` |
 | `isAnimatingBones` is false when neither the clip nor the clip before it has bones | `blendToRest` and the hand-over read it |
 | Additive mode keeps a bone's model rotation | The fault behind D341 is fixed. D341 stays: F2.3 needs a weight and a bone filter for the head overlay, and GeckoLib's additive mode has neither |
-| Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker |
+| Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker. The Egg Printer has one cube of size 0, the contact of its cable port, flat on z. North and south have one shade, so 5.5.8 changes nothing there |
 
 #### Steps
 
@@ -9312,7 +9318,7 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 | Egg Printer platform | F1.7 | Iron and Nether (quartz) | `UUU` / `IPI` | Approved |
 | Egg Printer body | F1.7 | Iron and Nether (quartz) | `QQQ` / `U.U` / `IRI` | Approved |
 | Leveling Sensor | F1.7 | Gold and Nether | `.A.` / `CRC` / `.O.`. A = nether quartz | Approved |
-| Bone meal from a cracked artificial egg | F1.7 | Lab output (failed print) | Shapeless: cracked artificial egg. Out 3 (proposal, lead decides) | Proposed |
+| Bone meal from a cracked artificial egg | F1.7 | Lab output (failed print) | Shapeless: cracked artificial egg. Out 3 (lead, 2026-12-21, D974) | Approved |
 | Incubator base (`incubator_base`) | F1.8 | Iron and Nether (quartz) | `IFI` / `UUU`. F = furnace | Approved |
 | Incubator nest | F1.8 | Iron | `I.I` / `INI`. See note | Approved |
 | Incubator lid | F1.8 | Iron | `LAL` / `I.I`. A = any light block | Approved |
@@ -10632,6 +10638,18 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D935 | F1.5b | The Velociraptor's layer textures fit only its old model. What can the player color? | Answered 2026-12-18 (lead): an agent cuts the layers out of today's skin, pixel for pixel, and the lead approves the pictures. Both sexes: base, belly, stripes, head, and hands and feet ("feet"). The male also has the gold band ("yellow"), the female the back. Claws, mouth, nostrils and eyes keep their own color. The male's head layer is only the dark patch round each eye, as on the artist's old model. The model's upper tooth row that showed snout skin is fixed | Answered |
 | D955 | F1.5b, F2.1 | `/projectnublar debug preset` should read the animal that the operator watches, but `debug watch` comes with F2.1. Where does that part go? | Answered 2026-12-21 (lead): "Move it to F2.1". F1.5b reads the looked-at animal; F2.1 adds the watched animal with `debug watch` | Answered |
 
+### D970 to D976: the Egg Printer, of 2026-12-21
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D970 | F1.7, F1.10 | Where do the chip slot and the Leveling Sensor slot go on the Egg Printer screen? Two mock-ups: A, both under the egg, status chip at the top right; B, chip above the egg output, sensor under the egg, status chip on the dark plate | Answered 2026-12-21 (lead): "A: both under the egg". Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png` | Answered |
+| D971 | F1.7 | The finished Tyrannosaurus egg is too tall for the Egg Printer: at full size the needle is 2.1 px inside the egg. What does the printer show? | Answered 2026-12-21 (lead): "Smaller in printer". The printer draws it at 83 %, so it ends at the needle tip. The egg item and the placed egg keep their size. Picture: `docs/mockups/2026-12-21-egg-printer-tyrannosaurus-egg.png` | Answered |
+| D972 | F1.7 | How solid is the ghost egg of an idle Egg Printer? | Answered 2026-12-21 (lead): "35 %". The plain egg that is in the printer model, 35 % solid: only its outer faces draw, each 35 %, and no back face. From steep above, a thin ring at the shoulder looks denser. Picture: `docs/mockups/2026-12-21-egg-printer-ghost-egg.png` | Answered |
+| D973 | F1.7 | The printer model in the asset repo has a cable port on its back since 2026-12-08 (commit `1e21d732`). No package brings it in. Does F1.7 add it? | Answered 2026-12-21 (lead): "Yes, in this package". F1.7 Task 3 brings in the five port cubes, the hole for them in two wall cubes and the 24 texture pixels, and nothing else. The one exception to "no art change". Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` | Answered |
+| D974 | F1.7 | How much bone meal does one Cracked Artificial Egg give in the crafting grid? | Answered 2026-12-21 (lead): "3 bone meal" | Answered |
+| D975 | F1.7 | What does the status chip of the Egg Printer say while a Cracked Artificial Egg waits in the egg output? | Answered 2026-12-21 (lead): "'Print failed' in red". A good egg shows "Done" in green | Answered |
+| D976 | F1.7 | Start, finished, lid open and lid close of the Egg Printer have no sound file. How do they come in? | Answered 2026-12-21 (lead): "Listening page during the build". The controller makes a page with playable candidates; the lead picks by ear; the four are silent until then | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10809,3 +10827,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: debug preset):** D955. The part of `/projectnublar debug preset` that reads the watched animal moves to F2.1, with `debug watch`.
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
+- **2026-12-21 (lead: Egg Printer):** D970 to D976. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
