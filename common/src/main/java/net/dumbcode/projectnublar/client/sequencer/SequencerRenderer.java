@@ -7,6 +7,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
@@ -30,7 +31,7 @@ import net.minecraft.world.level.Level;
  *
  * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
- * SequencerDyeTint#tint}, darker with the dark texture; a Sequencer with no colour draws no tint
+ * MachineDyeTint#bodyTint}. The dye darkens with the housing. A Sequencer without dye skips this
  * pass. The idle block models show the same colour through the master block's tint.
  *
  * <p>The door swings open while a player has the screen open (backlog "Animation"; no clip exists,
@@ -54,6 +55,9 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
     /** The dye mask: the blue paint of the texture as light greys, every other pixel clear. */
     public static final Identifier DYE_MASK =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
+
+    /** The brightness of the housing without power, shared with the idle block tint (D540). */
+    public static final float UNLIT_SHADE = 0.934F;
 
     private static final Identifier LIGHTS_OFF =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_lights_off.png");
@@ -95,13 +99,10 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         return screens.glowBrightness();
     }
 
-    /**
-     * Returns the Sequencer's dye colour ({@link SequencerDyeTint#tint}), darker while the model
-     * shows the dark texture; none for a Sequencer with no colour.
-     */
+    /** Darkens the dye with the housing while the model shows the dark texture. */
     @Override
     protected int tintColour(SequencerBlockEntity machine, boolean darkTexture) {
-        return SequencerDyeTint.tint(machine.dyeColor(), darkTexture);
+        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
     }
 
     /** Extracts the door angle and the two synced run clocks within the pose view distance. */

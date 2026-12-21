@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * of a finished Sequencer sets its colour, the colour saves and syncs, and a dye never opens the
  * screen. A survival player uses one dye, a creative player none, and the colour that the Sequencer
  * has already uses nothing (lead decision L6). A half-built Sequencer, a locked one and an
- * adventure player take no dye. The look of the colour is Task 9.
+ * adventure player take no dye. A wet sponge removes the colour and stays in the player's hand.
  *
  * <p>Every test uses the herd arena template and {@code minecraft:default}. {@code GameTestInit}
  * registers the bodies, and {@code ModGameTestProvider} writes their test instances. The class
@@ -206,7 +207,8 @@ public final class SequencerDyeGameTests {
     /**
      * The colour is in the update tag, and a change sends one sync. A finished Sequencer that has
      * settled gets a red dye: within 5 ticks {@code syncsSent()} rises by exactly 1, and a copy
-     * that loads the update tag, as a client does, is red too.
+     * that loads the update tag, as a client does, is red too. A second update with no colour
+     * clears the colour of that same copy.
      */
     public static void theColourIsInTheUpdateTag(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
@@ -235,11 +237,92 @@ public final class SequencerDyeGameTests {
                                     new SequencerBlockEntity(
                                             sequencer.getBlockPos(), sequencer.getBlockState());
                             List<Function<MachineBlockEntity, Object>> readers =
-                                    List.of(loaded -> ((SequencerBlockEntity) loaded).dyeColor());
+                                    List.of(loaded -> loaded.dye().body());
                             MachineFrameworkGameTests.assertUpdateTagRoundTrip(
                                     helper, sequencer, client, readers);
+                            assertClearedUpdate(helper, sequencer, client, readers);
                         })
                 .thenSucceed();
+    }
+
+    private static void assertClearedUpdate(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            SequencerBlockEntity client,
+            List<Function<MachineBlockEntity, Object>> readers) {
+        CompoundTag dyed = sequencer.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertTrue(dyed.getCompoundOrEmpty("sync").contains("dye"), "no dye in the sync");
+        sponge(helper, MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER), PART_CELL);
+        assertColour(helper, sequencer, null, "after the sponge");
+        CompoundTag plain = sequencer.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertTrue(
+                !plain.getCompoundOrEmpty("sync").contains("dye"), "the sync still has a dye");
+        MachineFrameworkGameTests.assertUpdateTagRoundTrip(helper, sequencer, client, readers);
+    }
+
+    /** A wet sponge on a part clears the whole Sequencer and stays wet. */
+    public static void aWetSpongeClearsTheSequencersColourAndStaysWet(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dye(helper, player, DyeColor.RED, DYES_IN_HAND);
+        assertColour(helper, sequencer, DyeColor.RED, "before the sponge");
+
+        sponge(helper, player, PART_CELL);
+        helper.assertTrue(sequencer.dye().isNone(), "the sponge left a colour");
+        helper.succeed();
+    }
+
+    /** A wet sponge on the master of a plain Sequencer also ends the use. */
+    public static void aWetSpongeOnASequencerWithNoColourOpensNoScreen(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        assertColour(helper, sequencer, null, "before the sponge");
+
+        sponge(helper, player, MASTER);
+        helper.assertTrue(sequencer.dye().isNone(), "the sponge added a colour");
+        helper.succeed();
+    }
+
+    /** An old save stores the vanilla dye name at the root. */
+    public static void aSequencerSavedBeforeTheChangeKeepsItsColour(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        CompoundTag tag = sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+        tag.putString("dye_color", "red");
+
+        assertColour(helper, load(helper, sequencer, tag), DyeColor.RED, "from the old save");
+        helper.succeed();
+    }
+
+    /** A new save keeps the old key at the root and omits it after a sponge. */
+    public static void theSequencerStillSavesItsColourAtTheSaveRoot(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dye(helper, player, DyeColor.BLUE, DYES_IN_HAND);
+        CompoundTag dyed = sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+        helper.assertValueEqual(dyed.getStringOr("dye_color", ""), "blue", "saved dye");
+
+        sponge(helper, player, MASTER);
+        CompoundTag plain = sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(!plain.contains("dye_color"), "the save still has a dye");
+        helper.succeed();
+    }
+
+    /** Only a player who may build can remove the colour. */
+    public static void anAdventurePlayerWithASpongeChangesNothing(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer builder = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dye(helper, builder, DyeColor.RED, DYES_IN_HAND);
+        assertColour(helper, sequencer, DyeColor.RED, "before the builder's sponge");
+        sponge(helper, builder, PART_CELL);
+        assertColour(helper, sequencer, null, "after the builder's sponge");
+
+        dye(helper, builder, DyeColor.RED, DYES_IN_HAND);
+        assertColour(helper, sequencer, DyeColor.RED, "before the adventure player's sponge");
+        ServerPlayer adventurer = makeConnectedPlayer(helper, GameType.ADVENTURE);
+        helper.assertTrue(!adventurer.mayBuild(), "the adventure player may build");
+        sponge(helper, adventurer, PART_CELL);
+        assertColour(helper, sequencer, DyeColor.RED, "after the adventure player's sponge");
+        helper.succeed();
     }
 
     /**
@@ -291,6 +374,15 @@ public final class SequencerDyeGameTests {
         return MachineFrameworkGameTests.use(helper, player, cell, Direction.NORTH);
     }
 
+    private static void sponge(GameTestHelper helper, ServerPlayer player, BlockPos cell) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WET_SPONGE));
+        InteractionResult result = useOn(helper, player, cell);
+        helper.assertValueEqual(result, InteractionResult.SUCCESS, "wet sponge use");
+        MachineFrameworkGameTests.assertStack(
+                helper, player.getMainHandItem(), Items.WET_SPONGE, 1, "the player's wet sponge");
+        assertNoScreen(helper, player, "after the wet sponge");
+    }
+
     /** Returns a stack of the vanilla dye of a colour. */
     private static ItemStack dyes(DyeColor colour, int count) {
         return new ItemStack(dyeItem(colour), count);
@@ -303,12 +395,18 @@ public final class SequencerDyeGameTests {
     /** Returns a copy of the Sequencer, saved and loaded as a chunk does; it is in no level. */
     private static SequencerBlockEntity savedAndLoaded(
             GameTestHelper helper, SequencerBlockEntity sequencer) {
+        CompoundTag tag = sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+        return load(helper, sequencer, tag);
+    }
+
+    private static SequencerBlockEntity load(
+            GameTestHelper helper, SequencerBlockEntity sequencer, CompoundTag tag) {
         ServerLevel level = helper.getLevel();
         BlockEntity loaded =
                 BlockEntity.loadStatic(
                         sequencer.getBlockPos(),
                         sequencer.getBlockState(),
-                        sequencer.saveWithFullMetadata(level.registryAccess()),
+                        tag,
                         level.registryAccess());
         if (!(loaded instanceof SequencerBlockEntity copy)) {
             throw helper.assertionException(Component.literal("the save loaded as " + loaded));
@@ -322,11 +420,11 @@ public final class SequencerDyeGameTests {
             @Nullable DyeColor expected,
             String when) {
         helper.assertTrue(
-                sequencer.dyeColor() == expected,
+                sequencer.dye().body() == expected,
                 "the Sequencer's colour "
                         + when
                         + " is "
-                        + sequencer.dyeColor()
+                        + sequencer.dye().body()
                         + ", not "
                         + expected);
     }

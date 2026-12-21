@@ -391,6 +391,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ahalfbuiltsequencertakesnodye", 20),
             machineTest("alockedsequencertakesnodye", 20),
             machineTest("anadventureplayertakesnodye", 20),
+            machineTest("awetspongeclearsthesequencerscolourandstayswet", 20),
+            machineTest("awetspongeonasequencerwithnocolouropensnoscreen", 20),
+            machineTest("asequencersavedbeforethechangekeepsitscolour", 20),
+            machineTest("thesequencerstillsavesitscolouratthesaveroot", 20),
+            machineTest("anadventureplayerwithaspongechangesnothing", 20),
             // The Sequencer's sound events (F1.4 Task 10).
             machineTest("eachsequencerstateplaysitsownevent", 480),
             machineTest("aheldrunplaysthefinishedsoundonlywhenitends", 320),
