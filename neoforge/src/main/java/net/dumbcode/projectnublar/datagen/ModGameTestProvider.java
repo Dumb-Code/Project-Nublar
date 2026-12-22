@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.minecraft.core.Holder;
@@ -52,14 +53,16 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The forty-seven species tests (two in the forest template, for a jump's headroom) each have an
+ * The forty-eight species tests (two in the forest template, for a jump's headroom) each have an
  * environment of their own too: four replace the static species records that every dinosaur
  * reads, one empties the static gene table, one sets a risk number of the server file, one
- * replaces the static fossil table, and the other forty check the loaded ones.
+ * replaces the static fossil table, and the other forty-one check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
- * that every network reads. The four growth clock tests that move or watch the world's day time
- * have one each too ({@link #CLOCK_ENVIRONMENTS}).
+ * that every network reads. The seven tests that move or watch the world's day time have one each
+ * too ({@link #CLOCK_ENVIRONMENTS}). The growth and knockback tests share {@link #GROWTH}, except
+ * those that replace the species records or need a value of the server file
+ * ({@link #SERVER_CONFIG_ENVIRONMENTS}).
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -186,7 +189,32 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             Set.of(environment("timeaddmovestheclockbyitsticksandsendsonepacket"),
                     environment("withnojumpnopacketgoesoutin200ticks"),
                     environment("abackwardtimesetaddsnothing"),
-                    environment("thenetherreadstheoverworldclock"));
+                    environment("thenetherreadstheoverworldclock"),
+                    environment("anightssleepgrowsababyvelociraptor"),
+                    environment("adinosaurthatdrinkseachdaylivespastdaythree"),
+                    environment("ahatchlingeatsanddrinksatonceafterthehatch"));
+
+    /** The shared environment of the growth and knockback tests that change no shared state. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH = environment("growth");
+
+    /** The environment of the tests that only need {@code growth.enabled} off. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH_OFF =
+            environment("growth_off");
+
+    /**
+     * The environments of the tests that need a value of the server config: the value is set when
+     * their batch starts and put back at its end, also when a test fails, times out or is stopped
+     * ({@link ServerConfigTestEnvironment}).
+     */
+    private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
+            ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.of(
+                    GROWTH_OFF, new ServerConfigTestEnvironment("growth.enabled", "false"),
+                    environment("growsonfromitwhengrowthgoesonagain"),
+                    new ServerConfigTestEnvironment("growth.enabled", "false"),
+                    environment("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles"),
+                    new ServerConfigTestEnvironment("growth.enabled", "false"),
+                    environment("withspeedfromstatsatriceratopshasitsownspeed"),
+                    new ServerConfigTestEnvironment("movement.speed_from_stats", "true"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -196,11 +224,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * is the scale test's 100.
      */
     private static final int SPECIES_TEST_TICKS = 100;
-
-    private static final TestEntry OPEN_SKY_CAVE_TEST =
-            caveTest("aveinignoresopenskystoneandtakesthecave");
-    private static final TestEntry OPEN_SKY_AMBER_TEST =
-            caveTest("anamberveinignoresopenskystone");
 
     private static final List<TestEntry> TESTS = List.of(
             herdTest("fivegallimimusformoneherdledbythestrongest", HerdGameTests.ARENA, 600),
@@ -954,13 +977,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("thednatabhasnoplacedeggtube", 20),
             caveTest("aveinmovestoacaveatthefarsideofitschunk"),
             caveTest("aveinwithnocaveinitschunkstaysburied"),
-            OPEN_SKY_CAVE_TEST,
+            openSkyCaveTest("aveinignoresopenskystoneandtakesthecave"),
             caveTest("amovedveinkeepsitsblockcount"),
             caveTest("amovedveinnevertakesitsownrolledplaces"),
             caveTest("aplacethespeciescannotuseisnevertaken"),
             caveTest("anamberveinmovestoacaveinitschunk"),
             caveTest("anamberveinwithnocaveinitschunkstaysburied"),
-            OPEN_SKY_AMBER_TEST,
+            openSkyCaveTest("anamberveinignoresopenskystone"),
             caveTest("amovedamberveinnevertakesitsownplaces"),
             caveTest("anamberplacewithnobiomegroupisnevertaken"),
             caveTest("anamberveinatthechancezeronevermoves"),
@@ -1125,10 +1148,125 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("afreshboneofatyrannosaurusskullhasitsnameandthesourceremains", 20),
             fossilTest("afreshbonehasnoquality", 20),
             fossilTest("thefreshbonemodelhasacaseforeverypieceofeveryshippedset", 20),
-            fossilTest("thefreshboneisinthecreativetab", 20));
+            fossilTest("thefreshboneisinthecreativetab", 20),
+            // The smooth growth of the animals (F2.1), registered by GameTestInit. The tests share
+            // one environment under an open sky; a test that changes the records, the server file or
+            // the day time has one of its own. The limits are the ticks of the steps and some room.
+            growthTest("eachsummonedspecieshasthestatsofitsfile", 20),
+            growthTest("aspeedgenestillchangesthemovementattribute", 20),
+            growthTest("ahatchedvelociraptorstartsatfractionzero", 20),
+            growthTest("eachhatchlingboxiseightpercentofitsadultbox", 20),
+            growthTest("ahatchlingwithasizefactorofonehalfisstillright", 20),
+            growthTest("aninfantvelociraptoristhirtytwopercent", 20),
+            growthTest("atyrannosaurusisfullsizeafter45days", 20),
+            growthTest("thehitboxgrowswiththemodel", 20),
+            growthTest("thelaststepreachestheadultvalues", 20),
+            growthTest("anewbornshealthrisesinitsfirstpass", 20),
+            growthTest("agrowinganimalsendsnothinginsideonestep", 40),
+            growthTest("thesizechangesonlybysteps", 20),
+            growthTest("achangedsizegenechangesthebodyatthenextpass", 40),
+            growthTest("thegallimimusboxislowerthanitsheight", 20),
+            ownGrowthTest("withspeedfromstatsatriceratopshasitsownspeed", 20),
+            ownGrowthTest("anightssleepgrowsababyvelociraptor", 20),
+            ownGrowthTest("adinosaurthatdrinkseachdaylivespastdaythree", 60),
+            new TestEntry("withgrowthofftheanimalkeepsitssizeforatimeshift",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            ownGrowthTest("growsonfromitwhengrowthgoesonagain", 20),
+            growthTest("vanillasageholdstheticksuntiladult", 140),
+            new TestEntry("withgrowthoffvanillasagestandsstill",
+                    HerdGameTests.ARENA, 140, GROWTH_OFF, true, true),
+            new TestEntry("afrozenageissavedandloaded",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            new TestEntry("afrozenanimaltakesanewgrowthfraction",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            growthTest("anadultkeepsitsbreedingcooldown", 80),
+            growthTest("dominanceriseswiththegrowthfraction", 20),
+            growthTest("agoldendandeliondoesnothing", 20),
+            ownGrowthTest("ahatchlingeatsanddrinksatonceafterthehatch", 600),
+            growthTest("afedyounganimalkeepsitsgrowth", 20),
+            growthTest("thefourstageflagsloadfromtheirownkeys", 20),
+            growthTest("anidleadultrunsnogrowthstepin1200ticks", 1300),
+            ownGrowthTest("areloadrunsonestepperanimalwithin8ticks", 80),
+            growthTest("agrowthstepraiseshealthbytheriseofthemaximum", 20),
+            ownGrowthTest("areloadthatchangesmaxhealthkeepsthewound", 80),
+            ownGrowthTest("neverkillsandneverheals", 20),
+            ownGrowthTest("ananimalsavedat30of35loadsat15whenitsrecordfellto20", 20),
+            ownGrowthTest("ananimalsavedat30of35loadsat45whenitsrecordroseto50", 20),
+            growthTest("asummonwithhealth30andnoattributeskeeps30", 20),
+            ownGrowthTest("anestedhealthwrappermovesthewoundonce", 20),
+            growthTest("atriceratopsunderalowrooffillstheroomandgrowsinstepswhentheroofgoes", 360),
+            growthTest("agallimimusunderathreeblockroofkeepsitsheadfree", 350),
+            growthTest("thestandingheightofeachadult", 20),
+            growthTest("abrachiosaurusbesideacliffmovesclearandgrows", 20),
+            growthTest("abrachiosaurusinapitfillsthepitandstops", 300),
+            growthTest("apassengerbesideawallnevergrowsintoit", 140),
+            growthTest("aheldsizesurvivessaveandload", 160),
+            growthTest("afreedanimalloadsatitsfullsize", 20),
+            growthTest("adeadanimaldoesnotgrowataload", 40),
+            growthTest("ananimalthatgetssmallerneverwaits", 20),
+            growthTest("ananimalwhosesizemaynotchangekeepsitssizeinfreespace", 80),
+            growthTest("aheldanimalsearchesforaplaceonceper100ticks", 540),
+            growthTest("apreparedadultbrachiosaurushasitsrealboxbeforeitisintheworld", 20),
+            growthTest("abredyounghasitssizebeforeitjoins", 20),
+            growthTest("ahatchedyounghasitssizebeforeitjoins", 20),
+            growthTest("asummonedanimalandaspawnegghavetheirsizebeforethefirsttick", 20),
+            growthTest("aloadedhatchlinghasitssizebeforeitsfirsttick", 20),
+            growthTest("anadultbrachiosaurussummonedunderathreeblockroofhasafiniteheight", 20),
+            growthTest("growthsendsnogenome", 20),
+            growthTest("avelociraptorhatchlingisdrawnfrom48blocks", 20),
+            growthTest("alinebesideahatchlingpicksit", 20),
+            // What a new growth block of a species file does to a living animal (F2.1), registered
+            // by GameTestInit.
+            ownGrowthTest("anadultstaysadultwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves", 40),
+            ownGrowthTest("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("asavewiththeoldgrowthtimeloadswiththesamefraction", 40),
+            ownGrowthTest("anoldsavewithnogrowthtimetakesthetimeoftoday", 40),
+            ownGrowthTest("anewbaseheightchangestheratioofananimalwhoseheightstays", 40),
+            ownGrowthTest("alowerbaseheightnevergrowsaheldanimalintoitsroof", 240),
+            ownGrowthTest("aheldanimalloadsbelowitsroofafteralowerbaseheight", 240),
+            ownGrowthTest("anoldsavewithnobaseheightkeepsitsheight", 20),
+            // The body mass and the knockback (F2.1), registered by GameTestInit.
+            growthTest("anadultvelociraptormoveslessthan45percentofitshatchling", 40),
+            growthTest("ahatchlingmovesasfarasapig", 40),
+            growthTest("anadulttriceratopsbarelymoves", 40),
+            growthTest("ablastandawindchargepushbythesameshare", 20),
+            growthTest("themassisthesameinbothsizemodes", 20),
+            ownGrowthTest("anewclassmasschangesananimalwithnooverridewithin8ticks", 80),
+            growthTest("abrachiosaurushatchlinghasalittleresistance", 20),
+            // The entity types and the species tracking range (F2.1), registered by GameTestInit.
+            machineTest("everydinosaurtypeisacreatureandisallowedonpeaceful", 20),
+            machineTest("everydinosaurneedsnoplayerneartostay", 20),
+            speciesTest("abrachiosaurusistrackedfromitsspeciesrange"),
+            // The mixin audit (F2.1): each loader registers its own function under this id.
+            machineTest("everymixinisapplied", 20),
+            // The meat of the animals (F2.1), registered by GameTestInit.
+            fossilTest("rawmeatsmeltstocookedmeatofthesamespecies", 20),
+            fossilTest("rawmeatfeedsthreeandcookedmeateight", 20),
+            fossilTest("themeatsareinthethreetagsandthecreativetab", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
+    }
+
+    /** A cave test with no barrier roof, which would turn its bare column into a roofed cave. */
+    private static TestEntry openSkyCaveTest(String id) {
+        return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true,
+                true);
+    }
+
+    /**
+     * A required growth test in the shared environment {@link #GROWTH}, under an open sky: a body
+     * that is higher than the arena may not grow under vanilla's barrier roof.
+     */
+    private static TestEntry growthTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GROWTH, true, true);
+    }
+
+    /** A growth test in an environment of its own, named after the test. */
+    private static TestEntry ownGrowthTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true, true);
     }
 
     private static TestEntry fossilTest(String id, int maxTicks) {
@@ -1162,10 +1300,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
      * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
-     * ({@code projectnublar:common_config}), the {@link #CONFIG_SWITCH_ENVIRONMENTS}, which
-     * get their switch environment ({@code projectnublar:common_config_switch}), and the
-     * {@link #CLOCK_ENVIRONMENTS}, which get the growth clock environment
-     * ({@code projectnublar:growth_clock}).
+     * ({@code projectnublar:common_config}), the {@link #SERVER_CONFIG_ENVIRONMENTS}, which get
+     * their server config environment ({@code projectnublar:server_config}), the
+     * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
+     * ({@code projectnublar:common_config_switch}), and the {@link #CLOCK_ENVIRONMENTS}, which get
+     * the growth clock environment ({@code projectnublar:growth_clock}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -1189,6 +1328,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
             return config;
+        }
+        ServerConfigTestEnvironment serverConfig = SERVER_CONFIG_ENVIRONMENTS.get(key);
+        if (serverConfig != null) {
+            return serverConfig;
         }
         CommonSwitchTestEnvironment configSwitch = CONFIG_SWITCH_ENVIRONMENTS.get(key);
         if (configSwitch != null) {
@@ -1214,8 +1357,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environments.getOrThrow(test.environment()), Constants.modLoc(test.template()),
                     test.maxTicks(), SETUP_TICKS, test.required());
-            if (test.equals(OPEN_SKY_CAVE_TEST) || test.equals(OPEN_SKY_AMBER_TEST)) {
-                // Vanilla's barrier ceiling would turn the bare column into a roofed cave.
+            if (test.openSky()) {
                 data = new TestData<>(data.environment(), data.structure(), data.maxTicks(),
                         data.setupTicks(), data.required(), data.rotation(), data.manualOnly(),
                         data.maxAttempts(), data.requiredSuccesses(), true, data.padding());
@@ -1298,9 +1440,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * @param maxTicks    the time limit in ticks
      * @param environment the environment, which is also the batch the test runs in
      * @param required    whether a failure fails the GameTest run
+     * @param openSky     whether the test has no barrier roof, which vanilla puts on every other one
      */
     private record TestEntry(String id, String template, int maxTicks,
                              ResourceKey<TestEnvironmentDefinition<?>> environment,
-                             boolean required) {
+                             boolean required, boolean openSky) {
+        /** A test under vanilla's barrier roof. */
+        TestEntry(String id, String template, int maxTicks,
+                  ResourceKey<TestEnvironmentDefinition<?>> environment, boolean required) {
+            this(id, template, maxTicks, environment, required, false);
+        }
     }
 }

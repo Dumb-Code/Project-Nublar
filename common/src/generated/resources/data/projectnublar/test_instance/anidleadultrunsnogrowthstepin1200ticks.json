@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:anidleadultrunsnogrowthstepin1200ticks",
+  "max_ticks": 1300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

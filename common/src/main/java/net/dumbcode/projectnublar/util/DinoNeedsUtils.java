@@ -313,52 +313,41 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Sets the attributes that {@code data} and the genome give, each base value only where it
-     * differs. Four are the effective values of {@code GenomeEffects.effective}, the species base
-     * times the gene's cached factor times {@code growthFactor}: {@code MAX_HEALTH} from
-     * {@code stats.max_health} and the health gene, {@code ATTACK_DAMAGE} from
-     * {@code attack_damage} and the strength gene, {@code ARMOR} from {@code defense} and the
-     * defense gene, and {@code MOVEMENT_SPEED} from {@link Dinosaur#BASE_MOVEMENT_SPEED} and the
-     * speed gene (the species {@code speed} key is F2.1's). These take the species value times
-     * the gene's factor (F1.5 Task 7): the energy need from {@code energy} and the energy gene
-     * (the stamina maximum), and the aggression, intelligence, fertility and immunity from the
-     * {@code carried_over} block and their genes. The trust threshold is the {@code carried_over}
-     * value divided by the tamability factor, never below a quarter of it
+     * Sets the attributes that {@code data}, the genome and the growth fraction give, each base
+     * value only where it differs. Four follow the growth
+     * ({@link GenomeEffects#applyGrowingStats}). These take the species value times the gene's
+     * factor (F1.5 Task 7): the energy need from {@code energy} and the energy gene (the stamina
+     * maximum, the same at every age, D968), and the aggression, intelligence, fertility and
+     * immunity from the {@code carried_over} block and their genes. The trust threshold is the
+     * {@code carried_over} value divided by the tamability factor, never below a quarter of it
      * ({@code GenomeEffects.trustThreshold}). Vanilla's {@code OXYGEN_BONUS} comes from the
-     * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), {@code JUMP_STRENGTH} from
-     * the jump gene ({@code GenomeEffects.jumpStrengthOf}; the factor is 1 for a species in
+     * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), {@code JUMP_STRENGTH} from the
+     * jump gene ({@code GenomeEffects.jumpStrengthOf}; the factor is 1 for a species in
      * {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
      * height that the jump gains, as vanilla's Jump Boost raises it
      * ({@code GenomeEffects.safeFallDistanceOf}). The social need and vision come from the record
      * as before. Hunger, thirst and follow range keep their values (L6).
-     * Then the health and the stamina are cut to their new maximums ({@link #clampedHealth}; an
-     * animal saved before a lower {@code energy} keeps no stamina above it) and the aggression
-     * score follows the aggression attribute, as before.
+     * Then the stamina is cut to its new maximum (an animal saved before a lower {@code energy}
+     * keeps no stamina above it) and the aggression score follows the aggression attribute, as
+     * before. The health is not touched: the caller keeps the missing health points
+     * ({@link Dinosaur#withHealthKept}).
      *
-     * <p>Server only. {@code GenomeEffects.apply} calls it when the animal's stats change, not
-     * every tick.
+     * <p>Server only. {@code GenomeEffects} calls it when the animal's stats change, not every
+     * tick.
      *
      * @param dino the animal
      * @param data its species record
      * @param genes the animal's gene factors
-     * @param growthFactor the growth factor of the stats, 1 for an adult
+     * @param growthFraction the growth fraction that the stats use, 0 at birth to 1 for an adult
      * @throws IllegalStateException if the animal lacks one of these attributes (its entity type
      *                               was not given {@code Dinosaur.createAttributes()})
      */
     public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data, GeneFactors genes,
-                                              double growthFactor) {
-        SpeciesData.Stats stats = data.stats();
+                                              double growthFraction) {
         SpeciesData.CarriedOver carriedOver = data.carriedOver();
-        setBaseValue(dino, Attributes.MAX_HEALTH,
-                stats.maxHealth() * genes.factor(GeneInit.HEALTH.get()) * growthFactor);
-        setBaseValue(dino, Attributes.ATTACK_DAMAGE,
-                stats.attackDamage() * genes.factor(GeneInit.STRENGTH.get()) * growthFactor);
-        setBaseValue(dino, Attributes.ARMOR,
-                stats.defense() * genes.factor(GeneInit.DEFENSE.get()) * growthFactor);
-        setBaseValue(dino, Attributes.MOVEMENT_SPEED,
-                Dinosaur.BASE_MOVEMENT_SPEED * genes.factor(GeneInit.SPEED.get()) * growthFactor);
+        GenomeEffects.applyGrowingStats(dino, data, genes, growthFraction);
         setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED),
-                stats.energy() * genes.factor(GeneInit.ENERGY.get()));
+                data.stats().energy() * genes.factor(GeneInit.ENERGY.get()));
         setBaseValue(dino, holder(AttributesInit.DINO_SOCIAL_NEED), carriedOver.maxSocialNeed());
         // A tamability factor of 0 gives an endless threshold: saved as the attribute's highest.
         Holder<Attribute> trust = holder(AttributesInit.TRUST_SCORE);
@@ -379,20 +368,19 @@ public class DinoNeedsUtils {
         setBaseValue(dino, Attributes.JUMP_STRENGTH, GenomeEffects.jumpStrengthOf(jumpFactor));
         setBaseValue(dino, Attributes.SAFE_FALL_DISTANCE,
                 GenomeEffects.safeFallDistanceOf(jumpFactor));
-        dino.setHealth((float) clampedHealth(dino.getHealth(), dino.getMaxHealth()));
         setCurrentStamina(dino, Math.min(getCurrentStamina(dino), getMaxStamina(dino)));
         setAggressionScoreFromStats(dino);
     }
 
     /**
-     * The health an animal keeps when its maximum health becomes {@code newMax}: the same, or the
-     * new maximum when the health was higher.
+     * Sets the base value of an attribute where it differs, so an equal value sends nothing.
+     *
+     * @param dino the animal
+     * @param attribute the attribute
+     * @param value the new base value
+     * @throws IllegalStateException if the animal lacks the attribute
      */
-    static double clampedHealth(double health, double newMax) {
-        return Math.min(health, newMax);
-    }
-
-    private static void setBaseValue(Dinosaur dino, Holder<Attribute> attribute, double value) {
+    public static void setBaseValue(Dinosaur dino, Holder<Attribute> attribute, double value) {
         AttributeInstance instance = dino.getAttribute(attribute);
         if (instance == null) {
             throw new IllegalStateException("Entity type " + EntityType.getKey(dino.getType())

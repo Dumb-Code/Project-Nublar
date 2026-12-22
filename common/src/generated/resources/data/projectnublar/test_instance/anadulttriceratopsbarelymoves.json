@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:anadulttriceratopsbarelymoves",
+  "max_ticks": 40,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

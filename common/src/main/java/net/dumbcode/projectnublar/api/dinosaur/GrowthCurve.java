@@ -21,6 +21,9 @@ public final class GrowthCurve {
     /** The height difference, in blocks, above which an animal takes its new size. */
     public static final double SIZE_STEP_BLOCKS = 0.01;
 
+    /** The steps in which the stats rise from birth to adult (start value). */
+    public static final int STAT_STEPS = 1_000;
+
     /** The growth fraction at which stage 2 starts. */
     private static final double SECOND_STAGE_FROM = 0.25;
 
@@ -37,10 +40,18 @@ public final class GrowthCurve {
      * @return the fraction, held in 0 to 1
      */
     public static double fraction(long clock, long birthStamp, int growthDays) {
-        if (growthDays <= 0) {
-            return 1.0;
-        }
-        return Math.clamp((double) (clock - birthStamp) / growthTicks(growthDays), 0.0, 1.0);
+        return fractionOfAge(clock - birthStamp, growthTicks(growthDays));
+    }
+
+    /**
+     * Returns the growth fraction of an age.
+     *
+     * @param ageTicks the age, in ticks
+     * @param growthTicks the ticks from birth to adult; 0 gives an adult
+     * @return the fraction, held in 0 to 1
+     */
+    public static double fractionOfAge(long ageTicks, long growthTicks) {
+        return growthTicks <= 0 ? 1.0 : Math.clamp((double) ageTicks / growthTicks, 0.0, 1.0);
     }
 
     /**
@@ -55,8 +66,14 @@ public final class GrowthCurve {
         return clock - Math.round(Math.clamp(fraction, 0.0, 1.0) * growthTicks(growthDays));
     }
 
-    private static long growthTicks(int growthDays) {
-        return (long) growthDays * TICKS_PER_DAY;
+    /**
+     * Returns the growth time of a species in ticks.
+     *
+     * @param growthDays the species' days from birth to adult
+     * @return the ticks from birth to adult, 0 or more
+     */
+    public static long growthTicks(int growthDays) {
+        return (long) Math.max(0, growthDays) * TICKS_PER_DAY;
     }
 
     /**
@@ -101,6 +118,20 @@ public final class GrowthCurve {
      */
     public static double linearShare(double fraction, double hatchlingShare) {
         return hatchlingShare + (1 - hatchlingShare) * fraction;
+    }
+
+    /**
+     * Returns the growth fraction that the stats of an animal use: the fraction, rounded down to
+     * one of {@link #STAT_STEPS} steps from birth to adult. The steps are even in the square root,
+     * which the health follows ({@link #healthShare}), so each one is the same small rise of the
+     * maximum health. The server sends the stats once per step and not in every pass.
+     *
+     * @param fraction the growth fraction, 0 to 1
+     * @return the fraction of the last step; 0 at birth and 1 for a fraction of 1
+     */
+    public static double statFraction(double fraction) {
+        double step = Math.floor(Math.sqrt(fraction) * STAT_STEPS) / STAT_STEPS;
+        return step * step;
     }
 
     /**

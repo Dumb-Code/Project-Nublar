@@ -37,6 +37,15 @@ class GrowthCurveTest {
     }
 
     @Test
+    void anAgeIsAFractionOfTheGrowthTime() {
+        assertEquals(696_000, GrowthCurve.growthTicks(VELOCIRAPTOR_DAYS));
+        assertEquals(0, GrowthCurve.growthTicks(-1));
+        assertEquals(0.5, GrowthCurve.fractionOfAge(348_000, 696_000), TOLERANCE);
+        assertEquals(0.25, GrowthCurve.fractionOfAge(348_000, 1_392_000), TOLERANCE);
+        assertEquals(1.0, GrowthCurve.fractionOfAge(0, 0), TOLERANCE);
+    }
+
+    @Test
     void healthGoesHalfWayAtAQuarterGrown() {
         assertEquals(0.08, GrowthCurve.healthShare(0, 0.08), TOLERANCE);
         assertEquals(0.54, GrowthCurve.healthShare(0.25, 0.08), TOLERANCE);
@@ -112,6 +121,15 @@ class GrowthCurveTest {
     void aNewbornsHealthShareRisesInEightTicks() {
         double fraction = GrowthCurve.fraction(8, 0, TYRANNOSAURUS_DAYS);
         assertEquals(0.082504, GrowthCurve.healthShare(fraction, 0.08), TOLERANCE);
+    }
+
+    @Test
+    void theStatsMoveInAThousandSteps() {
+        assertEquals(0, GrowthCurve.statFraction(0), 0);
+        assertEquals(0.25, GrowthCurve.statFraction(0.25), TOLERANCE);
+        assertEquals(0.499849, GrowthCurve.statFraction(0.5), TOLERANCE);
+        assertEquals(0.998001, GrowthCurve.statFraction(0.9999), TOLERANCE);
+        assertEquals(1, GrowthCurve.statFraction(1), 0);
     }
 
     @Test

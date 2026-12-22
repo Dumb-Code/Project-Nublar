@@ -1242,6 +1242,182 @@ public final class GameTestInit {
                         ::theFreshBoneModelHasACaseForEveryPieceOfEveryShippedSet);
         TEST_FUNCTIONS.register("thefreshboneisinthecreativetab",
                 () -> RemainsItemGameTests::theFreshBoneIsInTheCreativeTab);
+        // F2.1: the smooth growth of the animals.
+        TEST_FUNCTIONS.register("eachsummonedspecieshasthestatsofitsfile",
+                () -> GrowthGameTests::eachSummonedSpeciesHasTheStatsOfItsFile);
+        TEST_FUNCTIONS.register("aspeedgenestillchangesthemovementattribute",
+                () -> GrowthGameTests::aSpeedGeneStillChangesTheMovementAttribute);
+        TEST_FUNCTIONS.register("ahatchedvelociraptorstartsatfractionzero",
+                () -> GrowthGameTests::aHatchedVelociraptorStartsAtFractionZero);
+        TEST_FUNCTIONS.register("eachhatchlingboxiseightpercentofitsadultbox",
+                () -> GrowthGameTests::eachHatchlingBoxIsEightPercentOfItsAdultBox);
+        TEST_FUNCTIONS.register("ahatchlingwithasizefactorofonehalfisstillright",
+                () -> GrowthGameTests::aHatchlingWithASizeFactorOfOneHalfIsStillRight);
+        TEST_FUNCTIONS.register("aninfantvelociraptoristhirtytwopercent",
+                () -> GrowthGameTests::anInfantVelociraptorIsThirtyTwoPercent);
+        TEST_FUNCTIONS.register("atyrannosaurusisfullsizeafter45days",
+                () -> GrowthGameTests::aTyrannosaurusIsFullSizeAfter45Days);
+        TEST_FUNCTIONS.register("thehitboxgrowswiththemodel",
+                () -> GrowthGameTests::theHitboxGrowsWithTheModel);
+        TEST_FUNCTIONS.register("thelaststepreachestheadultvalues",
+                () -> GrowthGameTests::theLastStepReachesTheAdultValues);
+        TEST_FUNCTIONS.register("anewbornshealthrisesinitsfirstpass",
+                () -> GrowthGameTests::aNewbornsHealthRisesInItsFirstPass);
+        TEST_FUNCTIONS.register("agrowinganimalsendsnothinginsideonestep",
+                () -> GrowthGameTests::aGrowingAnimalSendsNothingInsideOneStep);
+        TEST_FUNCTIONS.register("thesizechangesonlybysteps",
+                () -> GrowthGameTests::theSizeChangesOnlyBySteps);
+        TEST_FUNCTIONS.register("achangedsizegenechangesthebodyatthenextpass",
+                () -> GrowthGameTests::aChangedSizeGeneChangesTheBodyAtTheNextPass);
+        TEST_FUNCTIONS.register("thegallimimusboxislowerthanitsheight",
+                () -> GrowthGameTests::theGallimimusBoxIsLowerThanItsHeight);
+        TEST_FUNCTIONS.register("withspeedfromstatsatriceratopshasitsownspeed",
+                () -> GrowthGameTests::withSpeedFromStatsATriceratopsHasItsOwnSpeed);
+        TEST_FUNCTIONS.register("anightssleepgrowsababyvelociraptor",
+                () -> GrowthGameTests::aNightsSleepGrowsABabyVelociraptor);
+        TEST_FUNCTIONS.register("adinosaurthatdrinkseachdaylivespastdaythree",
+                () -> GrowthGameTests::aDinosaurThatDrinksEachDayLivesPastDayThree);
+        TEST_FUNCTIONS.register("withgrowthofftheanimalkeepsitssizeforatimeshift",
+                () -> GrowthGameTests::withGrowthOffTheAnimalKeepsItsSizeForATimeShift);
+        TEST_FUNCTIONS.register("growsonfromitwhengrowthgoesonagain",
+                () -> GrowthGameTests::growsOnFromItWhenGrowthGoesOnAgain);
+        TEST_FUNCTIONS.register("vanillasageholdstheticksuntiladult",
+                () -> GrowthGameTests::vanillasAgeHoldsTheTicksUntilAdult);
+        TEST_FUNCTIONS.register("withgrowthoffvanillasagestandsstill",
+                () -> GrowthGameTests::withGrowthOffVanillasAgeStandsStill);
+        TEST_FUNCTIONS.register("afrozenageissavedandloaded",
+                () -> GrowthGameTests::aFrozenAgeIsSavedAndLoaded);
+        TEST_FUNCTIONS.register("afrozenanimaltakesanewgrowthfraction",
+                () -> GrowthGameTests::aFrozenAnimalTakesANewGrowthFraction);
+        TEST_FUNCTIONS.register("anadultkeepsitsbreedingcooldown",
+                () -> GrowthGameTests::anAdultKeepsItsBreedingCooldown);
+        TEST_FUNCTIONS.register("dominanceriseswiththegrowthfraction",
+                () -> GrowthGameTests::dominanceRisesWithTheGrowthFraction);
+        TEST_FUNCTIONS.register("agoldendandeliondoesnothing",
+                () -> GrowthGameTests::aGoldenDandelionDoesNothing);
+        TEST_FUNCTIONS.register("ahatchlingeatsanddrinksatonceafterthehatch",
+                () -> GrowthGameTests::aHatchlingEatsAndDrinksAtOnceAfterTheHatch);
+        TEST_FUNCTIONS.register("afedyounganimalkeepsitsgrowth",
+                () -> GrowthGameTests::aFedYoungAnimalKeepsItsGrowth);
+        TEST_FUNCTIONS.register("thefourstageflagsloadfromtheirownkeys",
+                () -> GrowthGameTests::theFourStageFlagsLoadFromTheirOwnKeys);
+        TEST_FUNCTIONS.register("anidleadultrunsnogrowthstepin1200ticks",
+                () -> GrowthGameTests::anIdleAdultRunsNoGrowthStepIn1200Ticks);
+        TEST_FUNCTIONS.register("areloadrunsonestepperanimalwithin8ticks",
+                () -> GrowthGameTests::aReloadRunsOneStepPerAnimalWithin8Ticks);
+        TEST_FUNCTIONS.register("agrowthstepraiseshealthbytheriseofthemaximum",
+                () -> GrowthGameTests::aGrowthStepRaisesHealthByTheRiseOfTheMaximum);
+        TEST_FUNCTIONS.register("areloadthatchangesmaxhealthkeepsthewound",
+                () -> GrowthGameTests::aReloadThatChangesMaxHealthKeepsTheWound);
+        TEST_FUNCTIONS.register("neverkillsandneverheals",
+                () -> GrowthGameTests::neverKillsAndNeverHeals);
+        TEST_FUNCTIONS.register("ananimalsavedat30of35loadsat15whenitsrecordfellto20",
+                () -> GrowthGameTests::anAnimalSavedAt30Of35LoadsAt15WhenItsRecordFellTo20);
+        TEST_FUNCTIONS.register("ananimalsavedat30of35loadsat45whenitsrecordroseto50",
+                () -> GrowthGameTests::anAnimalSavedAt30Of35LoadsAt45WhenItsRecordRoseTo50);
+        TEST_FUNCTIONS.register("asummonwithhealth30andnoattributeskeeps30",
+                () -> GrowthGameTests::aSummonWithHealth30AndNoAttributesKeeps30);
+        TEST_FUNCTIONS.register("anestedhealthwrappermovesthewoundonce",
+                () -> GrowthGameTests::aNestedHealthWrapperMovesTheWoundOnce);
+        TEST_FUNCTIONS.register(
+                "atriceratopsunderalowrooffillstheroomandgrowsinstepswhentheroofgoes",
+                () -> GrowthGameTests
+                        ::aTriceratopsUnderALowRoofFillsTheRoomAndGrowsInStepsWhenTheRoofGoes);
+        TEST_FUNCTIONS.register("agallimimusunderathreeblockroofkeepsitsheadfree",
+                () -> GrowthGameTests::aGallimimusUnderAThreeBlockRoofKeepsItsHeadFree);
+        TEST_FUNCTIONS.register("thestandingheightofeachadult",
+                () -> GrowthGameTests::theStandingHeightOfEachAdult);
+        TEST_FUNCTIONS.register("abrachiosaurusbesideacliffmovesclearandgrows",
+                () -> GrowthGameTests::aBrachiosaurusBesideACliffMovesClearAndGrows);
+        TEST_FUNCTIONS.register("abrachiosaurusinapitfillsthepitandstops",
+                () -> GrowthGameTests::aBrachiosaurusInAPitFillsThePitAndStops);
+        TEST_FUNCTIONS.register("apassengerbesideawallnevergrowsintoit",
+                () -> GrowthGameTests::aPassengerBesideAWallNeverGrowsIntoIt);
+        TEST_FUNCTIONS.register("aheldsizesurvivessaveandload",
+                () -> GrowthGameTests::aHeldSizeSurvivesSaveAndLoad);
+        TEST_FUNCTIONS.register("afreedanimalloadsatitsfullsize",
+                () -> GrowthGameTests::aFreedAnimalLoadsAtItsFullSize);
+        TEST_FUNCTIONS.register("adeadanimaldoesnotgrowataload",
+                () -> GrowthGameTests::aDeadAnimalDoesNotGrowAtALoad);
+        TEST_FUNCTIONS.register("ananimalthatgetssmallerneverwaits",
+                () -> GrowthGameTests::anAnimalThatGetsSmallerNeverWaits);
+        TEST_FUNCTIONS.register("ananimalwhosesizemaynotchangekeepsitssizeinfreespace",
+                () -> GrowthGameTests::anAnimalWhoseSizeMayNotChangeKeepsItsSizeInFreeSpace);
+        TEST_FUNCTIONS.register("aheldanimalsearchesforaplaceonceper100ticks",
+                () -> GrowthGameTests::aHeldAnimalSearchesForAPlaceOncePer100Ticks);
+        TEST_FUNCTIONS.register(
+                "apreparedadultbrachiosaurushasitsrealboxbeforeitisintheworld",
+                () -> GrowthGameTests
+                        ::aPreparedAdultBrachiosaurusHasItsRealBoxBeforeItIsInTheWorld);
+        TEST_FUNCTIONS.register("abredyounghasitssizebeforeitjoins",
+                () -> GrowthGameTests::aBredYoungHasItsSizeBeforeItJoins);
+        TEST_FUNCTIONS.register("ahatchedyounghasitssizebeforeitjoins",
+                () -> GrowthGameTests::aHatchedYoungHasItsSizeBeforeItJoins);
+        TEST_FUNCTIONS.register("asummonedanimalandaspawnegghavetheirsizebeforethefirsttick",
+                () -> GrowthGameTests::aSummonedAnimalAndASpawnEggHaveTheirSizeBeforeTheFirstTick);
+        TEST_FUNCTIONS.register("aloadedhatchlinghasitssizebeforeitsfirsttick",
+                () -> GrowthGameTests::aLoadedHatchlingHasItsSizeBeforeItsFirstTick);
+        TEST_FUNCTIONS.register(
+                "anadultbrachiosaurussummonedunderathreeblockroofhasafiniteheight",
+                () -> GrowthGameTests
+                        ::anAdultBrachiosaurusSummonedUnderAThreeBlockRoofHasAFiniteHeight);
+        TEST_FUNCTIONS.register("growthsendsnogenome",
+                () -> GrowthGameTests::growthSendsNoGenome);
+        TEST_FUNCTIONS.register("avelociraptorhatchlingisdrawnfrom48blocks",
+                () -> GrowthGameTests::aVelociraptorHatchlingIsDrawnFrom48Blocks);
+        TEST_FUNCTIONS.register("alinebesideahatchlingpicksit",
+                () -> GrowthGameTests::aLineBesideAHatchlingPicksIt);
+        // F2.1: what a new growth block of a species file does to a living animal.
+        TEST_FUNCTIONS.register("anadultstaysadultwhenitsgrowthtimedoubles",
+                () -> GrowthReloadGameTests::anAdultStaysAdultWhenItsGrowthTimeDoubles);
+        TEST_FUNCTIONS.register("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles",
+                () -> GrowthReloadGameTests::aHalfGrownAnimalKeepsItsFractionWhenItsGrowthTimeDoubles);
+        TEST_FUNCTIONS.register("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves",
+                () -> GrowthReloadGameTests::aHalfGrownAnimalKeepsItsFractionWhenItsGrowthTimeHalves);
+        TEST_FUNCTIONS.register("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles",
+                () -> GrowthReloadGameTests::aFrozenAnimalKeepsItsFractionWhenItsGrowthTimeDoubles);
+        TEST_FUNCTIONS.register("asavewiththeoldgrowthtimeloadswiththesamefraction",
+                () -> GrowthReloadGameTests::aSaveWithTheOldGrowthTimeLoadsWithTheSameFraction);
+        TEST_FUNCTIONS.register("anoldsavewithnogrowthtimetakesthetimeoftoday",
+                () -> GrowthReloadGameTests::anOldSaveWithNoGrowthTimeTakesTheTimeOfToday);
+        TEST_FUNCTIONS.register("anewbaseheightchangestheratioofananimalwhoseheightstays",
+                () -> GrowthReloadGameTests::aNewBaseHeightChangesTheRatioOfAnAnimalWhoseHeightStays);
+        TEST_FUNCTIONS.register("alowerbaseheightnevergrowsaheldanimalintoitsroof",
+                () -> GrowthReloadGameTests::aLowerBaseHeightNeverGrowsAHeldAnimalIntoItsRoof);
+        TEST_FUNCTIONS.register("aheldanimalloadsbelowitsroofafteralowerbaseheight",
+                () -> GrowthReloadGameTests::aHeldAnimalLoadsBelowItsRoofAfterALowerBaseHeight);
+        TEST_FUNCTIONS.register("anoldsavewithnobaseheightkeepsitsheight",
+                () -> GrowthReloadGameTests::anOldSaveWithNoBaseHeightKeepsItsHeight);
+        // F2.1: the body mass and the knockback.
+        TEST_FUNCTIONS.register("anadultvelociraptormoveslessthan45percentofitshatchling",
+                () -> KnockbackGameTests::anAdultVelociraptorMovesLessThan45PercentOfItsHatchling);
+        TEST_FUNCTIONS.register("ahatchlingmovesasfarasapig",
+                () -> KnockbackGameTests::aHatchlingMovesAsFarAsAPig);
+        TEST_FUNCTIONS.register("anadulttriceratopsbarelymoves",
+                () -> KnockbackGameTests::anAdultTriceratopsBarelyMoves);
+        TEST_FUNCTIONS.register("ablastandawindchargepushbythesameshare",
+                () -> KnockbackGameTests::aBlastAndAWindChargePushByTheSameShare);
+        TEST_FUNCTIONS.register("themassisthesameinbothsizemodes",
+                () -> KnockbackGameTests::theMassIsTheSameInBothSizeModes);
+        TEST_FUNCTIONS.register("anewclassmasschangesananimalwithnooverridewithin8ticks",
+                () -> KnockbackGameTests::aNewClassMassChangesAnAnimalWithNoOverrideWithin8Ticks);
+        TEST_FUNCTIONS.register("abrachiosaurushatchlinghasalittleresistance",
+                () -> KnockbackGameTests::aBrachiosaurusHatchlingHasALittleResistance);
+        // F2.1: the entity types and the species tracking range. "everymixinisapplied" has no line
+        // here: each loader registers its own function.
+        TEST_FUNCTIONS.register("everydinosaurtypeisacreatureandisallowedonpeaceful",
+                () -> EntitySetupGameTests::everyDinosaurTypeIsACreatureAndIsAllowedOnPeaceful);
+        TEST_FUNCTIONS.register("everydinosaurneedsnoplayerneartostay",
+                () -> EntitySetupGameTests::everyDinosaurNeedsNoPlayerNearToStay);
+        TEST_FUNCTIONS.register("abrachiosaurusistrackedfromitsspeciesrange",
+                () -> EntitySetupGameTests::aBrachiosaurusIsTrackedFromItsSpeciesRange);
+        // F2.1: the meat of the animals.
+        TEST_FUNCTIONS.register("rawmeatsmeltstocookedmeatofthesamespecies",
+                () -> MeatItemGameTests::rawMeatSmeltsToCookedMeatOfTheSameSpecies);
+        TEST_FUNCTIONS.register("rawmeatfeedsthreeandcookedmeateight",
+                () -> MeatItemGameTests::rawMeatFeedsThreeAndCookedMeatEight);
+        TEST_FUNCTIONS.register("themeatsareinthethreetagsandthecreativetab",
+                () -> MeatItemGameTests::theMeatsAreInTheThreeTagsAndTheCreativeTab);
     }
 
     private GameTestInit() {

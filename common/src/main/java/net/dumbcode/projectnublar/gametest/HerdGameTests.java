@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -281,21 +282,12 @@ public final class HerdGameTests {
     /** scaleFollowsGrowthStage: the T. rex spawned with the scale switch on, and the one with it off. */
     private static final BlockPos SCALE_ON_POS = new BlockPos(6, FLOOR_Y, 12);
     private static final BlockPos SCALE_OFF_POS = new BlockPos(18, FLOOR_Y, 12);
-    /**
-     * Ticks for a size change to show: the animal's next server tick fixes its scale mode (first tick) or its
-     * growth stage, and then sets its size.
-     */
+    /** Ticks for a new animal's first server tick, which fixes its scale mode and sets its size. */
     private static final int SCALE_SETTLE_TICKS = 2;
     private static final double SCALE_TOLERANCE = 1.0E-4D;
     private static final double BOX_TOLERANCE = 1.0E-3D;
-    private static final int BABY_STAGE = 1;
-    private static final int ADULT_STAGE = 4;
-    /** The size factor of a {@code SIZE} gene of 0 ({@code Dinosaur.scaleFactor}, F1.5). */
-    private static final double GENE_ZERO_SIZE_FACTOR = 1D;
-    /** {@code Dinosaur.scaleFactor} of stage 1 relative to the adult: a baby is a quarter of its adult size. */
-    private static final float BABY_SIZE_FRACTION = 0.25F;
-    /** Vanilla's baby age scale ({@code AgeableMob.getAgeScale}): the switch-off baby factor. */
-    private static final float VANILLA_BABY_AGE_SCALE = 0.5F;
+    /** A Tyrannosaurus hatchling against its adult size (F2.1). */
+    private static final double HATCHLING_SIZE = 0.08D;
     /** Ticks for a new animal's first server tick, which applies its species stats, to have run. */
     private static final int SPECIES_SETTLE_TICKS = 2;
     private static final double HEALTH_TOLERANCE = 1.0E-4D;
@@ -969,15 +961,13 @@ public final class HerdGameTests {
 
     /**
      * D-g (Review Focus 8, P10): the scale switch {@code size.use_scale_attribute} decides how a dinosaur's size
-     * follows its growth stage. With the switch on (the default), the {@code SCALE} attribute holds
-     * {@code Dinosaur.scaleFactor} and the box is the species' corrected box times that factor; a baby is a
-     * quarter of its adult size. With the switch off, the attribute stays at 1 and the box is the 1.20.1 box:
-     * the entity type's size, halved for a baby by {@code getAgeScale()} (ruling P9). Every expected value is a
-     * relation against the species values ({@code adultScaleOffset()}, {@code correctedBaseBox()}, the type's
-     * size), never a table number. The {@code SIZE} gene is 0, so the factor is the species' offset alone.
+     * follows its growth (F2.1). With the switch on (the default), the {@code SCALE} attribute holds the size
+     * against an adult, 0.08 for a hatchling, and the box is the species' corrected box times it. With the switch
+     * off, the attribute stays at 1 and the box is the entity type's size times {@code getAgeScale()}, which holds
+     * the size. The render offset is in neither. The {@code SIZE} gene is 0, so an adult has a size of 1.
      * <p>
-     * Steps, {@link #SCALE_SETTLE_TICKS} apart: an adult with the switch on; the same animal as a baby; the
-     * switch off and a second adult; that one as a baby. The test changes the switch, so it runs in its own
+     * Steps, {@link #SCALE_SETTLE_TICKS} apart: an adult with the switch on; the same animal as a hatchling; the
+     * switch off and a second adult; that one as a hatchling. The test changes the switch, so it runs in its own
      * environment, {@code projectnublar:scale_switch}, where no other test spawns animals. The switch goes back
      * to {@code true}, the default (lead, 2026-10-27), on every exit: after the last step, when a step or the
      * set-up fails ({@link #restoringScaleSwitch}), and one tick before the 100-tick limit.
@@ -987,68 +977,47 @@ public final class HerdGameTests {
         helper.runBeforeTestEnd(() -> NublarConfig.USE_SCALE_ATTRIBUTE.set(true));
         restoringScaleSwitch(() -> {
             Dinosaur scaled = sizeZeroTyrannosaurus(helper, SCALE_ON_POS);
-            float[] adult = new float[2]; // width, height
             Dinosaur[] unscaled = new Dinosaur[1];
             helper.startSequence()
                     .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
-                        checkScaledAdult(helper, scaled);
-                        adult[0] = scaled.getBbWidth();
-                        adult[1] = scaled.getBbHeight();
-                        scaled.setBaby(true);
+                        checkScaled(helper, scaled, 1D, "adult");
+                        scaled.setGrowthFraction(0D);
+                        checkScaled(helper, scaled, HATCHLING_SIZE, "hatchling");
                     }))
                     .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
-                        checkScaledBaby(helper, scaled, adult[0], adult[1]);
+                        checkScaled(helper, scaled, HATCHLING_SIZE, "hatchling two ticks later");
                         NublarConfig.USE_SCALE_ATTRIBUTE.set(false);
                         unscaled[0] = sizeZeroTyrannosaurus(helper, SCALE_OFF_POS);
                     }))
                     .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
-                        checkUnscaled(helper, unscaled[0], "adult");
-                        unscaled[0].setBaby(true);
-                    }))
-                    .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
-                        assertNear(helper, unscaled[0].getAgeScale(), VANILLA_BABY_AGE_SCALE,
-                                SCALE_TOLERANCE, "the baby's age scale (switch off)");
-                        checkUnscaled(helper, unscaled[0], "baby");
+                        checkUnscaled(helper, unscaled[0], 1D, "adult");
+                        unscaled[0].setGrowthFraction(0D);
+                        checkUnscaled(helper, unscaled[0], HATCHLING_SIZE, "hatchling");
                         NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
                     }))
                     .thenSucceed();
         }).run();
     }
 
-    /** Switch on, adult: the attribute is the stage-4 factor and the box the corrected box times it. */
-    private static void checkScaledAdult(GameTestHelper helper, Dinosaur animal) {
-        double factor =
-                Dinosaur.scaleFactor(GENE_ZERO_SIZE_FACTOR, ADULT_STAGE, animal.adultScaleOffset());
-        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), factor, SCALE_TOLERANCE,
-                "the adult's scale attribute (switch on)");
-        EntityDimensions box = animal.correctedBaseBox();
-        assertNear(helper, animal.getBbWidth(), box.width() * factor, BOX_TOLERANCE,
-                "the adult's width (switch on)");
-        assertNear(helper, animal.getBbHeight(), box.height() * factor, BOX_TOLERANCE,
-                "the adult's height (switch on)");
+    /** Switch on: the attribute is the size against an adult and the box the corrected box times it. */
+    private static void checkScaled(GameTestHelper helper, Dinosaur animal, double size, String who) {
+        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), size, SCALE_TOLERANCE,
+                "the " + who + "'s scale attribute (switch on)");
+        checkBox(helper, animal, animal.correctedBaseBox(), size, who + " (switch on)");
     }
 
-    /** Switch on, baby: a quarter of the adult box, and the attribute is the stage-1 factor. */
-    private static void checkScaledBaby(GameTestHelper helper, Dinosaur animal, float adultWidth,
-                                        float adultHeight) {
-        assertNear(helper, animal.getBbWidth(), BABY_SIZE_FRACTION * adultWidth, BOX_TOLERANCE,
-                "the baby's width (switch on)");
-        assertNear(helper, animal.getBbHeight(), BABY_SIZE_FRACTION * adultHeight, BOX_TOLERANCE,
-                "the baby's height (switch on)");
-        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(),
-                Dinosaur.scaleFactor(GENE_ZERO_SIZE_FACTOR, BABY_STAGE, animal.adultScaleOffset()),
-                SCALE_TOLERANCE, "the baby's scale attribute (switch on)");
-    }
-
-    /** Switch off: the attribute stays 1 and the box is the type's size times vanilla's age scale. */
-    private static void checkUnscaled(GameTestHelper helper, Dinosaur animal, String stage) {
+    /** Switch off: the attribute stays 1, and the box is the type's size times the size against an adult. */
+    private static void checkUnscaled(GameTestHelper helper, Dinosaur animal, double size, String who) {
         assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), 1D, SCALE_TOLERANCE,
-                "the " + stage + "'s scale attribute (switch off)");
-        EntityDimensions box = animal.getType().getDimensions();
-        assertNear(helper, animal.getBbWidth(), box.width() * animal.getAgeScale(), BOX_TOLERANCE,
-                "the " + stage + "'s width (switch off)");
-        assertNear(helper, animal.getBbHeight(), box.height() * animal.getAgeScale(), BOX_TOLERANCE,
-                "the " + stage + "'s height (switch off)");
+                "the " + who + "'s scale attribute (switch off)");
+        assertNear(helper, animal.getAgeScale(), size, SCALE_TOLERANCE, "the " + who + "'s age scale (switch off)");
+        checkBox(helper, animal, animal.getType().getDimensions(), size, who + " (switch off)");
+    }
+
+    private static void checkBox(GameTestHelper helper, Dinosaur animal, EntityDimensions adult, double size,
+                                 String who) {
+        assertNear(helper, animal.getBbWidth(), adult.width() * size, BOX_TOLERANCE, "the width of the " + who);
+        assertNear(helper, animal.getBbHeight(), adult.height() * size, BOX_TOLERANCE, "the height of the " + who);
     }
 
     /**
@@ -1709,7 +1678,7 @@ public final class HerdGameTests {
     }
 
     /**
-     * A new species record reaches a living animal on its next tick, as after a data pack reload:
+     * A new species record reaches a living animal in its next growth pass, as after a data pack reload:
      * a Velociraptor's maximum health follows its record up to {@link #RAISED_MAX_HEALTH}, then
      * down to {@link #LOWERED_MAX_HEALTH}, its health is cut to the new maximum, and it lives. The
      * test replaces the static species records, so it runs in an environment of its own, and it
@@ -1734,9 +1703,9 @@ public final class HerdGameTests {
             helper.startSequence()
                     .thenExecuteAfter(SPECIES_SETTLE_TICKS,
                             restoringSpecies(loaded, () -> SpeciesRegistry.replace(raised)))
-                    .thenExecuteAfter(1, restoringSpecies(loaded,
+                    .thenExecuteAfter(GrowthCurve.PASS_TICKS, restoringSpecies(loaded,
                             () -> checkRaisedThenLower(helper, raptor, lowered)))
-                    .thenExecuteAfter(1, restoringSpecies(loaded,
+                    .thenExecuteAfter(GrowthCurve.PASS_TICKS, restoringSpecies(loaded,
                             () -> checkLoweredThenRestore(helper, raptor, loaded)))
                     .thenSucceed();
         } catch (RuntimeException e) {
@@ -1942,7 +1911,7 @@ public final class HerdGameTests {
      * ends the test), the loaded records go back first, so a failed run does not leave changed
      * records for the tests after it.
      */
-    private static Runnable restoringSpecies(Map<EntityType<?>, SpeciesData> loaded,
+    static Runnable restoringSpecies(Map<EntityType<?>, SpeciesData> loaded,
                                              Runnable step) {
         return () -> {
             try {
@@ -1958,7 +1927,7 @@ public final class HerdGameTests {
     }
 
     /** The loaded records with {@code type}'s record replaced by {@code record}. */
-    private static Map<EntityType<?>, SpeciesData> withRecord(
+    static Map<EntityType<?>, SpeciesData> withRecord(
             Map<EntityType<?>, SpeciesData> loaded, EntityType<?> type, SpeciesData record) {
         Map<EntityType<?>, SpeciesData> changed = new HashMap<>(loaded);
         changed.put(type, record);
@@ -1966,7 +1935,7 @@ public final class HerdGameTests {
     }
 
     /** {@code data} with its {@code stats.max_health} set to {@code maxHealth}. */
-    private static SpeciesData withMaxHealth(SpeciesData data, double maxHealth) {
+    static SpeciesData withMaxHealth(SpeciesData data, double maxHealth) {
         SpeciesData.Stats stats = data.stats();
         SpeciesData.Stats changed = new SpeciesData.Stats(maxHealth,
                 stats.healthRegenTicksPerHalfHeart(), stats.attackDamage(), stats.defense(),

@@ -95,6 +95,10 @@ public final class EditCheckGameTests {
     private static final double FULL_PERCENT = 100D;
     private static final double WOLF_SHARE = 25D;
     private static final double SPEED_TOLERANCE = 1.0E-4D;
+
+    /** The movement attribute of a hatchling: 0.25 × √0.6, for 60 % of the ground speed. */
+    private static final double HATCHLING_SPEED = 0.193_65;
+
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final LayerColour GREEN = new LayerColour(0x3A5F2B, 85, 70, 90);
     private static final LayerColour TAN = LayerColour.of(0xC3A175);
@@ -221,7 +225,10 @@ public final class EditCheckGameTests {
      * server has the colour units: a client has no palettes, so it leaves those rules to it.
      */
     private static void assertSpeciesFacts(GameTestHelper helper) {
-        var projections = SpeciesRegistry.syncPayload().species();
+        var projections =
+                SpeciesRegistry.syncPayloads().stream()
+                        .flatMap(payload -> payload.species().stream())
+                        .toList();
         helper.assertTrue(!SpeciesRegistry.records().isEmpty(), "No species loaded");
         for (EntityType<?> type : SpeciesRegistry.records().keySet()) {
             var id = EntityType.getKey(type);
@@ -577,7 +584,7 @@ public final class EditCheckGameTests {
         helper.assertValueEqual(genome.colourOf(BASE.layer()), GREEN, "the visible base colour");
         var factors = genome.variation().statFactors();
         helper.assertTrue(factors.containsKey(GeneInit.SPEED.get()), "no speed roll at hatch");
-        double unedited = Dinosaur.BASE_MOVEMENT_SPEED * factors.get(GeneInit.SPEED.get());
+        double unedited = HATCHLING_SPEED * factors.get(GeneInit.SPEED.get());
         double expected = unedited * (1 + speedPercent() / FULL_PERCENT);
         double actual = animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         helper.assertTrue(

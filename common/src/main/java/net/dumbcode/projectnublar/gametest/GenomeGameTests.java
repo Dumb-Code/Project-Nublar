@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
@@ -23,6 +24,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
@@ -105,8 +107,8 @@ public final class GenomeGameTests {
     /** Ticks for the first server tick and the stat rebuild to run. */
     static final int SETTLE_TICKS = 2;
 
-    /** Ticks after a rebuild in which no second one may run. */
-    private static final int WATCH_TICKS = 3;
+    /** Ticks after a rebuild in which no second one may run: two growth passes. */
+    private static final int WATCH_TICKS = 2 * GrowthCurve.PASS_TICKS;
 
     private static final double TOLERANCE = 1.0E-4D;
 
@@ -172,7 +174,7 @@ public final class GenomeGameTests {
     private static final int LAND_TICKS = 40;
 
     /** An adult: growth stage 4. */
-    private static final int ADULT_STAGE = 4;
+    private static final double ADULT = 1;
 
     /** The animals of each small group of the Social test: one more than the group's room. */
     private static final int SMALL_GROUP = 5;
@@ -273,9 +275,9 @@ public final class GenomeGameTests {
 
     /**
      * A data pack reload rebuilds an animal's stats once: after the species records are replaced (a
-     * new generation, as a reload makes), the animal has new gene factors on its next tick and
-     * keeps them on the ticks after, and its edit still holds. The test puts the loaded records
-     * back as {@code HerdGameTests.speciesChangeReachesALivingAnimal} does.
+     * new generation, as a reload makes), the animal has new gene factors after its next growth
+     * pass and keeps them on the ticks after, and its edit still holds. The test puts the loaded
+     * records back as {@code HerdGameTests.speciesChangeReachesALivingAnimal} does.
      */
     public static void aReloadRebuildsOnce(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -291,7 +293,7 @@ public final class GenomeGameTests {
                             SpeciesRegistry.replace(loaded);
                         })
                 .thenExecuteAfter(
-                        1,
+                        GrowthCurve.PASS_TICKS,
                         () -> {
                             helper.assertTrue(
                                     raptor.geneFactors() != seen[0],
@@ -309,8 +311,8 @@ public final class GenomeGameTests {
     }
 
     /**
-     * A +20 % size edit makes a Tyrannosaurus 1.2 times its species' adult scale. With the scale
-     * attribute on, the {@code SCALE} attribute holds that size.
+     * A +20 % size edit makes a Tyrannosaurus 1.2 times the size of its species: its model has 1.2
+     * times the species' render scale, and with the scale attribute on that attribute is 1.2.
      */
     public static void aSizeEditScalesTheAnimal(GameTestHelper helper) {
         Dinosaur rex =
@@ -322,14 +324,16 @@ public final class GenomeGameTests {
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
-                            double expected =
-                                    Dinosaur.scaleFactor(1.2, ADULT_STAGE, rex.adultScaleOffset());
-                            assertNear(helper, rex.scaleFactor(), expected, "the size");
+                            assertNear(
+                                    helper,
+                                    rex.scaleFactor(),
+                                    1.2 * rex.adultScaleOffset(),
+                                    "the size");
                             if (rex.getEntityData().get(Dinosaur.SCALE_MODE)) {
                                 assertNear(
                                         helper,
                                         rex.getAttributeBaseValue(Attributes.SCALE),
-                                        expected,
+                                        1.2,
                                         "the scale attribute");
                             }
                         })
@@ -969,7 +973,9 @@ public final class GenomeGameTests {
      * (the note of the package {@code gametest.gene}).
      */
     private static GeneValues valuesOf(DinoData genome) {
-        EffectStamp now = EffectStamp.of(SpeciesRegistry.generation(), genome, ADULT_STAGE, true);
+        EffectStamp now =
+                EffectStamp.of(
+                        SpeciesRegistry.generation(), genome, ADULT, RuleReloads.count(), true);
         BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
         EditingConfig editing = NublarConfig.editing();
         return GeneValues.of(
@@ -1178,13 +1184,8 @@ public final class GenomeGameTests {
                 Dinosaur.BASE_MOVEMENT_SPEED,
                 "the movement speed");
         assertNear(helper, animal.scaleFactor(), animal.adultScaleOffset(), "the size");
-        double scale =
-                animal.getEntityData().get(Dinosaur.SCALE_MODE) ? animal.adultScaleOffset() : 1D;
         assertNear(
-                helper,
-                animal.getAttributeBaseValue(Attributes.SCALE),
-                scale,
-                "the scale attribute");
+                helper, animal.getAttributeBaseValue(Attributes.SCALE), 1D, "the scale attribute");
     }
 
     static void assertNear(GameTestHelper helper, double actual, double expected, String what) {

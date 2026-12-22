@@ -90,13 +90,8 @@ public final class EmptyGeneTableGameTests {
                 Dinosaur.BASE_MOVEMENT_SPEED,
                 "the movement speed");
         assertNear(helper, animal.scaleFactor(), animal.adultScaleOffset(), "the size");
-        double scale =
-                animal.getEntityData().get(Dinosaur.SCALE_MODE) ? animal.adultScaleOffset() : 1D;
         assertNear(
-                helper,
-                animal.getAttributeBaseValue(Attributes.SCALE),
-                scale,
-                "the scale attribute");
+                helper, animal.getAttributeBaseValue(Attributes.SCALE), 1D, "the scale attribute");
     }
 
     private static void assertNear(

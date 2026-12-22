@@ -12,12 +12,17 @@ import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
+import net.dumbcode.projectnublar.api.dinosaur.HealthRules;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.Stat;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -65,6 +70,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
@@ -135,7 +141,7 @@ import java.util.*;
 /**
  * Base class of every dinosaur entity: genetics ({@link DinoData}), the species record of its
  * data pack ({@link SpeciesData}), needs (hunger/thirst/stamina/social), breeding, growth
- * stages, multipart support, and the SmartBrainLib brain definition.
+ * ({@link GrowthPass}), multipart support, and the SmartBrainLib brain definition.
  *
  * <p>SmartBrainLib 2 builds and ticks the brain; nothing here ticks it. Its mixin runs the brain once per
  * tick, right after {@link #customServerAiStep}.
@@ -149,10 +155,12 @@ import java.util.*;
  */
 public abstract class Dinosaur extends TamableAnimal implements FossilRevived, GeoEntity, SmartBrainOwner<Dinosaur>,GeoAnimatable{
 
-    // Growth-stage age thresholds (age counts up from negative to 0 = adult).
-    public static final int BABY_MAX_AGE = -18000;
-    public static final int JUVENILE_MAX_AGE = -12000;
-    public static final int SUB_ADULT_MAX_AGE = -6000;
+    /** {@link #BIRTH_STAMP} of an animal that has none yet: {@link GrowthPass} gives it one. */
+    static final long NO_BIRTH_STAMP = Long.MIN_VALUE;
+    /** {@link #FROZEN_AGE} of an animal that grows. */
+    static final long NO_FROZEN_AGE = -1;
+    /** The smallest width of the click target ({@link #getPickRadius}), in blocks (start value). */
+    private static final float MIN_PICK_WIDTH = 0.25F;
 
     /** The old gender gene's numbers, given by {@link #getDinoGender()}: 2.0 male, 1.0 female. */
     private static final double MALE_GENE_VALUE = 2.0;
@@ -185,7 +193,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
-    // order they are defined here, from DINO_DATA down to TURNING_RIGHT_STATE, and the server and every client
+    // order they are defined here, from DINO_DATA down to SIZE_RATIO, and the server and every client
     // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
     // DinosaurSyncedDataOrderTest pins this order.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
@@ -210,14 +218,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> HERD_TRAVELS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
      * The animal's size mode, fixed once per animal (D-g, P28): true when the {@code SCALE} attribute sets its model
-     * and box size ({@link #updateScale}), false for today's boxes and the renderer's manual scale. The server
+     * and box size ({@link #updateScale}), false for the {@code sized()} boxes and the renderer's hand scale.
+     * The server
      * reads {@link NublarConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
      * server read this value, never the config, so both pick the same box and render path.
      */
     public static final EntityDataAccessor<Boolean> SCALE_MODE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
      * Save key of {@link #SCALE_MODE}, written only once the mode is decided: an undecided animal is saved without it,
-     * and an animal loaded without it is undecided until its first server tick (P66).
+     * and an animal loaded without it takes the config at the end of that load ({@link GrowthPass#firstSize}).
      */
     private static final String SCALE_MODE_KEY = "scale_mode";
     /** Save key of {@link #hiddenColours}, written only when a layer has a hidden colour. */
@@ -296,6 +305,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> LOOKING_RIGHT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> TURNING_LEFT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> TURNING_RIGHT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
+
+    // Growth (F2.1). Each is written when it changes and never counts per tick: both sides compute the growth
+    // fraction from the growth clock (getGrowthFraction).
+    /** The {@link GrowthClock} value of the animal's birth, or {@link #NO_BIRTH_STAMP}. */
+    public static final EntityDataAccessor<Long> BIRTH_STAMP = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.LONG);
+    /** The age in ticks that the animal keeps while {@code growth.enabled} is off; {@link #NO_FROZEN_AGE} for none. */
+    public static final EntityDataAccessor<Long> FROZEN_AGE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.LONG);
+    /**
+     * The size ratio in use: the height in use against the species' base height ({@link BodyMass#sizeRatio}). NaN
+     * before the first {@link #commitSize}, the one writer.
+     */
+    public static final EntityDataAccessor<Float> SIZE_RATIO = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
     /**
      * Largest change of body yaw per tick, in degrees ({@link #setYRot}): the top rate of the eased turn
      * ({@code TurnEasing}, playtest 4 fix P12b). A turn from rest starts slower (2, 4, 6, 8 degrees in its first
@@ -320,11 +341,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private @Nullable SpeciesData speciesData;
     private int speciesDataGeneration;
-    /**
-     * Server: the generation of the record that set the attributes
-     * ({@link #refreshSpeciesAttributes}).
-     */
-    private int speciesAttributesGeneration;
+    /** The new saved keys of this animal, in one compound of its save (F2.1). */
+    private final NublarSaveContainer saveContainer = new NublarSaveContainer();
+    /** Server: what the growth keeps between two passes ({@link GrowthPass}). */
+    private final GrowthPass.State growth = new GrowthPass.State(this);
+    /** Server: how many {@link #withHealthKept} calls run now, one inside the other. */
+    private int healthKeepers;
+    /** Client: the last good culling box ({@link #cullingMemory}), made when the animal first draws. Not saved. */
+    private @Nullable CullingMemory cullingMemory;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -357,6 +381,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Meaningful only while {@link #healthFromSave} is set. Not saved.
      */
     private float savedHealth;
+    /**
+     * Server: the maximum health that the loaded data gave, or NaN when the data held no maximum
+     * health attribute. The first tick keeps the health points that {@link #savedHealth} missed of
+     * it, also when the species record changed while the animal was not loaded. Not saved.
+     */
+    private float savedMax = Float.NaN;
     /**
      * On the server, a spawn egg or {@code /summon} without data runs {@link #finalizeSpawn}.
      * A placed egg skips that step. Spawn set-up runs before an item's entity data is loaded in,
@@ -508,33 +538,21 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SIZE
     /**
-     * The size of an animal relative to its model: the species' adult offset times the size factor
-     * ({@code 1 + SIZE gene / 100}, times the rolled size; F1.5), times 0.25, 0.5 or 0.75 for
-     * growth stage 1, 2 or 3 (1.0 for an adult, stage 4). At a size factor of 1 this is the 1.20.1
-     * render scale. The renderer applies it by hand when {@link #SCALE_MODE} is false;
-     * {@link #updateScale} puts it in the {@code SCALE} attribute when it is true.
-     */
-    public static float scaleFactor(double sizeFactor, int growthStage, float adultOffset) {
-        float adult = adultOffset * (float) sizeFactor;
-        return switch (growthStage) {
-            case 1 -> adult * 0.25F;
-            case 2 -> adult * 0.5F;
-            case 3 -> adult * 0.75F;
-            default -> adult;
-        };
-    }
-
-    /**
      * The species' adult scale at {@code SIZE} gene 0 (moved here from the species renderers). Public, as
      * {@link #correctedBaseBox()} is, so that the scale GameTest checks sizes against the species values.
      */
     public abstract float adultScaleOffset();
 
     /**
-     * The species' corrected adult box divided by {@link #adultScaleOffset()}, used when {@link #SCALE_MODE} is
-     * true: the {@code SCALE} attribute (the offset, at gene 0, for an adult) brings it back to the adult box.
+     * The species' corrected adult box, used when {@link #SCALE_MODE} is true ({@link #getDefaultDimensions}): the
+     * {@code SCALE} attribute holds the size ratio, which is 1 for an adult of the species' base height.
      */
     public abstract EntityDimensions correctedBaseBox();
+
+    /** The box of an adult of the species' base height in this animal's size mode, before the size ratio. */
+    EntityDimensions adultBox() {
+        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox() : this.getType().getDimensions();
+    }
 
     /**
      * Client: the drawn model's bind-pose size at render scale 1, in blocks, for the renderer's view culling (not a
@@ -545,12 +563,38 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public abstract EntityDimensions modelBounds();
 
     /**
-     * This animal's {@link #scaleFactor}, from its size factor ({@link #geneFactors()}), growth
-     * stage and species offset. Both sides may call it every frame: the factor is cached.
+     * Returns the drawn size of this animal against its model: the species' render offset
+     * ({@link #adultScaleOffset()}) times the size ratio in use ({@link #SIZE_RATIO}), in both size modes. An animal
+     * with no size yet, such as the one of the Edit preview, is an adult: the offset times its size factor
+     * ({@link #geneFactors()}). Both sides may call it every frame.
      */
     public float scaleFactor() {
-        return scaleFactor(this.geneFactors.factor(GeneInit.SIZE.get()), this.getGrowthStage(),
-                this.adultScaleOffset());
+        double ratio = BodyMass.sizeRatio(this);
+        return scaleFactor(this.adultScaleOffset(),
+                Double.isNaN(ratio) ? this.geneFactors.factor(GeneInit.SIZE.get()) : ratio);
+    }
+
+    /** The drawn size against the model: the render offset times the size ratio. */
+    static float scaleFactor(float adultOffset, double sizeRatio) {
+        return (float) (adultOffset * sizeRatio);
+    }
+
+    /**
+     * Returns what the renderer scales the model by itself. With {@link #SCALE_MODE} true GeckoLib has already
+     * scaled by the {@code SCALE} attribute, which cannot hold every size ratio, so this is the render offset times
+     * the rest ({@link MassRules#restFactor}). With it false the attribute is 1 and this is {@link #scaleFactor()}.
+     */
+    public float handScale() {
+        if (!this.entityData.get(SCALE_MODE) || Double.isNaN(BodyMass.sizeRatio(this))) {
+            return this.scaleFactor();
+        }
+        return this.adultScaleOffset() * this.restScale();
+    }
+
+    /** The part of the size ratio that the {@code SCALE} attribute does not hold; 1 with no size yet. */
+    private float restScale() {
+        double ratio = BodyMass.sizeRatio(this);
+        return Double.isNaN(ratio) ? 1.0F : (float) MassRules.restFactor(ratio);
     }
 
     /**
@@ -575,51 +619,150 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.geneFactors = Objects.requireNonNull(factors, "factors");
     }
 
-    /**
-     * The box before vanilla's {@code LivingEntity.getDimensions(Pose)} (final on 26.2) scales it by
-     * {@link #getScale()} (the {@code SCALE} attribute). With {@link #SCALE_MODE} false this is vanilla's own box,
-     * the {@code sized()} value halved for a baby by {@code getAgeScale()}, exactly as on 1.20.1 (P9). With it true
-     * the box is {@link #correctedBaseBox()} with no age scale, because the attribute already holds the growth
-     * stage; vanilla applies {@code getAgeScale()} only inside this method, so the age is not counted twice.
-     */
-    @Override
-    protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox() : super.getDefaultDimensions(pose);
+    /** {@link GenomeEffects#readFactors}: the gene factors alone; the next growth pass sets every stat. */
+    void setGeneFactorsOnly(GeneFactors factors) {
+        this.effectStamp = null;
+        this.geneFactors = Objects.requireNonNull(factors, "factors");
+    }
+
+    /** {@link GrowthPass}: what the growth of this animal keeps between two passes. */
+    GrowthPass.State growth() {
+        return this.growth;
     }
 
     /**
-     * Server: sets the size for the current mode, gene and growth stage. With {@link #SCALE_MODE} true the
-     * {@code SCALE} attribute's base value becomes {@link #scaleFactor()}; with it false the attribute stays at
-     * vanilla's 1.0. Vanilla does the rest: {@code Attributes.SCALE} is client-syncable, {@code LivingEntity.getScale()}
-     * reads it, {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the
-     * dimensions, and the base value is saved and restored with the entity's attributes
-     * ({@code AttributeInstance.pack}/{@code apply}), so a loaded animal keeps its size until the next stage change.
-     * {@link GenomeEffects#apply} runs it as part of the stat rebuild: on the first server tick,
-     * when the growth stage changes and when the genetics are set. It does not call
-     * {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts
-     * before B26/B27.
+     * Returns the compound of this animal's save that holds the new keys of the mod (F2.1). A key that this version
+     * does not know stays in it.
+     */
+    public NublarSaveContainer saveContainer() {
+        return this.saveContainer;
+    }
+
+    /** Client: returns the last good culling box of this animal, for the renderer: the same object on every call. */
+    public CullingMemory cullingMemory() {
+        if (this.cullingMemory == null) {
+            this.cullingMemory = new CullingMemory();
+        }
+        return this.cullingMemory;
+    }
+
+    /**
+     * The box before vanilla's {@code LivingEntity.getDimensions(Pose)} (final on 26.2) scales it by
+     * {@link #getScale()} (the {@code SCALE} attribute). The box in use is the adult box times the size ratio in both
+     * modes. With {@link #SCALE_MODE} true this is {@link #correctedBaseBox()} times the part of the ratio that the
+     * attribute cannot hold (1 above a sixteenth of the adult size). With it false the attribute is 1 and this is
+     * vanilla's own box, the {@code sized()} value times {@link #getAgeScale()}, which is the ratio.
+     */
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox().scale(this.restScale())
+                : super.getDefaultDimensions(pose);
+    }
+
+    /**
+     * Server: gives the attribute and the box the size ratio in use. With {@link #SCALE_MODE} true the
+     * {@code SCALE} attribute's base value becomes the ratio inside vanilla's limits
+     * ({@link MassRules#scaleAttribute}); with it false it is vanilla's 1.0. Vanilla does the rest:
+     * {@code Attributes.SCALE} is client-syncable, {@code LivingEntity.getScale()} reads it,
+     * {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the dimensions, and the
+     * base value is saved and restored with the entity's attributes. Only {@link #commitSize} calls this. It does not
+     * call {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts before B26/B27.
      */
     void updateScale() {
-        if (this.entityData.get(SCALE_MODE)) {
-            this.getAttribute(Attributes.SCALE).setBaseValue(this.scaleFactor());
-        }
+        DinoNeedsUtils.setBaseValue(this, Attributes.SCALE, this.entityData.get(SCALE_MODE)
+                ? MassRules.scaleAttribute(BodyMass.sizeRatio(this)) : 1.0D);
         this.refreshDimensions();
+    }
+
+    /**
+     * Server: the one way to change the size in use. It sets the height in use, the synced size ratio, the
+     * {@code SCALE} attribute and the box, then what follows from them: the two knockback resistances (the mass) and
+     * the step height (the box). It does not test for room; the growth pass does before it calls this.
+     *
+     * @param heightBlocks the new height in use, in blocks
+     */
+    void commitSize(double heightBlocks) {
+        GrowthPass.commit(this, heightBlocks);
+    }
+
+    /**
+     * Never moves the animal. Vanilla moves an entity whose box grew into free space, for a box of at most 4 x 4
+     * blocks. {@link GrowthPass} does this before the size changes, for a body of any size and with room for the
+     * head, so a second move could only take the animal out of the place that was tested.
+     */
+    @Override
+    public boolean fudgePositionAfterSizeChange(EntityDimensions previousDimensions) {
+        return false;
+    }
+
+    /** Returns whether the size in use may grow now; the room test of the growth pass asks it. Always true here. */
+    protected boolean sizeMayChange() {
+        return true;
+    }
+
+    /**
+     * The growth-step hook: runs on the server at the end of a growth pass in which the size or a stat of this
+     * animal got a new value: about 1,000 times in the growth of an animal ({@link GrowthCurve#statFraction}), and
+     * for an adult only after a reload or a new genome.
+     *
+     * <p>It also runs in {@link #prepareSpawn}, before the animal is in the world. A bred young has no place yet at
+     * that time: its position is still 0, 0, 0. So a line here must not read blocks or neighbours.
+     */
+    protected void onGrowthStep() {
+    }
+
+    /**
+     * Runs on the server at the end of every growth pass, each {@link GrowthCurve#PASS_TICKS} ticks.
+     *
+     * <p>It also runs in {@link #prepareSpawn}, before the animal is in the world. A bred young has no place yet at
+     * that time: its position is still 0, 0, 0. So a line here must not read blocks or neighbours.
+     */
+    protected void afterGrowthPass() {
+    }
+
+    /**
+     * Server: runs changes that can give this animal another maximum health, and keeps the number of its missing
+     * health points: a wound stays as large as it was, and a rise of the maximum raises the health by the same
+     * points ({@link HealthRules#keepMissing}). The health is set one time, after the last change: a call inside a
+     * running call only runs its changes.
+     *
+     * @param changes the changes; they must not set the health
+     */
+    public void withHealthKept(Runnable changes) {
+        float maxBefore = this.getMaxHealth();
+        this.healthKeepers++;
+        try {
+            changes.run();
+        } finally {
+            this.healthKeepers--;
+        }
+        float maxAfter = this.getMaxHealth();
+        if (this.healthKeepers == 0 && maxAfter != maxBefore) {
+            this.setHealth(HealthRules.keepMissing(this.getHealth(), maxBefore, maxAfter));
+        }
+    }
+
+    /**
+     * Server: decides the size mode of an animal that has none: {@link NublarConfig#useScaleAttribute()}, read one
+     * time per animal. The mode is saved, so the config is never read again for this animal.
+     */
+    void fixScaleMode() {
+        if (!this.scaleModeFixed) {
+            this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
+            this.scaleModeFixed = true;
+        }
     }
 
     /**
      * Server, the animal's first tick in the level. This is the add-to-level hook: on 26.2 common code has no
      * add-to-level method an entity can override (vanilla has none; NeoForge's {@code onAddedToLevel} is not visible
-     * in common). An animal loaded with a saved mode keeps it ({@link #readAdditionalSaveData}); an undecided animal
-     * (a new spawn, or one saved before this port) takes {@link NublarConfig#useScaleAttribute()} here once, and
-     * saves it. The config is never read again for this animal. Then the stats and the size are
-     * set for the record, the genome and the mode ({@link #refreshSpeciesAttributes}). A new animal
-     * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
-     * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
-     * Any other animal takes its saved health ({@link #savedHealth}), at most the species
-     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species
-     * ({@link #setStartingHealth}). An animal that died before this tick keeps its health.
+     * in common). An animal with no size mode takes it here ({@link #fixScaleMode}). Then the first growth pass sets
+     * the age, the stage, the stats and the size for the record, the genome and the growth fraction
+     * ({@link GrowthPass#run}); an animal that already has its size ({@link GrowthPass#firstSize}) keeps it while it
+     * has no room to grow. The health comes after it ({@link #setStartingHealth}). A dead animal runs no pass, here
+     * or later: a carcass does not grow.
      * Any animal's hunger, thirst and stamina that its data did not hold start full
-     * ({@link #fillNeedBars}), unless an egg hatch set them ({@link #setStartingNeeds}):
+     * ({@link #fillNeedBars}), unless a hatch set them ({@link #setStartingNeeds}):
      * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
      * first new day. Last, the days without food and water that the loaded data held become the
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
@@ -627,16 +770,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * ({@link #restoreThirstyFlag}).
      */
     private void onFirstServerTick() {
-        if (!this.scaleModeFixed) {
-            this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
-            this.scaleModeFixed = true;
-        }
-        this.refreshSpeciesAttributes();
-        // Killed between its load or spawn and this tick (/summon, then /kill in the same tick):
-        // a health set here would give a dead animal health again, so isAlive() would hold.
+        this.fixScaleMode();
         if (!this.isDeadOrDying()) {
-            this.setStartingHealth();
+            GrowthPass.run(this);
         }
+        this.setStartingHealth();
         // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
         if (!this.startingNeedsSet) {
             this.fillNeedBars();
@@ -680,15 +818,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The first tick's health: the species maximum for a new animal ({@link #freshSpawn}, or no
-     * {@link #healthFromSave}), else the saved health ({@link #savedHealth}), at most that
-     * maximum.
+     * The first tick's health. An animal that died before this tick (/summon, then /kill in the
+     * same tick) keeps its health: a health set here would let {@code isAlive()} hold again. A new
+     * animal starts at its maximum: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
+     * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
+     * An animal whose data held its maximum health ({@link #savedMax}) keeps the points that it
+     * missed of it. Any other animal takes its saved health ({@link #savedHealth}), at most the
+     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species.
      */
     private void setStartingHealth() {
+        if (this.isDeadOrDying()) {
+            return;
+        }
         if (this.freshSpawn || !this.healthFromSave) {
             this.setHealth(this.getMaxHealth());
+        } else if (!Float.isNaN(this.savedMax)) {
+            this.setHealth(HealthRules.keepMissing(this.savedHealth, this.savedMax, this.getMaxHealth()));
         } else {
-            // setHealth cuts it to the species maximum; a real save ends with its saved health.
+            // setHealth cuts it to the maximum of the species at this age.
             this.setHealth(this.savedHealth);
         }
     }
@@ -702,7 +849,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * them as well, but one placed with entity finalising
      * ({@code StructurePlaceSettings.setFinalizeEntities}) runs vanilla's spawn set-up after the
      * load, so its animal counts as a fresh spawn and every bar is filled. The stamina maximum is
-     * the species' {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
+     * the species' {@code energy}, so this runs after the first growth pass.
      */
     private void fillNeedBars() {
         if (this.freshSpawn || !this.hungerFromSave) {
@@ -717,7 +864,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Notes that vanilla's spawn set-up runs for this animal ({@link #freshSpawn}), then runs it.
+     * Notes that vanilla's spawn set-up runs for this animal ({@link #freshSpawn}), then runs it
+     * and gives the animal its size, before a player can see it ({@link GrowthPass#firstSize}).
      * {@code EntityType.create} calls this before it loads an item's entity data into the animal.
      */
     @Override
@@ -726,37 +874,159 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                                   EntitySpawnReason spawnReason,
                                                   @Nullable SpawnGroupData groupData) {
         this.freshSpawn = true;
-        return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+        SpawnGroupData group = super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+        GrowthPass.firstSize(this);
+        return group;
     }
 
     /**
-     * Server: keeps the generation of the current species records, so that the tick sees the next
-     * data pack reload, then rebuilds the stats from the record and the genome
-     * ({@link GenomeEffects#apply}, which also cuts the health to a lower maximum). Runs on the
-     * first server tick and after each reload. The generation is kept first, so a rebuild that
-     * waits for data that is not loaded is not tried again every tick.
-     */
-    private void refreshSpeciesAttributes() {
-        this.speciesAttributesGeneration = SpeciesRegistry.generation();
-        GenomeEffects.apply(this);
-    }
-
-    /**
-     * A new {@link #SCALE_MODE} changes the box: the client refreshes it here, as vanilla {@code AgeableMob} does for
-     * its baby flag, because the {@code SCALE} attribute may keep its value (an adult at gene 0 with offset 1.0).
+     * A new {@link #SCALE_MODE} or {@link #SIZE_RATIO} changes the box: the client refreshes it here, as vanilla
+     * {@code AgeableMob} does for its baby flag, because the {@code SCALE} attribute may keep its value (at its
+     * limit, or with the mode off). The server refreshes the box itself ({@link #updateScale}).
      * A new genome on a client (a {@link DinoData} that is not equal to the one before) rebuilds
-     * the gene factors ({@link GenomeEffects#refreshFactors}), so the client's size reads
-     * ({@link #scaleFactor()}: the renderer, the gait, a preview) match the server's. A genome
-     * changed in place and set again is the same value, and rebuilds nothing.
+     * the gene factors ({@link GenomeEffects#refreshFactors}), so the client's reads match the
+     * server's. A genome changed in place and set again is the same value, and rebuilds nothing.
      */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
         if (SCALE_MODE.equals(accessor)) {
             this.refreshDimensions();
+        } else if (SIZE_RATIO.equals(accessor) && this.level().isClientSide()) {
+            this.refreshDimensions();
         } else if (DINO_DATA.equals(accessor) && this.level().isClientSide()) {
             GenomeEffects.refreshFactors(this);
         }
+    }
+
+    // GROWTH
+
+    /**
+     * Returns the growth fraction of this animal, 0 at birth to 1 for an adult: the time since its birth stamp on the
+     * {@link GrowthClock} against the growth days of its species. Both sides compute it, and nothing counts per tick.
+     * An animal with no birth stamp yet is born now when vanilla calls it a baby, else it is adult. It allocates
+     * nothing.
+     *
+     * <p>The server's value is right in every tick. A client takes the growth days from the synced species
+     * projection, and gives 1 with none. After a reload that changes the growth days, its value can be off until the
+     * animal's next growth pass has sent the new birth stamp ({@link GrowthPass#followGrowthTime}): up to 8 ticks and
+     * the send time. For a dead animal, which runs no pass, it stays off. Use it on a client only where that does no
+     * harm. The size, the stage and the sign of vanilla's age are synced values of their own.
+     *
+     * @return the fraction, held in 0 to 1
+     */
+    public double getGrowthFraction() {
+        if (!GrowthPass.hasBirthStamp(this)) {
+            return this.isBaby() ? 0.0D : 1.0D;
+        }
+        long frozenAge = this.entityData.get(FROZEN_AGE);
+        long ageTicks = frozenAge >= 0 ? frozenAge
+                : GrowthClock.now(this.level()) - this.entityData.get(BIRTH_STAMP);
+        return GrowthCurve.fractionOfAge(ageTicks, this.growthTicks());
+    }
+
+    /**
+     * The ticks from birth to adult that the age belongs to: on the server those of the last growth pass, on a client
+     * those of the synced record; 0, which gives a fraction of 1, on a client with none.
+     */
+    private long growthTicks() {
+        if (!this.level().isClientSide()) {
+            return this.growth.growthTicks();
+        }
+        SpeciesProjection projection = speciesProjection(this.getType());
+        return projection == null ? 0 : GrowthCurve.growthTicks(projection.growthDays());
+    }
+
+    /** Returns whether this animal is in the young band: at most half grown. Both sides. */
+    public boolean isYoung() {
+        return GrowthCurve.isYoung(this.getGrowthFraction());
+    }
+
+    /** Returns whether this animal is in the adult band: more than three quarters grown. Both sides. */
+    public boolean isAdult() {
+        return GrowthCurve.isAdult(this.getGrowthFraction());
+    }
+
+    /**
+     * Returns the value of a stat in use now: the species value times the gene, the growth and the rolled variation,
+     * with any effect on the animal. It reads the attribute of the stat.
+     *
+     * @param stat the stat
+     * @return the attribute's value
+     */
+    public double getEffectiveStat(Stat stat) {
+        return this.getAttributeValue(switch (stat) {
+            case HEALTH -> Attributes.MAX_HEALTH;
+            case ATTACK -> Attributes.ATTACK_DAMAGE;
+            case DEFENSE -> Attributes.ARMOR;
+            case SPEED -> Attributes.MOVEMENT_SPEED;
+            case ENERGY -> BuiltInRegistries.ATTRIBUTE.wrapAsHolder(AttributesInit.DINO_ENERGY_NEED.get());
+        });
+    }
+
+    /**
+     * Server: gives this animal the age of a growth fraction, then runs a growth pass. It moves the birth stamp, and
+     * with {@code growth.enabled} off the frozen age too.
+     *
+     * @param fraction the growth fraction, held in 0 to 1
+     */
+    public void setGrowthFraction(double fraction) {
+        GrowthPass.setAge(this, fraction);
+        GrowthPass.run(this);
+    }
+
+    /**
+     * Server: moves the birth of this animal back in time, as if the time had passed, then runs a growth pass. With
+     * {@code growth.enabled} off time does not make an animal older, so the animal keeps its age.
+     *
+     * @param ticks the ticks that the animal gets older by; a negative value makes it younger
+     */
+    public void shiftBirthStamp(long ticks) {
+        GrowthPass.resolveBirthStamp(this);
+        // The ticks count at the pace of now, also right after a reload.
+        GrowthPass.followGrowthTime(this);
+        this.entityData.set(BIRTH_STAMP, this.entityData.get(BIRTH_STAMP) - ticks);
+        GrowthPass.run(this);
+    }
+
+    /** Vanilla never makes a dinosaur older: its age follows the birth stamp ({@link GrowthPass}). */
+    @Override
+    public boolean canAgeUp() {
+        return false;
+    }
+
+    /** Does nothing: food does not make a dinosaur older. */
+    @Override
+    public void ageUp(int seconds, boolean forced) {
+    }
+
+    /**
+     * How far outside its hitbox the crosshair still picks this animal, so that a hatchling of 5 cm can be clicked
+     * ({@link #pickRadius}).
+     */
+    @Override
+    public float getPickRadius() {
+        return pickRadius(this.getBbWidth());
+    }
+
+    /**
+     * Returns the margin that makes a click target at least a quarter block wide.
+     *
+     * @param boxWidth the width of the hitbox, in blocks
+     * @return the margin on each side, in blocks; 0 for a box that is wide enough
+     */
+    public static float pickRadius(float boxWidth) {
+        return Math.max(0, (MIN_PICK_WIDTH - boxWidth) / 2);
+    }
+
+    /**
+     * Vanilla's rule with a least distance ({@link CullingMemory#drawDistance}): by its box alone a hatchling would
+     * vanish a few blocks away.
+     */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        double limit = CullingMemory.drawDistance(this.getBoundingBox().getSize(), getViewScale());
+        return distance < limit * limit;
     }
 
     //MAIN DATA GETTERS
@@ -863,6 +1133,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(IS_ROARING_STATE, false);
         builder.define(IS_SPEAKING_STATE, false);
         builder.define(SCALE_MODE, false);
+
+        builder.define(BIRTH_STAMP, NO_BIRTH_STAMP);
+        builder.define(FROZEN_AGE, NO_FROZEN_AGE);
+        builder.define(SIZE_RATIO, Float.NaN);
     }
 
     @Override
@@ -898,7 +1172,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.scaleModeFixed) {
             output.putBoolean(SCALE_MODE_KEY, this.entityData.get(SCALE_MODE));
         }
-
+        GrowthPass.save(this);
+        this.saveContainer.write(output);
 
         if(headBonePos != null){
             output.putDouble("headx",headBonePos.x);
@@ -916,6 +1191,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.readAdditionalSaveData(input);
         this.healthFromSave = input.read(LivingEntity.TAG_HEALTH, Codec.FLOAT).isPresent();
         this.savedHealth = input.getFloatOr(LivingEntity.TAG_HEALTH, 0F);
+        this.savedMax = holdsMaxHealth(input) ? this.getMaxHealth() : Float.NaN;
         entityData.set(DINO_DATA, input.read("dino_data", DinoData.CODEC).orElseGet(DinoData::new));
         this.hiddenColours =
                 input.read(HIDDEN_COLOURS_KEY, HiddenColours.CODEC).orElse(HiddenColours.NONE);
@@ -933,14 +1209,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.loadedDaysWithoutFood = readNeedCount(input, DAYS_WITHOUT_FOOD_KEY);
         this.loadedDaysWithoutWater = readNeedCount(input, DAYS_WITHOUT_WATER_KEY);
         this.entityData.set(SOCIAL, input.getFloatOr("social_bar", 0F));
-        // TODO(BUG): all four age flags are read from "baby_age_boolean"; the dedicated
-        // juvenile/sub_adult/adult keys are written in addAdditionalSaveData but never read.
+        // The first growth pass sets them again from the growth fraction.
         this.entityData.set(BABY_DATA_ID, input.getBooleanOr("baby_age_boolean", false));
-        this.entityData.set(JUVENILE_DATA_ID, input.getBooleanOr("baby_age_boolean", false));
-        this.entityData.set(SUB_ADULT_DATA_ID, input.getBooleanOr("baby_age_boolean", false));
-        this.entityData.set(ADULT_DATA_ID, input.getBooleanOr("baby_age_boolean", false));
-        // A saved mode wins (P28, P66); without the key (saved before this port) the animal is undecided and takes
-        // the config on its first server tick.
+        this.entityData.set(JUVENILE_DATA_ID, input.getBooleanOr("juvenile_age_boolean", false));
+        this.entityData.set(SUB_ADULT_DATA_ID, input.getBooleanOr("sub_adult_age_boolean", false));
+        this.entityData.set(ADULT_DATA_ID, input.getBooleanOr("adult_age_boolean", false));
+        // A saved mode wins (P28, P66); without the key (saved before this port) the animal takes the config at the
+        // end of this load (GrowthPass.firstSize).
         input.read(SCALE_MODE_KEY, Codec.BOOL).ifPresent(mode -> {
             this.entityData.set(SCALE_MODE, mode);
             this.scaleModeFixed = true;
@@ -964,6 +1239,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(DINO_MATE, input.read("mate_uuid", UUIDUtil.CODEC));
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
 
+        this.saveContainer.read(input);
+        GrowthPass.load(this);
+        if (!this.level().isClientSide()) {
+            GrowthPass.firstSize(this);
+        }
+    }
+
+    /** Whether the loaded data holds the maximum health attribute, which vanilla's load has applied by now. */
+    private static boolean holdsMaxHealth(ValueInput input) {
+        for (AttributeInstance.Packed saved : input.read(LivingEntity.TAG_ATTRIBUTES,
+                AttributeInstance.Packed.LIST_CODEC).orElse(List.of())) {
+            if (saved.attribute().is(Attributes.MAX_HEALTH)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1035,9 +1326,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
     //MAIN DATA SETTERS
     /**
-     * Sets the genetics; on the server the stats and the size follow the new genome
-     * ({@link GenomeEffects#apply}), and a client rebuilds its gene factors when the genome
-     * reaches it ({@link #onSyncedDataUpdated}).
+     * Sets the genetics; on the server the stats follow the new genome at once
+     * ({@link GenomeEffects#apply}) and the size in the next growth pass, and a client rebuilds its
+     * gene factors when the genome reaches it ({@link #onSyncedDataUpdated}).
      */
     public void setDinoData(DinoData dinoData) {
         this.entityData.set(DINO_DATA, dinoData);
@@ -1064,20 +1355,33 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Prepares a newly created wild baby on the server before its collision check and first tick.
-     * Fixes the scale mode now so the genome rebuild uses the hatchling's actual box.
+     * Prepares a hatched or bred young on the server before its collision check and first tick:
+     * {@link #prepareSpawn} at the growth fraction 0.
+     *
+     * @param rolled the genome of the young
      */
     public void prepareHatchling(DinoData rolled) {
-        this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
-        this.scaleModeFixed = true;
-        this.setBaby(true);
-        this.entityData.set(BABY_DATA_ID, true);
-        this.entityData.set(ADULT_DATA_ID, false);
-        this.setDinoData(rolled);
+        this.prepareSpawn(rolled, 0.0D);
+    }
+
+    /**
+     * Server: gives a new animal its genome, its age and all that follows from them, before it is in
+     * the world: the size mode, the stats and the real box of a growth pass, full health and full
+     * need bars. So a test for room beside it, and the first packet to a player, have the right size.
+     *
+     * @param genome   the genome
+     * @param fraction the growth fraction, 0 for a newborn to 1 for an adult
+     */
+    public void prepareSpawn(DinoData genome, double fraction) {
+        this.fixScaleMode();
+        // A size from an earlier step is not one to keep: the first size never waits for room.
+        GrowthPass.dropSize(this);
+        GrowthPass.setAge(this, fraction);
+        this.setDinoData(genome);
+        GrowthPass.run(this);
         // A save before the first tick keeps the saved health, so it must be right by now.
         this.setHealth(this.getMaxHealth());
         this.setStartingNeeds(100.0F, 100.0F, DinoNeedsUtils.getMaxStamina(this));
-        this.refreshDimensions();
     }
 
     void beginEggClimb(long start, float yaw) {
@@ -1460,18 +1764,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * The server-side tick is a fixed sequence of steps; the call order below matches the
      * original inline code exactly and must not change. Before them, on the server: the
-     * first-tick set-up ({@link #onFirstServerTick}), or the species attributes again after a
-     * data pack reload; then the natural heal ({@link GenomeEffects#tickRegen}), here and not in
-     * the AI step, which vanilla skips for a mob with no AI.
+     * first-tick set-up ({@link #onFirstServerTick}), or the growth pass when it is due, which also
+     * takes a data pack or config reload (a dead animal does not grow); then the natural heal
+     * ({@link GenomeEffects#tickRegen}), here and not in the AI step, which vanilla skips for a mob
+     * with no AI.
      */
     @Override
     public void tick() {
         if (!this.level().isClientSide()) {
             if (this.firstTick) {
                 this.onFirstServerTick();
-            } else if (this.speciesAttributesGeneration != SpeciesRegistry.generation()) {
-                // A data pack load or reload since the last tick; else this is one int compare.
-                this.refreshSpeciesAttributes();
+            } else if (GrowthPass.isDue(this) && !this.isDeadOrDying()) {
+                GrowthPass.run(this);
             }
             this.nextRegenGameTime = GenomeEffects.tickRegen(this, this.nextRegenGameTime);
         }
@@ -1498,7 +1802,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.staminaDrainTick++;
             }
 
-            syncGrowthStageFlags();
             tickBreedingCooldown();
             tickStaminaDrain();
             tickRestRecovery();
@@ -1526,37 +1829,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.entityData.set(IS_FLINCHING_STATE, false);
                 flinchAnimTicks = 0;
             }
-        }
-    }
-
-    /**
-     * Mirrors the age-derived growth stage into the synched boolean flags; a new stage rebuilds the
-     * stats and the size ({@link GenomeEffects#apply}).
-     */
-    private void syncGrowthStageFlags() {
-        int stage = this.getGrowthStage();
-        if(this.isDinoBaby() && !this.entityData.get(BABY_DATA_ID)){
-            this.entityData.set(BABY_DATA_ID, true);
-        } else if (!this.isDinoBaby() && this.entityData.get(BABY_DATA_ID)){
-            this.entityData.set(BABY_DATA_ID, false);
-        }
-        if(this.isJuvanile() && !this.entityData.get(JUVENILE_DATA_ID)){
-            this.entityData.set(JUVENILE_DATA_ID, true);
-        } else if (!this.isJuvanile() && this.entityData.get(JUVENILE_DATA_ID)){
-            this.entityData.set(JUVENILE_DATA_ID, false);
-        }
-        if(this.isSubAdult() && !this.entityData.get(SUB_ADULT_DATA_ID)){
-            this.entityData.set(SUB_ADULT_DATA_ID, true);
-        } else if (!this.isSubAdult() && this.entityData.get(SUB_ADULT_DATA_ID)){
-            this.entityData.set(SUB_ADULT_DATA_ID, false);
-        }
-        if(this.age >= 0 && !this.entityData.get(ADULT_DATA_ID)){
-            this.entityData.set(ADULT_DATA_ID, true);
-        } else if (this.age < 0 && this.entityData.get(ADULT_DATA_ID)){
-            this.entityData.set(ADULT_DATA_ID, false);
-        }
-        if (this.getGrowthStage() != stage) {
-            GenomeEffects.apply(this);
         }
     }
 
@@ -1918,10 +2190,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         reputationMap.put(player,currentReputation - decrease);
     }
 
+    /**
+     * Returns a newborn with the size of its age. {@link #spawnChildFromBreeding} gives it a genome; vanilla adds it
+     * to the world as it is when a spawn egg is used on this animal.
+     */
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
         EntityType<?> babyType = this.getDinoData().getBaseDino();
-        return (Dinosaur) babyType.create(serverLevel, EntitySpawnReason.BREEDING);
+        Dinosaur young = (Dinosaur) babyType.create(serverLevel, EntitySpawnReason.BREEDING);
+        if (young != null) {
+            young.setBaby(true);
+            GrowthPass.firstSize(young);
+        }
+        return young;
     }
 
     @Override
@@ -1939,11 +2220,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 // The mother's rolled values and gender are hers: the baby rolls its own, as at a
                 // hatch (decision 16), so it is male or female at even odds.
                 DinoData babyData = mother.getDinoData().toBredYoung();
-                dinosaur.setDinoData(
+                dinosaur.prepareHatchling(
                         CloneRoll.roll(babyData, dinosaur.getSpeciesData(), EggOrigin.NEST,
                                 level.getRandom()));
-                // Its first server tick applies the species record and fills its need bars.
-                dinosaur.setBaby(true);
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
                 this.finalizeSpawnChildFromBreeding(level, mate, dinosaur);
@@ -1953,23 +2232,28 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Growth stage 1: the 1.20.1 {@code isBaby()} rule of this mod. On 26.2 vanilla's {@code AgeableMob.isBaby()} is
-     * final and true at any negative age (stages 1 to 3), so this mod's readers call this method instead. It reads
-     * the server's age; on the client the age is not synced, so this is false there, as {@code isBaby()} was on 1.20.1.
+     * Growth stage 1, below a quarter grown: the 1.20.1 {@code isBaby()} rule of this mod. On 26.2
+     * vanilla's {@code AgeableMob.isBaby()} is final and true at any negative age (stages 1 to 3), so
+     * this mod's readers call this method instead. Like the other stage readers it reads a synced
+     * flag, which the growth pass sets: both sides.
      */
     public boolean isDinoBaby() {
-        int age = this.age;
-        return age <= BABY_MAX_AGE;
+        return this.entityData.get(BABY_DATA_ID);
     }
 
     /**
-     * The 1.20.1 box scale: half for a {@link #isDinoBaby() stage 1} animal, else 1. Vanilla scales the default box by
-     * this ({@code LivingEntity.getDefaultDimensions}); 1.20.1 did the same through {@code getScale()} with the
-     * {@code isBaby()} override, so with {@link #SCALE_MODE} false the box is exactly the 1.20.1 box (ruling P9).
+     * The part of the size ratio that {@link #getScale()} does not hold, so vanilla's product of the
+     * two is the ratio in both size modes. With {@link #SCALE_MODE} false it is the whole ratio, and
+     * vanilla scales the {@code sized()} box by it ({@code LivingEntity.getDefaultDimensions}). 1 for
+     * an animal with no size yet.
      */
     @Override
     public float getAgeScale() {
-        return this.isDinoBaby() ? 0.5F : 1.0F;
+        if (this.entityData.get(SCALE_MODE)) {
+            return this.restScale();
+        }
+        float ratio = this.entityData.get(SIZE_RATIO);
+        return Float.isNaN(ratio) ? 1.0F : ratio;
     }
 
     /**
@@ -2003,14 +2287,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 : (source.nextFloat() - source.nextFloat()) * 0.2F + 1.0F;
     }
 
+    /** Growth stage 2: from a quarter to half grown. */
     public boolean isJuvanile(){
-        int age = this.age;
-        return age <= JUVENILE_MAX_AGE && age > BABY_MAX_AGE;
+        return this.entityData.get(JUVENILE_DATA_ID);
     }
 
+    /** Growth stage 3: between half and three quarters grown. */
     public boolean isSubAdult(){
-        int age = this.age;
-        return age <= SUB_ADULT_MAX_AGE && age > JUVENILE_MAX_AGE;
+        return this.entityData.get(SUB_ADULT_DATA_ID);
     }
 
     public int getGrowthStage(){
@@ -2078,10 +2362,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Only an adult can breed, and only while the breeding switch is on. */
     @Override
     public boolean canBreed() {
-        if (!NublarFeatures.breeding()) {
-            return false;
-        }
-        return !this.isDinoBaby() && !this.isJuvanile() && !this.isSubAdult();
+        return NublarFeatures.breeding() && this.isAdult();
     }
 
     @Override
@@ -2101,7 +2382,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.heal((float) item.components().get(DataComponents.FOOD).nutrition());
                 return InteractionResult.SUCCESS;
             } else {
-                InteractionResult interactionresult = this.superMobInteract(player, hand);
+                InteractionResult interactionresult = super.mobInteract(player, hand);
                 if ((!interactionresult.consumesAction() || this.isDinoBaby()) && this.isOwnedBy(player)) {
                     this.setOrderedToSit(!this.isOrderedToSit());
                     this.jumping = false;
@@ -2134,22 +2415,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
 
         } else {
-            return this.superMobInteract(player, hand);
+            return super.mobInteract(player, hand);
         }
-    }
-
-    /**
-     * {@code super.mobInteract} with the 1.20.1 result for a stage 2 or 3 animal fed its food. 26.2's
-     * {@code Animal.mobInteract} ages up any fed animal with a negative age ({@code canAgeUp()} reads the final
-     * {@code isBaby()}, age &lt; 0). On 1.20.1 only a {@link #isDinoBaby() stage 1} animal aged up: a stage 2 or 3
-     * animal fell through {@code Animal.mobInteract} to {@code Mob.mobInteract}, which returns {@code PASS}, and
-     * used no item (P89). Server only: on the client {@link #mobInteract} returns before it calls this.
-     */
-    private InteractionResult superMobInteract(Player player, InteractionHand hand) {
-        if (this.isFood(player.getItemInHand(hand)) && this.getAge() < 0 && !this.isDinoBaby()) {
-            return InteractionResult.PASS;
-        }
-        return super.mobInteract(player, hand);
     }
 
     /**

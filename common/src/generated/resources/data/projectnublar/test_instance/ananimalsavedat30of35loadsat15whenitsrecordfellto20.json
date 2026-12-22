@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ananimalsavedat30of35loadsat15whenitsrecordfellto20",
+  "function": "projectnublar:ananimalsavedat30of35loadsat15whenitsrecordfellto20",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

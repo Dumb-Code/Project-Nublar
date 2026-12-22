@@ -17,7 +17,6 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
 import org.joml.Matrix4f;
@@ -27,6 +26,9 @@ import org.junit.jupiter.api.Test;
 
 /** Exercises the opening against the shipped model corners, including the raised overlays. */
 final class EggOpeningTest {
+    /** The size of a hatchling against an adult of its species. */
+    private static final double HATCHLING_SIZE = 0.08;
+
     private static final Path MODELS =
             RepositoryFiles.resolve(
                     Path.of("common/src/main/resources/assets/projectnublar/models"));
@@ -201,7 +203,7 @@ final class EggOpeningTest {
         high.y -= CRACK_OFFSET / 16;
         // The small case also exercises the half-size ceiling.
         for (double size : List.of(0.25, 1.0, 1.5)) {
-            float scale = Dinosaur.scaleFactor(size, 1, adultOffset);
+            float scale = (float) (adultOffset * size * HATCHLING_SIZE);
             float radius = reach * scale;
             float height = top * scale;
             float fit = Math.min(Math.min(high.x, high.z) / radius, high.y / height);
