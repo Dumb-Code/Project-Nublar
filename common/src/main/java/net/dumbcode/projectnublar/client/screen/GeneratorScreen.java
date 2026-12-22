@@ -1,21 +1,14 @@
 package net.dumbcode.projectnublar.client.screen;
 
 import java.util.Locale;
-import java.util.Objects;
-import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -79,8 +72,6 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     private static final Identifier CHIP_BURNING = sprite("chip_burning");
     private static final Identifier CHIP_OFF = sprite("chip_off");
     private static final Identifier CHIP_OVERLOAD = sprite("chip_overload");
-    private static final Identifier SWITCH_ON = sprite("switch_on");
-    private static final Identifier SWITCH_OFF = sprite("switch_off");
     private static final Identifier LOAD_SCALE = sprite("load_scale");
     private static final Identifier LOAD_SCALE_FILL = sprite("load_scale_fill");
     private static final Identifier LOAD_MARKER = sprite("load_marker");
@@ -112,11 +103,6 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     private static final int BOLT_Y = 22;
     private static final int SWITCH_X = 28;
     private static final int SWITCH_Y = 48;
-    private static final int SWITCH_WIDTH = 28;
-    private static final int SWITCH_HEIGHT = 14;
-    private static final int SWITCH_ON_TEXT_X = 10;
-    private static final int SWITCH_OFF_TEXT_X = 9;
-    private static final int SWITCH_TEXT_Y = 3;
     private static final int READOUT_X = 62;
     private static final int READOUT_LABEL_Y = 27;
     private static final int READOUT_ENERGY_Y = 37;
@@ -186,8 +172,9 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
                 this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight, STATUS_BAR,
                 STATUS_BAR_FILL, STATUS_BAR_TICK, this::energyPerMille, this::isBurning,
                 () -> this.energyText));
-        addRenderableWidget(new SwitchButton(this.leftPos + SWITCH_X, this.topPos + SWITCH_Y,
-                this.font, () -> value(GeneratorMenu.SWITCHED_ON) != 0, this::pressSwitch));
+        addRenderableWidget(new GeneratorSwitchButton(this.leftPos + SWITCH_X,
+                this.topPos + SWITCH_Y, this.font, () -> value(GeneratorMenu.SWITCHED_ON) != 0,
+                this::pressSwitch));
     }
 
     /** Sends the switch click; the server switches the generator ({@link GeneratorMenu}). */
@@ -400,63 +387,5 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         return super.hasClickedOutside(mouseX, mouseY, left, top)
                 && (this.energyBar == null || !this.energyBar.isMouseOver(mouseX, mouseY));
-    }
-
-    /**
-     * The On/Off switch, the concept's square switch: pressed in with a bar mark and "On" while
-     * the generator is on, raised with a ring mark and "Off" while it is off. A click or the
-     * keyboard sends the menu-button click. It shows the switch from the menu's data, as the
-     * server last sent it.
-     */
-    private static final class SwitchButton extends AbstractButton {
-        private final Font font;
-        private final BooleanSupplier switchedOn;
-        private final Runnable press;
-        private boolean shownOn;
-        private String shownWord = "";
-
-        SwitchButton(int x, int y, Font font, BooleanSupplier switchedOn, Runnable press) {
-            super(x, y, SWITCH_WIDTH, SWITCH_HEIGHT, Component.empty());
-            this.font = Objects.requireNonNull(font, "font");
-            this.switchedOn = Objects.requireNonNull(switchedOn, "switchedOn");
-            this.press = Objects.requireNonNull(press, "press");
-            show(switchedOn.getAsBoolean());
-        }
-
-        @Override
-        public void onPress(InputWithModifiers input) {
-            this.press.run();
-        }
-
-        @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                float partialTick) {
-            boolean on = this.switchedOn.getAsBoolean();
-            if (on != this.shownOn) {
-                show(on);
-            }
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, on ? SWITCH_ON : SWITCH_OFF, getX(),
-                    getY(), getWidth(), getHeight());
-            int textX = on ? SWITCH_ON_TEXT_X : SWITCH_OFF_TEXT_X;
-            graphics.text(this.font, this.shownWord, getX() + textX, getY() + SWITCH_TEXT_Y,
-                    WHITE, true);
-        }
-
-        /** Makes the word, the tooltip and the narration of the switch's state. */
-        private void show(boolean on) {
-            this.shownOn = on;
-            Component word = Component.translatable(on ? ON_KEY : GeneratorBlockEntity.OFF_KEY);
-            int room = getWidth() - (on ? SWITCH_ON_TEXT_X : SWITCH_OFF_TEXT_X) - 1;
-            this.shownWord = TextFit.fit(word.getString(), room, this.font::width);
-            setMessage(word);
-            setTooltip(Tooltip.create(
-                    Component.translatable(on ? SWITCH_OFF_HINT_KEY : SWITCH_ON_HINT_KEY)));
-        }
-
-        /** Narrates the switch's state, then its tooltip says what a click does. */
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
-        }
     }
 }

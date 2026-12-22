@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
+import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -644,6 +645,7 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorScreen.ON_KEY, "On");
         add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
         add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
+        add(LargeGeneratorScreen.LOAD_READOUT_KEY, "Load: %s / %s");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
