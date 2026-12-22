@@ -20,6 +20,8 @@ import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
 import net.dumbcode.projectnublar.item.UnincubatedEggItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
+import net.dumbcode.projectnublar.machine.TieredUpgradeItem;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -109,8 +111,6 @@ public class ItemInit {
     public static final DeferredSupplier<Item> CRACKED_ARTIFICIAL_EGG =
             ITEMS.register("cracked_artificial_egg",
                     () -> new Item(getItemProperties("cracked_artificial_egg").stacksTo(1)));
-    public static final DeferredSupplier<Item> ARTIFICIAL_EGG =
-            ITEMS.register("artificial_egg", () -> new Item(getItemProperties("artificial_egg").stacksTo(1)));
     public static final DeferredSupplier<Item> UNINCUBATED_EGG =
             ITEMS.register("unincubated_egg", () -> new UnincubatedEggItem(getItemProperties("unincubated_egg")));
     public static final DeferredSupplier<Item> SMALL_CONTAINER_UPGRADE =
@@ -147,7 +147,8 @@ public class ItemInit {
     public static final DeferredSupplier<Item> INCUBATED_EGG =
             ITEMS.register("incubated_egg", () -> new IncubatedEggItem(getItemProperties("incubated_egg")));
     public static final DeferredSupplier<Item> LEVELING_SENSOR =
-            ITEMS.register("leveling_sensor", () -> new Item(getItemProperties("leveling_sensor")));
+            ITEMS.register("leveling_sensor", () -> new TieredUpgradeItem(
+                    getItemProperties("leveling_sensor"), UpgradeKind.LEVELING_SENSOR, 1));
     public static final DeferredSupplier<Item> WIRE_SPOOL =
             ITEMS.register("wire_spool", () -> new Item(getItemProperties("wire_spool")));
 

@@ -18,6 +18,15 @@
  * optional glow mask. The renderer draws the mask as a full-bright layer on an assembled,
  * powered machine outside the dark state. A machine with a {@link ScreenState} fades the mask
  * with the power motion. Override {@code glowBrightness()} to vary its brightness.
+ * <p>To change a light shade, supply the lit and dark files through {@code shadeOverlays()}.
+ * Return one complete mask for the chosen shade from {@code glowMask()}. For glass, give
+ * {@code glassMask()} opaque pixels on both faces of each pane. Only the front side of each
+ * face draws. {@code glassColour()} sets the opacity. Glass draws after all five screen orders
+ * and writes no depth. Translucent items draw later and stay visible through the pane.
+ * Use {@code submitInside()} for an item inside the machine, even without screens. See-through
+ * geometry that belongs behind the glass goes to {@code INSIDE_ORDER} instead of an item draw.
+ * <p>For the idle model, {@link MachineDyeTint} colours the body and glass and shows a light
+ * overlay only when the body dye matches. The block model puts these overlays above the glow.
  * <p>For in-world displays, supply a {@link ScreenState} through {@code createScreenState()}.
  * It uses the synced power edge for the housing fade, display squeeze and meter load. It also
  * tracks the pulse and steers progress or level meters to their targets. Supply a lights-off
@@ -30,6 +39,6 @@
  * bounds for the render box. Register
  * the screen for the menu type and the renderer for the master block entity type on both loaders.
  * Use {@code TestMachineScreen} and {@code TestMachineRenderer} as examples.
- * <p>Every class here runs on the client thread only.
+ * <p>Renderers run on the client thread. Section builds can also read {@link MachineDyeTint}.
  */
 package net.dumbcode.projectnublar.client.machine;

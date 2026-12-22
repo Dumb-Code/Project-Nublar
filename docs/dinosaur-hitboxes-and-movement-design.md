@@ -738,7 +738,7 @@ The CHAOS branch IK code is part of the mod. The team uses it together with its 
 
 | Dependency | 26.2 status | Action |
 |---|---|---|
-| GeckoLib | 5.5.6 on NeoForge, 5.5.5 newest on Fabric. Package `com.geckolib`. Render-state renderers. ([Modrinth](https://api.modrinth.com/v2/project/geckolib/version?game_versions=%5B%2226.2%22%5D)) | Pin one version on both loaders. Remove all renderer writes to synced entity data. |
+| GeckoLib | 5.5.8 on both loaders. Package `com.geckolib`. Render-state renderers. ([Modrinth](https://api.modrinth.com/v2/project/geckolib/version?game_versions=%5B%2226.2%22%5D)) | Pinned by `geckolib_version`. Remove all renderer writes to synced entity data. |
 | SmartBrainLib | 2.0.x on NeoForge, Forge and Fabric ([Modrinth](https://api.modrinth.com/v2/project/smartbrainlib/version?game_versions=[%2226.2%22])) | Port |
 | Vanilla pathfinding | `PathType` and `PathfindingContext` replace `BlockPathTypes` | Rewrite `FenceAwareNodeEvaluator`. Keep the evaluator override on both loaders, because Fabric `LandPathTypeRegistry` has no mob parameter. |
 | Step height | An attribute since the 1.20.5 era | Change `setMaxUpStep(1.0F)` |

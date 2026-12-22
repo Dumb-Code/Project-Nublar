@@ -12,11 +12,33 @@ import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
 /**
- * A machine screen's fault in the narration. The screen has no warning tab (D531), so its narration
- * hint names the top issue, before the screen's own state text unless that text names the issue
- * already.
+ * Screen placement and fault narration. The screen has no warning tab (D531), so its narration hint
+ * names the top issue, before the screen's own state text unless that text names the issue already.
  */
 class MachineScreenTest {
+    @Test
+    void aTallWindowKeepsTheScreenInTheMiddle() {
+        assertEquals(30, MachineScreen.screenTop(290, 230));
+        assertEquals(20, MachineScreen.screenTop(270, 230));
+    }
+
+    @Test
+    void aShortWindowGivesTheTabsAllTheRoom() {
+        assertEquals(10, MachineScreen.screenTop(240, 230));
+        assertEquals(18, MachineScreen.screenTop(240, 222));
+        assertEquals(20, MachineScreen.screenTop(240, 199));
+    }
+
+    @Test
+    void aWindowOf256PxShowsWholeTabs() {
+        assertEquals(20, MachineScreen.screenTop(256, 230));
+    }
+
+    @Test
+    void aScreenTallerThanTheWindowStaysInTheMiddle() {
+        assertEquals(-15, MachineScreen.screenTop(200, 230));
+    }
+
     private static Component words(MachineIssue issue) {
         return Component.translatable(issue.translationKey());
     }

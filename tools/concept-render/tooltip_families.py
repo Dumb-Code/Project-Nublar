@@ -26,7 +26,7 @@ FAMILIES = [
      "test tubes"),
     ("Syringes", (0xE0, 0x47, 0x3C), "item/syringe_blood.png", "Syringe", ["100% Cow DNA"],
      "syringes (empty, DNA, embryo)"),
-    ("Eggs", (0x9B, 0xD6, 0x6A), "item/artificial_egg.png", "Artificial Egg", [],
+    ("Eggs", (0x9B, 0xD6, 0x6A), "item/cracked_artificial_egg.png", "Cracked Artificial Egg", [],
      "artificial, cracked, unincubated, incubated eggs"),
     ("Machines", (0x8E, 0xA4, 0xBC), "item/processor_tanks.png", "Fossil Processor Tanks", [],
      "machines, machine parts, Incubator parts, feeder"),

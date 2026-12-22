@@ -70,6 +70,11 @@ repositories {
     }
 }
 
+// The JDK's own tag for what an implementation does. The javadoc tool knows it only when it is declared.
+tasks.withType(Javadoc).configureEach {
+    options.tags('implSpec:a:Implementation Requirements:')
+}
+
 tasks.withType(Jar).configureEach {
     from(rootProject.file('LICENSE')) {
         rename { "${it}_${mod_name}" }
@@ -110,7 +115,6 @@ processResources {
             'geckolib_version'             : geckolib_version,
             'sbl_version'                  : sbl_version,
             'architectury_api_version'     : architectury_api_version,
-            'geckolib_fabric_version'      : geckolib_fabric_version,
             'credits'                      : credits,
             'java_version'                 : java_version
     ]

@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineDefinitions;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -26,18 +27,17 @@ import team.reborn.energy.api.EnergyStorage;
  * at game start.
  *
  * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
- * Nublar storage block to other mods. The Egg Printer and Incubator each store energy
- * in the core block entity. Their providers forward lookups from other blocks to the core,
+ * Nublar storage block to other mods. The Incubator stores energy
+ * in the core block entity. Its provider forwards lookups from other blocks to the core,
  * so a cable on any face reaches its storage. At the core the provider returns null and Balm's
  * fallback supplies the storage.
  *
- * <p>A framework machine ({@code net.dumbcode.projectnublar.machine}) needs no provider of its own
- * while the key is {@code true}: each of its cells has a block entity that hands out the master's
- * storage, so Balm's fallback answers at every cell.
+ * <p>When the key is {@code true}, Balm's fallback answers at every cell of a framework machine
+ * or a Large Generator. Each part hands out the storage of the owning block entity.
  *
- * <p>When the key is {@code false}, every block of those machines, the other three Nublar
- * storage block entities, and the master and part block entities of every framework machine
- * ({@code MachineDefinitions.all()}) get an explicit {@code EnergyStorage.SIDED} provider that
+ * <p>When the key is {@code false}, every cell of the Large Generator and Incubator, the other
+ * three Nublar storage block entities, and the master and part block entities of every framework
+ * machine (including the Egg Printer) get an explicit {@code EnergyStorage.SIDED} provider that
  * returns {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the
  * block's own provider first and goes on to the fallback providers when that one returns null, so
  * a null provider would let Balm's fallback serve every Nublar storage. A non-null {@code EMPTY}
@@ -78,22 +78,35 @@ public final class TeamRebornEnergySwitch {
         }
         loaded = true;
         bridgeEnabled = NublarConfig.teamRebornEnergyBridge();
+        registerProviders(EnergyStorage.SIDED, bridgeEnabled);
+    }
+
+    /**
+     * Registers the providers once for this lookup. The Large Generator's two block entity
+     * types share a block, so one disabled provider covers every cell.
+     *
+     * @param lookup the sided lookup to configure
+     * @param enabled whether to allow energy transfers through the bridge
+     */
+    public static void registerProviders(BlockApiLookup<EnergyStorage, Direction> lookup,
+            boolean enabled) {
         Block[] machines = {
-                BlockInit.EGG_PRINTER.get(),
                 BlockInit.INCUBATOR.get()
         };
-        if (bridgeEnabled) {
-            EnergyStorage.SIDED.registerForBlocks(TeamRebornEnergySwitch::coreStorage, machines);
+        if (enabled) {
+            lookup.registerForBlocks(TeamRebornEnergySwitch::coreStorage, machines);
         } else {
-            EnergyStorage.SIDED.registerForBlocks(
+            lookup.registerForBlocks(
                     (level, pos, state, blockEntity, side) -> EnergyStorage.EMPTY, machines);
-            EnergyStorage.SIDED.registerForBlockEntities((blockEntity, side) -> EnergyStorage.EMPTY,
+            lookup.registerForBlocks((level, pos, state, blockEntity, side) -> EnergyStorage.EMPTY,
+                    BlockInit.LARGE_GENERATOR.get());
+            lookup.registerForBlockEntities((blockEntity, side) -> EnergyStorage.EMPTY,
                     BlockInit.GENERATOR.get(),
                     BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(),
                     BlockInit.FEEDER_BLOCK_ENTITY.get());
             BlockEntityType<?>[] framework = frameworkBlockEntityTypes();
             if (framework.length > 0) {
-                EnergyStorage.SIDED.registerForBlockEntities(
+                lookup.registerForBlockEntities(
                         (blockEntity, side) -> EnergyStorage.EMPTY, framework);
             }
         }

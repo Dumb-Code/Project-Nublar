@@ -104,6 +104,8 @@ public class ProjectNublarFabric implements ModInitializer {
         MachineFluidStorage.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> FabricProcessorPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
+                () -> FabricLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> FabricSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",

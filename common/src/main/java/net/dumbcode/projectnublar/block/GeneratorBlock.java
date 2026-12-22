@@ -7,14 +7,19 @@ import java.util.Objects;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -34,21 +39,23 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Basic Generator and the Creative Generator ({@link Kind}). The block entity
- * ({@link GeneratorBlockEntity}) makes and holds the energy; the block opens its screen and
- * switches it on and off.
+ * The Basic and Creative Generators and the base for the Large Generator ({@link Kind}). The
+ * block entity ({@link GeneratorBlockEntity}) makes and holds the energy. A generator with
+ * several cells identifies its core through {@link #isSource}.
  *
  * <p>Only the Basic Generator has {@link #LIT} and {@link #FACING}: it faces the player who placed
  * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
  * burning edge only. The Creative Generator has neither property and gives no light.
  *
- * <p>A use without sneak opens the screen. A sneaking player with empty hands switches the
- * generator on or off and opens nothing; with an item in either hand, the game gives a sneaking
- * use to the item and never reaches the block ({@code ServerPlayerGameMode.useItemOn}).
+ * <p>A Basic or Large Generator takes a dye or wet sponge before any switch, pump or screen.
+ * A sneaking player with empty hands switches the generator on or off and opens nothing.
+ * With an item in either hand, the game gives a sneaking use to the item and never reaches
+ * the block ({@code ServerPlayerGameMode.useItemOn}).
  */
 public class GeneratorBlock extends BaseEntityBlock {
     /** Codec of this block type: the properties plus the kind. */
@@ -90,13 +97,23 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<GeneratorBlock> codec() {
+    protected MapCodec<? extends GeneratorBlock> codec() {
         return CODEC;
     }
 
     /** Returns which generator this block is. */
     public Kind kind() {
         return this.kind;
+    }
+
+    /**
+     * Returns whether this cell owns the generator's power source. A generator with several cells
+     * overrides this to return true only at its core.
+     *
+     * @param state the state of this generator cell
+     */
+    public boolean isSource(BlockState state) {
+        return true;
     }
 
     @Override
@@ -127,6 +144,41 @@ public class GeneratorBlock extends BaseEntityBlock {
         return state.hasProperty(FACING)
                 ? state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
                 : state;
+    }
+
+    private static boolean takesDye(Kind kind) {
+        return kind == Kind.BASIC || kind == Kind.LARGE;
+    }
+
+    /**
+     * Returns the loaded generator that owns the paint on this cell, or null if absent.
+     *
+     * @implSpec Looks at the clicked cell. A multi-cell generator resolves its core instead.
+     */
+    protected @Nullable GeneratorBlockEntity dyeOwner(Level level, BlockPos pos, BlockState state) {
+        return level.getBlockEntity(pos) instanceof GeneratorBlockEntity owner ? owner : null;
+    }
+
+    /**
+     * Ends a dye or wet sponge use on a loaded generator even if the colour cannot change.
+     *
+     * @implSpec Checks {@link #dyeOwner} on both sides. Without an owner, lets
+     *     {@link #useWithoutItem} handle the cell.
+     */
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+            BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!takesDye(this.kind) || !DyeUse.isTool(stack)) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        GeneratorBlockEntity owner = dyeOwner(level, pos, state);
+        if (owner == null) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        if (!level.isClientSide()) {
+            owner.useDye(player, hand);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -165,14 +217,22 @@ public class GeneratorBlock extends BaseEntityBlock {
      * On the server, notes a changed neighbour that is no conductor at the power networks: a
      * generator has no arms to compare, so it notes each such change, and the networks check it
      * against their contacts. So an endpoint block placed or broken next to the generator joins or
-     * leaves its network. A conductor that comes or goes runs its own block entity hook.
+     * leaves its network. The generator also checks for outside cables on its next tick.
+     * A conductor that comes or goes runs its own block entity hook.
      */
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
             BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos,
             BlockState neighbourState, RandomSource random) {
-        if (!ConduitBlock.isConductor(neighbourState) && level instanceof Level world) {
-            PowerHooks.memberChanged(world, neighbourPos);
+        if (!ConduitBlock.isConductor(neighbourState) && level instanceof ServerLevel server) {
+            PowerHooks.memberChanged(server, neighbourPos);
+            LevelChunk chunk = server.getChunkSource().getChunkNow(
+                    SectionPos.blockToSectionCoord(pos.getX()),
+                    SectionPos.blockToSectionCoord(pos.getZ()));
+            if (chunk != null
+                    && chunk.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+                generator.outsideNeighbourChanged();
+            }
         }
         return super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos,
                 neighbourState, random);
@@ -206,7 +266,9 @@ public class GeneratorBlock extends BaseEntityBlock {
         /** The Basic Generator: burns furnace fuel, faces the placer and gives light while lit. */
         BASIC("basic"),
         /** The Creative Generator: full every tick; no facing and no light. */
-        CREATIVE("creative");
+        CREATIVE("creative"),
+        /** The Large Generator has one source and fifteen other conducting cells. */
+        LARGE("large");
 
         /** The codec of a kind, by its name. */
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);

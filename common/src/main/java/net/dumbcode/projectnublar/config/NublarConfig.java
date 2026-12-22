@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.printer.rule.PrintRules;
 import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisRun;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -49,8 +50,8 @@ import org.jetbrains.annotations.Nullable;
  * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
  * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
  * one for each tier from 1 to 3. An invalid list takes the full default list on load. The lab
- * power keys (F1.11) set the Basic Generator's output and buffer, the overload trip and how long a
- * machine runs on its own charge.
+ * power keys set the Basic Generator's output and buffer, the Large Generator's multipliers
+ * and buffer, the overload trip and how long a machine runs on its own charge.
  */
 public final class NublarConfig {
 
@@ -386,6 +387,36 @@ public final class NublarConfig {
         return tierValue(common.sequencerSynthesisDrawFePerTick, chipTier).getAsInt();
     }
 
+    /**
+     * Returns the minutes for one print. Tiers above diamond use the diamond key.
+     *
+     * @param chipTier the chip tier, from 0 for no chip
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static int printerMinutes(int chipTier) {
+        return tierValue(common.printerMinutes, chipTier).getAsInt();
+    }
+
+    /** Returns the chance that an egg breaks without a Leveling Sensor, from 0 to 1. */
+    public static double printerBreakChance() {
+        return common.printerBreakChance.getAsDouble();
+    }
+
+    /** Returns the bone meal that a successful print takes from the gauge. */
+    public static int printerBoneMealPerEgg() {
+        return common.printerBoneMealPerEgg.getAsInt();
+    }
+
+    /**
+     * Returns the FE per working tick of a print. Tiers above diamond use the diamond key.
+     *
+     * @param chipTier the chip tier, from 0 for no chip
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static int printerDrawFePerTick(int chipTier) {
+        return tierValue(common.printerDrawFePerTick, chipTier).getAsInt();
+    }
+
     /** Returns the value of an upgrade tier; a tier above the last one reads the last one. */
     private static <T> T tierValue(List<T> valuesByTier, int tier) {
         return valuesByTier.get(Math.min(tier, valuesByTier.size() - 1));
@@ -418,6 +449,21 @@ public final class NublarConfig {
      */
     public static int basicBufferFe() {
         return common.basicBufferFe.getAsInt();
+    }
+
+    /** Returns the Basic Generator's output times {@code power.large_output_multiplier}. */
+    public static int largeOutputFePerTick() {
+        return basicOutputFePerTick() * common.largeOutputMultiplier.getAsInt();
+    }
+
+    /** Returns the factor applied to furnace burn times in a Large Generator. */
+    public static int largeFuelMultiplier() {
+        return common.largeFuelMultiplier.getAsInt();
+    }
+
+    /** Returns the Large Generator's buffer capacity in FE, including zero for no storage. */
+    public static int largeBufferFe() {
+        return common.largeBufferFe.getAsInt();
     }
 
     /**
@@ -834,9 +880,20 @@ public final class NublarConfig {
         private final List<ModConfigSpec.IntValue> sequencerTankMatter;
         /** The FE per working tick of synthesis, by chip tier from 0. */
         private final List<ModConfigSpec.IntValue> sequencerSynthesisDrawFePerTick;
+        /** The minutes of one print, by chip tier from 0. */
+        private final List<ModConfigSpec.IntValue> printerMinutes;
+        /** The chance that an egg breaks without a Leveling Sensor. */
+        private final ModConfigSpec.DoubleValue printerBreakChance;
+        /** The bone meal that a successful print uses. */
+        private final ModConfigSpec.IntValue printerBoneMealPerEgg;
+        /** The FE per working tick of a print, by chip tier from 0. */
+        private final List<ModConfigSpec.IntValue> printerDrawFePerTick;
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
+        private final ModConfigSpec.IntValue largeOutputMultiplier;
+        private final ModConfigSpec.IntValue largeFuelMultiplier;
+        private final ModConfigSpec.IntValue largeBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
         private final ModConfigSpec.IntValue copperConduitLoss;
         private final ModConfigSpec.IntValue goldConduitLoss;
@@ -934,6 +991,11 @@ public final class NublarConfig {
                     defineSynthesisDraw(builder, "iron", 30),
                     defineSynthesisDraw(builder, "gold", 55),
                     defineSynthesisDraw(builder, "diamond", 115));
+            printerDrawFePerTick = List.of(
+                    definePrinterDraw(builder, "base", 20),
+                    definePrinterDraw(builder, "iron", 26),
+                    definePrinterDraw(builder, "gold", 37),
+                    definePrinterDraw(builder, "diamond", 58));
             basicOutputFePerTick = builder
                     .comment("The energy in FE that a Basic Generator makes per tick while it",
                             "burns. It is also the energy of each fuel tick, so one coal",
@@ -943,6 +1005,18 @@ public final class NublarConfig {
                     .comment("The energy in FE that a Basic Generator's buffer holds. The",
                             "default is 5 s of full output.")
                     .defineInRange("basic_buffer_fe", 20_000, 0, 10_000_000);
+            largeOutputMultiplier = builder
+                    .comment("A Large Generator makes the Basic Generator's FE per tick",
+                            "times this factor while it burns fuel.")
+                    .defineInRange("large_output_multiplier", 4, 1, 64);
+            largeFuelMultiplier = builder
+                    .comment("Multiply the furnace burn time of each fuel item by this",
+                            "factor in a Large Generator.")
+                    .defineInRange("large_fuel_multiplier", 2, 1, 64);
+            largeBufferFe = builder
+                    .comment("The energy in FE that a Large Generator's buffer holds.",
+                            "At zero it burns fuel but stores and supplies no energy.")
+                    .defineInRange("large_buffer_fe", 80_000, 0, 10_000_000);
             overloadTrips = builder
                     .comment("When true, a network whose demand is more than the supply of",
                             "its burning generators trips every generator on it. When false,",
@@ -1004,6 +1078,22 @@ public final class NublarConfig {
                     .defineInRange("syringe_damage", 1.0, 0.0, 1024.0);
             builder.pop();
 
+            builder.push("printer");
+            printerMinutes = List.of(
+                    definePrinterMinutes(builder, "base", 10),
+                    definePrinterMinutes(builder, "iron", 8),
+                    definePrinterMinutes(builder, "gold", 6),
+                    definePrinterMinutes(builder, "diamond", 4));
+            printerBreakChance = builder
+                    .comment("The chance that an egg breaks without a Leveling Sensor.",
+                            "At 0 no egg breaks. At 1 every egg breaks without the sensor.")
+                    .defineInRange("break_chance", 0.10, 0.0, 1.0);
+            printerBoneMealPerEgg = builder
+                    .comment("The bone meal that a successful print takes from the gauge.",
+                            "If the egg breaks, the gauge keeps the bone meal.")
+                    .defineInRange("bone_meal_per_egg", 16, 1, PrintRules.GAUGE_UNITS);
+            builder.pop();
+
             builder.push("size");
             useScaleAttribute = builder
                     .comment("When true, the scale attribute sets each dinosaur's model and",
@@ -1025,9 +1115,28 @@ public final class NublarConfig {
 
         private static ModConfigSpec.IntValue defineSynthesisDraw(ModConfigSpec.Builder builder,
                 String chip, int drawFe) {
-            return builder.comment("The energy in FE that the Sequencer draws per working tick",
-                            "while it synthesizes. Chip: " + chip + " (base = no chip).")
-                    .defineInRange("machine_draw.sequencer.synthesis." + chip, drawFe, 0, 10_000);
+            builder.comment("The energy in FE that the Sequencer draws per working tick",
+                    "while it synthesizes. Chip: " + chip + " (base = no chip).");
+            return defineChipDraw(builder, "sequencer.synthesis", chip, drawFe);
+        }
+
+        private static ModConfigSpec.IntValue definePrinterDraw(ModConfigSpec.Builder builder,
+                String chip, int drawFe) {
+            builder.comment("The energy in FE that the Egg Printer draws per working tick.",
+                    "Chip: " + chip + " (base = no chip).");
+            return defineChipDraw(builder, "printer", chip, drawFe);
+        }
+
+        private static ModConfigSpec.IntValue defineChipDraw(ModConfigSpec.Builder builder,
+                String job, String chip, int drawFe) {
+            return builder.defineInRange("machine_draw." + job + "." + chip, drawFe, 0, 10_000);
+        }
+
+        private static ModConfigSpec.IntValue definePrinterMinutes(ModConfigSpec.Builder builder,
+                String chip, int minutes) {
+            return builder.comment("The minutes that one print takes.",
+                            "Chip: " + chip + " (base = no chip).")
+                    .defineInRange("minutes." + chip, minutes, 1, 120);
         }
 
         private static ModConfigSpec.IntValue defineSynthesisMinutes(ModConfigSpec.Builder builder,

@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
@@ -19,6 +20,7 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
+import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -37,6 +39,7 @@ import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -160,6 +163,28 @@ public class ModLangProvider extends LanguageProvider {
         addItem(processor.assembledItem(), "Fossil Processor (Assembled)");
         addItem(processor.maxUpgradedItem(), "Fossil Processor (Max Upgraded)");
         add("task.projectnublar.processor.extract", "Extracting DNA");
+        var printer = BlockInit.EGG_PRINTER;
+        addItem(printer.partItems().get(EggPrinterMachine.BASE), "Egg Printer Base");
+        addItem(printer.partItems().get(EggPrinterMachine.NEEDLE), "Egg Printer Needle");
+        addItem(printer.partItems().get(EggPrinterMachine.PLATFORM), "Egg Printer Platform");
+        addItem(printer.partItems().get(EggPrinterMachine.BODY), "Egg Printer Body");
+        addItem(printer.assembledItem(), "Egg Printer (Assembled)");
+        addItem(printer.maxUpgradedItem(), "Egg Printer (Max Upgraded)");
+        add("task.projectnublar.egg_printer.print", "Print egg");
+        add("gui.projectnublar.egg_printer.chip.idle", "Idle");
+        add("gui.projectnublar.egg_printer.chip.add_syringe", "Add syringe");
+        add("gui.projectnublar.egg_printer.chip.add_bone_meal", "Add bone meal");
+        add("gui.projectnublar.egg_printer.chip.printing", "Printing");
+        add("gui.projectnublar.egg_printer.chip.done", "Done");
+        add("gui.projectnublar.egg_printer.chip.failed", "Print failed");
+        add("gui.projectnublar.egg_printer.message.egg_ready", "Egg ready");
+        add("gui.projectnublar.egg_printer.time", "%sm %ss (%s%%)");
+        add("gui.projectnublar.egg_printer.tooltip.chip.empty",
+                "Computer Chip: a chip makes a print faster");
+        add("gui.projectnublar.egg_printer.tooltip.chip.installed", "Print time: %s min");
+        add("gui.projectnublar.egg_printer.tooltip.sensor.empty",
+                "Leveling Sensor: with it no print breaks");
+        add("gui.projectnublar.egg_printer.tooltip.sensor.installed", "No print breaks");
         add("gui.projectnublar.processor.water", "%smB / %smB");
         add("gui.projectnublar.processor.chip.filter", "Insert a filter");
         add("gui.projectnublar.processor.chip.water", "Add water");
@@ -274,7 +299,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.HARD_DRIVE,
                 ItemInit.SSD,
                 ItemInit.SYRINGE,
-                ItemInit.ARTIFICIAL_EGG,
+                ItemInit.LEVELING_SENSOR,
                 ItemInit.CRACKED_ARTIFICIAL_EGG,
                 ItemInit.UNINCUBATED_EGG,
                 ItemInit.SMALL_CONTAINER_UPGRADE,
@@ -432,6 +457,11 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == BlockInit.EGG_PRINTER.block().get()
+                || entry.get() == BlockInit.EGG_PRINTER.partBlock().get()) {
+            addBlock(entry, "Egg Printer");
+            return;
+        }
         if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
                 || entry.get() == BlockInit.PROCESSOR_MACHINE.partBlock().get()) {
             addBlock(entry, "Fossil Processor");
@@ -654,6 +684,7 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineBlockEntity.UPGRADE_TIER_KEY, "%s: tier %s");
         add(UpgradeKind.CHIP.translationKey(), "Chip");
         add(UpgradeKind.TANK.translationKey(), "Tank");
+        add(UpgradeKind.LEVELING_SENSOR.translationKey(), "Leveling Sensor");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");
@@ -683,19 +714,35 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
         add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
         add(GeneratorBlockEntity.LINE_LOSS_KEY, "Line loss %s %%");
+        add(LargeGeneratorDisplay.STARTING_KEY, "Starting");
+        add(LargeGeneratorDisplay.NO_FUEL_KEY, "No fuel");
+        add(LargeGeneratorDisplay.WORKING_KEY, "Working");
+        add(LargeGeneratorDisplay.TRIPPED_KEY, "Tripped");
         add(GeneratorScreen.STORED_KEY, "Stored");
         add(GeneratorScreen.DRAINING_KEY, "Draining");
         add(GeneratorScreen.ENERGY_READOUT_KEY, "%s / %s FE");
         add(GeneratorScreen.ON_KEY, "On");
         add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
         add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
+        add(GeneratorScreen.SWITCH_STARTING_HINT_KEY, "Starting. Wait for the engine.");
+        add(LargeGeneratorScreen.LOAD_READOUT_KEY, "Load: %s / %s");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.ignite()), "Large Generator starts");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.run()), "Large Generator runs");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.LARGE.fuelOut()), "Large Generator stops");
         add("subtitles.projectnublar.block.processor.start", "Fossil Processor starts");
         add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
         add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");
         add("subtitles.projectnublar.block.processor.power_down", "Fossil Processor powers down");
+        add("subtitles.projectnublar.block.egg_printer.start", "Egg Printer starts");
+        add("subtitles.projectnublar.block.egg_printer.print", "Egg Printer prints");
+        add("subtitles.projectnublar.block.egg_printer.finished", "Egg Printer finishes");
+        add("subtitles.projectnublar.block.egg_printer.egg_break", "Egg breaks");
+        add("subtitles.projectnublar.block.egg_printer.lid_open", "Egg Printer lid opens");
+        add("subtitles.projectnublar.block.egg_printer.lid_close", "Egg Printer lid closes");
+        add("subtitles.projectnublar.block.egg_printer.power_down", "Egg Printer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");

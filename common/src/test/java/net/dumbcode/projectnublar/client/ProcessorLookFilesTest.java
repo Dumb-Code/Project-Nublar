@@ -3,6 +3,10 @@ package net.dumbcode.projectnublar.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -10,8 +14,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
@@ -180,11 +186,127 @@ class ProcessorLookFilesTest {
     }
 
     @Test
-    void theSourceTextureDidNotChange() throws IOException, NoSuchAlgorithmException {
-        byte[] source = Files.readAllBytes(BLOCK.resolve("processor.png"));
+    void theThreeProcessorTexturesAreUnchanged() throws IOException, NoSuchAlgorithmException {
         assertEquals(
                 "d4fb787fa77669cfde79e1d54d96139c28897d648030a026dcf763525566f0ef",
-                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source)));
+                sha256("processor"));
+        assertEquals(
+                "0857e5e031564f4f145e043376be1946975042314b353bc1576902acd5c2f2fc",
+                sha256("processor_dark"));
+        assertEquals(
+                "ab330ff5793ea063db7aded57da2e9301002d6ef31ca79b221b4815dd6189a8c",
+                sha256("processor_glow"));
+    }
+
+    private static String sha256(String name) throws IOException, NoSuchAlgorithmException {
+        byte[] bytes = Files.readAllBytes(BLOCK.resolve(name + ".png"));
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    @Test
+    void theDyeMaskIs128Square() throws IOException {
+        BufferedImage mask = read("processor_dye_mask");
+        assertEquals(SIZE, mask.getWidth());
+        assertEquals(SIZE, mask.getHeight());
+    }
+
+    @Test
+    void theCapBandFootAndTrimKeepTheirShading() throws IOException {
+        BufferedImage mask = read("processor_dye_mask");
+        // The foot highlight is the brightest paint. The other three shades keep
+        // their brightness gaps of 11, 23 and 32 from that highlight.
+        assertEquals(0xFFFFFFFF, mask.getRGB(64, 60), "foot highlight");
+        assertEquals(0xFFF4F4F4, mask.getRGB(40, 0), "cap rim");
+        assertEquals(0xFFE8E8E8, mask.getRGB(45, 5), "cap inset");
+        assertEquals(0xFFDFDFDF, mask.getRGB(0, 0), "band under the cap");
+        assertEquals(0xFFE8E8E8, mask.getRGB(64, 48), "foot");
+        assertEquals(0xFFE8E8E8, mask.getRGB(19, 82), "side foot");
+        assertEquals(0xFFE8E8E8, mask.getRGB(5, 90), "console foot");
+        assertEquals(0xFFE8E8E8, mask.getRGB(64, 42), "base trim");
+        assertEquals(0xFFE8E8E8, mask.getRGB(24, 62), "console trim");
+    }
+
+    @Test
+    void theDyeMaskHasNoMapPixel() throws IOException {
+        BufferedImage source = read("processor");
+        BufferedImage mask = read("processor_dye_mask");
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (isMapPixel(source.getRGB(x, y), x, y)) {
+                    assertEquals(0, mask.getRGB(x, y), x + "," + y);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theDyeMaskHasNoPixelInTheLogoTheScreensOrTheMeters() throws IOException {
+        BufferedImage mask = read("processor_dye_mask");
+        LOGO.assertClear(mask);
+        // The hazard stripes cross all four walls of the first body cube.
+        new Rect(0, 6, 39, 7).assertClear(mask);
+        new Rect(0, 35, 39, 36).assertClear(mask);
+        // All other body cubes carry the screens, their frames and the two meters.
+        JsonArray body = bones().get("body").getAsJsonArray("cubes");
+        for (int i = 1; i < body.size(); i++) {
+            assertCubeClear(mask, body.get(i).getAsJsonObject());
+        }
+        for (Rect edge : CASING_AND_PORTS) {
+            edge.assertClear(mask);
+        }
+    }
+
+    @Test
+    void theDyeMaskHasNoPixelOfATankOrPortBone() throws IOException {
+        BufferedImage mask = read("processor_dye_mask");
+        var bones = bones();
+        for (String name :
+                List.of(
+                        "base_tanks",
+                        "iron_tanks",
+                        "gold_tanks",
+                        "diamond_tanks",
+                        "water_port",
+                        "power_port")) {
+            for (JsonElement cube : bones.get(name).getAsJsonArray("cubes")) {
+                assertCubeClear(mask, cube.getAsJsonObject());
+            }
+        }
+    }
+
+    private static Map<String, JsonObject> bones() throws IOException {
+        Path model = BLOCK.resolve("../../geckolib/models/block/processor.geo.json");
+        JsonObject geometry =
+                JsonParser.parseString(Files.readString(model))
+                        .getAsJsonObject()
+                        .getAsJsonArray("minecraft:geometry")
+                        .get(0)
+                        .getAsJsonObject();
+        Map<String, JsonObject> result = new HashMap<>();
+        for (JsonElement element : geometry.getAsJsonArray("bones")) {
+            JsonObject bone = element.getAsJsonObject();
+            result.put(bone.get("name").getAsString(), bone);
+        }
+        return result;
+    }
+
+    private static void assertCubeClear(BufferedImage mask, JsonObject cube) {
+        for (JsonElement element : cube.getAsJsonObject("uv").asMap().values()) {
+            JsonObject face = element.getAsJsonObject();
+            JsonArray uv = face.getAsJsonArray("uv");
+            JsonArray size = face.getAsJsonArray("uv_size");
+            int u = uv.get(0).getAsInt();
+            int v = uv.get(1).getAsInt();
+            int endU = u + size.get(0).getAsInt();
+            int endV = v + size.get(1).getAsInt();
+            // A flipped face has a negative size. The far edge is exclusive.
+            new Rect(
+                            Math.min(u, endU),
+                            Math.min(v, endV),
+                            Math.max(u, endU) - 1,
+                            Math.max(v, endV) - 1)
+                    .assertClear(mask);
+        }
     }
 
     private static boolean drumFill(int x, int y) {
@@ -248,6 +370,14 @@ class ProcessorLookFilesTest {
     }
 
     private record Rect(int left, int top, int right, int bottom) {
+        void assertClear(BufferedImage mask) {
+            for (int y = top; y <= bottom; y++) {
+                for (int x = left; x <= right; x++) {
+                    assertEquals(0, mask.getRGB(x, y), x + "," + y);
+                }
+            }
+        }
+
         boolean contains(int x, int y) {
             return x >= left && x <= right && y >= top && y <= bottom;
         }

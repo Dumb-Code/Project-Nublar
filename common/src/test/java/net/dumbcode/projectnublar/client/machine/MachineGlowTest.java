@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -60,6 +61,74 @@ class MachineGlowTest {
                 hasMask, assembled, MachineRenderer.housingLight(assembled, powered, dark, null));
     }
 
+    @Test
+    void aRendererWithNoGlassMaskDrawsNoGlassPass() {
+        assertFalse(MachineRenderer.drawsGlass(null, 0x4DFFFFFF));
+    }
+
+    @Test
+    void glassWithNoColourDrawsNoPass() {
+        Identifier glass = Identifier.parse("test:glass");
+        assertTrue(MachineRenderer.drawsGlass(glass, 0x4DFFFFFF));
+        assertFalse(MachineRenderer.drawsGlass(glass, MachineRenderer.NO_TINT));
+    }
+
+    @Test
+    void theGlassPassIsTheLastOne() {
+        assertTrue(MachineRenderer.GLOW_ORDER < MachineRenderer.SCREEN_ORDER);
+        assertTrue(MachineRenderer.SCREEN_ORDER + 4 < MachineRenderer.INSIDE_ORDER);
+        assertTrue(MachineRenderer.INSIDE_ORDER < MachineRenderer.GLASS_ORDER);
+    }
+
+    @Test
+    void theShadeDrawsAfterTheHousingFadeAndTheTint() {
+        assertTrue(MachineRenderer.HOUSING_ORDER > 0);
+        assertTrue(MachineRenderer.HOUSING_ORDER < MachineRenderer.TINT_ORDER);
+        assertTrue(MachineRenderer.TINT_ORDER < MachineRenderer.SHADE_ORDER);
+        assertTrue(MachineRenderer.SHADE_ORDER < MachineRenderer.GLOW_ORDER);
+    }
+
+    @Test
+    void theGlowPassTakesTheMaskOfTheMachine() {
+        Identifier painted = Identifier.parse("test:painted");
+        Identifier lightsOff = Identifier.parse("test:lights_off");
+        Identifier shade = Identifier.parse("test:shade_glow");
+        MachineLook look = new MachineLook(painted, painted, null, null);
+        Identifier glow = MachineRenderer.glowPass(shade, ASSEMBLED, 1);
+
+        assertEquals(shade, glow);
+        assertEquals(lightsOff, MachineRenderer.baseTexture(look, lightsOff, glow, 1));
+        assertNull(MachineRenderer.glowPass(null, ASSEMBLED, 1));
+        assertNull(MachineRenderer.glowPass(shade, UNFINISHED, 1));
+    }
+
+    @Test
+    void thereIsOneGlowPassAlsoInAPowerFade() {
+        Identifier shade = Identifier.parse("test:shade_glow");
+        float light = 0.5F;
+        assertEquals(shade, MachineRenderer.glowPass(shade, ASSEMBLED, light));
+        assertEquals(0x7FFFFFFF, MachineRenderer.glowColour(light));
+        assertNull(MachineRenderer.glowPass(shade, ASSEMBLED, 0));
+    }
+
+    @Test
+    void aDarkMachineTakesTheDarkOverlayList() {
+        float dark = MachineRenderer.housingLight(ASSEMBLED, UNPOWERED, DARK, null);
+        assertTrue(MachineRenderer.usesDarkOverlays(dark));
+        assertFalse(MachineRenderer.usesDarkOverlays(1));
+    }
+
+    @Test
+    void aHousingFadeTakesTheDarkOverlayList() {
+        ScreenState screens = new ScreenState();
+        for (boolean powered : new boolean[] {false, true}) {
+            screens.step(0, false, powered, 4);
+            float light = MachineRenderer.housingLight(ASSEMBLED, powered, !powered, screens);
+            assertTrue(light > 0 && light < 1);
+            assertTrue(MachineRenderer.usesDarkOverlays(light));
+        }
+    }
+
     /**
      * The dark texture shows while the machine is dark and while a finished machine has no power,
      * as the unlit idle block model; a powered or an unfinished machine keeps its texture.
@@ -115,7 +184,11 @@ class MachineGlowTest {
             float light = MachineRenderer.housingLight(ASSEMBLED, UNPOWERED, DARK, screens);
             assertEquals(
                     age < 10 ? lightsOff : dark,
-                    MachineRenderer.baseTexture(look, lightsOff, ASSEMBLED, light));
+                    MachineRenderer.baseTexture(
+                            look,
+                            lightsOff,
+                            MachineRenderer.glowPass(look.glowMask(), ASSEMBLED, light),
+                            light));
             assertEquals(age < 10, MachineRenderer.glows(HAS_MASK, ASSEMBLED, light));
         }
         screens.step(1, false, true, 0);
@@ -144,10 +217,11 @@ class MachineGlowTest {
         ScreenState screens = new ScreenState();
         screens.step(0, false, false, 10);
         float unfinished = MachineRenderer.housingLight(UNFINISHED, UNPOWERED, NOT_DARK, screens);
-        assertEquals(painted, MachineRenderer.baseTexture(look, lightsOff, UNFINISHED, unfinished));
-        assertEquals(painted, MachineRenderer.baseTexture(look, null, ASSEMBLED, 1));
-        assertEquals(dark, MachineRenderer.baseTexture(look, null, ASSEMBLED, 0));
+        Identifier glow = MachineRenderer.glowPass(look.glowMask(), UNFINISHED, unfinished);
+        assertEquals(painted, MachineRenderer.baseTexture(look, lightsOff, glow, unfinished));
+        assertEquals(painted, MachineRenderer.baseTexture(look, null, look.glowMask(), 1));
+        assertEquals(dark, MachineRenderer.baseTexture(look, null, null, 0));
         MachineLook plain = new MachineLook(painted, painted, null, null);
-        assertEquals(painted, MachineRenderer.baseTexture(plain, null, ASSEMBLED, 0));
+        assertEquals(painted, MachineRenderer.baseTexture(plain, null, null, 0));
     }
 }

@@ -173,7 +173,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
             scene.checkFrame(frame ->
                     requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
             scene.parkMouse();
-            scene.captureAndCompare("f14b_p09_stacked_tubes", new Region(362, 145, 44, 44));
+            scene.captureAndCompare("f14b_p09_stacked_tubes", new Region(362, 163, 44, 44));
         }
     }
 

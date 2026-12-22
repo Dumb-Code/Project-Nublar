@@ -1,0 +1,624 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.blay09.mods.balm.world.BalmContainerProvider;
+import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.BlockPositionSource;
+import net.minecraft.world.level.gameevent.DynamicGameEventListener;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.gameevent.GameEventListener;
+import net.minecraft.world.level.gameevent.PositionSource;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.Vec3;
+
+/** The Large Generator's footprint, drops, loaded cells and outside connections. */
+public final class LargeGeneratorBlockGameTests {
+    private static final BlockPos CORE = new BlockPos(6, 1, 6);
+    private static final BlockPos LAST = CORE.offset(1, 1, -3);
+    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    private static final int FUEL = 7;
+
+    private LargeGeneratorBlockGameTests() {
+        throw new AssertionError();
+    }
+
+    private static LargeGeneratorFixtures place(GameTestHelper helper) {
+        return LargeGeneratorFixtures.place(
+                helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
+    }
+
+    // Compute the expected layout independently of the block's offset table.
+    private static BlockPos cell(BlockPos core, Direction facing, int index) {
+        return core.relative(facing, index % 8 / 2)
+                .relative(facing.getClockWise(), index % 2)
+                .above(index / 8);
+    }
+
+    /** The display end stays at the target and the footprint grows away from the player. */
+    public static void largeGeneratorItemPlacesSixteenCellsInEachFacing(GameTestHelper helper) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var placed = LargeGeneratorFixtures.place(helper, player, CORE, facing);
+            checkCells(helper, CORE, facing, placed.core());
+            helper.assertTrue(!placed.core().isSwitchedOn(), "new generator started");
+            helper.assertTrue(placed.pump().consumesAction(), "pump use failed facing " + facing);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "pump opened a menu");
+            helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+            checkGone(helper, facing);
+        }
+        helper.succeed();
+    }
+
+    private static void checkCells(
+            GameTestHelper helper,
+            BlockPos core,
+            Direction facing,
+            LargeGeneratorBlockEntity owner) {
+        for (int i = 0; i < 16; i++) {
+            BlockPos pos = cell(core, facing, i);
+            BlockState state = helper.getBlockState(pos);
+            helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), pos);
+            helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), i, "cell at " + pos);
+            helper.assertValueEqual(state.getValue(LargeGeneratorBlock.FACING), facing, "facing");
+            helper.assertTrue(!state.hasProperty(GeneratorBlock.LIT), "lit property at " + pos);
+            for (var type : PathComputationType.values()) {
+                helper.assertTrue(!state.isPathfindable(type), type + " path into " + pos);
+            }
+            BlockPos world = helper.absolutePos(pos);
+            helper.assertValueEqual(helper.getLevel().getLightEmission(world), 0, "emitted light");
+            var box = state.getCollisionShape(helper.getLevel(), world).bounds();
+            helper.assertValueEqual(
+                    state.getShape(helper.getLevel(), world).bounds(),
+                    box,
+                    "outline and collision at " + pos);
+            int row = i % 8 / 2;
+            double depth = facing.getStepX() == 0 ? box.getZsize() : box.getXsize();
+            double expected = row == 0 || row == 3 ? 11.0 / 16 : 1.0;
+            helper.assertTrue(Math.abs(depth - expected) < 1e-6, "cell depth at " + pos);
+            helper.assertTrue(
+                    LargeGeneratorBlock.findCore(helper.getLevel(), world, state) == owner,
+                    "wrong core at " + pos);
+            if (i != 0) {
+                helper.getBlockEntity(pos, LargeGeneratorPartBlockEntity.class);
+            }
+        }
+    }
+
+    /** Even a solid block in the last cell prevents the entire placement. */
+    public static void largeGeneratorNeedsAllSixteenCellsFree(GameTestHelper helper) {
+        helper.setBlock(LAST, Blocks.STONE);
+        refused(helper, makeMenuPlayer(helper, CORE), helper.absolutePos(CORE));
+        helper.succeed();
+    }
+
+    /** A living entity in any one of the sixteen collision boxes vetoes placement. */
+    public static void largeGeneratorIsRefusedByAnEntityInAnyCell(GameTestHelper helper) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        for (int i = 0; i < 16; i++) {
+            var pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, cell(CORE, Direction.NORTH, i));
+            refused(helper, player, helper.absolutePos(CORE));
+            pig.discard();
+        }
+        helper.succeed();
+    }
+
+    /** The player placing the item cannot stand inside its far end. */
+    public static void largeGeneratorIsRefusedAroundThePlayer(GameTestHelper helper) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(LAST.below())));
+        refused(helper, player, helper.absolutePos(CORE));
+        helper.succeed();
+    }
+
+    /** A valid core cannot put the roof above the ceiling or the front past the border. */
+    public static void largeGeneratorIsRefusedAtTheBuildHeightAndTheWorldBorder(
+            GameTestHelper helper) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        BlockPos pos = helper.absolutePos(CORE);
+        var level = helper.getLevel();
+        refused(helper, player, pos.atY(level.getMaxY()));
+        var border = level.getWorldBorder();
+        double x = border.getCenterX();
+        double z = border.getCenterZ();
+        double size = border.getSize();
+        try {
+            border.setCenter(pos.getX(), pos.getZ());
+            border.setSize(4);
+            helper.assertTrue(border.isWithinBounds(pos), "core outside test border");
+            helper.assertTrue(!border.isWithinBounds(pos.north(3)), "front inside test border");
+            refused(helper, player, pos);
+        } finally {
+            border.setSize(size);
+            border.setCenter(x, z);
+        }
+        helper.succeed();
+    }
+
+    private static void refused(GameTestHelper helper, ServerPlayer player, BlockPos core) {
+        var level = helper.getLevel();
+        BlockState[] before = new BlockState[16];
+        for (int i = 0; i < 16; i++) {
+            before[i] = level.getBlockState(cell(core, Direction.NORTH, i));
+        }
+        var result = LargeGeneratorFixtures.tryPlace(player, core, Direction.NORTH);
+        helper.assertTrue(result == InteractionResult.FAIL, "placement was not refused at " + core);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "items after refusal");
+        for (int i = 0; i < 16; i++) {
+            BlockPos pos = cell(core, Direction.NORTH, i);
+            helper.assertValueEqual(level.getBlockState(pos), before[i], "changed block at " + pos);
+        }
+    }
+
+    /** Mining any cell in survival drops one machine and exactly the contents of the core. */
+    public static void largeGeneratorBreaksWholeFromEachCellWithOneItemAndTheFuelOnce(
+            GameTestHelper helper) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        for (int i = 0; i < 16; i++) {
+            var placed = LargeGeneratorFixtures.place(helper, player, CORE, Direction.NORTH);
+            placed.fuel(FUEL);
+            placed.core().setItem(3, new ItemStack(Items.CHARCOAL, 2));
+            mine(helper, player, cell(CORE, Direction.NORTH, i));
+            checkGone(helper, Direction.NORTH);
+            checkDrops(helper, 1, FUEL);
+            helper.assertValueEqual(count(helper, Items.CHARCOAL), 2, "last slot after cell " + i);
+            helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    /** A creative break suppresses the block loot and still empties the fuel slots. */
+    public static void largeGeneratorCreativeBreakDropsNoItemButTheFuel(GameTestHelper helper) {
+        var creative = (ServerPlayer) helper.makeMockServerPlayer(GameType.CREATIVE);
+        for (BlockPos pos : List.of(CORE, LAST)) {
+            place(helper).fuel(FUEL);
+            mine(helper, creative, pos);
+            checkGone(helper, Direction.NORTH);
+            checkDrops(helper, 0, FUEL);
+            helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    private static void mine(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        BlockPos target = helper.absolutePos(pos);
+        var breaks = new BreakListener(target);
+        var listener = new DynamicGameEventListener<>(breaks);
+        listener.add(helper.getLevel());
+        try {
+            helper.assertTrue(player.gameMode.destroyBlock(target), "break " + pos);
+            helper.assertValueEqual(breaks.positions, List.of(target), "block destroy events");
+        } finally {
+            listener.remove(helper.getLevel());
+        }
+    }
+
+    private static final class BreakListener implements GameEventListener {
+        private final PositionSource source;
+        private final List<BlockPos> positions = new ArrayList<>();
+
+        private BreakListener(BlockPos target) {
+            source = new BlockPositionSource(target);
+        }
+
+        @Override
+        public PositionSource getListenerSource() {
+            return source;
+        }
+
+        @Override
+        public int getListenerRadius() {
+            return 4;
+        }
+
+        @Override
+        public boolean handleGameEvent(
+                ServerLevel level, Holder<GameEvent> event, GameEvent.Context context, Vec3 pos) {
+            if (event != GameEvent.BLOCK_DESTROY) {
+                return false;
+            }
+            positions.add(BlockPos.containing(pos));
+            return true;
+        }
+    }
+
+    private static void checkGone(GameTestHelper helper, Direction facing) {
+        for (int i = 0; i < 16; i++) {
+            helper.assertBlockPresent(Blocks.AIR, cell(CORE, facing, i));
+        }
+    }
+
+    private static int count(GameTestHelper helper, Item item) {
+        int total = 0;
+        for (ItemEntity entity : helper.getEntities(EntityTypes.ITEM)) {
+            if (entity.getItem().getItem() == item) {
+                total += entity.getItem().getCount();
+            }
+        }
+        return total;
+    }
+
+    private static void checkDrops(GameTestHelper helper, int machines, int coal) {
+        helper.assertValueEqual(
+                count(helper, BlockInit.LARGE_GENERATOR.get().asItem()),
+                machines,
+                "generator items");
+        helper.assertValueEqual(count(helper, Items.COAL), coal, "coal dropped");
+    }
+
+    /** An explosion hitting several cells can roll the machine loot only once. */
+    public static void largeGeneratorExplosionDropsAtMostOneItem(GameTestHelper helper) {
+        place(helper).fuel(FUEL);
+        var level = helper.getLevel();
+        BlockPos part = helper.absolutePos(LAST.south());
+        // Without explosion decay the part must give one item while the core stands.
+        var loot =
+                Block.getDrops(level.getBlockState(part), level, part, level.getBlockEntity(part));
+        helper.assertValueEqual(loot.size(), 1, "part loot before removal");
+        helper.assertValueEqual(
+                loot.getFirst().getItem(),
+                BlockInit.LARGE_GENERATOR.get().asItem(),
+                "part loot item");
+        helper.assertValueEqual(loot.getFirst().getCount(), 1, "part loot count");
+        Vec3 centre = Vec3.atCenterOf(part);
+        level.explode(null, centre.x, centre.y, centre.z, 2, Level.ExplosionInteraction.BLOCK);
+        checkGone(helper, Direction.NORTH);
+        helper.assertTrue(
+                count(helper, BlockInit.LARGE_GENERATOR.get().asItem()) <= 1,
+                "duplicate explosion loot");
+        helper.assertValueEqual(count(helper, Items.COAL), FUEL, "coal after explosion");
+        helper.succeed();
+    }
+
+    /** A second generator occupying two gaps in the first keeps every cell and its fuel. */
+    public static void largeGeneratorLeavesTheGeneratorBesideItWhole(GameTestHelper helper) {
+        // Farther from the arena's wall: the second footprint runs three blocks past the first.
+        BlockPos core = CORE.south(6);
+        var first =
+                LargeGeneratorFixtures.place(
+                        helper, makeMenuPlayer(helper, core), core, Direction.NORTH);
+        BlockPos beside = cell(core, Direction.NORTH, 7);
+        for (BlockPos pos : List.of(beside, beside.above())) {
+            helper.getLevel()
+                    .setBlock(helper.absolutePos(pos), Blocks.AIR.defaultBlockState(), SILENT);
+        }
+        var second = LargeGeneratorFixtures.place(helper, first.player(), beside, Direction.NORTH);
+        second.fuel(FUEL);
+        mine(helper, first.player(), core);
+        for (int i = 0; i < 16; i++) {
+            if (i != 7 && i != 15) {
+                helper.assertBlockPresent(Blocks.AIR, cell(core, Direction.NORTH, i));
+            }
+        }
+        checkCells(helper, beside, Direction.NORTH, second.core());
+        helper.assertValueEqual(second.core().getItem(0).getCount(), FUEL, "neighbour's fuel");
+        checkDrops(helper, 1, 0);
+        helper.succeed();
+    }
+
+    /** A saved core detects a silently lost cell on its first tick back and drops only once. */
+    public static void largeGeneratorCoreFindsAGapAfterALoadAndBreaksOnce(GameTestHelper helper) {
+        var placed = place(helper);
+        placed.fuel(FUEL);
+        var level = helper.getLevel();
+        var core = placed.core();
+        var saved = core.saveWithFullMetadata(level.registryAccess());
+        level.removeBlockEntity(core.getBlockPos());
+        level.setBlock(helper.absolutePos(LAST), Blocks.AIR.defaultBlockState(), SILENT);
+        helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), CORE);
+        checkDrops(helper, 0, 0);
+        var loaded =
+                BlockEntity.loadStatic(
+                        core.getBlockPos(), core.getBlockState(), saved, level.registryAccess());
+        helper.assertTrue(loaded instanceof LargeGeneratorBlockEntity, "failed to load core");
+        level.setBlockEntity(loaded);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> checkGone(helper, Direction.NORTH))
+                .thenExecuteAfter(2, () -> checkDrops(helper, 1, FUEL))
+                .thenSucceed();
+    }
+
+    /** Use clears a known orphan without loot and leaves a part across a chunk edge alone. */
+    public static void largeGeneratorOrphanCellGoesAtItsNextUse(GameTestHelper helper) {
+        var placed = place(helper);
+        checkUnloadedCore(placed);
+        helper.getLevel()
+                .setBlock(placed.core().getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT);
+        helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), LAST);
+        BlockState orphan = helper.getBlockState(LAST);
+        helper.assertTrue(placed.useAt(LAST, Direction.EAST).consumesAction(), "orphan use");
+        helper.assertBlockPresent(Blocks.AIR, LAST);
+
+        // Restore just the orphan for each tool, without triggering a neighbour update.
+        BlockPos pos = helper.absolutePos(LAST);
+        for (Item tool : List.of(Items.DYE.pick(DyeColor.RED), Items.WET_SPONGE)) {
+            helper.assertTrue(helper.getLevel().setBlock(pos, orphan, SILENT), "restore orphan");
+            var use = placed.useAtWorldPosition(pos, Direction.EAST, new ItemStack(tool));
+            helper.assertValueEqual(use, InteractionResult.SUCCESS, "orphan use with " + tool);
+            helper.assertBlockPresent(Blocks.AIR, LAST);
+            helper.assertTrue(
+                    ItemStack.matches(placed.player().getMainHandItem(), new ItemStack(tool)),
+                    "orphan consumed " + tool);
+        }
+        helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "orphan dropped loot");
+        helper.succeed();
+    }
+
+    // Use the last loaded chunk in this row. No tickets or neighbour updates at the edge.
+    private static void checkUnloadedCore(LargeGeneratorFixtures placed) {
+        var helper = placed.helper();
+        var level = helper.getLevel();
+        BlockPos origin = placed.core().getBlockPos();
+        int x = SectionPos.blockToSectionCoord(origin.getX());
+        int z = SectionPos.blockToSectionCoord(origin.getZ());
+        var chunks = level.getChunkSource();
+        while (chunks.getChunkNow(x + 1, z) != null) {
+            x++;
+        }
+        BlockPos core =
+                new BlockPos(
+                        SectionPos.sectionToBlockCoord(x + 1), level.getMaxY() - 2, origin.getZ());
+        BlockPos part = core.west(3);
+        BlockState state =
+                BlockInit.LARGE_GENERATOR
+                        .get()
+                        .defaultBlockState()
+                        .setValue(LargeGeneratorBlock.FACING, Direction.WEST)
+                        .setValue(LargeGeneratorBlock.CELL, 6);
+        BlockState old = level.getBlockState(part);
+        helper.assertTrue(old.isAir(), "occupied test position " + part);
+        try {
+            helper.assertTrue(level.setBlock(part, state, SILENT), "part placement at " + part);
+            checkEmptyPart(helper, part);
+            var use = placed.useAtWorldPosition(part, Direction.WEST);
+            helper.assertTrue(!use.consumesAction(), "unloaded core answered");
+            Item dye = Items.DYE.pick(DyeColor.RED);
+            var dyed = placed.useAtWorldPosition(part, Direction.WEST, new ItemStack(dye));
+            helper.assertValueEqual(dyed, InteractionResult.PASS, "dye with unloaded core");
+            helper.assertTrue(
+                    ItemStack.matches(placed.player().getMainHandItem(), new ItemStack(dye)),
+                    "unloaded core took dye");
+            helper.assertValueEqual(level.getBlockState(part), state, "unloaded core lost a part");
+            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "part loaded the core chunk");
+        } finally {
+            level.setBlock(part, old, SILENT);
+        }
+    }
+
+    /** An actual hopper on cell 15 passes coal on to the core and keeps the stone. */
+    public static void largeGeneratorTakesFuelFromAHopperOnAPartCell(GameTestHelper helper) {
+        var placed = place(helper);
+        var hopper = MachineFrameworkGameTests.placeHopper(helper, LAST.above(), Direction.DOWN);
+        hopper.setItem(0, new ItemStack(Items.STONE));
+        hopper.setItem(1, new ItemStack(Items.COAL, 2));
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(hopper.countItem(Items.STONE), 1, "stone in hopper");
+                    helper.assertValueEqual(hopper.countItem(Items.COAL), 0, "coal in hopper");
+                    helper.assertValueEqual(placed.core().countItem(Items.COAL), 2, "core fuel");
+                    helper.assertValueEqual(placed.core().countItem(Items.STONE), 0, "core stone");
+                })
+                .thenSucceed();
+    }
+
+    /** A part loses its slots, energy and hover lines as soon as its core goes away. */
+    public static void largeGeneratorPartGivesNoSlotWithoutALoadedCore(GameTestHelper helper) {
+        var placed = place(helper);
+        BlockEntity core = placed.core();
+        helper.assertTrue(
+                core instanceof BalmContainerProvider provider && provider.getContainer() == core,
+                "core does not offer its own inventory");
+        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        helper.assertTrue(part.getContainer() == placed.core(), "part has a separate inventory");
+        helper.assertTrue(
+                part.getEnergyStorage() == placed.core().getEnergyStorage(),
+                "part has a separate buffer");
+        helper.getLevel()
+                .setBlock(placed.core().getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT);
+        checkEmptyPart(helper, helper.absolutePos(LAST));
+        helper.setBlock(LAST.east(), Blocks.STONE);
+        helper.assertBlockPresent(Blocks.AIR, LAST);
+        checkDrops(helper, 0, 0);
+        helper.succeed();
+    }
+
+    private static void checkEmptyPart(GameTestHelper helper, BlockPos worldPos) {
+        var entity = helper.getLevel().getBlockEntity(worldPos);
+        if (!(entity instanceof LargeGeneratorPartBlockEntity part)) {
+            throw helper.assertionException(Component.literal("Missing part at " + worldPos));
+        }
+        helper.assertValueEqual(part.getContainer().getContainerSize(), 0, "orphan slots");
+        helper.assertValueEqual(part.getEnergyStorage().getCapacity(), 0, "orphan buffer");
+        List<Component> lines = new ArrayList<>();
+        part.addHoverLines(lines::add, helper.getLevel().getGameTime());
+        helper.assertTrue(lines.isEmpty(), "orphan hover lines");
+    }
+
+    /** A loader cable pulls at a part, then a new receive-only cable gets the next tick's push. */
+    public static void largeGeneratorGivesEnergyThroughAPartCell(GameTestHelper helper) {
+        var placed = place(helper);
+        placed.fill();
+        BlockPos pos = LAST.east();
+        helper.setBlock(pos, PowerTestInit.CABLE.get());
+        var cable = helper.getBlockEntity(pos, TestCableBlockEntity.class);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertTrue(cable.takenFe() > 0, "no energy pulled through part");
+                    helper.assertValueEqual(
+                            cable.heldFe() + placed.core().getEnergyStorage().getEnergy(),
+                            80_000,
+                            "core and cable total");
+                    helper.destroyBlock(pos);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.setBlock(pos, PowerTestInit.CABLE.get());
+                    helper.getBlockEntity(pos, TestCableBlockEntity.class).receiveOnly();
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var receiver = helper.getBlockEntity(pos, TestCableBlockEntity.class);
+                            helper.assertValueEqual(
+                                    receiver.heldFe(), 800, "first push to part cable");
+                            helper.assertValueEqual(
+                                    placed.core().getEnergyStorage().getEnergy() + cable.heldFe(),
+                                    79_200,
+                                    "energy left after the push");
+                        })
+                .thenSucceed();
+    }
+
+    /** Every cell and its side conduit belong to the same network with a single source. */
+    public static void largeGeneratorJoinsOneNetworkWithOneSourceFromAnyCell(
+            GameTestHelper helper) {
+        var placed = placeWithConduits(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            checkNetwork(helper);
+                            mine(helper, placed.player(), LAST);
+                            checkGone(helper, Direction.NORTH);
+                            checkDrops(helper, 1, 0);
+                        })
+                .thenExecuteAfter(1, () -> checkDetachedConduits(helper))
+                .thenSucceed();
+    }
+
+    private static void checkNetwork(GameTestHelper helper) {
+        var network = networkAt(helper, CORE);
+        helper.assertValueEqual(network.sourceCount(), 1, "source count");
+        helper.assertValueEqual(network.conductorCount(), 32, "cells and side conduits");
+        for (int i = 0; i < 16; i++) {
+            BlockPos pos = cell(CORE, Direction.NORTH, i);
+            helper.assertTrue(networkAt(helper, pos) == network, "separate cell " + i);
+            helper.assertTrue(
+                    networkAt(helper, pos.relative(outward(i))) == network,
+                    "separate conduit at cell " + i);
+        }
+    }
+
+    private static void checkDetachedConduits(GameTestHelper helper) {
+        for (int i = 0; i < 16; i++) {
+            BlockPos cell = cell(CORE, Direction.NORTH, i);
+            helper.assertTrue(
+                    PowerNetworkGameTests.networkOf(helper, cell) == null, "still joined " + cell);
+            BlockPos pos = cell.relative(outward(i));
+            Direction side = outward(i).getOpposite();
+            var state = helper.getBlockState(pos);
+            helper.assertTrue(
+                    !state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side)), "arm " + pos);
+            helper.assertTrue(
+                    !state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side)),
+                    "long arm " + pos);
+            var network = networkAt(helper, pos);
+            helper.assertValueEqual(network.conductorCount(), 8, "conduits on side at " + pos);
+            helper.assertValueEqual(network.sourceCount(), 0, "source left at " + pos);
+        }
+    }
+
+    /** All sixteen side arms extend into the generator. */
+    public static void largeGeneratorGetsTheLongConduitArmAtAnyCell(GameTestHelper helper) {
+        placeWithConduits(helper);
+        for (int i = 0; i < 16; i++) {
+            Direction side = outward(i);
+            BlockPos pos = cell(CORE, Direction.NORTH, i).relative(side);
+            helper.assertTrue(
+                    helper.getBlockState(pos)
+                            .getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side.getOpposite())),
+                    "missing long arm at cell " + i);
+        }
+        helper.succeed();
+    }
+
+    private static Direction outward(int cell) {
+        return cell % 2 == 0 ? Direction.WEST : Direction.EAST;
+    }
+
+    private static LargeGeneratorFixtures placeWithConduits(GameTestHelper helper) {
+        for (int i = 0; i < 16; i++) {
+            BlockPos pos = cell(CORE, Direction.NORTH, i).relative(outward(i));
+            helper.setBlock(pos, BlockInit.POWER_CONDUIT.get());
+        }
+        return place(helper);
+    }
+
+    /** No generator kind or part provides a comparator signal, even when full. */
+    public static void largeGeneratorGivesNoComparatorSignal(GameTestHelper helper) {
+        var placed = place(helper);
+        placed.fuel(64);
+        placed.fill();
+        for (int i = 0; i < 16; i++) {
+            checkComparator(helper, cell(CORE, Direction.NORTH, i));
+        }
+        PowerFlowFixtures.placeGenerator(helper, CORE.west()).setItem(0, new ItemStack(Items.COAL));
+        helper.setBlock(CORE.west(2), BlockInit.CREATIVE_GENERATOR.get());
+        checkComparator(helper, CORE.west());
+        checkComparator(helper, CORE.west(2));
+        helper.succeed();
+    }
+
+    private static void checkComparator(GameTestHelper helper, BlockPos pos) {
+        var state = helper.getBlockState(pos);
+        helper.assertTrue(!state.hasAnalogOutputSignal(), "comparator source at " + pos);
+        helper.assertValueEqual(
+                state.getAnalogOutputSignal(
+                        helper.getLevel(), helper.absolutePos(pos), Direction.NORTH),
+                0,
+                "comparator output at " + pos);
+    }
+
+    /** A part supplies the core's complete styled lines and its cache key. */
+    public static void largeGeneratorPartShowsTheCoresHoverLines(GameTestHelper helper) {
+        var placed = place(helper);
+        placed.fuel(FUEL);
+        placed.fill();
+        var core = placed.core();
+        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        long time = helper.getLevel().getGameTime();
+        List<Component> expected = new ArrayList<>();
+        List<Component> actual = new ArrayList<>();
+        core.addHoverLines(expected::add, time);
+        part.addHoverLines(actual::add, time);
+        helper.assertTrue(!expected.isEmpty(), "missing core lines");
+        helper.assertValueEqual(actual, expected, "hover lines");
+        helper.assertValueEqual(part.hoverLinesKey(time), core.hoverLinesKey(time), "hover key");
+        helper.succeed();
+    }
+}

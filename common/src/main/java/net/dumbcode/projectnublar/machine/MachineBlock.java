@@ -213,7 +213,7 @@ public class MachineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return useOnMaster(hand, state, level, pos, player);
+        return useOnMaster(hand, state, level, pos, player, hit);
     }
 
     @Override
@@ -240,13 +240,14 @@ public class MachineBlock extends BaseEntityBlock {
      * @param level       the level
      * @param masterPos   the master cell
      * @param player      the player
+     * @param hit         the original hit on the master or a part cell
      * @return {@code PASS} for a part item of this machine that is the base or not placed yet, or
      *         for the main hand with a part that can go on now in the off hand; {@code SUCCESS} on
      *         an unfinished machine, for an upgrade that goes in and for a stack that the machine's
      *         hook takes; else {@code TRY_WITH_EMPTY_HAND}
      */
     InteractionResult useOnMaster(InteractionHand hand, BlockState masterState, Level level,
-            BlockPos masterPos, Player player) {
+            BlockPos masterPos, Player player, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
         if (isPartItem(held)) {
             return isSparePart(held, masterState)
@@ -255,7 +256,8 @@ public class MachineBlock extends BaseEntityBlock {
         }
         if (isAssembled(masterState)) {
             return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
-                    && (machine.installUpgrade(player, hand) || machine.useHeldItem(player, hand))
+                    && (machine.installUpgrade(player, hand)
+                            || machine.useHeldItem(player, hand, hit))
                     ? InteractionResult.SUCCESS
                     : InteractionResult.TRY_WITH_EMPTY_HAND;
         }

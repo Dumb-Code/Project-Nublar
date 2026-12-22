@@ -340,9 +340,7 @@ public final class PlacedEggEntity extends Entity {
     }
 
     private void sendShellBits(ServerLevel level, int count) {
-        SpeciesData species = SpeciesRegistry.records().get(speciesType);
-        Identifier model =
-                species == null ? EggModels.NORMAL : EggModels.orDefault(species.look().eggModel());
+        Identifier model = Dinosaur.serverEggModel(speciesType);
         ItemParticleOption bits =
                 new ItemParticleOption(
                         ParticleTypes.ITEM,

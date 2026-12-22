@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.LootFunctionInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.PlacementModifierInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
@@ -52,6 +53,7 @@ public class ProjectNublar {
         GeneInit.loadClass();
         MemoryModuleTypeInit.loadClass();
         SoundInit.loadClass();
+        ParticleInit.loadClass();
         GameTestInit.loadClass();
         NublarReloadListeners.register();
     }

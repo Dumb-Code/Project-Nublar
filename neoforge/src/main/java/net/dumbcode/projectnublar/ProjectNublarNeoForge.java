@@ -80,6 +80,8 @@ public class ProjectNublarNeoForge {
                         helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
+                () -> NeoForgeLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> NeoForgeSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",

@@ -66,8 +66,9 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
             var state = GuiProbe.screen(client, screen, 0, 0);
             var bar = screen.children().stream().filter(StatusBarWidget.class::isInstance)
                     .map(StatusBarWidget.class::cast).findFirst().orElseThrow();
-            int top = (screen.height - TestMachine.LAYOUT.height()) / 2;
-            int left = (screen.width - TestMachine.LAYOUT.width()) / 2;
+            var corner = PlayerInput.corner(screen);
+            int top = corner.y();
+            int left = corner.x();
             require(bar.visible && bar.getY() == top && bar.getX() + bar.getWidth() == left
                             && bar.getHeight() == TestMachine.LAYOUT.height(),
                     "The status bar does not touch the full left edge of the panel");

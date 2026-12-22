@@ -896,7 +896,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
      * Times each frame from the end of one main level render to the end of the next, while a window
      * runs. Client thread only: the listener and every call run there.
      */
-    private static final class FrameClock {
+    static final class FrameClock {
         /** Room for 20 s at 10,000 frames per second. */
         private static final int MAX_FRAMES = 200_000;
 

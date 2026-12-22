@@ -484,7 +484,7 @@ final class ProcessorScene {
      */
     record WindowSize(int width, int height, int scale) {}
 
-    /** A container panel in the middle of the window, by its size in GUI pixels. */
+    /** A container panel by its size in GUI pixels. */
     enum Panel {
         PROCESSOR(176, 222),
         CRAFTING(176, 166),
@@ -515,6 +515,10 @@ final class ProcessorScene {
         }
 
         Point corner(Screen screen) {
+            if (this == PROCESSOR) {
+                var corner = PlayerInput.corner((ProcessorScreen) screen);
+                return new Point(corner.x(), corner.y());
+            }
             return new Point((screen.width - this.width) / 2, (screen.height - this.height) / 2);
         }
     }

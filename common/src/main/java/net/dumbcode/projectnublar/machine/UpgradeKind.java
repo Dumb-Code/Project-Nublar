@@ -5,13 +5,15 @@ import net.dumbcode.projectnublar.Constants;
 
 /**
  * The kind of an upgrade item. An upgrade slot takes only its own kind. A machine package adds
- * its own kinds (bulb, container, plant tank, Leveling Sensor) when it needs them.
+ * its own kinds (bulb, container, plant tank) when it needs them.
  */
 public enum UpgradeKind {
     /** A computer chip: a higher tier runs faster and costs more power per run. */
     CHIP(true),
     /** A tank: a higher tier holds more fluid at no extra power cost. */
-    TANK(false);
+    TANK(false),
+    /** A Leveling Sensor prevents the Egg Printer from cracking an egg at no extra power cost. */
+    LEVELING_SENSOR(false);
 
     private final boolean raisesRunCost;
     private final String translationKey;

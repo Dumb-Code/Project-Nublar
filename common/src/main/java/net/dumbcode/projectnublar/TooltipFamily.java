@@ -67,10 +67,8 @@ public enum TooltipFamily {
             case String ore when ore.endsWith("_amber_ore") -> Optional.of(AMBER);
             case "test_tube" -> Optional.of(DNA);
             case "syringe" -> Optional.of(SYRINGES);
-            case "artificial_egg", "cracked_artificial_egg", "unincubated_egg", "incubated_egg" ->
-                    Optional.of(EGGS);
-            case "egg_printer",
-                    "incubator",
+            case "cracked_artificial_egg", "unincubated_egg", "incubated_egg" -> Optional.of(EGGS);
+            case "incubator",
                     "incubator_nest",
                     "incubator_lid",
                     "incubator_arm_base",
@@ -104,6 +102,7 @@ public enum TooltipFamily {
                     "dev_bulb" ->
                     Optional.of(UPGRADES);
             case "basic_generator",
+                    "large_generator",
                     "creative_generator",
                     "power_cable",
                     "gold_power_cable",

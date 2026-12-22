@@ -70,7 +70,8 @@ import org.jetbrains.annotations.Nullable;
  *       grey DNA lines under it.
  *   <li>{@code f14c_p04_syringes.png}: "DNA Filled Syringe", a red-orange name in a red-orange
  *       frame, with the grey line "NN% Cow DNA" under it.
- *   <li>{@code f14c_p04_eggs.png}: "Artificial Egg", a pale green name in a pale green frame.
+ *   <li>{@code f14c_p04_eggs.png}: "Cracked Artificial Egg", a pale green name in a pale green
+ *       frame.
  *   <li>{@code f14c_p04_machines.png}: "Fossil Processor Tanks", a blue-grey name in a blue-grey
  *       frame.
  *   <li>{@code f14c_p04_upgrades.png}: "Diamond Filter", a pink name in a pink frame.
@@ -142,7 +143,8 @@ public final class TooltipFamiliesClientGameTest implements FabricClientGameTest
                 new Family("amber", 0xFF_96_3A, new ItemStack(ItemInit.AMBER_ITEM.get())),
                 new Family("dna", 0x4C_D9_8E, velociraptorTube()),
                 new Family("syringes", 0xF0_5A_3C, cowSyringe()),
-                new Family("eggs", 0xA9_D3_8A, new ItemStack(ItemInit.ARTIFICIAL_EGG.get())),
+                new Family(
+                        "eggs", 0xA9_D3_8A, new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get())),
                 new Family("machines", 0x8C_9D_B5, new ItemStack(modItem("processor_tanks"))),
                 new Family("upgrades", 0xE0_50_7C, new ItemStack(ItemInit.DIAMOND_FILTER.get())),
                 new Family("power", 0x4F_86_FF, new ItemStack(ItemInit.WIRE_SPOOL.get())));

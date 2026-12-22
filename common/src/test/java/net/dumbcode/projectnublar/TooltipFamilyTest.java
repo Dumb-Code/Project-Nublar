@@ -72,14 +72,9 @@ final class TooltipFamilyTest {
         checkItems(TooltipFamily.DNA, "test_tube");
         checkItems(TooltipFamily.SYRINGES, "syringe");
         checkItems(
-                TooltipFamily.EGGS,
-                "artificial_egg",
-                "cracked_artificial_egg",
-                "unincubated_egg",
-                "incubated_egg");
+                TooltipFamily.EGGS, "cracked_artificial_egg", "unincubated_egg", "incubated_egg");
         checkItems(
                 TooltipFamily.MACHINES,
-                "egg_printer",
                 "incubator",
                 "incubator_nest",
                 "incubator_lid",

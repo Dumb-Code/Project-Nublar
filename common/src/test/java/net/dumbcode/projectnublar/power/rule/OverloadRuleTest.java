@@ -1,10 +1,14 @@
 package net.dumbcode.projectnublar.power.rule;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.power.rule.OverloadRule.State;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** The overload rule: when a network trips, and when it may start again. */
 class OverloadRuleTest {
@@ -36,6 +40,45 @@ class OverloadRuleTest {
     void theSwitchOffNeverTrips() {
         assertFalse(
                 OverloadRule.trips(PowerBudget.SECOND_PADDOCK_FE_PER_TICK, ONE_GENERATOR, false));
+    }
+
+    @Test
+    void theNeedIsLoadLessOffersAndNeverBelowZero() {
+        assertEquals(200L, OverloadRule.rideNeedFe(1000, 800));
+        assertEquals(0L, OverloadRule.rideNeedFe(800, 800));
+        assertEquals(0L, OverloadRule.rideNeedFe(700, 800));
+        assertEquals(3_000_000_000L, OverloadRule.rideNeedFe(3_000_000_800L, 800));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            textBlock =
+                    """
+                    # load, supply, kept trip, trips enabled, result
+                         0,      0, false,     false,         NORMAL
+                       100,      0, false,     false,         NORMAL
+                         0,      0, false,     true,          NORMAL
+                       100,      0, false,     true,          NORMAL
+                         0,      0, true,      false,         NORMAL
+                       100,      0, true,      false,         NORMAL
+                         0,      0, true,      true,          HOLD
+                       100,      0, true,      true,          HOLD
+                       150,    200, false,     false,         NORMAL
+                       200,    200, false,     false,         NORMAL
+                       250,    200, false,     false,         NORMAL
+                       150,    200, false,     true,          NORMAL
+                       200,    200, false,     true,          NORMAL
+                       250,    200, false,     true,          OVERLOAD
+                       150,    200, true,      false,         NORMAL
+                       200,    200, true,      false,         NORMAL
+                       250,    200, true,      false,         NORMAL
+                       150,    200, true,      true,          NORMAL
+                       200,    200, true,      true,          NORMAL
+                       250,    200, true,      true,          OVERLOAD
+                    """)
+    void aKeptTripHoldsBuffersOnlyWithZeroSupplyAndTripsEnabled(
+            long load, long supply, boolean keptTrip, boolean tripsEnabled, State expected) {
+        assertEquals(expected, OverloadRule.state(load, supply, keptTrip, tripsEnabled));
     }
 
     @Test

@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:common_config",
+  "path": "power.machine_draw.printer.base",
+  "value": 20
+}

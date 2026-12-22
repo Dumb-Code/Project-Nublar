@@ -11,10 +11,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
-import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.CreativeTabInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -750,7 +751,8 @@ public final class SyringeGameTests {
     /** The Egg Printer takes a dinosaur embryo, and neither an empty syringe nor a bird embryo. */
     public static void theEggPrinterSlotRefusesTheBirdEmbryoSyringe(GameTestHelper helper) {
         Player player = player(helper, 1);
-        var slot = new EggPrinterMenu(0, player.getInventory()).getSlot(0);
+        var printer = EggPrinterFixtures.place(helper, new BlockPos(6, 1, 6));
+        var slot = new EggPrinterMenu(0, player.getInventory(), printer).getSlot(0);
         helper.assertFalse(
                 slot.mayPlace(player.getItemInHand(HAND)), "printer took an empty syringe");
         drawInLove(helper, player, EntityTypes.CHICKEN);

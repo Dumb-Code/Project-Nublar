@@ -11,7 +11,7 @@ Rules:
 
 ## Java code
 
-- Before you write or review Java in this repo, read `docs/java-best-practices.md` and apply it to all new and changed code. If the checkout has no such file (an older branch), read it with `git show m0.p2/port-26.2:docs/java-best-practices.md`.
+- Before you write or review Java in this repo, read `docs/java-best-practices.md` and apply it to all new and changed code.
 - Put that path, and the rule to apply it, in every subagent prompt that writes or reviews Java.
 - Before a plan, brief or build adds new code, check in the real code how vanilla (the 26.2 sources) and the mod already do the same job. Prefer an existing mechanism or config. If a simpler or consolidated way exists, say so before any code is written. Answer "how does vanilla do X" from the code, not from memory. Put this rule in every builder and plan-writer brief.
 
@@ -50,6 +50,6 @@ To run or plan a package, follow .agents/skills/run-package/SKILL.md.
     - The plan tabs of "Project Nublar: Codebase Analysis": the roadmap status and any changed plan text.
   - In the closing message, name each page that you updated by its title.
   - Commit the doc change locally, and say in the closing message that the plan docs and the shared page are current.
-- Put the rule above in every subagent brief and handoff that ends in a commit.
+- The session that runs the work makes these updates. A subagent never edits `docs/plan/` or `tools/plan-tracker/` (see `AGENTS.md`): it lists the plan changes in its report. Say so in every subagent brief that ends in a commit, and put the whole rule in every handoff.
 
 When I ask to review, reformat or present a project plan (the Beta and Release plans, a chunk plan), offer the `html-plan` skill, which renders the plan as one interactive HTML page.

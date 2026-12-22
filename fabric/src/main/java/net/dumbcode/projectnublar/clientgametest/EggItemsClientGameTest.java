@@ -47,8 +47,8 @@ import net.minecraft.world.level.GameType;
  *   <li>{@code f19_p15_incubated_female}: the same tooltip with "Female" in place of "Male".
  *   <li>{@code f19_p15_unincubated}: the tooltip of the unincubated Velociraptor egg with a donor
  *       line, an edit line and "Incubation failure: N%".
- *   <li>{@code f19_p16_eggs_tab}: the open Eggs tab with fourteen icons: one Artificial Egg, twelve
- *       incubated eggs and one Dev Stick; none is checkered.
+ *   <li>{@code f19_p16_eggs_tab}: the open Eggs tab with fourteen icons: one Cracked Artificial
+ *       Egg, twelve incubated eggs and one Dev Stick; none is checkered.
  * </ul>
  */
 public final class EggItemsClientGameTest implements FabricClientGameTest {

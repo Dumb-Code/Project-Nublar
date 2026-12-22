@@ -258,8 +258,8 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             });
             scene.captureAndCompare(
                     "f14b_p02_processor_output_full",
-                    new Region(440, 22, 154, 26),
-                    new Part("grid", new Region(361, 144, 130, 128)));
+                    new Region(440, 40, 154, 26),
+                    new Part("grid", new Region(361, 162, 130, 128)));
             scene.context.runOnClient(ProcessorFaultClientGameTest::checkAllIssueMasks);
         }
     }

@@ -1,4 +1,4 @@
-"""Fit the selected Fossil Processor bones and their descendants into one item model."""
+"""Fit the selected machine bones and their descendants into one item model."""
 import argparse
 import json
 from pathlib import Path
@@ -9,18 +9,23 @@ from tbl2blockmodel import BLOCK_PIXELS, rounded
 TEXTURE = "projectnublar:block/processor"
 
 
-def selected_cubes(bones, roots):
+def selected_cubes(bones, roots, excluded=frozenset()):
     by_name = {bone["name"]: bone for bone in bones}
-    missing = roots - by_name.keys()
+    missing = (roots | excluded) - by_name.keys()
     if missing:
         raise ValueError(f"Unknown bones: {', '.join(sorted(missing))}")
     for bone in bones:
         name = bone["name"]
+        selected = False
         while name is not None:
-            if name in roots:
-                yield from bone.get("cubes", [])
+            if name in excluded:
                 break
+            if name in roots:
+                selected = True
             name = by_name[name].get("parent")
+        else:
+            if selected:
+                yield from bone.get("cubes", [])
 
 
 def element(cube, description):
@@ -75,17 +80,27 @@ def main():
     parser.add_argument("geo", type=Path)
     parser.add_argument("bones", help="comma-separated bone names")
     parser.add_argument("out", type=Path)
+    parser.add_argument("--texture", default=TEXTURE, help="texture id for all faces and particles")
+    parser.add_argument("--exclude", help="comma-separated bones to omit with their descendants")
+    parser.add_argument("--mirror-back", nargs=3, action="append", default=[],
+                        metavar=("BONE", "INDEX", "FACE"), help="mirror a painted side on its back")
     args = parser.parse_args()
     geometry = json.loads(args.geo.read_bytes())["minecraft:geometry"][0]
-    cubes = selected_cubes(geometry["bones"], set(args.bones.split(",")))
+    excluded = set(args.exclude.split(",")) if args.exclude else set()
+    if args.mirror_back:
+        from geo2blockmodel import mirror_back_faces
+        mirror_back_faces(geometry["bones"], args.mirror_back)
+    cubes = selected_cubes(geometry["bones"], set(args.bones.split(",")), excluded)
     elements = [element(cube, geometry["description"]) for cube in cubes]
     if not elements:
         parser.error(f"No cubes in {args.bones}")
     fit(elements)
     parent = "minecraft:block/thin_block" if args.bones == "lid" else "minecraft:block/block"
     model = {"parent": parent, "ambientocclusion": False,
-             "textures": {"texture": TEXTURE, "particle": TEXTURE}, "elements": elements}
-    args.out.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
+             "textures": {"texture": args.texture, "particle": args.texture}, "elements": elements}
+    data = (json.dumps(model, indent=2) + "\n").encode("utf-8")
+    if not args.out.exists() or args.out.read_bytes() != data:
+        args.out.write_bytes(data)
 
 
 if __name__ == "__main__":

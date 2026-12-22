@@ -122,7 +122,17 @@
             "net.dumbcode.projectnublar.clientgametest.F16SynthesisStartClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.F16EmbryoFloatClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.F16SynthesisDoneClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.F16SequencerChipsClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.F16SequencerChipsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorFacingsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorDyeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorSmokeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterBuildAndPrintClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterDyesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineDyesAndPrinterCraftsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]
     },
     "depends": {
@@ -130,7 +140,7 @@
         "minecraft": "~${minecraft_version}",
         "fabricloader": ">=${fabric_loader_version}",
         "fabric-api": "*",
-        "geckolib": ">=${geckolib_fabric_version}",
+        "geckolib": ">=${geckolib_version}",
         "smartbrainlib": ">=${sbl_version}",
         "balm": ">=${balm_version}",
         "architectury": ">=${architectury_api_version}"

@@ -5,12 +5,12 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
@@ -61,7 +61,7 @@ public final class NeoForgeClientGameEvents {
      * Forgets the breeding switch, the species projection, the animal cards, the gene data and the
      * growth clock's skipped ticks that the server sent when the client leaves the world or server,
      * so the next world loads its data with its own values.
-     * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
      *
      * @param event the logging-out event of the client player
      */
@@ -72,7 +72,7 @@ public final class NeoForgeClientGameEvents {
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
         GrowthClock.clearSynced();
-        SequencerDyeCache.client().clear();
+        MachineDyeCache.client().clear();
     }
 
     /**

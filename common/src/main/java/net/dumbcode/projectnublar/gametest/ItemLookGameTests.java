@@ -25,7 +25,7 @@ public final class ItemLookGameTests {
 
     /** The items that have no art yet. An item that gets its files must leave this list. */
     private static final Set<String> WITHOUT_ART =
-            Set.of("dev_bulb", "dev_filter", "dev_ssd", "electric_fence", "leveling_sensor");
+            Set.of("dev_bulb", "dev_filter", "dev_ssd", "electric_fence");
 
     private ItemLookGameTests() {
         throw new AssertionError("No instances");

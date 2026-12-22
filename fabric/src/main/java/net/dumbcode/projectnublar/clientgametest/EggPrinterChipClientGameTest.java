@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
-import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -23,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * F1.4c P14 (Task 14, D136). A survival player places an Egg Printer with its item, then
+ * F1.4c P14 (Task 14, D136). A survival player builds an Egg Printer from four parts, then
  * right-clicks it with Computer Chips and Leveling Sensors in the hand (the crosshair on the
  * printer and the right mouse button).
  *
@@ -31,12 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * and one Iron Chip in the printer. Ten more clicks with the Iron Chips each open the printer's
  * screen (the test closes it with Escape), and after each the hand still holds 2 and the printer
  * still one Iron Chip. A click with one Gold Chip leaves the hand empty, puts the Gold Chip in the
- * printer and drops exactly one Iron Chip at the printer. With 2 Leveling Sensors the first click
+ * printer and returns the Iron Chip to the first stack. With 2 Leveling Sensors the first click
  * leaves 1 in the hand; the sensor has one kind, so nothing replaces it: ten more clicks each open
  * the screen and leave 1 in the hand.
- *
- * <p>{@code f14c_p14_dropped_chip.png}: the Egg Printer on the flat floor at noon, seen from the
- * front, with one small Iron Chip item lying on the ground beside it.
  */
 public final class EggPrinterChipClientGameTest implements FabricClientGameTest {
     private static final BlockPos CORE = new BlockPos(4, -60, 2);
@@ -58,16 +57,14 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
             PlayerInput input = new PlayerInput(context, world);
             input.command("time set noon");
             input.gameMode(GameType.SURVIVAL);
-            input.give(
+            assemble(
+                    input,
+                    CORE,
+                    STAND,
                     Map.of(
                             IRON_SLOT, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get(), CHIPS),
                             GOLD_SLOT, new ItemStack(ItemInit.GOLD_COMPUTER_CHIP.get()),
-                            SENSOR_SLOT, new ItemStack(ItemInit.LEVELING_SENSOR.get(), SENSORS),
-                            PRINTER_SLOT, new ItemStack(BlockInit.EGG_PRINTER.get())));
-            input.select(PRINTER_SLOT);
-            input.useOn(STAND, CORE.below(), Direction.UP);
-            world.getServer()
-                    .runOnServer(server -> printer(server.overworld().getBlockEntity(CORE)));
+                            SENSOR_SLOT, new ItemStack(ItemInit.LEVELING_SENSOR.get(), SENSORS)));
 
             input.select(IRON_SLOT);
             clickPrinter(input, false);
@@ -83,10 +80,8 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
             clickPrinter(input, false);
             requireHand(input, GOLD_SLOT, ItemInit.GOLD_COMPUTER_CHIP.get(), 0);
             requireInstalled(input, ItemInit.GOLD_COMPUTER_CHIP.get(), null);
-            requireDroppedIronChip(input);
-            input.stand(STAND, Vec3.atCenterOf(CORE));
-            world.getConnection().waitForChunksRender();
-            ClientGameTestScreenshots.capture(context, "f14c_p14_dropped_chip");
+            requireHand(input, IRON_SLOT, ItemInit.IRON_COMPUTER_CHIP.get(), CHIPS);
+            requireNoDrops(input);
 
             input.select(SENSOR_SLOT);
             clickPrinter(input, false);
@@ -98,6 +93,30 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
                 requireHand(input, SENSOR_SLOT, ItemInit.LEVELING_SENSOR.get(), SENSORS - 1);
             }
         }
+    }
+
+    static void assemble(
+            PlayerInput input, BlockPos core, Vec3 feet, Map<Integer, ItemStack> extra) {
+        Map<Integer, ItemStack> items = new HashMap<>(extra);
+        var parts = BlockInit.EGG_PRINTER.partItems();
+        for (int i = 0; i < parts.size(); i++) {
+            items.put(PRINTER_SLOT + i, new ItemStack(parts.get(i).get()));
+        }
+        input.give(items);
+        input.select(PRINTER_SLOT);
+        input.useOn(feet, core.below(), Direction.UP);
+        // The front foot remains a target while the body is missing.
+        Vec3 foot = Vec3.atBottomCenterOf(core).add(0.15, 0.12, -0.5);
+        for (int i = 1; i < parts.size(); i++) {
+            input.select(PRINTER_SLOT + i);
+            input.useAt(feet, foot, hit -> hit.getBlockPos().equals(core));
+        }
+        input.world
+                .getServer()
+                .runOnServer(server ->
+                        require(
+                                printer(server.overworld().getBlockEntity(core)).isAssembled(),
+                                "Printer is incomplete at " + core));
     }
 
     /**
@@ -134,22 +153,20 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
                 .runOnServer(server -> {
                     EggPrinterBlockEntity printer =
                             printer(server.overworld().getBlockEntity(CORE));
+                    ItemStack installed = printer.getItem(EggPrinterMachine.SLOT_CHIP);
+                    ItemStack leveling = printer.getItem(EggPrinterMachine.SLOT_SENSOR);
                     require(
-                            printer.getChip().is(chip) && printer.getChip().getCount() == 1,
-                            "The printer holds the chip "
-                                    + printer.getChip()
-                                    + ", not one "
-                                    + chip);
+                            installed.is(chip) && installed.getCount() == 1,
+                            "Unexpected chip " + installed);
                     require(
                             sensor == null
-                                    ? printer.getSensor().isEmpty()
-                                    : printer.getSensor().is(sensor)
-                                            && printer.getSensor().getCount() == 1,
-                            "The printer holds the sensor " + printer.getSensor());
+                                    ? leveling.isEmpty()
+                                    : leveling.is(sensor) && leveling.getCount() == 1,
+                            "Unexpected sensor " + leveling);
                 });
     }
 
-    private static void requireDroppedIronChip(PlayerInput input) {
+    private static void requireNoDrops(PlayerInput input) {
         input.world
                 .getServer()
                 .runOnServer(server -> {
@@ -157,15 +174,7 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
                             server.overworld()
                                     .getEntitiesOfClass(
                                             ItemEntity.class, new AABB(CORE).inflate(2));
-                    require(
-                            drops.size() == 1
-                                    && drops.getFirst()
-                                            .getItem()
-                                            .is(ItemInit.IRON_COMPUTER_CHIP.get())
-                                    && drops.getFirst().getItem().getCount() == 1,
-                            "The swap dropped "
-                                    + drops.stream().map(ItemEntity::getItem).toList()
-                                    + ", not one Iron Chip");
+                    require(drops.isEmpty(), "The swap dropped " + drops);
                 });
     }
 
@@ -178,6 +187,6 @@ public final class EggPrinterChipClientGameTest implements FabricClientGameTest 
 
     private static boolean isPrinter(BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
-        return pos.equals(CORE) || pos.equals(CORE.above());
+        return pos.equals(CORE) || pos.equals(CORE.west());
     }
 }

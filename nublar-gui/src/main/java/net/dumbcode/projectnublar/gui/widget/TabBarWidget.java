@@ -20,10 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * at the row's left edge; the tabs are {@link #TAB_SPACING} px apart. Each tab is a sprite drawn
  * whole with {@code blitSprite}:
  * <ul>
- *   <li>a closed tab draws its inactive sprite and stands on the screen's top edge;</li>
- *   <li>the open tab draws its active sprite {@link #OPEN_DROP} px lower. That sprite is 3 px
- *       taller, so it covers the screen's top edge by 5 px. Its other sprite and its place mark
- *       it, not only its colour;</li>
+ *   <li>a closed tab draws its inactive sprite at the top of the row;</li>
+ *   <li>the open tab draws its taller active sprite {@link #OPEN_DROP} px lower;</li>
  *   <li>a tab that is not enabled (a machine out of reach) draws its inactive sprite at 55 %
  *       brightness and {@link #FAR_DROP} px lower than a closed tab, so its place marks it too
  *       (D475). It cannot be clicked, and its tooltip text says "Too far".</li>
@@ -34,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * the tab under the mouse, and the screen draws it in its own frame. The narration names the tab
  * under the mouse, else the open one, and adds "Too far" for a far tab.
  * <p>
- * Draw the row after the screen's background, so the open tab covers the screen's edge. The
- * spacing, the drops and the 55 % are start values from the mock-up. Client thread only.
+ * Draw the row before the screen's art. The frame covers the lower part of each sprite and
+ * only the exposed part above the frame takes the mouse. Client thread only.
  */
 public class TabBarWidget extends AbstractWidget {
     /** The width of every tab sprite in GUI pixels. */
@@ -55,8 +53,6 @@ public class TabBarWidget extends AbstractWidget {
 
     /** The colour that a far tab's sprite is multiplied by: 55 % of each channel (140 of 255). */
     private static final int FAR_TINT = 0xFF8C8C8C;
-    /** The open tab's depth below the screen's top edge, which the row's box reaches. */
-    private static final int OPEN_OVERLAP = OPEN_DROP + OPEN_HEIGHT - CLOSED_HEIGHT;
 
     private final List<Tab> tabs;
     private final int openIndex;
@@ -69,11 +65,11 @@ public class TabBarWidget extends AbstractWidget {
     private int hoveredIndex = -1;
 
     /**
-     * Makes the row. Its box reaches from {@link #CLOSED_HEIGHT} px above the screen's top edge to
-     * the bottom of the open tab.
+     * Makes the row. Its box covers up to {@link #CLOSED_HEIGHT} px above the frame, starting
+     * no higher than the window's top edge.
      *
      * @param left      the left edge of the first tab in GUI pixels
-     * @param screenTop the screen's top edge in GUI pixels; closed tabs stand on it
+     * @param screenTop the screen's top edge in GUI pixels
      * @param tabs      the tabs, left to right
      * @param openIndex the index of the open machine's tab; -1 when no tab is open
      * @param onSelect  called with a tab's index when the player clicks a closed, enabled tab
@@ -83,8 +79,8 @@ public class TabBarWidget extends AbstractWidget {
      */
     public TabBarWidget(int left, int screenTop, List<Tab> tabs, int openIndex,
             IntConsumer onSelect) {
-        super(left, screenTop - CLOSED_HEIGHT, rowWidth(tabs), CLOSED_HEIGHT + OPEN_OVERLAP,
-                Component.empty());
+        super(left, Math.max(0, screenTop - CLOSED_HEIGHT), rowWidth(tabs),
+                Math.clamp(screenTop, 0, CLOSED_HEIGHT), Component.empty());
         this.tabs = List.copyOf(tabs);
         if (openIndex != -1) {
             Objects.checkIndex(openIndex, this.tabs.size());
@@ -119,11 +115,7 @@ public class TabBarWidget extends AbstractWidget {
         return this.tabs.get(index).enabled() ? closedTop : closedTop + FAR_DROP;
     }
 
-    private int tabHeight(int index) {
-        return index == this.openIndex ? OPEN_HEIGHT : CLOSED_HEIGHT;
-    }
-
-    /** Returns the index of the tab whose sprite covers the point, or -1 for none. */
+    /** Returns the index of the exposed tab at the point, or -1 for none. */
     private int tabAt(double mouseX, double mouseY) {
         double fromLeft = mouseX - getX();
         if (fromLeft < 0) {
@@ -133,14 +125,15 @@ public class TabBarWidget extends AbstractWidget {
         if (index >= this.tabs.size() || fromLeft - index * TAB_SPACING >= TAB_WIDTH) {
             return -1;
         }
-        int top = tabTop(index);
-        return mouseY >= top && mouseY < top + tabHeight(index) ? index : -1;
+        return mouseY >= tabTop(index) && mouseY < getBottom() ? index : -1;
     }
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
             float partialTick) {
         this.hoveredIndex = isHovered() ? tabAt(mouseX, mouseY) : -1;
+        // A long row reaches past the frame. Show only the part that takes the mouse.
+        graphics.enableScissor(getX(), getY(), getRight(), getBottom());
         for (int i = 0; i < this.tabs.size(); i++) {
             Tab tab = this.tabs.get(i);
             int x = getX() + i * TAB_SPACING;
@@ -155,6 +148,7 @@ public class TabBarWidget extends AbstractWidget {
                         tabTop(i), TAB_WIDTH, CLOSED_HEIGHT, FAR_TINT);
             }
         }
+        graphics.disableScissor();
     }
 
     /**

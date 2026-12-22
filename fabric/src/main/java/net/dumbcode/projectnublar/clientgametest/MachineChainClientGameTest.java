@@ -13,6 +13,8 @@ import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
@@ -20,7 +22,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
-import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
@@ -33,7 +35,9 @@ import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
-import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -62,6 +66,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A creative flat-world lab that turns three pristine T. rex skull fossils into a living T. rex.
@@ -74,7 +79,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * The egg has no crafting step: the Egg Printer prints it from the dinosaur-embryo syringe.
  *
  * <ul>
- * <li>{@code m0_lab_processor.png} shows the slate Processor panel centred on screen, with no
+ * <li>{@code m0_lab_processor.png} shows the slate Processor panel at the bottom, with no
  * title. The filter, the empty bucket, three fossils and three test tubes are in their slots.
  * At bottom right the tank slot is empty, with a light blue Diamond chip in the slot below it.
  * At the top right, the dark cyan status chip shows a cyan ring and the white
@@ -92,11 +97,15 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * finished dinosaur-embryo syringe (pale yellow fill, the Tyrannosaurus icon at its bottom left)
  * in the output slot right of the arrow at the bottom of the panel, and the brighter Synthesis tab
  * with its bold name and the cyan line under it.</li>
- * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel centred on screen, with the
- * dinosaur-embryo syringe in its syringe slot, bone meal in the left gauge and a partially drawn
- * egg silhouette in the middle.</li>
- * <li>{@code m0_lab_egg_printer_done.png} shows the printed unincubated egg in the upper output
- * slot on the right, with the returned empty syringe in the slot below.</li>
+ * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel at the bottom, with the cyan
+ * chip "Printing" at the top right, the dinosaur-embryo syringe in its slot and the bone meal gauge
+ * above it, four fifths full. The egg in the middle is filled to a fifth, with two lines at its
+ * edge. Under it stand the dev chip and the leveling sensor side by side, each in its own
+ * frame.</li>
+ * <li>{@code m0_lab_egg_printer_done.png} shows the green chip "Done", the whole egg in the middle,
+ * the printed unincubated egg with a green glow in the upper output slot on the right and the
+ * returned empty syringe in the slot below. These two pictures have no template: F1.7 made the
+ * screen new, and {@link EggPrinterScreenClientGameTest} checks its parts.</li>
  * <li>{@code m0_lab_incubator.png} shows one egg near the centre of the Incubator's bed in the
  * upper half of the panel, with the green plant-matter bar below it. The screen's only bar
  * measures plant matter. The code check proves incubation progress.</li>
@@ -109,14 +118,15 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * sequences each vial in 200 ticks. The development bulb advances incubation every two ticks.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
-    private static final Region STANDARD_PANEL = new Region(252, 20, 346, 436);
+    private static final Region INCUBATOR_PANEL = new Region(252, 20, 346, 436);
+    // The Processor starts at GUI y = 18 in the 427 x 240 window, drawn at double size.
+    private static final Region PROCESSOR_PANEL = new Region(252, 38, 346, 436);
     private static final Region SEQUENCER_PANEL = new Region(78, 42, 698, 394);
-    private static final Region PRINTER_PANEL = new Region(252, 12, 346, 454);
     private static final List<Part> PROCESSOR_PARTS = List.of(
-            new Part("chip", new Region(356, 24, 236, 22)),
-            new Part("arrow", new Region(408, 92, 34, 50)),
-            new Part("input", new Region(407, 53, 37, 36)),
-            new Part("water", new Region(294, 144, 32, 84)));
+            new Part("chip", new Region(356, 42, 236, 22)),
+            new Part("arrow", new Region(408, 110, 34, 50)),
+            new Part("input", new Region(407, 71, 37, 36)),
+            new Part("water", new Region(294, 162, 32, 84)));
     /**
      * The whole panel hides a part that is missing: the Sequence tab of before Task 16 has no chip
      * and no glow. Against it the chip, the list and the bottom row differ by 0.06 or more.
@@ -128,12 +138,6 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             new Part("list", new Region(148, 124, 300, 40), SEQUENCE_PART_TOLERANCE),
             new Part("bottom_row", new Region(122, 338, 612, 70), SEQUENCE_PART_TOLERANCE));
     private static final Part SYNTHESIS_OUTPUT = new Part("output", new Region(484, 376, 36, 36));
-    private static final Part PRINTER_TUBE = new Part("tube", new Region(278, 40, 36, 116));
-    private static final List<Part> PRINTING_PARTS = List.of(PRINTER_TUBE,
-            new Part("egg_progress", new Region(378, 154, 92, 48)));
-    private static final List<Part> PRINTED_PARTS = List.of(
-            new Part("egg_slot", new Region(540, 124, 44, 44)),
-            new Part("syringe_slot", new Region(540, 224, 44, 44)), PRINTER_TUBE);
     private static final List<Part> INCUBATOR_PARTS = List.of(
             new Part("egg", new Region(404, 116, 28, 32)),
             new Part("plant_bar", new Region(304, 258, 130, 12)));
@@ -149,14 +153,13 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int READOUT_TIMEOUT_TICKS = 120;
     // The golden progress steps. Both machines advance one step per tick.
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
-    private static final int PRINTER_PREVIEW_PROGRESS = 2;
+    private static final int PRINTER_PREVIEW_PER_MILLE = 200;
     private static final int HATCH_GROWTH_STAGE = 1;
     private static final String HATCH_PICTURE = "m0_lab_hatched_t_rex";
     private static final float SIDE_ANGLE = 90.0F;
     private static final float SIDE_ANGLE_TOLERANCE = 1.0F;
     // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
-    private static final int SEQUENCER_PANEL_HEIGHT = 199;
     private static final int SYNTHESIS_TAB_X = 305;
     private static final int SYNTHESIS_TAB_Y = 10;
     private static final int LEFT_MOUSE_BUTTON = 0;
@@ -182,7 +185,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                     server -> buildLab(server.overworld()));
             Fixture.waitForMachine(context, PROCESSOR, BlockInit.PROCESSOR_MACHINE.block().get());
             Fixture.waitForMachine(context, SEQUENCER, BlockInit.SEQUENCER.block().get());
-            Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.get());
+            Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.block().get());
             Fixture.waitForMachine(context, INCUBATOR, BlockInit.INCUBATOR.get());
 
             DNAData fossil = pristineFossil();
@@ -210,8 +213,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         level.setBlockAndUpdate(PROCESSOR.east(),
                 BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         SequencerBlockEntity sequencer = placeSequencer(level, SEQUENCER);
-        EggPrinterBlockEntity printer = placeMachine(
-                level, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(level, PRINTER);
         IncubatorBlockEntity incubator = placeMachine(
                 level, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
         incubator.setNestStack(new ItemStack(ItemInit.INCUBATOR_NEST.get()));
@@ -295,7 +297,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         try {
             context.runOnClient(client -> reducedMotion.set(true));
             captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
-                    new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
+                    new MachineView("m0_lab_processor", PROCESSOR_PANEL, PROCESSOR_PARTS,
                             screen -> screen instanceof ProcessorScreen processorScreen
                                     && isProcessorPreview(processorScreen.getMenu())));
         } finally {
@@ -389,7 +391,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static ScreenPoint synthesisTabCursor(Screen screen, Window window) {
         require(screen instanceof SequencerScreen, "Expected the Sequencer screen for synthesis");
         int guiX = (screen.width - SEQUENCER_PANEL_WIDTH) / 2 + SYNTHESIS_TAB_X;
-        int guiY = (screen.height - SEQUENCER_PANEL_HEIGHT) / 2 + SYNTHESIS_TAB_Y;
+        int guiY = ((SequencerScreen) screen).topPos() + SYNTHESIS_TAB_Y;
         return new ScreenPoint(
                 (double) guiX * window.getScreenWidth() / window.getGuiScaledWidth(),
                 (double) guiY * window.getScreenHeight() / window.getGuiScaledHeight());
@@ -510,44 +512,45 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         openMachine(context, world, PRINTER);
         world.getServer().runOnServer(server -> loadPrinter(printer, machines.sequencer()));
         captureFrozenReadout(context, world, MachineChainClientGameTest::isPrinterPreview,
-                new MachineView("m0_lab_egg_printer", PRINTER_PANEL, PRINTING_PARTS,
+                MachineView.untemplated("m0_lab_egg_printer",
                         screen -> screen instanceof EggPrinterScreen printerScreen
                                 && isPrinterPreview(printerScreen.getMenu())));
         closeMachine(context, world);
         world.getServer().waitFor(server -> !printer.getItem(
-                EggPrinterBlockEntity.SLOT_EGG_OUTPUT).isEmpty(), 20);
+                EggPrinterMachine.SLOT_EGG_OUTPUT).isEmpty(), 20);
         world.getServer().runOnServer(server -> {
-            require(printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+            require(printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT)
                             .is(ItemInit.UNINCUBATED_EGG.get())
-                            && printer.getItem(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
+                            && printer.getItem(EggPrinterMachine.SLOT_SYRINGE_OUTPUT)
                                     .is(ItemInit.SYRINGE.get())
-                            && printer.getItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT).isEmpty(),
+                            && printer.getItem(EggPrinterMachine.SLOT_SYRINGE).isEmpty(),
                     "Egg Printer did not print an unincubated egg and return an empty syringe");
-            requireRexData(printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT), "Printed egg");
+            requireRexData(printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT), "Printed egg");
         });
-        captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer_done",
-                PRINTER_PANEL, PRINTED_PARTS,
+        captureMachine(context, world, PRINTER, MachineView.untemplated("m0_lab_egg_printer_done",
                 screen -> screen instanceof EggPrinterScreen printerScreen
                         && showsPrintedEgg(printerScreen)));
     }
 
     private static boolean showsPrintedEgg(EggPrinterScreen screen) {
-        return screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
-                .getItem().is(ItemInit.UNINCUBATED_EGG.get())
-                && screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
+        return screen.getMenu().printState() == PrintState.DONE
+                && screen.getMenu().getSlot(EggPrinterMachine.SLOT_EGG_OUTPUT)
+                        .getItem().is(ItemInit.UNINCUBATED_EGG.get())
+                && screen.getMenu().getSlot(EggPrinterMachine.SLOT_SYRINGE_OUTPUT)
                         .getItem().is(ItemInit.SYRINGE.get());
     }
 
     /** Moves the synthesized syringe from the Sequencer into the printer, as a player does. */
     private static void loadPrinter(EggPrinterBlockEntity printer,
                                     SequencerBlockEntity sequencer) {
-        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
+        printer.setItem(EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
         ItemStack syringe = sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
-        require(printer.canPlaceItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe),
+        require(printer.canPlaceItem(EggPrinterMachine.SLOT_SYRINGE, syringe),
                 "The Egg Printer refuses the synthesized syringe " + syringe);
-        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe);
-        printer.setItem(EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
+        printer.setItem(EggPrinterMachine.SLOT_SYRINGE, syringe);
+        printer.setItem(EggPrinterMachine.SLOT_BONE_MEAL,
                 new ItemStack(Items.BONE_MEAL, MATTER_COUNT + 8));
     }
 
@@ -561,7 +564,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         }, 60);
         world.getServer().runOnServer(server -> requireIncubating(incubator));
         captureMachine(context, world, INCUBATOR, new MachineView("m0_lab_incubator",
-                STANDARD_PANEL, INCUBATOR_PARTS,
+                INCUBATOR_PANEL, INCUBATOR_PARTS,
                 screen -> screen instanceof IncubatorScreen incubatorScreen
                         && incubatorScreen.getMenu().getSlot(1).getItem()
                                 .is(ItemInit.UNINCUBATED_EGG.get())));
@@ -572,7 +575,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     /** Moves the printed egg straight into the Incubator: the egg has no crafting step. */
     private static void loadIncubator(Machines machines) {
         ItemStack unincubated =
-                machines.printer().removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
+                machines.printer().removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
         require(unincubated.is(ItemInit.UNINCUBATED_EGG.get()), "The printer made " + unincubated);
         requireRexData(unincubated, "Printed egg");
         IncubatorBlockEntity incubator = machines.incubator();
@@ -698,6 +701,10 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static void captureReadout(ClientGameTestContext context, MachineView view) {
         context.getInput().setCursorPos(2D, 2D);
         context.waitFor(client -> view.readout().test(client.gui.screen()), READOUT_TIMEOUT_TICKS);
+        if (view.region() == null) {
+            ClientGameTestScreenshots.capture(context, view.screenshot());
+            return;
+        }
         ClientGameTestScreenshots.captureAndCompare(context, view.screenshot(), view.region(),
                 view.parts());
     }
@@ -725,8 +732,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean isPrinterPreview(AbstractContainerMenu menu) {
-        return menu instanceof EggPrinterMenu printer && printer.getDataSlot(
-                EggPrinterBlockEntity.DATA_PROGRESS) == PRINTER_PREVIEW_PROGRESS;
+        return menu instanceof EggPrinterMenu printer && printer.data(
+                MachineMenu.DATA_FIRST_TASK) == PRINTER_PREVIEW_PER_MILLE;
     }
 
     private static void closeMachine(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -757,8 +764,12 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private record MachineView(String screenshot, Region region, List<Part> parts,
+    /** A machine screen's picture; the region is null for a picture with no template. */
+    private record MachineView(String screenshot, @Nullable Region region, List<Part> parts,
                                Predicate<Screen> readout) {
+        static MachineView untemplated(String screenshot, Predicate<Screen> readout) {
+            return new MachineView(screenshot, null, List.of(), readout);
+        }
     }
 
     private record ScreenPoint(double x, double y) {

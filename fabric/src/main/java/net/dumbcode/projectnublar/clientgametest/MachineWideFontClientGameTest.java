@@ -116,7 +116,7 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
                 && screen.getMenu().tabs().size() == 2);
     }
 
-    private static Path writePack(Minecraft client) throws IOException {
+    static Path writePack(Minecraft client) throws IOException {
         var id = Identifier.withDefaultNamespace(VANILLA_BITMAP_FONT);
         String font;
         try (var source = client.getResourceManager().getResourceOrThrow(id).openAsReader()) {
@@ -153,7 +153,7 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
         output.closeEntry();
     }
 
-    private static void reload(ClientGameTestContext context, List<String> prior, String added) {
+    static void reload(ClientGameTestContext context, List<String> prior, String added) {
         CompletableFuture<Void> reload = context.computeOnClient(client -> {
             var repository = client.getResourcePackRepository();
             repository.reload();

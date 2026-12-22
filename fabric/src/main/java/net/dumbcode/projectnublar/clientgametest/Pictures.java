@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,8 +16,12 @@ import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -250,8 +256,14 @@ final class Pictures {
         }
     }
 
-    /** Keeps the faces of every submitted item and their corners in the block's space. */
+    /**
+     * Keeps the faces of every submitted item and their corners in the block's space. The ghost egg
+     * of the printer counts as an item: it draws its item faces as ordered geometry.
+     */
     private static final class ItemCollector extends SubmitNodeStorage {
+        private static final RenderType GHOST_SHEET =
+                RenderTypes.bannerPattern(TextureAtlas.LOCATION_BLOCKS);
+
         private final List<BakedQuad> quads = new ArrayList<>();
         private final List<Vector3f> corners = new ArrayList<>();
 
@@ -265,14 +277,84 @@ final class Pictures {
                 int[] tints,
                 List<BakedQuad> submitted,
                 ItemStackRenderState.FoilType foil) {
-            this.quads.addAll(submitted);
-            Matrix4f matrix = pose.last().pose();
             for (BakedQuad quad : submitted) {
-                for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
-                    this.corners.add(
-                            matrix.transformPosition(quad.position(vertex), new Vector3f()));
-                }
+                add(pose.last(), quad);
             }
+        }
+
+        @Override
+        public SubmitNodeCollection order(int order) {
+            return new SubmitNodeCollection() {
+                @Override
+                public void submitCustomGeometry(
+                        PoseStack pose, RenderType type, CustomGeometryRenderer geometry) {
+                    if (type == GHOST_SHEET) {
+                        geometry.render(pose.last(), new FaceReader(ItemCollector.this));
+                    }
+                }
+            };
+        }
+
+        private void add(PoseStack.Pose pose, BakedQuad quad) {
+            this.quads.add(quad);
+            for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+                this.corners.add(
+                        pose.pose().transformPosition(quad.position(vertex), new Vector3f()));
+            }
+        }
+    }
+
+    /** Hands each drawn item face to the collector and draws nothing. */
+    private static final class FaceReader implements VertexConsumer {
+        private final ItemCollector items;
+
+        private FaceReader(ItemCollector items) {
+            this.items = items;
+        }
+
+        @Override
+        public void putBakedQuad(PoseStack.Pose pose, BakedQuad quad, QuadInstance look) {
+            this.items.add(pose, quad);
+        }
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int colour) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            return this;
         }
     }
 }

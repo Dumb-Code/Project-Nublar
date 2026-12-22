@@ -4,11 +4,14 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.GeneratorRules;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
@@ -23,15 +26,19 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -100,6 +107,7 @@ public final class GeneratorGameTests {
     private static final String ENERGY_KEY = "energy";
     /** The save key of the on and off switch. */
     private static final String SWITCHED_OFF_KEY = "switched_off";
+    private static final MachineDye RED_FRAME = new MachineDye(DyeColor.RED, null);
     /** The hover line with the state, "Burning" or "Idle". */
     private static final int STATE_LINE = 1;
     /** The Basic Generator's hover line with the stored energy, after the load and fuel lines. */
@@ -420,6 +428,140 @@ public final class GeneratorGameTests {
         helper.succeed();
     }
 
+    /** A survival player colours the frame with one dye and opens no menu. */
+    public static void aDyeColoursABasicGeneratorAndOpensNoScreen(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        dyeRed(helper, generator, player);
+        helper.assertValueEqual(generator.blockUpdatesSent(), 1, "updates for the new colour");
+        helper.succeed();
+    }
+
+    /** A second use of the same dye keeps the stack and sends no second update. */
+    public static void theSameColourUsesNoDyeOnABasicGenerator(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        dyeRed(helper, generator, player);
+        useDyeTool(helper, player);
+        helper.assertValueEqual(generator.dye(), RED_FRAME, "the frame after the second use");
+        assertRedDyes(helper, player, 1);
+        helper.assertValueEqual(generator.blockUpdatesSent(), 1, "updates after the second use");
+        helper.succeed();
+    }
+
+    /** A creative player colours the frame and keeps both dyes. */
+    public static void aCreativePlayerLosesNoDyeOnABasicGenerator(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer player = dyePlayer(helper, GameType.CREATIVE);
+        giveRedDyes(player);
+        useDyeTool(helper, player);
+        helper.assertValueEqual(generator.dye(), RED_FRAME, "the creative player's colour");
+        assertRedDyes(helper, player, 2);
+        helper.succeed();
+    }
+
+    /** The same generator takes the builder's dye and refuses the adventure player's dye. */
+    public static void anAdventurePlayerCannotDyeABasicGenerator(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer builder = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        dyeRed(helper, generator, builder);
+        generator.setDye(MachineDye.NONE);
+
+        ServerPlayer player = dyePlayer(helper, GameType.ADVENTURE);
+        helper.assertTrue(!player.mayBuild(), "the adventure player may build");
+        giveRedDyes(player);
+        useDyeTool(helper, player);
+        helper.assertValueEqual(generator.dye(), MachineDye.NONE, "the refused colour");
+        assertRedDyes(helper, player, 2);
+        helper.succeed();
+    }
+
+    /** A reload keeps the frame colour and any other fields in the generator's compound. */
+    public static void aBasicGeneratorKeepsItsColourAcrossAReload(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        dyeRed(helper, generator, MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR));
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag saved = generator.saveWithoutMetadata(registries);
+        helper.assertTrue(!saved.contains("dye_color") && !saved.contains("dye"),
+                "the save has a root colour " + saved);
+        CompoundTag added = saved.getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(added.getStringOr("dye_color", ""), "red", "saved frame colour");
+        added.putString("future", "kept");
+
+        // A detached copy cannot send a block update even if the load calls setDye.
+        helper.setBlock(GENERATOR, Blocks.AIR);
+        GeneratorBlockEntity loaded = placeBasic(helper, GENERATOR);
+        loadTag(helper, loaded, saved);
+        helper.assertValueEqual(loaded.dye(), RED_FRAME, "the reloaded frame");
+        helper.assertValueEqual(loaded.blockUpdatesSent(), 0, "updates on load");
+        loaded.setDye(MachineDye.NONE);
+        CompoundTag cleared = loaded.saveWithoutMetadata(registries)
+                .getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(cleared.getStringOr("future", ""), "kept", "the unknown field");
+        helper.assertTrue(!cleared.contains("dye_color"), "the save kept the cleared colour");
+        helper.succeed();
+    }
+
+    /** The frame loses the colour and the player keeps the wet sponge. */
+    public static void aWetSpongeClearsABasicGeneratorAndStaysWet(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        dyeRed(helper, generator, player);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WET_SPONGE));
+        useDyeTool(helper, player);
+        helper.assertValueEqual(generator.dye(), MachineDye.NONE, "the frame after the sponge");
+        MachineFrameworkGameTests.assertStack(helper, player.getMainHandItem(), Items.WET_SPONGE,
+                1, "the player's wet sponge");
+        helper.assertValueEqual(generator.blockUpdatesSent(), 2, "updates for dye and sponge");
+        helper.succeed();
+    }
+
+    /** A dye opens the Creative Generator menu and stays in the player's hand. */
+    public static void theCreativeGeneratorTakesNoDyeAndOpensItsScreen(GameTestHelper helper) {
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        dyeRed(helper, placeBasic(helper, GENERATOR), player);
+        helper.setBlock(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
+        GeneratorBlockEntity creative =
+                helper.getBlockEntity(GENERATOR, GeneratorBlockEntity.class);
+        use(helper, player);
+        helper.assertTrue(player.containerMenu != player.inventoryMenu
+                        && player.containerMenu.getType() == MenuTypeInit.GENERATOR_MENU.get(),
+                "the Creative Generator did not open its menu");
+        helper.assertValueEqual(creative.dye(), MachineDye.NONE, "the Creative Generator's colour");
+        assertRedDyes(helper, player, 1);
+        helper.succeed();
+    }
+
+    /** A client reads the colour from the update tag without the saved compound. */
+    public static void aBasicGeneratorsColourReachesTheClientInTheUpdateTag(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setDye(RED_FRAME);
+        CompoundTag tag = generator.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertTrue(!tag.contains("projectnublar") && !tag.contains("dye_color"),
+                "the update holds saved keys " + tag);
+        helper.assertValueEqual(tag.read("dye", MachineDye.CODEC).orElse(MachineDye.NONE),
+                RED_FRAME, "the colour in the update");
+        helper.assertValueEqual(loadCopy(helper, generator, tag).dye(), RED_FRAME,
+                "the colour on the client");
+        helper.succeed();
+    }
+
+    /** An update without a colour clears the frame on a client that already shows red. */
+    public static void aClearedBasicGeneratorColourAlsoClearsInTheUpdateTag(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        generator.setDye(RED_FRAME);
+        GeneratorBlockEntity client =
+                loadCopy(helper, generator, generator.getUpdateTag(registries));
+        helper.assertValueEqual(client.dye(), RED_FRAME, "the client before the colour clears");
+        generator.setDye(MachineDye.NONE);
+        CompoundTag cleared = generator.getUpdateTag(registries);
+        helper.assertTrue(!cleared.contains("dye"), "the update kept a dye key " + cleared);
+        loadTag(helper, client, cleared);
+        helper.assertValueEqual(client.dye(), MachineDye.NONE, "the client after clearing");
+        helper.succeed();
+    }
+
     /** A switched-off generator saved and loaded into a new block entity is still off. */
     public static void theSwitchSurvivesSaveAndLoad(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
@@ -544,6 +686,323 @@ public final class GeneratorGameTests {
         return helper.getBlockEntity(pos, GeneratorBlockEntity.class);
     }
 
+    /** Loads a hand-written F1.11 tag with no added compound into a Basic Generator. */
+    public static void largeGeneratorBaseLoadsAnF111Save(GameTestHelper helper) {
+        CompoundTag fuel = new CompoundTag();
+        fuel.putString("id", "minecraft:coal");
+        fuel.putInt("count", 3);
+        CompoundTag save = new CompoundTag();
+        save.putInt("version", 1);
+        save.put("fuel", fuel);
+        save.putInt("burn_ticks_left", 123);
+        save.putInt("lit_item_burn_ticks", 1600);
+        save.putInt("energy", 18_000);
+        save.putLong("last_burn_game_time", 2345L);
+        save.putBoolean("tripped", true);
+        save.putBoolean("switched_off", false);
+        // Vanilla writes the block entity's component map even when it is empty.
+        save.put("components", new CompoundTag());
+
+        GeneratorBlockEntity copy = loadCopy(helper, placeBasic(helper, GENERATOR), save);
+        helper.assertTrue(ItemStack.matches(copy.getItem(0), new ItemStack(Items.COAL, 3)),
+                "the F1.11 coal was lost");
+        helper.assertValueEqual(copy.getContainerSize(), 1, "Basic fuel slots");
+        helper.assertValueEqual(copy.burnTicksLeft(), 123, "held ticks");
+        helper.assertValueEqual(copy.litItemBurnTicks(), 1600, "lit coal duration");
+        helper.assertValueEqual(copy.getEnergyStorage().getEnergy(), 18_000, "stored FE");
+        helper.assertValueEqual(copy.lastTickGameTime(), 2345L, "burn clock");
+        helper.assertTrue(copy.isTripped() && copy.isSwitchedOn(), "F1.11 flags changed");
+        CompoundTag resaved = copy.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(!resaved.contains("projectnublar"), "an empty compound was saved");
+        helper.assertValueEqual(resaved.keySet(), save.keySet(), "F1.11 root keys");
+        for (String key : save.keySet()) {
+            helper.assertValueEqual(resaved.get(key), save.get(key), "F1.11 root value " + key);
+        }
+        helper.succeed();
+    }
+
+    /** Saves later slots and the buffer even when an extra fuel stack fails to encode. */
+    public static void largeGeneratorBaseSavesPastAnUnencodableFuelStack(GameTestHelper helper) {
+        LargeBase generator = new LargeBase(helper);
+        generator.setItem(1, new ItemStack(Items.STICK));
+        CompoundTag first = generator.save().getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(first.getCompoundOrEmpty("fuel_1").getStringOr("id", ""),
+                "minecraft:stick", "previous fuel");
+
+        // The item codec accepts counts from 1 through 99.
+        generator.setItem(1, new ItemStack(Items.COAL, 100));
+        generator.setItem(2, new ItemStack(Items.STICK, 3));
+        generator.getEnergyStorage().setEnergy(5000);
+        CompoundTag saved = generator.save();
+        CompoundTag extra = saved.getCompoundOrEmpty("projectnublar");
+        helper.assertFalse("minecraft:stick".equals(
+                extra.getCompoundOrEmpty("fuel_1").getStringOr("id", "")),
+                "the failed slot kept its previous stack");
+        helper.assertValueEqual(saved.getIntOr("energy", -1), 5000, "stored FE");
+        helper.assertValueEqual(extra.getCompoundOrEmpty("fuel_2").getStringOr("id", ""),
+                "minecraft:stick", "fuel after the failed slot");
+        helper.assertValueEqual(extra.getCompoundOrEmpty("fuel_2").getIntOr("count", -1),
+                3, "count after the failed slot");
+        helper.succeed();
+    }
+
+    /** Checks ownership of the compound, the extra fuel slots and a save between two items. */
+    public static void largeGeneratorBaseKeepsUnknownCompoundKeys(GameTestHelper helper) {
+        CompoundTag future = new CompoundTag();
+        future.putInt("value", 42);
+        CompoundTag added = new CompoundTag();
+        added.put("future", future);
+        CompoundTag save = new CompoundTag();
+        save.put("projectnublar", added);
+        LargeBase generator = new LargeBase(helper);
+        helper.assertTrue(!generator.isSwitchedOn(), "a new Large Generator started on");
+        generator.read(save);
+        future.putInt("value", 7);
+        helper.assertTrue(!generator.isSwitchedOn(), "missing switch key started it");
+        helper.assertValueEqual(generator.getContainerSize(), 4, "Large fuel slots");
+        generator.setItem(0, new ItemStack(Items.BUCKET));
+        generator.setItem(1, new ItemStack(Items.STICK));
+        generator.setItem(2, new ItemStack(Items.COAL));
+        generator.setItem(3, new ItemStack(Items.STICK));
+        helper.assertTrue(generator.hasFuel(), "fuel after a bucket was missed");
+        CompoundTag full = generator.save();
+        CompoundTag extra = full.getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(extra.getCompoundOrEmpty("future").getIntOr("value", -1),
+                42, "copy of an unknown key");
+        helper.assertTrue(full.contains("fuel") && !full.contains("fuel_1")
+                && extra.contains("fuel_1") && extra.contains("fuel_2")
+                && extra.contains("fuel_3"), "wrong fuel keys " + full);
+
+        LargeBase loaded = new LargeBase(helper);
+        loaded.read(full);
+        loaded.toggleSwitch();
+        loaded.step();
+        helper.assertValueEqual(loaded.litItemBurnTicks(), 200, "first stick duration");
+        helper.assertValueEqual(loaded.burnTicksLeft(), 199, "first stick after one tick");
+        helper.assertValueEqual(loaded.getEnergyStorage().getEnergy(), 800, "one tick's FE");
+        helper.assertValueEqual(loaded.smokePuffsSent(), 0, "vanilla smoke puffs");
+        CompoundTag burning = loaded.save();
+        helper.assertTrue(!burning.getCompoundOrEmpty("projectnublar").contains("fuel_1"),
+                "the empty slot kept its key");
+        helper.assertTrue(ItemStack.matches(loaded.getItem(3), new ItemStack(Items.STICK)),
+                "the last stick was lost");
+
+        // The stick finishes on this tick. The next save must distinguish this from idle.
+        long now = helper.getLevel().getGameTime();
+        burning.putLong("last_burn_game_time", now - 199);
+        loaded.read(burning);
+        loaded.step();
+        CompoundTag between = loaded.save();
+        helper.assertValueEqual(loaded.burnTicksLeft(), 0, "last tick of the stick");
+        helper.assertTrue(between.getCompoundOrEmpty("projectnublar")
+                .getBooleanOr("burning", false), "lost the last burning tick");
+        between.putLong("last_burn_game_time", now - 5);
+        LargeBase resumed = new LargeBase(helper);
+        resumed.read(between);
+        resumed.step();
+        helper.assertValueEqual(resumed.burnTicksLeft(), 3195, "coal after five ticks");
+        helper.assertValueEqual(resumed.getEnergyStorage().getEnergy(), 2400,
+                "only the three present ticks made FE");
+        helper.assertValueEqual(resumed.save().getCompoundOrEmpty("projectnublar")
+                .getCompoundOrEmpty("future").getIntOr("value", -1), 42, "unknown value");
+        helper.succeed();
+    }
+
+    /** Sends only clocks to a client, including the held time after the switch goes off. */
+    public static void largeGeneratorBaseSyncsTheLitItemTimesAndNoFuelStack(GameTestHelper helper) {
+        LargeBase generator = new LargeBase(helper);
+        generator.setItem(0, new ItemStack(Items.COAL, 2));
+        generator.setItem(1, new ItemStack(Items.STICK));
+        generator.setItem(2, new ItemStack(Items.COAL));
+        generator.setItem(3, new ItemStack(Items.STICK, 2));
+        generator.requestSwitch(1);
+        generator.requestSwitch(1);
+        helper.assertValueEqual(generator.clicks, 1, "switch clicks for repeated on requests");
+        generator.step();
+        long now = helper.getLevel().getGameTime();
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag update = generator.getUpdateTag(registries);
+        helper.assertValueEqual(update.getIntOr("synced_lit_item_burn_ticks", -1),
+                3200, "lit item duration");
+        helper.assertValueEqual(update.getLongOr("synced_lit_item_end_game_time", -1),
+                now + 3199, "lit item end");
+        helper.assertValueEqual(update.getLongOr("synced_fuel_end_game_time", -1),
+                now + 10_199, "lit coal and four slots");
+        helper.assertTrue(!update.contains("synced_lit_item_ticks_left"), "sent a countdown");
+        LargeBase client = new LargeBase(helper);
+        client.read(update);
+        helper.assertTrue(client.isSyncedBurning(), "missing burning flag");
+        helper.assertValueEqual(client.syncedLitItemBurnTicks(), 3200, "client duration");
+        helper.assertValueEqual(client.litItemTicksLeft(now + 9), 3190, "client countdown");
+        helper.assertValueEqual(client.syncedEnergy(), 800, "client FE");
+
+        generator.requestSwitch(0);
+        generator.step();
+        CompoundTag held = generator.getUpdateTag(registries);
+        helper.assertTrue(!held.contains("synced_lit_item_end_game_time"), "sent a running end");
+        helper.assertValueEqual(held.getIntOr("synced_lit_item_ticks_left", -1),
+                3199, "held item");
+        helper.assertValueEqual(held.getLongOr("synced_fuel_ticks_left", -1),
+                10_199L, "all held fuel");
+        client.read(held);
+        helper.assertTrue(!client.isSyncedBurning(), "a paused item still burns");
+        helper.assertValueEqual(client.litItemTicksLeft(now + 9), 3199, "paused client time");
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, now + 9);
+        helper.assertValueEqual(lines.size(), 5, "hover lines including one state");
+        helper.assertTrue(isKey(lines.get(1), GeneratorBlockEntity.OFF_KEY), "wrong switch line");
+        helper.assertTrue(lines.get(3).getContents() instanceof TranslatableContents fuel
+                && fuel.getKey().equals(GeneratorBlockEntity.FUEL_KEY)
+                && "8:29".equals(fuel.getArgs()[0]), "the hover missed held fuel");
+        for (CompoundTag tag : List.of(update, held)) {
+            for (String key : List.of("projectnublar", "fuel", "fuel_1", "fuel_2", "fuel_3")) {
+                helper.assertTrue(!tag.contains(key), "update exposed " + key);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A full buffer and two sticks isolate the sync of the lit item from every other change. */
+    public static void largeGeneratorBaseSyncsWhenTheNextSameItemLights(GameTestHelper helper) {
+        LargeBase generator = new LargeBase(helper);
+        generator.setItem(3, new ItemStack(Items.STICK));
+        generator.toggleSwitch();
+        CompoundTag save = generator.save();
+        save.putInt("energy", 80_000);
+        save.putInt("burn_ticks_left", 2);
+        save.putInt("lit_item_burn_ticks", 200);
+        save.putLong("last_burn_game_time", helper.getLevel().getGameTime() - 1);
+        generator.read(save);
+        generator.step();
+        long end = helper.getLevel().getGameTime() + 201;
+        helper.assertValueEqual(generator.blockUpdatesSent(), 1, "initial sync");
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    generator.step();
+                    helper.assertValueEqual(generator.blockUpdatesSent(), 1, "steady burn");
+                })
+                .thenExecuteAfter(1, () -> {
+                    generator.step();
+                    helper.assertValueEqual(generator.blockUpdatesSent(), 2, "next stick sync");
+                    CompoundTag tag = generator.getUpdateTag(helper.getLevel().registryAccess());
+                    helper.assertValueEqual(tag.getLongOr("synced_fuel_end_game_time", -1),
+                            end, "unchanged fuel end");
+                    helper.assertValueEqual(tag.getLongOr("synced_lit_item_end_game_time", -1),
+                            end, "second stick end");
+                })
+                .thenSucceed();
+    }
+
+    /** Checks both edge positions and the loop source before the core moves them to its centre. */
+    public static void largeGeneratorBasePlaysItsSoundsAtItsBlock(GameTestHelper helper) {
+        LargeBase generator = new LargeBase(helper);
+        Vec3 centre = Vec3.atCenterOf(helper.absolutePos(GENERATOR));
+        for (String suffix : List.of("ignite", "run", "fuel_out")) {
+            Identifier id = Constants.modLoc("block.large_generator." + suffix);
+            helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(id), "missing " + id);
+        }
+        generator.setItem(0, new ItemStack(Items.COAL));
+        generator.toggleSwitch();
+        generator.step();
+        helper.assertValueEqual(GeneratorSounds.lastEdgeEvent(generator),
+                Constants.modLoc("block.large_generator.ignite"), "start event");
+        helper.assertTrue(GeneratorSounds.isLoopOn(generator), "loop did not start");
+        helper.assertValueEqual(GeneratorSounds.lastEdgePos(generator), centre, "start point");
+        helper.assertValueEqual(GeneratorSounds.loopPos(generator), centre, "loop point");
+        helper.assertValueEqual(GeneratorSounds.runEvent(generator),
+                Constants.modLoc("block.large_generator.run"), "loop id");
+        generator.toggleSwitch();
+        generator.step();
+        helper.assertValueEqual(GeneratorSounds.lastEdgeEvent(generator),
+                Constants.modLoc("block.large_generator.fuel_out"), "stop event");
+        helper.assertTrue(!GeneratorSounds.isLoopOn(generator), "loop did not stop");
+        helper.assertValueEqual(GeneratorSounds.lastEdgePos(generator), centre, "stop point");
+        helper.succeed();
+    }
+
+    /** The periodic scan finds a silent placement. A normal removal clears it next tick. */
+    public static void largeGeneratorBaseFeedsANewCableWithin20Ticks(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.getEnergyStorage().setEnergy(5000);
+        Identifier cable = Constants.modLoc("gametest_cable");
+        BlockPos neighbour = GENERATOR.east();
+        BlockPos target = helper.absolutePos(neighbour);
+        helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(cable), "missing GameTest cable");
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    helper.assertValueEqual(generator.getEnergyStorage().getEnergy(), 5000,
+                            "energy before the cable");
+                    helper.assertTrue(!generator.hasOutsideTarget(target), "air is a target");
+                    // Skip the shape update so only the periodic scan can find the cable.
+                    helper.getLevel().setBlock(target,
+                            BuiltInRegistries.BLOCK.getValue(cable).defaultBlockState(),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                })
+                .thenExecuteAfter(1, () -> helper.assertTrue(!generator.hasOutsideTarget(target),
+                        "a silent placement caused an early scan"))
+                .thenExecuteAfter(19, () -> {
+                    helper.assertTrue(generator.hasOutsideTarget(target), "missed the new cable");
+                    helper.assertTrue(generator.getEnergyStorage().getEnergy() < 5000,
+                            "the cable got no FE");
+                    helper.setBlock(neighbour, Blocks.AIR);
+                })
+                .thenExecuteAfter(1, () -> helper.assertTrue(!generator.hasOutsideTarget(target),
+                        "the next tick kept the removed cable"))
+                .thenSucceed();
+    }
+
+    /** A manually ticked base with a state without LIT. It never replaces a world block. */
+    private static final class LargeBase extends GeneratorBlockEntity {
+        private final GameTestHelper helper;
+        private int enumerations;
+        private int clicks;
+
+        LargeBase(GameTestHelper helper) {
+            super(BlockInit.GENERATOR.get(), helper.absolutePos(GENERATOR),
+                    Blocks.STONE.defaultBlockState(), GeneratorRules.LARGE);
+            this.helper = helper;
+            helper.assertValueEqual(this.enumerations, 0, "constructor neighbour scans");
+            setLevel(helper.getLevel());
+        }
+
+        @Override
+        public boolean isValidBlockState(BlockState state) {
+            return state == Blocks.STONE.defaultBlockState();
+        }
+
+        void requestSwitch(int value) {
+            // F1.11 switch value 4 occupies slots 8 and 9. Only the low half is a click.
+            this.dataAccess.set(8, value);
+            this.dataAccess.set(9, 0);
+        }
+
+        @Override
+        public void toggleSwitch() {
+            this.clicks++;
+            super.toggleSwitch();
+        }
+
+        @Override
+        protected void forEachOutsideNeighbour(BiConsumer<BlockPos, Direction> sink) {
+            this.enumerations++;
+            super.forEachOutsideNeighbour(sink);
+        }
+
+        void step() {
+            tick(this.helper.getLevel(), getBlockPos(), getBlockState(), this);
+            this.helper.assertValueEqual(this.enumerations, 1, "first tick scans once");
+        }
+
+        CompoundTag save() {
+            return saveWithoutMetadata(this.helper.getLevel().registryAccess());
+        }
+
+        void read(CompoundTag tag) {
+            loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
+                    this.helper.getLevel().registryAccess(), tag));
+        }
+    }
+
     /** Checks that the generator and its menu's fuel slot take {@code stack} or refuse it. */
     private static void assertTakes(GameTestHelper helper, GeneratorBlockEntity generator,
             ItemStack stack, boolean takes) {
@@ -604,11 +1063,44 @@ public final class GeneratorGameTests {
         return helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(pos));
     }
 
+    private static ServerPlayer dyePlayer(GameTestHelper helper, GameType mode) {
+        ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(mode);
+        new MachineFrameworkGameTests.RecordingPacketListener(
+                helper.getLevel().getServer(), player);
+        MachineFrameworkGameTests.standAt(helper, player, GENERATOR,
+                MachineFrameworkGameTests.START_BLOCKS);
+        return player;
+    }
+
+    private static void giveRedDyes(ServerPlayer player) {
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(Items.DYE.pick(DyeColor.RED), 2));
+    }
+
+    private static void assertRedDyes(GameTestHelper helper, ServerPlayer player, int count) {
+        MachineFrameworkGameTests.assertStack(helper, player.getMainHandItem(),
+                Items.DYE.pick(DyeColor.RED), count, "the player's red dye");
+    }
+
+    private static void dyeRed(GameTestHelper helper, GeneratorBlockEntity generator,
+            ServerPlayer player) {
+        giveRedDyes(player);
+        useDyeTool(helper, player);
+        helper.assertValueEqual(generator.dye(), RED_FRAME, "the dyed frame");
+        assertRedDyes(helper, player, 1);
+    }
+
+    private static void useDyeTool(GameTestHelper helper, ServerPlayer player) {
+        helper.assertValueEqual(use(helper, player), InteractionResult.SUCCESS, "the dye tool use");
+        helper.assertTrue(player.containerMenu == player.inventoryMenu,
+                "the dye tool opened " + player.containerMenu);
+    }
+
     /** Uses the generator with the main hand on its north face, as the server does for a click. */
-    private static void use(GameTestHelper helper, ServerPlayer player) {
+    private static InteractionResult use(GameTestHelper helper, ServerPlayer player) {
         BlockPos absolute = helper.absolutePos(GENERATOR);
         Vec3 hitPoint = Vec3.atCenterOf(absolute).relative(Direction.NORTH, 0.5D);
-        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(),
+        return player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(),
                 InteractionHand.MAIN_HAND, new BlockHitResult(hitPoint, Direction.NORTH, absolute,
                         false));
     }
@@ -624,14 +1116,19 @@ public final class GeneratorGameTests {
      */
     public static GeneratorBlockEntity loadCopy(GameTestHelper helper,
             GeneratorBlockEntity generator, CompoundTag tag) {
-        RegistryAccess registries = helper.getLevel().registryAccess();
         GeneratorBlockEntity copy = new GeneratorBlockEntity(generator.getBlockPos(),
                 generator.getBlockState());
-        try (ProblemReporter.ScopedCollector reporter =
-                new ProblemReporter.ScopedCollector(copy.problemPath(), Constants.LOG)) {
-            copy.loadWithComponents(TagValueInput.create(reporter, registries, tag));
-        }
+        loadTag(helper, copy, tag);
         return copy;
+    }
+
+    private static void loadTag(GameTestHelper helper, GeneratorBlockEntity target,
+            CompoundTag tag) {
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(target.problemPath(), Constants.LOG)) {
+            target.loadWithComponents(TagValueInput.create(reporter, registries, tag));
+        }
     }
 
     /**

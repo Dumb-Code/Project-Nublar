@@ -1,33 +1,33 @@
 {
   "variants": {
     "facing=east,lit=false": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 90
     },
     "facing=east,lit=true": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 90
     },
     "facing=north,lit=false": {
-      "model": "projectnublar:block/basic_generator"
+      "model": "projectnublar:block/basic_generator_dyeable"
     },
     "facing=north,lit=true": {
-      "model": "projectnublar:block/basic_generator"
+      "model": "projectnublar:block/basic_generator_dyeable"
     },
     "facing=south,lit=false": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 180
     },
     "facing=south,lit=true": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 180
     },
     "facing=west,lit=false": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 270
     },
     "facing=west,lit=true": {
-      "model": "projectnublar:block/basic_generator",
+      "model": "projectnublar:block/basic_generator_dyeable",
       "y": 270
     }
   }

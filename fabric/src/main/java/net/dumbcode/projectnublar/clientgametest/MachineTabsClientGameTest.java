@@ -4,8 +4,12 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
@@ -16,24 +20,33 @@ import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload.Tab;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 
 /**
  * P5 and the linked-tab art view for P10.
  * <p>
  * {@code f110_p05_first}: the three linked tabs start at the top-left edge. The first tab
- * sits two pixels lower and overlaps the screen. The third tab is grey.
- * {@code f110_p05_second}: the screen stays open with the second tab now overlapping its edge.
+ * sits two pixels lower behind the screen. The third tab is grey.
+ * {@code f110_p05_second}: the screen stays open with the second tab now selected.
  * {@code f110_p05_too_far}: the grey third tab shows “Too far” in the Nublar hover frame and the
  * second stays selected.
- * Only the Processor active and inactive sprite pair is shown. The unrelated fourth machine
- * has no tab in any view.
+ * The unrelated fourth machine has no tab in any view.
+ * <p>
+ * The small-window pictures pair each real machine with its approved view. The Processor
+ * leaves 18 pixels for the row and the Egg Printer leaves 10. Both switch on the last pixel.
  */
 public final class MachineTabsClientGameTest implements FabricClientGameTest {
     private static final BlockPos NEAR = Fixture.MASTER.east(3);
     private static final BlockPos FAR = Fixture.MASTER.east(12);
     private static final BlockPos OTHER_NETWORK = Fixture.MASTER.west(3);
+    private static final String APPROVED = "2026-12-21-machine-tabs-behind-the-screen.png";
+    private static final ProcessorScene.WindowSize SMALL =
+            new ProcessorScene.WindowSize(854, 480, 2);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -54,6 +67,73 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
                 world.getServer().runOnServer(server -> MachineNetworks.setLookup(previous));
             }
         }
+        smallWindow(context);
+    }
+
+    private static void smallWindow(ClientGameTestContext context) {
+        try (var world = ProcessorScene.createWorld(context)) {
+            ProcessorScene scene = new ProcessorScene(context, world);
+            BlockPos processor = ProcessorScene.MASTER;
+            BlockPos printer = processor.east(3);
+            scene.place(processor);
+            world.getServer().runOnServer(server ->
+                    EggPrinterFixtures.place(server.overworld(), printer));
+            Fixture.waitForMachine(context, printer, EggPrinterFixtures.block());
+            try (var _ = scene.window(SMALL)) {
+                scene.open(processor, Direction.NORTH);
+                context.runOnClient(client -> {
+                    var screen = ProcessorFrame.screen(client);
+                    require(screen.getMenu().tabs().size() < 2
+                                    && PlayerInput.corner(screen).y() == 18,
+                            "The unlinked Processor did not reserve the tab space");
+                });
+                // Link the open Processor to the printer's west cell without reopening its menu.
+                scene.power(processor);
+                captureAndSwitch(scene, "f110_p05_processor", 902, 18, printer);
+                context.waitForScreen(EggPrinterScreen.class);
+                captureAndSwitch(scene, "f110_p05_egg_printer", 24, 10, processor);
+                context.waitForScreen(ProcessorScreen.class);
+                scene.close();
+            }
+        }
+    }
+
+    /** The two approved 854 x 480 views start at y = 130 in the top row of the sheet. */
+    private static void captureAndSwitch(ProcessorScene scene, String name, int approvedLeft,
+            int expectedTop, BlockPos target) {
+        scene.parkMouse();
+        scene.context.waitFor(client -> client.gui.screen() instanceof MachineScreen<?> screen
+                && screen.getMenu().tabs().size() == 2);
+        var point = scene.context.computeOnClient(client -> {
+            var screen = (MachineScreen<?>) client.gui.screen();
+            var corner = PlayerInput.corner(screen);
+            require(screen.width == 427 && screen.height == 240 && corner.y() == expectedTop,
+                    "Unexpected window or panel corner for " + name);
+            int firstX = corner.x() + TabBarWidget.TAB_WIDTH / 2;
+            GuiProbe.screen(client, screen, firstX, expectedTop - 1);
+            TabBarWidget row = row(screen);
+            require(row.hoveredTooltip() != null, "Missing tab tooltip above " + name);
+            GuiProbe.screen(client, screen, firstX, expectedTop);
+            require(row.hoveredTooltip() == null, "Tab still hovered inside " + name);
+            var tabs = screen.getMenu().tabs();
+            int index = tabs.getFirst().master().equals(target) ? 0 : 1;
+            require(tabs.get(index).master().equals(target) && tabs.get(index).inReach(),
+                    "Missing reachable tab for " + target);
+            int x = tabX(row, index);
+            require(row.getX() == corner.x() && row.getY() == 0 && row.getBottom() == expectedTop
+                            && row.isMouseOver(x, 0) && row.isMouseOver(x, expectedTop - 1)
+                            && !row.isMouseOver(x, expectedTop),
+                    "The tab does not stop at the frame of " + name);
+            return new GuiPoint(x, expectedTop - 1);
+        });
+        var picture = scene.capture(name);
+        var approved = PictureSheet.mockUp(picture, APPROVED);
+        PictureSheet.beside(picture, name + "_beside",
+                approved.getSubimage(approvedLeft, 130, SMALL.width(), SMALL.height()),
+                Pictures.read(picture));
+        scene.scene.machines.pointAtGui(point.x(), point.y());
+        scene.context.getInput().pressMouse(0);
+        scene.scene.machines.sync();
     }
 
     private static void exerciseTabs(Fixture fixture) {
@@ -134,17 +214,26 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
                     "Expected two enabled tabs and one far tab in chain order");
             var state = GuiProbe.screen(client, screen, 0, 0);
             TabBarWidget row = row(screen);
-            int left = (screen.width - TestMachine.LAYOUT.width()) / 2;
-            int top = (screen.height - TestMachine.LAYOUT.height()) / 2;
-            require(row.getX() == left && row.getY() == top - 20 && row.getWidth() == 86,
+            var corner = PlayerInput.corner(screen);
+            int left = corner.x();
+            int top = corner.y();
+            require(row.getX() == left && row.getY() == Math.max(0, top - 20)
+                            && row.getBottom() == top && row.getWidth() == 86,
                     "The tab row is not aligned to the machine panel");
             var open = GuiProbe.blits(client, state, TestMachine.DEFINITION.tabActive());
             require(open.size() == 1 && open.getFirst().x0() == left + active * 29
-                            && open.getFirst().y0() == top - 18 && open.getFirst().y1() == top + 5,
-                    "The active tab did not overlap the panel by five pixels");
+                            && open.getFirst().y0() == row.getY() + 2,
+                    "The active tab did not sit two pixels lower");
+            List<GuiElementRenderState> layers = new ArrayList<>();
+            state.forEachElement(layers::add, GuiRenderState.TraverseRange.ALL);
+            require(layers.stream().skip(layers.indexOf(open.getFirst()) + 1L)
+                            .anyMatch(element -> element instanceof BlitRenderState panel
+                                    && panel.x0() == left && panel.y0() == top
+                                    && panel.x1() == left + TestMachine.LAYOUT.width()),
+                    "The panel header did not draw over the active tab");
             var closed = GuiProbe.blits(client, state, TestMachine.DEFINITION.tabInactive());
             require(closed.size() == 2 && closed.stream().anyMatch(tab -> tab.x0() == left + 58
-                            && tab.y0() == top - 17 && tab.color() == 0xFF8C8C8C),
+                            && tab.y0() == row.getY() + 3 && tab.color() == 0xFF8C8C8C),
                     "The far tab did not draw lower and grey");
         });
     }

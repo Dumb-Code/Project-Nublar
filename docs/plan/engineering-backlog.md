@@ -109,7 +109,7 @@ Every work package follows these rules.
   - SmartBrainLib 2 ticks the brain. Remove the manual brain tick.
   - Gate sensors with `onlyScanIf` and set a scan rate per entity. No always-on block scan.
   - Use the built-in sensors and behaviours for nearby entities, players, hurt-by, attack targets, flee, follow and breeding.
-  - Use GeckoLib 5 triggered animations and bone updaters. Do not use additive controllers: they drop a keyed bone's model rotation (D341). GeckoLib 5 applies the scale attribute.
+  - Use GeckoLib 5 triggered animations and bone updaters. Do not use additive controllers: GeckoLib's additive mode has no weight and no bone filter (D341). GeckoLib 5 applies the scale attribute.
   - Write Nublar code only where no hook exists (stamina chases, dominance, nests, herd formation, the incubator arm solver). Build it on the library's base classes. Use the library's extension points. Do not fork a library.
 - **Three rules for the mod's own code** (tech survey, section 12.2):
   1. Still things use static geometry. Fence posts, wires and idle machines draw from the chunk mesh or a block model, not from a block-entity renderer every frame.
@@ -503,7 +503,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - [ ] Port datagen to run on NeoForge with the same output. Add a Fabric datagen entrypoint only if needed.
 - [ ] Update CI for Java 25 and the new module names.
 - [ ] Update `docs/codebase-analysis.md` sections 3.1 and 3.4. Keep its STE style.
-- [ ] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the six block renderers animate in half-tick steps (GeckoLib issue 912). Check the F2.3 bone position listener again on 5.5.8.
+- [x] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the feeder animates in half-tick steps (GeckoLib issue 912). The other block renderers play no GeckoLib clip. Check the F2.3 bone position listener again on 5.5.8. Done in F1.13.
 
 #### Out of scope
 
@@ -568,7 +568,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 
 - id, clade
 - stats: `max_health`, `health_regen_ticks_per_half_heart`, `attack_damage`, `defense`, `speed`, `energy`, `hunger`, `thirst`
-- walk speed, run speed and the walk-to-run switch speed, in blocks per second (F2.3): value open, lead decides
+- walk speed and run speed, in blocks per second (F2.1, D960), and the walk-to-run switch speed (F2.3): value open, lead decides
 - `group_size_min`/`max`, `egg_clutch_min`/`max`, `hatch_success` (nest), `lab_hatch_success` (lab egg), `growth_days`
 - `base_height_blocks`, `height_range_min`/`max`, `gender_size_weights`, `incubation_minutes` (30 for every species in Beta)
 - `diet` tag id
@@ -589,7 +589,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - `intelligence_rating` from the design doc byte values. F2.6 reads it for the detection chance. Beta has no scent.
 - `default_special_gene`: hyper intelligence for the Velociraptor, poison for the Dilophosaurus. Empty for the others.
 - `risk_behaviours`: stress threshold −20, activity window flipped, group-averse (maximum group 1), aggression +30 %.
-- a tracking range in chunks (proposal, lead decides): 8 for Gallimimus, Velociraptor, Dilophosaurus. 10 for Tyrannosaurus, Triceratops. 12 for Brachiosaurus. All use 10 today.
+- a tracking range in chunks: 10 for every species (D964)
 - `attack_reach` in blocks, for the hit tick
 - Four fields wait for their packages and are not in the M0.B00 files: `flee_list` (F2.6), `reach_band` (F2.4), `idle_weights` (F2.0) and `risk_behaviours` (F1.5, as TOML).
 - Each species file has a `carried_over` block. It holds the values of the 1.20.1 species config under their old keys, until the package that reads each value moves it.
@@ -2425,7 +2425,7 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Size:** XL
 - **Depends on:** F1.6, F1.9, F1.10, F1.11
 - **Spec sections:** 11.7, 11.8, 4.4, 7.4
-- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` and its .bbmodel (bone split by the developer, no art change), the Egg Printer part items, sound events.
+- **Touches:** `J/block/entity/EggPrinterMachine`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geckolib/models/block/egg_printer.geo.json` (bone split by the developer; one art change: the cable port of the asset repo's model, commit `1e21d732`, comes in, D973), the Egg Printer part items, sound events. The artist's `.bbmodel` in the asset repo is not changed.
 
 **In game:** the Egg Printer matches the video in behaviour (11:12-12:33) and prints the egg in code. This package delivers the whole machine.
 
@@ -2435,8 +2435,8 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Print.** The needle sweeps in a raster over the platform, the platform lowers as the egg grows, and the egg grows from the bottom up.
 - **Lid.** The lid opens while a player has the screen open or an egg waits.
 - **Dye.** The player dyes the shell and the glass. This package also builds the dye of the Processor and the Basic Generator.
-- **Output.** The unincubated egg. An idle printer shows a ghost egg outline.
-- **Failure.** A failed print breaks the egg with an effect and gives a cracked artificial egg, the bone meal and the empty syringe.
+- **Output.** The unincubated egg. An idle printer shows a ghost egg.
+- **Failure.** A failed print breaks the egg with an effect and gives a cracked artificial egg and the empty syringe. The bone meal stays in the gauge.
 - **Power.** It draws power only while it prints.
 
 #### Not in Beta
@@ -2447,57 +2447,60 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 
 Matches video 11:12-11:33.
 
-- [ ] The base first. Then the needle, the platform and the body, in any order.
+- [x] The base first. Then the needle, the platform and the body, in any order.
   - These are the video names, not the design doc's Chassis, Lid, Printer Frame and Dome.
-- [ ] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
+- [x] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
   - The developer splits them into bones (bone split below).
-- [ ] The F1.10 master and part code places each part. Only placed parts show.
-- [ ] The full machine looks like the current model `geo/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
-  - Bones: `Printer` (root), `Panel` (platform, 16 by 14 px, y 2.5-3.5), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
-- [ ] A creative-only item places a full Egg Printer (F1.10 rule).
+- [x] The F1.10 master and part code places each part. Only placed parts show.
+- [ ] The full machine looks like the current model `geckolib/models/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
+  - Bones: `Printer` (root), `Panel` (platform: a plate of 14 by 14 px at y 2.5-3.5 and a flat plane of 16 by 14 px at y 3), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
+  - The cable port (bone `power_port` under `Body`) shows with the body part (D973).
+- [x] A creative-only item places a full Egg Printer (F1.10 rule).
 
 #### In scope: bone split (developer, no new art)
 
-- [ ] In `egg_printer.geo.json` and its .bbmodel, move cubes out of `Body` into new bones:
+- [x] In `egg_printer.geo.json` and its .bbmodel, move cubes out of `Body` into new bones:
   - The cross-rail cube (a plane at y 15.5, x 0 to 16) goes into bone `rail`.
   - The needle cube (x 7.5-8.5, y 13.5-15.5, under the middle of the cross-rail) goes into bone `needle`, a child of `rail`.
   - The base cubes go into bone `base`.
   - The side-rail planes (x -2.5 and x 18.5, y 16-18, z -5 to 6) stay in `Body`.
-- [ ] Keep each cube's position, size and UV. The texture does not change. No artist work is needed.
+- [x] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels: x 110 to 127 on row 126 and x 110 to 115 on row 127. No other pixel changes.
   - Reason: GeckoLib animates bones, not single cubes. The raster moves the needle and the rail apart, and the base is its own build step.
 
 #### In scope: screen
 
 Matches video 11:38-12:33.
 
-- [ ] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left. The small painted marks at the top-left of the screen art are its title and stay. The screen draws no text title (D479).
-- [ ] Left column: a slim bone-meal gauge that fills as bone meal goes in, the bone meal slot, the syringe slot.
-- [ ] Centre: a large egg picture with progress lines.
-- [ ] Right column: the egg output and the empty syringe output.
-- [ ] Hover shows time and percent ("10m 0s (0%)").
-- [ ] The Egg Printer tab icon for the F1.10 tab host: an egg, in an active and an inactive look.
+- [x] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left. The small painted marks at the top-left of the screen art are its title and stay. The screen draws no text title (D479).
+- [x] Left column: a slim bone-meal gauge that fills as bone meal goes in, the bone meal slot, the syringe slot.
+- [x] Centre: a large egg picture with progress lines.
+- [x] Right column: the egg output and the empty syringe output.
+- [x] Upgrade slots: the chip slot and the Leveling Sensor slot sit side by side under the egg picture, and the status chip is at the top right (the lead's pick of 2026-12-21, D970, `docs/mockups/2026-12-21-egg-printer-screen-approved.png`).
+- [x] While a Cracked Artificial Egg waits in the egg output, the status chip says "Print failed" in red. "Egg ready" shows only for a good egg (lead, 2026-12-21, D975).
+- [x] Hover shows time and percent ("10m 0s (0%)").
+- [x] The Egg Printer tab icon for the F1.10 tab host: an egg, in an active and an inactive look.
 
 #### In scope: function
 
-- [ ] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
+- [x] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
   - The crafting step is gone since F1.6 (D933). There the old printer already takes the syringe and gives this egg.
-- [ ] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
-- [ ] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
+- [x] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
+- [x] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
   - The egg output gets a cracked artificial egg, and the syringe output gets the empty syringe.
   - The bone meal stays in the gauge: a failed print uses none.
   - Test: force one failure, reload the world, and count each returned item once.
   - The artificial egg item stays in the game only as this failed-print result.
-- [ ] Time: 10 minutes by default. Chips: iron 8, gold 6, diamond 4 (video 12:11-12:20).
-- [ ] The printer saves its sensor and chip.
-- [ ] Use bone meal and refill on events, not one item per tick with a block update.
-- [ ] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
-- [ ] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
-- [ ] The cracked artificial egg crafts into bone meal (recipe table row, proposed). The creative tab holds the cracked artificial egg.
+- [x] Time: 10 minutes by default. Chips: iron 8, gold 6, diamond 4 (video 12:11-12:20).
+- [x] The printer saves its sensor and chip.
+- [x] Use bone meal and refill on events, not one item per tick with a block update.
+- [x] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
+- [x] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
+- [x] The cracked artificial egg crafts into 3 bone meal (D974). The creative tab holds the cracked artificial egg.
   - The unincubated and incubated egg sprites need their own art first (Art list).
 
 #### In scope: upgrades and their looks
 
-- [ ] Chips (shared F1.10 items) set the print time. The Leveling Sensor removes the break chance.
+- [x] Chips (shared F1.10 items) set the print time. The Leveling Sensor removes the break chance.
 - [ ] Every upgrade changes the look. The chips and the sensor each get a texture swap on an existing bone. No new part.
   - The artist proposes the bones, and the lead approves them.
 
@@ -2505,40 +2508,40 @@ Matches video 11:38-12:33.
 
 The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
 
-- [ ] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
-  - `SequencerBlockEntity.useHeldItem`, `SequencerDyeCache` and `SequencerDyeTint` hold it today. An old Sequencer keeps its saved colour.
-  - `MachineBlock` passes no click position to the machine today. The machine needs it to tell the glass from the body.
-- [ ] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
-- [ ] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
-- [ ] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
-  - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
+- [x] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
+  - `MachineDye`, `MachineDyeCache` and `MachineDyeTint` hold it. An old Sequencer keeps its saved colour.
+  - The click position tells the glass from the body.
+- [x] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
+- [x] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
+- [x] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
+  - The window of `Door` is three empty areas of the texture: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
   - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-egg-printer.png` (shell) and `docs/mockups/2026-12-08-dyes-egg-printer-glass.png` (glass).
-- [ ] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
+- [x] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-fossil-processor.png`.
-- [ ] Basic Generator: the black frame takes the body dye. The control panel, the side vents and the handle do not. The generator is no F1.10 machine, so it uses the shared dye rules from its own block.
+- [x] Basic Generator: the black frame takes the body dye. The control panel, the side vents and the handle do not. The generator is no F1.10 machine, so it uses the shared dye rules from its own block.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-basic-generator.png`.
 
 #### In scope: power draw
 
-- [ ] The printer draws `power.machine_draw.printer.<chip>` only while a print makes progress. It draws zero while idle.
+- [x] The printer draws `power.machine_draw.printer.<chip>` only while a print makes progress. It draws zero while idle.
   - Values: 20 FE per tick at base, 26 iron, 37 gold, 58 diamond (the F1.10 run-cost rule).
   - The Leveling Sensor costs no extra power.
-- [ ] With no power, the print pauses and keeps its progress. The needle stops.
+- [x] With no power, the print pauses and keeps its progress. The needle stops.
 
 #### In scope: animation (new)
 
 Matches video 11:44-11:55.
 
-- [ ] Bones of the current model, after the bone split above. No new part is needed.
+- [x] Bones of the current model, after the bone split above. No new part is needed.
   - Platform = `Panel` (pivot [8, 0.5, 0]).
   - Lid = `Door` (pivot [8, 16.62, 7.17], the back top edge, turns about X).
   - Egg = `Egg` (pivot [8, 0.5, 0]).
   - Cross-rail = `rail`, and needle = `needle` (child of `rail`).
-- [ ] Platform travel: `Panel` lowers by progress × 0.5 px, at most 0.5 px.
+- [x] Platform travel: `Panel` lowers by progress × 0.5 px, at most 0.5 px.
   - The original lowered the platform one egg length (6.5 px) over the print.
   - In the current model `Panel` has only 0.5 px of room below it. The `Body` floor top is at y 2, the `Panel` underside at y 2.5.
-- [ ] Three states, each blended linearly over 10 ticks. A flip in the middle of a blend starts from the current value.
+- [x] Three states, each blended linearly over 10 ticks. A flip in the middle of a blend starts from the current value.
 
   | State | Active when | Active target | Idle target |
   | --- | --- | --- | --- |
@@ -2548,31 +2551,32 @@ Matches video 11:44-11:55.
 
   - Needle raster: `needle` moves along X on the cross-rail, and `rail` moves along Z on the side rails.
   - Each axis is a triangle wave. X makes one back-and-forth per 20 ticks, Z one back-and-forth per 4 ticks.
-- [ ] The egg grows from the bottom up with progress.
-  - A clip plane or a scaled and masked `Egg` bone cuts it. The cut face is solid cream (`0xFFF7F1DD`).
+- [x] The egg grows from the bottom up with progress.
+  - The renderer hides bone `Egg` and cuts the species' egg model at the print height. The cut face is solid cream (`0xFFF7F1DD`).
   - The egg sits on `Panel` and moves down with it. With an egg in the output, progress shows as 1.
-- [ ] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
-- [ ] With no job and no output, the platform shows a ghost egg outline.
-- [ ] A failed print plays the egg-break effect on the platform egg.
-- [ ] The server syncs "printing", the job start game time, total time and "output present" on change only.
+  - An egg model higher than the 10.5 px under the needle is drawn smaller in the printer: the Tyrannosaurus egg at 83 % (lead, 2026-12-21, D971).
+- [x] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
+- [x] With no job and no output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid, with only its outer faces drawn (lead, 2026-12-21, D972).
+- [x] A failed print plays the egg-break effect on the platform egg.
+- [x] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
-- [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
+- [x] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
-- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size.
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
+- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size. The shape is fixed and a test holds it at 200 grid points or fewer. The cost in the game is not measured yet.
+- [x] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### In scope: sounds
 
-- [ ] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own file.
-- [ ] Sound assets: each event uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
+- [x] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own entry. The lead picked the files of start, finished, lid open and lid close by ear (2026-12-21, D976, D978).
+- [x] Sound assets: each event uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### In scope: faults
 
-- [ ] The printer raises NO_POWER, NO_INPUT (no syringe or no bone meal) and OUTPUT_FULL in the F1.10 fault mask.
+- [x] The printer raises NO_POWER, NO_INPUT (a syringe that waits for bone meal; D818) and OUTPUT_FULL in the F1.10 fault mask.
 
 #### Recipe rows
 
-- Egg Printer base, needle, platform and body. Leveling Sensor. Bone meal from the cracked artificial egg (proposed).
+- Egg Printer base, needle, platform and body. Leveling Sensor. 3 bone meal from the cracked artificial egg (D974).
 - This package adds the rows to the recipe provider from the approved recipe table.
 - Chips are shared items of F1.10.
 
@@ -2585,9 +2589,11 @@ Matches video 11:44-11:55.
 | `printer.bone_meal_per_egg` | 16 |
 | `power.machine_draw.printer.<chip>` | 20, 26, 37, 58 FE per tick (F1.11 power numbers) |
 
+The gauge holds 30 bone meal. `printer.bone_meal_per_egg` is 1 to 30.
+
 #### Produces
 
-`EggPrinterBlock` with its part list. `UnincubatedEggItem` with `DinoData`. The printer's synced animation state.
+`EggPrinterMachine.DEFINITION` with its part list (the blocks are the framework's). `UnincubatedEggItem` with `DinoData`. The printer's synced animation state.
 
 #### Art
 
@@ -2601,12 +2607,12 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - The screen and the print animation match the video at 11:38-12:33 except the section 11.7 changes (screenshots and a clip in the PR).
 - A base-tier print takes 10 minutes. With chips, 8, 6 and 4.
 - Over 200 prints with no sensor, about 10 % fail. With the sensor, none fail.
-- A failed print plays the egg-break effect. The output holds a cracked artificial egg, and the bone meal and the empty syringe come back. No embryo comes out.
-- An idle printer with an empty output shows the ghost egg outline. During a print the platform shows the species' egg model with the printed texture.
+- A failed print plays the egg-break effect. The output holds a cracked artificial egg, the empty syringe comes back, and the bone meal stays in the gauge. No embryo comes out.
+- An idle printer with an empty output shows the ghost egg. During a print the platform shows the species' egg model with the printed texture.
 - Each chip tier and the sensor show their approved texture swaps.
-- Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps.
+- Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps. Checked on two client copies of one printer's synced state, with no two-player run.
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
-- After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
+- After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged but for the 24 pixels of the cable port (D973).
 - The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power" in red, and the machine smokes and goes dark.
 - GameTest: a dye on the lid window colours only the glass, and a dye on the shell colours only the body. Each uses one dye, and the same colour uses none. Both colours survive a reload (D539).
 - GameTest: a wet sponge clears the glass colour and leaves the body colour, and the other way round. The sponge stays wet (D539).
@@ -2619,10 +2625,12 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 
 #### Today in the code
 
-- The bone meal per egg is already 16.
-- The unincubated and incubated egg sprites are byte copies of `artificial_egg.png`.
-- The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
-- No part of the printer moves. The lead's playtest of 2026-10-24 saw no animation. "In scope: animation (new)" holds the motion.
+- The bone meal per egg is 16, from the config.
+- The uncracked artificial egg and its sprite are gone. The printer shows the species' egg model. The item sprites of the unincubated and the incubated egg still show the old picture until their own art exists.
+- The base, the cross-rail and the needle have bones of their own (`base`, `rail`, `needle`).
+- The platform, the cross-rail, the needle and the lid move, and the egg grows on the platform. The lamps, the screens and the meters run while it prints.
+- An installed chip or Leveling Sensor does not change the look yet, and the four parts have no item sprites. Both wait for the artist.
+- Nobody has seen the new printer in the game yet. Its five scenes are written and wait for the shared in-game round.
 
 **Changed since last review:** The player can dye the shell and the glass, and this package builds the shared dye code (D539). Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
 ### F1.8: Incubator
@@ -3179,6 +3187,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
   - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
 - [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
+  - The machine screen always lies over the tabs, also the open one. In a window with less than 20 px above the screen, it slides down as far as the window allows (D982, D983). At 240 GUI px, 10 px of each tab show on the Egg Printer and 18 px on the Fossil Processor. Built 2026-12-21 (`7c4f90a6`); seen in the shared in-game round of 2026-12-21. Plan: `docs/superpowers/plans/2026-12-21-machine-tabs-small-window.md`.
 - [ ] The green status bar sits outside the left edge of every machine screen (D455).
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
   - No art exists. An agent makes its sprites (D310).
@@ -3525,7 +3534,7 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power network (D830). Pylons and fence power stay in F3.2.
 
 - **Size:** M
-- **Depends on:** F1.10, F1.11 (both done)
+- **Depends on:** F1.10, F1.11 (both done). Its dye step needs the shared dye code of F1.7 (that package's first task)
 - **Lane:** 2, after F1.9 (D876). It needs no lab package, so no package waits for it. The M1 exit gate does.
 - **Touches:** `J/block/entity/GeneratorBlockEntity` and `GeneratorBlock.Kind` (large), the Large Generator screen and renderer, the F1.11 `PowerNetwork` (overload of a Large Generator), the Sequencer dye code (reused), the recipe provider, sound events.
 
@@ -3533,22 +3542,22 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 
 #### At a glance
 
-- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the network status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
+- **Large Generator.** Its own GUI screen shows four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977). Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
 - **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
 - **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
 
 #### Steps
 
-- [ ] Fuel and output.
+- [x] Fuel and output.
   - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
   - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
   - Buffer 80,000 FE (5 s).
   - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
-- [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the network status. Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
-- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
+- [x] A screen of its own: four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977). Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
+- [x] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
   - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
   - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
-- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
+- [x] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
   - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
   - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
   - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
@@ -3557,13 +3566,13 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
   - The shake moves `body` and the side doors. It is stronger with the load.
   - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
-- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
+- [x] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
   - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
   - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
   - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
   - A click during the power-on motion does nothing.
   - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
-- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
+- [x] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
   - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
   - A dye in the hand never opens the GUI screen and never moves the pump.
   - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
@@ -3571,14 +3580,15 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
   - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
-- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
+- [x] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
   - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
-  - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
-  - Technical choice: on a network with a Large Generator, the trip of every generator waits until the buffers of all its Large Generators are empty.
+  - When its buffer cannot pay one more tick in full, it trips. If the demand falls below the supply first, it goes back to "working".
+  - Technical choice: on a network with a Large Generator, the trip of every generator waits while the buffers of its running Large Generators can pay the missing energy of one tick.
+  - A Large Generator that is off is not tripped by an overload; the network only holds its buffer. One that is starting goes on starting.
   - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
-- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
-- [ ] Sounds: running loop and out of fuel.
-- [ ] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
+- [x] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
+- [x] Sounds: a stand-in running loop that the lead picked; start and stop are silent until the artist delivers (D977).
+- [x] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
 
 #### Config (defaults)
 
@@ -3591,17 +3601,17 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 #### Produces and art
 
 - **Produces:** `GeneratorBlockEntity` (large).
-- **Art:** see Art list → Power (the Large Generator rows). Not done until those rows are Done (no Placeholder, no To check). The item sprite and the screen art have no maker yet: the task plan says how each is made, under the art rules (no significant new art unasked).
+- **Art:** see Art list → Power (the Large Generator rows). The package may close with the three sound rows open (D977). The item shows the machine's model and needs no sprite. An agent makes the screen frame from the Basic Generator's (D310).
 
 #### Acceptance (both loaders)
 
-- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the network status.
+- The Large Generator GUI screen shows four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status.
 - The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
 - The drawers follow the load: none at idle, 4 at half load, 7 at full load.
 - GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
 - GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
 - A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
-- GameTest, with the F1.11 test consumers: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
+- GameTest, with the F1.11 test consumers: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 19.8 s (396 ticks), then trips. It stays off after the extra load is gone. Two pump clicks start it again.
 - GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
 - Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
 - A conduit that touches the port block of the Large Generator meets the middle of the port.
@@ -3702,37 +3712,38 @@ None.
 F1.13 moves both loaders to GeckoLib 5.5.8 and fits the dinosaur animation code to it (D412).
 
 - **Size:** S
-- **Depends on:** F1.5b and F1.6 merged, so one shared in-game round checks all three on the new version.
+- **Depends on:** F1.5b and F1.6 merged. Its scenes run in the shared round of F1.7 and F1.11b (lead, 2026-12-21).
 - **Lane:** 1.
 - **Blocks:** F2.3, whose layers build on the GeckoLib 5.5.8 blend code. The M1 exit gate.
 - **Touches:** `gradle.properties`, `build-logic/src/main/groovy/multiloader-common.gradle`, `fabric/build.gradle`, `fabric.mod.json`, `RestartableAnimationController`, `DinoAnimator`, `Dinosaur.registerControllers`, their two unit tests, and the comments and docs that name the old versions.
 
-**In game:** machines, feeders and fences animate smoothly on a world of any age. Today they move in half-tick steps after about 58 hours of play on one world. Dinosaurs blend between walk, run, idle and actions as they do now, with no snap.
+**In game:** a feeder's door moves smoothly on a world of any age. Today it moves in half-tick steps after about 58 hours of play on one world. Machines and fences play no GeckoLib clip, dinosaurs do not depend on the world's age, and every later block with a GeckoLib clip is safe too. Dinosaurs blend between walk, run, idle and actions with no snap, and no bone jumps when a clip starts from a settled pose.
 
 #### What changes in GeckoLib
 
-Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). Not yet compiled or run with the mod. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
+Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8). The mod builds and passes its unit tests and server GameTests on 5.5.8 on both loaders (2026-12-21); nobody has looked at it in game yet. Fabric also gets the 5.5.6 fixes: the easing of pre and post keyframes, and the start and end of smooth (catmull-rom) easing.
 
 | Change | Effect on the mod |
 | --- | --- |
-| `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps (D412) |
-| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reaches Molang. Its unit tests read the clock directly, so they can stay green while the clock does nothing in game. Six clip files use Molang time: Brachiosaurus, Gallimimus, Triceratops, both Tyrannosaurus files and Velociraptor |
-| A clip that blends out keeps its own Molang time | It can replace the reason for the carried clock: the old pose no longer jumps to time 0 in a blend |
-| `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It can replace a part of `blendToRest` |
+| `ClientUtil.getCurrentTick` adds the partial tick as a double | Fixes the half-tick steps of the feeder, the only block that plays a GeckoLib clip on game time (D412) |
+| `query.anim_time` reads the time of the clip point that is drawn, not `AnimationController.getCurrentAnimationTime()` | The carried clock of `RestartableAnimationController` no longer reached Molang, so F1.13 removed it and the unit tests that read only the clock. Five clip files use `query.anim_time`: Brachiosaurus, Triceratops, both Tyrannosaurus files and Velociraptor. The Gallimimus uses `query.life_time`, which did not change |
+| A clip that blends out keeps its own Molang time | It replaces the carried clock: the old pose no longer jumps to time 0 in a blend |
+| `PlayState.STOP` ends a loop. `setAnimation` starts the same clip again after a stop | It does not replace `blendToRest`: GeckoLib's end blend starts from the clip's end pose and runs at the controller's speed |
 | `isAnimatingBones` is false when neither the clip nor the clip before it has bones | `blendToRest` and the hand-over read it |
 | Additive mode keeps a bone's model rotation | The fault behind D341 is fixed. D341 stays: F2.3 needs a weight and a bone filter for the head overlay, and GeckoLib's additive mode has neither |
-| Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker |
+| Flat cubes get their light from another side | The flat parts of both fence posts (14 cubes) and the Velociraptor (2 cubes) can look lighter or darker. The Egg Printer has one cube of size 0, the contact of its cable port, flat on z. North and south have one shade, so 5.5.8 changes nothing there |
 
 #### Steps
 
-- [ ] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
-- [ ] Compile both loaders and run the unit tests before any code change. Write down each failure.
-- [ ] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
-- [ ] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
-- [ ] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
-- [ ] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
-- [ ] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
-- [ ] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
+- [x] Pin 5.5.8 for `common`, NeoForge and Fabric with the one property `geckolib_version`. Remove `geckolib_fabric_version` and its comment. Both loaders then ask players for GeckoLib 5.5.8 or newer.
+- [x] Compile both loaders and run the unit tests before any code change. Write down each failure.
+- [x] Add a unit test that reads a bone moved by `query.anim_time` through GeckoLib's own evaluation, not through the controller's clock. It covers walk to run, idle to walk, and a stop. It shows what a player sees on 5.5.8.
+- [x] Carried clock: if that test shows no jump without it, remove the clock (`SwitchClock`, the clock fields and the `getCurrentAnimationTime` override) and the tests that only check it. If a jump stays, fix it in the pose that GeckoLib draws.
+- [x] `blendToRest`: use GeckoLib's own stop if it blends from the same pose over the same ticks. Else keep it.
+- [x] Keep what 5.5.8 does not replace: `forceAnimationReset`, the start from rest, the hand-over between the two controllers and its rest keys. Remove one only when a test shows that GeckoLib now does the same.
+- [x] A clip that replaces a clip on the same controller gets the rest keys of the hand-over, so a transform that the new clip does not key eases to rest and does not jump. A change inside a running ease-in stays as it is (F2.3).
+- [x] Check the F2.3 bone position listener on 5.5.8: the position is still the bone's pivot, in world space.
+- [x] Update the comments and docs that name 5.5.5 or 5.5.6 as the current version: the Javadoc of the touched classes, `docs/codebase-analysis.md`, `docs/dinosaur-hitboxes-and-movement-design.md` and, in this file, the F2.3 facts and the additive controller line of the global constraints. Closed packages stay as they are.
 
 #### Out of scope
 
@@ -3745,7 +3756,7 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 - `git grep geckolib_fabric_version` finds no build file, and both mod files ask for GeckoLib 5.5.8 or newer.
 - Unit test: at a game time of more than 58 hours, two partial ticks 0.1 apart give two different GeckoLib ticks, 0.1 apart.
 - Unit test: no bone jumps on the first frame of walk to run, idle to walk, walk to stop and a repeated attack.
-- In the shared in-game round: the existing scenes with a dinosaur, a machine and a fence pass. A golden picture that differs only in the light on a flat part goes to the lead as one before and after pair.
+- In the shared round of F1.7 and F1.11b: the existing scenes with a dinosaur, a machine and a fence pass. A golden picture that differs only in the light on a flat part goes to the lead as one before and after pair.
 
 ---
 ## M2. Dinosaurs
@@ -3840,6 +3851,7 @@ F2.0 builds one brain skeleton for every dinosaur: an activity ladder, need and 
   - A follower on a journey leaves the line to eat or drink only at an urgent need (below 25 %).
   - It rests on a roaming journey only at critical stamina, and on an urgent trip when tired.
   - REST does not start while hunger or thirst is urgent.
+  - HUNT does not start while the animal knows a stocked feeder of its diet that it can reach. FEED runs, and the animal eats there (D979).
   - IDLE holds the F2.6 noise check, `InvestigateNoise`, below flee, fight, hunt and sleep (D713).
   - AVOID and FIGHT ignore the REST schedule.
 - [ ] **An interrupted behaviour lets go (BD-33, row M1b).** One ledger per animal records which behaviour wrote each shared slot: walk and look targets, food and water targets, pose flags (eating, drinking, attacking, roaring) and feeding claims. When an activity leaves the active set, each slot that its behaviours still own is cleared in that tick, and a walk path stops. A normal end clears nothing, so a walk handed to the path walker goes on.
@@ -3988,7 +4000,7 @@ Spec F2.0 "Feeding together".
 - [ ] **Carcasses.** The F2.1 carcass uses the same spot model: its body box gives its edge, and the spot model sets how many eat at once.
   - The carnivore rules stay: rank order and scavenging.
   - A starving animal does not eat a mate.
-- [ ] **Feeder animation.** A feeder opens when the first hungry animal claims a spot or joins its queue. It closes by the F3.3 rule when no claim and no queue is left.
+- [ ] **Feeder animation.** A feeder opens on its feeding timer and closes by the F3.3 rule: 100 ticks with no bite, or at once when it is empty (D193, D194). A claim or a queue never opens it.
 
 #### Contentment
 
@@ -4237,6 +4249,9 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - Attributes come from `SpeciesData` at spawn and on `/reload`, not from the egg. The dinosaur caches its `SpeciesData` reference and writes attributes on change only.
 - After the species and diet listeners finish one reload, one error per species or variant names every unresolved reference: special gene, animation alias and its attack clip, `body.weight_class`, variant texture sets and named-variant skins, fossil set, and every diet item id. Each loader keeps its own fallback: D436, the dropped diet pick, the skipped diet file, the omitted fossil set (BD-34, row G100c).
 - Turn rate (D757, BD-16): species `movement.turn_rate_deg_per_tick` (2 to 30, default 10), read from the animal's skin-set profile and multiplied by the F2.0 Agility factor, sets the body's top turn per tick. Steering turn cost, the turn easing and the body catch-up (max(15°, 1.5 × top turn)) read it.
+  - Young animals turn faster (D965). `movement.hatchling_turn_rate_deg_per_tick`: Tyrannosaurus 15, Velociraptor 20, Dilophosaurus 18, Gallimimus 20, Triceratops 15, Brachiosaurus 12. It falls in a straight line to the adult's rate. A turn speeds up and brakes in proportion to the top rate.
+- Ground speed (D960): `movement.walk_speed` and `movement.run_speed` in blocks per second. Tyrannosaurus 2.2 and 6.5, Velociraptor 2.2 and 7.0, Dilophosaurus 2.3 and 6.2, Gallimimus 2.8 and 6.4, Triceratops 1.4 and 4.6, Brachiosaurus 1.3 and 2.4. The movement attribute follows the walk speed.
+  - A hunter chases at its run speed (D969). It gives the hunt up when its stamina is empty, and hunts again after its rest.
 - Species data also holds `behaviour.hearing` (D716), `behaviour.blind_spot_degrees` (D717), `behaviour.cornered_defence` (D711), `behaviour.lead_snap_distance` (D788) and `mouth.spit_opening` (BD-38, row G95a). Each is checked at load, and a bad value fails the file (D436).
 - One species generation goes from `/reload` to every client in one step, so a client never moves animals with a mix of old and new values. The sync payload carries the generation number (BD-39, row B1b).
 - A documented species sample, `docs/samples/species/example_species.json`, lies outside every data folder and sets every known key with a note (BD-39, row G100b).
@@ -4246,8 +4261,12 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Size, hitbox and stats interpolate. No step thresholds.
   - Maximum health follows the square root of the growth fraction, so a young animal gets tougher early: at 25 % grown it has 50 % of the way from hatchling to adult health, at 50 % grown 71 % (D485). The other stats grow in a straight line, and size follows its D155 curve.
   - Hatchling start values, as a share of the adult value: health 0.08 and attack 0.08 (the hatchling size ratio), speed 0.6. They are config values, tuned in playtest.
+  - A hatchling has 8 % of the adult's armour and the adult's stamina (D968). The speed share is a share of the ground speed.
+  - An animal reaches infant size (32 %) at 25 % of its growth time, `growth.infant_fraction` (D959).
   - Test: a hatchling walks to a feeder and to water and eats and drinks at once after the hatch.
-  - When growth raises maximum health, current health rises by the same amount (proposal, lead decides).
+  - When growth raises maximum health, current health rises by the same amount (D958).
+  - An animal with no room for the larger box keeps its size until it has room. Its stats grow on (audit finding 122).
+  - A golden dandelion does nothing to a dinosaur: every type is in `#minecraft:cannot_be_age_locked` (D966).
   - A change of maximum health (reload, config, size, genes, growth) keeps the missing health: a dead animal stays dead, and health never drops below 1. One wrapper runs every such change, so a wound moves once (BD-39, rows B13b, G9a).
   - F1.5 scales the end point by the `size` gene and the variation.
   - Fix the four flags read from one key.
@@ -4279,7 +4298,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Re-test spinning on block edges after F2.5's arrival fix.
 - Culling box comes from the posed, scaled body, under 204,800 blocks³ for Sodium.
   - Fallback (BD-35, row B150b): the box is built once per client tick from the core and part boxes. An invalid part box is left out. On an invalid core, or a volume of 204,800 blocks³ or more, the last valid box serves for one tick, then today's built box, then the vanilla box. One log line per species per reload.
-- Apply the species tracking range (M0.B00).
+- Tracking range: 10 chunks for every species, as today (D964).
 - `FenceAwareNodeEvaluator` uses the mob-aware path check across the whole body width. The herd work's `BodyFit` probe already does this and ports in M0.
   - The search climbs only what the body steps (BD-34, row B23a). The growth step writes the F2.5 step height into `STEP_HEIGHT`. A floor rise above the step height gives no node, except on a two-block jump edge (D754). A walking step up through a fence-like, taller-than-1-block or gapped step zone is blocked (D387). A jumper reaches a fence top only by a jump edge (D754).
   - Goal tolerance (BD-34, row B53b): a target counts as reached within half the body's footprint cells, plus 1 when the goal cell is water the animal swims in.
@@ -4306,8 +4325,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - A very thirsty animal that stands in water drinks where it stands (D384).
   - A hunter may chase prey that stands in water while the prey is not fully under water (D384).
   - **Bank toll (D743, BD-15, trial):** a path pays 4 extra cost at each step that changes between land and water, wadeable water and fords included. A swim along the bank pays nothing more. `water.bank_toll` 0 turns the trial off.
-  - **Swim sprint (D755, BD-15):** an animal that flees, or hunts in its run phase, swims up to 1.5 × its calm swim pace, at the running stamina drain. The factor builds up and falls off over the D525 times for its size. Below a third of its stamina, only a fleeing animal sprints.
-  - **Calm swim (D755):** calm swimming drains stamina at half the running drain: full to empty in 120 s.
+  - **Swim sprint (D755, BD-15):** an animal that flees, or hunts in its run phase, swims up to 1.5 × its calm swim pace. A swim sprint empties a full stamina bar in 60 s (`needs.stamina_run_seconds`). The factor builds up and falls off over the D525 times for its size. Below a third of its stamina, only a fleeing animal sprints.
+  - **Calm swim (D755):** calm swimming drains stamina at half the swim-sprint drain: full to empty in 120 s.
   - **Tired swimmer (D755):** a calm swimmer below a third of its stamina that does not flee, fight or hunt heads for the nearest bank.
     - It tries the climb-out ledge search first, then 8 rays out to 32 blocks and at most 3 path searches. A ray stops at a column that is not ticking, so it never loads a chunk.
     - With no bank in reach, it keeps its goal at the calm pace and searches again after 200 ticks.
@@ -4330,6 +4349,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 - Death: implement `tickDeath`. A carcass stays for `needs.carcass_ticks` (24,000, one in-game day), then decays.
 - Drops: raw meat per species, fresh bones and tissue (remains for F2.7).
+  - Meat is the mod's own items with the values of beef and steak: raw 3 hunger and 0.3 saturation, cooked 8 and 0.8, in `#c:foods/raw_meat`, `#c:foods/cooked_meat` and `#minecraft:meat` (D962). Fire cooks it (audit finding 113).
+  - Death experience (D967): 6 × body width × days grown, doubled for carnivores, at most `body.death_xp_cap` (500).
 - Special drops: only the Velociraptor toe claw, the Triceratops horn and the T. rex tooth. No other species drops teeth.
 - Carcass stages:
   - `CarcassEntity` is a plain entity with no AI, sized from the dead animal's box. It stores species, growth fraction and a meat pool that starts at species hunger × growth fraction.
@@ -4338,7 +4359,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - A scavenger bite takes one share from the pool into the biter's hunger, with no item entity.
   - A take-away (F2.4, D760) takes one share from the pool as a carried piece, as a bite does (BD-21 part A).
   - Mates share the carcass by the F2.0 feeding spots. The carcass box gives the edge. Within a group the higher dominance eats first, then the longest wait.
-  - The last stage leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
+  - The last stage of an animal that was more than 75 % grown (`body.remains_min_growth`, D961) leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
+  - A younger animal leaves meat only. A player who may not build harvests nothing (audit finding 131).
   - It decays when the pool is empty or the time ends.
   - The renderer draws the species model in its own `dead` pose (F2.3).
   - The carcass shows its age (D526): the renderer tints the skin darker and less saturated in 4 steps over `needs.carcass_ticks`, from the synced death tick. A code tint only, with no overlay texture. The step amounts are start values for playtest.
@@ -4357,9 +4379,13 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 - `MobCategory.CREATURE` with `persistenceRequired`, not `MONSTER`.
 - No dinosaur of any species or age takes damage from a sweet berry bush (D793, BD-30). `isInvulnerableTo` returns true for `DamageTypes.SWEET_BERRY_BUSH`: a fixed key, not a tag. The bush does not slow it either: `Dinosaur.makeStuckInBlock` skips the speed multiplier for the bush and keeps the fall reset. Cobwebs, powder snow and other blocks still slow it. The bush's path type stays vanilla's. Cactus, fire and lava still hurt every species.
+- Push by weight (lead, 2026-12-21; audit item A-101): when a dinosaur and a living entity touch, each body moves by the other's share of the total mass.
+- A dinosaur of any size is drawn to at least 48 blocks at the normal view scale (audit finding 219).
 - Memory registry: unique ids for `HAS_GROUP` and `IS_GROUP_LEADER`. Remove the 15 unused types.
 - Move client-only effects from `Dinosaur.tick` to `aiStep` or server events, so off-screen animals play no footsteps or roars. Audit `Dinosaur.tick`.
-- Prey tables come from `SpeciesData.prey_preferences` by clade, players and villagers included. The `canTarget` overrides respect the parent result.
+- Prey tables come from `SpeciesData.prey_preferences` by clade. The `canTarget` overrides respect the parent result.
+  - The Tyrannosaurus, Velociraptor and Dilophosaurus hunt every animal that is not too strong for them: all vanilla animals, villagers and players. Monsters, golems and armour stands are never prey (D963).
+  - The Tyrannosaurus hunts a Velociraptor, and another Tyrannosaurus that is not its family, only when it starves.
 - Entity-type tags `projectnublar:clade/<clade>` give a creature of another mod a prey clade. Optional entries load with no error when that mod is absent. A type in two clade tags gets no tag clade and one warning. A running hunt reads the clade again at its running check (BD-39, row G144b).
 - An animal that drinks does not die of thirst. Fix the dehydration counter and the extra need drain on load (`DinoNeedsUtils.java:153-208`, `Dinosaur.java:783-868`).
 
@@ -4600,7 +4626,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - The same hit moves an adult Velociraptor less than 45 % as far as its hatchling, and the hatchling as far as a pig (± 10 %). An adult Triceratops moves less than 0.05 blocks. A blast and a wind charge move each by the same share. The results are the same with the scale mode on and off (D741).
 - A Triceratops hatchling in deep water settles at its species file's waterline and never rises above that line. A test pack that sets the Gallimimus `body.waterline` to 0.35 makes a swimming adult settle at 0.35 of its height. Each of the six species files writes its own `body.waterline`. Playtest: check each species' float height against its model (D742). A Gallimimus on a bank whose depth goes above and below its wade depth every block changes mode exactly twice (BD-15, row I6).
 - A feeder across a river: a route with one crossing beats a route over a sand-bar island that is 4 cheaper with no toll. With `water.bank_toll` 0, the island route wins (D743).
-- A Gallimimus that flees a raptor across a pond reaches 1.5 × swim pace in 6 ticks, at the running drain. A calm swimmer drains half that. A calm swimmer below a third of its stamina swims to the nearest bank, climbs out and does not swim again until two thirds. In a 120 × 120 lake it keeps its goal and searches once per 200 ticks (D755).
+- A Gallimimus that flees a raptor across a pond reaches 1.5 × swim pace in 6 ticks, at the swim-sprint drain. A calm swimmer drains half that. A calm swimmer below a third of its stamina swims to the nearest bank, climbs out and does not swim again until two thirds. In a 120 × 120 lake it keeps its goal and searches once per 200 ticks (D755).
 - A Triceratops leaving a feeder in a 4-wide pen backs 1 to 3 blocks, never above walk speed ÷ 3, then turns. With a wall behind it, it does not back. A Gallimimus with its threat behind it never backs (D753).
 - An adult Velociraptor reaches food on a 2-block ledge with no ramp. An adult Velociraptor and an adult Gallimimus jump an oak fence on level ground to reach food; a Gallimimus at size ratio 0.7 does not. A Gallimimus in a Low Security paddock with a 1-block mound touching the fence never leaves in 6,000 ticks while the fence is powered, and jumps out from the mound with the power off. On level ground it makes no jump at a Low Security fence. Power switched on between planning and launch: no launch. A Gallimimus hatchling does not jump a 2-block rise (D754).
 - Each species at growth 0, 0.25, 0.5, 0.75 and 1.0 walks through age-3 berry bushes for 100 ticks, keeps its health and its open-ground speed. A pig on the same path loses health and slows. Cactus, fire and lava still hurt each species (D793).
@@ -5013,7 +5039,7 @@ What needs each added clip:
 - Rename the Triceratops `Sprint ` and `injured` clips to `run` and `flinch` if they are the same motion.
 - Wire `RUN_ANIM`. Read flinch lengths from the animation file.
 - Walk starts at 0.05 and run at 0.2 blocks per tick (start values). F2.4's running state reads the same signal.
-- Walk speed, run speed and the walk-to-run switch are per species, in the species data: value open, lead decides.
+- Walk speed, run speed and the walk-to-run switch are per species, in the species data. The two speeds are set (D960). The switch: value open, lead decides.
 - Reverse (D753, BD-16): while the synced `REVERSING` flag is set and the speed along the body facing is below −0.015 blocks per tick, the active model's walk clip plays backward on a falling gait clock. If the GeckoLib 5 gait path cannot pose a falling time with no snap at the loop seam, the walk clip plays forward at the backward speed. A backward knockback with the flag clear plays the normal gait.
 - Two-block jump (D754, BD-16): the Velociraptor Nublar model plays `jump/fall` during the jump. The Sorna model and the Gallimimus keep their gait clip through the jump.
 - Swim (D742, D755, BD-15 part F): while the synced swim flag is set and the animal moves, a model with a Done swim clip plays it. Its speed = the observed horizontal speed ÷ the calm swim pace, held to 0.5 to 1.5. A model with no Done swim clip plays what the F2.3 clip availability gives. A wading animal walks.
@@ -5146,7 +5172,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - A Nublar bone updater samples the overlay clip with its own clip clock and adds the clip's angles to the pose below. It fades in and out.
   - Rotation and position add the clip's offset from the rest pose, times the layer weight. Scale multiplies the pose below by 1 + (clip scale ÷ rest scale − 1) × weight. A bone's rest rotation is never added twice and never dropped (D403, AZ2).
   - The sampler keeps each bone's last keyframe index and continues from it. A loop or a jump falls back to a binary search over the keyframe times. It makes no object per frame (D403, AZ9, F2.2).
-  - It does not use GeckoLib's additive mode. In GeckoLib 5.5.5 and 5.5.6 that mode drops each keyed bone's model rotation, and 14 to 26 head, neck, jaw and tail bones per species have one.
+  - It does not use GeckoLib's additive mode. That mode has no weight and no bone filter (D341). GeckoLib 5.5.8 fixed the dropped model rotation of 5.5.5 and 5.5.6.
   - Today only the Triceratops `speak`, `lookleft`, `lookright`, `headshake`, `sniffair`, `attack1` and `attack2` key none of the walk bones. Other look and speak clips qualify after the static-bone cleanup.
   - Warning over a slow walk: when a T. rex, Triceratops or Brachiosaurus walks during its `roar`, the legs, hips and root play the walk and the overlay keeps the roar on the rest of the body, with no jump at the switch. At a run the roar fades out. Standing or turning in place, the whole body plays it. Another species joins when its warning clip is Done. Visual only: hit parts, server timing and events do not change (BD-36, row B127b).
 - [ ] Head look:
@@ -5309,7 +5335,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 - [ ] Clean-up: idle effect buffers (swipe ring, wake point, crossing samples) go after 100 ticks with no write. Client-wide effect state drops an animal's entries when it leaves the client level, and clears on a level change and on disconnect. No static field holds a level or an entity (BD-36, rows B164a, B163a).
 - [ ] Effects start at the body part (D339):
   - Mouth effects start inside the mouth, between the upper and the lower jaw (D500). They never start at a jaw tip or at a bone pivot. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
-  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.5 (Fabric) and 5.5.6 (NeoForge). The position is the bone's pivot.
+  - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.8 on both loaders. The position is the bone's pivot. The world position takes the animal's position without the partial tick, so for a moving animal it is up to one tick of movement ahead of the drawn bone.
   - Per species, species data holds the mouth points, measured on the posed model: a throat point inside the mouth, an opening point between the front teeth or beak tips, and the mouth line from the jaw hinge through the opening. For an effect outside the mouth, the effect bone is the existing bone whose pivot sits nearest the place, with an offset where the pivot is too far away. No model change.
   - For each spitting species, F2.3 measures `mouth.spit_opening` in the `spit` clip's release pose, with the D500 effect-bone offset (F2.6; BD-38, rows G95a, G42a).
   - A yawn starts in the mouth. A sneeze and a snort start at the nostrils (D514).
@@ -5513,9 +5539,9 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - No bone turns the head: the brain turns the vanilla head, and nothing reads it. Eight synced clip flags are never set, among them the look and turn flags.
 - Breathing sway adds to every clip with the Gallimimus amounts.
 - The shipped Gallimimus `move.walk` slides each foot 5 to 7.5 px forward when it lands. `move.walk` and `run` sink a foot about 1 px into the ground. `sentry` has keys 0.01 s after its end. The clip proof of 2026-11-03 found these. Nobody has seen them in game yet.
-- GeckoLib 5.5.5 and 5.5.6 additive mode drops a keyed bone's model rotation, also on the newest GeckoLib branch.
+- GeckoLib's additive mode has no weight and no bone filter. 5.5.8 fixed the dropped model rotation.
 - Clip files total 12.4 MB; the T. rex file is 5.7 MB.
-- Fabric builds against GeckoLib 5.5.5 and NeoForge against 5.5.6. `RestartableAnimationController` uses 5.5.6 internals.
+- Both loaders build against GeckoLib 5.5.8. `RestartableAnimationController` uses 5.5.8 internals.
 
 **Changed since last review:** The blink sweeps the lid down and up row by row (D745). Clip aliases in species data (D744). Blinking on rigs with an eyelid layer, open eyes while resting awake, and moving pupils after Beta (D745). The wound kind follows its cause in three tag groups, with a puncture decal (D794). From the research designs (BD-22, BD-30, BD-36): an attachment baseline test and event-name checks, a strike claim on the striking limb, a warning roar over a slow walk, a short-way and steady head look, a gait phase that ignores jumps, effect records, clean-up and per-species switches, clocks for foggy breath and sleep bubbles, water crossings, a wake and a water budget, a swipe trail, a seeded spit splash, a voice gate, hearing ranges per sound, calls that wait for the ground, soft calls, and regression tests for blends and clip events (C5). Walk and run mix around the switch speed, once D292 sets the speeds (D411). One layer runner applies the code layers: each has a weight and a fade, none drifts or pops, and a draw never steps a layer. The tail lag grows toward the tip and stays out of the legs and the ground. The head overlay keeps each bone's rest rotation and continues from its last keyframe. A layer weight eases back when a clip ends early (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). The footsteps of one species share a pool per client (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each footstep key names its foot (D406 to D409). The dust ground factors start at 1.5 on loose ground and 0.5 on hard ground (D410). T. rex breathing and low growls follow its action: code starts walk, run, idle and eat sounds at set rates (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow and blood overlays build up and fade, draw in 4 steps from fill-order masks, and wash off in water (D366, D367, D369). Wet skin below the waterline and on the back in rain (D368). Sand, dirt and mud coats are in Beta, each its own layer, from walking and resting (D370 to D372). A body pose layer runs between the footfall bounce and the leg IK (D380). Short sounds never stream, every dinosaur sound varies in pitch and volume, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour, and the run fallback spawns by a chance from speed (D357, D358). Long-lived particles update less often far away (D359). Each animal breathes on its own phase and rate (D360). Head overlay clips play through a Nublar bone updater, not GeckoLib additive mode (D341). Breathing sway runs before the leg IK (D342). Effects start at the bone nearest the tip, with the listener on only when an effect can start (D343). A clip check in the unit tests (D344). Gallimimus walk and sentry fixes go to an agent (D345). No turning on the spot (D346). A light footfall bounce and control bones (D347, D348). Exact springs for tail lag and head look. The artist's GeckoLib plugin is 4.2.5. Agents make no new clips; the artist makes every new clip (D331). A quality bar and clip checks for every clip. Head look, neck reach, tail lag and an additive overlay controller for head clips are in Beta (D333). Panting breath, effects from bone positions, and a dust trail of agent-made dust sprites tinted by the ground (D338 to D340). Turn lean waits until after Beta (D337). Every species gets own clips and sounds, placeholders count as missing. Per-species warning sounds. Only T. rex and Velociraptor have nesting clips. Limp in Beta below 30 % health. Get-up idle fallback is development only. Gallimimus gets blood effects. Screen shake for three large species. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down. Two art-tool proposals wait for the lead (D320, D321). The screen shake rule is set (D324, D395, D396). A hit leaves a wound decal sized by the attacker, and some wounds heal into scars (D485).
 ### F2.4: Needs
@@ -5565,7 +5591,7 @@ F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each n
   | --- | --- | --- |
   | Hunger drain | Full to empty in 2 in-game days | A healthy animal eats once or twice a day and never falls below 25 % |
   | Thirst drain | Full to empty in 1 in-game day | A healthy animal drinks once or twice a day |
-  | Stamina drain | Full to empty in 60 s of running | The stamina-limited chase |
+  | Stamina drain | A run on land costs 4 points per second at every species, so a full bar lasts energy ÷ 4 seconds: Tyrannosaurus and Gallimimus 51 s, Velociraptor 37 s, Dilophosaurus 34 s, Triceratops 41 s, Brachiosaurus 61 s (D969) | The stamina-limited chase. The energy stat and gene set how long an animal can run |
   | Stamina regen | Empty to full in 120 s at rest, 240 s while walking | The journey start needs 75 % stamina after a 2 to 5 minute gap |
   | Bite | One bite per 60 ticks. Each bite takes one food item and adds its tier value | Eight Gallimimus fill from a shared feeder within 5 minutes |
 
@@ -5573,9 +5599,8 @@ F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each n
 - Running state comes from the actual movement speed each tick (F2.3's gait signal), not from a flag.
 - **Meal reserve (D772):** each completed meal sets the reserve to max(reserve, that food's value for the eater), at most the hunger maximum, so meals top up and never add. Costs: 0.00025 × the hunger maximum per block sprinted, 0.00025 × per melee strike, 0.005 × per Dilophosaurus spit that leaves the mouth. The reserve pays first; the rest comes off hunger in the next need step. The time drain never touches the reserve. Walking, wading, calm swimming, displays and healing cost nothing; a take and idle grazing fill nothing. Saved; no bar (BD-24 rule 4).
 - **Regen pause (BD-33, row B19b):** after each stamina spend, recovery waits `needs.stamina.regen_pause_ticks` (40). A sprint spends each step, so the pause runs from its last spend. The remaining pause is saved.
-- **Swimming (D755, BD-15 part D):** a swim sprint, or braking from a sprint, drains stamina as running does. Calm swimming drains `water.calm_swim_drain_share` (0.5) × the running drain.
+- **Swimming (D755, BD-15 part D):** a swim sprint, or braking from a sprint, empties a full bar in `needs.stamina_run_seconds` (60 s). Calm swimming drains `water.calm_swim_drain_share` (0.5) × that rate. Running on land uses its own drain (D969).
 - Fix these defects:
-  - `IS_HUNGRY` never clears.
   - The Drink distance differs from the walk distance. Use one close-enough distance.
   - `isSociallyDrained` reads stamina.
   - `tickSocial` is empty.
@@ -5636,7 +5661,7 @@ Stress start values for playtest (proposal, lead decides):
 
 - A chase ends when stamina reaches zero. `needs.hunt_cooldown_seconds` passes before the next hunt. Prey and players can escape.
 - Build: SBL `InvalidateAttackTarget.invalidateIf(stamina <= 0)`, then `HUNT_COOLDOWN` with an expiry and rest.
-- A new hunt needs the cooldown over and stamina above 0.33.
+- A new hunt needs the cooldown over and stamina above 0.33. After a chase that emptied the bar, the hunter first rests until its stamina is full (D969).
 - A pack hunt needs the leader's cooldown over and half the members above 0.33.
 - Each member that bites the kill gets hunger and the live-bait relief.
 - The cooldown counts down in one place.
@@ -5858,7 +5883,7 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `needs.stress_hysteresis` | 10 |
 | `needs.hunger_drain_days` | 2 in-game days from full to empty (D258) |
 | `needs.thirst_drain_days` | 1 in-game day from full to empty (D259) |
-| `needs.stamina_run_seconds` | 60 s of running from full to empty (D260) |
+| `needs.stamina_run_seconds` | 60 s of swim sprint from full to empty (D260). Swimming only, despite the name: running on land costs 4 points per second (D969) |
 | `needs.stamina_regen_seconds` | 120 s at rest from empty to full, twice that while walking (D260) |
 | `needs.bite_interval_ticks` | 60. Each bite takes one food item and adds its tier value (D261) |
 | `sleep.full_share` | 0.6 of the animal's own sleep window, as total sleep (D272, tuned in playtest) |
@@ -6133,7 +6158,7 @@ Build in this order.
   - Time from rest to full speed, start values: Gallimimus and Velociraptor 6 ticks, Dilophosaurus 8, Triceratops and Tyrannosaurus 20, Brachiosaurus 30. Braking takes two thirds of that time. A young animal uses the time for its own size. A proposal for playtest.
   - The Triceratops charge, the Velociraptor pounce and a startle keep their own timing.
   - The weight class (F2.1, D758) holds the time to full speed, and a species may override it. The start values above are the class values: light 6, medium 8, heavy 20, titanic 30 ticks. The clip speed follows the real ground speed, so no foot slides while the speed changes.
-  - Gait limit by stamina: below a third of stamina an animal does not sprint, except while it flees. At zero stamina it walks.
+  - Gait limit by stamina: below a third of stamina an animal does not sprint, except while it flees or is in a chase that has already started (D969). At zero stamina it walks.
 - [ ] A stuck ladder that changes the path.
   - Its last rung snaps to a clear spot, also with a player near. The spot is the centre of a block top within 1.5 blocks across and up or down, nearest first, in loaded chunks only. The box must fit there, and the block under the centre must hold it, read fresh in that tick. No fit: the position stays, the rung fails and the ladder's own retry follows (BD-37, row B81b). Key `ai.stuck.snap_reach_blocks`.
 - [ ] Leaves pass or break per species config.
@@ -6937,7 +6962,7 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
 - A Triceratops charges after `ramwindup`. A Gallimimus flees.
-- A Brachiosaurus that a player hits roars, then whips its tail. It does not flee.
+- A Brachiosaurus that a player hits whips its tail with no roar first. It does not flee.
 - A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
 - A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. A Triceratops with a baby within 8 blocks fights on. A Brachiosaurus never breaks off (D523).
@@ -7631,6 +7656,7 @@ Found by the F1.11 reviews. They matter once fence posts and pylons become flag 
 - A consumer on a powered network and an unpowered network keeps "powered" when the powered side is cut.
 - An endpoint that spans several cells needs its edge check by contact, not by one cell.
 - A network whose conductors sat in a chunk at level 34 is not rebuilt when that chunk comes back.
+- `PowerNetwork` counts supply from `hasFuel`, but the price needs an offer. This can cause a very rare needless trip (found by the F1.11b review).
 
 #### Today in the code
 
@@ -8565,6 +8591,10 @@ BH.1 removes dead code and makes a large park run at full speed on a server.
 - `Dinosaur.detectNewDay` casts the clock to `int` before it divides. Divide first.
 - `/data merge entity` on a live dinosaur drops its pending days-without-food and days-without-water counts until the next save and load. Keep the counts (D466).
 - Hunger, thirst and stamina are plain server fields at full precision, and every server rule reads them. A synced copy changes only when its value rounded to a step of 0.5 changes. An animal whose need values do not change sends no need data. The hover box and the Debug Stick read server values. If F2.1 keeps a synced head position, it syncs the offset from the entity in steps of 0.005 block (BD-39, row G149a; designs in `reports/Book of Dragons and FAUNA Engine designs.md`).
+- A structure pasted mirrored breaks every machine of more than one block: `MachineBlock` and the Large Generator have no mirror rule (F1.11b review).
+- After F3+T a machine's running loop stays silent until its next sync (F1.11b review).
+- `SyncingContainerBlockEntity`: the `setItem` with three arguments can write into an empty list (feeder, Incubator). Nothing reaches it today (F1.11b review).
+- `MachineBlock` has no `isPathfindable` rule (F1.11b review).
 
 #### Profiling
 
@@ -8700,6 +8730,7 @@ BH.3 proves, with agent tests only, that Nublar works beside popular mods.
 - [ ] **Popular mods by category** (the lead's list): entity, world gen, food, utility, tech, transportation, storage, magic, economy, adventure, game mechanics, optimization, management. The package plan picks the most-downloaded 26.2 mods of each category whose features meet Nublar's (spawns, biomes, items, recipes, energy, storage, entity AI), from public download counts.
 - [ ] Each mod runs as a test-only mod in an agent client or server GameTest run. It is downloaded from its official page with the lead's yes, free version only, and never shipped or declared as a dependency.
 - [ ] A fault found: fix it in Nublar where Nublar is wrong. Otherwise record the mod, its version and what breaks, for the release notes.
+- [ ] On NeoForge the Basic Generator offers no item access to the pipes of other mods. Add it (F1.11b review).
 
 **Acceptance:** each listed mod has an agent GameTest run beside Nublar with its result recorded; every Nublar-side fault found is fixed.
 
@@ -9312,7 +9343,7 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 | Egg Printer platform | F1.7 | Iron and Nether (quartz) | `UUU` / `IPI` | Approved |
 | Egg Printer body | F1.7 | Iron and Nether (quartz) | `QQQ` / `U.U` / `IRI` | Approved |
 | Leveling Sensor | F1.7 | Gold and Nether | `.A.` / `CRC` / `.O.`. A = nether quartz | Approved |
-| Bone meal from a cracked artificial egg | F1.7 | Lab output (failed print) | Shapeless: cracked artificial egg. Out 3 (proposal, lead decides) | Proposed |
+| Bone meal from a cracked artificial egg | F1.7 | Lab output (failed print) | Shapeless: cracked artificial egg. Out 3 (lead, 2026-12-21, D974) | Approved |
 | Incubator base (`incubator_base`) | F1.8 | Iron and Nether (quartz) | `IFI` / `UUU`. F = furnace | Approved |
 | Incubator nest | F1.8 | Iron | `I.I` / `INI`. See note | Approved |
 | Incubator lid | F1.8 | Iron | `LAL` / `I.I`. A = any light block | Approved |
@@ -9800,7 +9831,7 @@ These rows come from the final plan review of 2026-10-19. D258 to D261 carry def
 | --- | --- | --- | --- | --- |
 | D258 | F2.4 | Hunger drain rate. No source gives it. | Full to empty in 2 in-game days, `needs.hunger_drain_days`. Basis: a healthy animal eats once or twice a day and never falls below 25 %. Answered 2026-10-19 (lead): confirmed as the config default | Answered |
 | D259 | F2.4 | Thirst drain rate. No source gives it. | Full to empty in 1 in-game day, `needs.thirst_drain_days`. Basis: a healthy animal drinks once or twice a day. Answered 2026-10-19 (lead): confirmed as the config default | Answered |
-| D260 | F2.4 | Stamina drain and regen rates. No source gives them. | Empty after 60 s of running, full after 120 s at rest and 240 s while walking. Basis: the stamina-limited chase and the 75 % journey-start rule. Answered 2026-10-19 (lead): confirmed as the config defaults | Answered |
+| D260 | F2.4 | Stamina drain and regen rates. No source gives them. | Empty after 60 s of running, full after 120 s at rest and 240 s while walking. Basis: the stamina-limited chase and the 75 % journey-start rule. Answered 2026-10-19 (lead): confirmed as the config defaults. Changed 2026-12-21 (D969): the 60 s holds for a swim sprint only. A run on land lasts energy ÷ 4 seconds | Answered |
 | D261 | F2.4, F3.3 | Bite rate at food. No source gives it. | One bite per 60 ticks. Each bite takes one food item and adds its tier value. Basis: eight Gallimimus fill from one feeder within 5 minutes. Answered 2026-10-19 (lead): confirmed as the config default | Answered |
 | D262 | F1.5, F2.6, F2.7 | F2.6 and F2.7 read vision and low-light vision genes that F1.5 never registers, and the donor table gives no vision values. | Answered 2026-10-19 (lead): no vision gene. Night sight is part of the Nocturnal gene. Darkness at the target lowers the sight score; a cathemeral species takes half the diurnal cost, and the positive Nocturnal gene shrinks it. The sight range does not grow at night (D723) | Answered |
 | D263 | M0.P2 | Networking layer. Architectury, Common Networking and Balm overlapped on networking and config. | Answered 2026-10-19 (lead): vanilla custom payloads. Packets and codecs in `common`, one registration class per loader. Architectury for registration only (lead, 2026-10-25). No Architectury for networking or config, and no Common Networking. Balm stays for storage, Forge Config API Port for config | Answered |
@@ -9846,7 +9877,7 @@ These rows come from a review of the specs against mechanics in other games.
 | D289 | F1.10 | The 26.2 port draws the machine-screen sliders and dropdown arrows with vanilla's sprites, because vanilla removed the old slider texture. Should machine screens use their own look? | Answered 2026-10-25 (lead): yes. Sliders, dropdown arrows, buttons and text boxes on machine screens get Nublar sprites in the Sequencer style, in F1.10. Until the art exists they use the vanilla 26.2 sprites and plain code-drawn frames. D513 makes the look per machine | Answered |
 | D290 | F2.2, F1.5, F2.0, F2.5 | The Triceratops model has four horn sets, and each art file paints one set. The 26.2 port drew all four sets on every animal. Which horn set and horn colour does an animal show, and who chooses them? | Answered 2026-10-28 (lead): horn models and colours are "tied to genes so that players can modify". They are "passed down from parents to offsprings". Horn set and horn colour are look genes. Each animal shows one horn set in one horn colour. The player picks and edits both in the Sequencer. A bred young takes each from a random parent, one roll per trait. The colours are the art's colour files (Brown, Grey, Black), not a tint. Until the genes exist, each animal gets a random set and colour, fixed for that animal (M0.P2 Task 46). Open for the art team: the `v2` files and the Black/Yellow overlays (Art list question 22) | Answered |
 | D291 | F2.0, F2.1 | The plan has a water path cost and a "Swimming and wading" activity. Today an animal in deep water sinks to the bottom and drowns if it cannot climb out, as on 1.20.1. When does an animal wade, and when does it swim? | Answered 2026-10-28 (lead): dinosaurs "wade through water and then swim based on the depth to height ratio". There is "no vanilla floating". An animal wades while the water is shallower than a set share of its body height, and swims in deeper water. A swimming animal does not bob like a vanilla mob, at any depth. A wading or swimming animal climbs out where the shore lets it. The share is answered in D382 | Answered |
-| D292 | M0.B00, F2.3 | Every species walks and runs at the same body speeds. Each species' walk and run clips show its own pace, so the feet slide, as on 1.20.1. The species data has a `speed` stat, but no walk speed, run speed or walk-to-run switch per species. What are they? | Lead (2026-10-28): "It was more the speed of their walking itself. And it's still not much better as there is still a sliding effect." Each species gets its own walk speed, run speed and walk-to-run switch. The values: value open, lead decides. Until then, every species keeps the shared body speeds | Lead decision pending |
+| D292 | M0.B00, F2.3 | Every species walks and runs at the same body speeds. Each species' walk and run clips show its own pace, so the feet slide, as on 1.20.1. The species data has a `speed` stat, but no walk speed, run speed or walk-to-run switch per species. What are they? | Lead (2026-10-28): "It was more the speed of their walking itself. And it's still not much better as there is still a sliding effect." Each species gets its own walk speed, run speed and walk-to-run switch. The walk and run speeds are set (2026-12-21, D960). The walk-to-run switch: value open, lead decides | Lead decision pending |
 | D293 | F3.3 | In the lead's playtest of 2026-10-28, the Small Carnivore Feeder platform does not rise smoothly, and the meat shows only at the top. The meat shows all or nothing. How do the platform and the meat look? | Answered 2026-10-28 (lead): "There's a lot of glitching as the platform rises and meat only appears when the platform hits the top - note this for later to fix". "Also the meat chunks should disappear chunk by chunk as the dinosaurs eat from it". A carnivore platform rises smoothly, with the meat on it for the whole rise. As dinosaurs eat, the meat pieces disappear one at a time, in step with the food left. The fix is F3.3 work | Answered |
 | D294 | F3.1 | In the lead's playtest of 2026-10-28, the black outline and the collision box of a fence post do not turn with the post. They are a fixed upright box (`DEFAULT_SHAPE`) or the wire boxes. Only the aim check uses the turned post shape (`cachedShape`). Same on 1.20.1 (Forge). Parity row F9 covers the wire outline only. Does the plan add an outline and a collision box that turn with the post? | Answered 2026-10-28 (lead): "Add to plan, later". The outline and the collision box of a post turn with the post. The fix is F3.1 work | Answered |
 | D295 | F1.11 | In the lead's playtest of 2026-10-28, a placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1. The plan has a model only for the Basic Generator. What does the Creative Generator look like? | Answered 2026-10-28 (lead): "check 1.12.2 for the textures, it should be there". The Creative Generator is the 1.12.2 creative power block: a plain cube (parent `block/cube`) with the five 1.12.2 coal generator textures `textures/blocks/coal_generator_{bottom,front,left,right,top}.png` (`Dumb-Code/ProjectNublar`, branch `master`). The Basic Generator keeps its `.tbl` model conversion. The Art list has the row | Answered |
@@ -10382,7 +10413,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D720 | R04, M0.B00 | Should a tamed animal collapse and recover instead of dying? | Answered 2026-12-08 (lead): yes, as a server switch, off by default. This adds a second server switch to D29. An eligible collapse comes before a D535 killing hit; actual deaths still use D535. Answered 2026-12-09 (lead, D804): moves to R04 with its switch. | Answered |
 | D721 | F4.1, F1.12 | Should a paleontologist visit a player after the first fossil? | Answered 2026-12-08 (lead): yes. One paleontologist visits each player once after that player's first fossil and sells the existing digsite maps. Its maps-only offers are an exception to D215; D210 stays (a map is offered only if its site exists) | Answered |
 | D722 | F2.0, F2.4, F2.6 | Does the Stress Tolerance gene change more than the stress threshold? | Answered 2026-12-08 (lead): yes, both new effects. It also moves the drowsy chance (1 in 40 to 1 in 24 per second, around 1 in 30) and the retreat ratio (1.5 to 2.5, around 2). The D523 re-check uses the new ratio; its low-health override and its fight-on cases stay. The F2.4 drowsy roll uses the same gene | Answered |
-| D723 | F2.6 | Which terms make up the sight score, and what takes the place of the night range factor? | Answered 2026-12-08 (lead): all terms, and light replaces the night factor. Score = 1 − distance ÷ sight range − angle penalty − up to 0.3 for a small target − 0.35 in water − 0.8 × (1 − light ÷ 15). Notice chance = activity level × score. The Nocturnal gene shrinks the darkness term (+50 % halves it, +100 % removes it, a negative value adds nothing); a cathemeral animal takes half of it. The sneak range factor is dropped; the 25 % sneak level and the small-target term stay. D112 and hyper intelligence add once to the chance. This changes D262. Answered 2026-12-09 (lead): the score and its chance also decide when an animal first notices another animal; once noticed, plain line of sight keeps the target | Answered |
+| D723 | F2.6 | Which terms make up the sight score, and what takes the place of the night range factor? | Answered 2026-12-08 (lead): all terms, and light replaces the night factor. Score = 1 − distance ÷ sight range − angle penalty − up to 0.3 for a small target − 0.35 in water − 0.8 × (1 − light ÷ 15). Notice chance = activity level × score. The Nocturnal gene shrinks the darkness term (+50 % halves it, +100 % removes it, a negative value adds nothing); a cathemeral animal takes half of it. The sneak range factor is dropped; the 25 % sneak level and the small-target term stay. D112 and hyper intelligence add once to the chance. This changes D262. Answered 2026-12-09 (lead): the score and its chance also decide when an animal first notices another animal; once noticed, plain line of sight keeps the target. Clarified 2026-12-21: rain, snow and biome are no terms, and the older spec line that shrank the radius is removed | Answered |
 | D724 | F2.0, F2.6 | How large are the effects of the aggression and Stress Tolerance genes? | Answered 2026-12-08 (lead): approved as start values. Aggression scales the warning cooldown (× 0.67 at +100 %, × 1.33 at −100 %) and the notice range (+15 % to −15 %). Stress Tolerance moves the stress threshold (+15 to −15 points) | Answered |
 | D725 | F1.5, F1.9 | How wide is the per-clone variation at hatch (`editing.variation_percent`)? | Answered 2026-12-08 (lead): two unedited clones of one species are nearly alike; edits, donor genes and breeding make the visible differences. Answered 2026-12-09 (lead): ± 8 % (`editing.variation_percent` 8). The draw never changes a gene value | Answered |
 | D726 | F2.0 | How does an individual's intelligence follow from its species range? | Answered 2026-12-08 (lead): it is the midpoint of the species range, moved by the gene (hyper intelligence adds 15 %). No random roll at hatch, so the genes explain it fully. One rating reader serves every user, detection included | Answered |
@@ -10414,7 +10445,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D752 | R04 | Does care right after a hit still build trust? | Answered 2026-12-08 (lead): no. For 100 ticks after a player hits the animal, that player's care gives no trust. This adds to D701. Answered 2026-12-09 (lead, D805): moves to R04 with the trust column. | Answered |
 | D753 | F2.1 | May an animal back up before it turns? | Answered 2026-12-08 (lead): yes. An AI animal may back up a few blocks at one third speed before it turns. Answered 2026-12-09 (lead): it backs up when it leaves a feeder or drinking spot, when it has no room for a tight turn, and when it flees into a dead end; never while ridden, never toward a threat behind it | Answered |
 | D754 | F2.1 | Which species can jump a two-block rise? | Answered 2026-12-08 (lead): the Velociraptor and the Gallimimus. Both jump a two-block rise of terrain or solid blocks. Answered 2026-12-09 (lead): the jump grows with the animal's size, up to 2 blocks. They may jump onto or over a fence, wall or gate whose top is within their jump rise and that has no power; a powered fence is never a jump target | Answered |
-| D755 | F2.1 | Does an animal that flees or hunts across water swim faster? | Answered 2026-12-08 (lead): yes, up to 1.5 times faster, at the sprint stamina cost. Answered 2026-12-09 (lead): calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain). Below a third of its stamina, a calm swimmer that does not flee or hunt heads for the nearest bank | Answered |
+| D755 | F2.1 | Does an animal that flees or hunts across water swim faster? | Answered 2026-12-08 (lead): yes, up to 1.5 times faster, at the sprint stamina cost. Answered 2026-12-09 (lead): calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain). Below a third of its stamina, a calm swimmer that does not flee or hunt heads for the nearest bank. Clarified 2026-12-21: a swim sprint empties the bar in 60 s and a calm swim in 120 s, apart from the land drain (D969) | Answered |
 | D756 | F2.4 | Does lost sleep keep slowing stamina recovery? | Answered 2026-12-08 (lead): yes. Sleep debt slows stamina recovery, down to 30 % at full debt. The halving after one missed window is the first step of the debt. D525's two stamina lines stay | Answered |
 | D757 | F1.5, F2.0, F2.1 | Is there a gene that changes how fast an animal turns? | Answered 2026-12-08 (lead): yes, an editable, inherited Agility gene scales the turn rate inside a species range. Answered 2026-12-09 (lead): donors ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %; Agility has no trade-off pair. Answered 2026-12-12 (lead): the gene itself is F1.5 work (registry, donor data, Edit tab); the turn-rate effect stays F2.0 and F2.1 | Answered |
 | D758 | M0.B00, F2.1, F2.5 | Where do the movement values live that many species share? | Answered 2026-12-08 (lead): weight classes in one shared file (mass, acceleration time, wade share, waterline). A species names its class and may override single values. The D525 acceleration time and the D382 wade share move to the class. Answered 2026-12-09 (lead): the proposed classes stand: light, medium, heavy and titanic. M0.B00 is merged, so F2.1 builds the file | Answered |
@@ -10480,6 +10511,13 @@ This row comes from the lead's eyeshine mock-ups of 2026-12-11 (T. rex, three co
 | D812 | F2.2 | Do predator eyes glow in the dark, as a spider's do? | Answered 2026-12-11 (lead): yes for T. rex, Velociraptor and Dilophosaurus. Full-bright glow that keeps the eye's pattern: iris in the eyeshine colour, pupil at 55 %, white highlight; hidden by closed eyelids. Each species gets its own colour, picked during F2.2 | Answered |
 ### D830: the Large Generator in M1, of 2026-12-12
 | D830 | F1.11b, F3.2, F3.4 | When does the Large Generator come in, and in which package? | Answered 2026-12-12 (lead): "let's pull the advanced generator forward since we did lab power already", then "split the advanced generator into a separate M1 package and identify the right place for it". The Large Generator leaves F3.2 for the new M1 package F1.11b, which depends only on F1.10 and F1.11 and runs in lane 2. Then (lead): "have f1.11b go with f1.6": it runs beside F1.6. Changed by D876 on 2026-12-15: it follows F1.9 in lane 2. Its recipe row leaves F3.4. Pylons and fence power stay in F3.2 | Answered |
+
+### D977: the Large Generator, the lead's answers before the build, of 2026-12-21
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D977 | F1.11b, Art list | What does the Large Generator sound like until the artist delivers, how much fuel does it hold, what shows that it burns, which way do its displays face, and is the screen right? | Answered 2026-12-21 (lead). Sound: "Sound 3" is the stand-in running loop (`conveyor/obj_conveyor_lp.ogg`); start and stop are silent until the artist delivers. Fuel: 4 slots, 2 by 2. Burning: the bolt of the Basic Generator on the screen, not a flame (changes D187). Placing: the displays face the player. Screen: "Build it as shown", `docs/mockups/2026-12-21-large-generator-screen-approved.png` | Answered |
+
 ### D840: base switch in the Edit tab, of 2026-12-12
 | D840 | F1.5 | What happens to the edits when the player picks another base animal in the Edit tab? | Answered 2026-12-12 (lead): picking another base clears everything. The new base starts a clean genome: base 100 %, no donors, edits, colours or look picks | Answered |
 | D841 | F3.5, F3.1, F3.4 | Do fence gates come into Beta, and in which package? | Answered 2026-12-15 (lead): yes, in M3. They get their own package, F3.5, after F3.1. All saved models ship: the modern gate and the JP basic gate in five sizes each, and the enlarged Airlock Gate | Answered |
@@ -10631,6 +10669,41 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D929 | F1.5b | Which structures keep ores out, and how far around them? | Technical default 2026-12-17: every structure, with 1 block around each piece and 16 blocks below it. `fossils.exposed_vein_chance` is 0.47, tuned to 30 of 100 chunks (0.42 gave 25 and 0.51 gave 34 in the shared in-game round) | Answered |
 | D935 | F1.5b | The Velociraptor's layer textures fit only its old model. What can the player color? | Answered 2026-12-18 (lead): an agent cuts the layers out of today's skin, pixel for pixel, and the lead approves the pictures. Both sexes: base, belly, stripes, head, and hands and feet ("feet"). The male also has the gold band ("yellow"), the female the back. Claws, mouth, nostrils and eyes keep their own color. The male's head layer is only the dark patch round each eye, as on the artist's old model. The model's upper tooth row that showed snout skin is fixed | Answered |
 | D955 | F1.5b, F2.1 | `/projectnublar debug preset` should read the animal that the operator watches, but `debug watch` comes with F2.1. Where does that part go? | Answered 2026-12-21 (lead): "Move it to F2.1". F1.5b reads the looked-at animal; F2.1 adds the watched animal with `debug watch` | Answered |
+
+### D958 to D969: the task plan of F2.1 part A, of 2026-12-21
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D958 | F2.1 | When a young animal grows and its maximum health rises, does its current health rise by the same amount? | Answered 2026-12-21 (lead): Yes, both rise | Answered |
+| D959 | F2.1 | An infant is 32 % of adult height (D155). At what share of its growth time is an animal an infant? | Answered 2026-12-21 (lead): At 25 % of the growth time: day 11, 7, 8, 8, 12, 14. It is the config value `growth.infant_fraction` | Answered |
+| D960 | F2.1, F2.3 | How fast is each adult on the ground? | Answered 2026-12-21 (lead): Each species has its own normal pace and its own run, in blocks per second (decided 2026-12-21): Tyrannosaurus 2.2 and 6.5, Velociraptor 2.2 and 7.0, Dilophosaurus 2.3 and 6.2, Gallimimus 2.8 and 6.4, Triceratops 1.4 and 4.6, Brachiosaurus 1.3 and 2.4. They are the species keys `movement.walk_speed` and `movement.run_speed`. A hatchling moves at 60 % of its adult's speed and gets faster as it grows | Answered |
+| D961 | F2.1 | Which carcasses leave fresh bones and special pieces, and how many special pieces and how much tissue? | Answered 2026-12-21 (lead): Only an animal that is more than 75 % grown leaves bones and special pieces; a younger one leaves meat only. It is the config value `body.remains_min_growth`. One special piece and one tissue with the bones, when their sprites exist | Answered |
+| D962 | F2.1, F2.4 | What does dinosaur meat give a player who eats it? | Answered 2026-12-21 (lead): The mod's own items with the values of beef and steak. Raw 3 hunger and 0.3 saturation, cooked 8 and 0.8, in `#c:foods/raw_meat`, `#c:foods/cooked_meat` and `#minecraft:meat` | Answered |
+| D963 | F2.1, F2.4 | Who hunts whom? | Answered 2026-12-21 (lead): The Tyrannosaurus, the Velociraptor and the Dilophosaurus hunt every animal that is not too strong for them: all vanilla animals, villagers, wandering traders and players, by the threat score that the code has. Monsters, golems and armour stands are never prey. The Tyrannosaurus hunts a Velociraptor, and another Tyrannosaurus that is not its family, only when it starves. A Velociraptor never hunts a Velociraptor, and a Dilophosaurus never a Dilophosaurus. Clades from the names in the Tyrannosaurus table: Triceratops `ceratopsia`, Gallimimus `ornithomimosaurid`, Brachiosaurus `sauropodomorpha`, Velociraptor `paraves`, Tyrannosaurus `tyrannosauridae`; the Dilophosaurus has none | Answered |
+| D964 | M0.B00, F2.1 | From how far does a client see each species? | Answered 2026-12-21 (lead): 10 chunks for all six, as today. Nothing is built for it | Answered |
+| D965 | F2.1 | Young dinosaurs turn faster than adults. How fast does a hatchling of each species turn? | Answered 2026-12-21 (lead): Hatchling top rates 15, 20, 18, 20, 15, 12° per tick; the rate falls in a straight line to the adult's 10° as the animal grows, and a turn speeds up and brakes in proportion to its top rate. A half turn takes a hatchling 16, 13, 14, 13, 16 and 19 ticks, and every adult 22, as before | Answered |
+| D966 | F2.1 | What does a golden dandelion do to a dinosaur? | Answered 2026-12-21 (lead): Nothing. All six types are in `#minecraft:cannot_be_age_locked` | Answered |
+| D967 | F2.1 | How much experience does a killed dinosaur give? | Answered 2026-12-21 (lead): 6 × body width × days grown, doubled for carnivores, at most 500, and only where vanilla gives experience (a player's kill). Adults give 500 (842 before the limit), 233, 350, 223, 409 and 500 (811 before the limit). A newborn gives 0. The limit is the config value `body.death_xp_cap` | Answered |
+| D968 | F2.1 | What armour and what stamina does a hatchling have? | Answered 2026-12-21 (lead): Armour 8 % of the adult's (0.96, 0.32, 0.24, 0.16, 1.12, 0.8 points), in a straight line to the adult value. Stamina as the adult at every age | Answered |
+| D969 | F2.1, F2.6 | How fast does each hunter chase its prey? | Answered 2026-12-21 (lead): At its run (D960): 6.5 blocks per second for the Tyrannosaurus, 7.0 for the Velociraptor and 6.2 for the Dilophosaurus. The lead's rule: a hunter's run beats its prey and a sprinting player (5.6; a player walks at 4.3), and stamina is the limit. From full stamina a chase lasts about 51, 37 and 34 seconds; then the hunter gives up and rests until its stamina is full. The Gallimimus runs at 6.4, so only the Dilophosaurus does not outrun it. The run of a plant eater has no user until it flees (F2.6) | Answered |
+| D979 | F2.0, F2.4 | Hunting ranks above eating. Does a hungry carnivore with a stocked feeder still hunt? | Answered 2026-12-21 (lead): No, it uses the feeder | Answered |
+
+### D970 to D976, D978, D980 to D983: the Egg Printer, of 2026-12-21
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D970 | F1.7, F1.10 | Where do the chip slot and the Leveling Sensor slot go on the Egg Printer screen? Two mock-ups: A, both under the egg, status chip at the top right; B, chip above the egg output, sensor under the egg, status chip on the dark plate | Answered 2026-12-21 (lead): "A: both under the egg". Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png` | Answered |
+| D971 | F1.7 | The finished Tyrannosaurus egg is too tall for the Egg Printer: at full size the needle is 2.1 px inside the egg. What does the printer show? | Answered 2026-12-21 (lead): "Smaller in printer". The printer draws it at 83 %, so it ends at the needle tip. The egg item and the placed egg keep their size. Picture: `docs/mockups/2026-12-21-egg-printer-tyrannosaurus-egg.png` | Answered |
+| D972 | F1.7 | How solid is the ghost egg of an idle Egg Printer? | Answered 2026-12-21 (lead): "35 %". The plain egg that is in the printer model, 35 % solid: only its outer faces draw, each 35 %, and no back face. From steep above, a thin ring at the shoulder looks denser. Picture: `docs/mockups/2026-12-21-egg-printer-ghost-egg.png` | Answered |
+| D973 | F1.7 | The printer model in the asset repo has a cable port on its back since 2026-12-08 (commit `1e21d732`). No package brings it in. Does F1.7 add it? | Answered 2026-12-21 (lead): "Yes, in this package". F1.7 Task 3 brings in the five port cubes, the hole for them in two wall cubes and the 24 texture pixels, and nothing else. The one exception to "no art change". Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` | Answered |
+| D974 | F1.7 | How much bone meal does one Cracked Artificial Egg give in the crafting grid? | Answered 2026-12-21 (lead): "3 bone meal" | Answered |
+| D975 | F1.7 | What does the status chip of the Egg Printer say while a Cracked Artificial Egg waits in the egg output? | Answered 2026-12-21 (lead): "'Print failed' in red". A good egg shows "Done" in green | Answered |
+| D976 | F1.7 | Start, finished, lid open and lid close of the Egg Printer have no sound file. How do they come in? | Answered 2026-12-21 (lead): "Listening page during the build". The controller makes a page with playable candidates; the lead picks by ear; the four were silent until then. The picks: D978 | Answered |
+| D978 | F1.7 | Which sounds does the Egg Printer play at start, finished, lid open and lid close? | Answered 2026-12-21 (lead), by ear from the listening page: start 9 (`292_Notif_DialogueBox_Open`), finished 11 (`302_Notif_DialogueBox_Finish`), lid open 5 (`66_Staff_Gate_Open_03`), lid close 4 (`294_Staff_Gate_Close_03`; the lead typed "$" and confirmed 4). `tools/machine-sounds/make_printer_sounds.py` makes the files at the loudness of the other machines | Answered |
+| D980 | F1.7 | The unlit lamps of a gray and a black Egg Printer almost vanish in the body. Keep them? | Answered 2026-12-21 (lead): "Keep them". The rule for lights that are off is the Fossil Processor's, on every body dye | Answered |
+| D981 | F1.7 | The faint syringe in the empty slot of the Egg Printer lies the other way than the syringe item. What happens to it? | Answered 2026-12-21 (lead): "Mirror it". The painted syringe in `textures/gui/egg_printer.png` is flipped, with the same pixels | Answered |
+| D982 | F1.10 | The tabs of linked machines leave the top of a window that is 240 GUI px high, on the Fossil Processor and the Egg Printer. What happens? | Answered 2026-12-21 (lead): "One fix for all". A small package of its own changes the tab layout of every machine screen. The lead sees a mock-up of the new place first | Answered |
+| D983 | F1.10 | Where do the tabs of linked machines go in a small window? | Answered 2026-12-21 (lead), from a picture of three layouts: "C: stay on top, slide down", then "the tabs need to sit behind the GUIs". The machine screen slides down as far as the window allows and always covers the tabs, also the open one, in every window. Picture: `docs/mockups/2026-12-21-machine-tabs-behind-the-screen.png` | Answered |
 
 ## Change log
 
@@ -10809,3 +10882,8 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: debug preset):** D955. The part of `/projectnublar debug preset` that reads the watched animal moves to F2.1, with `debug watch`.
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
+- **2026-12-21 (lead: Large Generator):** D977. F1.11b: a stand-in running loop with a silent start and stop, 4 fuel slots, the bolt and no flame on the screen, displays that face the player, and the approved screen.
+- **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
+- **2026-12-21 (lead: Egg Printer):** D970 to D976, D978, D980 to D983. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
+- **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.
+- **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it. A hit Brachiosaurus skips its warning roar, as every species does after damage (F2.6).

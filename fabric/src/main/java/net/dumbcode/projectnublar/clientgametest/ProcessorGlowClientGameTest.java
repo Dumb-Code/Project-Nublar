@@ -102,7 +102,7 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
                         "The Processor must be waiting for a filter");
                 frame.requireOnlyGlow("glow_slot_warn", filter.x, filter.y);
             });
-            scene.captureAndCompare("f14b_p04_processor_slot_glow", new Region(281, 45, 110, 52));
+            scene.captureAndCompare("f14b_p04_processor_slot_glow", new Region(281, 63, 110, 52));
         }
     }
 
