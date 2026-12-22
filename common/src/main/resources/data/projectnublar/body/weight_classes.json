@@ -1,0 +1,29 @@
+{
+  "_basis": "D758 (docs/plan/engineering-backlog.md, F2.1 \"Weight classes\"): the four classes and all their values. wade_share: D382 (0.55). waterline: D742 (0.5), used only by a species file with no waterline of its own. Every value is a start value, to be tuned in game.",
+  "classes": {
+    "light": {
+      "adult_mass_kg": 150,
+      "acceleration_ticks": 6,
+      "wade_share": 0.55,
+      "waterline": 0.5
+    },
+    "medium": {
+      "adult_mass_kg": 900,
+      "acceleration_ticks": 8,
+      "wade_share": 0.55,
+      "waterline": 0.5
+    },
+    "heavy": {
+      "adult_mass_kg": 2400,
+      "acceleration_ticks": 20,
+      "wade_share": 0.55,
+      "waterline": 0.5
+    },
+    "titanic": {
+      "adult_mass_kg": 8000,
+      "acceleration_ticks": 30,
+      "wade_share": 0.55,
+      "waterline": 0.5
+    }
+  }
+}
