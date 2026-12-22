@@ -2,7 +2,8 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 public abstract class CarnivoreDinosaur extends Dinosaur {
@@ -18,6 +19,11 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
     // The hunt refuses a dead or dying target and a creative or spectator player before this rule (Dinosaur.isHuntTarget).
     @Override
     public boolean canTarget(LivingEntity target) {
+        // Only an adult hunts. These cheap tests come first: the enclosure test reads blocks.
+        if (!this.isAdult() || !super.canTarget(target)) {
+            return false;
+        }
+
         //Check if target outside fence
        if(!DinoNeedsUtils.isTargetInsideEnclosure(target, this) && !DinoNeedsUtils.starving(this)){
            return false;
@@ -29,11 +35,6 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
                 return false;
             }
         }
-       //check this is old enough to hunt
-        if(this.isChild()){
-            return false;
-        }
-
         //check that target is not family
         if(this.isFamily(target)){
             return false;
@@ -56,14 +57,8 @@ public abstract class CarnivoreDinosaur extends Dinosaur {
         }
 
         //Evaluate target threat compaired to own threat.
-        if(DinoNeedsUtils.getThreatScore(this) * modifier < DinoNeedsUtils.getThreatScore(target)){
-            return false;
-        }
-
-        // Ensure target is not self, and if target is the last attacker then go for revenge.
-        // TODO(BUG): the "||" looks like it should be "&&" - as written the first operand is
-        // almost always true, making the revenge check nearly irrelevant.
-        return target.getVehicle() != this || this.getLastAttacker() == target;
+        return DinoNeedsUtils.getThreatScore(this) * modifier
+                >= DinoNeedsUtils.getThreatScore(target);
     }
 
 
