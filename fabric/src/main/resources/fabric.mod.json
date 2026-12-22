@@ -122,7 +122,12 @@
             "net.dumbcode.projectnublar.clientgametest.F16SynthesisStartClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.F16EmbryoFloatClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.F16SynthesisDoneClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.F16SequencerChipsClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.F16SequencerChipsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterBuildAndPrintClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterDyesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineDyesAndPrinterCraftsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]
     },
     "depends": {

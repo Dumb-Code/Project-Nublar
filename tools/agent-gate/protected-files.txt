@@ -62,6 +62,7 @@ common/src/generated/resources/data/projectnublar/test_environment/aneggwithnoge
 common/src/generated/resources/data/projectnublar/test_environment/anemptygenetablestillgivesthespeciesstatsandsize.json
 common/src/generated/resources/data/projectnublar/test_environment/anenergyeditchangesthestaminamaximum.json
 common/src/generated/resources/data/projectnublar/test_environment/anetworkwithanawaygeneratordoesnottrip.json
+common/src/generated/resources/data/projectnublar/test_environment/anidleprinterislitbyitsownbasedraw.json
 common/src/generated/resources/data/projectnublar/test_environment/animmunityeditshortenspoison.json
 common/src/generated/resources/data/projectnublar/test_environment/anuneditedanimalkeepstodaysstatsandsize.json
 common/src/generated/resources/data/projectnublar/test_environment/apacksizeeditchangesavelociraptorpackcapacity.json
@@ -74,6 +75,7 @@ common/src/generated/resources/data/projectnublar/test_environment/apristinebone
 common/src/generated/resources/data/projectnublar/test_environment/apristineskullgives52percent.json
 common/src/generated/resources/data/projectnublar/test_environment/apushedeggatachunkbordergivesonebaby.json
 common/src/generated/resources/data/projectnublar/test_environment/araisedbonemealcostatthelasttickusesnothing.json
+common/src/generated/resources/data/projectnublar/test_environment/araisedbonemealcostinmidprintkeepstheprogress.json
 common/src/generated/resources/data/projectnublar/test_environment/arangechangelogsthecutgenesonetime.json
 common/src/generated/resources/data/projectnublar/test_environment/arefusedaddkeepstheeggandtheretrygivesthesameanimal.json
 common/src/generated/resources/data/projectnublar/test_environment/aregengenehealssooner.json
@@ -449,6 +451,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anidlemachinecou
 common/src/generated/resources/data/projectnublar/test_instance/anidlemachinelosesitsnopowerreasonwhenthebufferfills.json
 common/src/generated/resources/data/projectnublar/test_instance/anidlemachineonalivenetworkshowsthepowereddot.json
 common/src/generated/resources/data/projectnublar/test_instance/anidlenetworkcomputesnosums.json
+common/src/generated/resources/data/projectnublar/test_instance/anidleprinterislitbyitsownbasedraw.json
 common/src/generated/resources/data/projectnublar/test_instance/anidleprintersendsnosync.json
 common/src/generated/resources/data/projectnublar/test_instance/anidleprocessorstaysonitsrendererandsendsnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel.json
@@ -541,6 +544,7 @@ common/src/generated/resources/data/projectnublar/test_instance/apushedeggatachu
 common/src/generated/resources/data/projectnublar/test_instance/aquietnetworkcomputesnopaths.json
 common/src/generated/resources/data/projectnublar/test_instance/arabbitdrawrecordsitsvariant.json
 common/src/generated/resources/data/projectnublar/test_instance/araisedbonemealcostatthelasttickusesnothing.json
+common/src/generated/resources/data/projectnublar/test_instance/araisedbonemealcostinmidprintkeepstheprogress.json
 common/src/generated/resources/data/projectnublar/test_instance/arangechangelogsthecutgenesonetime.json
 common/src/generated/resources/data/projectnublar/test_instance/areceiverthattakeslesscostsless.json
 common/src/generated/resources/data/projectnublar/test_instance/areferencetoastartthatisnotheldcountsasastructure.json
