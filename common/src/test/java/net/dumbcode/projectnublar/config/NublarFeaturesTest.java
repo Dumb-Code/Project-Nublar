@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,23 +38,43 @@ class NublarFeaturesTest {
 
     @Test
     void serverValueWinsOverTheFile() {
-        // The file value is false, the opposite of the default, so the last checks see the file.
-        CommentedConfig common = CommentedConfig.inMemory();
-        NublarConfig.COMMON_SPEC.correct(common);
-        common.set("features.breeding", false);
-        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        loadFileWithBreedingOff();
+        assertFalse(NublarFeatures.breeding(), "before the first sync");
 
-        NublarFeatures.acceptServerValue(true);
+        syncBreeding(true);
+
         assertTrue(NublarFeatures.breeding());
         assertTrue(NublarFeatures.isEnabled("breeding"));
-        NublarFeatures.clearServerValue();
+    }
+
+    @Test
+    void afterALogOutTheClientReadsTheFileValue() {
+        loadFileWithBreedingOff();
+        syncBreeding(true);
+
+        SpeciesRegistry.clearProjections();
+
         assertFalse(NublarFeatures.breeding());
         assertFalse(NublarFeatures.isEnabled("breeding"));
     }
 
-    /** Clears the server value and the cached file value, and unloads the common file. */
+    /** The file value is the opposite of the default, so a check can see that the file is read. */
+    private static void loadFileWithBreedingOff() {
+        CommentedConfig common = CommentedConfig.inMemory();
+        NublarConfig.COMMON_SPEC.correct(common);
+        common.set("features.breeding", false);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+    }
+
+    /** A whole species snapshot in one chunk, with no species. */
+    private static void syncBreeding(boolean breeding) {
+        SpeciesRegistry.acceptSync(new SpeciesSyncPayload(
+                breeding, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
+    }
+
+    /** Drops the client snapshot and the cached file value, and unloads the common file. */
     private static void reset() {
-        NublarFeatures.clearServerValue();
+        SpeciesRegistry.clearProjections();
         NublarFeatures.resetFileValue();
         NublarConfig.COMMON_SPEC.acceptConfig(null);
     }

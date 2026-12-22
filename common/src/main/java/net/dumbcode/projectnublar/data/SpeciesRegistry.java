@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
@@ -22,6 +23,7 @@ import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.worldgen.FossilDepthBands;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.TriState;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,30 +40,45 @@ import org.jetbrains.annotations.Nullable;
  *       {@link #projection} instead.</li>
  *   <li>The fossil depths of each load ({@link #fossilDepth}), built with the records in
  *       {@link #replace}.</li>
- *   <li>The client projections ({@link #acceptProjections}, {@link #projection},
- *       {@link #clearProjections}): what the server sent in its {@link SpeciesSyncPayload}, kept
- *       apart from the records, so in an integrated game the payload never replaces the records
- *       that the server reads.</li>
+ *   <li>The client snapshot ({@link #acceptSync}, {@link #projection},
+ *       {@link #projectionGeneration}, {@link #clearProjections}): the projections, the generation
+ *       and the breeding switch that the server sent in its {@link SpeciesSyncPayload} chunks,
+ *       kept apart from the records, so in an integrated game the payloads never replace the
+ *       records that the server reads.</li>
  * </ul>
  *
  * <p>Thread-safe. Each load, with its fossil depths, is one immutable snapshot, published through
  * one {@code volatile} write, so a reader on any thread (the server thread, a worldgen thread, or
  * a client thread in an integrated game) sees the whole old load or the whole new one, never a
  * mix. {@link #get} takes no lock and, after its first call for a missing type in a load, neither
- * allocates nor logs. Calls to {@link #replace} are serialised. The projections are one immutable
- * map, also published through one {@code volatile} write. A null argument throws a
+ * allocates nor logs. Calls to {@link #replace} are serialised. The client snapshot is one
+ * immutable object, also published through one {@code volatile} write, so its readers take no
+ * lock. One lock guards its changes and the chunks that wait: the sync comes on the client thread,
+ * but Fabric can run the log-out on a network thread. A null argument throws a
  * {@link NullPointerException}.
  */
 public final class SpeciesRegistry {
     private static final Object REPLACE_LOCK = new Object();
+    /**
+     * Guards {@link #staging} and each change of {@link #client}. Hold it for plain map work only:
+     * no log line and no call that could take another lock.
+     */
+    private static final Object CLIENT_LOCK = new Object();
     private static final Consumer<String> MISSING_LOG =
             message -> Constants.LOG.warn("{}", message);
 
     /** Before the first load: no record, generation 0. */
     private static volatile Snapshot current = new Snapshot(Map.of(), 0);
 
-    /** The projections that the server sent, by entity type; empty when none came. */
-    private static volatile Map<EntityType<?>, SpeciesProjection> projections = Map.of();
+    /** What the server sent; {@link ClientSnapshot#NONE} when none came. Read with no lock. */
+    private static volatile ClientSnapshot client = ClientSnapshot.NONE;
+
+    /** The chunks of a snapshot that is not complete yet, or null; {@link #CLIENT_LOCK}. */
+    private static @Nullable Staging staging;
+
+    static {
+        NublarFeatures.readServerValueFrom(() -> client.breeding);
+    }
 
     private SpeciesRegistry() {
         throw new AssertionError("No instances");
@@ -224,7 +241,8 @@ public final class SpeciesRegistry {
     /**
      * One load. The records, the depths and the generation never change; {@code reported} holds
      * the missing types already logged in this load, in a concurrent set, so a new load starts it
-     * empty. Package-private for {@code SpeciesReloadTest}, which builds one at generation 0.
+     * empty. Package-private for {@code SpeciesReloadTest} and {@code SpeciesRegistryTest}, which
+     * build one.
      */
     static final class Snapshot {
         private final Map<EntityType<?>, SpeciesData> records;
@@ -262,33 +280,52 @@ public final class SpeciesRegistry {
             }
             return SpeciesData.FALLBACK;
         }
+
+        /**
+         * The sync payloads of this load, as {@link SpeciesRegistry#syncPayloads} returns them.
+         * The records and the generation are this load's own, so a reload that runs meanwhile
+         * cannot mix two loads.
+         */
+        List<SpeciesSyncPayload> payloads(boolean breeding) {
+            return SpeciesSyncPayload.ofSnapshot(
+                    breeding, this.generation, projectionsOf(this.records));
+        }
     }
 
-    // The client projection. The server builds the sync payload from the current load; a client
-    // keeps what it received in a field of its own, so in an integrated game the payload never
-    // replaces the records that the server reads through get.
+    // The client projection. The server builds the sync payloads from the current load; a client
+    // keeps what it received in a field of its own, so in an integrated game the payloads never
+    // replace the records that the server reads through get.
 
     /**
-     * Returns the payload that tells a client the breeding switch,
+     * Returns the payloads that tell a client the breeding switch,
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
-     * current load, with its base height, its fossil period, the median of each colour layer that
-     * names one (the recolour of a clone's layers reads it, F1.5 Task 8c) and the painted colour of
-     * each colour layer ({@link SpeciesProjection#paintedOf}). Server side: the
-     * loaders call it when a player joins and after {@code /reload}. A load with more than
+     * current load, with its base height, its growth, turn and mass values, its fossil period, the
+     * median of each colour layer that names one (the recolour of a clone's layers reads it, F1.5
+     * Task 8c) and the painted colour of each colour layer ({@link SpeciesProjection#paintedOf}).
+     * Server side: the loaders call it when a player joins and after {@code /reload}, and send
+     * every payload, in this order.
+     *
+     * <p>The records and the generation are those of one load, also when a reload runs at the same
+     * time. Each payload is one chunk of whole projections and takes at most
+     * {@link SpeciesSyncPayload#MAX_SNAPSHOT_BYTES}. A load with more than
      * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning. The
      * medians stop at {@link SpeciesSyncPayload#MAX_MEDIANS} in all: a species whose medians no
-     * longer fit still sends every layer key and sex. As with the species count, the byte limit
-     * stops the list at a whole projection, never partway through a species.
+     * longer fit still sends every layer key and sex.
      *
-     * @return a new payload
+     * @return new payloads, at least one; the list cannot be changed
      * @throws IllegalStateException if the switch needs the common file before the loader loads it
+     * @throws io.netty.handler.codec.EncoderException if a record has a text over its bound in
+     *     {@link SpeciesProjection}; the load refuses such a species file
      */
-    public static SpeciesSyncPayload syncPayload() {
-        Map<EntityType<?>, SpeciesData> records = current.records;
+    public static List<SpeciesSyncPayload> syncPayloads() {
+        return current.payloads(NublarFeatures.breeding());
+    }
+
+    /** The projections of {@code records}, within the species and median limits of one snapshot. */
+    private static List<SpeciesProjection> projectionsOf(Map<EntityType<?>, SpeciesData> records) {
         List<SpeciesProjection> species = new ArrayList<>(records.size());
         int medianBudget = SpeciesSyncPayload.MAX_MEDIANS;
         int mediansLeftOut = 0;
-        int bytesLeft = SpeciesSyncPayload.MAX_PROJECTION_BYTES;
         for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
             if (species.size() == SpeciesSyncPayload.MAX_SPECIES) {
                 Constants.LOG.warn("The species sync sends {} of {} species records; clients get "
@@ -304,30 +341,30 @@ public final class SpeciesRegistry {
                 }
             }
             boolean includeMedians = count <= medianBudget;
-            float height = (float) data.growth().baseHeightBlocks();
-            SpeciesProjection projection = new SpeciesProjection(EntityType.getKey(entry.getKey()),
-                    height, data.fossil().period(), layersOf(data, includeMedians),
-                    data.look().eggModel(), data.look().eggTint(),
-                    data.breeding().labHatchSuccess());
-            bytesLeft -= projection.encodedBytes();
-            if (bytesLeft < 0) {
-                Constants.LOG.warn("The species sync fits {} of {} records in {} bytes",
-                        species.size(), records.size(), SpeciesSyncPayload.MAX_PROJECTION_BYTES);
-                break;
-            }
             if (includeMedians) {
                 medianBudget -= count;
             } else {
                 mediansLeftOut += count;
             }
-            species.add(projection);
+            species.add(projectionOf(entry.getKey(), data, includeMedians));
         }
         if (mediansLeftOut > 0) {
             Constants.LOG.warn("The species sync leaves out {} layer medians over its limit of {};"
                     + " those layers of a clone take the rolled hue only on clients",
                     mediansLeftOut, SpeciesSyncPayload.MAX_MEDIANS);
         }
-        return new SpeciesSyncPayload(NublarFeatures.breeding(), species);
+        return species;
+    }
+
+    private static SpeciesProjection projectionOf(
+            EntityType<?> type, SpeciesData data, boolean includeMedians) {
+        return new SpeciesProjection(EntityType.getKey(type),
+                (float) data.growth().baseHeightBlocks(), data.fossil().period(),
+                layersOf(data, includeMedians), data.look().eggModel(), data.look().eggTint(),
+                data.breeding().labHatchSuccess(), data.growth().growthDays(),
+                (float) data.movement().turnRateDegPerTick(),
+                (float) data.movement().hatchlingTurnRateDegPerTick(),
+                (float) data.bodyProfile().adultMassKg());
     }
 
     /** Projects every palette in file order, even when its median does not fit. */
@@ -367,16 +404,88 @@ public final class SpeciesRegistry {
     }
 
     /**
-     * Stores the projections that the server sent, in place of the ones before, as an immutable
-     * map in one assignment. Client side: the species sync handler calls it on the client thread.
-     * A projection whose entity type is not registered on this client is left out with one
-     * warning; a later projection of one type wins over an earlier one. The records that
+     * Takes one chunk of the server's species snapshot, and installs the snapshot when every chunk
+     * is there: the projections, the generation and the breeding switch, in one assignment in place
+     * of the ones before. Until then the client keeps the old snapshot. Client side: the species
+     * sync handler calls it on the client thread, and a log-out on another thread
+     * ({@link #clearProjections}) comes before or after it as a whole. The records that
      * {@link #get} returns do not change.
      *
-     * @param received the projections of one {@link SpeciesSyncPayload}
+     * <p>A chunk of another generation, or with another chunk count, drops the chunks that wait and
+     * starts anew. A second chunk with the same index is left out with one warning. A chunk that
+     * takes the snapshot over {@link SpeciesSyncPayload#MAX_SPECIES} projections or
+     * {@link SpeciesSyncPayload#MAX_MEDIANS} medians drops the chunks that wait, itself included,
+     * with one error. A projection whose entity type is not registered on this client is left out
+     * with one warning; a later projection of one type wins over an earlier one.
+     *
+     * @param payload one chunk
+     */
+    public static void acceptSync(SpeciesSyncPayload payload) {
+        Map<EntityType<?>, SpeciesProjection> species = byType(payload.species());
+        ChunkResult result;
+        synchronized (CLIENT_LOCK) {
+            result = stage(payload, species);
+        }
+
+        // After the lock, because a log appender takes locks of its own.
+        switch (result) {
+            case TAKEN -> { }
+            case SENT_TWICE -> Constants.LOG.warn(
+                    "The species sync sent {} twice; the second one is left out", payload.chunk());
+            case OVER_THE_LIMITS -> Constants.LOG.error("The species sync goes over {} species or"
+                    + " {} layer medians with {}; the client keeps its old species values",
+                    SpeciesSyncPayload.MAX_SPECIES, SpeciesSyncPayload.MAX_MEDIANS,
+                    payload.chunk());
+        }
+    }
+
+    /**
+     * Does the work of {@link #acceptSync}; the caller holds {@link #CLIENT_LOCK}.
+     *
+     * @param species the projections of {@code payload} whose type this client has
+     */
+    private static ChunkResult stage(
+            SpeciesSyncPayload payload, Map<EntityType<?>, SpeciesProjection> species) {
+        Staging target = staging;
+        if (target == null || !target.isFor(payload.chunk())) {
+            target = new Staging(payload.chunk());
+            staging = target;
+        }
+        if (target.holds(payload.chunk())) {
+            return ChunkResult.SENT_TWICE;
+        }
+        if (!target.hasRoomFor(payload)) {
+            staging = null;
+            return ChunkResult.OVER_THE_LIMITS;
+        }
+        target.add(payload, species);
+        if (target.isComplete()) {
+            staging = null;
+            client = new ClientSnapshot(target.species(), payload.chunk().generation(),
+                    TriState.from(payload.breedingEnabled()));
+        }
+        return ChunkResult.TAKEN;
+    }
+
+    /**
+     * Stores {@code received} in place of the projections of the client snapshot; its generation
+     * and its breeding switch stay. For tests that show a client another species value; the game
+     * installs whole snapshots ({@link #acceptSync}). A projection whose entity type is not
+     * registered on this client is left out with one warning; a later projection of one type wins
+     * over an earlier one.
+     *
+     * @param received the projections
      * @throws NullPointerException if {@code received} or one of its projections is null
      */
     public static void acceptProjections(List<SpeciesProjection> received) {
+        Map<EntityType<?>, SpeciesProjection> species = byType(received);
+        synchronized (CLIENT_LOCK) {
+            client = new ClientSnapshot(species, client.generation, client.breeding);
+        }
+    }
+
+    /** The projections of the types that this client has; it logs, so call it with no lock. */
+    private static Map<EntityType<?>, SpeciesProjection> byType(List<SpeciesProjection> received) {
         Map<EntityType<?>, SpeciesProjection> byType = HashMap.newHashMap(received.size());
         for (SpeciesProjection projection : received) {
             EntityType<?> type =
@@ -388,7 +497,7 @@ public final class SpeciesRegistry {
             }
             byType.put(type, projection);
         }
-        projections = Map.copyOf(byType);
+        return byType;
     }
 
     /**
@@ -401,7 +510,7 @@ public final class SpeciesRegistry {
      */
     public static @Nullable SpeciesProjection projection(EntityType<?> type) {
         Objects.requireNonNull(type, "type");
-        return projections.get(type);
+        return client.projections.get(type);
     }
 
     /**
@@ -412,11 +521,99 @@ public final class SpeciesRegistry {
      * @return the projections; empty before the first sync
      */
     public static Map<EntityType<?>, SpeciesProjection> projections() {
-        return projections;
+        return client.projections;
     }
 
-    /** Removes the projections that the server sent; a client calls it when it leaves a server. */
+    /**
+     * Returns the server's {@link #generation()} of the projections that this client uses. It
+     * changes in the same step as they do, so code that keeps values from a projection can compare
+     * it to see a new species sync. Client side; safe to call every frame.
+     *
+     * @return the generation of the client snapshot; 0 before the first sync and after
+     *     {@link #clearProjections()}
+     */
+    public static int projectionGeneration() {
+        return client.generation;
+    }
+
+    /**
+     * Drops what the server sent: the projections, the generation, the breeding switch and the
+     * chunks that wait. The log-out hook of each loader calls it when the client leaves a server:
+     * NeoForge on the client thread, Fabric also on a network thread.
+     */
     public static void clearProjections() {
-        projections = Map.of();
+        synchronized (CLIENT_LOCK) {
+            staging = null;
+            client = ClientSnapshot.NONE;
+        }
+    }
+
+    /** What became of one chunk of the species sync. */
+    private enum ChunkResult {
+        TAKEN,
+        SENT_TWICE,
+        OVER_THE_LIMITS
+    }
+
+    /**
+     * What a client knows of the server's species, as one value. Immutable.
+     *
+     * @param projections the projections by entity type
+     * @param generation  the server's generation of the records behind them
+     * @param breeding    the server's breeding switch; {@code DEFAULT} when it sent none
+     */
+    private record ClientSnapshot(Map<EntityType<?>, SpeciesProjection> projections, int generation,
+                                  TriState breeding) {
+        /** Before the first sync and after a log-out. */
+        static final ClientSnapshot NONE = new ClientSnapshot(Map.of(), 0, TriState.DEFAULT);
+
+        ClientSnapshot {
+            projections = Map.copyOf(projections);
+        }
+    }
+
+    /** The chunks of one snapshot that came so far, by index; {@link #CLIENT_LOCK} guards it. */
+    private static final class Staging {
+        private final SpeciesSyncPayload.Chunk first;
+        private final Map<Integer, Map<EntityType<?>, SpeciesProjection>> chunks = new TreeMap<>();
+        private int speciesCount;
+        private int medianCount;
+
+        /** An empty staging for the snapshot that {@code first} belongs to. */
+        Staging(SpeciesSyncPayload.Chunk first) {
+            this.first = first;
+        }
+
+        boolean isFor(SpeciesSyncPayload.Chunk chunk) {
+            return chunk.generation() == this.first.generation()
+                    && chunk.count() == this.first.count();
+        }
+
+        boolean holds(SpeciesSyncPayload.Chunk chunk) {
+            return this.chunks.containsKey(chunk.index());
+        }
+
+        boolean hasRoomFor(SpeciesSyncPayload payload) {
+            return this.speciesCount + payload.species().size() <= SpeciesSyncPayload.MAX_SPECIES
+                    && this.medianCount + SpeciesSyncPayload.medianCount(payload.species())
+                            <= SpeciesSyncPayload.MAX_MEDIANS;
+        }
+
+        void add(SpeciesSyncPayload payload, Map<EntityType<?>, SpeciesProjection> species) {
+            this.chunks.put(payload.chunk().index(), species);
+            this.speciesCount += payload.species().size();
+            this.medianCount += SpeciesSyncPayload.medianCount(payload.species());
+        }
+
+        boolean isComplete() {
+            return this.chunks.size() == this.first.count();
+        }
+
+        /** The projections of every chunk; of one type, the one of the last chunk. */
+        Map<EntityType<?>, SpeciesProjection> species() {
+            Map<EntityType<?>, SpeciesProjection> species = HashMap.newHashMap(this.speciesCount);
+            this.chunks.values().forEach(species::putAll);
+            return species;
+        }
     }
 }

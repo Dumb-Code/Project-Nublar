@@ -1,22 +1,28 @@
 package net.dumbcode.projectnublar.config;
 
 import java.util.Objects;
+import java.util.function.Supplier;
+import net.minecraft.util.TriState;
 
 /**
  * The feature switches, by name: the value that the game uses, which is the server's value on a
  * client that got one, else the common file's value. Today there is one switch, {@code breeding}
  * ({@code features.breeding} in {@code projectnublar-common.toml}).
  *
+ * <p>The server's value is a part of the species snapshot that a client installs in one step, so
+ * this class keeps no copy of it: {@code SpeciesRegistry}, which holds the snapshot, gives it
+ * through {@link #readServerValueFrom}. This package may not name that class, because that would
+ * close a package cycle.
+ *
  * <p>The file value is read once, at the first call that needs it, so a change to the file takes
  * effect after a restart, not after {@code /reload}.
  *
  * <p>Thread-safe: the getters can run on the data-pack reload worker threads, because both
- * loaders test their load conditions there; {@link #acceptServerValue} and
- * {@link #clearServerValue} run on the client thread.
+ * loaders test their load conditions there.
  *
  * <p>The values are static, so an integrated server reads the same server value as its client.
- * The client must therefore call {@link #clearServerValue} when it leaves a server; else a world
- * that it opens next loads its data with the old server's value.
+ * The client must therefore drop the species snapshot when it leaves a server; else a world that
+ * it opens next loads its data with the old server's value.
  */
 public final class NublarFeatures {
 
@@ -34,8 +40,11 @@ public final class NublarFeatures {
      */
     private static volatile Switch fileBreeding = Switch.UNKNOWN;
 
-    /** The server's value of {@code breeding} on a client that got one; else {@code UNKNOWN}. */
-    private static volatile Switch serverBreeding = Switch.UNKNOWN;
+    /**
+     * Gives the server's value of {@code breeding} on a client that got one, else {@code DEFAULT}.
+     * Until {@code SpeciesRegistry} sets it there is no species snapshot, so there is no value.
+     */
+    private static volatile Supplier<TriState> serverBreeding = () -> TriState.DEFAULT;
 
     private NublarFeatures() {
         throw new AssertionError("No instances");
@@ -50,9 +59,9 @@ public final class NublarFeatures {
      *                               file
      */
     public static boolean breeding() {
-        Switch server = serverBreeding;
-        if (server != Switch.UNKNOWN) {
-            return server == Switch.ON;
+        TriState server = serverBreeding.get();
+        if (server != TriState.DEFAULT) {
+            return server == TriState.TRUE;
         }
         Switch file = fileBreeding;
         if (file == Switch.UNKNOWN) {
@@ -81,18 +90,23 @@ public final class NublarFeatures {
     }
 
     /**
-     * Sets the value that the server sent. It wins over the file value until
-     * {@link #clearServerValue()}.
+     * Sets where {@link #breeding()} reads the server's value. {@code SpeciesRegistry} calls it
+     * once, when the class loads, which is before any species snapshot exists.
      *
-     * @param breeding the server's {@code features.breeding}
+     * @param breeding gives the server's {@code features.breeding}, or {@code DEFAULT} while the
+     *                 client has none; safe on any thread
+     * @throws NullPointerException if {@code breeding} is null
      */
-    public static void acceptServerValue(boolean breeding) {
-        serverBreeding = Switch.of(breeding);
+    public static void readServerValueFrom(Supplier<TriState> breeding) {
+        serverBreeding = Objects.requireNonNull(breeding, "breeding");
     }
 
-    /** Removes the server's value, for example when the client leaves the server. */
+    /**
+     * Does nothing. The server's value lies in the client's species snapshot, and
+     * {@code SpeciesRegistry.clearProjections()} drops that when the client leaves the server.
+     */
     public static void clearServerValue() {
-        serverBreeding = Switch.UNKNOWN;
+        // Kept for the log-out hooks of both loaders, which call the registry's method too.
     }
 
     /** Forgets the cached file value, so the next call reads the file again; for tests only. */

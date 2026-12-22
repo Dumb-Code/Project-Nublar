@@ -82,6 +82,8 @@ public class ProjectNublarNeoForge {
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> NeoForgeSequencerPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
+                () -> NeoForgeMixinAuditGameTest::everyMixinIsApplied);
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(

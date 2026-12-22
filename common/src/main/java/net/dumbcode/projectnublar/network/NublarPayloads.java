@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -153,13 +152,12 @@ public final class NublarPayloads {
     }
 
     /**
-     * Keeps the server's breeding switch and species projection until the client leaves the
-     * server. It lives here, not on the payload, so that {@code network.s2c} does not depend on
-     * {@code data}, which builds the payload.
+     * Hands one chunk of the server's species snapshot to the registry, which installs the
+     * snapshot when it has every chunk. It lives here, not on the payload, so that {@code
+     * network.s2c} does not depend on {@code data}, which builds the payload.
      */
     private static void acceptSpeciesSync(SpeciesSyncPayload payload) {
-        NublarFeatures.acceptServerValue(payload.breedingEnabled());
-        SpeciesRegistry.acceptProjections(payload.species());
+        SpeciesRegistry.acceptSync(payload);
     }
 
     /** Hands a colour try from the server to the client listener, on the client thread. */

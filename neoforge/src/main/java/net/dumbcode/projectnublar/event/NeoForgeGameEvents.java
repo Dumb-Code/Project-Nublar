@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.event;
 
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
@@ -80,17 +81,18 @@ public final class NeoForgeGameEvents {
     }
 
     /**
-     * Sends the breeding switch and the species projection ({@link SpeciesRegistry#syncPayload()})
-     * to the joining player, or to all players after {@code /reload}. NeoForge posts the event on
-     * the server thread, after the data pack load.
+     * Sends the breeding switch and the species projection, in one or more payloads
+     * ({@link SpeciesRegistry#syncPayloads()}), to the joining player, or to all players after
+     * {@code /reload}. NeoForge posts the event on the server thread, after the data pack load.
      *
      * @param event the data pack sync event of the join or the reload
      */
     @SubscribeEvent
     public static void syncSpecies(OnDatapackSyncEvent event) {
-        SpeciesSyncPayload payload = SpeciesRegistry.syncPayload();
+        List<SpeciesSyncPayload> payloads = SpeciesRegistry.syncPayloads();
         event.getRelevantPlayers()
-                .forEach(player -> Services.NETWORK.sendToPlayer(player, payload));
+                .forEach(player -> payloads.forEach(
+                        payload -> Services.NETWORK.sendToPlayer(player, payload)));
     }
 
     /**

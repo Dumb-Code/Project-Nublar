@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.network.colour.EditAnswers;
 import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.network.s2c.GrowthClockPayload;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -105,6 +106,8 @@ public class ProjectNublarFabric implements ModInitializer {
                 () -> FabricProcessorPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> FabricSequencerPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
+                () -> FabricMixinAuditGameTest::everyMixinIsApplied);
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.
@@ -139,7 +142,9 @@ public class ProjectNublarFabric implements ModInitializer {
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarFabric::registerClientbound);
         // Fires on the server thread for a joining player and, after /reload, once per player.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
-            Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload());
+            for (SpeciesSyncPayload payload : SpeciesRegistry.syncPayloads()) {
+                Services.NETWORK.sendToPlayer(player, payload);
+            }
             Services.NETWORK.sendToPlayer(player, AnimalCardReloadListener.syncPayload());
             Services.NETWORK.sendToPlayer(player, GeneDataReloadListener.syncPayload());
             if (joined) {

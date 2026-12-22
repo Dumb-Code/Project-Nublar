@@ -1,0 +1,246 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.mojang.serialization.JsonOps;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The size of the species sync: the largest projection that the byte bounds allow, 256 of them in
+ * chunks that each stay inside the budget of one payload, and the six shipped species.
+ */
+class SpeciesProjectionBudgetTest {
+    private static final int BUDGET = 524_288;
+
+    /** The shipped species, each under a vanilla type that stands in for it. */
+    private static final List<String> SHIPPED =
+            List.of(
+                    "tyrannosaurus_rex",
+                    "velociraptor",
+                    "dilophosaurus",
+                    "gallimimus",
+                    "triceratops",
+                    "brachiosaurus");
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    @Test
+    void oneBoundSizedProjectionWithNoMedianIs10182Bytes() {
+        SpeciesProjection projection = boundSized(0, 0);
+        ByteBuf buf = Unpooled.buffer();
+
+        SpeciesProjection.STREAM_CODEC.encode(buf, projection);
+
+        assertEquals(10_182, buf.readableBytes());
+        assertEquals(10_182, projection.encodedBytes());
+        assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
+    }
+
+    /** The first 1,024 layer entries have a median: 10 whole species and 64 entries of the 11th. */
+    @Test
+    void twoHundredFiftySixBoundSizedProjectionsGoOutInSixChunksOfAtMost524288Bytes() {
+        List<SpeciesProjection> species = new ArrayList<>();
+        for (int i = 0; i < 256; i++) {
+            species.add(boundSized(i, Math.clamp(1_024 - 96 * i, 0, 96)));
+        }
+
+        // A generation of five bytes, the largest header.
+        List<SpeciesSyncPayload> payloads =
+                SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, species);
+
+        assertEquals(6, payloads.size());
+        List<SpeciesProjection> received = new ArrayList<>();
+        int total = 0;
+        for (int i = 0; i < 6; i++) {
+            RegistryFriendlyByteBuf buf = encoded(payloads.get(i));
+            assertTrue(buf.readableBytes() <= BUDGET, "chunk " + i + ": " + buf.readableBytes());
+            total += buf.readableBytes();
+            SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
+            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 6), decoded.chunk());
+            received.addAll(decoded.species());
+        }
+        assertEquals(species, received);
+        assertEquals(1_024, SpeciesSyncPayload.medianCount(received));
+        Constants.LOG.info("256 bound-sized species projections take {} bytes in 6 chunks", total);
+    }
+
+    @Test
+    void theSixShippedSpeciesAreOneChunk() throws IOException {
+        List<EntityType<?>> standIns =
+                List.of(
+                        EntityTypes.COW,
+                        EntityTypes.SHEEP,
+                        EntityTypes.PIG,
+                        EntityTypes.CHICKEN,
+                        EntityTypes.GOAT,
+                        EntityTypes.FOX);
+        Map<EntityType<?>, SpeciesData> records = new HashMap<>();
+        for (int i = 0; i < SHIPPED.size(); i++) {
+            records.put(standIns.get(i), shipped(SHIPPED.get(i)));
+        }
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        // The sync sends the breeding switch too, and the unit tests load no file to read it from.
+        SpeciesRegistry.acceptSync(
+                new SpeciesSyncPayload(true, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
+        try {
+            SpeciesRegistry.replace(records);
+
+            List<SpeciesSyncPayload> payloads = SpeciesRegistry.syncPayloads();
+
+            assertEquals(1, payloads.size());
+            assertEquals(6, payloads.getFirst().species().size());
+            assertEquals(1, payloads.getFirst().chunk().count());
+            Constants.LOG.info(
+                    "The species sync of the 6 shipped species takes {} bytes",
+                    encoded(payloads.getFirst()).readableBytes());
+        } finally {
+            SpeciesRegistry.replace(before);
+            SpeciesRegistry.clearProjections();
+        }
+    }
+
+    @Test
+    void anEntityTypeIdOf65BytesIsRefused() {
+        Identifier id = id("t", 65);
+        assertThrows(
+                EncoderException.class,
+                () -> new SpeciesProjection(id, 1F, "cretaceous").encodedBytes());
+
+        ByteBuf forged = Unpooled.buffer();
+        Identifier.STREAM_CODEC.encode(forged, id);
+        assertBoundRefuses(forged, "at most 64");
+    }
+
+    @Test
+    void aPeriodOf33BytesIsRefused() {
+        String period = "p".repeat(33);
+        assertThrows(
+                EncoderException.class,
+                () -> new SpeciesProjection(id("t", 64), 1F, period).encodedBytes());
+
+        ByteBuf forged = Unpooled.buffer();
+        Identifier.STREAM_CODEC.encode(forged, id("t", 64));
+        forged.writeFloat(1F);
+        ByteBufCodecs.STRING_UTF8.encode(forged, period);
+        assertBoundRefuses(forged, "at most 32");
+    }
+
+    @Test
+    void anEggModelAVariantAndALayerOverTheirBoundsAreRefused() {
+        SpeciesProjection good = boundSized(0, 0);
+        SpeciesProjection longEggModel =
+                new SpeciesProjection(
+                        good.entityType(),
+                        1F,
+                        "cretaceous",
+                        List.of(),
+                        Optional.of(id("e", 65)),
+                        0,
+                        1,
+                        1,
+                        1F,
+                        1F,
+                        1F);
+        assertThrows(EncoderException.class, longEggModel::encodedBytes);
+
+        ByteBuf longVariant = Unpooled.buffer();
+        ByteBufCodecs.STRING_UTF8.encode(longVariant, "v".repeat(33));
+        assertThrows(
+                DecoderException.class,
+                () -> SpeciesProjection.LayerMedian.STREAM_CODEC.decode(longVariant));
+
+        ByteBuf longLayer = Unpooled.buffer();
+        ByteBufCodecs.STRING_UTF8.encode(longLayer, "");
+        ByteBufCodecs.STRING_UTF8.encode(longLayer, "€".repeat(22));
+        assertThrows(
+                DecoderException.class,
+                () -> SpeciesProjection.LayerMedian.STREAM_CODEC.decode(longLayer));
+    }
+
+    private static void assertBoundRefuses(ByteBuf forged, String bound) {
+        DecoderException refused =
+                assertThrows(
+                        DecoderException.class,
+                        () -> SpeciesProjection.STREAM_CODEC.decode(forged));
+        assertTrue(refused.getMessage().contains(bound), refused.getMessage());
+    }
+
+    /** A projection whose every text and number takes the most bytes that it can. */
+    private static SpeciesProjection boundSized(int species, int medians) {
+        List<SpeciesProjection.LayerMedian> layers = new ArrayList<>();
+        for (int i = 0; i < 96; i++) {
+            layers.add(
+                    new SpeciesProjection.LayerMedian(
+                            new VariantLayer("v".repeat(32), "l".repeat(62) + (10 + i % 90)),
+                            i < 90 ? Gender.MALE : Gender.FEMALE,
+                            i < medians ? new Palette.Median(28.7F, 33.5F) : null,
+                            0x6D553C));
+        }
+        return new SpeciesProjection(
+                id("t" + (1_000 + species), 64),
+                4F,
+                "p".repeat(32),
+                layers,
+                Optional.of(id("e", 64)),
+                0xE8D8C0,
+                0.75,
+                Integer.MAX_VALUE,
+                10F,
+                15F,
+                3_820F);
+    }
+
+    /** An id of {@code bytes} bytes that starts with {@code start}. */
+    private static Identifier id(String start, int bytes) {
+        String path = start + "x".repeat(bytes - "projectnublar:".length() - start.length());
+        return Constants.modLoc(path);
+    }
+
+    private static RegistryFriendlyByteBuf encoded(SpeciesSyncPayload payload) {
+        RegistryFriendlyByteBuf buf =
+                new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
+        return buf;
+    }
+
+    private static SpeciesData shipped(String species) throws IOException {
+        String path = "/data/projectnublar/species/" + species + ".json";
+        try (InputStream stream = SpeciesProjectionBudgetTest.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path + " is not on the test class path");
+            Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
+            return SpeciesData.CODEC.parse(JsonOps.INSTANCE, GsonHelper.parse(reader)).getOrThrow();
+        }
+    }
+}

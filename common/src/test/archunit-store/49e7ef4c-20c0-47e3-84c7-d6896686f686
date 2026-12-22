@@ -208,7 +208,6 @@ Package net.dumbcode.projectnublar.machine -> net.dumbcode.projectnublar.platfor
 Package net.dumbcode.projectnublar.menutypes -> net.dumbcode.projectnublar.block.entity is on a cycle
 Package net.dumbcode.projectnublar.menutypes -> net.dumbcode.projectnublar.item.pouch is on a cycle
 Package net.dumbcode.projectnublar.menutypes -> net.dumbcode.projectnublar.registry is on a cycle
-Package net.dumbcode.projectnublar.network -> net.dumbcode.projectnublar.config is on a cycle
 Package net.dumbcode.projectnublar.network -> net.dumbcode.projectnublar.data is on a cycle
 Package net.dumbcode.projectnublar.network -> net.dumbcode.projectnublar.machine is on a cycle
 Package net.dumbcode.projectnublar.network -> net.dumbcode.projectnublar.network.c2s is on a cycle
