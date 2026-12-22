@@ -51,7 +51,7 @@ How to read the table:
 | `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.6 |
 | `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.6 |
 | `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.7 |
-| `tracking_range_chunks` | `behaviour` | whole number | Required. In chunks | planned: F2.1 |
+| `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. Brachiosaurus 12, Tyrannosaurus and Triceratops 10, the other three 8 (D964) | `SpeciesTracking` |
 | `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.6 |
 | `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.6 |
 | `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.6 |

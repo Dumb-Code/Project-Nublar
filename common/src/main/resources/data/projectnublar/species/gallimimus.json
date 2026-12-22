@@ -31,7 +31,7 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of GallimimusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "_basis": "growth_days: D154. base_height_blocks: today's value, unchanged: the height of the animal for mass, water and the size ratio. The hitbox is the herd box of GallimimusEntity, 1.2 x 2.6 blocks. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
     "growth_days": 31,
     "base_height_blocks": 3.3,
     "young_size_ratios": {
@@ -46,7 +46,7 @@
     "waterline": 0.5
   },
   "behaviour": {
-    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. cornered_defence: D711. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
+    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, default of the F2.1A plan. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. cornered_defence: D711. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "diurnal",
     "shifted_sleep_windows": [
       {"start": 17000, "end": 21000},
@@ -58,7 +58,7 @@
     "personal_space_radius": 5,
     "intelligence_rating_min": 2,
     "intelligence_rating_max": 3,
-    "tracking_range_chunks": 10,
+    "tracking_range_chunks": 8,
     "blind_spot_degrees": 0,
     "cornered_defence": true,
     "lead_snap_distance": 12
