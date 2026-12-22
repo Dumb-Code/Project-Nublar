@@ -3847,6 +3847,7 @@ F2.0 builds one brain skeleton for every dinosaur: an activity ladder, need and 
   - A follower on a journey leaves the line to eat or drink only at an urgent need (below 25 %).
   - It rests on a roaming journey only at critical stamina, and on an urgent trip when tired.
   - REST does not start while hunger or thirst is urgent.
+  - HUNT does not start while the animal knows a stocked feeder of its diet that it can reach. FEED runs, and the animal eats there (D979).
   - IDLE holds the F2.6 noise check, `InvestigateNoise`, below flee, fight, hunt and sleep (D713).
   - AVOID and FIGHT ignore the REST schedule.
 - [ ] **An interrupted behaviour lets go (BD-33, row M1b).** One ledger per animal records which behaviour wrote each shared slot: walk and look targets, food and water targets, pose flags (eating, drinking, attacking, roaring) and feeding claims. When an activity leaves the active set, each slot that its behaviours still own is cleared in that tick, and a walk path stops. A normal end clears nothing, so a walk handed to the path walker goes on.
@@ -10669,6 +10670,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D967 | F2.1 | How much experience does a killed dinosaur give? | Answered 2026-12-21 (lead): 6 × body width × days grown, doubled for carnivores, at most 500, and only where vanilla gives experience (a player's kill). Adults give 500 (842 before the limit), 233, 350, 223, 409 and 500 (811 before the limit). A newborn gives 0. The limit is the config value `body.death_xp_cap` | Answered |
 | D968 | F2.1 | What armour and what stamina does a hatchling have? | Answered 2026-12-21 (lead): Armour 8 % of the adult's (0.96, 0.32, 0.24, 0.16, 1.12, 0.8 points), in a straight line to the adult value. Stamina as the adult at every age | Answered |
 | D969 | F2.1, F2.6 | How fast does each hunter chase its prey? | Answered 2026-12-21 (lead): At its run (D960): 6.5 blocks per second for the Tyrannosaurus, 7.0 for the Velociraptor and 6.2 for the Dilophosaurus. The lead's rule: a hunter's run beats its prey and a sprinting player (5.6; a player walks at 4.3), and stamina is the limit. From full stamina a chase lasts about 51, 37 and 34 seconds; then the hunter gives up and rests until its stamina is full. The Gallimimus runs at 6.4, so only the Dilophosaurus does not outrun it. The run of a plant eater has no user until it flees (F2.6) | Answered |
+| D979 | F2.0, F2.4 | Hunting ranks above eating. Does a hungry carnivore with a stocked feeder still hunt? | Answered 2026-12-21 (lead): No, it uses the feeder | Answered |
 
 ### D970 to D976, D978: the Egg Printer, of 2026-12-21
 
@@ -10862,3 +10864,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
 - **2026-12-21 (lead: Egg Printer):** D970 to D976, D978. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
+- **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.

@@ -1635,7 +1635,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Hunting | A hungry adult carnivore with no hunt cooldown and stamina above a third picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
+| Hunting | A hungry adult carnivore with no hunt cooldown, stamina above a third and no stocked feeder that it knows and can reach picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
 | Hunting with the pack (Velociraptor pack, T. rex pair) | The pack leader picks prey. Members take flank places | The leader's chase ends, prey is lost, or under half the members still chase |
 
 - A lone predator that loses sight of its prey first checks where the prey was heading, up to 2 s of its run ahead. Then it searches the last seen spot. A pack and a T. rex pair search the last seen spot only (D712).
@@ -1731,7 +1731,7 @@ When two activities can start, the higher rung runs. The "always on" layer runs 
 | --- | --- | --- |
 | 1 | Fleeing | A flee species or a baby that does not run first dies first |
 | 2 | Fighting (warning, attack, guarding young) | Damage and a threat to young beat every need |
-| 3 | Hunting | A hungry carnivore with stamina |
+| 3 | Hunting | A hungry carnivore with stamina and no stocked feeder to use |
 | 4 | Eating and drinking | Hunger and thirst |
 | 5 | Resting and sleeping | Stamina and the sleep window |
 | 6 | Travelling with the herd | The leader's journey |
