@@ -2527,21 +2527,21 @@ The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12
 - [x] The printer draws `power.machine_draw.printer.<chip>` only while a print makes progress. It draws zero while idle.
   - Values: 20 FE per tick at base, 26 iron, 37 gold, 58 diamond (the F1.10 run-cost rule).
   - The Leveling Sensor costs no extra power.
-- [ ] With no power, the print pauses and keeps its progress. The needle stops.
+- [x] With no power, the print pauses and keeps its progress. The needle stops.
 
 #### In scope: animation (new)
 
 Matches video 11:44-11:55.
 
-- [ ] Bones of the current model, after the bone split above. No new part is needed.
+- [x] Bones of the current model, after the bone split above. No new part is needed.
   - Platform = `Panel` (pivot [8, 0.5, 0]).
   - Lid = `Door` (pivot [8, 16.62, 7.17], the back top edge, turns about X).
   - Egg = `Egg` (pivot [8, 0.5, 0]).
   - Cross-rail = `rail`, and needle = `needle` (child of `rail`).
-- [ ] Platform travel: `Panel` lowers by progress × 0.5 px, at most 0.5 px.
+- [x] Platform travel: `Panel` lowers by progress × 0.5 px, at most 0.5 px.
   - The original lowered the platform one egg length (6.5 px) over the print.
   - In the current model `Panel` has only 0.5 px of room below it. The `Body` floor top is at y 2, the `Panel` underside at y 2.5.
-- [ ] Three states, each blended linearly over 10 ticks. A flip in the middle of a blend starts from the current value.
+- [x] Three states, each blended linearly over 10 ticks. A flip in the middle of a blend starts from the current value.
 
   | State | Active when | Active target | Idle target |
   | --- | --- | --- | --- |
@@ -2551,14 +2551,14 @@ Matches video 11:44-11:55.
 
   - Needle raster: `needle` moves along X on the cross-rail, and `rail` moves along Z on the side rails.
   - Each axis is a triangle wave. X makes one back-and-forth per 20 ticks, Z one back-and-forth per 4 ticks.
-- [ ] The egg grows from the bottom up with progress.
+- [x] The egg grows from the bottom up with progress.
   - A clip plane or a scaled and masked `Egg` bone cuts it. The cut face is solid cream (`0xFFF7F1DD`).
   - The egg sits on `Panel` and moves down with it. With an egg in the output, progress shows as 1.
   - An egg model higher than the 10.5 px under the needle is drawn smaller in the printer: the Tyrannosaurus egg at 83 % (lead, 2026-12-21, D971).
-- [ ] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
-- [ ] With no job and no output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid, with only its outer faces drawn (lead, 2026-12-21, D972).
+- [x] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
+- [x] With no job and no output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid, with only its outer faces drawn (lead, 2026-12-21, D972).
 - [x] A failed print plays the egg-break effect on the platform egg.
-- [ ] The server syncs "printing", the job start game time, total time and "output present" on change only.
+- [x] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
