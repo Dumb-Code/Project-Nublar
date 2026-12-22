@@ -14,6 +14,7 @@ ASSETS = TOOLS.parent / "common/src/main/resources/assets/projectnublar"
 TEXTURES = ASSETS / "textures/block"
 GEO = ASSETS / "geckolib/models/block/large_generator.geo.json"
 ITEM = ASSETS / "models/item/large_generator.json"
+CONTAINERS = ASSETS / "textures/gui/sprites/container"
 LIME = (64, 255, 106)
 
 
@@ -65,6 +66,32 @@ def unpowered_item(bones):
     ], check=True)
 
 
+def screen_frame():
+    with Image.open(CONTAINERS / "basic_generator.png") as basic:
+        if basic.size != (176, 166):
+            raise ValueError(f"Expected a 176 x 166 Basic Generator frame, got {basic.size}")
+        # Repeat rows 27 through 42 so the well and its seam continue above the plate.
+        frame = Image.new("RGBA", (176, 182))
+        frame.paste(basic.crop((0, 0, 176, 43)), (0, 0))
+        frame.paste(basic.crop((0, 27, 176, 43)), (0, 43))
+        frame.paste(basic.crop((0, 43, 176, 166)), (0, 59))
+        slot = basic.crop((7, 46, 25, 64))
+
+    steel = "#575757"
+    frame.paste(steel, (4, 17, 54, 59))
+    frame.paste(steel, (4, 59, 30, 61))
+    for position in ((7, 20), (25, 20), (7, 38), (25, 38)):
+        frame.paste(slot, position)
+    frame.paste("#292929", (8, 63, 24, 79))
+
+    # The repeated rows carry a notch in the inner border and a stray highlight.
+    frame.paste("#3B3B3B", (2, 43, 4, 46))
+    frame.paste(steel, (56, 43, 57, 44))
+    data = BytesIO()
+    frame.save(data, format="PNG")
+    write_changed(CONTAINERS / "large_generator.png", data.getvalue())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path, help="path to assets/machines/advanced_power_generator")
@@ -81,6 +108,7 @@ def main():
     lime_shade("", pixels)
     lime_shade("_glow", pixels)
     unpowered_item(bones)
+    screen_frame()
 
 
 if __name__ == "__main__":
