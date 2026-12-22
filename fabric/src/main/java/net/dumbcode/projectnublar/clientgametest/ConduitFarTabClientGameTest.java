@@ -113,7 +113,7 @@ public final class ConduitFarTabClientGameTest implements FabricClientGameTest {
                         client,
                         screen,
                         ConduitTabsClientGameTest.tabCenter(row, 1),
-                        row.getY() + 10);
+                        ConduitTabsClientGameTest.tabY(row));
         var active = GuiProbe.blits(client, state, TestMachine.DEFINITION.tabActive());
         var inactive = GuiProbe.blits(client, state, TestMachine.DEFINITION.tabInactive());
         require(

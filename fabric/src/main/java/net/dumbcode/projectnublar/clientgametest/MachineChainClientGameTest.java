@@ -79,7 +79,7 @@ import org.jetbrains.annotations.Nullable;
  * The egg has no crafting step: the Egg Printer prints it from the dinosaur-embryo syringe.
  *
  * <ul>
- * <li>{@code m0_lab_processor.png} shows the slate Processor panel centred on screen, with no
+ * <li>{@code m0_lab_processor.png} shows the slate Processor panel at the bottom, with no
  * title. The filter, the empty bucket, three fossils and three test tubes are in their slots.
  * At bottom right the tank slot is empty, with a light blue Diamond chip in the slot below it.
  * At the top right, the dark cyan status chip shows a cyan ring and the white
@@ -97,7 +97,7 @@ import org.jetbrains.annotations.Nullable;
  * finished dinosaur-embryo syringe (pale yellow fill, the Tyrannosaurus icon at its bottom left)
  * in the output slot right of the arrow at the bottom of the panel, and the brighter Synthesis tab
  * with its bold name and the cyan line under it.</li>
- * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel centred on screen, with the cyan
+ * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel at the bottom, with the cyan
  * chip "Printing" at the top right, the dinosaur-embryo syringe in its slot and the bone meal gauge
  * above it, four fifths full. The egg in the middle is filled to a fifth, with two lines at its
  * edge. Under it stand the dev chip and the leveling sensor side by side, each in its own
@@ -118,13 +118,15 @@ import org.jetbrains.annotations.Nullable;
  * sequences each vial in 200 ticks. The development bulb advances incubation every two ticks.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
-    private static final Region STANDARD_PANEL = new Region(252, 20, 346, 436);
+    private static final Region INCUBATOR_PANEL = new Region(252, 20, 346, 436);
+    // The Processor starts at GUI y = 18 in the 427 x 240 window, drawn at double size.
+    private static final Region PROCESSOR_PANEL = new Region(252, 38, 346, 436);
     private static final Region SEQUENCER_PANEL = new Region(78, 42, 698, 394);
     private static final List<Part> PROCESSOR_PARTS = List.of(
-            new Part("chip", new Region(356, 24, 236, 22)),
-            new Part("arrow", new Region(408, 92, 34, 50)),
-            new Part("input", new Region(407, 53, 37, 36)),
-            new Part("water", new Region(294, 144, 32, 84)));
+            new Part("chip", new Region(356, 42, 236, 22)),
+            new Part("arrow", new Region(408, 110, 34, 50)),
+            new Part("input", new Region(407, 71, 37, 36)),
+            new Part("water", new Region(294, 162, 32, 84)));
     /**
      * The whole panel hides a part that is missing: the Sequence tab of before Task 16 has no chip
      * and no glow. Against it the chip, the list and the bottom row differ by 0.06 or more.
@@ -158,7 +160,6 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final float SIDE_ANGLE_TOLERANCE = 1.0F;
     // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
-    private static final int SEQUENCER_PANEL_HEIGHT = 199;
     private static final int SYNTHESIS_TAB_X = 305;
     private static final int SYNTHESIS_TAB_Y = 10;
     private static final int LEFT_MOUSE_BUTTON = 0;
@@ -296,7 +297,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         try {
             context.runOnClient(client -> reducedMotion.set(true));
             captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
-                    new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
+                    new MachineView("m0_lab_processor", PROCESSOR_PANEL, PROCESSOR_PARTS,
                             screen -> screen instanceof ProcessorScreen processorScreen
                                     && isProcessorPreview(processorScreen.getMenu())));
         } finally {
@@ -390,7 +391,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static ScreenPoint synthesisTabCursor(Screen screen, Window window) {
         require(screen instanceof SequencerScreen, "Expected the Sequencer screen for synthesis");
         int guiX = (screen.width - SEQUENCER_PANEL_WIDTH) / 2 + SYNTHESIS_TAB_X;
-        int guiY = (screen.height - SEQUENCER_PANEL_HEIGHT) / 2 + SYNTHESIS_TAB_Y;
+        int guiY = ((SequencerScreen) screen).topPos() + SYNTHESIS_TAB_Y;
         return new ScreenPoint(
                 (double) guiX * window.getScreenWidth() / window.getGuiScaledWidth(),
                 (double) guiY * window.getScreenHeight() / window.getGuiScaledHeight());
@@ -563,7 +564,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         }, 60);
         world.getServer().runOnServer(server -> requireIncubating(incubator));
         captureMachine(context, world, INCUBATOR, new MachineView("m0_lab_incubator",
-                STANDARD_PANEL, INCUBATOR_PARTS,
+                INCUBATOR_PANEL, INCUBATOR_PARTS,
                 screen -> screen instanceof IncubatorScreen incubatorScreen
                         && incubatorScreen.getMenu().getSlot(1).getItem()
                                 .is(ItemInit.UNINCUBATED_EGG.get())));

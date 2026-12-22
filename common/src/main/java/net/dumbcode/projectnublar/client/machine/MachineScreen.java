@@ -116,6 +116,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     @Override
     protected void init() {
         super.init();
+        this.topPos = screenTop(this.height, this.imageHeight);
         // A resource reload lays the screen out again and can change the font, so cut again.
         this.cutLabels.clear();
         this.tooltip = new MachineTooltip(this.font);
@@ -127,6 +128,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         // A resize clears the widgets, so the old row is gone already.
         this.tabBar = null;
         showTabs(this.menu.tabs());
+    }
+
+    /** Reserves room for tabs even before the first link arrives. A taller panel stays centred. */
+    static int screenTop(int windowHeight, int screenHeight) {
+        int spare = windowHeight - screenHeight;
+        return Math.max(spare / 2, Math.min(TabBarWidget.CLOSED_HEIGHT, spare));
     }
 
     /**
@@ -172,7 +179,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             masters.add(tab.master());
         }
         this.tabMasters = List.copyOf(masters);
-        this.tabBar = addRenderableWidget(new TabBarWidget(frameLeft(), this.topPos, rowTabs,
+        this.tabBar = addWidget(new TabBarWidget(frameLeft(), this.topPos, rowTabs,
                 openIndex, this::selectTab));
     }
 
@@ -205,8 +212,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Keeps the mouse position for {@link #label} and the tab row in step with the menu's tabs,
-     * then draws the screen and, last, the tooltip in the Nublar hover frame
+     * Keeps the mouse position for {@link #label}, then draws the screen and, last,
+     * the tooltip in the Nublar hover frame
      * ({@link #extractWidgetTooltip}). A subclass that draws after {@code super} draws in the
      * tooltip's stratum.
      */
@@ -215,10 +222,6 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             float partialTick) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
-        // The menu replaces its list when new tabs arrive, so one compare finds a change.
-        if (this.menu.tabs() != this.shownTabs) {
-            showTabs(this.menu.tabs());
-        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         extractWidgetTooltip(graphics, mouseX, mouseY);
     }
@@ -284,11 +287,19 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         }
     }
 
-    /** Darkens the world behind the screen (the vanilla background call), then the machine art. */
+    /** Darkens the world and draws the tabs before {@link #extractMachine} covers their bases. */
     @Override
     public final void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
             float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        // The menu replaces the list. Refresh before drawing so hover uses this frame's row.
+        List<MachineTabsPayload.Tab> tabs = this.menu.tabs();
+        if (tabs != this.shownTabs) {
+            showTabs(tabs);
+        }
+        if (this.tabBar != null) {
+            this.tabBar.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        }
         extractMachine(graphics, partialTick, mouseX, mouseY);
     }
 

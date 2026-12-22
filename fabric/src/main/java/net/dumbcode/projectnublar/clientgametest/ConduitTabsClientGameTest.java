@@ -107,13 +107,18 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
         var point =
                 scene.context.computeOnClient(client -> {
                     var row = MachineTabsClientGameTest.row(Fixture.screen(client));
-                    return new TabPoint(tabCenter(row, index), row.getY() + 10);
+                    return new TabPoint(tabCenter(row, index), tabY(row));
                 });
         scene.machines.pointAtGui(point.x(), point.y());
     }
 
     static int tabCenter(TabBarWidget row, int index) {
         return row.getX() + TabBarWidget.TAB_SPACING * index + TabBarWidget.TAB_WIDTH / 2;
+    }
+
+    /** Keeps the Too far tooltip at its template position with the shorter row rectangle. */
+    static int tabY(TabBarWidget row) {
+        return row.getBottom() - 2;
     }
 
     private static void captureSelected(
