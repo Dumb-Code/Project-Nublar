@@ -1,7 +1,10 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import java.util.Map;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,7 +23,8 @@ import net.minecraft.world.entity.MobCategory;
  * <ul>
  *   <li>{@code everydinosaurtypeisacreatureandisallowedonpeaceful}
  *   <li>{@code everydinosaurneedsnoplayerneartostay}
- *   <li>{@code abrachiosaurusistrackedfromitsspeciesrange}
+ *   <li>{@code everyspeciesistrackedfromtenchunks}
+ *   <li>{@code apackcanchangethetrackedrange}
  * </ul>
  */
 public final class EntitySetupGameTests {
@@ -29,6 +33,12 @@ public final class EntitySetupGameTests {
 
     /** Vanilla counts a tracking range in chunks and measures it in blocks. */
     private static final int BLOCKS_PER_CHUNK = 16;
+
+    /** The 10 chunks of each shipped species file. */
+    private static final int SHIPPED_RANGE_BLOCKS = 160;
+
+    /** The range that {@link #aPackCanChangeTheTrackedRange} gives the Brachiosaurus. */
+    private static final int PACK_RANGE_CHUNKS = 12;
 
     /** The middle of the herd arena, on its floor. */
     private static final BlockPos ANIMAL_POS = new BlockPos(12, 1, 12);
@@ -62,23 +72,86 @@ public final class EntitySetupGameTests {
     }
 
     /**
-     * A new Brachiosaurus is tracked from 192 blocks (12 chunks) and a new Velociraptor from 128 (8
-     * chunks), as their species files say, and not from the 160 that both types were built with.
+     * Each species is tracked from 160 blocks (10 chunks), as its species file says (D964).
      *
      * <p>Vanilla keeps the range of a tracked entity private, so the test reads what {@code
      * ChunkMap.addEntity} reads when it starts to track the animal. A player at that distance would
      * show nothing here: the GameTest server has a view distance of 2 chunks.
      */
-    public static void aBrachiosaurusIsTrackedFromItsSpeciesRange(GameTestHelper helper) {
-        checkTrackedRange(helper, EntityInit.BRACHIOSAURUS.get(), 192);
-        checkTrackedRange(helper, EntityInit.VELOCIRAPTOR.get(), 128);
+    public static void everySpeciesIsTrackedFromTenChunks(GameTestHelper helper) {
+        List<EntityType<?>> types = EntityInit.dinosaurTypes();
+        helper.assertValueEqual(types.size(), SPECIES_COUNT, "dinosaur types");
+        for (EntityType<?> type : types) {
+            checkTrackedRange(helper, type, SHIPPED_RANGE_BLOCKS);
+        }
         helper.succeed();
     }
 
+    /**
+     * With 12 chunks in its species record, as a data pack can set it, a new Brachiosaurus is
+     * tracked from 192 blocks. A Velociraptor keeps its 160.
+     */
+    public static void aPackCanChangeTheTrackedRange(GameTestHelper helper) {
+        EntityType<?> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+        RecordChange record = new RecordChange(helper, brachiosaurus);
+        record.lastStep(
+                        () -> {
+                            Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+                            SpeciesData changed =
+                                    withTrackingRange(loaded.get(brachiosaurus), PACK_RANGE_CHUNKS);
+                            SpeciesRegistry.replace(
+                                    HerdGameTests.withRecord(loaded, brachiosaurus, changed));
+
+                            checkTrackedRange(helper, brachiosaurus, 192);
+                            checkTrackedRange(
+                                    helper, EntityInit.VELOCIRAPTOR.get(), SHIPPED_RANGE_BLOCKS);
+                        })
+                .run();
+        helper.succeed();
+    }
+
+    /** The record with another {@code behaviour.tracking_range_chunks}. */
+    private static SpeciesData withTrackingRange(SpeciesData data, int chunks) {
+        SpeciesData.Behaviour old = data.behaviour();
+        SpeciesData.Behaviour behaviour =
+                new SpeciesData.Behaviour(
+                        old.activityWindow(),
+                        old.sleepWindows(),
+                        old.shiftedSleepWindows(),
+                        old.callIntervalTicks(),
+                        old.stressThreshold(),
+                        old.fleeOrStand(),
+                        old.personalSpaceRadius(),
+                        old.intelligenceRatingMin(),
+                        old.intelligenceRatingMax(),
+                        old.defaultSpecialGene(),
+                        chunks,
+                        old.followRange(),
+                        old.viewConeDegrees(),
+                        old.attackReach(),
+                        old.senses());
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                data.stats(),
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                behaviour,
+                data.diet(),
+                data.fossil(),
+                data.movement(),
+                data.look(),
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
+    }
+
     private static void checkTrackedRange(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type, int expectedBlocks) {
+            GameTestHelper helper, EntityType<?> type, int expectedBlocks) {
         ServerLevel level = helper.getLevel();
-        Dinosaur animal = helper.spawn(type, ANIMAL_POS);
+        Entity animal = helper.spawn(type, ANIMAL_POS);
         boolean tracked = level.getChunkSource().chunkMap.hasEntityWithId(animal.getId());
         int rangeBlocks = animal.getType().clientTrackingRange() * BLOCKS_PER_CHUNK;
         // Before the checks, so a failure leaves no animal in the world.
