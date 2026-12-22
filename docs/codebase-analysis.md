@@ -3385,7 +3385,7 @@ The main results:
 - The "territories" of the library are world generation. They are not animal behaviour. The rule of no home territory stays (D165, D166).
 - Three library systems stay out: the Bedrock-format particle runtime, the post-processing effects and the player animation system. Vanilla particles and GeckoLib give the planned effects.
 - The game loop of the mod does not fit Nublar. That loop is find, fight, tame, ride and craft armour. Taming details, one command and feedback effects fit.
-- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.15, F2.10, F2.29 and BH.10. Nublar adds no dependency.
+- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.10, F2.15, F2.17, F2.20, F2.25, F2.26, F2.29, R13 and BH.10. Nublar adds no dependency.
 
 #### Top changes
 
