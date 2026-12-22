@@ -1375,6 +1375,10 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::theMenuSendsTheGaugeTheStateAndTheUse);
         TEST_FUNCTIONS.register("araisedbonemealcostatthelasttickusesnothing",
                 () -> EggPrinterGameTests::aRaisedBoneMealCostAtTheLastTickUsesNothing);
+        TEST_FUNCTIONS.register("araisedbonemealcostinmidprintkeepstheprogress",
+                () -> EggPrinterGameTests::aRaisedBoneMealCostInMidPrintKeepsTheProgress);
+        TEST_FUNCTIONS.register("anidleprinterislitbyitsownbasedraw",
+                () -> EggPrinterGameTests::anIdlePrinterIsLitByItsOwnBaseDraw);
         TEST_FUNCTIONS.register("afullhopperunderawaitingeggsendsnosync",
                 () -> EggPrinterGameTests::aFullHopperUnderAWaitingEggSendsNoSync);
         // F1.5 final review F12: the hatch starts stamina at the edited maximum.

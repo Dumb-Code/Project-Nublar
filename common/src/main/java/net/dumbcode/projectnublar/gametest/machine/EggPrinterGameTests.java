@@ -290,6 +290,55 @@ public final class EggPrinterGameTests {
         helper.succeed();
     }
 
+    /** A higher cost in mid print pauses the run, keeps its progress and takes no more power. */
+    public static void aRaisedBoneMealCostInMidPrintKeepsTheProgress(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, 16));
+        for (int i = 0; i < 5; i++) {
+            tick(helper, printer);
+        }
+        helper.assertValueEqual(progress(printer), 5, "paid ticks before the change");
+
+        var raised = new CommonConfigTestEnvironment("printer.bone_meal_per_egg", 20);
+        int original = raised.setup(helper.getLevel());
+        try {
+            // The first tick sees the new cost at its edge check, the second one asks the rules.
+            tick(helper, printer);
+            tick(helper, printer);
+            int paid = progress(printer);
+            helper.assertValueEqual(paid, 6, "progress at the pause");
+            issue(helper, printer, MachineIssue.NO_INPUT);
+            int stored = printer.getEnergyStorage().getEnergy();
+            tick(helper, printer);
+            helper.assertValueEqual(progress(printer), paid, "progress in the pause");
+            energy(helper, printer, stored);
+            printer.setItem(SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, 4));
+            tick(helper, printer);
+            helper.assertValueEqual(progress(printer), paid + 1, "the run goes on");
+        } finally {
+            raised.teardown(helper.getLevel(), original);
+        }
+        helper.succeed();
+    }
+
+    /** The lights of an idle printer follow the printer's own draw key, not the shared one. */
+    public static void anIdlePrinterIsLitByItsOwnBaseDraw(GameTestHelper helper) {
+        var raised = new CommonConfigTestEnvironment("power.machine_draw.printer.base", 50);
+        int original = raised.setup(helper.getLevel());
+        try {
+            var printer = place(helper, MASTER);
+            printer.getEnergyStorage().setEnergy(49);
+            tick(helper, printer);
+            helper.assertFalse(printer.isPowered(), "lit below one tick of its draw");
+            printer.getEnergyStorage().setEnergy(50);
+            tick(helper, printer);
+            helper.assertTrue(printer.isPowered(), "dark with one tick of its draw");
+        } finally {
+            raised.teardown(helper.getLevel(), original);
+        }
+        helper.succeed();
+    }
+
     /** The egg carries the genome and the returned syringe is plain. */
     public static void aPrintMakesTheEggOfTheSyringeAndGivesTheEmptySyringeBack(
             GameTestHelper helper) {
