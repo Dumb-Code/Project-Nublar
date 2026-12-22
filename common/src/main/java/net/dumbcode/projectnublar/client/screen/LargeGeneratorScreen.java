@@ -3,9 +3,9 @@ package net.dumbcode.projectnublar.client.screen;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.function.IntUnaryOperator;
-import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.client.screen.GeneratorScreen.Parts;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -41,8 +42,7 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
     static final ScreenRectangle CHIP = new ScreenRectangle(110, 3, 60, 20);
     static final ScreenRectangle STATE_LINE = new ScreenRectangle(115, 4, 54, LINE_HEIGHT);
     static final ScreenRectangle FUEL_LINE = new ScreenRectangle(115, 14, 54, LINE_HEIGHT);
-    static final ScreenRectangle BOLT =
-            new ScreenRectangle(8, 63, GeneratorMenu.BOLT_ROWS, GeneratorMenu.BOLT_ROWS);
+    static final Parts PARTS = new Parts(new ScreenPosition(8, 63), new ScreenPosition(62, 76));
     static final ScreenRectangle SWITCH =
             new ScreenRectangle(
                     28,
@@ -55,10 +55,6 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             new ScreenRectangle(READOUT_X, 44, READOUT_ROOM, LINE_HEIGHT);
     static final ScreenRectangle LOAD =
             new ScreenRectangle(READOUT_X, 66, READOUT_ROOM, LINE_HEIGHT);
-    static final ScreenRectangle SCALE = new ScreenRectangle(62, 76, 101, 4);
-    static final ScreenRectangle FILL = new ScreenRectangle(62, 78, 100, 1);
-    // The middle column stands on the first notch at zero load.
-    static final ScreenRectangle MARKER = new ScreenRectangle(61, 75, 3, 5);
     static final ScreenRectangle INVENTORY_LABEL = new ScreenRectangle(8, 88, 160, LINE_HEIGHT);
     static final ScreenRectangle ENERGY_BAR =
             new ScreenRectangle(-StatusBarWidget.WIDTH, 0, StatusBarWidget.WIDTH, FRAME.height());
@@ -68,36 +64,9 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
     private static final int LABEL_COLOUR = 0xFF404040;
 
     private static final Identifier BACKGROUND = Constants.modLoc("container/large_generator");
-    private static final Identifier CHIP_BURNING = sprite("chip_burning");
-    private static final Identifier CHIP_OFF = sprite("chip_off");
-    private static final Identifier CHIP_OVERLOAD = sprite("chip_overload");
-    private static final Identifier BOLT_UNLIT = sprite("bolt_unlit");
-    private static final Identifier BOLT_OFF = sprite("bolt_off");
-    private static final Identifier BOLT_OVERLOAD = sprite("bolt_overload");
-    private static final Identifier[] boltPulse = {
-        sprite("bolt_pulse_0"),
-        sprite("bolt_pulse_1"),
-        sprite("bolt_pulse_2"),
-        sprite("bolt_pulse_3"),
-        sprite("bolt_pulse_4")
-    };
-    private static final Identifier LOAD_SCALE = sprite("load_scale");
-    private static final Identifier LOAD_SCALE_FILL = sprite("load_scale_fill");
-    private static final Identifier LOAD_MARKER = sprite("load_marker");
-    private static final Identifier STATUS_BAR = Constants.modLoc("machine/status_bar");
-    private static final Identifier STATUS_BAR_FILL = Constants.modLoc("machine/status_bar_fill");
-    private static final Identifier STATUS_BAR_TICK = Constants.modLoc("machine/status_bar_tick");
 
     private final Readout readout;
-    private final ToIntFunction<String> textWidth = font::width;
-    private final Line titleLine = new Line(TITLE, WHITE, true);
-    private final Line stateLine = new Line(STATE_LINE, WHITE, true);
-    private final Line fuelLine = new Line(FUEL_LINE, WHITE, true);
-    private final Line labelLine = new Line(LABEL, IVORY, false);
-    private final Line energyLine = new Line(ENERGY, WHITE, true);
-    private final Line loadLine = new Line(LOAD, WHITE, false);
-    private final Line inventoryLine = new Line(INVENTORY_LABEL, LABEL_COLOUR, false);
-    private boolean refit;
+    private final TextFit.CutCache cutLabels = new TextFit.CutCache(font::width);
     private @Nullable StatusBarWidget energyBar;
 
     /** Opens the approved frame on the menu's synced values and the player's inventory. */
@@ -106,48 +75,30 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
         readout = new Readout(menu::value);
     }
 
-    private static Identifier sprite(String name) {
-        return Constants.modLoc("generator/" + name);
-    }
-
     /** Places the two shared widgets and forgets cuts measured before a font reload. */
     @Override
     protected void init() {
         super.init();
-        refit = true;
+        cutLabels.clear();
         energyBar =
                 addRenderableWidget(
-                        new StatusBarWidget(
+                        Parts.energyBar(
                                 leftPos + ENERGY_BAR.left(),
                                 topPos + ENERGY_BAR.top(),
                                 ENERGY_BAR.height(),
-                                STATUS_BAR,
-                                STATUS_BAR_FILL,
-                                STATUS_BAR_TICK,
                                 readout::energyPerMille,
                                 readout::isBurning,
                                 readout::energy));
         addRenderableWidget(
-                new GeneratorSwitchButton(
-                        leftPos + SWITCH.left(),
-                        topPos + SWITCH.top(),
-                        font,
-                        () -> menu.value(GeneratorMenu.SWITCHED_ON) != 0,
-                        this::pressSwitch));
-    }
-
-    private void pressSwitch() {
-        if (minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(
-                    menu.containerId, GeneratorMenu.SWITCH_BUTTON_ID);
-        }
+                Parts.switchButton(
+                        minecraft, menu, font, leftPos + SWITCH.left(), topPos + SWITCH.top()));
     }
 
     /** Keeps a click on the outside bar from dropping the stack on the cursor. */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
-        return super.hasClickedOutside(mouseX, mouseY, left, top)
-                && (energyBar == null || !energyBar.isMouseOver(mouseX, mouseY));
+        return Parts.hasClickedOutside(
+                super.hasClickedOutside(mouseX, mouseY, left, top), energyBar, mouseX, mouseY);
     }
 
     /** Leaves the world undimmed like the Basic Generator. */
@@ -163,8 +114,8 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
         readout.update(level == null ? 0L : menu.fuelTicks(level.fuelValues()));
         draw(graphics, BACKGROUND, FRAME);
         draw(graphics, readout.chipSprite(), CHIP);
-        extractBolt(graphics, level);
-        extractLoadScale(graphics);
+        PARTS.drawMeters(
+                graphics, leftPos, topPos, level, readout.bolt, readout.demand, readout.supply);
     }
 
     private void draw(GuiGraphicsExtractor graphics, Identifier sprite, ScreenRectangle place) {
@@ -177,117 +128,61 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
                 place.height());
     }
 
-    private void extractBolt(GuiGraphicsExtractor graphics, @Nullable ClientLevel level) {
-        switch (readout.bolt) {
-            case OFF -> draw(graphics, BOLT_OFF, BOLT);
-            case OVERLOAD -> draw(graphics, BOLT_OVERLOAD, BOLT);
-            case LIT -> {
-                draw(graphics, BOLT_UNLIT, BOLT);
-                int rows = GeneratorMenu.boltLitRows(readout.demand, readout.supply);
-                if (rows > 0) {
-                    int frame = GeneratorMenu.pulseFrame(level == null ? 0L : level.getGameTime());
-                    graphics.blitSprite(
-                            RenderPipelines.GUI_TEXTURED,
-                            boltPulse[frame],
-                            BOLT.width(),
-                            BOLT.height(),
-                            0,
-                            BOLT.height() - rows,
-                            leftPos + BOLT.left(),
-                            topPos + BOLT.bottom() - rows,
-                            BOLT.width(),
-                            rows);
-                }
-            }
-        }
-    }
-
-    private void extractLoadScale(GuiGraphicsExtractor graphics) {
-        draw(graphics, LOAD_SCALE, SCALE);
-        int offset = GeneratorMenu.loadMarkerOffset(readout.demand, readout.supply, FILL.width());
-        if (offset > 0) {
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    LOAD_SCALE_FILL,
-                    leftPos + FILL.left(),
-                    topPos + FILL.top(),
-                    offset,
-                    FILL.height());
-        }
-        graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
-                LOAD_MARKER,
-                leftPos + MARKER.left() + offset,
-                topPos + MARKER.top(),
-                MARKER.width(),
-                MARKER.height());
-    }
-
     /** Draws the labels in the frame's coordinate system. Mouse coordinates are screen-relative. */
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        titleLine.draw(graphics, title, mouseX, mouseY);
-        stateLine.draw(graphics, readout.word(), mouseX, mouseY);
-        fuelLine.draw(graphics, readout.fuel(), mouseX, mouseY);
-        labelLine.draw(graphics, readout.label(), mouseX, mouseY);
-        energyLine.draw(graphics, readout.energy(), mouseX, mouseY);
-        loadLine.draw(graphics, readout.load(), mouseX, mouseY, readout.loadTooltip());
-        inventoryLine.draw(graphics, playerInventoryTitle, mouseX, mouseY);
-        refit = false;
+        label(graphics, TITLE, title, WHITE, mouseX, mouseY);
+        label(graphics, STATE_LINE, readout.word(), WHITE, mouseX, mouseY);
+        label(graphics, FUEL_LINE, readout.fuel(), WHITE, mouseX, mouseY);
+        label(graphics, LABEL, readout.label(), IVORY, mouseX, mouseY);
+        label(graphics, ENERGY, readout.energy(), WHITE, mouseX, mouseY);
+        label(graphics, LOAD, readout.load(), WHITE, mouseX, mouseY, readout.loadTooltip());
+        label(graphics, INVENTORY_LABEL, playerInventoryTitle, LABEL_COLOUR, mouseX, mouseY);
     }
 
-    /**
-     * Each line keeps its own fit so frequent load changes never evict a long title or fuel time.
-     */
-    private final class Line {
-        private final ScreenRectangle place;
-        private final int colour;
-        private final boolean shadow;
-        private @Nullable Component measured;
-        private @Nullable String cut;
+    /** Only the inventory title sits on the vanilla grey panel. */
+    static boolean hasShadow(ScreenRectangle place) {
+        return !INVENTORY_LABEL.equals(place);
+    }
 
-        Line(ScreenRectangle place, int colour, boolean shadow) {
-            this.place = place;
-            this.colour = colour;
-            this.shadow = shadow;
+    private void label(
+            GuiGraphicsExtractor graphics,
+            ScreenRectangle place,
+            Component text,
+            int colour,
+            int mouseX,
+            int mouseY) {
+        label(graphics, place, text, colour, mouseX, mouseY, null);
+    }
+
+    private void label(
+            GuiGraphicsExtractor graphics,
+            ScreenRectangle place,
+            Component text,
+            int colour,
+            int mouseX,
+            int mouseY,
+            @Nullable Component tooltip) {
+        boolean shadow = hasShadow(place);
+        boolean cut = font.width(text) > place.width();
+        if (cut) {
+            graphics.text(
+                    font,
+                    cutLabels.fit(text, place.width()),
+                    place.left(),
+                    place.top(),
+                    colour,
+                    shadow);
+        } else {
+            graphics.text(font, text, place.left(), place.top(), colour, shadow);
         }
-
-        void draw(GuiGraphicsExtractor graphics, Component text, int mouseX, int mouseY) {
-            draw(graphics, text, mouseX, mouseY, null);
-        }
-
-        void draw(
-                GuiGraphicsExtractor graphics,
-                Component text,
-                int mouseX,
-                int mouseY,
-                @Nullable Component tooltip) {
-            if (refit || measured != text) {
-                measured = text;
-                cut =
-                        font.width(text) > place.width()
-                                ? TextFit.fit(text.getString(), place.width(), textWidth)
-                                : null;
-            }
-            if (cut == null) {
-                graphics.text(font, text, place.left(), place.top(), colour, shadow);
-            } else {
-                graphics.text(font, cut, place.left(), place.top(), colour, shadow);
-            }
-            if ((cut != null || tooltip != null)
-                    && place.containsPoint(mouseX - leftPos, mouseY - topPos)) {
-                graphics.setTooltipForNextFrame(
-                        font, tooltip == null ? text : tooltip, mouseX, mouseY);
-            }
+        if ((cut || tooltip != null) && place.containsPoint(mouseX - leftPos, mouseY - topPos)) {
+            graphics.setTooltipForNextFrame(font, tooltip == null ? text : tooltip, mouseX, mouseY);
         }
     }
 
     /** One screen's cached text and meter values. The menu supplies the integers by index. */
     static final class Readout {
-        private static final long HOUR_TICKS = 3600L * SharedConstants.TICKS_PER_SECOND;
-        private static final long TENTH_HOUR_TICKS = HOUR_TICKS / 10;
-        private static final long WHOLE_HOURS_FROM = 10 * HOUR_TICKS;
-
         private final IntUnaryOperator value;
         private final NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.US);
         private final Component storedLabel = Component.translatable(GeneratorScreen.STORED_KEY);
@@ -297,7 +192,7 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
         private int capacity = -1;
         private int demand = -1;
         private int supply = -1;
-        private long shownFuelTicks = -1;
+        private long shownFuelSeconds = -1L;
         private String stateKey = "";
         private BoltLook bolt = BoltLook.OFF;
         private boolean burning;
@@ -368,17 +263,10 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             loadTooltip = Component.translatable(GeneratorBlockEntity.LOAD_KEY, amounts);
         }
 
-        // Cache at the precision of fuelTimeText, including when a refill changes the time format.
         private void showFuel(long ticks) {
-            long step = SharedConstants.TICKS_PER_SECOND;
-            if (ticks >= WHOLE_HOURS_FROM) {
-                step = HOUR_TICKS;
-            } else if (ticks >= HOUR_TICKS) {
-                step = TENTH_HOUR_TICKS;
-            }
-            long displayed = ticks / step * step;
-            if (shownFuelTicks != displayed) {
-                shownFuelTicks = displayed;
+            long seconds = ticks / SharedConstants.TICKS_PER_SECOND;
+            if (seconds != shownFuelSeconds) {
+                shownFuelSeconds = seconds;
                 fuel =
                         Component.translatable(
                                 GeneratorBlockEntity.FUEL_KEY,
@@ -388,9 +276,9 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
 
         Identifier chipSprite() {
             return switch (bolt) {
-                case OFF -> CHIP_OFF;
-                case LIT -> CHIP_BURNING;
-                case OVERLOAD -> CHIP_OVERLOAD;
+                case OFF -> Parts.CHIP_OFF;
+                case LIT -> Parts.CHIP_BURNING;
+                case OVERLOAD -> Parts.CHIP_OVERLOAD;
             };
         }
 
@@ -398,7 +286,7 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             return GeneratorMenu.energyPerMille(stored, capacity);
         }
 
-        private boolean isBurning() {
+        boolean isBurning() {
             return burning;
         }
 

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.screen;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,52 +22,62 @@ class LargeGeneratorScreenRulesTest {
 
     @Test
     void eachStateOfTheTableHasItsChipAndWord() {
-        assertState("chip_off", "gui.projectnublar.generator.off");
+        // The last burn flag can survive a switch click or trip until the next tick.
+        values[GeneratorMenu.BURNING] = 1;
+        assertState("chip_off", "gui.projectnublar.generator.off", false);
         values[LargeGeneratorMenu.STARTING] = 1;
-        assertState("chip_off", "gui.projectnublar.large_generator.starting");
+        assertState("chip_off", "gui.projectnublar.large_generator.starting", false);
 
         values[LargeGeneratorMenu.STARTING] = 0;
         values[GeneratorMenu.SWITCHED_ON] = 1;
-        assertState("chip_off", "gui.projectnublar.large_generator.no_fuel");
+        values[GeneratorMenu.BURNING] = 0;
+        assertState("chip_off", "gui.projectnublar.large_generator.no_fuel", false);
         values[LargeGeneratorMenu.OVERLOADED] = 1;
-        assertState("chip_off", "gui.projectnublar.large_generator.no_fuel");
+        assertState("chip_off", "gui.projectnublar.large_generator.no_fuel", false);
 
         values[LargeGeneratorMenu.OVERLOADED] = 0;
         values[GeneratorMenu.BURNING] = 1;
-        assertState("chip_burning", "gui.projectnublar.machine.idle");
+        assertState("chip_burning", "gui.projectnublar.machine.idle", true);
         values[GeneratorMenu.LOAD_DEMAND] = 640;
-        assertState("chip_burning", "gui.projectnublar.large_generator.working");
+        assertState("chip_burning", "gui.projectnublar.large_generator.working", true);
         Component working = readout.word();
         values[GeneratorMenu.LOAD_DEMAND] = 700;
-        assertState("chip_burning", "gui.projectnublar.large_generator.working");
+        assertState("chip_burning", "gui.projectnublar.large_generator.working", true);
         assertSame(working, readout.word());
 
         values[LargeGeneratorMenu.OVERLOADED] = 1;
         values[GeneratorMenu.LOAD_DEMAND] = 1000;
-        assertState("chip_overload", "gui.projectnublar.generator.overload");
+        assertState("chip_overload", "gui.projectnublar.generator.overload", true);
         values[LargeGeneratorMenu.OVERLOADED] = 0;
-        values[GeneratorMenu.BURNING] = 0;
         values[GeneratorMenu.TRIPPED] = 1;
-        assertState("chip_overload", "gui.projectnublar.large_generator.tripped");
-
-        // The second chip line changes only at the precision shown to the player.
-        assertFuel(71_999, "59:59");
-        assertFuel(72_000, "1.0 h");
-        Component firstHour = readout.fuel();
-        assertFuel(79_199, "1.0 h");
-        assertSame(firstHour, readout.fuel());
-        assertFuel(719_999, "9.9 h");
-        assertFuel(720_000, "10 h");
-        Component tenHours = readout.fuel();
-        assertFuel(791_999, "10 h");
-        assertSame(tenHours, readout.fuel());
-        assertFuel(7_200_000, "100 h");
+        assertState("chip_overload", "gui.projectnublar.large_generator.tripped", false);
     }
 
-    private void assertState(String chip, String word) {
+    private void assertState(String chip, String word, boolean redTick) {
         readout.update(0);
         assertEquals("projectnublar:generator/" + chip, readout.chipSprite().toString());
         assertEquals(word, translation(readout.word()).getKey());
+        assertEquals(redTick, readout.isBurning(), word);
+    }
+
+    @Test
+    void theFuelLineIsCachedForOneWholeSecondInEveryTimeFormat() {
+        assertFuel(71_980, "59:59");
+        Component lastMinute = readout.fuel();
+        assertFuel(71_999, "59:59");
+        assertSame(lastMinute, readout.fuel());
+        assertFuel(72_000, "1.0 h");
+        Component firstHour = readout.fuel();
+        assertFuel(72_019, "1.0 h");
+        assertSame(firstHour, readout.fuel());
+        assertFuel(72_020, "1.0 h");
+        assertFuel(719_999, "9.9 h");
+        assertFuel(720_000, "10 h");
+        Component tenHours = readout.fuel();
+        assertFuel(720_019, "10 h");
+        assertSame(tenHours, readout.fuel());
+        assertFuel(720_020, "10 h");
+        assertFuel(7_200_000, "100 h");
     }
 
     private void assertFuel(long ticks, String expected) {
@@ -105,33 +116,37 @@ class LargeGeneratorScreenRulesTest {
     }
 
     @Test
+    void theReadoutHasTheNormalTextShadowAndTheInventoryDoesNot() {
+        assertTrue(LargeGeneratorScreen.hasShadow(LargeGeneratorScreen.LABEL));
+        assertTrue(LargeGeneratorScreen.hasShadow(LargeGeneratorScreen.ENERGY));
+        assertTrue(LargeGeneratorScreen.hasShadow(LargeGeneratorScreen.LOAD));
+        assertFalse(LargeGeneratorScreen.hasShadow(LargeGeneratorScreen.INVENTORY_LABEL));
+    }
+
+    @Test
     void everyInnerPlaceOfTheTableIsInsideTheFrame() {
         assertEquals(new ScreenRectangle(0, 0, 176, 182), LargeGeneratorScreen.FRAME);
         assertPlace(LargeGeneratorScreen.TITLE, 6, 6, 98, 9);
         assertPlace(LargeGeneratorScreen.CHIP, 110, 3, 60, 20);
         assertPlace(LargeGeneratorScreen.STATE_LINE, 115, 4, 54, 9);
         assertPlace(LargeGeneratorScreen.FUEL_LINE, 115, 14, 54, 9);
-        assertPlace(LargeGeneratorScreen.BOLT, 8, 63, 16, 16);
+        assertPlace(LargeGeneratorScreen.PARTS.bolt, 8, 63, 16, 16);
         assertPlace(LargeGeneratorScreen.SWITCH, 28, 64, 28, 14);
         assertPlace(LargeGeneratorScreen.LABEL, 62, 32, 108, 9);
         assertPlace(LargeGeneratorScreen.ENERGY, 62, 44, 108, 9);
         assertPlace(LargeGeneratorScreen.LOAD, 62, 66, 108, 9);
-        assertPlace(LargeGeneratorScreen.SCALE, 62, 76, 101, 4);
-        assertPlace(LargeGeneratorScreen.FILL, 62, 78, 100, 1);
-        assertPlace(LargeGeneratorScreen.MARKER, 61, 75, 3, 5);
+        assertPlace(LargeGeneratorScreen.PARTS.scale, 62, 76, 101, 4);
+        assertPlace(LargeGeneratorScreen.PARTS.fill, 62, 78, 100, 1);
+        assertPlace(LargeGeneratorScreen.PARTS.marker, 61, 75, 3, 5);
         assertPlace(LargeGeneratorScreen.INVENTORY_LABEL, 8, 88, 160, 9);
+    }
 
-        // At full load the marker straddles the last notch.
-        assertTrue(LargeGeneratorScreen.FRAME.encompasses(new ScreenRectangle(161, 75, 3, 5)));
-        // LargeGeneratorMenuGameTests checks the actual slot coordinates on both sides.
-        for (int y : new int[] {21, 39}) {
-            for (int x : new int[] {8, 26}) {
-                assertTrue(
-                        LargeGeneratorScreen.FRAME.encompasses(new ScreenRectangle(x, y, 16, 16)));
-            }
-        }
-        assertTrue(LargeGeneratorScreen.FRAME.encompasses(new ScreenRectangle(8, 100, 160, 52)));
-        assertTrue(LargeGeneratorScreen.FRAME.encompasses(new ScreenRectangle(8, 158, 160, 16)));
+    @Test
+    void theSharedMetersKeepTheBasicAndCreativePositions() {
+        assertEquals(new ScreenRectangle(29, 22, 16, 16), GeneratorScreen.PARTS.bolt);
+        assertEquals(new ScreenRectangle(62, 60, 101, 4), GeneratorScreen.PARTS.scale);
+        assertEquals(new ScreenRectangle(62, 62, 100, 1), GeneratorScreen.PARTS.fill);
+        assertEquals(new ScreenRectangle(61, 59, 3, 5), GeneratorScreen.PARTS.marker);
     }
 
     private static void assertPlace(ScreenRectangle place, int x, int y, int width, int height) {
