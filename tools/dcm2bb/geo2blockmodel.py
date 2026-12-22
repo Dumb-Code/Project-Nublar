@@ -36,6 +36,9 @@ Use --skip-bone to omit the named bone's cubes from the base and mask layers. Us
 to replace a bone with its outer skin, even when --skip-bone names it too. The texture
 alone sets the opacity (35 %). The skin has no internal faces or bottom face on the machine.
 
+Use --mirror-back BONE INDEX FACE for a thin vertical part with one painted side.
+The opposite face gets the same pixels, reversed in U. INDEX starts at zero in BONE.
+
 The model sets "ambientocclusion": false and keeps the default face shade, so the game lights it
 as MachineRenderer lights the GeckoLib model. No face is culled: the model reaches past the master
 cell into the machine's other cells.
@@ -49,6 +52,7 @@ Usage: geo2blockmodel.py <model.geo.json> <out.json> <texture id>
            [--glow <glow mask png> <glow texture id>] [--dye <dye mask png> <dye texture id>]
            [--overlay <mask png> <texture id> <tint index>]... [--glass <mask png> <texture id>]
            [--skip-bone <name>]... [--ghost <bone> <texture id>]
+           [--mirror-back <bone> <index> <painted face>]...
            [--parent <model id>]
        geo2blockmodel.py --self-test
 Example, from the repository root (the Sequencer's lit idle model):
@@ -157,6 +161,28 @@ def face_uvs(cube):
     for name, data in uv.items():
         faces[name] = (tuple(data["uv"]), tuple(data["uv_size"]), data.get("uv_rotation", 0))
     return faces
+
+
+def mirror_back_faces(bones, selections):
+    """Give selected vertical faces a painted back in the in-memory geometry before baking."""
+    opposite = {"east": "west", "west": "east", "north": "south", "south": "north"}
+    by_name = {bone["name"]: bone.get("cubes", []) for bone in bones}
+    for bone, index, side in selections:
+        cubes = by_name.get(bone, [])
+        index = int(index)
+        if not 0 <= index < len(cubes):
+            raise ValueError(f"Unknown cube {bone} {index}")
+        faces = cubes[index]["uv"]
+        back = opposite.get(side)
+        if not isinstance(faces, dict) or side not in faces or back not in faces:
+            raise ValueError(f"Expected opposite vertical faces for {bone} {index} {side}")
+        source = faces[side]
+        if source.get("uv_rotation", 0):
+            raise ValueError(f"Cannot mirror rotated UVs on {bone} {index} {side}")
+        u, v = source["uv"]
+        width, height = source["uv_size"]
+        # Opposite vertical faces run in opposite directions at the same height.
+        faces[back] = {"uv": [u + width, v], "uv_size": [-width, height]}
 
 
 def is_zero_size_face(size, name):
@@ -496,7 +522,7 @@ def overlay(cube, base, rotation, mask, slot, tex_w, tex_h, tint, emissive):
 
 
 def convert(geo_path, texture, glow, dye, parent, *, glass=None, overlays=(), skip_bones=(),
-            ghost=None):
+            ghost=None, mirror_backs=()):
     """The block model, and its counts of base, dye and glow elements.
 
     Glow, dye and glass are (mask png, texture id) or None. Each overlay also has a tint index.
@@ -504,9 +530,12 @@ def convert(geo_path, texture, glow, dye, parent, *, glass=None, overlays=(), sk
     """
     with open(geo_path, encoding="utf-8") as handle:
         geometry = json.load(handle)["minecraft:geometry"][0]
+    if mirror_backs:
+        mirror_back_faces(geometry["bones"], mirror_backs)
     tex_w = geometry["description"]["texture_width"]
     tex_h = geometry["description"]["texture_height"]
-    textures = {"texture": texture, "particle": texture}
+    # A break chip shows a quarter of its sprite: a machine sheet would show whole parts.
+    textures = {"texture": texture, "particle": "minecraft:block/iron_block"}
     layers = {}
     groups = {}
 
@@ -616,6 +645,8 @@ def main():
                         metavar=("MASK_PNG", "TEXTURE_ID", "TINT_INDEX"))
     parser.add_argument("--skip-bone", action="append", default=[], metavar="NAME")
     parser.add_argument("--ghost", nargs=2, metavar=("BONE", "TEXTURE_ID"))
+    parser.add_argument("--mirror-back", nargs=3, action="append", default=[],
+                        metavar=("BONE", "INDEX", "FACE"), help="mirror a painted side on its back")
     parser.add_argument("--parent", default="minecraft:block/block")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -626,7 +657,8 @@ def main():
         parser.error("geo, out and texture are required")
     model, bases, dyes, glows = convert(args.geo, args.texture, args.glow, args.dye, args.parent,
                                         glass=args.glass, overlays=args.overlay,
-                                        skip_bones=args.skip_bone, ghost=args.ghost)
+                                        skip_bones=args.skip_bone, ghost=args.ghost,
+                                        mirror_backs=args.mirror_back)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(model, handle, indent=2)
         handle.write("\n")

@@ -1,4 +1,4 @@
-"""Fit the selected Fossil Processor bones and their descendants into one item model."""
+"""Fit the selected machine bones and their descendants into one item model."""
 import argparse
 import json
 from pathlib import Path
@@ -75,8 +75,14 @@ def main():
     parser.add_argument("geo", type=Path)
     parser.add_argument("bones", help="comma-separated bone names")
     parser.add_argument("out", type=Path)
+    parser.add_argument("--texture", default=TEXTURE, help="block texture id for all faces")
+    parser.add_argument("--mirror-back", nargs=3, action="append", default=[],
+                        metavar=("BONE", "INDEX", "FACE"), help="mirror a painted side on its back")
     args = parser.parse_args()
     geometry = json.loads(args.geo.read_bytes())["minecraft:geometry"][0]
+    if args.mirror_back:
+        from geo2blockmodel import mirror_back_faces
+        mirror_back_faces(geometry["bones"], args.mirror_back)
     cubes = selected_cubes(geometry["bones"], set(args.bones.split(",")))
     elements = [element(cube, geometry["description"]) for cube in cubes]
     if not elements:
@@ -84,7 +90,7 @@ def main():
     fit(elements)
     parent = "minecraft:block/thin_block" if args.bones == "lid" else "minecraft:block/block"
     model = {"parent": parent, "ambientocclusion": False,
-             "textures": {"texture": TEXTURE, "particle": TEXTURE}, "elements": elements}
+             "textures": {"texture": args.texture, "particle": args.texture}, "elements": elements}
     args.out.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
