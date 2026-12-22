@@ -6,6 +6,7 @@ import static net.dumbcode.projectnublar.block.entity.EggPrinterMachine.SLOT_SYR
 import static net.dumbcode.projectnublar.block.entity.EggPrinterMachine.SLOT_SYRINGE_OUTPUT;
 
 import java.util.List;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
@@ -29,6 +30,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -36,7 +38,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.EntityType;
@@ -83,6 +85,15 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     private @Nullable Blend platformBeforePickup;
     private Blend needle = Blend.REST;
     private Blend lid = Blend.REST;
+
+    // GameTests count events sent by this server instance, including events with no file.
+    private int startSounds;
+    private int printSounds;
+    private int finishedSounds;
+    private int eggBreakSounds;
+    private int lidOpenSounds;
+    private int lidCloseSounds;
+    private int powerDownSounds;
 
     /** Creates the master at its block position. */
     public EggPrinterBlockEntity(BlockPos pos, BlockState state) {
@@ -252,8 +263,73 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         double z = worldPosition.getZ() + 0.5 + side.getStepZ() * 0.5;
         server.sendParticles(bits, x, y, z, SHELL_BITS, SHELL_SPREAD, SHELL_SPREAD, SHELL_SPREAD,
                 SHELL_SPEED);
-        server.playSound(null, x, y, z, SoundEvents.TURTLE_EGG_BREAK, SoundSource.BLOCKS,
-                BREAK_VOLUME, 1.0F);
+        SoundEvent sound = SoundInit.EGG_PRINTER_EGG_BREAK.get();
+        server.playSound(null, x, y, z, sound, SoundSource.BLOCKS, BREAK_VOLUME, 1.0F);
+        countSound(sound);
+    }
+
+    /** Plays a state event at the master and counts it for the server GameTests. */
+    @Override
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (event == null || !(level instanceof ServerLevel)) {
+            return;
+        }
+        super.playStateSound(event);
+        countSound(event.get());
+    }
+
+    private void countSound(SoundEvent sound) {
+        var id = sound.location();
+        if (id.equals(EggPrinterSounds.START_ID)) {
+            startSounds++;
+        } else if (id.equals(EggPrinterSounds.PRINT_ID)) {
+            printSounds++;
+        } else if (id.equals(EggPrinterSounds.FINISHED_ID)) {
+            finishedSounds++;
+        } else if (id.equals(EggPrinterSounds.EGG_BREAK_ID)) {
+            eggBreakSounds++;
+        } else if (id.equals(EggPrinterSounds.LID_OPEN_ID)) {
+            lidOpenSounds++;
+        } else if (id.equals(EggPrinterSounds.LID_CLOSE_ID)) {
+            lidCloseSounds++;
+        } else if (id.equals(EggPrinterSounds.POWER_DOWN_ID)) {
+            powerDownSounds++;
+        }
+    }
+
+    /** Returns the number of start events this printer sent. */
+    public int startSounds() {
+        return startSounds;
+    }
+
+    /** Returns the server's print event count. Only the client should play the loop. */
+    public int printSounds() {
+        return printSounds;
+    }
+
+    /** Returns the number of finished events this printer sent. */
+    public int finishedSounds() {
+        return finishedSounds;
+    }
+
+    /** Returns the number of egg break events this printer sent. */
+    public int eggBreakSounds() {
+        return eggBreakSounds;
+    }
+
+    /** Returns the number of lid opening events this printer sent. */
+    public int lidOpenSounds() {
+        return lidOpenSounds;
+    }
+
+    /** Returns the number of lid closing events this printer sent. */
+    public int lidCloseSounds() {
+        return lidCloseSounds;
+    }
+
+    /** Returns the number of power-down events this printer sent. */
+    public int powerDownSounds() {
+        return powerDownSounds;
     }
 
     @Override
@@ -371,8 +447,12 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
                 || species != type) {
             platform = platform.flipped(down, now, drop(now));
             needle = needle.flipped(moving, now, needle.value(needle.active() ? 1 : 0, now, 0));
-            float angle = lid.value(lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0, now, 0);
-            lid = lid.flipped(open, now, angle);
+            if (lid.active() != open) {
+                float angle = lid.value(lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0, now, 0);
+                lid = lid.flipped(open, now, angle);
+                playStateSound(open ? SoundInit.EGG_PRINTER_LID_OPEN
+                        : SoundInit.EGG_PRINTER_LID_CLOSE);
+            }
             markSyncDue();
         }
         lastPlatform = platform;

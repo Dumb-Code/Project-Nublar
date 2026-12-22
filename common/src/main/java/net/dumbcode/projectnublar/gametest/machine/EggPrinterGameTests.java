@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.EggPrinterSounds;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
@@ -888,6 +889,119 @@ public final class EggPrinterGameTests {
                                     printer.syncsSent(), sent[0], "bone meal updates");
                         })
                 .thenSucceed();
+    }
+
+    /** Each change plays its own event once. The client alone plays the print loop. */
+    public static void eachPrinterStatePlaysItsOwnSoundEvent(GameTestHelper helper) {
+        var printer = place(helper, SECOND);
+        checkScreenSounds(helper, printer);
+        checkPrintSounds(helper, printer);
+
+        var stalled = pause(helper);
+        helper.assertValueEqual(stalled.powerDownSounds(), 1, "empty buffer");
+        tick(helper, stalled);
+        helper.assertValueEqual(soundCount(stalled), 2, "only start and power-down");
+        helper.succeed();
+    }
+
+    private static void checkScreenSounds(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        var player = makeMenuPlayer(helper, SECOND);
+        tick(helper, printer);
+        helper.assertValueEqual(soundCount(printer), 0, "sounds at idle");
+        open(helper, player, SECOND);
+        helper.assertValueEqual(printer.lidOpenSounds(), 0, "open sound before the lid moves");
+        tick(helper, printer);
+        helper.assertValueEqual(printer.lidOpenSounds(), 1, "screen opens");
+        player.closeContainer();
+        helper.assertValueEqual(printer.lidCloseSounds(), 0, "close sound before the lid moves");
+        tick(helper, printer);
+        helper.assertValueEqual(printer.lidCloseSounds(), 1, "screen closes");
+        helper.assertValueEqual(soundCount(printer), 2, "screen sounds");
+    }
+
+    private static void checkPrintSounds(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        prepare(printer, 1);
+        helper.assertValueEqual(soundCount(printer), 2, "sounds before the first paid tick");
+        printer.queueRolls(new float[] {0.8F, 0.8F, 0});
+        tick(helper, printer);
+        helper.assertValueEqual(printer.startSounds(), 1, "first paid tick");
+        helper.assertTrue(printer.isActive(), "print loop inactive");
+        var loop = printer.definition().sounds().loop();
+        helper.assertTrue(loop != null, "missing print loop");
+        helper.assertValueEqual(loop.get().location(), EggPrinterSounds.PRINT_ID, "print loop");
+        tick(helper, printer);
+        helper.assertValueEqual(soundCount(printer), 3, "sounds after a steady work tick");
+
+        finish(helper, printer);
+        helper.assertValueEqual(printer.finishedSounds(), 1, "first good print");
+        helper.assertValueEqual(printer.lidOpenSounds(), 2, "egg starts to wait");
+        tick(helper, printer);
+        helper.assertValueEqual(soundCount(printer), 5, "sounds while the egg waits");
+        var player = makeMenuPlayer(helper, SECOND);
+        open(helper, player, SECOND);
+        tick(helper, printer);
+        player.closeContainer();
+        tick(helper, printer);
+        helper.assertValueEqual(soundCount(printer), 5, "lid stays open for the egg");
+
+        printer.removeItem(SLOT_EGG_OUTPUT, 1);
+        printer.removeItem(SLOT_SYRINGE_OUTPUT, 1);
+        tick(helper, printer);
+        helper.assertValueEqual(printer.lidCloseSounds(), 2, "egg taken");
+        helper.assertFalse(printOne(helper, printer), "second egg broke");
+        helper.assertValueEqual(printer.finishedSounds(), 2, "second good print");
+        helper.assertValueEqual(printer.eggBreakSounds(), 0, "break sound on a good print");
+        tick(helper, printer);
+        helper.assertTrue(printOne(helper, printer), "forced failure produced an egg");
+        tick(helper, printer);
+        helper.assertValueEqual(printer.eggBreakSounds(), 1, "broken egg");
+        helper.assertValueEqual(printer.finishedSounds(), 2, "finish sound on a failure");
+        helper.assertValueEqual(printer.startSounds(), 3, "work starts");
+        helper.assertValueEqual(printer.lidOpenSounds(), 3, "lid opened for a cracked egg");
+        helper.assertValueEqual(printer.lidCloseSounds(), 3, "lid closes after pickup");
+        helper.assertValueEqual(printer.printSounds(), 0, "server played the client loop");
+        helper.assertValueEqual(printer.powerDownSounds(), 0, "power still available");
+    }
+
+    private static int soundCount(EggPrinterBlockEntity printer) {
+        return printer.startSounds()
+                + printer.printSounds()
+                + printer.finishedSounds()
+                + printer.eggBreakSounds()
+                + printer.lidOpenSounds()
+                + printer.lidCloseSounds()
+                + printer.powerDownSounds();
+    }
+
+    /** A loaded egg holds the lid open without a new lid sound. */
+    public static void aReloadedPrinterWithAWaitingEggPlaysNoLidSound(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        finish(helper, printer);
+        helper.assertValueEqual(printer.lidOpenSounds(), 1, "lid opened for the egg");
+        var copy = reload(helper, printer);
+        tick(helper, copy);
+        helper.assertTrue(copy.lidBlend().active(), "closed lid after load");
+        helper.assertValueEqual(copy.lidOpenSounds(), 0, "open sound on load");
+        helper.assertValueEqual(copy.lidCloseSounds(), 0, "close sound on load");
+        copy.removeItem(SLOT_EGG_OUTPUT, 1);
+        tick(helper, copy);
+        helper.assertValueEqual(copy.lidCloseSounds(), 1, "first close after load");
+        helper.succeed();
+    }
+
+    /** A powered print resumes without a second start event. */
+    public static void aReloadedPrintPlaysNoStartSound(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        tick(helper, printer);
+        tick(helper, printer);
+        helper.assertValueEqual(progress(printer), 2, "paid ticks before load");
+        helper.assertValueEqual(printer.startSounds(), 1, "start before load");
+        var copy = reload(helper, printer);
+        tick(helper, copy);
+        helper.assertValueEqual(progress(copy), 3, "paid ticks after load");
+        helper.assertTrue(copy.isActive(), "print did not resume");
+        helper.assertValueEqual(copy.startSounds(), 0, "start on load");
+        helper.succeed();
     }
 
     /** The lid opens for a viewer or a good egg. */
