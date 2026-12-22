@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.datagen;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
@@ -50,6 +51,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -75,6 +78,18 @@ public class ModLangProvider extends LanguageProvider {
             "gallimimus", "Gallimimus Bullatus",
             "triceratops", "Triceratops Horridus",
             "velociraptor", "Velociraptor Mongoliensis");
+
+    /** The words of a config key that a player sees in another form. */
+    private static final Map<String, String> CONFIG_WORDS = Map.of(
+            "behaviour", "behavior",
+            "conduit", "cable",
+            "dna", "DNA",
+            "fe", "FE",
+            "mb", "mB",
+            "my", "(million years)",
+            "ssd", "SSD",
+            "x", "X",
+            "y", "Y");
 
     public ModLangProvider(PackOutput gen) {
         super(gen, Constants.MODID, "en_us");
@@ -118,7 +133,7 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
-        add(NublarConfig.FULL_SPECIES_NAMES_TRANSLATION, "Full species names");
+        addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
         add("tooltip.projectnublar.unknown_species", "Unknown species");
@@ -462,6 +477,34 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     /** Names dinosaur species, placed eggs and loose shells. */
+    /**
+     * Names every section and setting of the three config files for the config screen, from the
+     * last part of its key: {@code hatch_seconds} is "Hatch seconds". The screen looks a name up
+     * by that part alone, so equal parts share one name. The key's comment is its tooltip.
+     */
+    private void addConfigNames() {
+        Set<String> names = new TreeSet<>();
+        collectConfigNames(NublarConfig.COMMON_SPEC.getSpec(), names);
+        collectConfigNames(NublarConfig.SERVER_SPEC.getSpec(), names);
+        collectConfigNames(NublarConfig.CLIENT_SPEC.getSpec(), names);
+        names.forEach(name -> add(Constants.MODID + ".configuration." + name, configName(name)));
+    }
+
+    private static void collectConfigNames(UnmodifiableConfig section, Set<String> names) {
+        section.valueMap().forEach((name, entry) -> {
+            names.add(name);
+            if (entry instanceof UnmodifiableConfig subsection) {
+                collectConfigNames(subsection, names);
+            }
+        });
+    }
+
+    private static String configName(String name) {
+        return StringUtils.capitalize(Arrays.stream(name.split("_"))
+                .map(word -> CONFIG_WORDS.getOrDefault(word, word))
+                .collect(Collectors.joining(" ")));
+    }
+
     protected void entityLang(DeferredSupplier<EntityType<?>> entry) {
         if (entry.getId().equals(EntityInit.PLACED_EGG.getId())) {
             addEntityType(entry, "Egg");

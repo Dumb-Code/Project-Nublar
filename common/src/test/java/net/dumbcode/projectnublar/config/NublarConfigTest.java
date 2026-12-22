@@ -44,6 +44,8 @@ class NublarConfigTest {
 
     private static final double TOLERANCE = 1.0E-9;
     private static final Path REFERENCE_IN_REPOSITORY = Path.of("docs", "config-reference.md");
+    private static final Path EN_US_IN_REPOSITORY = Path.of("common", "src", "generated",
+            "resources", "assets", "projectnublar", "lang", "en_us.json");
     private static final String TABLE_HEADER = "| Key | Default | Type | Section 11 ref | Added by |";
     /** The start of a section heading; the table of a section is above the next one. */
     private static final String SECTION_HEADING = "## ";
@@ -821,6 +823,25 @@ class NublarConfigTest {
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
+    }
+
+    /** The config screen shows a raw key where the language file has no name for it. */
+    @Test
+    void everyKeyAndSectionHasANameForTheConfigScreen() throws IOException {
+        String names = Files.readString(RepositoryFiles.resolve(EN_US_IN_REPOSITORY),
+                StandardCharsets.UTF_8);
+        Set<String> unnamed = new TreeSet<>();
+        for (ModConfigSpec spec : List.of(NublarConfig.COMMON_SPEC, NublarConfig.SERVER_SPEC,
+                NublarConfig.CLIENT_SPEC)) {
+            for (String key : keysOf(spec)) {
+                for (String part : key.split("\\.")) {
+                    if (!names.contains("\"projectnublar.configuration." + part + "\":")) {
+                        unnamed.add(part);
+                    }
+                }
+            }
+        }
+        assertEquals(Set.of(), unnamed, "run :neoforge:runData");
     }
 
     @Test

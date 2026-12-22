@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -62,6 +63,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 
 /**
  * The {@code client} entry point in {@code fabric.mod.json}. Fabric runs it on the physical
@@ -106,6 +108,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        // Forge Config API Port hands this screen to Mod Menu when a player has that mod.
+        ConfigScreenFactoryRegistry.INSTANCE.register(Constants.MODID, ConfigurationScreen::new);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
         BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),

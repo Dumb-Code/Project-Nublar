@@ -45,6 +45,8 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
@@ -164,7 +166,8 @@ public final class NeoForgeClientEvents {
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
      * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try,
-     * edit answer and edit view listeners for the client thread.
+     * edit answer and edit view listeners for the client thread. It also gives the mod list
+     * NeoForge's config screen, so its Config button opens the three config files.
      *
      * @param event the client setup event
      */
@@ -172,6 +175,8 @@ public final class NeoForgeClientEvents {
     public static void clientSetup(FMLClientSetupEvent event) {
         Minecraft.getInstance().execute(ClientRegistrationHolder::menuScreens);
         CommonClientClass.initClient();
+        event.getContainer().registerExtensionPoint(
+                IConfigScreenFactory.class, ConfigurationScreen::new);
         event.enqueueWork(MachineClientHooks::register);
         event.enqueueWork(
                 () -> NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial));
