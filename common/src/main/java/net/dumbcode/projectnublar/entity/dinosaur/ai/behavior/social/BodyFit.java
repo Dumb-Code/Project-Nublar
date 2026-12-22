@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.PathType;
@@ -48,8 +49,17 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BodyFit {
 
-    /** Largest drop a herd member steps down, the vanilla safe fall for mobs. */
-    static final int MAX_DROP = 3;
+    /**
+     * Largest drop of a calm animal, in blocks: the vanilla safe fall for mobs. The herd's own checks and the
+     * landing of a jump use it for each animal, also for a hunter.
+     */
+    public static final int MAX_DROP = 3;
+    /**
+     * Largest drop that the path of an animal with an attack target goes down, in blocks. A wounded animal gets
+     * less, by vanilla's rule ({@code Dinosaur.getMaxFallDistance}). A fall of 6 costs 3 health points. A start
+     * value for the playtest.
+     */
+    public static final int MAX_HUNT_DROP = 6;
     /** The dinosaurs' step height: the {@code STEP_HEIGHT} attribute of 1.0 ({@code Dinosaur.createAttributes}). */
     static final double STEP_HEIGHT = 1.0D;
     static final double SIDE_ROOM_STEP = 0.5D;
@@ -66,6 +76,8 @@ public final class BodyFit {
      */
     static final int NODE_GROUND_ROWS = 3;
     private static final double EPSILON = 1.0E-7D;
+    /** A body this little wider than a whole number of blocks counts as that number ({@link #cells}). */
+    private static final float CELL_TOLERANCE = 0.001F;
     /** {@link #standCache} value for a key not cached (stand results are a height or NaN, never this). */
     private static final double STAND_ABSENT = Double.NEGATIVE_INFINITY;
     /** {@link #fitCache} values: one lookup per probe, with 0 for a key not cached. */
@@ -236,7 +248,8 @@ public final class BodyFit {
          * The type of the node (x, y, z) given vanilla's {@code vanilla} type: {@code BLOCKED} on a hang,
          * {@code DAMAGING_IN_NEIGHBOR} on a rim (only when that costs more than vanilla's type), vanilla's
          * otherwise. An {@code OPEN} node (no ground under any column at the node's own floor) keeps its type: vanilla tests
-         * the fall from it itself, and planned drops of up to 3 blocks stay allowed (lead decision).
+         * the fall from it itself. Planned drops stay allowed (lead decision): up to {@link #MAX_DROP} blocks for a
+         * calm animal, up to {@link #MAX_HUNT_DROP} for one with an attack target.
          */
         public PathType typeAt(BlockGetter region, int x, int y, int z, PathType vanilla) {
             if (vanilla == PathType.OPEN) {
@@ -285,6 +298,63 @@ public final class BodyFit {
     public static @Nullable NodeSupport nodeSupport(Dinosaur dinosaur) {
         int footprint = Mth.floor(dinosaur.getBbWidth() + 1.0F);
         return footprint < 2 ? null : new NodeSupport(dinosaur, footprint);
+    }
+
+    /**
+     * Returns how many block columns a body covers on one axis when it stands in line with the blocks.
+     *
+     * @param width the hitbox width, in blocks
+     */
+    public static int cells(float width) {
+        return Mth.ceil(width - CELL_TOLERANCE);
+    }
+
+    /**
+     * Returns whether a box stands on ground with its whole footprint: under each block column that it covers
+     * lies a collision shape at most one step ({@link #STEP_HEIGHT}) below its bottom. A fluid is no ground here.
+     * It does not test whether the box itself is free.
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param box   the box of the body, with its bottom at the feet
+     */
+    public static boolean fullSupport(BlockGetter level, AABB box) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (int bx = Mth.floor(box.minX + EPSILON); bx <= Mth.floor(box.maxX - EPSILON); bx++) {
+            for (int bz = Mth.floor(box.minZ + EPSILON); bz <= Mth.floor(box.maxZ - EPSILON); bz++) {
+                if (!hasGround(level, cell, bx, box.minY, bz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether a block is a fence, a wall, a fence gate (open or closed), an electric fence post or a wire.
+     * {@code FenceAwareNodeEvaluator.isFenceLike} is the same test for code outside the herd.
+     *
+     * @param level the blocks to read
+     * @param pos   the place of the block
+     */
+    public static boolean isFenceLike(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS) || state.is(BlockTags.FENCE_GATES)
+                || state.getBlock() instanceof FenceGateBlock
+                || state.is(BlockInit.ELECTRIC_FENCE.get())
+                || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
+                || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
+    }
+
+    /** Whether the first collision shape under the feet in one column tops at most one step below them. */
+    private static boolean hasGround(BlockGetter level, BlockPos.MutableBlockPos cell, int bx, double feetY, int bz) {
+        int start = Mth.floor(feetY - EPSILON);
+        for (int by = start; by > start - NODE_GROUND_ROWS; by--) {
+            VoxelShape shape = level.getBlockState(cell.set(bx, by, bz)).getCollisionShape(level, cell);
+            if (!shape.isEmpty()) {
+                return by + shape.max(Direction.Axis.Y) >= feetY - STEP_HEIGHT - EPSILON;
+            }
+        }
+        return false;
     }
 
     /** Collision only: does the box fit at feet height or one step up? The guard's test. Cached for this tick. */

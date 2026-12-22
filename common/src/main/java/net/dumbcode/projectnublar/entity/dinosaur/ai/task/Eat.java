@@ -21,6 +21,14 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
             MemoryTest.builder(2).hasMemory(MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
+    /**
+     * Eating reach, squared: 3 blocks from the item to the side of the animal's body, so the width of the species
+     * does not count against it. The walk to an item ({@link SetWalkTargetToFoodItem}) ends when the feet are two
+     * blocks from the item's block, so up to 3 blocks from the item, for an animal of any size. The 2 blocks of a
+     * narrow body at a feeder ({@link EatFromMeatFeeder}) are too short for that.
+     */
+    private static final double REACH_SQR = 9.0D;
+
     protected BiPredicate<E,? extends ItemEntity> targetPredicate = (dinosaur, foodItem) -> true ;
 
     private ItemEntity foodItem;
@@ -35,7 +43,7 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
     }
 
     /**
-     * Starts only for food of the animal's diet within reach. An animal with no diet does not
+     * Starts only for food of the animal's diet within reach ({@link #REACH_SQR}). An animal with no diet does not
      * start: a data pack reload can take the diet away while the wanted-item memory remains.
      */
     @Override
@@ -45,7 +53,12 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
         if (!DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), food)) {
             return false;
         }
-        return dinosaur.distanceToSqr(foodItem) <= 5;
+        return inReach(dinosaur, foodItem);
+    }
+
+    /** Whether the animal's body is in eating reach of the item ({@link #REACH_SQR}). */
+    public static boolean inReach(Dinosaur dinosaur, ItemEntity item) {
+        return dinosaur.getBoundingBox().distanceToSqr(item.position()) <= REACH_SQR;
     }
 
     /**

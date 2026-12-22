@@ -22,7 +22,9 @@ import java.util.function.BiPredicate;
 /**
  * A hungry animal walks to the feeder its sensor found, if the feeder holds food it eats (meat for a meat-eater).
  * The walk target is set once per walk, to the block beside the feeder on the animal's side (a path to the feeder block
- * itself ends on its top), and the walk ends when the animal is in eating reach ({@link EatFromMeatFeeder#inReach}).
+ * itself ends on its top), and the walk ends beside the feeder ({@link EatFromMeatFeeder#isBeside}) or, for a body that
+ * comes no nearer, at the end of its path. The animal then eats when it is in eating reach
+ * ({@link EatFromMeatFeeder#inReach}).
  * Before Task 41 every animal that had seen any feeder walked to it, the walk target was set again every tick, and the
  * walk ended 3 blocks out, where eating failed, so animals stood at the feeder and held their herd there.
  */
@@ -36,7 +38,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
 
     protected BiPredicate<E, BlockPos> predicate = (entity, block) -> true;
     protected BiFunction<E, BlockPos, Float> speedMod = (owner, pos) -> 1f;
-    /** The walk's own close-enough distance: 0, so the walk goes on until the animal is in eating reach. */
+    /** The walk's own close-enough distance: 0, so the walk goes on until the animal is beside the feeder. */
     protected BiFunction<E, BlockPos, Integer> closeEnoughDist = (entity, pos) -> 0;
 
     protected BlockPos target = null;
@@ -84,12 +86,15 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
 
-    /** The walk goes on while the animal still wants food, is not yet in reach, and the walk target is still this walk's. */
+    /**
+     * The walk goes on while the animal still wants food, is not yet beside the feeder, and the walk target is still
+     * this walk's. At the end of the path the walk target goes ({@code MoveToWalkTarget}).
+     */
     @Override
     protected boolean shouldKeepRunning(E entity) {
         WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
         return walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)
-                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.inReach(entity, this.target);
+                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.isBeside(entity, this.target);
     }
 
     /**

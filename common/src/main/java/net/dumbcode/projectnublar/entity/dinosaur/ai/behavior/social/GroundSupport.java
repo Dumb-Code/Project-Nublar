@@ -18,9 +18,10 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  *       so routes keep one block in from a rim where they can); one whose centre is not over ground (for the
  *       Gallimimus: ground under only 1 of its 4 columns, a pit's corner point) is a {@link Edge#HANG}
  *       (blocked). A column grounds a node when its ground lies at most one step down
- *       ({@link #columnGrounds}), so a one-block terrace step is not a rim. Planned drops of up to 3 blocks
- *       onto solid ground stay allowed (lead decision: the drop limit stays 3): a node with no ground under
- *       any column is left to vanilla's own fall test.</li>
+ *       ({@link #columnGrounds}), so a one-block terrace step is not a rim. Planned drops onto solid ground
+ *       stay allowed (lead decision): up to {@link BodyFit#MAX_DROP} blocks for a calm animal, up to
+ *       {@link BodyFit#MAX_HUNT_DROP} for one with an attack target. A node with no ground under any column is
+ *       left to vanilla's own fall test.</li>
  *   <li><b>Guard</b> ({@link #guardChecksGround}, {@code HerdMoveControl.guard}): the box 0.6 ahead must
  *       also stand, except while the body walks a vanilla path facing its next node.</li>
  * </ul>
