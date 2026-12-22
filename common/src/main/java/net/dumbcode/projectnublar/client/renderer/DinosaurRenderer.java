@@ -6,6 +6,7 @@ import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -14,6 +15,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
+import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.IdleSway;
@@ -26,6 +28,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -36,14 +39,15 @@ import org.jspecify.annotations.Nullable;
  * creates it for every {@code LivingEntity}). Everything a frame needs is read from the animal in
  * {@link #addRenderData} into data tickets; the passes read only the tickets.
  *
- * <p>Size. With {@link Dinosaur#SCALE_MODE} false the model is scaled by hand by {@link Dinosaur#scaleFactor()}, the
- * 1.20.1 render scale; with it true GeckoLib's own entity scale does it. {@code GeoEntityRenderer.scaleModelForRender}
- * multiplies by {@code LivingEntityRenderState.scale}, which {@code extractLivingEntityRenderState} reads from
- * {@code entity.getScale()} (the {@code SCALE} attribute): 1.0 with the mode off, the scale factor with it on, so
- * nothing is scaled twice. Age scale: GeckoLib 5 stores {@code getAgeScale()} in {@code LivingEntityRenderState.ageScale}
- * but no GeckoLib 5 render step reads it, and this renderer does not extend vanilla's {@code LivingEntityRenderer},
- * so a baby's model is not halved in either mode, as on 1.20.1 (GeckoLib 4.7.3 applied no entity scale at all). The
- * growth stage is in the factor itself.
+ * <p>Size. The renderer scales the model by {@link Dinosaur#handScale()} in both size modes.
+ * GeckoLib's {@code GeoEntityRenderer.scaleModelForRender} also multiplies by
+ * {@code LivingEntityRenderState.scale}, which is {@code entity.getScale()} (the {@code SCALE}
+ * attribute). With {@link Dinosaur#SCALE_MODE} true the hand scale holds only what the attribute
+ * does not; with it false the attribute is 1 and the hand scale is the whole
+ * {@link Dinosaur#scaleFactor()}. So nothing is scaled twice. GeckoLib 5 stores
+ * {@code getAgeScale()} in {@code LivingEntityRenderState.ageScale} but no GeckoLib 5 render step
+ * reads it, and this renderer does not extend vanilla's {@code LivingEntityRenderer}, so a baby's
+ * model is not halved: growth is in the size ratio itself.
  *
  * <p>Colour layers are {@link DinoColourLayer}s, built once per gender with the first animal of that gender. The
  * head look of GeckoLib 4 ({@code turnsHead}) was off for every species, so no bone pass turns the head.
@@ -70,8 +74,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** The base pass draws with the recolour render type: {@link #addRenderData} gave it a recolour. */
     private static final DataTicket<Boolean> BASE_RECOLOURED =
             DataTicket.create("projectnublar_dinosaur_base_recoloured", Boolean.class);
-    private static final DataTicket<Boolean> SCALE_MODE = DataTicket.create("projectnublar_dinosaur_scale_mode", Boolean.class);
-    private static final DataTicket<Float> MANUAL_SCALE = DataTicket.create("projectnublar_dinosaur_manual_scale", Float.class);
+    private static final DataTicket<Float> HAND_SCALE =
+            DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
@@ -105,8 +109,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         boolean male = animatable.isMale();
         buildLayers(animatable, male);
         renderState.addGeckolibData(MALE, male);
-        renderState.addGeckolibData(SCALE_MODE, animatable.getEntityData().get(Dinosaur.SCALE_MODE));
-        renderState.addGeckolibData(MANUAL_SCALE, animatable.scaleFactor());
+        renderState.addGeckolibData(HAND_SCALE, animatable.handScale());
         Matrix4f climb = animatable.eggClimbPose(partialTick);
         if (climb != null) {
             renderState.addGeckolibData(EGG_CLIMB, climb);
@@ -196,6 +199,11 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      * ({@link Dinosaur#scaleFactor()}, in both size modes) and by {@link #CULLING_MARGIN}. Turning culling off instead
      * would draw every dinosaur behind the camera too, which costs too much on player hardware. This runs for every
      * dinosaur every frame, so the model box is built straight from the two numbers.
+     *
+     * <p>Sodium does not test a box above 204,800 cubic blocks against the visible sections, so the
+     * animal would lose its occlusion culling. A box that is not finite is replaced by vanilla or
+     * passes always. For both, {@link CullingMemory#choose} gives the box of the tick before, and
+     * after that the hitbox. The log names each such species once per species sync.
      */
     @Override
     protected AABB getBoundingBoxForCulling(Dinosaur entity) {
@@ -205,10 +213,36 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         double top = bounds.height() * scale;
         AABB model = new AABB(entity.getX() - half, entity.getY(), entity.getZ() - half,
                 entity.getX() + half, entity.getY() + top, entity.getZ() + half);
-        return super.getBoundingBoxForCulling(entity).minmax(model);
+        AABB vanilla = super.getBoundingBoxForCulling(entity);
+        AABB wanted = vanilla.minmax(model);
+        AABB box = entity.cullingMemory().choose(wanted, vanilla, entity.tickCount);
+        if (box != wanted) {
+            reportBrokenBox(entity, wanted);
+        }
+        return box;
     }
 
-    /** Scales by {@link Dinosaur#scaleFactor()} by hand only with the scale attribute off (see the class note). */
+    private static void reportBrokenBox(Dinosaur entity, AABB box) {
+        Identifier species = EntityType.getKey(entity.getType());
+        if (CullingMemory.firstReport(species)) {
+            Constants.LOG.warn("Culling box of {} (entity {}) is not finite or too large: {}."
+                    + " Its last good box or its hitbox is used.", species, entity.getId(), box);
+        }
+    }
+
+    /**
+     * No roll: the {@code dead} clip lays the animal down itself. GeckoLib's default tips the body
+     * by 90 degrees.
+     */
+    @Override
+    protected float getDeathMaxRotation(GeoRenderState renderState) {
+        return 0;
+    }
+
+    /**
+     * Scales by {@link Dinosaur#handScale()} on top of GeckoLib's own entity scale (see the class
+     * note).
+     */
     @Override
     public void scaleModelForRender(RenderPassInfo<LivingEntityRenderState> renderPassInfo, float widthScale, float heightScale) {
         // Both size modes must leave the climb's block offsets alone.
@@ -216,11 +250,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         if (climb != null) {
             renderPassInfo.poseStack().mulPose(climb);
         }
-        if (renderPassInfo.getGeckolibData(SCALE_MODE)) {
-            super.scaleModelForRender(renderPassInfo, widthScale, heightScale);
-            return;
-        }
-        float factor = renderPassInfo.getGeckolibData(MANUAL_SCALE);
+        float factor = renderPassInfo.getGeckolibData(HAND_SCALE);
         super.scaleModelForRender(renderPassInfo, widthScale * factor, heightScale * factor);
     }
 
