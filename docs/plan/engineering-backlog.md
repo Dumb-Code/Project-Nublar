@@ -6952,7 +6952,7 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
 - A Triceratops charges after `ramwindup`. A Gallimimus flees.
-- A Brachiosaurus that a player hits roars, then whips its tail. It does not flee.
+- A Brachiosaurus that a player hits whips its tail with no roar first. It does not flee.
 - A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
 - A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. A Triceratops with a baby within 8 blocks fights on. A Brachiosaurus never breaks off (D523).
@@ -10844,4 +10844,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
 - **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.
-- **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it.
+- **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it. A hit Brachiosaurus skips its warning roar, as every species does after damage (F2.6).
