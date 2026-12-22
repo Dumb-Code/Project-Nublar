@@ -23,7 +23,8 @@
  * {@code glassMask()} opaque pixels on both faces of each pane. Only the front side of each
  * face draws. {@code glassColour()} sets the opacity. Glass draws after all five screen orders
  * and writes no depth. Translucent items draw later and stay visible through the pane.
- * Use {@code submitInside()} for an item inside the machine, even without screens.
+ * Use {@code submitInside()} for an item inside the machine, even without screens. See-through
+ * geometry that belongs behind the glass goes to {@code INSIDE_ORDER} instead of an item draw.
  * <p>For the idle model, {@link MachineDyeTint} colours the body and glass and shows a light
  * overlay only when the body dye matches. The block model puts these overlays above the glow.
  * <p>For in-world displays, supply a {@link ScreenState} through {@code createScreenState()}.

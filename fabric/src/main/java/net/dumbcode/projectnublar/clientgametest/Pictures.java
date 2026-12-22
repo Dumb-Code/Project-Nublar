@@ -16,11 +16,12 @@ import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -260,6 +261,9 @@ final class Pictures {
      * of the printer counts as an item: it draws its item faces as ordered geometry.
      */
     private static final class ItemCollector extends SubmitNodeStorage {
+        private static final RenderType GHOST_SHEET =
+                RenderTypes.bannerPattern(TextureAtlas.LOCATION_BLOCKS);
+
         private final List<BakedQuad> quads = new ArrayList<>();
         private final List<Vector3f> corners = new ArrayList<>();
 
@@ -284,7 +288,7 @@ final class Pictures {
                 @Override
                 public void submitCustomGeometry(
                         PoseStack pose, RenderType type, CustomGeometryRenderer geometry) {
-                    if (type == Sheets.translucentBlockItemSheet()) {
+                    if (type == GHOST_SHEET) {
                         geometry.render(pose.last(), new FaceReader(ItemCollector.this));
                     }
                 }

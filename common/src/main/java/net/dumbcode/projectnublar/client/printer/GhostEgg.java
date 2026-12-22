@@ -12,6 +12,8 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState.LayerRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.component.DataComponents;
@@ -24,18 +26,18 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>The game draws a see-through item after all ordered geometry, so over the dyed glass. The
  * ghost draws the same faces as ordered geometry instead, and the glass colour lies over it as in
- * the block model.
+ * the block model. It shares the glass's kind of render type: both draw to the main target, also
+ * with improved transparency, and neither hides a pane behind it, because it writes no depth.
  */
 final class GhostEgg implements SubmitNodeCollector.CustomGeometryRenderer {
+    private static final RenderType SHEET = RenderTypes.bannerPattern(TextureAtlas.LOCATION_BLOCKS);
+
     private final List<BakedQuad> faces;
-    private final RenderType sheet;
     private final AABB bounds;
     private final QuadInstance look = new QuadInstance();
 
     private GhostEgg(List<BakedQuad> faces, AABB bounds) {
         this.faces = List.copyOf(faces);
-        // The ghost has one texture, so all faces share its sheet.
-        this.sheet = faces.getFirst().materialInfo().itemRenderType();
         this.bounds = bounds;
     }
 
@@ -60,7 +62,7 @@ final class GhostEgg implements SubmitNodeCollector.CustomGeometryRenderer {
     void submit(PoseStack poses, OrderedSubmitNodeCollector tasks, int light) {
         look.setLightCoords(light);
         ItemTransform.NO_TRANSFORM.apply(false, poses.last());
-        tasks.submitCustomGeometry(poses, sheet, this);
+        tasks.submitCustomGeometry(poses, SHEET, this);
     }
 
     @Override
