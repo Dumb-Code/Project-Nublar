@@ -2,19 +2,42 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the attack target of the animals (F2.1): who hunts, and whom a young animal leaves
@@ -33,11 +56,17 @@ public final class TargetGameTests {
     private static final long MORNING = 1_000L;
 
     private static final BlockPos HUNTER_POS = new BlockPos(8, FLOOR_Y, 12);
-    private static final BlockPos PREY_POS = new BlockPos(13, FLOOR_Y, 12);
+
+    /** 6 blocks from the hunter. */
+    private static final BlockPos PREY_POS = new BlockPos(14, FLOOR_Y, 12);
+
     private static final BlockPos LATE_PREY_POS = new BlockPos(12, FLOOR_Y, 17);
 
     /** Hungry (below 75 %), and far from starving, which changes the hunt rule. */
     private static final float HUNGRY_SHARE = 0.5F;
+
+    private static final float HUNGRY = 50F;
+    private static final float STARVING = 0F;
 
     /** How long a test watches that no target comes: ten scans of the 20-tick entity sensor. */
     private static final int WATCH_TICKS = 200;
@@ -47,39 +76,272 @@ public final class TargetGameTests {
     /** Past the two young stages, but not an adult: {@code isChild} is false at this age. */
     private static final double NOT_QUITE_ADULT = 0.7;
 
-    /** Makes the second Velociraptor weaker than the hunter, so only its species protects it. */
+    /** Makes an animal weaker than the hunter, so only its species or its family protects it. */
     private static final float WEAK_HEALTH = 10F;
+
+    /** Gives a pig a threat of 282, which only a Tyrannosaurus comes near. */
+    private static final float TOUGH_HEALTH = 200F;
+
+    /** The threat score of an adult Velociraptor: more than each vanilla animal has. */
+    private static final double VELOCIRAPTOR_THREAT = 71.8;
+
+    private static final double THREAT_TOLERANCE = 0.01;
+
+    /** The lane is 46 blocks long. */
+    private static final Vec3 LANE_START = new Vec3(4.5, FLOOR_Y, 12.5);
+
+    /** The ticks in which a sprinting target moves 33.6 blocks. */
+    private static final int RUN_TICKS = 120;
+
+    private static final int BITE_TICKS = 20;
+    private static final int BITE_COOLDOWN_TICKS = 20;
+
+    /** The place of a still cow from the hunter: the reach is 2.2 blocks. */
+    private static final double STILL_BLOCKS = 1.5;
 
     private TargetGameTests() {
         throw new AssertionError("No TargetGameTests instances");
     }
 
-    /** Before F2.1 a Velociraptor attacked only the animal that hurt it. */
-    public static void aHungryVelociraptorHuntsAPig(GameTestHelper helper) {
-        checkHuntsAPig(helper, EntityInit.VELOCIRAPTOR.get());
+    // What is possible prey.
+
+    /**
+     * Each vanilla living entity type is possible prey or never prey, as its line in {@link
+     * PreyKindTable} says. A living type of a new game version fails the test until it has a line.
+     */
+    public static void everyVanillaLivingTypeHasItsPreyKind(GameTestHelper helper) {
+        List<String> faults = new ArrayList<>();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            Identifier id = EntityType.getKey(type);
+            if (!id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)
+                    || !(create(helper, type) instanceof LivingEntity living)) {
+                continue;
+            }
+            @Nullable Boolean expected = PreyKindTable.IS_PREY.get(id);
+            boolean isPrey = CarnivoreDinosaur.isPreyKind(living);
+            if (expected == null) {
+                faults.add(id + " has no line");
+            } else if (expected != isPrey) {
+                faults.add(id + " is prey: " + isPrey);
+            }
+        }
+        helper.assertTrue(faults.isEmpty(), "the prey kinds: " + faults);
+        helper.succeed();
     }
 
-    /** Before F2.1 a Dilophosaurus attacked only the animal that hurt it. */
-    public static void aHungryDilophosaurusHuntsAPig(GameTestHelper helper) {
-        checkHuntsAPig(helper, EntityInit.DILOPHOSAURUS.get());
+    /** Null for a type that the feature flags of the world turn off. */
+    private static @Nullable Entity create(GameTestHelper helper, EntityType<?> type) {
+        // Vanilla's factory of the player type gives null.
+        return type == EntityTypes.PLAYER
+                ? helper.makeMockPlayer(GameType.SURVIVAL)
+                : type.create(helper.getLevel(), EntitySpawnReason.COMMAND);
     }
 
-    /** The adult picks the pig as its target, runs to it and bites it. */
-    private static void checkHuntsAPig(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
-        prepareMorning(helper);
-        Dinosaur hunter = spawnAwake(helper, type, HUNTER_POS, 1);
-        Pig pig = helper.spawn(EntityTypes.PIG, PREY_POS);
-        // A bite can miss a pig that walks away.
-        pig.setNoAi(true);
+    // The threat.
+
+    /**
+     * Each animal has the values of its spawn: a horse and a llama roll a health of 15 to 30 there,
+     * and hold 53 before it.
+     */
+    public static void noVanillaAnimalIsTooStrongForAVelociraptor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(PREY_POS);
+        List<String> tooStrong = new ArrayList<>();
+        PreyKindTable.IS_PREY.forEach((id, isPrey) -> {
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
+            if (!isPrey || !(create(helper, type) instanceof Mob animal)) {
+                return;
+            }
+            animal.snapTo(pos, 0F, 0F);
+            animal.finalizeSpawn(
+                    level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.COMMAND, null);
+            // Vanilla cuts the health to the rolled maximum in the first tick of the animal.
+            animal.setHealth(animal.getMaxHealth());
+            float threat = DinoNeedsUtils.getThreatScore(animal);
+            if (threat > VELOCIRAPTOR_THREAT) {
+                tooStrong.add(id + " " + threat);
+            }
+        });
+        helper.assertTrue(tooStrong.isEmpty(), "too strong: " + tooStrong);
+
+        Wolf wolf = helper.spawnWithNoFreeWill(EntityTypes.WOLF, PREY_POS);
+        wolf.setTame(true, true);
+        assertThreat(helper, wolf, 64);
+        assertThreat(helper, helper.spawnWithNoFreeWill(EntityTypes.POLAR_BEAR, LATE_PREY_POS), 54);
+        helper.succeed();
+    }
+
+    public static void
+            aPlayerInFullDiamondArmourWithADiamondSwordIsTooStrongForAVelociraptorThatDoesNotStarve(
+                    GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Player player = joinArmouredPlayer(helper);
         helper.startSequence()
-                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeHungry(hunter))
-                .thenWaitUntil(() -> assertTargets(helper, hunter, pig))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                pig.getLastHurtByMob() == hunter,
-                                name(hunter) + " has not bitten the pig"))
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        discardingOnFailure(
+                                player,
+                                () -> {
+                                    makeHungry(hunter);
+                                    assertThreat(helper, player, 76.03);
+                                    assertThreat(helper, hunter, VELOCIRAPTOR_THREAT);
+                                    helper.assertFalse(
+                                            hunter.canTarget(player),
+                                            "the hunter may attack the armoured player");
+                                }))
+                .thenExecute(player::discard)
                 .thenSucceed();
     }
+
+    public static void aPlayerInFullDiamondArmourWithADiamondSwordIsHuntedByAStarvingOne(
+            GameTestHelper helper) {
+        prepareMorning(helper);
+        Player player = joinArmouredPlayer(helper);
+        Dinosaur hunter = loadHunter(helper, EntityInit.VELOCIRAPTOR.get(), STARVING);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertTargets(helper, hunter, player))
+                .thenExecute(player::discard)
+                .thenSucceed();
+    }
+
+    private static Player joinArmouredPlayer(GameTestHelper helper) {
+        Player player = joinPlayer(helper, PREY_POS);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        return player;
+    }
+
+    /**
+     * The golem is weaker than the hunter, so only its kind protects it, also from a starving one.
+     */
+    public static void anIronGolemIsNeverHuntedByATyrannosaurus(GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS, 1);
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, PREY_POS);
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, LATE_PREY_POS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            makeHungry(hunter);
+                            assertThreat(helper, golem, 170);
+                            helper.assertTrue(
+                                    hunter.isStrongEnoughFor(golem), "the golem is too strong");
+                            helper.assertTrue(hunter.canTarget(cow), "the hunter spares a cow");
+                            helper.assertFalse(
+                                    hunter.canTarget(golem), "a hungry hunter may hunt a golem");
+                            DinoNeedsUtils.setCurrentHunger(hunter, STARVING);
+                            helper.assertFalse(
+                                    hunter.canTarget(golem), "a starving hunter may hunt a golem");
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertThreat(GameTestHelper helper, LivingEntity entity, double expected) {
+        GrowthGameTests.assertNear(
+                helper,
+                DinoNeedsUtils.getThreatScore(entity),
+                expected,
+                THREAT_TOLERANCE,
+                "the threat of " + entity);
+    }
+
+    // Live hunts.
+
+    public static void aHungryVelociraptorHuntsAPig(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.VELOCIRAPTOR.get(), EntityTypes.PIG);
+    }
+
+    public static void aHungryVelociraptorHuntsACow(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.VELOCIRAPTOR.get(), EntityTypes.COW);
+    }
+
+    public static void aHungryVelociraptorHuntsASheep(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.VELOCIRAPTOR.get(), EntityTypes.SHEEP);
+    }
+
+    public static void aHungryVelociraptorHuntsARabbit(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.VELOCIRAPTOR.get(), EntityTypes.RABBIT);
+    }
+
+    public static void aHungryVelociraptorHuntsAVillager(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.VELOCIRAPTOR.get(), EntityTypes.VILLAGER);
+    }
+
+    public static void aHungryDilophosaurusHuntsAPig(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.DILOPHOSAURUS.get(), EntityTypes.PIG);
+    }
+
+    public static void aHungryDilophosaurusHuntsAChicken(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.DILOPHOSAURUS.get(), EntityTypes.CHICKEN);
+    }
+
+    public static void aHungryDilophosaurusHuntsAGoat(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.DILOPHOSAURUS.get(), EntityTypes.GOAT);
+    }
+
+    public static void aHungryDilophosaurusHuntsAVillager(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.DILOPHOSAURUS.get(), EntityTypes.VILLAGER);
+    }
+
+    public static void aHungryTyrannosaurusHuntsAHorse(GameTestHelper helper) {
+        checkHunts(helper, EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.HORSE);
+    }
+
+    /** The adult picks the prey as its target, runs to it and bites it. The prey has its AI. */
+    private static void checkHunts(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> hunterType,
+            EntityType<? extends Mob> preyType) {
+        prepareMorning(helper);
+        Dinosaur hunter = spawnAwake(helper, hunterType, HUNTER_POS, 1);
+        Mob prey = helper.spawn(preyType, PREY_POS);
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeHungry(hunter))
+                .thenWaitUntil(() -> assertTargets(helper, hunter, prey))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                prey.getLastHurtByMob() == hunter,
+                                name(hunter) + " has not bitten " + prey))
+                .thenSucceed();
+    }
+
+    /** A pig that comes later is hunted, which proves that the hunter was ready to hunt. */
+    public static void aHungryVelociraptorNextToAZombieASnowGolemAndAnArmourStandGetsNoAttackTarget(
+            GameTestHelper helper) {
+        prepareMorning(helper);
+        Dinosaur hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, PREY_POS);
+        // It does not burn in the morning.
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.SNOW_GOLEM, HUNTER_POS.north(6));
+        ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, HUNTER_POS.south(6));
+        GameTestSequence sequence =
+                helper.startSequence()
+                        .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeHungry(hunter))
+                        .thenExecuteFor(
+                                WATCH_TICKS,
+                                () -> {
+                                    assertNoTargets(helper, List.of(hunter));
+                                    helper.assertTrue(
+                                            zombie.isAlive() && golem.isAlive() && stand.isAlive(),
+                                            "one of the three is gone, so this proves nothing");
+                                });
+        thenHuntsALatePig(helper, sequence, hunter).thenSucceed();
+    }
+
+    private static GameTestSequence thenHuntsALatePig(
+            GameTestHelper helper, GameTestSequence sequence, Dinosaur hunter) {
+        Pig[] pig = new Pig[1];
+        return sequence.thenExecute(() -> pig[0] = helper.spawn(EntityTypes.PIG, LATE_PREY_POS))
+                .thenWaitUntil(() -> assertTargets(helper, hunter, pig[0]));
+    }
+
+    // Species and age.
 
     public static void aHungryHerbivoreNextToAPigGetsNoAttackTarget(GameTestHelper helper) {
         prepareMorning(helper);
@@ -214,28 +476,384 @@ public final class TargetGameTests {
     }
 
     /**
-     * The hunter leaves a weaker adult of its own species alone. A pig that comes later is hunted,
-     * which proves that the hunter was ready to hunt.
+     * The hunter leaves a weaker adult of its own species alone, hungry and starving. A pig that
+     * comes later is hunted, which proves that the hunter was ready to hunt.
      */
-    public static void aHungryAdultVelociraptorDoesNotHuntAVelociraptor(GameTestHelper helper) {
+    public static void aHungryAdultVelociraptorDoesNotHuntAVelociraptorAlsoWhenItStarves(
+            GameTestHelper helper) {
         prepareMorning(helper);
-        Dinosaur hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Dinosaur hunter = loadHunter(helper, EntityInit.VELOCIRAPTOR.get(), HUNGRY);
         Dinosaur other = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1);
         List<Dinosaur> raptors = List.of(hunter, other);
-        Pig[] pig = new Pig[1];
+        GameTestSequence sequence =
+                helper.startSequence()
+                        .thenExecuteAfter(
+                                GrowthGameTests.SETTLE_TICKS, () -> other.setHealth(WEAK_HEALTH))
+                        .thenExecuteFor(WATCH_TICKS, () -> assertNoTargets(helper, raptors))
+                        .thenExecute(() -> DinoNeedsUtils.setCurrentHunger(hunter, STARVING))
+                        .thenExecuteFor(WATCH_TICKS, () -> assertNoTargets(helper, raptors));
+        thenHuntsALatePig(helper, sequence, hunter).thenSucceed();
+    }
+
+    /**
+     * The one of its family is the weaker one, so the hunter would pick it first. No genome of the
+     * three names a species.
+     */
+    public static void aStarvingTyrannosaurusHuntsAnotherTyrannosaurusAndNotItsFamily(
+            GameTestHelper helper) {
+        prepareMorning(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Dinosaur hunter = loadHunter(helper, type, HUNGRY);
+        Dinosaur sister = HerdGameTests.summon(helper, type, HUNTER_POS.north(6));
+        sister.setNoAi(true);
+        Dinosaur stranger = HerdGameTests.summon(helper, type, PREY_POS);
+        stranger.setNoAi(true);
+        UUID family = UUID.randomUUID();
+        hunter.setDinoFamilyUuid(family);
+        sister.setDinoFamilyUuid(family);
+        stranger.setDinoFamilyUuid(UUID.randomUUID());
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        BrainUtil.getTargetOfEntity(hunter) == sister, "it hunts its family"));
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            sister.setHealth(WEAK_HEALTH);
+                            DinoNeedsUtils.setCurrentHunger(hunter, STARVING);
+                        })
+                .thenWaitUntil(() -> assertTargets(helper, hunter, stranger))
+                .thenSucceed();
+    }
+
+    /** Neither genome names a species, so the genomes cannot tell the two apart. */
+    public static void aHungrySummonedTyrannosaurusHuntsASummonedTriceratops(
+            GameTestHelper helper) {
+        prepareMorning(helper);
+        Dinosaur hunter =
+                HerdGameTests.summon(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
+        Dinosaur prey = HerdGameTests.summon(helper, EntityInit.TRICERATOPS.get(), PREY_POS);
+        prey.setNoAi(true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            assertGenomeNamesASpecies(helper, hunter, false);
+                            assertGenomeNamesASpecies(helper, prey, false);
+                            makeHungry(hunter);
+                        })
+                .thenWaitUntil(() -> assertTargets(helper, hunter, prey))
+                .thenSucceed();
+    }
+
+    /** Only the genome of the hunter names its species. The two are one species all the same. */
+    public static void aHungryHatchedVelociraptorDoesNotHuntASummonedVelociraptor(
+            GameTestHelper helper) {
+        prepareMorning(helper);
+        Dinosaur hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Dinosaur other = HerdGameTests.summon(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS);
+        GameTestSequence sequence =
+                helper.startSequence()
+                        .thenExecuteAfter(
+                                GrowthGameTests.SETTLE_TICKS,
+                                () -> {
+                                    assertGenomeNamesASpecies(helper, hunter, true);
+                                    assertGenomeNamesASpecies(helper, other, false);
+                                    makeHungry(hunter);
+                                    other.setHealth(WEAK_HEALTH);
+                                })
+                        .thenExecuteFor(
+                                WATCH_TICKS, () -> assertNoTargets(helper, List.of(hunter, other)));
+        thenHuntsALatePig(helper, sequence, hunter).thenSucceed();
+    }
+
+    private static void assertGenomeNamesASpecies(
+            GameTestHelper helper, Dinosaur animal, boolean expected) {
+        helper.assertTrue(
+                (animal.getDinoData().getBaseDino() != null) == expected,
+                "the genome of "
+                        + name(animal)
+                        + " has the species "
+                        + animal.getDinoData().getBaseDino());
+    }
+
+    // The bite on a runner.
+
+    /**
+     * A cow that flees along a flat lane 0.28 blocks per tick, as fast as a sprinting player, from
+     * one block beyond the reach of the hunter. Each hunter is only a little faster, and it stops
+     * for its bite. The Dilophosaurus has the least room, so it comes first.
+     */
+    public static void aBiteLandsOnATargetThatMovesAwayAtSprintSpeed(GameTestHelper helper) {
+        prepareMorning(helper);
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type :
+                List.of(
+                        EntityInit.DILOPHOSAURUS.get(),
+                        EntityInit.TYRANNOSAURUS_REX.get(),
+                        EntityInit.VELOCIRAPTOR.get())) {
+            PathTurnGameTests.Chase chase =
+                    new PathTurnGameTests.Chase(helper, type, LANE_START, 0, 1, RUN_TICKS);
+            // The hunt starts in the same step: a hunter with no target would begin a stroll.
+            sequence.thenExecute(chase::start)
+                    .thenExecute(chase::hunt)
+                    .thenIdle(LandPathGameTests.STAND_TICKS)
+                    .thenWaitUntil(chase::assertBitten)
+                    .thenExecute(chase::end);
+        }
+        sequence.thenSucceed();
+    }
+
+    /**
+     * The same flight from 6 blocks beyond the bite. The hunter gets to the end of its path before
+     * the prey is 2 blocks farther. It must plan the next path before that ({@code ChaseWalk}): a
+     * hunter that stops there each time bites too late. The two other hunters are too little faster
+     * than the prey to win 6 blocks in this time.
+     */
+    public static void aVelociraptorCatchesARunnerWithALeadOfSixBlocks(GameTestHelper helper) {
+        prepareMorning(helper);
+        PathTurnGameTests.Chase chase =
+                new PathTurnGameTests.Chase(
+                        helper, EntityInit.VELOCIRAPTOR.get(), LANE_START, 0, 6, RUN_TICKS);
+        helper.startSequence()
+                .thenExecute(chase::start)
+                .thenExecute(chase::hunt)
+                .thenIdle(LandPathGameTests.STAND_TICKS)
+                .thenWaitUntil(chase::assertBitten)
+                .thenExecute(chase::end)
+                .thenSucceed();
+    }
+
+    public static void aStartedBiteLandsOnATargetHalfABlockBeyondItsReach(GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        bite.untilItsDamage(() -> bite.holdPreyBeyondTheReach(0.5))
+                .thenExecute(bite::assertHurt)
+                .thenSucceed();
+    }
+
+    public static void aStartedBiteMissesATargetTwoBlocksBeyondItsReach(GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        bite.untilItsDamage(() -> bite.holdPreyBeyondTheReach(2))
+                .thenExecute(bite::assertUnhurt)
+                .thenWaitUntil(() -> bite.assertCoolsDown(true))
+                .thenExecuteFor(
+                        BITE_COOLDOWN_TICKS,
+                        () -> {
+                            bite.assertCoolsDown(true);
+                            bite.assertUnhurt();
+                            bite.placePrey(STILL_BLOCKS);
+                        })
+                .thenExecute(() -> bite.assertCoolsDown(false))
+                .thenSucceed();
+    }
+
+    public static void aBiteStillTakesTwentyTicks(GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        bite.untilItsDamage(() -> {}).thenExecute(bite::assertHurt).thenSucceed();
+    }
+
+    /** One bite of an adult Velociraptor at a cow, which stands in its reach when it starts. */
+    private static final class Bite {
+        private final GameTestHelper helper;
+        private final Dinosaur hunter;
+        private final Mob prey;
+        private int tick;
+
+        Bite(GameTestHelper helper) {
+            this.helper = helper;
+            this.hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+            this.prey = helper.spawnWithNoFreeWill(EntityTypes.COW, PREY_POS);
+            this.prey.setNoAi(true);
+            this.placePrey(STILL_BLOCKS);
+        }
+
+        /**
+         * Starts the bite and goes on until the tick of its damage. The cow must be unhurt in each
+         * tick before.
+         *
+         * @param secondHalf what happens to the cow from tick 10 of the bite on
+         */
+        GameTestSequence untilItsDamage(Runnable secondHalf) {
+            return this.helper
+                    .startSequence()
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> BrainUtil.setTargetOfEntity(this.hunter, this.prey))
+                    .thenWaitUntil(
+                            () -> this.helper.assertTrue(this.hunter.isAttacking(), "no bite yet"))
+                    .thenExecuteFor(
+                            BITE_TICKS,
+                            () -> {
+                                this.assertUnhurt();
+                                if (this.tick >= BITE_TICKS / 2) {
+                                    secondHalf.run();
+                                }
+                                this.tick++;
+                            });
+        }
+
+        void placePrey(double distance) {
+            this.prey.setPos(this.hunter.position().add(distance, 0, 0));
+        }
+
+        /** The hunter runs at the cow in its next tick, but it bites before it moves. */
+        void holdPreyBeyondTheReach(double blocks) {
+            double ownReach = 3 * this.hunter.getBbWidth();
+            this.placePrey(Math.sqrt(ownReach * ownReach + this.prey.getBbWidth()) + blocks);
+        }
+
+        void assertUnhurt() {
+            this.helper.assertTrue(
+                    this.prey.getHealth() == this.prey.getMaxHealth(),
+                    "the cow is hurt after " + this.tick + " ticks of the bite");
+        }
+
+        void assertHurt() {
+            this.helper.assertTrue(
+                    this.prey.getHealth() < this.prey.getMaxHealth(), "the bite missed the cow");
+        }
+
+        void assertCoolsDown(boolean expected) {
+            this.helper.assertTrue(
+                    BrainUtil.hasMemory(this.hunter, MemoryModuleType.ATTACK_COOLING_DOWN)
+                            == expected,
+                    "the bite cools down: " + !expected);
+        }
+    }
+
+    // The fence and the scan.
+
+    /**
+     * Only the walk along the line to the target asks for the place of the target, so the count of
+     * these calls is the count of the walks. The hunter does not tick between the calls.
+     */
+    public static void aHunterAsksForTheFenceLast(GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        CountingRaptor raptor = new CountingRaptor(helper.getLevel());
+        CountingPig pig = new CountingPig(helper.getLevel());
+        Vec3 place = helper.absoluteVec(Vec3.atBottomCenterOf(PREY_POS));
+        raptor.setPos(place);
+        pig.setPos(place);
         helper.startSequence()
                 .thenExecuteAfter(
                         GrowthGameTests.SETTLE_TICKS,
                         () -> {
                             makeHungry(hunter);
-                            other.setHealth(WEAK_HEALTH);
+                            int before = raptor.placeCalls;
+                            helper.assertFalse(
+                                    hunter.canTarget(raptor), "it may hunt its own species");
+                            helper.assertValueEqual(
+                                    raptor.placeCalls - before, 0, "walks to its own species");
+
+                            pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_HEALTH);
+                            pig.setHealth(TOUGH_HEALTH);
+                            assertWalks(helper, hunter, pig, false, 0);
+                            pig.setHealth(WEAK_HEALTH);
+                            assertWalks(helper, hunter, pig, true, 1);
+                            DinoNeedsUtils.setCurrentHunger(hunter, STARVING);
+                            assertWalks(helper, hunter, pig, true, 0);
                         })
-                .thenExecuteFor(WATCH_TICKS, () -> assertNoTargets(helper, raptors))
-                .thenExecute(() -> pig[0] = helper.spawn(EntityTypes.PIG, LATE_PREY_POS))
-                .thenWaitUntil(() -> assertTargets(helper, hunter, pig[0]))
                 .thenSucceed();
     }
 
+    private static void assertWalks(
+            GameTestHelper helper, Dinosaur hunter, CountingPig pig, boolean isPrey, int walks) {
+        int before = pig.placeCalls;
+        helper.assertValueEqual(hunter.canTarget(pig), isPrey, "canTarget of a pig");
+        helper.assertValueEqual(
+                pig.placeCalls - before, walks, "walks to a pig of health " + pig.getHealth());
+    }
+
+    /**
+     * The entity sensor makes a new list every 20 ticks, and the hunter judges the pig behind the
+     * post once for each list. The pig is a target soon after the post is gone.
+     */
+    public static void aHunterJudgesEachScanOnce(GameTestHelper helper) {
+        prepareMorning(helper);
+        CountingRaptor hunter = new CountingRaptor(helper.getLevel());
+        GrowthGameTests.place(
+                helper, hunter, HUNTER_POS, DefaultBase.cleanGenome(hunter.getType()), 1);
+        hunter.setNoAi(false);
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, HUNTER_POS.east(8));
+        pig.setNoAi(true);
+        BlockPos post = HUNTER_POS.east(4);
+        helper.setBlock(post, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            hunter.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+                            makeHungry(hunter);
+                            before[0] = hunter.targetCalls;
+                        })
+                .thenExecuteFor(100, () -> assertNoTargets(helper, List.of(hunter)))
+                .thenExecute(() -> {
+                    int calls = hunter.targetCalls - before[0];
+                    helper.assertTrue(calls >= 4 && calls <= 6, calls + " calls in 100 ticks");
+                    helper.setBlock(post, Blocks.AIR);
+                })
+                .thenExecuteAfter(21, () -> assertTargets(helper, hunter, pig))
+                .thenSucceed();
+    }
+
+    /** Counts how often it judges a target, and how often its place is asked for. */
+    private static final class CountingRaptor extends CarnivoreDinosaur {
+        private int targetCalls;
+        private int placeCalls;
+
+        CountingRaptor(Level level) {
+            super(EntityInit.VELOCIRAPTOR.get(), level, 0);
+        }
+
+        @Override
+        public boolean canTarget(LivingEntity target) {
+            this.targetCalls++;
+            return super.canTarget(target);
+        }
+
+        @Override
+        public Vec3 position() {
+            this.placeCalls++;
+            return super.position();
+        }
+
+        @Override
+        public float adultScaleOffset() {
+            return 0.6F;
+        }
+
+        @Override
+        public EntityDimensions correctedBaseBox() {
+            return EntityDimensions.scalable(0.67F, 2.1F);
+        }
+
+        @Override
+        public EntityDimensions modelBounds() {
+            return EntityDimensions.scalable(10.35F, 3.49F);
+        }
+    }
+
+    /** Counts how often its place is asked for. */
+    private static final class CountingPig extends Pig {
+        private int placeCalls;
+
+        CountingPig(Level level) {
+            super(EntityTypes.PIG, level);
+        }
+
+        @Override
+        public Vec3 position() {
+            this.placeCalls++;
+            return super.position();
+        }
+    }
+
+    // Set-up and checks.
     /**
      * Removes the dinosaurs that earlier tests left near the arena, then sets the clock to the
      * morning. In its sleep window an animal lies down and does not hunt. A Velociraptor sleeps
@@ -256,6 +874,20 @@ public final class TargetGameTests {
         Dinosaur animal = GrowthGameTests.spawn(helper, type, pos, fraction);
         animal.setNoAi(false);
         return animal;
+    }
+
+    /**
+     * An adult with its AI and this hunger, loaded from save data with no hunger tick left on its
+     * day: a hunger tick kills an animal that starves. Its genome names no species.
+     */
+    private static Dinosaur loadHunter(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, float hunger) {
+        CompoundTag tag = new CompoundTag();
+        tag.putFloat("hunger_bar", hunger);
+        tag.putInt("day_count", 0);
+        DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
+        DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
+        return HerdGameTests.loadDinosaur(helper, type, tag, HUNTER_POS);
     }
 
     private static void makeHungry(Dinosaur animal) {

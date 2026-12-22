@@ -25,55 +25,80 @@ import org.jetbrains.annotations.Nullable;
  * that it is faster than.
  */
 public final class PathTurnGameTests {
+    private static final Vec3 SLANT_PLACE = new Vec3(4.5, LandPathGameTests.FLOOR_Y, 3);
+    private static final double SLANT_DEGREES = 22.5;
+    private static final double SLANT_GAP = 1;
+
+    /** The ticks in which the prey at a slant moves 40 blocks. */
+    private static final int SLANT_TICKS = (int) (40 / LandPathGameTests.PREY_STEP);
+
     private PathTurnGameTests() {
         throw new AssertionError("No PathTurnGameTests instances");
     }
 
     /**
      * Prey that flees at 22.5 degrees to the block grid: the path to it bends by 45 degrees at most
-     * of its places. A hunter runs 0.31 blocks per tick on a straight lane, and this prey 0.28, a
-     * tenth less. The hunter must have the prey within its bite before the prey has moved 40
-     * blocks. The bite itself takes 20 ticks and misses a runner, so the test does not ask for a
-     * hurt. The arena is the track of 64 x 24 blocks, so the prey does not come to a wall.
+     * of its places. The slowest hunter runs 0.315 blocks per tick on a straight lane, and this
+     * prey 0.28, a ninth less. The hunter must hurt the prey before the prey has moved 40 blocks.
+     * The arena is the track of 64 x 24 blocks, so the prey does not come to a wall.
      */
     public static void aHunterCatchesPreyThatFleesAtASlant(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         GameTestSequence sequence = helper.startSequence();
         for (EntityType<? extends Dinosaur> type : LandPathGameTests.hunters()) {
-            Chase chase = new Chase(helper, type);
+            Chase chase =
+                    new Chase(helper, type, SLANT_PLACE, SLANT_DEGREES, SLANT_GAP, SLANT_TICKS);
             sequence.thenExecute(chase::start)
+                    .thenExecute(chase::hunt)
                     .thenIdle(LandPathGameTests.STAND_TICKS)
-                    .thenWaitUntil(chase::assertCaught)
+                    .thenWaitUntil(chase::assertBitten)
                     .thenExecute(chase::end);
         }
         sequence.thenSucceed();
     }
 
     /** One hunter behind one cow that flees from it in a straight line. */
-    private static final class Chase {
-        private static final Vec3 FIRST_PLACE = new Vec3(4.5, LandPathGameTests.FLOOR_Y, 3);
-        private static final Vec3 WAY =
-                new Vec3(Math.cos(Math.toRadians(22.5)), 0, Math.sin(Math.toRadians(22.5)));
-        private static final double FLIGHT_BLOCKS = 40;
-
+    static final class Chase {
         private final GameTestHelper helper;
         private final EntityType<? extends Dinosaur> type;
+        private final Vec3 firstPlace;
+        private final double degrees;
+        private final double gap;
+        private final int flightTicks;
         private @Nullable Dinosaur hunter;
         private @Nullable Cow prey;
         private double lead;
-        private double flown;
-        private boolean isCaught;
+        private int fled;
+        private boolean isLate;
 
-        Chase(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+        /**
+         * Makes the chase.
+         *
+         * @param firstPlace the place of the hunter in the arena
+         * @param degrees the way of the flight, from east to south
+         * @param gap how far beyond the bite the prey starts, in blocks
+         * @param flightTicks the ticks in which the hunter must hurt the prey
+         */
+        Chase(
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                Vec3 firstPlace,
+                double degrees,
+                double gap,
+                int flightTicks) {
             this.helper = helper;
             this.type = type;
+            this.firstPlace = firstPlace;
+            this.degrees = degrees;
+            this.gap = gap;
+            this.flightTicks = flightTicks;
         }
 
-        /** The prey starts one block beyond the bite. */
+        /** Puts the prey beyond the bite of the hunter. */
         void start() {
             this.hunter = GrowthGameTests.spawn(this.helper, this.type, LandPathGameTests.START, 1);
-            this.hunter.setPos(this.helper.absoluteVec(FIRST_PLACE));
-            this.hunter.setYRot(-67.5F);
+            this.hunter.setPos(this.helper.absoluteVec(this.firstPlace));
+            this.hunter.setYRot((float) this.degrees - 90);
             this.hunter.setNoAi(false);
             DinoNeedsUtils.setCurrentStamina(
                     this.hunter, DinoNeedsUtils.getMaxStamina(this.hunter));
@@ -83,26 +108,37 @@ public final class PathTurnGameTests {
                 this.lead += 0.1;
                 this.placePrey();
             }
-            this.lead += 1;
+            this.lead += this.gap;
             this.placePrey();
+        }
+
+        void hunt() {
             BrainUtil.setTargetOfEntity(this.hunter, this.prey);
         }
 
         private void placePrey() {
-            Vec3 place = FIRST_PLACE.add(WAY.scale(this.lead + this.flown));
-            this.prey.setPos(this.helper.absoluteVec(place));
+            double radians = Math.toRadians(this.degrees);
+            Vec3 way = new Vec3(Math.cos(radians), 0, Math.sin(radians));
+            double distance = this.lead + this.fled * LandPathGameTests.PREY_STEP;
+            this.prey.setPos(this.helper.absoluteVec(this.firstPlace.add(way.scale(distance))));
         }
 
-        void assertCaught() {
-            this.isCaught |= this.hunter.isWithinMeleeAttackRange(this.prey);
-            if (!this.isCaught && this.flown < FLIGHT_BLOCKS) {
-                this.flown += LandPathGameTests.PREY_STEP;
+        /**
+         * The prey flees one step in each tick until it is hurt. After the last step it stands, and
+         * a bite then comes too late: the test fails with this message at its time limit.
+         */
+        void assertBitten() {
+            boolean isHurt = this.prey.getHealth() < this.prey.getMaxHealth();
+            if (!isHurt && this.fled == this.flightTicks) {
+                this.isLate = true;
+            } else if (!isHurt) {
+                this.fled++;
                 this.placePrey();
             }
             double gap = this.hunter.distanceTo(this.prey);
             this.helper.assertTrue(
-                    this.isCaught && this.flown < FLIGHT_BLOCKS,
-                    this.type + " is " + gap + " behind its prey after " + this.flown + " blocks");
+                    isHurt && !this.isLate,
+                    this.type + " is " + gap + " behind its prey after " + this.fled + " ticks");
         }
 
         void end() {

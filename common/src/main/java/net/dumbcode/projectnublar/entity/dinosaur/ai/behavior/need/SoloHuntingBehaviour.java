@@ -17,6 +17,7 @@ import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -28,8 +29,18 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
 
     protected Predicate<LivingEntity> canAttackPredicate = entity -> entity.isAlive() && (!(entity instanceof Player player)|| !player.getAbilities().invulnerable);
     protected LivingEntity toTarget = null;
+    /**
+     * The visible animals that the last pick judged: the same object until the next scan of the
+     * sensor. A weak reference, so a fed hunter does not keep animals that are long gone.
+     */
+    private WeakReference<NearestVisibleLivingEntities> lastJudged = new WeakReference<>(null);
     protected MemoryModuleType<? extends LivingEntity> priorityTargetMemory = MemoryModuleType.NEAREST_ATTACKABLE;
 
+    /**
+     * Sets the rule for a target. The rule must refuse a target behind a fence unless the hunter
+     * starves, as {@code Dinosaur.isHuntTarget} does: this behaviour does not ask for the fence a
+     * second time, and it does not ask the rule again for the prey that it picked.
+     */
     public SoloHuntingBehaviour<E> attackablePredicate(Predicate<LivingEntity> predicate){
         this.canAttackPredicate = predicate;
 
@@ -44,47 +55,57 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {return MEMORY_REQUIREMENTS;}
 
+    /**
+     * Picks the prey once for each scan of the entity sensor, which makes a new list of visible
+     * animals every 20 ticks. A hunter that finds no prey in a list does not judge that list again
+     * in the next tick.
+     */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E carnivore) {
-        // A baby does not hunt, nor an animal that rests, eats, drinks or sees meat on the ground (isHuntingBlocked).
-        if (carnivore.isChild() || carnivore.isHuntingBlocked()) {
+        // Only an adult hunts, and not while it rests, eats, drinks or sees meat on the ground
+        // (isHuntingBlocked).
+        if (!carnivore.isAdult() || carnivore.isHuntingBlocked()) {
             return false;
         }
         Brain<?> brain = carnivore.getBrain();
-        this.toTarget = null;
-        this.toTarget = BrainUtil.getMemory(brain, this.priorityTargetMemory);
-
-            if (this.toTarget == null) {
-                NearestVisibleLivingEntities nearbyEntities = BrainUtil.getMemory(brain, MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
-
-                if(nearbyEntities != null) {
-                    double currentHuntScore = 0;
-                    double bestHuntScore = 0;
-                    @Nullable LivingEntity bestTarget = null;
-                    for (LivingEntity targetTest : nearbyEntities.findAll(this.canAttackPredicate)) { //Finds all targets with low enough threat score
-                        currentHuntScore = DinoNeedsUtils.getHuntTargetValue(targetTest); //Chooses the target with best Food risk/reward ratio
-                        if(currentHuntScore > bestHuntScore){
-                            bestHuntScore = currentHuntScore;
-                            bestTarget = targetTest;
-                        }
-                    }
-                    if(bestTarget != null && DinoNeedsUtils.isTargetInsideEnclosure(bestTarget, carnivore)){
-                        this.toTarget = bestTarget;
-                    } else if (bestTarget != null && !DinoNeedsUtils.isTargetInsideEnclosure(bestTarget,carnivore) && DinoNeedsUtils.starving(carnivore)) {
-                        BrainUtil.setMemory(carnivore, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(),true);
-                        this.toTarget = bestTarget;
-                    }
-                }
-
-                if (this.toTarget == null)
-                    return false;
-
-            } else return false;
-
-
-
+        if (BrainUtil.getMemory(brain, this.priorityTargetMemory) != null) {
+            return false;
+        }
+        @Nullable NearestVisibleLivingEntities visible =
+                BrainUtil.getMemory(brain, MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+        if (visible == null || visible == this.lastJudged.get()) {
+            return false;
+        }
+        this.lastJudged = new WeakReference<>(visible);
+        this.toTarget = this.bestPrey(visible);
+        if (this.toTarget == null) {
+            return false;
+        }
+        // The predicate allows prey behind a fence only to a starving hunter, so no other one walks
+        // the line again.
+        if (DinoNeedsUtils.starving(carnivore)
+                && !DinoNeedsUtils.isTargetInsideEnclosure(this.toTarget, carnivore)) {
+            BrainUtil.setMemory(carnivore, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
+        }
         // Last, so the level is searched only when a hunt would start.
-        return this.canAttackPredicate.test(this.toTarget) && !foodOnTheGround(level, carnivore);
+        return !foodOnTheGround(level, carnivore);
+    }
+
+    /**
+     * The visible animal with the best food for its risk ({@link
+     * DinoNeedsUtils#getHuntTargetValue}), or null.
+     */
+    private @Nullable LivingEntity bestPrey(NearestVisibleLivingEntities visible) {
+        double bestValue = 0;
+        @Nullable LivingEntity best = null;
+        for (LivingEntity candidate : visible.findAll(this.canAttackPredicate)) {
+            double value = DinoNeedsUtils.getHuntTargetValue(candidate);
+            if (value > bestValue) {
+                bestValue = value;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     /**
@@ -102,6 +123,7 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
     protected void start(E entity) {
         BrainUtil.setTargetOfEntity(entity, this.toTarget);
         entity.setHuntTarget(this.toTarget);
+        this.toTarget = null;
         BrainUtil.clearMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
     }
 }
