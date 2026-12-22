@@ -54,15 +54,16 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
  * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
- * first sums and restart checks price paths from sources with supply or stored charge. A kept trip
- * removes its start. Otherwise a feed with no offers keeps the previous starts. New paths found in
- * a feed change the next tick's sums.
+ * first sums and restart checks price paths from sources with supply or stored charge. If none can
+ * start a line, sources with a kept trip price the lines so the displayed load still includes loss,
+ * even after a rebuild. New paths found in a feed change the next tick's sums.
  *
  * <p><b>Overload.</b> Each sums pass applies {@link OverloadRule}. Supply counts the rated output
  * of sources that are switched on, have fuel and keep no trip. A Basic Generator's trip counts
  * toward a network trip and its supply counts toward restart. A Large Generator that keeps a trip
- * waits for the player and starts no line. With zero supply the buffers can drain. An open network
- * or one with a generator away shares a short supply without starting a trip.
+ * waits for the player. With trips enabled and zero supply, a loaded source that keeps its trip
+ * holds the other buffers too. An open network or one with a generator away shares a short supply
+ * without starting a trip. A tripped network can restart even while open or partly away.
  *
  * <p>With {@code power.overload_trips} on, a closed network with every generator present and a load
  * above positive supply can ride on reserves unless already tripped. Without a reserve it trips
@@ -96,6 +97,7 @@ public final class PowerNetwork {
     private static final PowerConsumer[] NO_CONSUMERS = new PowerConsumer[0];
     private static final EnergyStorage[] NO_STORAGES = new EnergyStorage[0];
     private static final PowerSource[] NO_SOURCES = new PowerSource[0];
+    private static final ConduitPaths.Start[] NO_STARTS = new ConduitPaths.Start[0];
     private static final int[] NO_AMOUNTS = new int[0];
 
     private final int id;
@@ -146,6 +148,9 @@ public final class PowerNetwork {
     /** Whether a loaded source began this tick with a trip the network can clear. */
     private boolean trippedAtTickStart;
 
+    /** Whether any loaded source keeps a trip until the player clears it. */
+    private boolean hasKeptTrip;
+
     /** True while the network may draw on reserves to cover an overload. */
     private boolean riding;
 
@@ -185,6 +190,7 @@ public final class PowerNetwork {
     private PowerConsumer[] tickConsumers = NO_CONSUMERS;
     private EnergyStorage[] tickStorages = NO_STORAGES;
     private PowerSource[] tickSources = NO_SOURCES;
+    private ConduitPaths.Start[] startCandidates = NO_STARTS;
     private int[] normalOffers = NO_AMOUNTS;
     private int[] offers = NO_AMOUNTS;
     private int[] reserves = NO_AMOUNTS;
@@ -437,10 +443,9 @@ public final class PowerNetwork {
      * ticks. A source is away while its chunk is not loaded, or while its last tick is older than
      * the level's game time; a loaded chunk with no source block entity at the position (a broken
      * generator that the manager has not handled yet) counts as neither. This scan also records
-     * trips for the restart check and whether the network is open or partly away, which stops a new
-     * trip (plan decision 29). A network that leaves grid memory, or whose partly-away state
-     * changes, computes its sums again so the overload rule sees the generators as they are now. It
-     * reads each source through the chunk that holds it now.
+     * trips the network can clear and trips only the player can clear. The network computes fresh
+     * sums when it leaves grid memory, its partly-away state changes, or it gains its first kept
+     * trip or loses its last. Each source is read through the chunk that holds it now.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
@@ -450,6 +455,7 @@ public final class PowerNetwork {
         long gameTime = level.getGameTime();
         boolean away = false;
         boolean ticking = false;
+        boolean keptTrip = false;
         this.trippedAtTickStart = false;
         for (int i = 0; i < this.sources.size(); i++) {
             long pos = this.sources.getLong(i);
@@ -457,7 +463,9 @@ public final class PowerNetwork {
             if (chunk == null) {
                 away = true;
             } else if (chunk.getBlockEntity(cursor.set(pos)) instanceof PowerSource source) {
-                this.trippedAtTickStart |= source.isTripped() && !source.staysTripped();
+                boolean kept = source.staysTripped();
+                keptTrip |= kept;
+                this.trippedAtTickStart |= source.isTripped() && !kept;
                 if (source.lastTickGameTime() >= gameTime) {
                     ticking = true;
                 } else {
@@ -467,9 +475,12 @@ public final class PowerNetwork {
         }
         boolean partly = away || isOpen();
         boolean holds = partly && !ticking;
-        if (partly != this.partlyAway || (this.gridMemory && !holds)) {
+        if (partly != this.partlyAway
+                || (this.gridMemory && !holds)
+                || keptTrip != this.hasKeptTrip) {
             this.sumsDirty = true;
         }
+        this.hasKeptTrip = keptTrip;
         this.partlyAway = partly;
         this.gridMemory = holds;
         return holds;
@@ -479,39 +490,37 @@ public final class PowerNetwork {
      * Computes rated demand, its price over the last paths and the supply sum, then decides whether
      * the network rides or trips. Only loaded endpoints and sources count.
      *
-     * <p>A new network has no losses yet and a tripped source cannot offer. In both cases, price
-     * the lines from the generators that could supply the network if it ran now.
+     * <p>For a new network or a trip, price lines from the sources that could supply the network if
+     * it ran now. Kept trips supply only a fallback for pricing.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
      */
     void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
-        boolean seedPaths = this.pathsComputed == 0 || this.trippedAtTickStart;
-        boolean pricePaths = seedPaths;
+        boolean seedPaths = this.pathsComputed == 0 || this.trippedAtTickStart || this.hasKeptTrip;
+        if (this.startCandidates.length != this.sources.size()) {
+            this.startCandidates = new ConduitPaths.Start[this.sources.size()];
+        }
         boolean hasReserve = false;
         long supply = 0;
         for (int i = 0; i < this.sources.size(); i++) {
-            boolean start = false;
-            boolean keptTrip = false;
+            ConduitPaths.Start start = ConduitPaths.Start.NONE;
             if (blockEntityAt(level, this.sources.getLong(i), cursor)
                     instanceof PowerSource source) {
-                keptTrip = source.staysTripped();
-                hasReserve |= source.rideReserveFe() > 0;
-                if (!keptTrip && source.isSwitchedOn() && source.hasFuel()) {
+                hasReserve |= rideReserveFe(source) > 0;
+                if (source.staysTripped()) {
+                    start = ConduitPaths.Start.KEPT_TRIP;
+                } else if (source.isSwitchedOn() && source.hasFuel()) {
                     supply += Math.max(0, source.ratedOutputFePerTick());
-                    start = true;
-                } else if (!keptTrip && seedPaths) {
-                    start = source.energyOnOfferFe() > 0;
+                    start = ConduitPaths.Start.AVAILABLE;
+                } else if (seedPaths && source.energyOnOfferFe() > 0) {
+                    start = ConduitPaths.Start.AVAILABLE;
                 }
             }
-            // A kept trip can remove a previous start even when no other source offers energy.
-            if ((seedPaths || keptTrip) && this.starts.getBoolean(i) != start) {
-                this.starts.set(i, start);
-                this.pathsDirty = true;
-                pricePaths = true;
-            }
+            this.startCandidates[i] = start;
         }
-        if (pricePaths) {
+        if (seedPaths) {
+            this.pathsDirty |= ConduitPaths.selectStarts(this.startCandidates, this.starts);
             updatePaths();
         }
 
@@ -531,28 +540,23 @@ public final class PowerNetwork {
         this.supplyFePerTick = supply;
         this.sumsDirty = false;
         this.sumsComputed++;
-        boolean overloaded =
-                isOverloaded(this.trippedAtTickStart, this.loadFePerTick, supply, !this.partlyAway);
+        OverloadRule.State state =
+                OverloadRule.state(
+                        this.loadFePerTick, supply, this.hasKeptTrip, NublarConfig.overloadTrips());
+        boolean overloaded = isOverloaded(state);
         this.riding = overloaded && !this.trippedAtTickStart && hasReserve;
-        tellSources(level, cursor, overloaded && !this.riding);
+        boolean trip = state == OverloadRule.State.HOLD || (overloaded && !this.riding);
+        tellSources(level, cursor, trip);
     }
 
     /**
-     * Returns whether the network is overloaded now. An untripped network trips by {@link
-     * OverloadRule#trips}, unless {@code mayTrip} is false; a tripped one stays tripped until
-     * {@link OverloadRule#canRestart} holds, or until no source is switched on with fuel or {@code
-     * power.overload_trips} is off: then nothing is overloaded at all.
-     *
-     * @param tripped whether a source of the network is tripped now
-     * @param mayTrip false while the network is open or partly away (plan decision 29)
+     * Returns whether the network must handle an overload. Open ends and absent generators prevent
+     * a new trip. A trip the network can clear still uses the normal restart rule even while the
+     * network is open or partly away.
      */
-    private static boolean isOverloaded(
-            boolean tripped, long demand, long supply, boolean mayTrip) {
-        boolean overloadTrips = NublarConfig.overloadTrips();
-        if (!tripped) {
-            return mayTrip && OverloadRule.trips(demand, supply, overloadTrips);
-        }
-        return overloadTrips && supply > 0 && !OverloadRule.canRestart(demand, supply);
+    private boolean isOverloaded(OverloadRule.State state) {
+        return state == OverloadRule.State.OVERLOAD
+                && (this.trippedAtTickStart || !this.partlyAway);
     }
 
     /** A rebuilt network must also clear old ride flags and buffer holds on its first sums. */
@@ -679,16 +683,26 @@ public final class PowerNetwork {
             this.offers[i] = given;
             this.sent[i] = 0;
             offer += given;
-            startsChanged |= (given > 0) != this.starts.getBoolean(i);
+            boolean previousOffer =
+                    this.starts.getBoolean(i)
+                            && this.startCandidates[i] != ConduitPaths.Start.KEPT_TRIP;
+            startsChanged |= (given > 0) != previousOffer;
         }
-        // A newly restarted generator cannot fill its empty buffer until its next burn.
-        if (!this.trippedAtTickStart && offer > 0 && startsChanged) {
+        // A stored offer can run out without a supply change. Keep pricing from the tripped
+        // generators then, but preserve restart paths until the first burn after a restart.
+        boolean useKept = offer == 0 && this.hasKeptTrip && this.supplyFePerTick == 0;
+        if (!this.trippedAtTickStart && startsChanged && (offer > 0 || useKept)) {
             for (int i = 0; i < count; i++) {
-                this.starts.set(i, this.offers[i] > 0);
+                boolean kept = this.startCandidates[i] == ConduitPaths.Start.KEPT_TRIP;
+                this.starts.set(i, useKept ? kept : this.offers[i] > 0);
             }
             this.pathsDirty = true;
         }
         return offer;
+    }
+
+    private static int rideReserveFe(@Nullable PowerSource source) {
+        return source == null || source.isTripped() ? 0 : Math.max(0, source.rideReserveFe());
     }
 
     /** Uses the last sums for this feed. A change in line prices affects the next tick's load. */
@@ -698,8 +712,7 @@ public final class PowerNetwork {
             return offer;
         }
         for (int i = 0; i < this.tickSources.length; i++) {
-            PowerSource source = this.tickSources[i];
-            this.reserves[i] = source == null ? 0 : source.rideReserveFe();
+            this.reserves[i] = rideReserveFe(this.tickSources[i]);
         }
         if (CappedShares.split(need, this.reserves, this.extras) > 0) {
             this.riding = false;

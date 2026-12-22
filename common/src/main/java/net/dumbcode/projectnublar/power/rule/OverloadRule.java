@@ -7,6 +7,31 @@ public final class OverloadRule {
         throw new AssertionError("No instances");
     }
 
+    /** The result of comparing load and supply before checking open ends and reserves. */
+    public enum State {
+        NORMAL,
+        HOLD,
+        OVERLOAD
+    }
+
+    /**
+     * Returns the network's load state. With no supply, an existing kept trip holds the other
+     * buffers while trips are enabled. Only an overload can draw on reserves.
+     *
+     * @param loadFePerTick the rated draw including line loss
+     * @param supplyFePerTick the rated supply excluding sources that keep their trip
+     * @param keptTrip whether a loaded source keeps its trip
+     * @param overloadTrips the value of {@code power.overload_trips}
+     * @throws IllegalArgumentException if load or supply is negative
+     */
+    public static State state(
+            long loadFePerTick, long supplyFePerTick, boolean keptTrip, boolean overloadTrips) {
+        if (trips(loadFePerTick, supplyFePerTick, overloadTrips)) {
+            return State.OVERLOAD;
+        }
+        return overloadTrips && keptTrip && supplyFePerTick == 0 ? State.HOLD : State.NORMAL;
+    }
+
     /**
      * Returns whether a network would trip without a reserve. A network with no burning supply
      * cannot overload. A demand equal to the supply does not trip.
@@ -20,10 +45,8 @@ public final class OverloadRule {
      */
     public static boolean trips(
             long demandFePerTick, long burningSupplyFePerTick, boolean overloadTrips) {
-        checkNotNegative(demandFePerTick, burningSupplyFePerTick);
-        return overloadTrips
-                && burningSupplyFePerTick > 0
-                && demandFePerTick > burningSupplyFePerTick;
+        boolean supplyCoversLoad = canRestart(demandFePerTick, burningSupplyFePerTick);
+        return overloadTrips && burningSupplyFePerTick > 0 && !supplyCoversLoad;
     }
 
     /**
@@ -37,8 +60,8 @@ public final class OverloadRule {
     }
 
     /**
-     * Returns whether a tripped network's generators may start again: the supply covers the demand,
-     * because the player removed load or added a generator.
+     * Returns whether supply covers demand so the network can restart the generators whose trips it
+     * can clear.
      *
      * @param demandFePerTick the source load including line loss, at least 0
      * @param fuelledSupplyFePerTick the rated output of the network's generators that are switched

@@ -59,8 +59,8 @@ public interface PowerSource {
     boolean isTripped();
 
     /**
-     * Returns true while only the player can clear this trip. Such a source contributes neither
-     * supply nor a line start and leaves the network free to restart without it.
+     * Returns true while only the player can clear this trip. The source gives no supply or energy.
+     * It prices lines only when no other source can start one.
      */
     default boolean staysTripped() {
         return false;
