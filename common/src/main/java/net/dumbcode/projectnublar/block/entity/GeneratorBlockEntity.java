@@ -142,7 +142,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * network's load including line loss and its supply.
      */
     public static final String LOAD_KEY = "gui.projectnublar.generator.load";
-    /** The language key of the hover box fuel line, "Fuel: %s"; its argument is the "m:ss" text. */
+    /** The language key of the hover box fuel line, "Fuel: %s", with the formatted time. */
     public static final String FUEL_KEY = "gui.projectnublar.generator.fuel";
     /** The language key of the hover box's whole percent of load lost in transit. */
     public static final String LINE_LOSS_KEY = "gui.projectnublar.generator.line_loss";
@@ -494,15 +494,20 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         EnergyStorage storage = getEnergyStorage();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         loadAdded(added());
-        // Only an update tag holds these; a loaded save has synced nothing yet.
-        this.syncedEnergy = syncedEnergy.orElse(0);
+        // The rear door can be visible in a chunk that never gets a first server tick.
+        if (this.rules == GeneratorRules.LARGE && syncedEnergy.isEmpty()) {
+            this.syncedEnergy = storage.getEnergy();
+            this.syncedBurning = this.burning;
+        } else {
+            this.syncedEnergy = syncedEnergy.orElse(0);
+            this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
+        }
         // The Large Generator's renderer reads the dye itself and has no block tint.
         if (this.rules != GeneratorRules.LARGE && this.level != null && this.level.isClientSide()
                 && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
             // Rebuild the section so the frame shows the new colour.
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
-        this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
         this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
@@ -798,7 +803,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Gives the hover box the name, state, load, optional line loss, fuel time for a fuel
      * generator and stored energy. The clocks and energy come from the last sync.
      *
-     * @implSpec Calls shownStateKey once. The overload and the tripped line use the fault colour.
+     * @implSpec Calls shownStateKey once and hoverFuelTimeText for a fuel generator.
+     *     The overload and the tripped line use the fault colour.
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
      */
@@ -820,7 +826,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
                     ? this.fuelDisplay.burningTicksLeft(gameTime)
                     : this.fuelDisplay.heldTicksLeft();
             lines.accept(Component.translatable(FUEL_KEY,
-                    fuelTimeText(ticksLeft)).withColor(DETAIL_COLOUR));
+                    hoverFuelTimeText(ticksLeft)).withColor(DETAIL_COLOUR));
         }
         lines.accept(Component.translatable(ENERGY_KEY, this.syncedEnergy)
                 .withColor(DETAIL_COLOUR));
@@ -833,6 +839,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     protected String shownStateKey() {
         return stateKey(this.switchedOff, this.tripped, isBurning());
+    }
+
+    /**
+     * Formats the remaining fuel time for the hover box.
+     *
+     * @implSpec Uses the Basic Generator's minutes and seconds for any duration.
+     */
+    protected String hoverFuelTimeText(long ticks) {
+        return fuelTimeText(ticks);
     }
 
     /**

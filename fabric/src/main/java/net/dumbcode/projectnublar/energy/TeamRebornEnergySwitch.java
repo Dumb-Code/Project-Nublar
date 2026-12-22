@@ -35,10 +35,9 @@ import team.reborn.energy.api.EnergyStorage;
  * <p>When the key is {@code true}, Balm's fallback answers at every cell of a framework machine
  * or a Large Generator. Each part hands out the storage of the owning block entity.
  *
- * <p>When the key is {@code false}, every cell of the Large Generator, Egg Printer and
- * Incubator, the other three Nublar
- * storage block entities, and the master and part block entities of every framework machine
- * ({@code MachineDefinitions.all()}) get an explicit {@code EnergyStorage.SIDED} provider that
+ * <p>When the key is {@code false}, every cell of the Large Generator and Incubator, the other
+ * three Nublar storage block entities, and the master and part block entities of every framework
+ * machine (including the Egg Printer) get an explicit {@code EnergyStorage.SIDED} provider that
  * returns {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the
  * block's own provider first and goes on to the fallback providers when that one returns null, so
  * a null provider would let Balm's fallback serve every Nublar storage. A non-null {@code EMPTY}

@@ -3,12 +3,17 @@ package net.dumbcode.projectnublar.gametest.power;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.place;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -83,6 +88,7 @@ public final class LargeGeneratorBreakerGameTests {
                 .thenExecuteAfter(1, () -> assertStopped(machine))
                 .thenExecute(() -> assertLitTime(machine, firstBurn))
                 .thenExecute(() -> restored[0] = machine.reload())
+                .thenExecute(() -> assertFirstPacket(restored[0], 800, false))
                 .thenExecuteAfter(1, () -> assertLitTime(restored[0], firstBurn))
                 .thenSucceed();
     }
@@ -268,6 +274,66 @@ public final class LargeGeneratorBreakerGameTests {
         late.helper().assertValueEqual(late.core().burnTicksLeft(), 699, "only current tick");
     }
 
+    /** The chunk packet shows the saved charge and fire even if the chunk never ticks again. */
+    public static void largeGeneratorShowsChargeBeforeFirstTick(GameTestHelper helper) {
+        var machine = place(helper);
+        machine.running(39_200);
+        machine.fuel(2);
+        machine.core().setItem(3, new ItemStack(Items.COAL));
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertFirstPacket(machine.reload(), 40_000, true))
+                .thenSucceed();
+    }
+
+    private static void assertFirstPacket(
+            LargeGeneratorFixtures restored, int storedFe, boolean burning) {
+        var helper = restored.helper();
+        var tag = restored.update();
+        assertNoInventory(helper, tag);
+        helper.assertValueEqual(tag.getIntOr("synced_energy", -1), storedFe, "first packet FE");
+        helper.assertValueEqual(
+                tag.getBooleanOr("synced_burning", !burning), burning, "first packet fire");
+        var reading = new Reading();
+        restored.copy(tag).read(reading, 0);
+        helper.assertValueEqual(reading.storedFe(), storedFe, "door FE before first tick");
+        helper.assertValueEqual(reading.burning(), burning, "door fire before first tick");
+        helper.assertTrue(reading.lit(), "charged door dark before first tick");
+    }
+
+    private static void assertNoInventory(GameTestHelper helper, CompoundTag tag) {
+        helper.assertFalse(tag.contains("projectnublar") || tag.contains("fuel"), "private data");
+        for (int slot = 1; slot <= 3; slot++) {
+            helper.assertFalse(tag.contains("fuel_" + slot), "leaked slot " + slot);
+        }
+    }
+
+    /** The hover box shows tenths of hours for three stacks of coal and whole hours for four. */
+    public static void largeGeneratorHoverUsesHours(GameTestHelper helper) {
+        var machine = place(helper);
+        for (int slot = 0; slot < 3; slot++) {
+            machine.core().setItem(slot, new ItemStack(Items.COAL, 64));
+        }
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertHoverFuel(machine, "8.5 h"))
+                .thenExecute(() -> machine.core().setItem(3, new ItemStack(Items.COAL, 64)))
+                .thenExecuteAfter(1, () -> assertHoverFuel(machine, "11 h"))
+                .thenSucceed();
+    }
+
+    private static void assertHoverFuel(LargeGeneratorFixtures machine, String expected) {
+        var helper = machine.helper();
+        var client = machine.copy(machine.update());
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, helper.getLevel().getGameTime());
+        Component fuel = lines.get(lines.size() - 2);
+        helper.assertTrue(
+                fuel.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(GeneratorBlockEntity.FUEL_KEY)
+                        && text.getArgs().length == 1
+                        && expected.equals(text.getArgs()[0]),
+                "expected fuel time " + expected + ", got " + fuel);
+    }
+
     /** A client can read the clocks, capacity and fire without receiving inventory data. */
     public static void largeGeneratorUpdateTagServesAFreshClient(GameTestHelper helper) {
         var machine = place(helper);
@@ -280,10 +346,7 @@ public final class LargeGeneratorBreakerGameTests {
     private static void checkUpdate(LargeGeneratorFixtures machine, long click) {
         var helper = machine.helper();
         var tag = machine.update();
-        helper.assertFalse(tag.contains("projectnublar") || tag.contains("fuel"), "private data");
-        for (int slot = 1; slot <= 3; slot++) {
-            helper.assertFalse(tag.contains("fuel_" + slot), "leaked slot " + slot);
-        }
+        assertNoInventory(helper, tag);
         helper.assertValueEqual(tag.getLongOr("state_game_time", -1), click, "click stamp");
         helper.assertValueEqual(tag.getLongOr("lit_change_game_time", -1), click + 63, "lit stamp");
         helper.assertValueEqual(tag.getIntOr("synced_capacity", -1), 80_000, "sent capacity");

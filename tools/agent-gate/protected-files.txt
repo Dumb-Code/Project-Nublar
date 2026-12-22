@@ -820,6 +820,7 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorge
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorgivesenergythroughapartcell.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorgivesnocomparatorsignal.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorhidesfromadisabledbridgelookup.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorhoveruseshours.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorignoresaclickintheoffstroke.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorignoresaclickwhilestarting.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorisrefusedaroundtheplayer.json
@@ -867,9 +868,11 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsa
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsecondclickswitchesitoff.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsecondstartendstheride.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsharedconsumerstayspowered.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorshowschargebeforefirsttick.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsmallreservetripswithoutpaying.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsneakclickpumps.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstartsoff.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstartsonthedirectline.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstaystrippeduntiltwopumpclicks.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstoppedriderdrainsalone.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstoppedriderisheldbythebasic.json
@@ -882,6 +885,7 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorth
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortimeawayburnsfuelandmakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortripkeepsitslinepriceuntilanothersourcejoins.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortripsdisabledduringridesharessupply.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratortripsonstartabove800.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorupdatetagservesafreshclient.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorwetspongeclearsthecolourandstayswet.json
 common/src/generated/resources/data/projectnublar/test_instance/latedinosaurgetsnoearlierneedticks.json

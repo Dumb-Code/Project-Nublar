@@ -68,6 +68,12 @@ final class GeneratorLoopSound extends AbstractTickableSoundInstance {
         sounds.play(sound);
     }
 
+    /** Keeps the loop ticking while muted so raising the block volume needs no new sync. */
+    @Override
+    public boolean canStartSilent() {
+        return true;
+    }
+
     /** Stops the sound when the generator no longer burns or its block entity is gone. */
     @Override
     public void tick() {

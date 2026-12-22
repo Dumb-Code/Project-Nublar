@@ -139,14 +139,51 @@ class LargeGeneratorAssetsTest {
 
     @Test
     void theLimeShadeHoldsOnlyThePortLamps() throws IOException {
-        // The east and west lamp faces share the same two solid-colour texels.
+        boolean[][] lamps = portLampTexels();
         for (String suffix : List.of("_shade_lime", "_shade_lime_glow")) {
             BufferedImage shade = texture(suffix);
             for (int y = 0; y < SIZE; y++) {
                 for (int x = 0; x < SIZE; x++) {
-                    boolean lamp = y == 61 && (x == 19 || x == 20);
-                    assertEquals(lamp ? 0xFF40FF6A : 0, shade.getRGB(x, y), suffix + x + "," + y);
+                    assertEquals(
+                            lamps[y][x] ? 0xFF40FF6A : 0, shade.getRGB(x, y), suffix + x + "," + y);
                 }
+            }
+        }
+    }
+
+    private static boolean[][] portLampTexels() throws IOException {
+        // Geo UVs are in texels. The two lamps can share some or all of their faces' texels.
+        boolean[][] lamps = new boolean[SIZE][SIZE];
+        Set<String> found = new HashSet<>();
+        for (JsonElement element : bones()) {
+            JsonObject bone = element.getAsJsonObject();
+            String name = bone.get("name").getAsString();
+            if (!name.startsWith("light_port_")) {
+                continue;
+            }
+            for (JsonElement cube : bone.getAsJsonArray("cubes")) {
+                JsonObject faces = cube.getAsJsonObject().getAsJsonObject("uv");
+                for (JsonElement face : faces.asMap().values()) {
+                    markLampFace(lamps, face.getAsJsonObject());
+                    found.add(name);
+                }
+            }
+        }
+        assertEquals(Set.of("light_port_left", "light_port_right"), found);
+        return lamps;
+    }
+
+    private static void markLampFace(boolean[][] lamps, JsonObject face) {
+        JsonArray uv = face.getAsJsonArray("uv");
+        JsonArray size = face.getAsJsonArray("uv_size");
+        int u = uv.get(0).getAsInt();
+        int v = uv.get(1).getAsInt();
+        int endU = u + size.get(0).getAsInt();
+        int endV = v + size.get(1).getAsInt();
+        assertTrue(u != endU && v != endV, face::toString);
+        for (int y = Math.min(v, endV); y < Math.max(v, endV); y++) {
+            for (int x = Math.min(u, endU); x < Math.max(u, endU); x++) {
+                lamps[y][x] = true;
             }
         }
     }

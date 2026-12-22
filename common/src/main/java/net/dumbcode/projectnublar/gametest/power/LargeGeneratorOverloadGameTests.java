@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.beside;
@@ -15,12 +16,14 @@ import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
@@ -789,6 +792,81 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecute(() -> assertRunning(second, false))
                 .thenExecute(() -> assertPaid(helper, consumers, 6460))
                 .thenSucceed();
+    }
+
+    /** The first burn removes the copper loss and covers all 800 FE without a reserve. */
+    public static void largeGeneratorStartsOnTheDirectLine(GameTestHelper helper) {
+        var run = new StartOnCopper(helper, 80);
+        run.start(803)
+                .thenExecute(() -> assertRunning(run.machine, false))
+                .thenExecute(() -> run.machine.assertStored(0))
+                .thenExecute(() -> run.assertDelivery(1600))
+                .thenSucceed();
+    }
+
+    /** Even on the direct line, 810 FE must trip the engine on tick 63 before delivery. */
+    public static void largeGeneratorTripsOnStartAbove800(GameTestHelper helper) {
+        var run = new StartOnCopper(helper, 81);
+        run.start(813)
+                .thenExecute(() -> assertTrip(run.machine, 800))
+                .thenExecute(() -> assertDark(helper, run.consumers))
+                .thenExecute(() -> run.assertDelivery(0))
+                .thenSucceed();
+    }
+
+    // A stopped generator feeds through one copper block until the local engine starts.
+    private static final class StartOnCopper {
+        private final GameTestHelper helper;
+        private final LargeGeneratorFixtures machine;
+        private final List<TestConsumerBlockEntity> consumers;
+        private PowerNetwork network;
+        private long paths;
+        private long paid;
+
+        private StartOnCopper(GameTestHelper helper, int draw) {
+            this.helper = helper;
+            machine = place(helper);
+            machine.fuel(1);
+            BlockPos far = PORT.east();
+            var off = place(helper, makeMenuPlayer(helper, far), far, Direction.NORTH);
+            off.fill();
+            off.assertState(State.OFF);
+            helper.setBlock(PORT, BlockInit.POWER_CONDUIT.get());
+            consumers = load(machine, draw);
+        }
+
+        private GameTestSequence start(int copperLoad) {
+            machine.click(State.STARTING);
+            return helper.startSequence()
+                    .thenExecuteAfter(62, () -> checkCopperLine(copperLoad))
+                    .thenExecuteAfter(1, this::checkDirectLine);
+        }
+
+        private void checkCopperLine(int copperLoad) {
+            machine.assertState(State.STARTING);
+            machine.assertStored(0);
+            assertShownLoad(machine, copperLoad);
+            network = networkAt(helper, CORE);
+            helper.assertValueEqual(network.supplyFePerTick(), 0, "supply before start");
+            helper.assertTrue(network.isPowered(), "stopped generator did not feed");
+            paths = network.pathsComputed();
+            paid = received(consumers);
+            helper.assertTrue(paid > 0, "no energy crossed the copper line");
+        }
+
+        private void checkDirectLine() {
+            helper.assertTrue(networkAt(helper, CORE) == network, "network rebuilt at start");
+            helper.assertValueEqual(network.supplyFePerTick(), 800, "first burn");
+            helper.assertValueEqual(network.pathsComputed(), paths + 1, "path passes at start");
+            for (var consumer : consumers) {
+                int loss = network.lineLossOf(consumer.getBlockPos());
+                helper.assertValueEqual(loss, 0, "line loss at start");
+            }
+        }
+
+        private void assertDelivery(long expected) {
+            helper.assertValueEqual(received(consumers) - paid, expected, "FE on tick 63");
+        }
     }
 
     /** A shared consumer keeps power from the network beyond it when this one trips. */

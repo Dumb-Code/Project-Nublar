@@ -739,6 +739,18 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratordyeleavesthecreativegeneratoralone",
                 () -> LargeGeneratorDyeGameTests::largeGeneratorDyeLeavesTheCreativeGeneratorAlone);
+        TEST_FUNCTIONS.register(
+                "largegeneratorstartsonthedirectline",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorStartsOnTheDirectLine);
+        TEST_FUNCTIONS.register(
+                "largegeneratortripsonstartabove800",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorTripsOnStartAbove800);
+        TEST_FUNCTIONS.register(
+                "largegeneratorshowschargebeforefirsttick",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorShowsChargeBeforeFirstTick);
+        TEST_FUNCTIONS.register(
+                "largegeneratorhoveruseshours",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorHoverUsesHours);
     }
 
     private PowerTestInit() {

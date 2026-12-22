@@ -395,6 +395,12 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
                 breakerState(), isSyncedBurning(), riding, loadDemandFePerTick());
     }
 
+    /** Uses the screen's hour format for fuel lasting at least an hour. */
+    @Override
+    protected String hoverFuelTimeText(long ticks) {
+        return LargeGeneratorDisplay.fuelTimeText(ticks);
+    }
+
     @Override
     public long hoverLinesKey(long gameTime) {
         return super.hoverLinesKey(gameTime) ^ ((long) syncsRead() << Integer.SIZE);

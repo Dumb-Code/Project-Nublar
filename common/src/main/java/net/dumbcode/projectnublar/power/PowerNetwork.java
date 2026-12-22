@@ -55,9 +55,10 @@ import org.jetbrains.annotations.Nullable;
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
  * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
  * first sums and restart checks price paths from sources with supply or stored charge. Later sums
- * with a kept trip use actual offers. If no other source can start a line, sources with a kept trip
- * price the lines, even after a rebuild. A feed with no offers keeps the last giver's line loss
- * until the next sums. New paths found in a feed change the next tick's sums.
+ * use current offers, so a generator's first burn can shorten a line before the overload check. If
+ * no other source can start a line, sources with a kept trip price the lines, even after a rebuild.
+ * A feed with no offers keeps the last giver's line loss. New paths found in a feed change the next
+ * tick's sums. A ride also prices its load on those paths before using reserves.
  *
  * <p><b>Overload.</b> Each sums pass applies {@link OverloadRule}. Supply counts the rated output
  * of sources that are switched on, have fuel and keep no trip. A Basic Generator's trip counts
@@ -69,10 +70,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>With {@code power.overload_trips} on, a closed network with every generator present and a load
  * above positive supply can ride on reserves unless already tripped. Without a reserve it trips
  * immediately. A Creative Generator never trips. During a ride each feed adds just enough to the
- * normal offers to cover the last computed load, in even shares capped by each reserve. If the
- * reserves fall short, the ride ends. If trips are still enabled the network trips before delivery
- * and reads the offers again. Each sums pass tells every loaded source both decisions, including
- * after a rebuild. Sources save their trips. A ride lasts only in this network.
+ * normal offers to cover the current load, in even shares capped by each reserve. If the reserves
+ * fall short, the ride ends. If trips are still enabled the network trips before delivery and reads
+ * the offers again. Each sums pass tells every loaded source both decisions, including after a
+ * rebuild. Sources save their trips. A ride lasts only in this network.
  *
  * <p><b>Load.</b> Every {@value #LOAD_REFRESH_TICKS} ticks, offset by its id, the network shows its
  * load, loss and supply to each source that is loaded ({@link PowerSource#showLoad}), for the hover
@@ -488,8 +489,8 @@ public final class PowerNetwork {
     }
 
     /**
-     * Computes rated demand, its price over the last paths and the supply sum, then decides whether
-     * the network rides or trips. Only loaded endpoints and sources count.
+     * Prices the rated demand on the current lines and sums the supply before deciding whether the
+     * network rides or trips. Only loaded endpoints and sources count.
      *
      * <p>On a new network or a restart, fuelled sources can start lines before their first burn.
      * Otherwise the starts must match the feed, even if a fuelled generator's chunk is loaded but
@@ -500,7 +501,7 @@ public final class PowerNetwork {
      */
     void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         boolean restart = this.pathsComputed == 0 || this.trippedAtTickStart;
-        boolean seedPaths = restart || this.hasKeptTrip;
+        boolean hasStart = false;
         if (this.startCandidates.length != this.sources.size()) {
             this.startCandidates = new ConduitPaths.Start[this.sources.size()];
         }
@@ -518,17 +519,33 @@ public final class PowerNetwork {
                 }
                 if (keptTrip) {
                     start = ConduitPaths.Start.KEPT_TRIP;
-                } else if (seedPaths) {
+                } else {
                     start = ConduitPaths.startFor(restart, supplies, source.energyOnOfferFe());
                 }
             }
             this.startCandidates[i] = start;
+            hasStart |= start != ConduitPaths.Start.NONE;
         }
-        if (seedPaths) {
+        // As in readOffers, an empty feed alone cannot erase the last giver's line loss.
+        if (restart || hasStart) {
             this.pathsDirty |= ConduitPaths.selectStarts(this.startCandidates, this.starts);
-            updatePaths();
         }
+        updatePaths();
+        computeLoad(level, cursor);
+        this.supplyFePerTick = supply;
+        this.sumsDirty = false;
+        this.sumsComputed++;
+        OverloadRule.State state =
+                OverloadRule.state(
+                        this.loadFePerTick, supply, this.hasKeptTrip, NublarConfig.overloadTrips());
+        boolean overloaded = isOverloaded(state);
+        this.riding = overloaded && !this.trippedAtTickStart && hasReserve;
+        boolean trip = state == OverloadRule.State.HOLD || (overloaded && !this.riding);
+        tellSources(level, cursor, trip);
+    }
 
+    /** Prices the loaded consumers at the loss of their current lines. */
+    private void computeLoad(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         long demand = 0;
         long price = 0;
         for (int i = 0; i < this.endpoints.size(); i++) {
@@ -542,16 +559,6 @@ public final class PowerNetwork {
         this.demandFePerTick = demand;
         this.loadFePerTick = ConduitLoss.wholeFe(price);
         this.lineLossPercent = ConduitLoss.percent(demand, price);
-        this.supplyFePerTick = supply;
-        this.sumsDirty = false;
-        this.sumsComputed++;
-        OverloadRule.State state =
-                OverloadRule.state(
-                        this.loadFePerTick, supply, this.hasKeptTrip, NublarConfig.overloadTrips());
-        boolean overloaded = isOverloaded(state);
-        this.riding = overloaded && !this.trippedAtTickStart && hasReserve;
-        boolean trip = state == OverloadRule.State.HOLD || (overloaded && !this.riding);
-        tellSources(level, cursor, trip);
     }
 
     /**
@@ -588,10 +595,18 @@ public final class PowerNetwork {
     void feed(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         long gameTime = level.getGameTime();
         long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
+        boolean pathsChanged = updatePaths();
+        if (this.riding && pathsChanged) {
+            computeLoad(level, cursor);
+            if (!OverloadRule.trips(
+                    this.loadFePerTick, this.supplyFePerTick, NublarConfig.overloadTrips())) {
+                this.riding = false;
+                tellSources(level, cursor, false);
+            }
+        }
         if (this.riding) {
             offer = addRideOffer(level, cursor, offer);
         }
-        updatePaths();
         LineLossSplit shares =
                 offer > 0 && !this.endpoints.isEmpty() ? splitOffer(level, cursor, offer) : null;
         boolean discard = shares != null && shares.isUnpayable();
@@ -704,7 +719,7 @@ public final class PowerNetwork {
         return source == null || source.isTripped() ? 0 : Math.max(0, source.rideReserveFe());
     }
 
-    /** Uses the last sums for this feed. A change in line prices affects the next tick's load. */
+    /** Covers this feed's shortfall or ends the ride before delivery. */
     private long addRideOffer(ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
         long need = OverloadRule.rideNeedFe(this.loadFePerTick, offer);
         if (need == 0) {
@@ -717,7 +732,13 @@ public final class PowerNetwork {
             this.riding = false;
             boolean trip = NublarConfig.overloadTrips();
             tellSources(level, cursor, trip);
-            return trip ? readOffers(level, cursor) : offer;
+            if (!trip) {
+                return offer;
+            }
+            // A Creative Generator can still feed the network over its own lines.
+            long remaining = readOffers(level, cursor);
+            updatePaths();
+            return remaining;
         }
 
         for (int i = 0; i < this.offers.length; i++) {
@@ -726,8 +747,8 @@ public final class PowerNetwork {
         return offer + need;
     }
 
-    /** Checks the live common config here because a reload sends no change event. */
-    private void updatePaths() {
+    /** Checks the live config because a reload sends no event. Returns true after a path pass. */
+    private boolean updatePaths() {
         int copper = NublarConfig.copperConduitLoss();
         int gold = NublarConfig.goldConduitLoss();
         int cap = NublarConfig.conduitLossCap();
@@ -739,12 +760,13 @@ public final class PowerNetwork {
             rates = new ConduitPaths.Rates(copper, gold, cap);
             this.lastRates = rates;
         } else if (!this.pathsDirty) {
-            return;
+            return false;
         }
         computeLineLosses(this.lineLosses);
         this.pathsDirty = false;
         this.pathsComputed++;
         markSumsDirty();
+        return true;
     }
 
     /**
