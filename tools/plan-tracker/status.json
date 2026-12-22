@@ -24,6 +24,7 @@
     "F3.5": {"note": "New 2026-12-15 (D841): fence gates, after F3.1. The 11 models are in the asset repo, assets/blocks/modern_gate, jp_basic_gate and airlock_gate (efbd218); rules D842 to D848 and D856 answered; the package decides parts and recipes; task plan not written yet; 0 tasks done"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F4.4": {"note": "New 2026-12-15 (D849): dinosaur cages, after F4.2. Seven cages, a dart gun and flatbeds (the FMTV truck is F4.2); D849 to D855 answered; flatbed models made and approved; recipes open; task plan not written yet; 0 tasks done"},
+    "F2.1": {"note": "Part A (species core) is planned: 31 tasks, reviewed, D958 to D969 answered (docs/superpowers/plans/2026-12-21-f2.1a-species-core.md); Claude 2 builds it on m1/f2.1a; 0 of 31 tasks done. Parts B and C: task plan not written yet"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
   "plans": [
@@ -62,7 +63,8 @@
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]},
     {"package": "F1.13", "label": "T", "path": "docs/superpowers/plans/2026-12-21-f1.13-geckolib-5.5.8.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 5, "status": "Done"}]}
+     "ranges": [{"from": 1, "to": 5, "status": "Done"}]},
+    {"package": "F2.1", "label": "T", "path": "docs/superpowers/plans/2026-12-21-f2.1a-species-core.md", "default": "To do"}
   ],
   "tasks": {
     "F1.4d-S14": {"status": "Done", "note": "Marked done by the lead 2026-12-17. Built: the monitor and the small screen keep their light while the door moves. Not seen in game yet; it is on the list of the next shared test build"},

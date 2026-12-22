@@ -568,7 +568,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 
 - id, clade
 - stats: `max_health`, `health_regen_ticks_per_half_heart`, `attack_damage`, `defense`, `speed`, `energy`, `hunger`, `thirst`
-- walk speed, run speed and the walk-to-run switch speed, in blocks per second (F2.3): value open, lead decides
+- walk speed and run speed, in blocks per second (F2.1, D960), and the walk-to-run switch speed (F2.3): value open, lead decides
 - `group_size_min`/`max`, `egg_clutch_min`/`max`, `hatch_success` (nest), `lab_hatch_success` (lab egg), `growth_days`
 - `base_height_blocks`, `height_range_min`/`max`, `gender_size_weights`, `incubation_minutes` (30 for every species in Beta)
 - `diet` tag id
@@ -589,7 +589,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - `intelligence_rating` from the design doc byte values. F2.6 reads it for the detection chance. Beta has no scent.
 - `default_special_gene`: hyper intelligence for the Velociraptor, poison for the Dilophosaurus. Empty for the others.
 - `risk_behaviours`: stress threshold −20, activity window flipped, group-averse (maximum group 1), aggression +30 %.
-- a tracking range in chunks (proposal, lead decides): 8 for Gallimimus, Velociraptor, Dilophosaurus. 10 for Tyrannosaurus, Triceratops. 12 for Brachiosaurus. All use 10 today.
+- a tracking range in chunks: 10 for every species (D964)
 - `attack_reach` in blocks, for the hit tick
 - Four fields wait for their packages and are not in the M0.B00 files: `flee_list` (F2.6), `reach_band` (F2.4), `idle_weights` (F2.0) and `risk_behaviours` (F1.5, as TOML).
 - Each species file has a `carried_over` block. It holds the values of the 1.20.1 species config under their old keys, until the package that reads each value moves it.
@@ -4239,6 +4239,9 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - Attributes come from `SpeciesData` at spawn and on `/reload`, not from the egg. The dinosaur caches its `SpeciesData` reference and writes attributes on change only.
 - After the species and diet listeners finish one reload, one error per species or variant names every unresolved reference: special gene, animation alias and its attack clip, `body.weight_class`, variant texture sets and named-variant skins, fossil set, and every diet item id. Each loader keeps its own fallback: D436, the dropped diet pick, the skipped diet file, the omitted fossil set (BD-34, row G100c).
 - Turn rate (D757, BD-16): species `movement.turn_rate_deg_per_tick` (2 to 30, default 10), read from the animal's skin-set profile and multiplied by the F2.0 Agility factor, sets the body's top turn per tick. Steering turn cost, the turn easing and the body catch-up (max(15°, 1.5 × top turn)) read it.
+  - Young animals turn faster (D965). `movement.hatchling_turn_rate_deg_per_tick`: Tyrannosaurus 15, Velociraptor 20, Dilophosaurus 18, Gallimimus 20, Triceratops 15, Brachiosaurus 12. It falls in a straight line to the adult's rate. A turn speeds up and brakes in proportion to the top rate.
+- Ground speed (D960): `movement.walk_speed` and `movement.run_speed` in blocks per second. Tyrannosaurus 2.2 and 6.5, Velociraptor 2.2 and 7.0, Dilophosaurus 2.3 and 6.2, Gallimimus 2.8 and 6.4, Triceratops 1.4 and 4.6, Brachiosaurus 1.3 and 2.4. The movement attribute follows the walk speed.
+  - A hunter chases at its run speed (D969). It gives the hunt up when its stamina is empty, and hunts again after its rest.
 - Species data also holds `behaviour.hearing` (D716), `behaviour.blind_spot_degrees` (D717), `behaviour.cornered_defence` (D711), `behaviour.lead_snap_distance` (D788) and `mouth.spit_opening` (BD-38, row G95a). Each is checked at load, and a bad value fails the file (D436).
 - One species generation goes from `/reload` to every client in one step, so a client never moves animals with a mix of old and new values. The sync payload carries the generation number (BD-39, row B1b).
 - A documented species sample, `docs/samples/species/example_species.json`, lies outside every data folder and sets every known key with a note (BD-39, row G100b).
@@ -4248,8 +4251,12 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Size, hitbox and stats interpolate. No step thresholds.
   - Maximum health follows the square root of the growth fraction, so a young animal gets tougher early: at 25 % grown it has 50 % of the way from hatchling to adult health, at 50 % grown 71 % (D485). The other stats grow in a straight line, and size follows its D155 curve.
   - Hatchling start values, as a share of the adult value: health 0.08 and attack 0.08 (the hatchling size ratio), speed 0.6. They are config values, tuned in playtest.
+  - A hatchling has 8 % of the adult's armour and the adult's stamina (D968). The speed share is a share of the ground speed.
+  - An animal reaches infant size (32 %) at 25 % of its growth time, `growth.infant_fraction` (D959).
   - Test: a hatchling walks to a feeder and to water and eats and drinks at once after the hatch.
-  - When growth raises maximum health, current health rises by the same amount (proposal, lead decides).
+  - When growth raises maximum health, current health rises by the same amount (D958).
+  - An animal with no room for the larger box keeps its size until it has room. Its stats grow on (audit finding 122).
+  - A golden dandelion does nothing to a dinosaur: every type is in `#minecraft:cannot_be_age_locked` (D966).
   - A change of maximum health (reload, config, size, genes, growth) keeps the missing health: a dead animal stays dead, and health never drops below 1. One wrapper runs every such change, so a wound moves once (BD-39, rows B13b, G9a).
   - F1.5 scales the end point by the `size` gene and the variation.
   - Fix the four flags read from one key.
@@ -4281,7 +4288,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Re-test spinning on block edges after F2.5's arrival fix.
 - Culling box comes from the posed, scaled body, under 204,800 blocks³ for Sodium.
   - Fallback (BD-35, row B150b): the box is built once per client tick from the core and part boxes. An invalid part box is left out. On an invalid core, or a volume of 204,800 blocks³ or more, the last valid box serves for one tick, then today's built box, then the vanilla box. One log line per species per reload.
-- Apply the species tracking range (M0.B00).
+- Tracking range: 10 chunks for every species, as today (D964).
 - `FenceAwareNodeEvaluator` uses the mob-aware path check across the whole body width. The herd work's `BodyFit` probe already does this and ports in M0.
   - The search climbs only what the body steps (BD-34, row B23a). The growth step writes the F2.5 step height into `STEP_HEIGHT`. A floor rise above the step height gives no node, except on a two-block jump edge (D754). A walking step up through a fence-like, taller-than-1-block or gapped step zone is blocked (D387). A jumper reaches a fence top only by a jump edge (D754).
   - Goal tolerance (BD-34, row B53b): a target counts as reached within half the body's footprint cells, plus 1 when the goal cell is water the animal swims in.
@@ -4332,6 +4339,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 - Death: implement `tickDeath`. A carcass stays for `needs.carcass_ticks` (24,000, one in-game day), then decays.
 - Drops: raw meat per species, fresh bones and tissue (remains for F2.7).
+  - Meat is the mod's own items with the values of beef and steak: raw 3 hunger and 0.3 saturation, cooked 8 and 0.8, in `#c:foods/raw_meat`, `#c:foods/cooked_meat` and `#minecraft:meat` (D962). Fire cooks it (audit finding 113).
+  - Death experience (D967): 6 × body width × days grown, doubled for carnivores, at most `body.death_xp_cap` (500).
 - Special drops: only the Velociraptor toe claw, the Triceratops horn and the T. rex tooth. No other species drops teeth.
 - Carcass stages:
   - `CarcassEntity` is a plain entity with no AI, sized from the dead animal's box. It stores species, growth fraction and a meat pool that starts at species hunger × growth fraction.
@@ -4340,7 +4349,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - A scavenger bite takes one share from the pool into the biter's hunger, with no item entity.
   - A take-away (F2.4, D760) takes one share from the pool as a carried piece, as a bite does (BD-21 part A).
   - Mates share the carcass by the F2.0 feeding spots. The carcass box gives the edge. Within a group the higher dominance eats first, then the longest wait.
-  - The last stage leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
+  - The last stage of an animal that was more than 75 % grown (`body.remains_min_growth`, D961) leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
+  - A younger animal leaves meat only. A player who may not build harvests nothing (audit finding 131).
   - It decays when the pool is empty or the time ends.
   - The renderer draws the species model in its own `dead` pose (F2.3).
   - The carcass shows its age (D526): the renderer tints the skin darker and less saturated in 4 steps over `needs.carcass_ticks`, from the synced death tick. A code tint only, with no overlay texture. The step amounts are start values for playtest.
@@ -4359,9 +4369,13 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 - `MobCategory.CREATURE` with `persistenceRequired`, not `MONSTER`.
 - No dinosaur of any species or age takes damage from a sweet berry bush (D793, BD-30). `isInvulnerableTo` returns true for `DamageTypes.SWEET_BERRY_BUSH`: a fixed key, not a tag. The bush does not slow it either: `Dinosaur.makeStuckInBlock` skips the speed multiplier for the bush and keeps the fall reset. Cobwebs, powder snow and other blocks still slow it. The bush's path type stays vanilla's. Cactus, fire and lava still hurt every species.
+- Push by weight (lead, 2026-12-21; audit item A-101): when a dinosaur and a living entity touch, each body moves by the other's share of the total mass.
+- A dinosaur of any size is drawn to at least 48 blocks at the normal view scale (audit finding 219).
 - Memory registry: unique ids for `HAS_GROUP` and `IS_GROUP_LEADER`. Remove the 15 unused types.
 - Move client-only effects from `Dinosaur.tick` to `aiStep` or server events, so off-screen animals play no footsteps or roars. Audit `Dinosaur.tick`.
-- Prey tables come from `SpeciesData.prey_preferences` by clade, players and villagers included. The `canTarget` overrides respect the parent result.
+- Prey tables come from `SpeciesData.prey_preferences` by clade. The `canTarget` overrides respect the parent result.
+  - The Tyrannosaurus, Velociraptor and Dilophosaurus hunt every animal that is not too strong for them: all vanilla animals, villagers and players. Monsters, golems and armour stands are never prey (D963).
+  - The Tyrannosaurus hunts a Velociraptor, and another Tyrannosaurus that is not its family, only when it starves.
 - Entity-type tags `projectnublar:clade/<clade>` give a creature of another mod a prey clade. Optional entries load with no error when that mod is absent. A type in two clade tags gets no tag clade and one warning. A running hunt reads the clade again at its running check (BD-39, row G144b).
 - An animal that drinks does not die of thirst. Fix the dehydration counter and the extra need drain on load (`DinoNeedsUtils.java:153-208`, `Dinosaur.java:783-868`).
 
@@ -5015,7 +5029,7 @@ What needs each added clip:
 - Rename the Triceratops `Sprint ` and `injured` clips to `run` and `flinch` if they are the same motion.
 - Wire `RUN_ANIM`. Read flinch lengths from the animation file.
 - Walk starts at 0.05 and run at 0.2 blocks per tick (start values). F2.4's running state reads the same signal.
-- Walk speed, run speed and the walk-to-run switch are per species, in the species data: value open, lead decides.
+- Walk speed, run speed and the walk-to-run switch are per species, in the species data. The two speeds are set (D960). The switch: value open, lead decides.
 - Reverse (D753, BD-16): while the synced `REVERSING` flag is set and the speed along the body facing is below −0.015 blocks per tick, the active model's walk clip plays backward on a falling gait clock. If the GeckoLib 5 gait path cannot pose a falling time with no snap at the loop seam, the walk clip plays forward at the backward speed. A backward knockback with the flag clear plays the normal gait.
 - Two-block jump (D754, BD-16): the Velociraptor Nublar model plays `jump/fall` during the jump. The Sorna model and the Gallimimus keep their gait clip through the jump.
 - Swim (D742, D755, BD-15 part F): while the synced swim flag is set and the animal moves, a model with a Done swim clip plays it. Its speed = the observed horizontal speed ÷ the calm swim pace, held to 0.5 to 1.5. A model with no Done swim clip plays what the F2.3 clip availability gives. A wading animal walks.
@@ -9848,7 +9862,7 @@ These rows come from a review of the specs against mechanics in other games.
 | D289 | F1.10 | The 26.2 port draws the machine-screen sliders and dropdown arrows with vanilla's sprites, because vanilla removed the old slider texture. Should machine screens use their own look? | Answered 2026-10-25 (lead): yes. Sliders, dropdown arrows, buttons and text boxes on machine screens get Nublar sprites in the Sequencer style, in F1.10. Until the art exists they use the vanilla 26.2 sprites and plain code-drawn frames. D513 makes the look per machine | Answered |
 | D290 | F2.2, F1.5, F2.0, F2.5 | The Triceratops model has four horn sets, and each art file paints one set. The 26.2 port drew all four sets on every animal. Which horn set and horn colour does an animal show, and who chooses them? | Answered 2026-10-28 (lead): horn models and colours are "tied to genes so that players can modify". They are "passed down from parents to offsprings". Horn set and horn colour are look genes. Each animal shows one horn set in one horn colour. The player picks and edits both in the Sequencer. A bred young takes each from a random parent, one roll per trait. The colours are the art's colour files (Brown, Grey, Black), not a tint. Until the genes exist, each animal gets a random set and colour, fixed for that animal (M0.P2 Task 46). Open for the art team: the `v2` files and the Black/Yellow overlays (Art list question 22) | Answered |
 | D291 | F2.0, F2.1 | The plan has a water path cost and a "Swimming and wading" activity. Today an animal in deep water sinks to the bottom and drowns if it cannot climb out, as on 1.20.1. When does an animal wade, and when does it swim? | Answered 2026-10-28 (lead): dinosaurs "wade through water and then swim based on the depth to height ratio". There is "no vanilla floating". An animal wades while the water is shallower than a set share of its body height, and swims in deeper water. A swimming animal does not bob like a vanilla mob, at any depth. A wading or swimming animal climbs out where the shore lets it. The share is answered in D382 | Answered |
-| D292 | M0.B00, F2.3 | Every species walks and runs at the same body speeds. Each species' walk and run clips show its own pace, so the feet slide, as on 1.20.1. The species data has a `speed` stat, but no walk speed, run speed or walk-to-run switch per species. What are they? | Lead (2026-10-28): "It was more the speed of their walking itself. And it's still not much better as there is still a sliding effect." Each species gets its own walk speed, run speed and walk-to-run switch. The values: value open, lead decides. Until then, every species keeps the shared body speeds | Lead decision pending |
+| D292 | M0.B00, F2.3 | Every species walks and runs at the same body speeds. Each species' walk and run clips show its own pace, so the feet slide, as on 1.20.1. The species data has a `speed` stat, but no walk speed, run speed or walk-to-run switch per species. What are they? | Lead (2026-10-28): "It was more the speed of their walking itself. And it's still not much better as there is still a sliding effect." Each species gets its own walk speed, run speed and walk-to-run switch. The walk and run speeds are set (2026-12-21, D960). The walk-to-run switch: value open, lead decides | Lead decision pending |
 | D293 | F3.3 | In the lead's playtest of 2026-10-28, the Small Carnivore Feeder platform does not rise smoothly, and the meat shows only at the top. The meat shows all or nothing. How do the platform and the meat look? | Answered 2026-10-28 (lead): "There's a lot of glitching as the platform rises and meat only appears when the platform hits the top - note this for later to fix". "Also the meat chunks should disappear chunk by chunk as the dinosaurs eat from it". A carnivore platform rises smoothly, with the meat on it for the whole rise. As dinosaurs eat, the meat pieces disappear one at a time, in step with the food left. The fix is F3.3 work | Answered |
 | D294 | F3.1 | In the lead's playtest of 2026-10-28, the black outline and the collision box of a fence post do not turn with the post. They are a fixed upright box (`DEFAULT_SHAPE`) or the wire boxes. Only the aim check uses the turned post shape (`cachedShape`). Same on 1.20.1 (Forge). Parity row F9 covers the wire outline only. Does the plan add an outline and a collision box that turn with the post? | Answered 2026-10-28 (lead): "Add to plan, later". The outline and the collision box of a post turn with the post. The fix is F3.1 work | Answered |
 | D295 | F1.11 | In the lead's playtest of 2026-10-28, a placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1. The plan has a model only for the Basic Generator. What does the Creative Generator look like? | Answered 2026-10-28 (lead): "check 1.12.2 for the textures, it should be there". The Creative Generator is the 1.12.2 creative power block: a plain cube (parent `block/cube`) with the five 1.12.2 coal generator textures `textures/blocks/coal_generator_{bottom,front,left,right,top}.png` (`Dumb-Code/ProjectNublar`, branch `master`). The Basic Generator keeps its `.tbl` model conversion. The Art list has the row | Answered |
@@ -10641,6 +10655,23 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D935 | F1.5b | The Velociraptor's layer textures fit only its old model. What can the player color? | Answered 2026-12-18 (lead): an agent cuts the layers out of today's skin, pixel for pixel, and the lead approves the pictures. Both sexes: base, belly, stripes, head, and hands and feet ("feet"). The male also has the gold band ("yellow"), the female the back. Claws, mouth, nostrils and eyes keep their own color. The male's head layer is only the dark patch round each eye, as on the artist's old model. The model's upper tooth row that showed snout skin is fixed | Answered |
 | D955 | F1.5b, F2.1 | `/projectnublar debug preset` should read the animal that the operator watches, but `debug watch` comes with F2.1. Where does that part go? | Answered 2026-12-21 (lead): "Move it to F2.1". F1.5b reads the looked-at animal; F2.1 adds the watched animal with `debug watch` | Answered |
 
+### D958 to D969: the task plan of F2.1 part A, of 2026-12-21
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D958 | F2.1 | When a young animal grows and its maximum health rises, does its current health rise by the same amount? | Answered 2026-12-21 (lead): Yes, both rise | Answered |
+| D959 | F2.1 | An infant is 32 % of adult height (D155). At what share of its growth time is an animal an infant? | Answered 2026-12-21 (lead): At 25 % of the growth time: day 11, 7, 8, 8, 12, 14. It is the config value `growth.infant_fraction` | Answered |
+| D960 | F2.1, F2.3 | How fast is each adult on the ground? | Answered 2026-12-21 (lead): Each species has its own normal pace and its own run, in blocks per second (decided 2026-12-21): Tyrannosaurus 2.2 and 6.5, Velociraptor 2.2 and 7.0, Dilophosaurus 2.3 and 6.2, Gallimimus 2.8 and 6.4, Triceratops 1.4 and 4.6, Brachiosaurus 1.3 and 2.4. They are the species keys `movement.walk_speed` and `movement.run_speed`. A hatchling moves at 60 % of its adult's speed and gets faster as it grows | Answered |
+| D961 | F2.1 | Which carcasses leave fresh bones and special pieces, and how many special pieces and how much tissue? | Answered 2026-12-21 (lead): Only an animal that is more than 75 % grown leaves bones and special pieces; a younger one leaves meat only. It is the config value `body.remains_min_growth`. One special piece and one tissue with the bones, when their sprites exist | Answered |
+| D962 | F2.1, F2.4 | What does dinosaur meat give a player who eats it? | Answered 2026-12-21 (lead): The mod's own items with the values of beef and steak. Raw 3 hunger and 0.3 saturation, cooked 8 and 0.8, in `#c:foods/raw_meat`, `#c:foods/cooked_meat` and `#minecraft:meat` | Answered |
+| D963 | F2.1, F2.4 | Who hunts whom? | Answered 2026-12-21 (lead): The Tyrannosaurus, the Velociraptor and the Dilophosaurus hunt every animal that is not too strong for them: all vanilla animals, villagers, wandering traders and players, by the threat score that the code has. Monsters, golems and armour stands are never prey. The Tyrannosaurus hunts a Velociraptor, and another Tyrannosaurus that is not its family, only when it starves. A Velociraptor never hunts a Velociraptor, and a Dilophosaurus never a Dilophosaurus. Clades from the names in the Tyrannosaurus table: Triceratops `ceratopsia`, Gallimimus `ornithomimosaurid`, Brachiosaurus `sauropodomorpha`, Velociraptor `paraves`, Tyrannosaurus `tyrannosauridae`; the Dilophosaurus has none | Answered |
+| D964 | M0.B00, F2.1 | From how far does a client see each species? | Answered 2026-12-21 (lead): 10 chunks for all six, as today. Nothing is built for it | Answered |
+| D965 | F2.1 | Young dinosaurs turn faster than adults. How fast does a hatchling of each species turn? | Answered 2026-12-21 (lead): Hatchling top rates 15, 20, 18, 20, 15, 12° per tick; the rate falls in a straight line to the adult's 10° as the animal grows, and a turn speeds up and brakes in proportion to its top rate. A half turn takes a hatchling 16, 13, 14, 13, 16 and 19 ticks, and every adult 22, as before | Answered |
+| D966 | F2.1 | What does a golden dandelion do to a dinosaur? | Answered 2026-12-21 (lead): Nothing. All six types are in `#minecraft:cannot_be_age_locked` | Answered |
+| D967 | F2.1 | How much experience does a killed dinosaur give? | Answered 2026-12-21 (lead): 6 × body width × days grown, doubled for carnivores, at most 500, and only where vanilla gives experience (a player's kill). Adults give 500 (842 before the limit), 233, 350, 223, 409 and 500 (811 before the limit). A newborn gives 0. The limit is the config value `body.death_xp_cap` | Answered |
+| D968 | F2.1 | What armour and what stamina does a hatchling have? | Answered 2026-12-21 (lead): Armour 8 % of the adult's (0.96, 0.32, 0.24, 0.16, 1.12, 0.8 points), in a straight line to the adult value. Stamina as the adult at every age | Answered |
+| D969 | F2.1, F2.6 | How fast does each hunter chase its prey? | Answered 2026-12-21 (lead): At its run (D960): 6.5 blocks per second for the Tyrannosaurus, 7.0 for the Velociraptor and 6.2 for the Dilophosaurus. The lead's rule: a hunter's run beats its prey and a sprinting player (5.6; a player walks at 4.3), and stamina is the limit. From full stamina a chase lasts about 51, 37 and 34 seconds; then the hunter gives up and rests until its stamina is full. The Gallimimus runs at 6.4, so only the Dilophosaurus does not outrun it. The run of a plant eater has no user until it flees (F2.6) | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -10819,3 +10850,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: Large Generator):** D977. F1.11b: a stand-in running loop with a silent start and stop, 4 fuel slots, the bolt and no flame on the screen, displays that face the player, and the approved screen.
+- **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
