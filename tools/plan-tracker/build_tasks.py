@@ -28,7 +28,7 @@ STATUS = Path(__file__).with_name("status.json")
 
 PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d)): (.+)$")
 # Packages that wait for a decision of the lead and hold up nothing else.
-PARKED = {"F4.3"}
+PARKED = {"F4.7"}
 MS_RE = re.compile(r"^## (M\d|Beta hardening|Release 1)\b\.? ?(.*)$")
 CHECK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
 TASK_RE = re.compile(r"^### Task (\d+)([a-z]?)[^:]*: (.+)$")

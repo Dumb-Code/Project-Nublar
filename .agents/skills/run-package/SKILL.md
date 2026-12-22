@@ -168,5 +168,5 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - Plan status: Claude 2 commits the same plan files as Claude 1. A claude.ai plan page that it cannot edit goes into the hand-back by name, and Claude 1 updates it.
 
 ## Lanes
-- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1, F2.10, F2.11, F2.13, F2.14, F2.20 to F2.24, F2.27, F3.10 to F3.13, F4.12 to F4.15, BH.10
-- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.12, F2.15 to F2.19, F2.25, F2.26, F2.28, F2.29, F3.14 to F3.16, F4.10, F4.11, BH.12
+- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1, F2.2, F2.3, F2.5, F2.6, F2.9, F2.10, F2.14 to F2.16, F2.19, F3.1 to F3.4, F4.3 to F4.6, BH.1
+- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.4, F2.7, F2.8 and F2.11 to F2.13, F2.17, F2.18, F2.20, F2.21, F3.5 to F3.7, F4.1, F4.2, BH.3

@@ -61,4 +61,4 @@ Sauropod (Brachiosaurus), the only class with an open row:
 - No sauropod lie-down in any source; the beats are giraffe and elephant stand-ins.
 - The giraffe times are first-pass; no timing-checked forequarters-first record exists.
 - Forequarters-first against hindquarters-first is a stand-in choice (inference). Read the mod Brachiosaurus `getup` (7 s, 01_house_numbers.md) first, so that the new lie-down's timing and head path differ from it (rule 23).
-- Whether the feet-on-ground layer turns off while the legs fold is not in F2.15.
+- Whether the feet-on-ground layer turns off while the legs fold is not in F2.7.

@@ -1324,7 +1324,7 @@ The project lead answered these differences on 2026-10-05:
 - The frogs of the mod are not in Beta. In Beta, the vanilla frog is the donor for the gender swapping gene.
 - The goat of the mod is not in Beta. In Beta, the vanilla goat is live prey, as each vanilla animal is.
 - The skeletal builder and the skeletons stay after Beta.
-- The enclosure marker stays after Beta. Paddock signs are in Beta since 2026-12-16 (F3.13, D879).
+- The enclosure marker stays after Beta. Paddock signs are in Beta since 2026-12-16 (F3.4, D879).
 - The three voltage signs for fences are in Beta.
 - The petrified tree is in Release 1, with the plants. The board gives it a Beta milestone and it has no art.
 
@@ -2070,7 +2070,7 @@ The glass pass follows all five screen orders. It culls back faces and writes no
   - These animations each need their own clip: Brachiosaurus rest, sit and sleep, Triceratops sit, and the Dilophosaurus roar for older and young animals. Until then, the current clips are placeholders.
   - Every species gets the extra clips of the Tyrannosaurus card: startled, shake body, scratch and speak.
   - Below 30% health, a limp replaces the walk (D92). This is a config value. Each species needs a new limp clip on the art list. Until then, the Tyrannosaurus and the Triceratops use their "injured" clip.
-- Visual effects: the F2.18 effect list stays, with two changes.
+- Visual effects: the F2.11 effect list stays, with two changes.
   - The Gallimimus gets blood drips and a bloody mouth.
   - Screen shake is for the Tyrannosaurus, the Triceratops and the Brachiosaurus.
   - A footstep gives the view one short downward dip. A roar shakes the view with smooth noise (D490).
@@ -2425,7 +2425,7 @@ Each step shares a short supply evenly among receivers that can still take energ
 - The starter-lab GameTest uses four Test Machines at 20 FE per tick each and ten test consumers at 10 FE per tick each. That is 180 FE per tick. Ten more test consumers raise the load to 280 FE per tick and trip one Basic Generator at its default output.
 - The flicker guard holds the network unpowered for 100 ticks (5 s) after four changes of its power flag in a 100-tick window. The guard can block the change back to powered that starts the hold.
 - A network is open if a conductor reaches into an unloaded chunk. A generator is away if its chunk is unloaded or its block entity has stopped ticking. While a network is open or has a generator away, it cannot start a new trip (decision 29). The loaded side shares the available power. A trip can still clear under the usual restart rule.
-- If such a network has no generator ticking, it keeps its last `powered` flag. It transfers no energy and sends no power change to its consumers during that time. A consumer that saves its power flag keeps it. A consumer left on no network after a rebuild hears that it is unpowered, unless an adjacent block is in an unloaded chunk. The GameTest consumer uses these rules. Fence posts receive energy as unrated endpoints today. F3.10 adds rated demand and grid memory for posts.
+- If such a network has no generator ticking, it keeps its last `powered` flag. It transfers no energy and sends no power change to its consumers during that time. A consumer that saves its power flag keeps it. A consumer left on no network after a rebuild hears that it is unpowered, unless an adjacent block is in an unloaded chunk. The GameTest consumer uses these rules. Fence posts receive energy as unrated endpoints today. F3.1 adds rated demand and grid memory for posts.
 - When a Basic Generator that was burning starts to tick again, it counts the game ticks that went by. It spends the elapsed burn time on the lit item and then fuel in its slot. This catch-up produces no energy. The current tick makes energy as usual. The manager never forces a chunk to load.
 - When fuel runs out, the generator supplies energy from its buffer. At full default output this lasts 5 s if the buffer was full. After the last real fill, a framework machine can pay up to 100 working ticks on its own charge by default. The two intervals give about 10 s of work with full buffers at full output.
 - A real fill resets the saved count. Simulated fills do not count. The machine counts only paid working ticks with a positive draw. A full buffer at the start of a tick lets that tick run even at the limit. If the buffer cannot pay, progress stops at once and "No power" appears after 20 unpaid ticks (1 s). At the unfed limit, "No power" appears at once and the machine keeps its progress and charge.
@@ -2683,7 +2683,7 @@ Vehicles:
 - the "Dino Feed" item
 - animals that are not dinosaurs
 - aircraft and boats
-- the enclosure marker, and park signs other than the paddock sign of F3.13
+- the enclosure marker, and park signs other than the paddock sign of F3.4
 - diseases and their treatment
 - riding, planned later for the Triceratops, the Gallimimus and the Brachiosaurus (D487)
 - a coloured light flash for a fence short circuit or a lab accident (D491)
@@ -3264,7 +3264,7 @@ The main results:
 
 Full report: [Animation resources and tools for Beta](../reports/Animation%20resources%20and%20tools%20for%20Beta.md). Notes: `research_notes/Animation resources and tools for Beta/` (11 files).
 
-The survey checked ten resources for the F2.15 animation work:
+The survey checked ten resources for the F2.7 animation work:
 
 - the GeckoLib 5 hooks, Blockbench IK and the headless Blockbench tools
 - springs and procedural animation talks
@@ -3279,7 +3279,7 @@ The main results:
 - `BonePositionListener#accept` gets the world, model and local positions, in that order. The point is the bone pivot. No model has a locator.
 - The Brachiosaurus front legs are children of `hips`, and the breathing sway turns `hips`. With the sway after the leg IK, the planted front feet move. The move is about 0.5 px at render scale 1 today, and the D338 panting makes it larger.
 - The shipped Gallimimus `move.walk` slides each foot about 5 to 7.5 px forward at touch-down, and a foot sinks about 1 px. No game speed stops this slide. The leg IK may hide part of it. The clip needs a fix.
-- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.15 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
+- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.7 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
 - Exact damped springs (Holden) suit tail lag, head look and the D327 screen springs. They stay stable at any frame length.
 - The lead's Blockbench 5.2.2 got the GeckoLib plugin 4.2.5 on 2026-11-03, in place of 4.1.3. The new plugin opens the mod's clip files and exports them again with no change. "Bake Inverse Kinematics" works. A baked loop needs an IK pole and a null path that closes the loop.
 - The lead answered the eight open questions on 2026-11-03 (D341 to D348, and D327). The plan has the results.
@@ -3288,12 +3288,12 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.16 layer 1, F2.12 | A head clip over walking turns the head from its normal pose. The head does not snap |
-| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.16 layer order | A resting Brachiosaurus keeps its front feet still |
-| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.16 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
-| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.15 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
+| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.8 layer 1, F2.4 | A head clip over walking turns the head from its normal pose. The head does not snap |
+| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.8 layer order | A resting Brachiosaurus keeps its front feet still |
+| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.8 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
+| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.7 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
 | 5 | Gallimimus clip fixes: the `move.walk` skid, the foot sink, the `sentry` keys after its end | Art list | A walking Gallimimus plants each foot with no forward slide |
-| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.14 | Legs never bend backward. A stopping animal does not shuffle |
+| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.6 | Legs never bend backward. A stopping animal does not shuffle |
 
 ### 12.5 Recrafted visual and sound overhaul (2026-11-04)
 
@@ -3308,19 +3308,19 @@ The main results:
 - The pack makes text 15 to 26 % wider and restyles the vanilla slider, button and tooltip sprites that Nublar screens still use.
 - Patterns worth copying: options with a cost label and presets, grey particle sprites tinted at spawn, dust spawned by a chance that follows speed, slow updates for resting particles, and a loudness target for sounds.
 - Verdicts: Polytone and Continuity are compat duties and pattern sources, never dependencies. EMF does not touch dinosaurs.
-- The pack's armour weathering (sand, snow and wet on the local player's armour) gave the idea for F2.19 overlays that build up and fade: snow, sand, dirt, mud and blood, in steps from grey masks, with no shader.
+- The pack's armour weathering (sand, snow and wet on the local player's armour) gave the idea for F2.13 overlays that build up and fade: snow, sand, dirt, mud and blood, in steps from grey masks, with no shader.
 - The lead answered the proposals on 2026-11-04 (D349 to D373). The plan has the results.
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Stream only long loops; every clip under about 10 s plays from memory | F2.17 sounds | Ten dinosaurs can call at once and every call plays |
-| 2 | One loudness target per sound class, true peak at or below -1 dBFS, mono for positional sounds | F2.17 sounds, Art list | Roars do not crackle |
-| 3 | Random pitch and volume spread per play | F2.17 sounds | Two growls in a row differ |
-| 4 | Subtitle translation keys on every Nublar sound event | F2.17, D313 | A player with sound off sees what called and from where |
+| 1 | Stream only long loops; every clip under about 10 s plays from memory | F2.12 sounds | Ten dinosaurs can call at once and every call plays |
+| 2 | One loudness target per sound class, true peak at or below -1 dBFS, mono for positional sounds | F2.12 sounds, Art list | Roars do not crackle |
+| 3 | Random pitch and volume spread per play | F2.12 sounds | Two growls in a row differ |
+| 4 | Subtitle translation keys on every Nublar sound event | F2.12, D313 | A player with sound off sees what called and from where |
 | 5 | Screen labels measured with `font.width`, with "…" and a tooltip when too long; test with a 25 % wider font | F1.4 to F1.8 | Machine screens stay readable with any font pack |
-| 6 | Glow reads without bloom; any halo is painted into the texture | F2.12, F1.10, F3.11 | Eyes, screens and live fences look lit with or without a shader pack |
+| 6 | Glow reads without bloom; any halo is painted into the texture | F2.4, F1.10, F3.2 | Eyes, screens and live fences look lit with or without a shader pack |
 
 ### 12.6 AzureLib reference review (2026-11-27)
 
@@ -3332,8 +3332,8 @@ The main results:
 
 - Nublar stays on GeckoLib 5. AzureLib is a reference for Nublar's own code (lead, 2026-11-27).
 - From 23 October to 26 November 2026 AzureLib added bone hitboxes, a pose-layer API, IK, look-at, joint limits, spring chains with colliders, sockets and blend spaces. None of it is on AzureLib's 26.2 branch, which stopped at v4.0.6 on 2026-10-16.
-- Six of the nine code layers of F2.16 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
-- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.13 stay.
+- Six of the nine code layers of F2.8 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
+- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.5 stay.
 - AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ12.
 - The lead took the changes on 2026-11-27 (D403) and added a walk-to-run mix and a no-repeat idle rule on 2026-11-29 (D411). The plan has the results.
 
@@ -3341,12 +3341,12 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.16 | A turning T. rex bends its tail, and the tail never passes through a leg |
-| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.16 | No code layer drifts, pops or leaves a bone turned |
-| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.16 | A head clip over a walk keeps the head's normal tilt |
-| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.14 | A lifted foot clears a step, and no knee flips at full stretch |
-| 5 | A layer weight returns through its fade when a clip ends early | F2.16 | Head look eases back in after a roar that was cut short |
-| 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.10 | Nothing to see; the glow pass costs less |
+| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.8 | A turning T. rex bends its tail, and the tail never passes through a leg |
+| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.8 | No code layer drifts, pops or leaves a bone turned |
+| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.8 | A head clip over a walk keeps the head's normal tilt |
+| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.6 | A lifted foot clears a step, and no knee flips at full stretch |
+| 5 | A layer weight returns through its fade when a clip ends early | F2.8 | Head look eases back in after a roar that was cut short |
+| 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
 
 ### 12.7 Ice and Fire CE and Jupiter review (2026-11-30)
 
@@ -3360,17 +3360,17 @@ The main results:
 - Nublar does not have the other fault classes of that port: GUI blit calls, text with alpha 0, old post-effect files, missing client recipes.
 - Nublar has one client GameTest. Ice and Fire CE has 6 client tests and 35 server tests, compiled only on request and kept out of the release jar.
 - Jupiter is no replacement for Nublar's TOML configs. Its generated screen for Nublar's files drops number ranges and cannot edit the two fossil piece lists. Nublar's own config screen takes four ideas from it.
-- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 1 Pteranodon (R17, D484).
+- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 1 Pteranodon (R08, D484).
 - The report gives specifications IF1 to IF7. The lead took every change on 2026-11-30 (D434). The faults are fixed with their packages. Nublar adds no config library: "no new dependencies, only pull the code that would benefit Project Nublar".
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Machine menus check the block and the distance | Machine packages, BH.10 | A machine screen closes when the machine is broken or the player walks away |
-| 2 | Rename two textures and test every asset reference | F1.1, BH.10 | No fossil item shows the missing texture |
+| 1 | Machine menus check the block and the distance | Machine packages, BH.1 | A machine screen closes when the machine is broken or the player walks away |
+| 2 | Rename two textures and test every asset reference | F1.1, BH.1 | No fossil item shows the missing texture |
 | 3 | One act per click on any part, tested through the real click path | F2.1 | A right-click on a carcass's tail harvests once |
-| 4 | Client checks for item icons, machine screens and each species | BH.10 | A blank screen or purple icon is found before the lead plays |
+| 4 | Client checks for item icons, machine screens and each species | BH.1 | A blank screen or purple icon is found before the lead plays |
 | 5 | Biome groups take optional common tags, and a test fails on an empty group | F1.1 | A biome from another mod joins the right fossil group |
 
 ### 12.8 Archie's Dinosaurs and Astemir Re-Lib (2026-12-02)
@@ -3385,17 +3385,17 @@ The main results:
 - The "territories" of the library are world generation. They are not animal behaviour. The rule of no home territory stays (D165, D166).
 - Three library systems stay out: the Bedrock-format particle runtime, the post-processing effects and the player animation system. Vanilla particles and GeckoLib give the planned effects.
 - The game loop of the mod does not fit Nublar. That loop is find, fight, tame, ride and craft armour. Taming details, one command and feedback effects fit.
-- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.10, F2.15, F2.17, F2.20, F2.25, F2.26, F2.29, R13 and BH.10. Nublar adds no dependency.
+- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.2, F2.7, F2.12, F2.9, F2.17, F2.18, F2.21, R04 and BH.1. Nublar adds no dependency.
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | A footstep shake is one dip, and only for a player on the ground | F2.17 | Each footfall moves the view down one time. A player in the air feels no footstep |
-| 2 | An interrupted blend starts from the pose on screen | F2.15 | The body does not snap when an attack starts in the first ticks of a walk |
-| 3 | Status effects with server switches, and water that washes the spit off | F2.29, F2.25 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
-| 4 | A go-there command, feeder trust and a refused feed | R13, F2.26 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
-| 5 | A hungry animal warns before it starves | F2.20 | A short-tempered animal tells the player that the paddock needs food |
+| 1 | A footstep shake is one dip, and only for a player on the ground | F2.12 | Each footfall moves the view down one time. A player in the air feels no footstep |
+| 2 | An interrupted blend starts from the pose on screen | F2.7 | The body does not snap when an attack starts in the first ticks of a walk |
+| 3 | Status effects with server switches, and water that washes the spit off | F2.21, F2.17 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
+| 4 | A go-there command, feeder trust and a refused feed | R04, F2.18 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
+| 5 | A hungry animal warns before it starves | F2.9 | A short-tempered animal tells the player that the paddock needs food |
 
 ### 12.9 Book of Dragons and FAUNA Engine (2026-12-09)
 
@@ -3416,13 +3416,13 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Each animal remembers each player (D700) | F2.28 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
-| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.26, F2.21 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
-| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.10 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
-| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.11 | An unpowered fence that is low enough does not hold the two jumpers |
-| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | R13 | A roam-free order, an order wheel and a whistle that calls one animal |
+| 1 | Each animal remembers each player (D700) | F2.20 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
+| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.18, F2.10 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
+| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.2 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
+| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.2 | An unpowered fence that is low enough does not hold the two jumpers |
+| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | R04 | A roam-free order, an order wheel and a whistle that calls one animal |
 
-One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.12 must decide this.
+One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.4 must decide this.
 
 ---
 

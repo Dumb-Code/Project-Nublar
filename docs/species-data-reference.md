@@ -20,74 +20,74 @@ How to read the table:
 | `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
 | `clade` | root | string | Optional. The key of other species' `prey_preferences` | planned: F2.1 |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
-| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.1, F2.4 |
+| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.1, F2.9 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
-| `speed` | `stats` | number | Required. 0.05 to 2.0 | planned: F2.1, F2.4 |
+| `speed` | `stats` | number | Required. 0.05 to 2.0 | planned: F2.1, F2.9 |
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
-| `hunger` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
-| `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
-| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
+| `hunger` | `stats` | number | Required. Not negative | planned: F2.1, F2.9 |
+| `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.9 |
+| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.2 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
-| `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.5 |
-| `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.5 |
-| `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.5 |
+| `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.19 |
+| `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.19 |
+| `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.19 |
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
 | `growth_days` | `growth` | whole number | Required. In-game days from hatch to full size | planned: F2.1 |
-| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll); planned: F2.1, F2.2 |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll); planned: F2.1, F2.4 |
 | `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
 | `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height | planned: F2.1 |
 | `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll`; planned: F2.1 |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
-| `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.0 |
-| `call_interval_ticks` | `behaviour` | whole number | Required. Ticks between two calls | planned: F2.0 |
-| `stress_threshold` | `behaviour` | whole number | Required | planned: F2.4 |
-| `flee_or_stand` | `behaviour` | one of `flees`, `stands`, `stands_or_retreats`, `defends` | Required | planned: F2.6 |
-| `personal_space_radius` | `behaviour` | number | Required. In blocks | planned: F2.6 |
-| `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.6 |
-| `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.6 |
-| `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.7 |
+| `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.9 |
+| `call_interval_ticks` | `behaviour` | whole number | Required. Ticks between two calls | planned: F2.15 |
+| `stress_threshold` | `behaviour` | whole number | Required | planned: F2.9 |
+| `flee_or_stand` | `behaviour` | one of `flees`, `stands`, `stands_or_retreats`, `defends` | Required | planned: F2.18 |
+| `personal_space_radius` | `behaviour` | number | Required. In blocks | planned: F2.18 |
+| `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.18 |
+| `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.18 |
+| `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.17 |
 | `tracking_range_chunks` | `behaviour` | whole number | Required. In chunks | planned: F2.1 |
-| `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.6 |
-| `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.6 |
-| `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.6 |
-| `walk_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
-| `run_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
-| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
+| `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.18 |
+| `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.18 |
+| `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.5 |
+| `walk_speed` | `movement` | number | Optional. In blocks per second | planned: F2.7 |
+| `run_speed` | `movement` | number | Optional. In blocks per second | planned: F2.7 |
+| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.7 |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
-| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. Each text has at most 64 characters, and an `id` has at least 1. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.2 |
+| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. Each text has at most 64 characters, and an `id` has at least 1. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.4 |
 | `named_variants` | `look` | list of objects (see "Named variants") | Optional, default empty. At most 16 entries. Variants with a name and gene values of their own, which the player picks in the Variant row of the Edit tab. No Beta file sets it | `BaseSpecies`, `SpeciesValidation` |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
 | `colour_families` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that often hatch in a colour near their lead layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `colour_links` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that always follow the colour of another layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
-| `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
+| `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.16 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
 | `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
 | `biomes` | `fossil` | object of biome groups to whole percentages | Required. Each percentage is 0 to 100. Fossil placement requires a positive percentage for the origin's group | `FossilTable` |
 | `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All six Beta files use `projectnublar:<species>` | `FossilTable` |
 | `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All six Beta files set `0.05` | `FossilTable` |
-| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
-| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
-| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
-| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
-| `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
-| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.4 |
-| `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.4 |
-| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until F2.5 |
-| `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
-| `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
-| `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
-| `aggression_level` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
-| `intelligence` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
-| `fertility_chance` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
+| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.9 |
+| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.9 |
+| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.9 |
+| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.9 |
+| `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.9 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.9 |
+| `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.9 |
+| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until F2.2 |
+| `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.9 |
+| `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.18 |
+| `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.18 |
+| `aggression_level` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.18 |
+| `intelligence` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.18 |
+| `fertility_chance` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.19 |
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
 
 The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
@@ -148,7 +148,7 @@ A named variant is a skin set with a name and gene values of its own, for exampl
 | Key | Type | Rule |
 | --- | --- | --- |
 | `id` | string | Required. 1 to 32 characters: small letters, digits and `_`. Once in each file |
-| `skin` | string | Optional. The skin set: an `id` of `look.variants`. Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file. Until F2.2 the animal draws its own set with every skin |
+| `skin` | string | Optional. The skin set: an `id` of `look.variants`. Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file. Until F2.4 the animal draws its own set with every skin |
 | `genes` | object: gene name to number | Required. At least one gene. The percent of each gene, −100 to 100. Only these genes: `aggression`, `intelligence`, `social`, `tamability`, `nocturnal`, `stress_tolerance`, `agility` |
 
 The animal gets each value cut to the range of the gene sliders at 100 % DNA, `editing.slider_range.at_full` in the [server config](config-reference.md). With a range of 30, `40` gives +30 and `-45` gives −30. The log names each gene that the range cuts.
@@ -174,8 +174,8 @@ These keys are in the backlog, but no format is settled. The codec does not know
 
 | Key | Status |
 | --- | --- |
-| `flee_list` | Not in the codec; added by F2.6 |
-| `reach_band` | Not in the codec; added by F2.4 |
-| `idle_weights` | Not in the codec; added by F2.0 |
+| `flee_list` | Not in the codec; added by F2.18 |
+| `reach_band` | Not in the codec; added by F2.10 |
+| `idle_weights` | Not in the codec; added by F2.3 |
 
 `risk_behaviours` is also outside the species codec. The settings apply to all species and live under `editing.risk_behaviour` in the [server config](config-reference.md).

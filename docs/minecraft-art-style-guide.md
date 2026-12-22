@@ -121,7 +121,7 @@ This section covers agent-made effect art (D330): particle sprites, footprints, 
 Read these before you design, draw, place or brief an effect:
 
 - **Rules:** `docs/plan/feature-specs.md`, "Animations, sounds and visual effects per species" "Dinosaur effects" (the effect table per species and the rules under it).
-- **Start values and code rules:** the F2.18 effect tasks in `docs/plan/engineering-backlog.md` (mouth points, sizes, rates, the dust values per species).
+- **Start values and code rules:** the F2.11 effect tasks in `docs/plan/engineering-backlog.md` (mouth points, sizes, rates, the dust values per species).
 - **Who makes it, and its size:** the "Dinosaur effects" rows of `docs/plan/art-list.md`.
 - **The lead's answers, in the lead's words:** D330, D339, D340, D355, D357, D366 to D374, D399, D404 to D410, D485 and D500 to D505 in the plan register.
 - **Approved looks:** `docs/mockups/2026-12-02-vfx-mockups.html` (made with `tools/concept-render/vfx_mockups.py`), the 2026-11-04 dust, blood and coat renders in `docs/mockups/`, and the dust sprites in the mod (`textures/particle/dust_0.png` to `dust_3.png`).
@@ -163,9 +163,9 @@ Read these before you design, draw, place or brief an effect:
 - **Roar breath** (D399, D502): faint rings of air that are uneven, wobbling and broken, never clean circles (clean small rings look like a special attack). Faint, lumpy mist puffs show with them, only where foggy breath shows (cold places). Each one grows to about one head length of its animal. The art is 3 faint ring sprites and 4 faint puff sprites of 16 × 16, each a short flipbook that breaks up with age, built from the dust sprites (D340).
 - **Water after a drink** (D503): several thin strands of 3 to 8 effect pixels that thin out. The last one is gone after about 2.5 s. Never one drop. On water each piece makes a small ripple.
 - **Dilophosaurus venom** (D504): black, thick and glossy. In flight, a small ragged glob with flecks and short streaks, shaped from `spitparticles.png`. At the hit, a round splash of droplets and a flat splat that stays a short time. No pointed shapes.
-- **Blood drips, plant bits and ground chips:** bounce once on solid ground and settle. [plan F2.19]
-- **Size:** one effect pixel is one pixel of the animal's own texture, or half that. A liquid piece is a few such pixels, so it stays small against the head. [plan F2.18]
-- **Alpha:** dust is opaque. Liquid sprites and the breath rings and mist can use partly transparent pixels. This is the one exception to the hard-alpha rule of sections 2 and 13. [plan F2.18]
+- **Blood drips, plant bits and ground chips:** bounce once on solid ground and settle. [plan F2.13]
+- **Size:** one effect pixel is one pixel of the animal's own texture, or half that. A liquid piece is a few such pixels, so it stays small against the head. [plan F2.11]
+- **Alpha:** dust is opaque. Liquid sprites and the breath rings and mist can use partly transparent pixels. This is the one exception to the hard-alpha rule of sections 2 and 13. [plan F2.11]
 
 ### 10.5 Overlays on the animal
 

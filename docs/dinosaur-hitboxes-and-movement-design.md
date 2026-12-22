@@ -678,7 +678,7 @@ Both are in [Movement](#corner-test-and-the-follower-danger-term). They reduce h
 | Fades to flat | Sleeping, dead, ridden or swimming, in about 0.35 s. No support: hold 0.75 s, then fade. |
 | Cost | Solve again only on a move, turn, growth step or sample cache expiry (10 ticks, offset per animal). A still animal costs almost nothing. |
 | Data | Foot spots and leg lengths from the rest pose at the bake. |
-| Layer order | After the breathing sway and the footfall bounce, before the leg IK (F2.16). |
+| Layer order | After the breathing sway and the footfall bounce, before the leg IK (F2.8). |
 
 **Ground sampler (D381).** The body pose and the leg IK read the ground through one sampler. It reads the collision top of the block under each foot at the exact spot, so slabs, stairs, carpets, snow layers, farmland and fence posts give their true height, and water gives its bed. Each foot has 5 sample points, and the highest counts. The scan starts at the heightmap when that is lower. An unloaded chunk counts as no ground.
 
