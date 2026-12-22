@@ -696,6 +696,49 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratorplaysitsownsoundeventsatitscentre",
                 () -> LargeGeneratorMenuGameTests::largeGeneratorPlaysItsOwnSoundEventsAtItsCentre);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcraftsinagrid",
+                () -> LargeGeneratorRecipeGameTests::largeGeneratorCraftsInAGrid);
+        TEST_FUNCTIONS.register(
+                "largegeneratortakesadyeandusesone",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorTakesADyeAndUsesOne);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsamecolourusesnodye",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorSameColourUsesNoDye);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcreativeplayerkeepsthedye",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorCreativePlayerKeepsTheDye);
+        TEST_FUNCTIONS.register(
+                "largegeneratoradventureplayerchangesnothing",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorAdventurePlayerChangesNothing);
+        TEST_FUNCTIONS.register(
+                "largegeneratorlockrefusesthedye",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorLockRefusesTheDye);
+        TEST_FUNCTIONS.register(
+                "largegeneratordyeonthepumpdoesnotswitchit",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorDyeOnThePumpDoesNotSwitchIt);
+        TEST_FUNCTIONS.register(
+                "largegeneratordyeonanycellcoloursthecore",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorDyeOnAnyCellColoursTheCore);
+        TEST_FUNCTIONS.register(
+                "largegeneratordyeopensnomenu",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorDyeOpensNoMenu);
+        TEST_FUNCTIONS.register(
+                "largegeneratorwetspongeclearsthecolourandstayswet",
+                () ->
+                        LargeGeneratorDyeGameTests
+                                ::largeGeneratorWetSpongeClearsTheColourAndStaysWet);
+        TEST_FUNCTIONS.register(
+                "largegeneratorkeepsitscolouracrossareload",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorKeepsItsColourAcrossAReload);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcolourisintheupdatetagandclearsthere",
+                () ->
+                        LargeGeneratorDyeGameTests
+                                ::largeGeneratorColourIsInTheUpdateTagAndClearsThere);
+        TEST_FUNCTIONS.register(
+                "largegeneratordyeleavesthecreativegeneratoralone",
+                () -> LargeGeneratorDyeGameTests::largeGeneratorDyeLeavesTheCreativeGeneratorAlone);
     }
 
     private PowerTestInit() {

@@ -9,7 +9,10 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.AddedSave;
+import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.EnergySync;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
@@ -32,6 +35,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -93,13 +97,13 @@ import java.util.function.Consumer;
  *
  * <p>Save: the fuel, the burn ticks left, the burn ticks of the lit item, the stored energy (cut
  * to the buffer size on load), the game time of the last tick, the tripped flag and the
- * switch ({@code switched_off}, default from the rules). Additional slots and the burning flag
- * for a generator without a lit property live inside {@code projectnublar}.
+ * switch ({@code switched_off}, default from the rules). Additional slots, the hull colour and
+ * the burning flag for a generator without a lit property live inside {@code projectnublar}.
  *
  * <p>Sync: the generator ticks on the server only. Its update tag holds the synced stored energy,
  * the synced burning flag (fuel burned at the last tick), the tripped flag, the switch, the
- * network's load and two clocks for the lit item and all fuel. The client counts down to
- * synced end times or shows the remaining ticks held while stopped. The update tag never
+ * hull colour, network's load and two clocks for the lit item and all fuel. The client counts
+ * down to synced end times or shows the remaining ticks held while stopped. The update tag never
  * includes inventory stacks or the save compound. A block update sends the values when a flag,
  * the load or either clock changes. By default {@link EnergySync} sends changes to or from
  * empty or full at once, other changes of at least 1 % at most once a second.
@@ -162,6 +166,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
     /** The update tag key for line loss as a whole percent. A save never has it. */
     private static final String SYNCED_LINE_LOSS_TAG = "synced_line_loss";
+    private static final String DYE_TAG = "dye";
     private static final int OUTSIDE_REFRESH_TICKS = 20;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
@@ -191,6 +196,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private final GeneratorRules rules;
     private final NonNullList<ItemStack> fuel;
     private CompoundTag added = new CompoundTag();
+    private MachineDye dye = MachineDye.NONE;
     private final List<OutsideNeighbour> neighbours = new ArrayList<>(DIRECTIONS.length);
     private final List<OutsideNeighbour> outsideTargets = new ArrayList<>();
     private boolean neighboursKnown;
@@ -372,6 +378,40 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void readShown(ValueInput input) {
     }
 
+    /** Returns the hull colour, or the last colour received on the client. */
+    public MachineDye dye() {
+        return this.dye;
+    }
+
+    /**
+     * Saves and sends a changed hull colour once on the server game thread.
+     *
+     * @throws NullPointerException if the dye is null
+     */
+    public void setDye(MachineDye dye) {
+        if (this.dye.equals(Objects.requireNonNull(dye, "dye"))) {
+            return;
+        }
+        this.dye = dye;
+        if (this.level != null && !this.level.isClientSide()) {
+            markForSave();
+            sendUpdate(this.level, this.worldPosition);
+        }
+    }
+
+    /**
+     * Applies the held tool on the server if the player may build and open the lock.
+     *
+     * @implSpec Passes the result for {@link #dye()} to {@link #setDye}.
+     */
+    public void useDye(Player player, InteractionHand hand) {
+        if (this.level == null || this.level.isClientSide()
+                || !player.mayBuild() || !canOpen(player)) {
+            return;
+        }
+        setDye(DyeUse.apply(dye(), MachineDye.Zone.BODY, player.getItemInHand(hand), player));
+    }
+
     /**
      * Saves the F1.11 root fields and any additional data.
      *
@@ -397,10 +437,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (!isCreative() && !getBlockState().hasProperty(GeneratorBlock.LIT)) {
             added().putBoolean(BURNING_TAG, this.burning);
         }
+        this.dye.save(added());
         saveAdded(added());
-        if (!added().isEmpty()) {
-            output.store(ADDED_TAG, CompoundTag.CODEC, added().copy());
-        }
+        AddedSave.save(output, added());
     }
 
     private void saveExtraFuel() {
@@ -428,8 +467,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     @Override
     protected void loadData(ValueInput input) {
-        this.added = input.read(ADDED_TAG, CompoundTag.CODEC)
-                .map(CompoundTag::copy).orElseGet(CompoundTag::new);
+        this.added = AddedSave.load(input);
+        var syncedEnergy = input.getInt(SYNCED_ENERGY_TAG);
+        this.dye = syncedEnergy.isPresent()
+                ? input.read(DYE_TAG, MachineDye.CODEC).orElse(MachineDye.NONE)
+                : MachineDye.load(added());
         this.fuel.set(0, input.read(FUEL_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         if (this.fuel.size() > 1) {
             // The input carries registry access for stack components even before setLevel.
@@ -452,7 +494,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         loadAdded(added());
         // Only an update tag holds these; a loaded save has synced nothing yet.
-        this.syncedEnergy = input.getIntOr(SYNCED_ENERGY_TAG, 0);
+        this.syncedEnergy = syncedEnergy.orElse(0);
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
@@ -465,7 +507,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
-     * energy and burning flag, the tripped flag, the switch, the load and the two fuel clocks.
+     * energy and burning flag, the trip, switch, load, two fuel clocks and any hull colour.
      *
      * @implSpec Calls writeShown after the base fields. Never copies the save.
      */
@@ -480,6 +522,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
         tag.putInt(SYNCED_LINE_LOSS_TAG, this.lineLossPercent);
         this.fuelDisplay.write(tag, this.syncedBurning);
+        if (!this.dye.isNone()) {
+            tag.store(DYE_TAG, MachineDye.CODEC, this.dye);
+        }
         writeShown(tag);
         return tag;
     }
@@ -901,6 +946,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedBurning = this.burning;
         this.shownValuesChanged = false;
         this.lastEnergySyncTime = gameTime;
+        sendUpdate(level, pos);
+    }
+
+    private void sendUpdate(Level level, BlockPos pos) {
         BlockState state = getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         this.blockUpdatesSent++;

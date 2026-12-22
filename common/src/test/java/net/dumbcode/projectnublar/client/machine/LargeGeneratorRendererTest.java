@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.client.machine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.animation.state.BoneSnapshot;
@@ -16,8 +18,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
@@ -26,8 +30,11 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -67,16 +74,7 @@ class LargeGeneratorRendererTest {
             Direction facing,
             double x,
             double z) {
-        // The game supplies this map through a mixin. Common tests have no mixins.
-        var state =
-                new BlockEntityRenderState() {
-                    private final Map<DataTicket<?>, Object> data = new HashMap<>();
-
-                    @Override
-                    public Map<DataTicket<?>, Object> getDataMap() {
-                        return data;
-                    }
-                };
+        var state = renderState();
         state.addGeckolibData(GeoBlockRenderer.DIRECTION_FACING, facing);
         PoseStack poses = new PoseStack();
         var pass =
@@ -91,6 +89,73 @@ class LargeGeneratorRendererTest {
         var centre = LargeGeneratorCells.footprint(CORE, facing).getCenter();
         assertEquals(centre.x, CORE.getX() + 0.5 + pose.m30(), EPSILON);
         assertEquals(centre.z, CORE.getZ() + 0.5 + pose.m32(), EPSILON);
+    }
+
+    // The game supplies this map through a mixin. Common tests have no mixins.
+    private static BlockEntityRenderState renderState() {
+        return new BlockEntityRenderState() {
+            private final Map<DataTicket<?>, Object> data = new HashMap<>();
+
+            @Override
+            public Map<DataTicket<?>, Object> getDataMap() {
+                return data;
+            }
+        };
+    }
+
+    @Test
+    void queuedDrawsClearEveryBoneAndReuseOnlyCompletedCallbacks() throws IOException {
+        var renderer = renderer();
+        var model = bake();
+        var pose = renderer.newPose(model);
+        pose.update(ride(), 0.01);
+        var pool = new PosedDraw.Pool(new BlockFaceLighting(() -> false));
+        pool.bind(pose.snapshots);
+        var pass =
+                new RenderPassInfo<BlockEntityRenderState>(
+                        renderer, renderState(), new PoseStack(), model, null, true) {
+                    @Override
+                    public int packedLight() {
+                        // PosedDraw asks for light just as it hands the model to GeckoLib.
+                        for (var snapshot : pose.snapshots) {
+                            assertSame(snapshot, snapshot.getBone().frameSnapshot);
+                        }
+                        return super.packedLight();
+                    }
+                };
+        var tasks = new SubmitNodeStorage();
+        var type = RenderTypes.entityCutout(Constants.modLoc("textures/block/large_generator.png"));
+        pool.submit(pass, tasks.order(0), type, 0xFFFF0000);
+        pool.submit(pass, tasks.order(1), type, 0xFF00FF00);
+        var queued = drain(tasks);
+        assertEquals(2, queued.size());
+        var first = queued.getFirst();
+        var second = queued.getLast();
+        assertNotSame(first.customGeometryRenderer(), second.customGeometryRenderer());
+        drawAndCheckBones(first, model, 0x00FF0000);
+
+        pool.submit(pass, tasks.order(2), type, 0xFF0000FF);
+        var reused = drain(tasks).getFirst();
+        assertSame(first.customGeometryRenderer(), reused.customGeometryRenderer());
+        drawAndCheckBones(second, model, 0x0000FF00);
+        drawAndCheckBones(reused, model, 0x000000FF);
+    }
+
+    private static List<CustomFeatureRenderer.Submit> drain(SubmitNodeStorage tasks) {
+        List<CustomFeatureRenderer.Submit> draws = new ArrayList<>();
+        tasks.drainPhases(phase ->
+                phase.sortInto((submit, _) -> draws.add((CustomFeatureRenderer.Submit) submit)));
+        return draws;
+    }
+
+    private static void drawAndCheckBones(
+            CustomFeatureRenderer.Submit draw, BakedGeoModel model, int channel) {
+        var buffer = new BlockFaceLightingTest.Recorder();
+        draw.customGeometryRenderer().render(draw.pose(), buffer);
+        for (var bone : model.boneLookup().get().values()) {
+            assertNull(bone.frameSnapshot, bone.name());
+        }
+        assertTrue((buffer.color & channel) != 0, "missing or wrong draw colour");
     }
 
     private static BakedGeoModel bake(String... omitted) throws IOException {

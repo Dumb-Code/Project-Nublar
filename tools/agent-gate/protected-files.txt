@@ -725,6 +725,7 @@ common/src/generated/resources/data/projectnublar/test_instance/hoppercannotpush
 common/src/generated/resources/data/projectnublar/test_instance/hopperonapartreachesthemaster.json
 common/src/generated/resources/data/projectnublar/test_instance/idlemachinesendsnopacketsandusesthestaticmodel.json
 common/src/generated/resources/data/projectnublar/test_instance/killedbeforeitsfirsttickstaysdead.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratoradventureplayerchangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorandbasicpay1000and200andtriptogether.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorbasefeedsanewcablewithin20ticks.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorbasekeepsunknowncompoundkeys.json
@@ -740,13 +741,20 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorbr
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorbufferstopsat80000.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorburnsitsslotsinreadingorder.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorburnsonecoalfor3200ticks.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcolourisintheupdatetagandclearsthere.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcorefindsagapafteraloadandbreaksonce.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcraftsinagrid.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcreativebreakdropsnoitembutthefuel.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcreativekeepsthenetworkpowered.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorcreativeplayerkeepsthedye.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratordoesnottripattheendofitsfuel.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratordoesnottripwhentheloadfallsintime.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratordoorandmenuagreeonthestoredenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratordropsitsrideflagwhenthenetworkisbuiltagain.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratordyeleavesthecreativegeneratoralone.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratordyeonanycellcoloursthecore.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratordyeonthepumpdoesnotswitchit.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratordyeopensnomenu.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratoremptyslotleavesnofuelkey.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorendsasavedstartatitsowntick.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorexplosiondropsatmostoneitem.json
@@ -764,9 +772,11 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorit
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorjoinsatrippedbasicandtripsatonce.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorjoinsonenetworkwithonesourcefromanycell.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorkeepseachstateacrossareload.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorkeepsitscolouracrossareload.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorkepttripholdsanoffneighbour.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorkepttripletsanotherride.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorleavesthegeneratorbesideitwhole.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorlockrefusesthedye.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratormakes800fepertick.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratormenubuttonpumps.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratormenufueltimeusestheserversfactor.json
@@ -796,6 +806,7 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorri
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorridesanoverloadinitspoweronshow.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorridewaitsingridmemory.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorruns80postsandridesat81.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsamecolourusesnodye.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsecondclickswitchesitoff.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsecondstartendstheride.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsharedconsumerstayspowered.json
@@ -807,6 +818,7 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorst
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorstoppedriderisheldbythebasic.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsyncsastateedgeonceatthenexttick.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorsyncsitsenergyevery4ticksonaride.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratortakesadyeandusesone.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortakesfuelfromahopperonapartcell.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorthatisoffisnottrippedanditsbufferisheld.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorthatstartsjoinsatrippednetwork.json
@@ -814,6 +826,7 @@ common/src/generated/resources/data/projectnublar/test_instance/largegeneratorti
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortripkeepsitslinepriceuntilanothersourcejoins.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratortripsdisabledduringridesharessupply.json
 common/src/generated/resources/data/projectnublar/test_instance/largegeneratorupdatetagservesafreshclient.json
+common/src/generated/resources/data/projectnublar/test_instance/largegeneratorwetspongeclearsthecolourandstayswet.json
 common/src/generated/resources/data/projectnublar/test_instance/latedinosaurgetsnoearlierneedticks.json
 common/src/generated/resources/data/projectnublar/test_instance/leftoverchargesmachinebuffersbeforethegeneratorbuffer.json
 common/src/generated/resources/data/projectnublar/test_instance/loadconditionfollowsfeatureswitch.json
@@ -1134,9 +1147,11 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/power/GridMemoryGameTes
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/IdAliasGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorBlockGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorBreakerGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorDyeGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorFixtures.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorMenuGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorOverloadGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/power/LargeGeneratorRecipeGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/PowerFlowFixtures.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/PowerFlowGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/power/PowerInteropGameTests.java

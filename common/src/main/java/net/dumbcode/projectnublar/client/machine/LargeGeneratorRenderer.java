@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Bolt;
@@ -35,6 +36,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -49,17 +51,31 @@ public final class LargeGeneratorRenderer
             Constants.modLoc("textures/block/large_generator_dark.png");
     private static final Identifier GLOW =
             Constants.modLoc("textures/block/large_generator_glow.png");
+    private static final Identifier DYE_MASK =
+            Constants.modLoc("textures/block/large_generator_dye_mask.png");
+    private static final Identifier LIME_LAMPS =
+            Constants.modLoc("textures/block/large_generator_shade_lime.png");
+    private static final Identifier LIME_GLOW =
+            Constants.modLoc("textures/block/large_generator_shade_lime_glow.png");
     private static final DataTicket<Identifier> TEXTURE =
             DataTicket.create("projectnublar_large_generator_texture", Identifier.class);
+    private static final DataTicket<MachineDye> DYE =
+            DataTicket.create("projectnublar_large_generator_dye", MachineDye.class);
     private static final DataTicket<View> VIEW =
             DataTicket.create("projectnublar_large_generator_view", View.class);
+    private static final int HULL_ORDER = 1;
+    private static final int LAMP_ORDER = 2;
     private static final int GLOW_ORDER = 3;
+    private static final int LAMP_GLOW_ORDER = 4;
     private static final int WHITE = 0xFFFFFFFF;
     private static final double CENTRE_X = 0.5;
     private static final double CENTRE_Z = -1.5;
     private static final double BOX_MARGIN = 0.5;
 
+    private final RenderType hull = RenderTypes.entityCutout(DYE_MASK);
+    private final RenderType limeLamps = RenderTypes.entityCutout(LIME_LAMPS);
     private final RenderType glow = RenderTypes.entityTranslucentEmissive(GLOW);
+    private final RenderType limeGlow = RenderTypes.entityTranslucentEmissive(LIME_GLOW);
     private final Map<LargeGeneratorBlockEntity, View> views = new WeakHashMap<>();
     private final Set<BakedGeoModel> warnedModels = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -118,6 +134,7 @@ public final class LargeGeneratorRenderer
             float partialTick) {
         View view = view(generator);
         generator.read(view.reading, partialTick);
+        state.addGeckolibData(DYE, generator.dye());
         state.addGeckolibData(TEXTURE, LargeGeneratorDisplay.powered(view.reading) ? LIT : DARK);
         Level level = generator.getLevel();
         if (level instanceof BlockAndTintGetter blocks) {
@@ -178,9 +195,20 @@ public final class LargeGeneratorRenderer
             return;
         }
 
-        // Task 9 adds the hull tint and lime overlay here, between the base and glow.
+        MachineDye dye = pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE);
+        boolean lime = dye.body() == DyeColor.LIME;
+        if (dye.body() != null) {
+            int tint = MachineDyeTint.bodyTint(dye.body(), false, 1.0F);
+            view.draws.submit(pass, tasks.order(HULL_ORDER), hull, tint);
+            if (lime) {
+                view.draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
+            }
+        }
         if (LIT.equals(pass.getGeckolibData(TEXTURE))) {
             view.draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);
+            if (lime) {
+                view.draws.submit(pass, tasks.order(LAMP_GLOW_ORDER), limeGlow, WHITE);
+            }
         }
     }
 

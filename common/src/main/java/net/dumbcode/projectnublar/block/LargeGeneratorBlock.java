@@ -172,6 +172,13 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         return updated;
     }
 
+    /** Resolves the painted hull from any of the sixteen cells without loading a chunk. */
+    @Override
+    protected @Nullable LargeGeneratorBlockEntity dyeOwner(
+            Level level, BlockPos pos, BlockState state) {
+        return findCore(level, pos, state);
+    }
+
     @Override
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
