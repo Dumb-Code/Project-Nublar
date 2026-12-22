@@ -54,9 +54,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
  * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
- * first sums and restart checks price paths from sources with supply or stored charge. If none can
- * start a line, sources with a kept trip price the lines so the displayed load still includes loss,
- * even after a rebuild. New paths found in a feed change the next tick's sums.
+ * first sums and restart checks price paths from sources with supply or stored charge. Later sums
+ * with a kept trip use actual offers. If no other source can start a line, sources with a kept trip
+ * price the lines, even after a rebuild. A feed with no offers keeps the last giver's line loss
+ * until the next sums. New paths found in a feed change the next tick's sums.
  *
  * <p><b>Overload.</b> Each sums pass applies {@link OverloadRule}. Supply counts the rated output
  * of sources that are switched on, have fuel and keep no trip. A Basic Generator's trip counts
@@ -105,6 +106,7 @@ public final class PowerNetwork {
     private final ByteArrayList tiers = new ByteArrayList();
     private final LongArrayList sources = new LongArrayList();
     private final BooleanArrayList starts = new BooleanArrayList();
+    private ConduitPaths.Start[] startCandidates = NO_STARTS;
 
     /** The endpoints in the order they joined, for a pick by index. */
     private final LongArrayList endpoints = new LongArrayList();
@@ -190,7 +192,6 @@ public final class PowerNetwork {
     private PowerConsumer[] tickConsumers = NO_CONSUMERS;
     private EnergyStorage[] tickStorages = NO_STORAGES;
     private PowerSource[] tickSources = NO_SOURCES;
-    private ConduitPaths.Start[] startCandidates = NO_STARTS;
     private int[] normalOffers = NO_AMOUNTS;
     private int[] offers = NO_AMOUNTS;
     private int[] reserves = NO_AMOUNTS;
@@ -490,14 +491,16 @@ public final class PowerNetwork {
      * Computes rated demand, its price over the last paths and the supply sum, then decides whether
      * the network rides or trips. Only loaded endpoints and sources count.
      *
-     * <p>For a new network or a trip, price lines from the sources that could supply the network if
-     * it ran now. Kept trips supply only a fallback for pricing.
+     * <p>On a new network or a restart, fuelled sources can start lines before their first burn.
+     * Otherwise the starts must match the feed, even if a fuelled generator's chunk is loaded but
+     * does not tick. Kept trips are a fallback for pricing only.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
      */
     void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
-        boolean seedPaths = this.pathsComputed == 0 || this.trippedAtTickStart || this.hasKeptTrip;
+        boolean restart = this.pathsComputed == 0 || this.trippedAtTickStart;
+        boolean seedPaths = restart || this.hasKeptTrip;
         if (this.startCandidates.length != this.sources.size()) {
             this.startCandidates = new ConduitPaths.Start[this.sources.size()];
         }
@@ -508,13 +511,15 @@ public final class PowerNetwork {
             if (blockEntityAt(level, this.sources.getLong(i), cursor)
                     instanceof PowerSource source) {
                 hasReserve |= rideReserveFe(source) > 0;
-                if (source.staysTripped()) {
-                    start = ConduitPaths.Start.KEPT_TRIP;
-                } else if (source.isSwitchedOn() && source.hasFuel()) {
+                boolean keptTrip = source.staysTripped();
+                boolean supplies = !keptTrip && source.isSwitchedOn() && source.hasFuel();
+                if (supplies) {
                     supply += Math.max(0, source.ratedOutputFePerTick());
-                    start = ConduitPaths.Start.AVAILABLE;
-                } else if (seedPaths && source.energyOnOfferFe() > 0) {
-                    start = ConduitPaths.Start.AVAILABLE;
+                }
+                if (keptTrip) {
+                    start = ConduitPaths.Start.KEPT_TRIP;
+                } else if (seedPaths) {
+                    start = ConduitPaths.startFor(restart, supplies, source.energyOnOfferFe());
                 }
             }
             this.startCandidates[i] = start;
@@ -683,18 +688,12 @@ public final class PowerNetwork {
             this.offers[i] = given;
             this.sent[i] = 0;
             offer += given;
-            boolean previousOffer =
-                    this.starts.getBoolean(i)
-                            && this.startCandidates[i] != ConduitPaths.Start.KEPT_TRIP;
-            startsChanged |= (given > 0) != previousOffer;
+            startsChanged |= (given > 0) != this.starts.getBoolean(i);
         }
-        // A stored offer can run out without a supply change. Keep pricing from the tripped
-        // generators then, but preserve restart paths until the first burn after a restart.
-        boolean useKept = offer == 0 && this.hasKeptTrip && this.supplyFePerTick == 0;
-        if (!this.trippedAtTickStart && startsChanged && (offer > 0 || useKept)) {
+        // A newly restarted generator cannot fill its empty buffer until its next burn.
+        if (!this.trippedAtTickStart && offer > 0 && startsChanged) {
             for (int i = 0; i < count; i++) {
-                boolean kept = this.startCandidates[i] == ConduitPaths.Start.KEPT_TRIP;
-                this.starts.set(i, useKept ? kept : this.offers[i] > 0);
+                this.starts.set(i, this.offers[i] > 0);
             }
             this.pathsDirty = true;
         }

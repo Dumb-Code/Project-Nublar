@@ -115,6 +115,27 @@ class ConduitPathsTest {
     }
 
     @Test
+    void aFuelledSourceWithNoOfferDoesNotChangeTheSettledStarts() {
+        idleGenerator(0);
+        start(1);
+        idleGenerator(2);
+        Start[] candidates = {
+            Start.KEPT_TRIP,
+            ConduitPaths.startFor(false, true, 200),
+            ConduitPaths.startFor(false, true, 0)
+        };
+        // The feed already chose the only giver. Another sums pass must keep that choice.
+        assertFalse(ConduitPaths.selectStarts(candidates, starts));
+        assertFalse(starts.getBoolean(0));
+        assertTrue(starts.getBoolean(1));
+        assertFalse(starts.getBoolean(2));
+
+        assertEquals(Start.AVAILABLE, ConduitPaths.startFor(true, true, 0));
+        assertEquals(Start.NONE, ConduitPaths.startFor(true, false, 0));
+        assertEquals(Start.AVAILABLE, ConduitPaths.startFor(false, false, 10));
+    }
+
+    @Test
     void twentyCopperConduitsLoseFivePercent() {
         copperLine(20);
         compute(DEFAULTS);

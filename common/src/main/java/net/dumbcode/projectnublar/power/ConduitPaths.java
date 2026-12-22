@@ -36,6 +36,14 @@ final class ConduitPaths {
     }
 
     /**
+     * Returns the line start for a source that keeps no trip. Only the first sums and a restart can
+     * count a fuelled source before its buffer has energy to offer.
+     */
+    static Start startFor(boolean restart, boolean supplies, int offerFe) {
+        return (restart && supplies) || offerFe > 0 ? Start.AVAILABLE : Start.NONE;
+    }
+
+    /**
      * Selects all available sources or, when there are none, all sources with a kept trip. Returns
      * true if the previous paths need to be priced again.
      */
