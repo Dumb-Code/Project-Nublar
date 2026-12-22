@@ -39,8 +39,14 @@
       "infant": 0.32
     }
   },
+  "body": {
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, the start value. acceleration_ticks and wade_share absent: the values of the class (D758).",
+    "weight_class": "titanic",
+    "adult_mass_kg": 56400,
+    "waterline": 0.5
+  },
   "behaviour": {
-    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5).",
+    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "diurnal",
     "shifted_sleep_windows": [
       {"start": 19000, "end": 22000},
@@ -52,7 +58,13 @@
     "personal_space_radius": 10,
     "intelligence_rating_min": 0.5,
     "intelligence_rating_max": 1,
-    "tracking_range_chunks": 10
+    "tracking_range_chunks": 10,
+    "blind_spot_degrees": 0,
+    "lead_snap_distance": 12
+  },
+  "movement": {
+    "_basis": "hatchling_turn_rate_deg_per_tick: D965, default of the F2.1A plan. turn_rate_deg_per_tick absent: the default 10. walk_speed, run_speed and walk_to_run_switch_speed absent: no value yet.",
+    "hatchling_turn_rate_deg_per_tick": 12
   },
   "diet": {
     "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/brachiosaurus.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",

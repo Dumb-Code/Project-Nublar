@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
@@ -72,7 +73,8 @@ class SpeciesDataCodecTest {
 
     /**
      * A record with every key set, the optional ones included, but for the colour groups of
-     * {@link #withColourGroups()}. The numbers are test values only, mostly the Tyrannosaurus row
+     * {@link #withColourGroups()} and the two abilities that this species may not have
+     * ({@link #withEveryNewKey()}). The numbers are test values only, mostly the Tyrannosaurus row
      * of the M0.B00 table.
      */
     static SpeciesData full() {
@@ -90,13 +92,16 @@ class SpeciesDataCodecTest {
                         List.of(new SleepWindow(3000, 5000)),
                         6000, 50, SpeciesData.FleeOrStand.STANDS_OR_RETREATS, 10, 3, 4,
                         Optional.of("hyper_intelligence"), 10,
-                        Optional.of(32.0), Optional.of(120.0), Optional.of(3.5)),
+                        Optional.of(32.0), Optional.of(120.0), Optional.of(3.5),
+                        new SpeciesData.Senses(1.5, 30, false, 16)),
                 new SpeciesData.Diet(Constants.modLoc("tyrannosaurus_rex"),
-                        Map.of("ceratopsidae", 0.4, "hadrosauridae", 0.6)),
+                        Map.of("ceratopsidae", 0.4, "hadrosauridae", 0.6), List.of("paraves"),
+                        List.of("tyrannosauridae")),
                 new SpeciesData.Fossil("cretaceous", Optional.of(40), Optional.of(75),
                         Map.of("desert", 75, "plains", 35), Optional.of("biped"),
                         Optional.of(0.05)),
-                new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0)),
+                new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
+                        16, false),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
                         List.of(new SpeciesData.Variant("plain", "desert", "rex_plain")),
                         List.of(new Palette.Layer(VariantLayer.ownSet("body"), Optional.empty(),
@@ -109,7 +114,20 @@ class SpeciesDataCodecTest {
                                         Optional.of(new Palette.Offset("body", -10, 0, -8)))),
                         1.6),
                 new SpeciesData.CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, true, 50, 100, 100, 80,
-                        10, 100, 10));
+                        10, 100, 10),
+                Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
+                        Optional.of(0.6), Optional.of(0.45))),
+                new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
+                BodyProfile.FALLBACK);
+    }
+
+    /** {@link #full()} as a Gallimimus, the one species that may also have both abilities. */
+    private static SpeciesData withEveryNewKey() {
+        JsonObject json = toJson(full());
+        json.addProperty("entity_type", "projectnublar:gallimimus");
+        json.getAsJsonObject("movement").addProperty("two_block_jump", true);
+        json.getAsJsonObject("behaviour").addProperty("cornered_defence", true);
+        return parse(json).getOrThrow();
     }
 
     /** The species file form of {@code data}. */
@@ -315,6 +333,233 @@ class SpeciesDataCodecTest {
         return SpeciesValidation.ruleBreaks(parse(json).getOrThrow());
     }
 
+    @Test
+    void anOverrideReplacesOnlyItsValue() {
+        WeightClass heavy = new WeightClass(2400, 20, 0.55, 0.5);
+        assertEquals(new BodyProfile(3820, 20, 0.55, 0.5),
+                BodyProfile.of(heavy, body("{'weight_class': 'heavy', 'adult_mass_kg': 3820}")));
+        assertEquals(new BodyProfile(2400, 18, 0.55, 0.5),
+                BodyProfile.of(heavy, body("{'weight_class': 'heavy', 'acceleration_ticks': 18}")));
+        assertEquals(new BodyProfile(2400, 20, 0.6, 0.5),
+                BodyProfile.of(heavy, body("{'weight_class': 'heavy', 'wade_share': 0.6}")));
+        assertEquals(new BodyProfile(2400, 20, 0.55, 0.45),
+                BodyProfile.of(heavy, body("{'weight_class': 'heavy', 'waterline': 0.45}")));
+    }
+
+    /** A {@code body} block; its text has single quotes for readability. */
+    private static SpeciesData.Body body(String text) {
+        JsonElement json = JsonParser.parseString(text.replace('\'', '"'));
+        return SpeciesData.Body.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+    }
+
+    @Test
+    void aBodyWithNoWeightClassFails() {
+        JsonObject json = toJson(full());
+        json.getAsJsonObject("body").remove("weight_class");
+
+        String message = parse(json).error().orElseThrow().message();
+
+        assertTrue(message.startsWith("body: ") && message.contains("weight_class"), message);
+    }
+
+    @Test
+    void aBodyValueOutsideItsRangeFails() {
+        assertFirstAndLastOfRange("body", "adult_mass_kg", 0.1, 200_000);
+        assertRefused("body", "adult_mass_kg", 0.05);
+        assertRefused("body", "adult_mass_kg", 200_001);
+        assertFirstAndLastOfRange("body", "acceleration_ticks", 1, 200);
+        assertRefused("body", "acceleration_ticks", 0);
+        assertRefused("body", "acceleration_ticks", 201);
+        assertFirstAndLastOfRange("body", "wade_share", 0.2, 1);
+        assertRefused("body", "wade_share", 0.1);
+        assertRefused("body", "wade_share", 1.1);
+        assertFirstAndLastOfRange("body", "waterline", 0.2, 0.9);
+        assertRefused("body", "waterline", 0.1);
+        assertRefused("body", "waterline", 0.95);
+    }
+
+    /** The load refuses a file that breaks a rule ({@link SpeciesValidation#ruleBreaks}). */
+    @Test
+    void twoBlockJumpOnATriceratopsFailsTheFile() {
+        assertOneBreak(breaksOf(shipped("triceratops"),
+                        json -> json.getAsJsonObject("movement")
+                                .addProperty("two_block_jump", true)),
+                "movement.two_block_jump", "true");
+    }
+
+    @Test
+    void corneredDefenceOnATriceratopsFailsTheFile() {
+        assertOneBreak(breaksOf(shipped("triceratops"),
+                        json -> json.getAsJsonObject("behaviour")
+                                .addProperty("cornered_defence", true)),
+                "behaviour.cornered_defence", "true");
+        // The Velociraptor may jump, but this ability is the Gallimimus' alone.
+        assertOneBreak(breaksOf(shipped("velociraptor"),
+                        json -> json.getAsJsonObject("behaviour")
+                                .addProperty("cornered_defence", true)),
+                "behaviour.cornered_defence", "true");
+    }
+
+    @Test
+    void aTurnRateOutsideTwoToThirtyFails() {
+        for (String key : List.of("turn_rate_deg_per_tick", "hatchling_turn_rate_deg_per_tick")) {
+            assertFirstAndLastOfRange("movement", key, 2, 30);
+            assertRefused("movement", key, 1);
+            assertRefused("movement", key, 31);
+        }
+    }
+
+    @Test
+    void aFileWithNoHatchlingRateGivesTheAdultRate() {
+        JsonObject json = toJson(full());
+        json.getAsJsonObject("movement").remove("hatchling_turn_rate_deg_per_tick");
+
+        SpeciesData.Movement movement = parse(json).getOrThrow().movement();
+
+        assertEquals(8, movement.turnRateDegPerTick(), DELTA);
+        assertEquals(8, movement.hatchlingTurnRateDegPerTick(), DELTA);
+
+        // One rule for one key: the file names no hatchling rate, so no message does.
+        json.getAsJsonObject("movement").addProperty("turn_rate_deg_per_tick", 31);
+        assertOneBreak(SpeciesValidation.ruleBreaks(parse(json).getOrThrow()),
+                "movement.turn_rate_deg_per_tick", "31.0");
+    }
+
+    @Test
+    void aHearingOfThreeFails() {
+        assertRefused("behaviour", "hearing", 3);
+        assertRefused("behaviour", "hearing", -0.1);
+        assertFirstAndLastOfRange("behaviour", "hearing", 0, 2);
+    }
+
+    /** The view cone of {@link #full()} is 120 degrees, so its largest blind spot is 36. */
+    @Test
+    void aBlindSpotWithNoViewConeFails() {
+        assertOneBreak(breaksOf(full(),
+                        json -> json.getAsJsonObject("behaviour").remove("view_cone_degrees")),
+                "behaviour.blind_spot_degrees", "30.0");
+        assertFirstAndLastOfRange("behaviour", "blind_spot_degrees", 0, 36);
+        assertRefused("behaviour", "blind_spot_degrees", 36.5);
+        assertRefused("behaviour", "blind_spot_degrees", -1);
+    }
+
+    @Test
+    void aLeadSnapDistanceOfThreeFails() {
+        assertRefused("behaviour", "lead_snap_distance", 3);
+        assertRefused("behaviour", "lead_snap_distance", 33);
+        assertFirstAndLastOfRange("behaviour", "lead_snap_distance", 4, 32);
+    }
+
+    /** {@link #full()} prefers ceratopsidae and avoids paraves. */
+    @Test
+    void aCladeInTwoPreyListsFails() {
+        assertOneBreak(breaksOf(full(), json -> json.getAsJsonObject("diet")
+                        .getAsJsonArray("avoids").add("ceratopsidae")),
+                "diet.avoids", "ceratopsidae");
+        assertOneBreak(breaksOf(full(), json -> json.getAsJsonObject("diet")
+                        .getAsJsonArray("never_attacks").add("ceratopsidae")),
+                "diet.never_attacks", "ceratopsidae");
+        assertOneBreak(breaksOf(full(), json -> json.getAsJsonObject("diet")
+                        .getAsJsonArray("never_attacks").add("paraves")),
+                "diet.never_attacks", "paraves");
+    }
+
+    /** {@code 1e400} is valid JSON and reads as Infinity. */
+    @Test
+    void aSpitOpeningWithANonFiniteNumberFails() {
+        for (String axis : List.of("side", "up", "forward")) {
+            assertOneBreak(breaksOf(full(),
+                            json -> spitOpening(json).add(axis, JsonParser.parseString("1e400"))),
+                    "mouth.spit_opening." + axis, "Infinity");
+            assertOneBreak(breaksOf(full(), json -> spitOpening(json).addProperty(axis, -16.5)),
+                    "mouth.spit_opening." + axis, "-16.5");
+            assertEquals(List.of(),
+                    breaksOf(full(), json -> spitOpening(json).addProperty(axis, 16)));
+        }
+    }
+
+    private static JsonObject spitOpening(JsonObject file) {
+        return file.getAsJsonObject("mouth").getAsJsonObject("spit_opening");
+    }
+
+    @Test
+    void theNewKeysEncodeAndDecodeToTheSameRecord() {
+        SpeciesData data = withEveryNewKey();
+
+        assertEquals(data, parse(toJson(data)).getOrThrow());
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+
+        // Each value by its own accessor, so a key that reads into another component fails.
+        assertEquals(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
+                Optional.of(0.6), Optional.of(0.45)), data.body().orElseThrow());
+        assertEquals(8, data.movement().turnRateDegPerTick(), DELTA);
+        assertEquals(16, data.movement().hatchlingTurnRateDegPerTick(), DELTA);
+        assertTrue(data.movement().twoBlockJump());
+        assertEquals(1.5, data.behaviour().senses().hearing(), DELTA);
+        assertEquals(30, data.behaviour().senses().blindSpotDegrees(), DELTA);
+        assertTrue(data.behaviour().senses().corneredDefence());
+        assertEquals(16, data.behaviour().senses().leadSnapDistance(), DELTA);
+        assertEquals(List.of("paraves"), data.diet().avoids());
+        assertEquals(List.of("tyrannosauridae"), data.diet().neverAttacks());
+        assertEquals(new SpeciesData.SpitOpening(-0.25, 3, 1.5),
+                data.mouth().spitOpening().orElseThrow());
+
+        // The names of the keys in the file.
+        JsonObject json = toJson(data);
+        assertEquals(Set.of("weight_class", "adult_mass_kg", "acceleration_ticks", "wade_share",
+                "waterline"), json.getAsJsonObject("body").keySet());
+        assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
+                "turn_rate_deg_per_tick", "hatchling_turn_rate_deg_per_tick", "two_block_jump")));
+        assertTrue(json.getAsJsonObject("behaviour").keySet().containsAll(List.of("hearing",
+                "blind_spot_degrees", "cornered_defence", "lead_snap_distance")));
+        assertTrue(json.getAsJsonObject("diet").keySet().containsAll(List.of("avoids",
+                "never_attacks")));
+        assertEquals(Set.of("side", "up", "forward"), spitOpening(json).keySet());
+    }
+
+    @Test
+    void theKnownKeyPathsHoldTheTwoNewBlocks() {
+        Set<String> paths = SpeciesValidation.knownKeyPaths();
+
+        for (String path : List.of("entity_type", "stats.max_health", "body", "body.weight_class",
+                "body.adult_mass_kg", "body.acceleration_ticks", "body.wade_share",
+                "body.waterline", "mouth", "mouth.spit_opening", "mouth.spit_opening.side",
+                "mouth.spit_opening.up", "mouth.spit_opening.forward", "behaviour.hearing",
+                "behaviour.sleep_windows.start", "movement.two_block_jump", "diet.avoids")) {
+            assertTrue(paths.contains(path), path);
+        }
+        assertFalse(paths.contains("body.side"), "a key counts in its own block only");
+        assertThrows(UnsupportedOperationException.class, () -> paths.add("body.colour"));
+    }
+
+    /** The rules that {@code data} breaks after {@code edit} changed its species file form. */
+    private static List<String> breaksOf(SpeciesData data, Consumer<JsonObject> edit) {
+        JsonObject json = toJson(data);
+        edit.accept(json);
+        return SpeciesValidation.ruleBreaks(parse(json).getOrThrow());
+    }
+
+    /** {@link #full()} with this value breaks one rule, on this key. */
+    private static void assertRefused(String block, String key, double value) {
+        assertOneBreak(breaksWith(block, key, value), block + "." + key, String.valueOf(value));
+    }
+
+    private static void assertFirstAndLastOfRange(String block, String key, double first,
+                                                  double last) {
+        assertEquals(List.of(), breaksWith(block, key, first), key + " " + first);
+        assertEquals(List.of(), breaksWith(block, key, last), key + " " + last);
+    }
+
+    private static List<String> breaksWith(String block, String key, double value) {
+        return breaksOf(full(), json -> json.getAsJsonObject(block).addProperty(key, value));
+    }
+
+    private static void assertOneBreak(List<String> breaks, String field, String value) {
+        assertEquals(1, breaks.size(), "one broken rule: " + breaks);
+        assertTrue(breaks.getFirst().startsWith("field=" + field + " value=" + value + " rule="),
+                breaks.getFirst());
+    }
+
     /** {@code Codec.INT} would cut 45.5 to 45; a species file gets an error that names 45.5. */
     @Test
     void aFractionForAWholeNumberKeyFails() {
@@ -369,8 +614,11 @@ class SpeciesDataCodecTest {
         SpeciesData full = full();
         assertThrows(NullPointerException.class, () -> new SpeciesData(null, full.clade(),
                 full.stats(), full.group(), full.breeding(), full.growth(), full.behaviour(),
-                full.diet(), full.fossil(), full.movement(), full.look(), full.carriedOver()));
-        assertThrows(NullPointerException.class, () -> new SpeciesData.Diet(null, Map.of()));
+                full.diet(), full.fossil(), full.movement(), full.look(), full.carriedOver(),
+                full.body(), full.mouth(), full.bodyProfile()));
+        assertThrows(NullPointerException.class, () -> full.withBodyProfile(null));
+        assertThrows(NullPointerException.class,
+                () -> new SpeciesData.Diet(null, Map.of(), List.of(), List.of()));
         assertThrows(NullPointerException.class, () -> new SpeciesData.Fossil(null,
                 Optional.empty(), Optional.empty(), Map.of(), Optional.empty(), Optional.empty()));
     }
@@ -421,8 +669,21 @@ class SpeciesDataCodecTest {
         assertEquals(1, behaviour.intelligenceRatingMin(), DELTA);
         assertEquals(1, behaviour.intelligenceRatingMax(), DELTA);
         assertEquals(10, behaviour.trackingRangeChunks());
+        assertEquals(1, behaviour.senses().hearing(), DELTA);
+        assertEquals(0, behaviour.senses().blindSpotDegrees(), DELTA);
+        assertFalse(behaviour.senses().corneredDefence());
+        assertEquals(12, behaviour.senses().leadSnapDistance(), DELTA);
+
+        assertEquals(10, fallback.movement().turnRateDegPerTick(), DELTA);
+        assertEquals(10, fallback.movement().hatchlingTurnRateDegPerTick(), DELTA);
+        assertFalse(fallback.movement().twoBlockJump());
+        assertEquals(Optional.empty(), fallback.body());
+        assertEquals(new BodyProfile(400, 8, 0.55, 0.5), fallback.bodyProfile());
+        assertEquals(Optional.empty(), fallback.mouth().spitOpening());
 
         assertEquals(Constants.modLoc("none"), fallback.diet().diet());
+        assertEquals(List.of(), fallback.diet().avoids());
+        assertEquals(List.of(), fallback.diet().neverAttacks());
         assertEquals("cretaceous", fallback.fossil().period());
         assertEquals(Map.of(), fallback.fossil().biomes());
 

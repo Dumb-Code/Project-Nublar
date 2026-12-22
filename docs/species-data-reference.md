@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` are free-form clade names. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are free-form clade names. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -11,7 +11,7 @@ How to read the table:
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement` and `look` are optional. All six Beta files have `look`, and none has `movement` yet.
+- The blocks `movement`, `look`, `body` and `mouth` are optional. All six Beta files have `movement`, `look` and `body`, and none has `mouth` yet.
 
 ## Keys
 
@@ -55,9 +55,16 @@ How to read the table:
 | `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.6 |
 | `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.6 |
 | `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.6 |
+| `hearing` | `behaviour` | number | Optional, default 1.0. 0 to 2. Multiplies the distance at which the species hears a sound. No Beta file sets it | planned: F2.6 |
+| `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.6 |
+| `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.6 |
+| `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.6 |
 | `walk_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
 | `run_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
+| `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | planned: F2.1 |
+| `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | planned: F2.1 |
+| `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | planned: F2.1 |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. Each text has at most 64 characters, and an `id` has at least 1. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.2 |
@@ -68,12 +75,20 @@ How to read the table:
 | `colour_links` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that always follow the colour of another layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
+| `avoids` | `diet` | list of strings | Optional, default empty. The clades that the species hunts only when it starves (D438). A clade is in one of `prey_preferences`, `avoids` and `never_attacks` at most | planned: F2.1 |
+| `never_attacks` | `diet` | list of strings | Optional, default empty. The clades that the species never hunts (D438). A clade is in one of the three lists at most | planned: F2.1 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
 | `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
 | `biomes` | `fossil` | object of biome groups to whole percentages | Required. Each percentage is 0 to 100. Fossil placement requires a positive percentage for the origin's group | `FossilTable` |
 | `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All six Beta files use `projectnublar:<species>` | `FossilTable` |
 | `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All six Beta files set `0.05` | `FossilTable` |
+| `weight_class` | `body` | string | Required in the block. The name of a class of the weight class file (see "Weight class file"). A class that is not there stops the file (D758) | `SpeciesReloadListener` |
+| `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All six Beta files set it (D741) | `BodyProfile`; planned: F2.1 |
+| `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile`; planned: F2.1 |
+| `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. No Beta file sets it | `BodyProfile`; planned: F2.1 |
+| `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile`; planned: F2.1 |
+| `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.3 measures it on the model | planned: F2.6 |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
@@ -91,6 +106,48 @@ How to read the table:
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
 
 The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
+
+## Weight class file
+
+The body values that species of about one size share are in one file, `data/projectnublar/body/weight_classes.json` (D758). A species names its class in `body.weight_class`, and each other key of its `body` block replaces one value of the class. A data pack can replace the file. The file of the top data pack counts whole: the classes of two packs do not mix.
+
+```json
+{
+  "classes": {
+    "light": {
+      "adult_mass_kg": 150,
+      "acceleration_ticks": 6,
+      "wade_share": 0.55,
+      "waterline": 0.5
+    }
+  }
+}
+```
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `classes` | object: class name to class | Required. At least one class. A name has 1 to 32 characters: small letters, digits and `_` |
+| `adult_mass_kg` | number | Required in each class. 0.1 to 200,000 |
+| `acceleration_ticks` | whole number | Required in each class. 1 to 200 |
+| `wade_share` | number | Required in each class. 0.2 to 1.0 |
+| `waterline` | number | Required in each class. 0.2 to 0.9 |
+
+A key that starts with `_` is a note. Any other unknown key stops the file from loading. When the file does not load, the last good classes stay, and the log gets one error. At the first load the mod's built-in classes take their place.
+
+The shipped classes, each with `wade_share` 0.55 and `waterline` 0.5:
+
+| Class | `adult_mass_kg` | `acceleration_ticks` | Species |
+| --- | --- | --- | --- |
+| `light` | 150 | 6 | Velociraptor, Gallimimus |
+| `medium` | 900 | 8 | Dilophosaurus |
+| `heavy` | 2,400 | 20 | Tyrannosaurus, Triceratops |
+| `titanic` | 8,000 | 30 | Brachiosaurus |
+
+What a species file gets:
+
+- With a `body` block: the values of its class, each replaced by the value in the block. A class that the weight class file does not have stops the species file. The species then uses the mod's built-in file, and the log names the class. The built-in file also knows the mod's built-in classes, so a data pack that leaves out a class takes no species of the mod out of the game.
+- With no `body` block, for a species of the mod: the file loads with its own values and takes the `body` block of the mod's built-in file. The log gets one info line.
+- With no `body` block, for any other species: an adult mass of 400 kg, 8 ticks to full speed, a wade share of 0.55 and a waterline of 0.5. The log gets one warning.
 
 ## Colour palettes
 

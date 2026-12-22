@@ -291,7 +291,7 @@ class SpeciesRegistryTest {
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
                 base.breeding(), base.growth(), base.behaviour(), base.diet(), base.fossil(),
                 base.movement(), new SpeciesData.Look(Optional.empty(), List.of(), palettes),
-                base.carriedOver());
+                base.carriedOver(), base.body(), base.mouth(), base.bodyProfile());
     }
 
     /**
@@ -309,6 +309,7 @@ class SpeciesRegistryTest {
                 fossil.depthMax(), fossil.biomes(), fossil.fossilSet(), fossil.amberWeight());
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
                 base.breeding(), tall, base.behaviour(), base.diet(), dated,
-                base.movement(), base.look(), base.carriedOver());
+                base.movement(), base.look(), base.carriedOver(), base.body(), base.mouth(),
+                base.bodyProfile());
     }
 }

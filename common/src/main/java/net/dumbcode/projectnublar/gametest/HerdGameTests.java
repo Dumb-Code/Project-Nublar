@@ -1973,7 +1973,8 @@ public final class HerdGameTests {
                 stats.speed(), stats.energy(), stats.hunger(), stats.thirst());
         return new SpeciesData(data.entityType(), data.clade(), changed, data.group(),
                 data.breeding(), data.growth(), data.behaviour(), data.diet(), data.fossil(),
-                data.movement(), data.look(), data.carriedOver());
+                data.movement(), data.look(), data.carriedOver(), data.body(), data.mouth(),
+                data.bodyProfile());
     }
 
     /**

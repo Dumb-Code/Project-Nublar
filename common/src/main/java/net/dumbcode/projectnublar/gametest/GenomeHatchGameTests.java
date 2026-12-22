@@ -601,7 +601,10 @@ public final class GenomeHatchGameTests {
                                         Optional.of(chance),
                                         Optional.empty())),
                         List.of()),
-                record.carriedOver());
+                record.carriedOver(),
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
     }
 
     private static Palette.Layer layer(VariantLayer key, Palette... palettes) {

@@ -16,8 +16,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
@@ -29,9 +31,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The six shipped species files, {@code data/projectnublar/species/<species>.json} (engineering
  * backlog M0.B00 "Filling the files"): each decodes with no unknown key and no rule break, holds
- * the working stats, names the source of every block, and keeps the sleep windows of the backlog
- * F2.0 table. The sleep cases are those of {@code SleepWindowsTest}, read through
- * {@link SpeciesData}.
+ * the working stats and the body values of backlog F2.1, names the source of every block, and keeps
+ * the sleep windows of the backlog F2.0 table. The sleep cases are those of
+ * {@code SleepWindowsTest}, read through {@link SpeciesData}.
  */
 class ShippedSpeciesFilesTest {
     private static final String FOLDER = "/data/projectnublar/species/";
@@ -84,6 +86,90 @@ class ShippedSpeciesFilesTest {
 
     private static SpeciesData species(String species) throws IOException {
         return decode(species, file(species));
+    }
+
+    /** Backlog F2.1 "Weight classes" (D758), and the {@code weight_class} of each file. */
+    @Test
+    void everyShippedSpeciesNamesAClassOfTheShippedSheet() throws IOException {
+        Map<String, String> classes = Map.of(
+                "tyrannosaurus_rex", "heavy",
+                "velociraptor", "light",
+                "dilophosaurus", "medium",
+                "gallimimus", "light",
+                "triceratops", "heavy",
+                "brachiosaurus", "titanic");
+        for (String name : SPECIES) {
+            String weightClass = species(name).body().orElseThrow().weightClass();
+            assertEquals(classes.get(name), weightClass, name);
+            assertTrue(WeightClassReloadListener.builtIn().byName(weightClass).isPresent(),
+                    name + ": no class " + weightClass);
+        }
+    }
+
+    /** Each species is tuned from its own model (D742), so no file takes the class value. */
+    @Test
+    void eachOfTheSixFilesWritesItsOwnWaterlineInRange() throws IOException {
+        for (String name : SPECIES) {
+            JsonObject body = file(name).getAsJsonObject("body");
+            assertTrue(body.has("waterline"), name + " has no body.waterline");
+            double waterline = body.get("waterline").getAsDouble();
+            assertTrue(waterline >= 0.2 && waterline <= 0.9, name + ": " + waterline);
+        }
+    }
+
+    @Test
+    void theAdultMassesAreTheDecidedOnes() throws IOException {
+        Map<String, Double> masses = Map.of(
+                "tyrannosaurus_rex", 3820.0,
+                "velociraptor", 425.0,
+                "dilophosaurus", 400.0,
+                "gallimimus", 600.0,
+                "triceratops", 6940.0,
+                "brachiosaurus", 56_400.0);
+        for (String name : SPECIES) {
+            assertEquals(masses.get(name),
+                    species(name).body().orElseThrow().adultMassKg().orElseThrow(), DELTA, name);
+        }
+    }
+
+    /** The start values of the lead's question D965; every adult keeps 10 degrees per tick. */
+    @Test
+    void theHatchlingTurnRatesAreTheProposedOnes() throws IOException {
+        Map<String, Integer> rates = Map.of(
+                "tyrannosaurus_rex", 15,
+                "velociraptor", 20,
+                "dilophosaurus", 18,
+                "gallimimus", 20,
+                "triceratops", 15,
+                "brachiosaurus", 12);
+        for (String name : SPECIES) {
+            SpeciesData.Movement movement = species(name).movement();
+            assertEquals(rates.get(name), movement.hatchlingTurnRateDegPerTick(), DELTA, name);
+            assertEquals(10, movement.turnRateDegPerTick(), DELTA, name);
+        }
+    }
+
+    @Test
+    void onlyTheVelociraptorAndTheGallimimusJump() throws IOException {
+        assertEquals(List.of("velociraptor", "gallimimus"),
+                speciesWith(data -> data.movement().twoBlockJump()));
+    }
+
+    @Test
+    void onlyTheGallimimusHasCorneredDefence() throws IOException {
+        assertEquals(List.of("gallimimus"),
+                speciesWith(data -> data.behaviour().senses().corneredDefence()));
+    }
+
+    /** The shipped species that pass {@code test}, in the order of {@link #SPECIES}. */
+    private static List<String> speciesWith(Predicate<SpeciesData> test) throws IOException {
+        List<String> found = new ArrayList<>();
+        for (String name : SPECIES) {
+            if (test.test(species(name))) {
+                found.add(name);
+            }
+        }
+        return found;
     }
 
     /** Asleep from {@code start} to the tick before {@code end}; awake just before and at end. */

@@ -15,8 +15,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.ColourGates;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,6 +42,7 @@ public final class SpeciesValidation {
     private static final Set<String> ROOT_KEYS = rootKeys();
     /** The known keys of each block and each nested record, by its path in the file. */
     private static final Map<String, Set<String>> RECORD_KEYS = recordKeys();
+    private static final Set<String> KNOWN_KEY_PATHS = keyPaths();
     /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
     private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
     private static final String PALETTES_FIELD = "look.palettes";
@@ -74,6 +77,25 @@ public final class SpeciesValidation {
      * reach the maximum, so a maximum of 0 kills it at its first need tick.
      */
     private static final int MIN_DAYS_WITHOUT_NEED = 1;
+    /** The turn rates of an adult and of a hatchling, in degrees per tick. */
+    private static final double MIN_TURN_RATE = 2;
+    private static final double MAX_TURN_RATE = 30;
+    private static final double MAX_HEARING = 2;
+    private static final double MIN_LEAD_SNAP_BLOCKS = 4;
+    private static final double MAX_LEAD_SNAP_BLOCKS = 32;
+    /** The largest blind spot, as a share of half the view cone (D717). */
+    private static final double MAX_BLIND_SPOT_SHARE = 0.6;
+    /** How far the spit opening lies from the feet at most, in blocks, on each axis. */
+    private static final double MAX_SPIT_OPENING_BLOCKS = 16;
+    /**
+     * The species that may set {@code movement.two_block_jump} (D754). A design decision adds a
+     * species here, not a data pack.
+     */
+    private static final List<Identifier> JUMPERS =
+            List.of(Constants.modLoc("velociraptor"), Constants.modLoc("gallimimus"));
+    /** The species that may set {@code behaviour.cornered_defence} (D711), as {@link #JUMPERS}. */
+    private static final List<Identifier> CORNERED_DEFENDERS =
+            List.of(Constants.modLoc("gallimimus"));
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");
@@ -99,6 +121,18 @@ public final class SpeciesValidation {
         List<String> unknown = new ArrayList<>();
         addUnknown("", root, ROOT_KEYS, unknown);
         return List.copyOf(unknown);
+    }
+
+    /**
+     * Returns the path of every key that {@link #unknownKeys} accepts in a species file: the keys
+     * at the root with the two {@link #LOAD_CONDITION_KEYS}, the keys of each block and the keys of
+     * each record nested in a block. A key inside a list entry has no list index:
+     * {@code behaviour.sleep_windows.start}. A note and a key of a free-form map have no path here.
+     *
+     * @return the paths, in no fixed order; unmodifiable
+     */
+    public static Set<String> knownKeyPaths() {
+        return KNOWN_KEY_PATHS;
     }
 
     /** Adds each unknown key of {@code object}, then checks each known key that is a record. */
@@ -152,6 +186,13 @@ public final class SpeciesValidation {
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
+     * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
+     * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; both turn rates 2 to
+     * 30; {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
+     * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
+     * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
+     * most 0.6 of half of it; {@code behaviour.lead_snap_distance} 4 to 32; a clade in one of the
+     * three prey lists at most; each number of {@code mouth.spit_opening} -16 to 16;
      * any named {@code look.egg_model} in {@link EggModels#all()}; each
      * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
      * each of its palettes weighing more than 0, and an offset from a layer of the same variant
@@ -191,6 +232,12 @@ public final class SpeciesValidation {
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
+        data.body().ifPresent(body -> checkBody(body, breaks));
+        checkMovement(data.movement(), breaks);
+        checkSenses(data.behaviour(), breaks);
+        checkNamedSpecies(data, breaks);
+        checkPreyLists(data.diet(), breaks);
+        data.mouth().spitOpening().ifPresent(opening -> checkSpitOpening(opening, breaks));
         data.look().eggModel().filter(model -> !EggModels.all().contains(model))
                 .ifPresent(model -> breaks.add("look.egg_model", model, "known egg model"));
         int breaksBefore = breaks.messages().size();
@@ -334,6 +381,85 @@ public final class SpeciesValidation {
                 MIN_DAYS_WITHOUT_NEED);
         breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
                 MIN_DAYS_WITHOUT_NEED);
+    }
+
+    /**
+     * A species' own values have the ranges of the {@link WeightClass} values that they replace.
+     * The species load checks the class name, because it has the weight classes.
+     */
+    private static void checkBody(SpeciesData.Body body, Breaks breaks) {
+        body.adultMassKg().ifPresent(mass -> breaks.within("body.adult_mass_kg", mass,
+                WeightClass.MIN_ADULT_MASS_KG, WeightClass.MAX_ADULT_MASS_KG));
+        body.accelerationTicks().ifPresent(ticks -> breaks.within("body.acceleration_ticks", ticks,
+                WeightClass.MIN_ACCELERATION_TICKS, WeightClass.MAX_ACCELERATION_TICKS));
+        body.wadeShare().ifPresent(share -> breaks.within("body.wade_share", share,
+                WeightClass.MIN_WADE_SHARE, WeightClass.MAX_WADE_SHARE));
+        body.waterline().ifPresent(share -> breaks.within("body.waterline", share,
+                WeightClass.MIN_WATERLINE, WeightClass.MAX_WATERLINE));
+    }
+
+    private static void checkMovement(SpeciesData.Movement movement, Breaks breaks) {
+        breaks.within("movement.turn_rate_deg_per_tick", movement.turnRateDegPerTick(),
+                MIN_TURN_RATE, MAX_TURN_RATE);
+        movement.ownHatchlingTurnRate().ifPresent(rate -> breaks.within(
+                "movement.hatchling_turn_rate_deg_per_tick", rate, MIN_TURN_RATE, MAX_TURN_RATE));
+    }
+
+    private static void checkSenses(SpeciesData.Behaviour behaviour, Breaks breaks) {
+        SpeciesData.Senses senses = behaviour.senses();
+        breaks.within("behaviour.hearing", senses.hearing(), 0, MAX_HEARING);
+        breaks.within("behaviour.lead_snap_distance", senses.leadSnapDistance(),
+                MIN_LEAD_SNAP_BLOCKS, MAX_LEAD_SNAP_BLOCKS);
+        checkBlindSpot(senses.blindSpotDegrees(), behaviour.viewConeDegrees(), breaks);
+    }
+
+    private static void checkBlindSpot(double blindSpot, Optional<Double> viewCone,
+                                       Breaks breaks) {
+        String field = "behaviour.blind_spot_degrees";
+        breaks.notNegative(field, blindSpot);
+        if (!Double.isFinite(blindSpot) || blindSpot <= 0) {
+            return;
+        }
+        if (viewCone.isEmpty()) {
+            breaks.add(field, blindSpot, "0 in a file with no behaviour.view_cone_degrees");
+        } else if (blindSpot > MAX_BLIND_SPOT_SHARE * viewCone.orElseThrow() / 2) {
+            breaks.add(field, blindSpot, "at most " + MAX_BLIND_SPOT_SHARE
+                    + " of half of behaviour.view_cone_degrees (" + viewCone.orElseThrow() + ")");
+        }
+    }
+
+    /** The two abilities that only named species have. */
+    private static void checkNamedSpecies(SpeciesData data, Breaks breaks) {
+        breaks.trueOnlyFor("movement.two_block_jump", data.movement().twoBlockJump(), JUMPERS,
+                data.entityType());
+        breaks.trueOnlyFor("behaviour.cornered_defence",
+                data.behaviour().senses().corneredDefence(), CORNERED_DEFENDERS,
+                data.entityType());
+    }
+
+    /** One clade gets one answer: hunted, avoided or never hunted (D438). */
+    private static void checkPreyLists(SpeciesData.Diet diet, Breaks breaks) {
+        String rule = "a clade in one of prey_preferences, avoids and never_attacks at most";
+        Set<String> listed = new HashSet<>(diet.preyPreferences().keySet());
+        for (String clade : new LinkedHashSet<>(diet.avoids())) {
+            if (!listed.add(clade)) {
+                breaks.add("diet.avoids", clade, rule);
+            }
+        }
+        for (String clade : new LinkedHashSet<>(diet.neverAttacks())) {
+            if (!listed.add(clade)) {
+                breaks.add("diet.never_attacks", clade, rule);
+            }
+        }
+    }
+
+    private static void checkSpitOpening(SpeciesData.SpitOpening opening, Breaks breaks) {
+        breaks.within("mouth.spit_opening.side", opening.side(), -MAX_SPIT_OPENING_BLOCKS,
+                MAX_SPIT_OPENING_BLOCKS);
+        breaks.within("mouth.spit_opening.up", opening.up(), -MAX_SPIT_OPENING_BLOCKS,
+                MAX_SPIT_OPENING_BLOCKS);
+        breaks.within("mouth.spit_opening.forward", opening.forward(), -MAX_SPIT_OPENING_BLOCKS,
+                MAX_SPIT_OPENING_BLOCKS);
     }
 
     /**
@@ -566,6 +692,16 @@ public final class SpeciesValidation {
         return Map.copyOf(keys);
     }
 
+    private static Set<String> keyPaths() {
+        Set<String> paths = new HashSet<>(ROOT_KEYS);
+        for (Map.Entry<String, Set<String>> record : RECORD_KEYS.entrySet()) {
+            for (String key : record.getValue()) {
+                paths.add(record.getKey() + "." + key);
+            }
+        }
+        return Set.copyOf(paths);
+    }
+
     /**
      * Collects the rule-break messages of one record. Not thread-safe; one per call. The range
      * rules skip a number that is not finite: {@link #checkFinite} names it once.
@@ -605,6 +741,13 @@ public final class SpeciesValidation {
             if (Double.isFinite(min.doubleValue()) && Double.isFinite(max.doubleValue())
                     && min.doubleValue() > max.doubleValue()) {
                 add(minField, min, "at most " + maxField + " (" + max + ")");
+            }
+        }
+
+        void trueOnlyFor(String field, boolean value, List<Identifier> allowed,
+                         Identifier entityType) {
+            if (value && !allowed.contains(entityType)) {
+                add(field, true, "false for " + entityType + ": only " + allowed + " can have it");
             }
         }
 

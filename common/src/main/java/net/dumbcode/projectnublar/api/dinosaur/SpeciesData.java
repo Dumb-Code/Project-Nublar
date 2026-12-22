@@ -46,6 +46,12 @@ import net.minecraft.util.StringRepresentable;
  * @param movement    the {@code movement} block; {@link Movement#NONE} when the file has none
  * @param look        the {@code look} block; {@link Look#NONE} when the file has none
  * @param carriedOver the {@code carried_over} block
+ * @param body        the {@code body} block as the file writes it; empty when the file has none
+ * @param mouth       the {@code mouth} block; {@link Mouth#NONE} when the file has none
+ * @param bodyProfile the body values that the game uses: the weight class of the {@code body} block
+ *                    with the block's own values. Not a file key: a decode gives
+ *                    {@link BodyProfile#FALLBACK}, and {@code SpeciesReloadListener} puts the
+ *                    resolved profile in ({@link #withBodyProfile})
  */
 public record SpeciesData(
         Identifier entityType,
@@ -59,7 +65,10 @@ public record SpeciesData(
         Fossil fossil,
         Movement movement,
         Look look,
-        CarriedOver carriedOver) {
+        CarriedOver carriedOver,
+        Optional<Body> body,
+        Mouth mouth,
+        BodyProfile bodyProfile) {
     private static final String STATS_KEY = "stats";
     private static final String GROUP_KEY = "group";
     private static final String BREEDING_KEY = "breeding";
@@ -70,6 +79,8 @@ public record SpeciesData(
     private static final String MOVEMENT_KEY = "movement";
     private static final String LOOK_KEY = "look";
     private static final String CARRIED_OVER_KEY = "carried_over";
+    private static final String BODY_KEY = "body";
+    private static final String MOUTH_KEY = "mouth";
     private static final String ENTITY_TYPE_KEY = "entity_type";
     private static final String CLADE_KEY = "clade";
 
@@ -104,8 +115,12 @@ public record SpeciesData(
                     placed(LOOK_KEY, Look.CODEC).optionalFieldOf(LOOK_KEY, Look.NONE)
                             .forGetter(SpeciesData::look),
                     placed(CARRIED_OVER_KEY, CarriedOver.CODEC).fieldOf(CARRIED_OVER_KEY)
-                            .forGetter(SpeciesData::carriedOver)
-            ).apply(instance, SpeciesData::new));
+                            .forGetter(SpeciesData::carriedOver),
+                    placed(BODY_KEY, Body.CODEC).optionalFieldOf(BODY_KEY)
+                            .forGetter(SpeciesData::body),
+                    placed(MOUTH_KEY, Mouth.CODEC).optionalFieldOf(MOUTH_KEY, Mouth.NONE)
+                            .forGetter(SpeciesData::mouth)
+            ).apply(instance, SpeciesData::fromFile));
 
     /** A whole species file. */
     public static final Codec<SpeciesData> CODEC = MAP_CODEC.codec();
@@ -115,17 +130,19 @@ public record SpeciesData(
      * one list of blocks: {@link SpeciesValidation#unknownKeys} reads the known keys from it. Its
      * iteration order is unspecified.
      */
-    public static final Map<String, MapCodec<?>> BLOCK_CODECS = Map.of(
-            STATS_KEY, Stats.MAP_CODEC,
-            GROUP_KEY, Group.MAP_CODEC,
-            BREEDING_KEY, Breeding.MAP_CODEC,
-            GROWTH_KEY, Growth.MAP_CODEC,
-            BEHAVIOUR_KEY, Behaviour.MAP_CODEC,
-            DIET_KEY, Diet.MAP_CODEC,
-            FOSSIL_KEY, Fossil.MAP_CODEC,
-            MOVEMENT_KEY, Movement.MAP_CODEC,
-            LOOK_KEY, Look.MAP_CODEC,
-            CARRIED_OVER_KEY, CarriedOver.MAP_CODEC);
+    public static final Map<String, MapCodec<?>> BLOCK_CODECS = Map.ofEntries(
+            Map.entry(STATS_KEY, Stats.MAP_CODEC),
+            Map.entry(GROUP_KEY, Group.MAP_CODEC),
+            Map.entry(BREEDING_KEY, Breeding.MAP_CODEC),
+            Map.entry(GROWTH_KEY, Growth.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY, Behaviour.MAP_CODEC),
+            Map.entry(DIET_KEY, Diet.MAP_CODEC),
+            Map.entry(FOSSIL_KEY, Fossil.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY, Movement.MAP_CODEC),
+            Map.entry(LOOK_KEY, Look.MAP_CODEC),
+            Map.entry(CARRIED_OVER_KEY, CarriedOver.MAP_CODEC),
+            Map.entry(BODY_KEY, Body.MAP_CODEC),
+            Map.entry(MOUTH_KEY, Mouth.MAP_CODEC));
 
     /**
      * Each record nested in a block, by its path {@code <block>.<key>}, with the codec of its keys:
@@ -148,7 +165,8 @@ public record SpeciesData(
             Map.entry(LOOK_KEY + ".palettes.median", Palette.Median.MAP_CODEC),
             Map.entry(LOOK_KEY + ".colour_families", ColourFamily.MAP_CODEC),
             Map.entry(LOOK_KEY + ".colour_links", ColourLink.MAP_CODEC),
-            Map.entry(LOOK_KEY + ".named_variants", NamedVariant.MAP_CODEC));
+            Map.entry(LOOK_KEY + ".named_variants", NamedVariant.MAP_CODEC),
+            Map.entry(MOUTH_KEY + ".spit_opening", SpitOpening.MAP_CODEC));
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
@@ -167,7 +185,8 @@ public record SpeciesData(
      * incubation 30 minutes; growth 45 days; base height 1.0 block; young size ratios 0.08 and
      * 0.32; call interval 3,000 ticks; stress threshold 50; flees; personal space 5 blocks;
      * intelligence rating 1 to 1; tracking range 10 chunks; period cretaceous; no biomes. Every
-     * optional key is absent, and the record breaks no {@link SpeciesValidation} rule.
+     * optional key is absent, and the record breaks no {@link SpeciesValidation} rule. Its body
+     * values are {@link BodyProfile#FALLBACK}.
      */
     public static final SpeciesData FALLBACK = new SpeciesData(
             Identifier.withDefaultNamespace("pig"),
@@ -179,13 +198,16 @@ public record SpeciesData(
                     new YoungSizeRatios(0.08, 0.32), Optional.empty()),
             new Behaviour(ActivityWindow.DIURNAL, List.of(), List.of(), 3000, 50, FleeOrStand.FLEES,
                     5, 1, 1, Optional.empty(), 10, Optional.empty(), Optional.empty(),
-                    Optional.empty()),
-            new Diet(Constants.modLoc("none"), Map.of()),
+                    Optional.empty(), Senses.DEFAULT),
+            new Diet(Constants.modLoc("none"), Map.of(), List.of(), List.of()),
             new Fossil("cretaceous", Optional.empty(), Optional.empty(), Map.of(), Optional.empty(),
                     Optional.empty()),
             Movement.NONE,
             Look.NONE,
-            new CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, false, 50, 100, 100, 80, 10, 100, 10));
+            new CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, false, 50, 100, 100, 80, 10, 100, 10),
+            Optional.empty(),
+            Mouth.NONE,
+            BodyProfile.FALLBACK);
 
     /** Checks every component; the record holds no collection of its own. */
     public SpeciesData {
@@ -201,6 +223,29 @@ public record SpeciesData(
         Objects.requireNonNull(movement, "movement");
         Objects.requireNonNull(look, "look");
         Objects.requireNonNull(carriedOver, "carriedOver");
+        Objects.requireNonNull(body, "body");
+        Objects.requireNonNull(mouth, "mouth");
+        Objects.requireNonNull(bodyProfile, "bodyProfile");
+    }
+
+    /** The record of a species file's own keys, before the weight class of its body is known. */
+    private static SpeciesData fromFile(Identifier entityType, Optional<String> clade, Stats stats,
+                                        Group group, Breeding breeding, Growth growth,
+                                        Behaviour behaviour, Diet diet, Fossil fossil,
+                                        Movement movement, Look look, CarriedOver carriedOver,
+                                        Optional<Body> body, Mouth mouth) {
+        return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
+                fossil, movement, look, carriedOver, body, mouth, BodyProfile.FALLBACK);
+    }
+
+    /**
+     * Returns the record with {@code profile} as its body values; every file key stays.
+     *
+     * @param profile the resolved body values of the species
+     */
+    public SpeciesData withBodyProfile(BodyProfile profile) {
+        return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
+                fossil, movement, look, carriedOver, body, mouth, profile);
     }
 
     /**
@@ -213,7 +258,7 @@ public record SpeciesData(
             return this;
         }
         return new SpeciesData(entityType, clade, stats, group, breeding, growth, behaviour, diet,
-                fossil, movement, single, carriedOver);
+                fossil, movement, single, carriedOver, body, mouth, bodyProfile);
     }
 
     /**
@@ -494,6 +539,7 @@ public record SpeciesData(
      * @param followRange           {@code follow_range}: in blocks
      * @param viewConeDegrees       {@code view_cone_degrees}
      * @param attackReach           {@code attack_reach}: in blocks, for the hit tick
+     * @param senses                the keys of {@link Senses}, flat in this block
      */
     public record Behaviour(
             ActivityWindow activityWindow,
@@ -509,7 +555,8 @@ public record SpeciesData(
             int trackingRangeChunks,
             Optional<Double> followRange,
             Optional<Double> viewConeDegrees,
-            Optional<Double> attackReach) {
+            Optional<Double> attackReach,
+            Senses senses) {
         /** The keys of the {@code behaviour} block. */
         public static final MapCodec<Behaviour> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -541,7 +588,8 @@ public record SpeciesData(
                         Codec.DOUBLE.optionalFieldOf("view_cone_degrees")
                                 .forGetter(Behaviour::viewConeDegrees),
                         Codec.DOUBLE.optionalFieldOf("attack_reach")
-                                .forGetter(Behaviour::attackReach)
+                                .forGetter(Behaviour::attackReach),
+                        Senses.MAP_CODEC.forGetter(Behaviour::senses)
                 ).apply(instance, Behaviour::new));
 
         /** The {@code behaviour} block as a JSON object. */
@@ -558,7 +606,53 @@ public record SpeciesData(
             Objects.requireNonNull(followRange, "followRange");
             Objects.requireNonNull(viewConeDegrees, "viewConeDegrees");
             Objects.requireNonNull(attackReach, "attackReach");
+            Objects.requireNonNull(senses, "senses");
         }
+    }
+
+    /**
+     * Four optional keys of the {@code behaviour} block. A record of their own, because a record
+     * codec takes at most 16 fields; in the file they lie flat in the block.
+     *
+     * @param hearing          {@code hearing}: the factor on the distance at which the species
+     *                         hears a sound, 0 to 2
+     * @param blindSpotDegrees {@code blind_spot_degrees}: the angle ahead of the snout in which the
+     *                         species sees nothing; 0 for no blind spot
+     * @param corneredDefence  {@code cornered_defence}: whether a cornered adult attacks the
+     *                         threat; only the Gallimimus may have it
+     * @param leadSnapDistance {@code lead_snap_distance}: the distance at which a lead on the
+     *                         animal snaps, in blocks
+     */
+    public record Senses(
+            double hearing,
+            double blindSpotDegrees,
+            boolean corneredDefence,
+            double leadSnapDistance) {
+        /** The hearing factor of a file that names none: every sound at its own distance. */
+        public static final double DEFAULT_HEARING = 1.0;
+        /** The blind spot of a file that names none. */
+        public static final double DEFAULT_BLIND_SPOT_DEGREES = 0;
+        /** The lead distance of a file that names none: vanilla's. */
+        public static final double DEFAULT_LEAD_SNAP_DISTANCE = 12;
+
+        /** A block that names none of the four keys. */
+        public static final Senses DEFAULT = new Senses(DEFAULT_HEARING,
+                DEFAULT_BLIND_SPOT_DEGREES, false, DEFAULT_LEAD_SNAP_DISTANCE);
+
+        /** The four keys, for {@link Behaviour#MAP_CODEC}. */
+        static final MapCodec<Senses> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.optionalFieldOf("hearing", DEFAULT_HEARING)
+                                .forGetter(Senses::hearing),
+                        Codec.DOUBLE.optionalFieldOf("blind_spot_degrees",
+                                        DEFAULT_BLIND_SPOT_DEGREES)
+                                .forGetter(Senses::blindSpotDegrees),
+                        Codec.BOOL.optionalFieldOf("cornered_defence", false)
+                                .forGetter(Senses::corneredDefence),
+                        Codec.DOUBLE.optionalFieldOf("lead_snap_distance",
+                                        DEFAULT_LEAD_SNAP_DISTANCE)
+                                .forGetter(Senses::leadSnapDistance)
+                ).apply(instance, Senses::new));
     }
 
     /** What an animal does when a threat comes near (backlog M0.B00 table, D13, D50). */
@@ -589,20 +683,35 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code movement} block, optional: gait speeds in blocks per second.
+     * The {@code movement} block, optional: gait speeds in blocks per second, turn rates and the
+     * two-block jump.
      *
      * @param walkSpeed            {@code walk_speed}
      * @param runSpeed             {@code run_speed}
      * @param walkToRunSwitchSpeed {@code walk_to_run_switch_speed}: the speed at which the walk
      *                             becomes a run
+     * @param turnRateDegPerTick   {@code turn_rate_deg_per_tick}: the top turn rate of an adult, in
+     *                             degrees per tick; {@link #DEFAULT_TURN_RATE} when the key is
+     *                             absent
+     * @param hatchlingTurnRateDegPerTick {@code hatchling_turn_rate_deg_per_tick}: the top turn
+     *                             rate at hatch, in degrees per tick; the adult rate when the key
+     *                             is absent
+     * @param twoBlockJump         {@code two_block_jump}: whether the species jumps a rise of two
+     *                             blocks; only the Velociraptor and the Gallimimus may have it
      */
     public record Movement(
             Optional<Double> walkSpeed,
             Optional<Double> runSpeed,
-            Optional<Double> walkToRunSwitchSpeed) {
-        /** A file with no {@code movement} block: every speed absent. */
+            Optional<Double> walkToRunSwitchSpeed,
+            double turnRateDegPerTick,
+            double hatchlingTurnRateDegPerTick,
+            boolean twoBlockJump) {
+        /** The adult's top turn rate in a file that names none, in degrees per tick. */
+        public static final double DEFAULT_TURN_RATE = 10;
+
+        /** A file with no {@code movement} block: every speed absent, no jump. */
         public static final Movement NONE = new Movement(Optional.empty(), Optional.empty(),
-                Optional.empty());
+                Optional.empty(), DEFAULT_TURN_RATE, DEFAULT_TURN_RATE, false);
 
         /** The keys of the {@code movement} block. */
         public static final MapCodec<Movement> MAP_CODEC = RecordCodecBuilder.mapCodec(
@@ -610,8 +719,14 @@ public record SpeciesData(
                         Codec.DOUBLE.optionalFieldOf("walk_speed").forGetter(Movement::walkSpeed),
                         Codec.DOUBLE.optionalFieldOf("run_speed").forGetter(Movement::runSpeed),
                         Codec.DOUBLE.optionalFieldOf("walk_to_run_switch_speed")
-                                .forGetter(Movement::walkToRunSwitchSpeed)
-                ).apply(instance, Movement::new));
+                                .forGetter(Movement::walkToRunSwitchSpeed),
+                        Codec.DOUBLE.optionalFieldOf("turn_rate_deg_per_tick", DEFAULT_TURN_RATE)
+                                .forGetter(Movement::turnRateDegPerTick),
+                        Codec.DOUBLE.optionalFieldOf("hatchling_turn_rate_deg_per_tick")
+                                .forGetter(Movement::ownHatchlingTurnRate),
+                        Codec.BOOL.optionalFieldOf("two_block_jump", false)
+                                .forGetter(Movement::twoBlockJump)
+                ).apply(instance, Movement::fromFile));
 
         /** The {@code movement} block as a JSON object. */
         public static final Codec<Movement> CODEC = MAP_CODEC.codec();
@@ -621,6 +736,22 @@ public record SpeciesData(
             Objects.requireNonNull(walkSpeed, "walkSpeed");
             Objects.requireNonNull(runSpeed, "runSpeed");
             Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
+        }
+
+        private static Movement fromFile(Optional<Double> walkSpeed, Optional<Double> runSpeed,
+                                         Optional<Double> walkToRunSwitchSpeed,
+                                         double turnRateDegPerTick,
+                                         Optional<Double> hatchlingTurnRate,
+                                         boolean twoBlockJump) {
+            return new Movement(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
+                    hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump);
+        }
+
+        /** Returns the hatchling rate, or empty when it is the adult rate: a file needs no key. */
+        Optional<Double> ownHatchlingTurnRate() {
+            return Double.compare(hatchlingTurnRateDegPerTick, turnRateDegPerTick) == 0
+                    ? Optional.empty()
+                    : Optional.of(hatchlingTurnRateDegPerTick);
         }
     }
 
@@ -843,25 +974,36 @@ public record SpeciesData(
      * @param diet            {@code diet}: the diet id
      * @param preyPreferences {@code prey_preferences}: prey clade to weight; empty when the key is
      *                        absent
+     * @param avoids          {@code avoids}: the clades that the species hunts only when it
+     *                        starves; empty when the key is absent
+     * @param neverAttacks    {@code never_attacks}: the clades that the species never hunts; empty
+     *                        when the key is absent
      */
-    public record Diet(Identifier diet, Map<String, Double> preyPreferences) {
+    public record Diet(Identifier diet, Map<String, Double> preyPreferences, List<String> avoids,
+                       List<String> neverAttacks) {
         /** The keys of the {@code diet} block. */
         public static final MapCodec<Diet> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Identifier.CODEC.fieldOf("diet").forGetter(Diet::diet),
                         Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)
                                 .optionalFieldOf("prey_preferences", Map.of())
-                                .forGetter(Diet::preyPreferences)
+                                .forGetter(Diet::preyPreferences),
+                        Codec.STRING.listOf().optionalFieldOf("avoids", List.of())
+                                .forGetter(Diet::avoids),
+                        Codec.STRING.listOf().optionalFieldOf("never_attacks", List.of())
+                                .forGetter(Diet::neverAttacks)
                 ).apply(instance, Diet::new));
 
         /** The {@code diet} block as a JSON object. */
         public static final Codec<Diet> CODEC = MAP_CODEC.codec();
 
-        /** Checks the diet id and copies the prey map. */
+        /** Checks the diet id and copies the three prey lists. */
         public Diet {
             Objects.requireNonNull(diet, "diet");
             preyPreferences = Map.copyOf(
                     Objects.requireNonNull(preyPreferences, "preyPreferences"));
+            avoids = List.copyOf(Objects.requireNonNull(avoids, "avoids"));
+            neverAttacks = List.copyOf(Objects.requireNonNull(neverAttacks, "neverAttacks"));
         }
     }
 
@@ -983,5 +1125,97 @@ public record SpeciesData(
 
         /** The {@code carried_over} block as a JSON object. */
         public static final Codec<CarriedOver> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code body} block, optional: the weight class of the species, and the values of the
+     * class that the species replaces with its own. {@link BodyProfile#of} joins the two.
+     *
+     * @param weightClass       {@code weight_class}: a class name of the weight class file
+     * @param adultMassKg       {@code adult_mass_kg}: the adult mass; absent for the class value
+     * @param accelerationTicks {@code acceleration_ticks}: ticks from rest to full speed; absent
+     *                          for the class value
+     * @param wadeShare         {@code wade_share}: the share of the body height that is under water
+     *                          when the animal starts to swim; absent for the class value
+     * @param waterline         {@code waterline}: the share of the body height under water while
+     *                          the animal floats; absent for the class value
+     */
+    public record Body(
+            String weightClass,
+            Optional<Double> adultMassKg,
+            Optional<Integer> accelerationTicks,
+            Optional<Double> wadeShare,
+            Optional<Double> waterline) {
+        /** The keys of the {@code body} block. */
+        public static final MapCodec<Body> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.STRING.fieldOf("weight_class").forGetter(Body::weightClass),
+                        Codec.DOUBLE.optionalFieldOf("adult_mass_kg").forGetter(Body::adultMassKg),
+                        WholeNumber.CODEC.optionalFieldOf("acceleration_ticks")
+                                .forGetter(Body::accelerationTicks),
+                        Codec.DOUBLE.optionalFieldOf("wade_share").forGetter(Body::wadeShare),
+                        Codec.DOUBLE.optionalFieldOf("waterline").forGetter(Body::waterline)
+                ).apply(instance, Body::new));
+
+        /** The {@code body} block as a JSON object. */
+        public static final Codec<Body> CODEC = MAP_CODEC.codec();
+
+        /** Checks every component. */
+        public Body {
+            Objects.requireNonNull(weightClass, "weightClass");
+            Objects.requireNonNull(adultMassKg, "adultMassKg");
+            Objects.requireNonNull(accelerationTicks, "accelerationTicks");
+            Objects.requireNonNull(wadeShare, "wadeShare");
+            Objects.requireNonNull(waterline, "waterline");
+        }
+    }
+
+    /**
+     * The {@code mouth} block, optional.
+     *
+     * @param spitOpening {@code spit_opening}: where the spit leaves the mouth; empty when the key
+     *                    is absent
+     */
+    public record Mouth(Optional<SpitOpening> spitOpening) {
+        /** A file with no {@code mouth} block. */
+        public static final Mouth NONE = new Mouth(Optional.empty());
+
+        /** The keys of the {@code mouth} block. */
+        public static final MapCodec<Mouth> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        SpitOpening.CODEC.optionalFieldOf("spit_opening")
+                                .forGetter(Mouth::spitOpening)
+                ).apply(instance, Mouth::new));
+
+        /** The {@code mouth} block as a JSON object. */
+        public static final Codec<Mouth> CODEC = MAP_CODEC.codec();
+
+        /** Checks the opening. */
+        public Mouth {
+            Objects.requireNonNull(spitOpening, "spitOpening");
+        }
+    }
+
+    /**
+     * The point where the spit leaves the mouth, in blocks from the feet of an adult of the
+     * species' base height.
+     *
+     * @param side    {@code side}: toward the animal's right; negative for its left
+     * @param up      {@code up}: up from the feet
+     * @param forward {@code forward}: ahead of the feet
+     */
+    public record SpitOpening(double side, double up, double forward) {
+        /**
+         * The keys of the {@code spit_opening} object, for {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<SpitOpening> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("side").forGetter(SpitOpening::side),
+                        Codec.DOUBLE.fieldOf("up").forGetter(SpitOpening::up),
+                        Codec.DOUBLE.fieldOf("forward").forGetter(SpitOpening::forward)
+                ).apply(instance, SpitOpening::new));
+
+        /** The {@code spit_opening} object. */
+        public static final Codec<SpitOpening> CODEC = MAP_CODEC.codec();
     }
 }

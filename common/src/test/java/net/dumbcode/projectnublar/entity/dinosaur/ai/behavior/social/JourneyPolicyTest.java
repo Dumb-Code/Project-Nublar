@@ -451,10 +451,11 @@ class JourneyPolicyTest {
                 old.stressThreshold(), old.fleeOrStand(), old.personalSpaceRadius(),
                 old.intelligenceRatingMin(), old.intelligenceRatingMax(), old.defaultSpecialGene(),
                 old.trackingRangeChunks(), old.followRange(), old.viewConeDegrees(),
-                old.attackReach());
+                old.attackReach(), old.senses());
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
                 base.breeding(), base.growth(), behaviour, base.diet(), base.fossil(),
-                base.movement(), base.look(), base.carriedOver());
+                base.movement(), base.look(), base.carriedOver(), base.body(), base.mouth(),
+                base.bodyProfile());
     }
 
     @Test

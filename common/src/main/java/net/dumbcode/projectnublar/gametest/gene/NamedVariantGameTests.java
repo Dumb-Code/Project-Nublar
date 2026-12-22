@@ -590,7 +590,10 @@ public final class NamedVariantGameTests {
                         look.colourFamilies(),
                         look.colourLinks(),
                         named),
-                record.carriedOver());
+                record.carriedOver(),
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
     }
 
     private static NamedVariant variant(String id, String skin, Genes.Gene gene) {

@@ -1015,7 +1015,10 @@ class CloneRollTest {
                 full.fossil(),
                 full.movement(),
                 look,
-                full.carriedOver());
+                full.carriedOver(),
+                full.body(),
+                full.mouth(),
+                full.bodyProfile());
     }
 
     /** {@code species} with no {@code height_range_min} and no {@code height_range_max}. */
@@ -1039,7 +1042,10 @@ class CloneRollTest {
                 species.fossil(),
                 species.movement(),
                 species.look(),
-                species.carriedOver());
+                species.carriedOver(),
+                species.body(),
+                species.mouth(),
+                species.bodyProfile());
     }
 
     private static Palette.Layer layer(VariantLayer key, Palette... palettes) {

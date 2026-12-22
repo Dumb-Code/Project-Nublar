@@ -319,7 +319,8 @@ class FossilDepthBandsTest {
         SpeciesData base = SpeciesData.FALLBACK;
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
                 base.breeding(), base.growth(), base.behaviour(), base.diet(), fossil,
-                base.movement(), base.look(), base.carriedOver());
+                base.movement(), base.look(), base.carriedOver(), base.body(), base.mouth(),
+                base.bodyProfile());
     }
 
     /** A common file with every key at its default, as a loader writes it for a missing file. */
