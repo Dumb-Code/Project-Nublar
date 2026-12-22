@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.IncubatedEggItem;
 import net.dumbcode.projectnublar.item.PlantTankItem;
+import net.dumbcode.projectnublar.item.RemainsItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
@@ -35,6 +36,10 @@ public class ItemInit {
 
     public static final DeferredSupplier<Item> FOSSIL_ITEM =
             ITEMS.register("fossil", () -> new FossilItem(getItemProperties("fossil")));
+    public static final DeferredSupplier<Item> FRESH_BONE =
+            ITEMS.register("fresh_bone",
+                    () -> new RemainsItem(getItemProperties("fresh_bone").component(
+                            DataComponents.TOOLTIP_STYLE, TooltipFamily.FOSSILS.styleId())));
     public static final DeferredSupplier<Item> FOSSIL_POUCH =
             ITEMS.register("fossil_pouch",
                     () -> new FossilPouchItem(getItemProperties("fossil_pouch")));

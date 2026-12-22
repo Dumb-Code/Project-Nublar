@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.item.RemainsItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -129,8 +130,18 @@ public class CreativeTabInit {
                                 output.accept(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
                                 output.accept(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
                                 output.accept(ItemInit.WIRE_SPOOL.get());
+                                addFreshBones(output);
                             })
                             .build());
+
+    /** Adds one fresh bone of each piece of each species. */
+    private static void addFreshBones(CreativeModeTab.Output output) {
+        for (Identifier species : SpeciesPieces.species()) {
+            for (FossilPiece piece : SpeciesPieces.of(species)) {
+                output.accept(RemainsItem.freshBone(species, piece));
+            }
+        }
+    }
 
     public static final DeferredSupplier<CreativeModeTab> DNA_TAB =
             CREATIVE_MODE_TABS.register(Constants.MODID + "_dna",

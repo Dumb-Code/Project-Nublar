@@ -191,6 +191,7 @@ public class ModModelProvider extends ModelProvider {
 
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
+        freshBoneItem(itemModels);
         testTubeItem(itemModels);
         syringeItem(itemModels);
 
@@ -321,6 +322,31 @@ public class ModModelProvider extends ModelProvider {
         Identifier fallback = ModelLocationUtils.getModelLocation(fossil, "/" + fallbackValue);
         itemModels.itemModelOutput.accept(fossil,
                 ItemModelUtils.select(new FossilTextureProperty(), ItemModelUtils.plainModel(fallback), cases));
+    }
+
+    /**
+     * The fresh bone item: a {@code select} on {@link FossilTextureProperty} with one case per
+     * piece. A fresh bone has no quality, so the property gives {@code <piece>_common}. Each case
+     * is the pristine fossil model of {@link #fossilItem}, whose art folder is {@code fresh}. The
+     * fallback is the Tyrannosaurus skull, as for a fossil without a piece.
+     */
+    private static void freshBoneItem(ItemModelGenerators itemModels) {
+        List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
+        for (FossilPiece piece : FossilPiece.values()) {
+            cases.add(ItemModelUtils.when(
+                    piece.getSerializedName() + "_" + Quality.COMMON.getName(),
+                    ItemModelUtils.plainModel(pristineFossilModel(piece))));
+        }
+        itemModels.itemModelOutput.accept(ItemInit.FRESH_BONE.get(),
+                ItemModelUtils.select(new FossilTextureProperty(),
+                        ItemModelUtils.plainModel(
+                                pristineFossilModel(FossilPiece.TYRANNOSAURUS_SKULL)),
+                        cases));
+    }
+
+    private static Identifier pristineFossilModel(FossilPiece piece) {
+        return ModelLocationUtils.getModelLocation(ItemInit.FOSSIL_ITEM.get(),
+                "/" + piece.getSerializedName() + "_" + Quality.PRISTINE.getName());
     }
 
     /**
