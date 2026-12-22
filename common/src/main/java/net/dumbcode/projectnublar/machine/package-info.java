@@ -62,6 +62,20 @@
  * Override {@code holdsPose()} to keep the renderer active and {@code poseMoves()} to request
  * another edge check during motion.
  *
+ * <p>A machine can count what its tasks do. Override {@code taskAdvanced()} to hear each task that
+ * advances in a paid tick, before {@code beforeEdges()} of that tick. {@code isActive()} is no
+ * measure for this, because it stays true through the unpaid ticks after a power loss. Override
+ * {@code needsTick()} to get an edge check on each tick while the machine only waits; it changes
+ * no look and sends no sync. A task whose input brings its own progress calls
+ * {@code MachineTask.startAt()}.
+ *
+ * <p>A machine can have values of its own on its block state, such as a light level. Extend
+ * {@link MachineBlock}, add the property and its default value, and give the constructor to
+ * {@code MachineRegistration.register} as a {@link MachineBlockFactory}. Override
+ * {@code adjustLook()} to set the value; the block changes only when the value does. The game
+ * reads a state's light once, when it makes the state, so a light level from a config must be the
+ * value of the property itself.
+ *
  * <p>The loaders install the lookup for linked-machine tabs through {@link MachineNetworks}.
  * The machine package uses the lookup and the contracts in {@code power.api}.
  * <p>

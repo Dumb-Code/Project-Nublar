@@ -641,6 +641,18 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::soundsPlayOnEdgesOnly);
         TEST_FUNCTIONS.register("faultbitshowsinthemenu",
                 () -> MachineFrameworkGameTests::faultBitShowsInTheMenu);
+        TEST_FUNCTIONS.register("atestmachinetaskstartedataprogressfinishesaftertherestofitsrun",
+                () -> MachineFrameworkGameTests::aTestMachineTaskStartedAtAProgressFinishesAfterTheRestOfItsRun);
+        TEST_FUNCTIONS.register("atestmachinehearseachtaskadvanceonceonapaidtickalsoonthelastone",
+                () -> MachineFrameworkGameTests::aTestMachineHearsEachTaskAdvanceOnceOnAPaidTickAlsoOnTheLastOne);
+        TEST_FUNCTIONS.register("atestmachinehearsnoadvanceinanunpaidtick",
+                () -> MachineFrameworkGameTests::aTestMachineHearsNoAdvanceInAnUnpaidTick);
+        TEST_FUNCTIONS.register("atestmachinewithanintermittentsupplyhearsonlythepaidticks",
+                () -> MachineFrameworkGameTests::aTestMachineWithAnIntermittentSupplyHearsOnlyThePaidTicks);
+        TEST_FUNCTIONS.register("atestmachinethatneedsatickgetsanedgecheckoneachtickandelsenone",
+                () -> MachineFrameworkGameTests::aTestMachineThatNeedsATickGetsAnEdgeCheckOnEachTickAndElseNone);
+        TEST_FUNCTIONS.register("atestmachineadjustsitslookstateonlyonachange",
+                () -> MachineFrameworkGameTests::aTestMachineAdjustsItsLookStateOnlyOnAChange);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
                 () -> MachineUpgradeTabsAndToolsGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",

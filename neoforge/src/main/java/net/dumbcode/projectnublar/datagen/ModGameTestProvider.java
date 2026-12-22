@@ -576,6 +576,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("powerlosspuffssmokeandgoesdark", 140),
             machineTest("soundsplayonedgesonly", 320),
             machineTest("faultbitshowsinthemenu", 20),
+            machineTest("atestmachinetaskstartedataprogressfinishesaftertherestofitsrun", 80),
+            machineTest("atestmachinehearseachtaskadvanceonceonapaidtickalsoonthelastone", 60),
+            machineTest("atestmachinehearsnoadvanceinanunpaidtick", 80),
+            machineTest("atestmachinewithanintermittentsupplyhearsonlythepaidticks", 80),
+            machineTest("atestmachinethatneedsatickgetsanedgecheckoneachtickandelsenone", 120),
+            machineTest("atestmachineadjustsitslookstateonlyonachange", 80),
             machineTest("apartcelloutsidethefootprintisafullcube", 20),
             // Environments of their own: the tests set the static machine network lookup.
             new TestEntry("tabslinkmachinesofonenetwork", HerdGameTests.ARENA, 40,

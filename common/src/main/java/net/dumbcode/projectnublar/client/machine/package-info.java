@@ -23,6 +23,10 @@
  * {@code glassMask()} opaque pixels on both faces of each pane. Only the front side of each
  * face draws. {@code glassColour()} sets the opacity. Glass draws after all five screen orders
  * and writes no depth. Translucent items draw later and stay visible through the pane.
+ * A model whose texture has see-through pixels keeps them in a file of their own: clear them in
+ * the look's textures and give the file to {@code seeThroughTexture()}. It draws in the glass
+ * pass while the glass has no dye. Dyed glass draws the mask instead, with the file of
+ * {@code glintTexture()} over it in {@code glintColour()}.
  * Use {@code submitInside()} for an item inside the machine, even without screens. See-through
  * geometry that belongs behind the glass goes to {@code INSIDE_ORDER} instead of an item draw.
  * <p>For the idle model, {@link MachineDyeTint} colours the body and glass and shows a light

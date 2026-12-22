@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.machine;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,7 +13,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The {@code ANIMATED} rule: the block entity renderer draws an unfinished machine, a working
  * machine, a machine in the 60 ticks after its work stops, and a machine whose screen is open or
- * whose door still swings shut; else the block model draws it.
+ * whose door still swings shut; else the block model draws it. Also the rules that give a task a
+ * new clock and that keep the work loop awake for one more tick.
  */
 class MachineFlagsTest {
     /** The game time of the last tick of work in these tests. */
@@ -48,6 +50,38 @@ class MachineFlagsTest {
         RunClock running = new RunClock(STOPPED_AT, 2, 10, true);
         assertFalse(MachineBlockEntity.needsRestartSync(running, false));
         assertFalse(MachineBlockEntity.needsRestartSync(RunClock.STOPPED, false));
+    }
+
+    @Test
+    void aTaskStartedAtAProgressWithARunningClockGetsANewClock() {
+        RunClock running = new RunClock(STOPPED_AT, 60, 100, true);
+        StartedTask task = new StartedTask();
+
+        task.start(60);
+        assertEquals(60, task.progressTicks(), "the progress is set at once");
+        // The clock shows the same 60 ticks, so only the mark can ask for a new one.
+        assertFalse(MachineBlockEntity.needsProgressSync(running, 60, STOPPED_AT));
+        assertTrue(MachineBlockEntity.needsRestartSync(running, task.takeRestart()));
+        assertFalse(MachineBlockEntity.needsRestartSync(running, task.takeRestart()),
+                "the mark asks once");
+
+        task.start(-1);
+        assertEquals(0, task.progressTicks(), "a progress below 0");
+        task.start(100);
+        assertEquals(99, task.progressTicks(), "a progress of the whole run");
+    }
+
+    @Test
+    void aMachineThatNeedsATickKeepsItsEdgePending() {
+        assertTrue(MachineBlockEntity.staysAwake(false, false, false, true));
+    }
+
+    @Test
+    void aMachineThatNeedsNoTickSleepsAsToday() {
+        assertFalse(MachineBlockEntity.staysAwake(false, false, false, false));
+        assertTrue(MachineBlockEntity.staysAwake(true, false, false, false), "a pending sync");
+        assertTrue(MachineBlockEntity.staysAwake(false, true, false, false), "a moving look");
+        assertTrue(MachineBlockEntity.staysAwake(false, false, true, false), "a puff to come");
     }
 
     @Test
@@ -104,5 +138,35 @@ class MachineFlagsTest {
     void aShutDoorWithAClosedScreenIsStill() {
         assertFalse(MachineBlockEntity.screenAnimated(false, 0L, DoorSwing.CLOSED_ANGLE,
                 STOPPED_AT), "a machine whose screen never opened");
+    }
+
+    /** A task with a run of 100 ticks that a test starts at any progress. */
+    private static final class StartedTask extends MachineTask {
+        StartedTask() {
+            super("task.projectnublar.rule_machine.started");
+        }
+
+        void start(int progressTicks) {
+            startAt(progressTicks);
+        }
+
+        @Override
+        protected int baseRunTimeTicks() {
+            return 100;
+        }
+
+        @Override
+        protected int runTimeTicks() {
+            return 100;
+        }
+
+        @Override
+        protected boolean canRun() {
+            return true;
+        }
+
+        @Override
+        protected void finish() {
+        }
     }
 }

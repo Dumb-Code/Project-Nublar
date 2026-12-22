@@ -42,6 +42,12 @@ import org.jetbrains.annotations.Nullable;
  * It counts its fault smoke puffs and its state sounds by kind, so that a GameTest checks when
  * they play ({@link #puffs}, {@link #startSounds}, {@link #finishedSounds},
  * {@link #powerDownSounds}). The counters count on the server only.
+ * <p>
+ * It also shows the framework's hooks to the GameTests: it counts each advance of its task
+ * ({@link #advances}), it can start its run at a progress ({@link #startRunAt}), ask for a tick
+ * while it only waits ({@link #askForTicks}), light the lamp of its own block state
+ * ({@link #setLamp}) and go without its idle block model ({@link #dropStaticModel}). None of these
+ * switches is saved, and all are off by default.
  */
 public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** The tank size in mB, a fixture value. */
@@ -70,6 +76,17 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     private int finishedSounds;
     private int powerDownSounds;
     private int networkId;
+    /** Both run times of the task when a GameTest set them; 0 while the chip sets the time. */
+    private int fixedRunTicks;
+    private int advances;
+    private int advancesAtEdgeCheck;
+    /** The task index of the last advance; -1 before the first. */
+    private int lastAdvancedTask = -1;
+    /** The progress that the task had when the machine heard its last advance; -1 before it. */
+    private int progressAtLastAdvance = -1;
+    private boolean asksForTicks;
+    private boolean lampOn;
+    private boolean staticModel = true;
 
     /**
      * Makes the block entity; the test machine's block entity type calls this.
@@ -186,6 +203,91 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
         }
     }
 
+    /**
+     * Sets both run times of the task, whatever the chip, so each paid tick takes one base draw.
+     *
+     * @param ticks the ticks of one run, at least 1
+     */
+    void setRunTicks(int ticks) {
+        this.fixedRunTicks = ticks;
+    }
+
+    /**
+     * Starts the current run of the task at a progress.
+     *
+     * @param progressTicks the ticks that are done
+     */
+    void startRunAt(int progressTicks) {
+        ((StoneTask) tasks().getFirst()).start(progressTicks);
+    }
+
+    /** Returns how many times this machine heard its task advance. */
+    int advances() {
+        return this.advances;
+    }
+
+    /** Returns what {@link #advances} gave at the last edge check. */
+    int advancesAtEdgeCheck() {
+        return this.advancesAtEdgeCheck;
+    }
+
+    /** Returns the task index of the last advance; -1 before the first. */
+    int lastAdvancedTask() {
+        return this.lastAdvancedTask;
+    }
+
+    /** Returns the progress that the task had when the machine heard its last advance, or -1. */
+    int progressAtLastAdvance() {
+        return this.progressAtLastAdvance;
+    }
+
+    /** Counts the advance and notes its task and the progress that the task has now. */
+    @Override
+    protected void taskAdvanced(int taskIndex) {
+        this.advances++;
+        this.lastAdvancedTask = taskIndex;
+        this.progressAtLastAdvance = tasks().get(taskIndex).progressTicks();
+    }
+
+    /** Notes the advances that this tick's edge check sees. */
+    @Override
+    protected void beforeEdges(long gameTime) {
+        this.advancesAtEdgeCheck = this.advances;
+    }
+
+    /** Switches the machine's own wish for an edge check on each tick, from the next tick on. */
+    void askForTicks(boolean asks) {
+        this.asksForTicks = asks;
+        markRulesDirty();
+    }
+
+    @Override
+    protected boolean needsTick(long gameTime) {
+        return this.asksForTicks;
+    }
+
+    /** Lets the renderer draw the machine at all times, as for a model that fits no block model. */
+    void dropStaticModel() {
+        this.staticModel = false;
+        markRulesDirty();
+    }
+
+    @Override
+    protected boolean hasStaticModel() {
+        return this.staticModel;
+    }
+
+    /** Switches the lamp, from the next tick on. It is lit only while the machine has power. */
+    void setLamp(boolean on) {
+        this.lampOn = on;
+        markRulesDirty();
+    }
+
+    @Override
+    protected BlockState adjustLook(BlockState look) {
+        return look.setValue(TestMachineInit.LampBlock.LAMP, this.lampOn && isPowered());
+    }
+
     /** Returns the result of the item in slot 0, or null when the slot is empty or has none. */
     private @Nullable Item result() {
         ItemStack input = getItem(TestMachine.SLOT_INPUT);
@@ -211,13 +313,20 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
             super(TASK_NAME_KEY);
         }
 
+        void start(int progressTicks) {
+            startAt(progressTicks);
+        }
+
         @Override
         protected int baseRunTimeTicks() {
-            return BASE_RUN_TIME_TICKS;
+            return fixedRunTicks > 0 ? fixedRunTicks : BASE_RUN_TIME_TICKS;
         }
 
         @Override
         protected int runTimeTicks() {
+            if (fixedRunTicks > 0) {
+                return fixedRunTicks;
+            }
             return switch (tier(TestMachine.CHIP_UPGRADE)) {
                 case 0 -> BASE_RUN_TIME_TICKS;
                 case 1 -> TIER_1_RUN_TIME_TICKS;

@@ -641,6 +641,12 @@ common/src/generated/resources/data/projectnublar/test_instance/asyringewithabro
 common/src/generated/resources/data/projectnublar/test_instance/asyringewithnobonemealraisesnoinput.json
 common/src/generated/resources/data/projectnublar/test_instance/atakeneggletstheplatformrisefromwhereitis.json
 common/src/generated/resources/data/projectnublar/test_instance/atakenouttankstopstheintakeatonce.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachineadjustsitslookstateonlyonachange.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachinehearseachtaskadvanceonceonapaidtickalsoonthelastone.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachinehearsnoadvanceinanunpaidtick.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachinetaskstartedataprogressfinishesaftertherestofitsrun.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachinethatneedsatickgetsanedgecheckoneachtickandelsenone.json
+common/src/generated/resources/data/projectnublar/test_instance/atestmachinewithanintermittentsupplyhearsonlythepaidticks.json
 common/src/generated/resources/data/projectnublar/test_instance/athirstdonorchangesthethirstfall.json
 common/src/generated/resources/data/projectnublar/test_instance/athirtypercentspeededitchangesthemovementspeedattribute.json
 common/src/generated/resources/data/projectnublar/test_instance/athousandconduitnetworkcomputesitspathsonce.json
@@ -1427,6 +1433,14 @@ fabric/src/main/resources/templates/f111_p08_power_conduit_result.png
 fabric/src/main/resources/templates/f111_p11_copper_joins.png
 fabric/src/main/resources/templates/f111_p11_copper_joins_generator_joint.png
 fabric/src/main/resources/templates/f111_p11_copper_joins_status_panel.png
+fabric/src/main/resources/templates/f111b_s3_idle.png
+fabric/src/main/resources/templates/f111b_s3_no_fuel.png
+fabric/src/main/resources/templates/f111b_s3_off.png
+fabric/src/main/resources/templates/f111b_s3_overload.png
+fabric/src/main/resources/templates/f111b_s3_starting.png
+fabric/src/main/resources/templates/f111b_s3_tripped.png
+fabric/src/main/resources/templates/f111b_s3_working.png
+fabric/src/main/resources/templates/f111b_s3_working_scale_4.png
 fabric/src/main/resources/templates/f13_p02_running_narrow.png
 fabric/src/main/resources/templates/f13_p02_step1_empty.png
 fabric/src/main/resources/templates/f13_p02_step2_filter_in.png

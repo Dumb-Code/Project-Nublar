@@ -635,6 +635,8 @@ public class ModLangProvider extends LanguageProvider {
         add(UpgradeKind.CHIP.translationKey(), "Chip");
         add(UpgradeKind.TANK.translationKey(), "Tank");
         add(UpgradeKind.LEVELING_SENSOR.translationKey(), "Leveling Sensor");
+        add(UpgradeKind.BULB.translationKey(), "Bulb");
+        add(UpgradeKind.CONTAINER.translationKey(), "Container");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");

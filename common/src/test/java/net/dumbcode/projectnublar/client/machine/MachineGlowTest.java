@@ -74,6 +74,48 @@ class MachineGlowTest {
     }
 
     @Test
+    void withNoGlassDyeTheSeeThroughTextureDraws() {
+        Identifier mask = Identifier.parse("test:glass_mask");
+        Identifier own = Identifier.parse("test:own_glass");
+        Identifier glints = Identifier.parse("test:glints");
+        int noDye = MachineRenderer.NO_TINT;
+
+        assertEquals(own, MachineRenderer.glassPass(mask, noDye, own));
+        assertEquals(0xFFFFFFFF, MachineRenderer.glassPassColour(mask, noDye));
+        assertNull(MachineRenderer.glintPass(mask, noDye, glints), "glints over undyed glass");
+        assertEquals(own, MachineRenderer.glassPass(null, 0x73B02E26, own), "no mask");
+    }
+
+    @Test
+    void withAGlassDyeOnlyTheMaskDraws() {
+        Identifier mask = Identifier.parse("test:glass_mask");
+        Identifier own = Identifier.parse("test:own_glass");
+        int red = 0x73B02E26;
+
+        assertEquals(mask, MachineRenderer.glassPass(mask, red, own));
+        assertEquals(red, MachineRenderer.glassPassColour(mask, red));
+        assertNull(MachineRenderer.glintPass(mask, red, null), "a machine with no glint file");
+    }
+
+    @Test
+    void theGlintsDrawRightOverTheDyedGlass() {
+        Identifier mask = Identifier.parse("test:glass_mask");
+        Identifier glints = Identifier.parse("test:glints");
+
+        assertEquals(glints, MachineRenderer.glintPass(mask, 0x73B02E26, glints));
+        assertEquals(MachineRenderer.GLASS_ORDER + 1, MachineRenderer.GLINT_ORDER);
+    }
+
+    @Test
+    void withNeitherNothingDrawsInTheGlassPass() {
+        Identifier mask = Identifier.parse("test:glass_mask");
+
+        assertNull(MachineRenderer.glassPass(null, MachineRenderer.NO_TINT, null));
+        assertNull(MachineRenderer.glassPass(mask, MachineRenderer.NO_TINT, null), "no dye");
+        assertNull(MachineRenderer.glintPass(null, MachineRenderer.NO_TINT, null));
+    }
+
+    @Test
     void theGlassPassIsTheLastOne() {
         assertTrue(MachineRenderer.GLOW_ORDER < MachineRenderer.SCREEN_ORDER);
         assertTrue(MachineRenderer.SCREEN_ORDER + 4 < MachineRenderer.INSIDE_ORDER);

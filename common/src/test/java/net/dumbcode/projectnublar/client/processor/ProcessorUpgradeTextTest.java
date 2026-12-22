@@ -67,6 +67,17 @@ class ProcessorUpgradeTextTest {
     }
 
     @Test
+    void theBulbAndTheContainerAreRefused() {
+        for (UpgradeKind kind : new UpgradeKind[] {UpgradeKind.BULB, UpgradeKind.CONTAINER}) {
+            IllegalArgumentException error =
+                    assertThrows(
+                            IllegalArgumentException.class,
+                            () -> ProcessorUpgradeText.forTier(kind, 1, 3600));
+            assertTrue(error.getMessage().contains(kind.name()), error.getMessage());
+        }
+    }
+
+    @Test
     void reloadingTheTierSettingRefreshesTheTooltipForTheSameStack() {
         TestBootstrap.ensure();
         for (var defaults :

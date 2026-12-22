@@ -730,7 +730,9 @@
   "tooltip.projectnublar.syringe.wolf.minecraft.woods.short": "Woods",
   "tooltip.projectnublar.tropical": "Fish colours: %s, %s",
   "tooltip.projectnublar.unknown_species": "Unknown species",
+  "upgrade_kind.projectnublar.bulb": "Bulb",
   "upgrade_kind.projectnublar.chip": "Chip",
+  "upgrade_kind.projectnublar.container": "Container",
   "upgrade_kind.projectnublar.leveling_sensor": "Leveling Sensor",
   "upgrade_kind.projectnublar.tank": "Tank"
 }
