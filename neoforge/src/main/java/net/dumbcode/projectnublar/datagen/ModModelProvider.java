@@ -150,11 +150,11 @@ public class ModModelProvider extends ModelProvider {
                         ItemInit.GOLD_TANK_UPGRADE,
                         ItemInit.DIAMOND_FILTER,
                         ItemInit.DIAMOND_COMPUTER_CHIP,
+                        ItemInit.LEVELING_SENSOR,
                         ItemInit.DIAMOND_TANK_UPGRADE,
                         ItemInit.HARD_DRIVE,
                         ItemInit.SSD,
                         ItemInit.CRACKED_ARTIFICIAL_EGG,
-                        ItemInit.ARTIFICIAL_EGG,
                         ItemInit.SMALL_CONTAINER_UPGRADE,
                         ItemInit.LARGE_CONTAINER_UPGRADE,
                         ItemInit.WARM_BULB,
@@ -250,7 +250,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
      *   <li>{@code dev_bulb}: no item model or texture.</li>
-     *   <li>{@code leveling_sensor}: no item model or texture.</li>
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
@@ -265,7 +264,6 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_SSD.get(),
                 ItemInit.DEV_BULB.get(),
-                ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),

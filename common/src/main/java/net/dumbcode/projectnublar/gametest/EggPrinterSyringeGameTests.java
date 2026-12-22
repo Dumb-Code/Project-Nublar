@@ -85,7 +85,7 @@ public final class EggPrinterSyringeGameTests {
                     assertEmptySyringes(helper, printer, 1);
                     helper.assertTrue(printer.getItem(INPUT).isEmpty(), "the syringe was not used");
                     helper.assertValueEqual(
-                            printer.countItem(ItemInit.ARTIFICIAL_EGG.get()), 0, "artificial eggs");
+                            printer.countItem(ItemInit.CRACKED_ARTIFICIAL_EGG.get()), 0, "cracked");
                 })
                 .thenSucceed();
     }
