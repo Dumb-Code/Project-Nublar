@@ -28,15 +28,19 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -101,6 +105,61 @@ class LargeGeneratorRendererTest {
                 return data;
             }
         };
+    }
+
+    private record Layer(RenderType type, int colour) {}
+
+    @Test
+    void hullAndPortLayersFollowTheDyeAndOnlyLitTexturesGlow() throws IOException {
+        var renderer = renderer();
+        var pass =
+                new RenderPassInfo<BlockEntityRenderState>(
+                        renderer, renderState(), new PoseStack(), bake(), null, true) {};
+        var red = new MachineDye(DyeColor.RED, null);
+        var lime = new MachineDye(DyeColor.LIME, null);
+        String base = "textures/block/large_generator";
+        var mask = RenderTypes.entityCutout(Constants.modLoc(base + "_dye_mask.png"));
+        var redHull = new Layer(mask, 0xFFB02E26);
+        var limeHull = new Layer(mask, 0xFF80C71F);
+        var lamps =
+                new Layer(RenderTypes.entityCutout(Constants.modLoc(base + "_shade_lime.png")), -1);
+        var glow =
+                new Layer(
+                        RenderTypes.entityTranslucentEmissive(Constants.modLoc(base + "_glow.png")),
+                        -1);
+        var lampGlow =
+                new Layer(
+                        RenderTypes.entityTranslucentEmissive(
+                                Constants.modLoc(base + "_shade_lime_glow.png")),
+                        -1);
+
+        assertEquals(List.of(), layers(renderer, pass, MachineDye.NONE, false));
+        assertEquals(List.of(glow), layers(renderer, pass, MachineDye.NONE, true));
+        assertEquals(List.of(redHull), layers(renderer, pass, red, false));
+        assertEquals(List.of(redHull, glow), layers(renderer, pass, red, true));
+        assertEquals(List.of(limeHull, lamps), layers(renderer, pass, lime, false));
+        assertEquals(List.of(limeHull, lamps, glow, lampGlow), layers(renderer, pass, lime, true));
+    }
+
+    private static List<Layer> layers(
+            LargeGeneratorRenderer renderer,
+            RenderPassInfo<BlockEntityRenderState> pass,
+            MachineDye dye,
+            boolean lit) {
+        // Uniform face lighting leaves the submitted tint intact on every vertex.
+        var flat = new CardinalLighting(1, 1, 1, 1, 1, 1);
+        var level = new BlockFaceLightingTest.LightLevel(Map.of(), CORE.above(2), 0, flat);
+        var lighting = new BlockFaceLighting(() -> false);
+        lighting.sample(level, CORE, level.getBlockState(CORE), 0);
+        var tasks = new SubmitNodeStorage();
+        renderer.submitLayers(pass, tasks, new PosedDraw.Pool(lighting), dye, lit);
+        List<Layer> layers = new ArrayList<>();
+        for (var draw : drain(tasks)) {
+            var buffer = new BlockFaceLightingTest.Recorder();
+            draw.customGeometryRenderer().render(draw.pose(), buffer);
+            layers.add(new Layer(draw.renderType(), buffer.color));
+        }
+        return List.copyOf(layers);
     }
 
     @Test

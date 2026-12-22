@@ -195,19 +195,32 @@ public final class LargeGeneratorRenderer
             return;
         }
 
-        MachineDye dye = pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE);
+        submitLayers(
+                pass,
+                tasks,
+                view.draws,
+                pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE),
+                LIT.equals(pass.getGeckolibData(TEXTURE)));
+    }
+
+    void submitLayers(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks,
+            PosedDraw.Pool draws,
+            MachineDye dye,
+            boolean lit) {
         boolean lime = dye.body() == DyeColor.LIME;
         if (dye.body() != null) {
             int tint = MachineDyeTint.bodyTint(dye.body(), false, 1.0F);
-            view.draws.submit(pass, tasks.order(HULL_ORDER), hull, tint);
+            draws.submit(pass, tasks.order(HULL_ORDER), hull, tint);
             if (lime) {
-                view.draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
+                draws.submit(pass, tasks.order(LAMP_ORDER), limeLamps, WHITE);
             }
         }
-        if (LIT.equals(pass.getGeckolibData(TEXTURE))) {
-            view.draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);
+        if (lit) {
+            draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);
             if (lime) {
-                view.draws.submit(pass, tasks.order(LAMP_GLOW_ORDER), limeGlow, WHITE);
+                draws.submit(pass, tasks.order(LAMP_GLOW_ORDER), limeGlow, WHITE);
             }
         }
     }

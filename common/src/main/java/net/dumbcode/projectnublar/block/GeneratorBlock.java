@@ -160,9 +160,10 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     /**
-     * Ends a dye or wet sponge use even when the player cannot change the colour.
+     * Ends a dye or wet sponge use on a loaded generator even if the colour cannot change.
      *
-     * @implSpec Asks {@link #dyeOwner} only on the server and only for a dye tool.
+     * @implSpec Checks {@link #dyeOwner} on both sides. Without an owner, lets
+     *     {@link #useWithoutItem} handle the cell.
      */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
@@ -170,11 +171,12 @@ public class GeneratorBlock extends BaseEntityBlock {
         if (!takesDye(this.kind) || !DyeUse.isTool(stack)) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
+        GeneratorBlockEntity owner = dyeOwner(level, pos, state);
+        if (owner == null) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
         if (!level.isClientSide()) {
-            GeneratorBlockEntity owner = dyeOwner(level, pos, state);
-            if (owner != null) {
-                owner.useDye(player, hand);
-            }
+            owner.useDye(player, hand);
         }
         return InteractionResult.SUCCESS;
     }

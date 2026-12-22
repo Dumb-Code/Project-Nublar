@@ -187,13 +187,13 @@ public record LargeGeneratorFixtures(
 
     // In 26.2 relativePos rotates even an unrotated arena. Keep world positions in world space.
     InteractionResult useAtWorldPosition(BlockPos pos, Direction face) {
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return useAtWorldPosition(pos, face, ItemStack.EMPTY);
+    }
+
+    InteractionResult useAtWorldPosition(BlockPos pos, Direction face, ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         return player.gameMode.useItemOn(
-                player,
-                helper.getLevel(),
-                ItemStack.EMPTY,
-                InteractionHand.MAIN_HAND,
-                hit(pos, face));
+                player, helper.getLevel(), stack, InteractionHand.MAIN_HAND, hit(pos, face));
     }
 
     private static BlockHitResult hit(BlockPos pos, Direction face) {

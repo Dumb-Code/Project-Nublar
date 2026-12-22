@@ -25,6 +25,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -357,8 +358,21 @@ public final class LargeGeneratorBlockGameTests {
         helper.getLevel()
                 .setBlock(placed.core().getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT);
         helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), LAST);
+        BlockState orphan = helper.getBlockState(LAST);
         helper.assertTrue(placed.useAt(LAST, Direction.EAST).consumesAction(), "orphan use");
         helper.assertBlockPresent(Blocks.AIR, LAST);
+
+        // Restore just the orphan for each tool, without triggering a neighbour update.
+        BlockPos pos = helper.absolutePos(LAST);
+        for (Item tool : List.of(Items.DYE.pick(DyeColor.RED), Items.WET_SPONGE)) {
+            helper.assertTrue(helper.getLevel().setBlock(pos, orphan, SILENT), "restore orphan");
+            var use = placed.useAtWorldPosition(pos, Direction.EAST, new ItemStack(tool));
+            helper.assertValueEqual(use, InteractionResult.SUCCESS, "orphan use with " + tool);
+            helper.assertBlockPresent(Blocks.AIR, LAST);
+            helper.assertTrue(
+                    ItemStack.matches(placed.player().getMainHandItem(), new ItemStack(tool)),
+                    "orphan consumed " + tool);
+        }
         helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "orphan dropped loot");
         helper.succeed();
     }
@@ -391,6 +405,12 @@ public final class LargeGeneratorBlockGameTests {
             checkEmptyPart(helper, part);
             var use = placed.useAtWorldPosition(part, Direction.WEST);
             helper.assertTrue(!use.consumesAction(), "unloaded core answered");
+            Item dye = Items.DYE.pick(DyeColor.RED);
+            var dyed = placed.useAtWorldPosition(part, Direction.WEST, new ItemStack(dye));
+            helper.assertValueEqual(dyed, InteractionResult.PASS, "dye with unloaded core");
+            helper.assertTrue(
+                    ItemStack.matches(placed.player().getMainHandItem(), new ItemStack(dye)),
+                    "unloaded core took dye");
             helper.assertValueEqual(level.getBlockState(part), state, "unloaded core lost a part");
             helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "part loaded the core chunk");
         } finally {
