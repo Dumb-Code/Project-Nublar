@@ -1,9 +1,9 @@
 {
-  "_basis": "entity_type: the registered entity id. clade: D963, default of the F2.1A plan, a name of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8).",
+  "_basis": "entity_type: the registered entity id. clade: D963, the lead's decision of 2026-12-21, a name of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8).",
   "entity_type": "projectnublar:velociraptor",
   "clade": "paraves",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 10 minutes.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 10 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
     "max_health": 35,
     "health_regen_ticks_per_half_heart": 343,
     "attack_damage": 8,
@@ -47,7 +47,7 @@
     "waterline": 0.5
   },
   "behaviour": {
-    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). default_special_gene: D43. tracking_range_chunks: D964, default of the F2.1A plan. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
+    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). default_special_gene: D43. tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "cathemeral",
     "sleep_windows": [
       {"start": 20000, "end": 23000},
@@ -60,12 +60,14 @@
     "intelligence_rating_min": 6,
     "intelligence_rating_max": 8,
     "default_special_gene": "hyper_intelligence",
-    "tracking_range_chunks": 8,
+    "tracking_range_chunks": 10,
     "blind_spot_degrees": 0,
     "lead_snap_distance": 12
   },
   "movement": {
-    "_basis": "hatchling_turn_rate_deg_per_tick: D965, default of the F2.1A plan. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_speed, run_speed and walk_to_run_switch_speed absent: no value yet.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3).",
+    "walk_speed": 2.2,
+    "run_speed": 7.5,
     "hatchling_turn_rate_deg_per_tick": 20,
     "two_block_jump": true
   },

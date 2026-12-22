@@ -25,7 +25,7 @@
     "attack_damage": 8,
     "_defense": "Required. The armor value.",
     "defense": 4,
-    "_speed": "Required. 0.05 to 2.0.",
+    "_speed": "Required. 0.05 to 2.0. It sets no speed: walk_speed and run_speed in the movement block do.",
     "speed": 0.6,
     "_energy": "Required. The maximum stamina.",
     "energy": 150,
@@ -163,9 +163,9 @@
 
   "_movement": "Optional. The gaits, the turns and the jump.",
   "movement": {
-    "_walk_speed": "Optional. In blocks per second.",
+    "_walk_speed": "Optional. 0.5 to 8, in blocks per second. The normal pace of an adult. A file has both walk_speed and run_speed, or neither.",
     "walk_speed": 2.0,
-    "_run_speed": "Optional. In blocks per second.",
+    "_run_speed": "Optional. 0.5 to 12, in blocks per second, and at or above walk_speed. The run of an adult to its attack target.",
     "run_speed": 8.0,
     "_walk_to_run_switch_speed": "Optional. In blocks per second. The walk becomes a run at this speed.",
     "walk_to_run_switch_speed": 4.0,

@@ -144,9 +144,9 @@ class ShippedSpeciesFilesTest {
         }
     }
 
-    /** The start values of the lead's question D965; every adult keeps 10 degrees per tick. */
+    /** The lead's decision D965; every adult keeps 10 degrees per tick. */
     @Test
-    void theHatchlingTurnRatesAreTheProposedOnes() throws IOException {
+    void theHatchlingTurnRatesAreTheDecidedOnes() throws IOException {
         Map<String, Integer> rates = Map.of(
                 "tyrannosaurus_rex", 15,
                 "velociraptor", 20,
@@ -158,6 +158,47 @@ class ShippedSpeciesFilesTest {
             SpeciesData.Movement movement = species(name).movement();
             assertEquals(rates.get(name), movement.hatchlingTurnRateDegPerTick(), DELTA, name);
             assertEquals(10, movement.turnRateDegPerTick(), DELTA, name);
+        }
+    }
+
+    /** D960 and D969, with the run speeds of 2026-12-22, in blocks per second. */
+    @Test
+    void theWalkAndRunSpeedsAreTheDecidedOnes() throws IOException {
+        Map<String, Double> walks = Map.of(
+                "tyrannosaurus_rex", 2.2,
+                "velociraptor", 2.2,
+                "dilophosaurus", 2.3,
+                "gallimimus", 2.8,
+                "triceratops", 1.4,
+                "brachiosaurus", 1.3);
+        Map<String, Double> runs = Map.of(
+                "tyrannosaurus_rex", 6.5,
+                "velociraptor", 7.5,
+                "dilophosaurus", 6.3,
+                "gallimimus", 8.6,
+                "triceratops", 4.0,
+                "brachiosaurus", 2.9);
+        for (String name : SPECIES) {
+            SpeciesData.Movement movement = species(name).movement();
+            assertEquals(walks.get(name), movement.walkSpeed().orElseThrow(), DELTA, name);
+            assertEquals(runs.get(name), movement.runSpeed().orElseThrow(), DELTA, name);
+        }
+    }
+
+    /** F2.3 measures the speed at which the clip changes. */
+    @Test
+    void noShippedFileHasAWalkToRunSwitchSpeed() throws IOException {
+        for (String name : SPECIES) {
+            assertFalse(file(name).getAsJsonObject("movement").has("walk_to_run_switch_speed"),
+                    name);
+        }
+    }
+
+    /** D964: the view distance of every species is 160 blocks. */
+    @Test
+    void everySpeciesIsTrackedFromTenChunks() throws IOException {
+        for (String name : SPECIES) {
+            assertEquals(10, species(name).behaviour().trackingRangeChunks(), name);
         }
     }
 

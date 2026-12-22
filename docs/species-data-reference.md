@@ -23,7 +23,7 @@ How to read the table:
 | `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.1, F2.4 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
-| `speed` | `stats` | number | Required. 0.05 to 2.0 | planned: F2.1, F2.4 |
+| `speed` | `stats` | number | Required. 0.05 to 2.0. It sets no speed of the animal: no code reads it. The body speeds are `movement.walk_speed` and `movement.run_speed` | planned: F2.4 |
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
 | `hunger` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
@@ -51,7 +51,7 @@ How to read the table:
 | `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.6 |
 | `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.6 |
 | `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.7 |
-| `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. Brachiosaurus 12, Tyrannosaurus and Triceratops 10, the other three 8 (D964) | `SpeciesTracking` |
+| `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. The six Beta files say 10 (D964); a data pack may set another value (lead, 2026-12-22) | `SpeciesTracking` |
 | `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.6 |
 | `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.6 |
 | `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.6 |
@@ -59,8 +59,8 @@ How to read the table:
 | `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.6 |
 | `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.6 |
 | `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.6 |
-| `walk_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
-| `run_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
+| `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
+| `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | planned: F2.1 |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | planned: F2.1 |
@@ -160,7 +160,7 @@ A species file puts its prey into three lists of clades. The clade of the target
 | `never_attacks` | The species never hunts the target |
 | no list, or the target has no clade | The lists say nothing: the species hunts the target by its other rules, as it hunts a cow, a pig or a player |
 
-The lists do not replace the other hunt rules: a hunter that does not starve also leaves a target that is stronger than it is, and no hunter takes its own species. They judge a hunt only, not the fight of two large carnivores over their place. A hunt ends when its prey comes into a clade that the hunter avoids or never attacks, for example after a `/reload`.
+The lists do not replace the other hunt rules: a hunter that does not starve also leaves a target that is stronger than it is, and no hunter takes its own species. One exception: a hunter that starves also hunts its own species when the clade is in its `avoids` list, but never its family. They judge a hunt only, not the fight of two large carnivores over their place. A hunt ends when its prey comes into a clade that the hunter avoids or never attacks, for example after a `/reload`.
 
 The clades of the shipped species:
 
@@ -171,9 +171,9 @@ The clades of the shipped species:
 | Gallimimus | `ornithomimosaurid` |
 | Brachiosaurus | `sauropodomorpha` |
 | Velociraptor | `paraves` |
-| Dilophosaurus | none |
+| Dilophosaurus | `dilophosauridae` |
 
-Only the Tyrannosaurus has prey lists. It avoids `paraves` and never attacks `tyrannosauridae`, so it hunts a Velociraptor only when it starves, and never another Tyrannosaurus.
+Only the Tyrannosaurus has prey lists. It avoids `paraves` and `tyrannosauridae`, so it hunts a Velociraptor only when it starves, and another Tyrannosaurus only when it starves, and never its family. No shipped file has a `never_attacks` list: the key is for data packs. No prey list names `dilophosauridae`.
 
 ### Animals of other mods
 

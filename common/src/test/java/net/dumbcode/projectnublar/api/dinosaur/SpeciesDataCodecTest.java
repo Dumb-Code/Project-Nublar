@@ -410,6 +410,52 @@ class SpeciesDataCodecTest {
     }
 
     @Test
+    void aWalkSpeedOutsideHalfToEightFails() {
+        assertOneBreak(breaksWithSpeeds(0.4, 9), "movement.walk_speed", "0.4");
+        assertOneBreak(breaksWithSpeeds(8.5, 9), "movement.walk_speed", "8.5");
+        assertEquals(List.of(), breaksWithSpeeds(0.5, 9));
+        assertEquals(List.of(), breaksWithSpeeds(8, 9));
+    }
+
+    @Test
+    void aRunSpeedAboveTwelveFails() {
+        assertOneBreak(breaksWithSpeeds(3, 12.5), "movement.run_speed", "12.5");
+        assertEquals(List.of(), breaksWithSpeeds(3, 12));
+    }
+
+    @Test
+    void aRunSpeedBelowTheWalkSpeedFails() {
+        assertOneBreak(breaksWithSpeeds(3, 2.9), "movement.run_speed", "2.9");
+        assertEquals(List.of(), breaksWithSpeeds(3, 3));
+    }
+
+    /** The message names the key that the file lacks. */
+    @Test
+    void aFileWithOnlyOneOfTheTwoSpeedsFails() {
+        assertOneBreak(breaksOf(full(),
+                        json -> json.getAsJsonObject("movement").remove("run_speed")),
+                "movement.run_speed", "absent");
+        assertOneBreak(breaksOf(full(),
+                        json -> json.getAsJsonObject("movement").remove("walk_speed")),
+                "movement.walk_speed", "absent");
+    }
+
+    @Test
+    void aFileWithNeitherSpeedPasses() {
+        assertEquals(List.of(), breaksOf(full(), json -> {
+            json.getAsJsonObject("movement").remove("walk_speed");
+            json.getAsJsonObject("movement").remove("run_speed");
+        }));
+    }
+
+    private static List<String> breaksWithSpeeds(double walk, double run) {
+        return breaksOf(full(), json -> {
+            json.getAsJsonObject("movement").addProperty("walk_speed", walk);
+            json.getAsJsonObject("movement").addProperty("run_speed", run);
+        });
+    }
+
+    @Test
     void aFileWithNoHatchlingRateGivesTheAdultRate() {
         JsonObject json = toJson(full());
         json.getAsJsonObject("movement").remove("hatchling_turn_rate_deg_per_tick");

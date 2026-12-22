@@ -3,7 +3,7 @@
   "entity_type": "projectnublar:tyrannosaurus_rex",
   "clade": "tyrannosauridae",
   "stats": {
-    "_basis": "Tyrannosaurus card (docs/codebase-analysis.md sections 7.8 and 11.16): every value but health_regen_ticks_per_half_heart. Hunger and thirst from the card, approved by the lead on 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 40 minutes; this one value is not the card's.",
+    "_basis": "Tyrannosaurus card (docs/codebase-analysis.md sections 7.8 and 11.16): every value but health_regen_ticks_per_half_heart. Hunger and thirst from the card, approved by the lead on 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 40 minutes; this one value is not the card's. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
     "max_health": 155,
     "health_regen_ticks_per_half_heart": 310,
     "attack_damage": 16,
@@ -49,7 +49,7 @@
     "waterline": 0.5
   },
   "behaviour": {
-    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, default of the F2.1A plan. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
+    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "cathemeral",
     "sleep_windows": [
       {"start": 16000, "end": 21000},
@@ -66,11 +66,13 @@
     "lead_snap_distance": 12
   },
   "movement": {
-    "_basis": "hatchling_turn_rate_deg_per_tick: D965, default of the F2.1A plan. turn_rate_deg_per_tick absent: the default 10. walk_speed, run_speed and walk_to_run_switch_speed absent: no value yet.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3).",
+    "walk_speed": 2.2,
+    "run_speed": 6.5,
     "hatchling_turn_rate_deg_per_tick": 15
   },
   "diet": {
-    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/tyrannosaurus_rex.json; it replaces the 1.20.1 diet_id. prey_preferences, avoids and never_attacks: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), split by D438. prey_preferences holds each row's weight as a fraction: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae). avoids and never_attacks have no weight; on the card the rows are: avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); no-go 0.95 (tyrannosauridae).",
+    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/tyrannosaurus_rex.json; it replaces the 1.20.1 diet_id. prey_preferences and avoids: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), split by D438. prey_preferences holds each row's weight as a fraction: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae). avoids has no weight; on the card the rows are: avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); tyrannosauridae: no-go 0.95 on the card; avoided, so that a starving one hunts it: D963.",
     "diet": "projectnublar:tyrannosaurus_rex",
     "prey_preferences": {
       "ceratopsia": 0.51,
@@ -89,9 +91,9 @@
       "spinosauridae",
       "allosauroidea",
       "abelisauroidea",
-      "mosasauria"
-    ],
-    "never_attacks": ["tyrannosauridae"]
+      "mosasauria",
+      "tyrannosauridae"
+    ]
   },
   "fossil": {
     "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md); forest, taiga and swamp are twice the table's value (D543). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",

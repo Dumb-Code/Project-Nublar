@@ -78,6 +78,10 @@ public final class SpeciesValidation {
      * reach the maximum, so a maximum of 0 kills it at its first need tick.
      */
     private static final int MIN_DAYS_WITHOUT_NEED = 1;
+    /** The least walk and run speed, in blocks per second. */
+    private static final double MIN_BODY_SPEED = 0.5;
+    private static final double MAX_WALK_SPEED = 8;
+    private static final double MAX_RUN_SPEED = 12;
     /** The turn rates of an adult and of a hatchling, in degrees per tick. */
     private static final double MIN_TURN_RATE = 2;
     private static final double MAX_TURN_RATE = 30;
@@ -196,7 +200,9 @@ public final class SpeciesValidation {
      * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1;
      * {@code body.adult_mass_kg} 0.1 to 200,000, {@code body.acceleration_ticks} 1 to 200,
      * {@code body.wade_share} 0.2 to 1 and {@code body.waterline} 0.2 to 0.9; both turn rates 2 to
-     * 30; {@code behaviour.tracking_range_chunks} 1 to 32;
+     * 30; {@code movement.walk_speed} 0.5 to 8 and {@code movement.run_speed} 0.5 to 12, both or
+     * neither, and the run at least as fast as the walk;
+     * {@code behaviour.tracking_range_chunks} 1 to 32;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
      * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
@@ -474,6 +480,32 @@ public final class SpeciesValidation {
                 MIN_TURN_RATE, MAX_TURN_RATE);
         movement.ownHatchlingTurnRate().ifPresent(rate -> breaks.within(
                 "movement.hatchling_turn_rate_deg_per_tick", rate, MIN_TURN_RATE, MAX_TURN_RATE));
+        checkBodySpeeds(movement.walkSpeed(), movement.runSpeed(), breaks);
+    }
+
+    /** A file has both speeds or neither, and an animal never runs slower than it walks. */
+    private static void checkBodySpeeds(Optional<Double> walkSpeed, Optional<Double> runSpeed,
+                                        Breaks breaks) {
+        String walkField = "movement.walk_speed";
+        String runField = "movement.run_speed";
+        walkSpeed.ifPresent(walk ->
+                breaks.within(walkField, walk, MIN_BODY_SPEED, MAX_WALK_SPEED));
+        runSpeed.ifPresent(run -> breaks.within(runField, run, MIN_BODY_SPEED, MAX_RUN_SPEED));
+        if (walkSpeed.isPresent() != runSpeed.isPresent()) {
+            String missing = walkSpeed.isPresent() ? runField : walkField;
+            String present = walkSpeed.isPresent() ? walkField : runField;
+            breaks.add(missing, "absent", "present in a file with " + present);
+            return;
+        }
+        if (walkSpeed.isEmpty()) {
+            return;
+        }
+        double walk = walkSpeed.orElseThrow();
+        double run = runSpeed.orElseThrow();
+        // A speed outside its range has its own message; the comparison would blame the other one.
+        if (walk <= MAX_WALK_SPEED && run >= MIN_BODY_SPEED && run < walk) {
+            breaks.add(runField, run, "at or above " + walkField + " (" + walk + ")");
+        }
     }
 
     private static void checkSenses(SpeciesData.Behaviour behaviour, Breaks breaks) {

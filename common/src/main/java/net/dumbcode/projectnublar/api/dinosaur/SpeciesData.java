@@ -686,8 +686,10 @@ public record SpeciesData(
      * The {@code movement} block, optional: gait speeds in blocks per second, turn rates and the
      * two-block jump.
      *
-     * @param walkSpeed            {@code walk_speed}
-     * @param runSpeed             {@code run_speed}
+     * @param walkSpeed            {@code walk_speed}: the normal pace of an adult, its ground speed
+     *                             at the speed modifier 1.0; a file has both speeds or neither
+     * @param runSpeed             {@code run_speed}: the run of an adult to its attack target, at
+     *                             or above {@code walkSpeed}
      * @param walkToRunSwitchSpeed {@code walk_to_run_switch_speed}: the speed at which the walk
      *                             becomes a run
      * @param turnRateDegPerTick   {@code turn_rate_deg_per_tick}: the top turn rate of an adult, in
