@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "Q": "#c:glass_panes/colorless",
+    "R": "#c:dusts/redstone",
+    "U": "minecraft:quartz_slab"
+  },
+  "pattern": [
+    "QQQ",
+    "U U",
+    "IRI"
+  ],
+  "result": {
+    "id": "projectnublar:egg_printer_body"
+  }
+}

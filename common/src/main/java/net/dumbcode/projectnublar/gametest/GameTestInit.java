@@ -730,6 +730,24 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anOffGeneratorBurnsNothing);
         TEST_FUNCTIONS.register("sneakuseswitchesthegeneratorandplainuseopensthescreen",
                 () -> GeneratorGameTests::sneakUseSwitchesTheGeneratorAndPlainUseOpensTheScreen);
+        TEST_FUNCTIONS.register("adyecoloursabasicgeneratorandopensnoscreen",
+                () -> GeneratorGameTests::aDyeColoursABasicGeneratorAndOpensNoScreen);
+        TEST_FUNCTIONS.register("thesamecolourusesnodyeonabasicgenerator",
+                () -> GeneratorGameTests::theSameColourUsesNoDyeOnABasicGenerator);
+        TEST_FUNCTIONS.register("acreativeplayerlosesnodyeonabasicgenerator",
+                () -> GeneratorGameTests::aCreativePlayerLosesNoDyeOnABasicGenerator);
+        TEST_FUNCTIONS.register("anadventureplayercannotdyeabasicgenerator",
+                () -> GeneratorGameTests::anAdventurePlayerCannotDyeABasicGenerator);
+        TEST_FUNCTIONS.register("abasicgeneratorkeepsitscolouracrossareload",
+                () -> GeneratorGameTests::aBasicGeneratorKeepsItsColourAcrossAReload);
+        TEST_FUNCTIONS.register("awetspongeclearsabasicgeneratorandstayswet",
+                () -> GeneratorGameTests::aWetSpongeClearsABasicGeneratorAndStaysWet);
+        TEST_FUNCTIONS.register("thecreativegeneratortakesnodyeandopensitsscreen",
+                () -> GeneratorGameTests::theCreativeGeneratorTakesNoDyeAndOpensItsScreen);
+        TEST_FUNCTIONS.register("abasicgeneratorscolourreachestheclientintheupdatetag",
+                () -> GeneratorGameTests::aBasicGeneratorsColourReachesTheClientInTheUpdateTag);
+        TEST_FUNCTIONS.register("aclearedbasicgeneratorcolouralsoclearsintheupdatetag",
+                () -> GeneratorGameTests::aClearedBasicGeneratorColourAlsoClearsInTheUpdateTag);
         TEST_FUNCTIONS.register("theswitchsurvivessaveandload",
                 () -> GeneratorGameTests::theSwitchSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("asavewithoutthekeyloadsswitchedon",
@@ -1305,6 +1323,12 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::aScreenThatStaysOpenAsksForNoTick);
         TEST_FUNCTIONS.register("aslotchangewithnosyringerestartsnothing",
                 () -> EggPrinterGameTests::aSlotChangeWithNoSyringeRestartsNothing);
+        TEST_FUNCTIONS.register("eachprinterstateplaysitsownsoundevent",
+                () -> EggPrinterGameTests::eachPrinterStatePlaysItsOwnSoundEvent);
+        TEST_FUNCTIONS.register("areloadedprinterwithawaitingeggplaysnolidsound",
+                () -> EggPrinterGameTests::aReloadedPrinterWithAWaitingEggPlaysNoLidSound);
+        TEST_FUNCTIONS.register("areloadedprintplaysnostartsound",
+                () -> EggPrinterGameTests::aReloadedPrintPlaysNoStartSound);
         TEST_FUNCTIONS.register("thelidstatefollowsthescreenandtheegg",
                 () -> EggPrinterGameTests::theLidStateFollowsTheScreenAndTheEgg);
         TEST_FUNCTIONS.register("theplatformstaysdownforaneggandforacrackedegg",

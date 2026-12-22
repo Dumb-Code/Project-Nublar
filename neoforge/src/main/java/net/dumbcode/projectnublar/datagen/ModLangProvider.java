@@ -675,6 +675,13 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
         add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");
         add("subtitles.projectnublar.block.processor.power_down", "Fossil Processor powers down");
+        add("subtitles.projectnublar.block.egg_printer.start", "Egg Printer starts");
+        add("subtitles.projectnublar.block.egg_printer.print", "Egg Printer prints");
+        add("subtitles.projectnublar.block.egg_printer.finished", "Egg Printer finishes");
+        add("subtitles.projectnublar.block.egg_printer.egg_break", "Egg breaks");
+        add("subtitles.projectnublar.block.egg_printer.lid_open", "Egg Printer lid opens");
+        add("subtitles.projectnublar.block.egg_printer.lid_close", "Egg Printer lid closes");
+        add("subtitles.projectnublar.block.egg_printer.power_down", "Egg Printer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#c:gems/quartz",
+    "C": "#c:ingots/copper",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " A ",
+    "CRC",
+    " O "
+  ],
+  "result": {
+    "id": "projectnublar:leveling_sensor"
+  }
+}
