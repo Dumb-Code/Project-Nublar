@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest;
 import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.LevelingSensorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
@@ -1106,6 +1107,14 @@ public final class GameTestInit {
                 () -> OreOcclusionGameTests::everyFossilOreAndAmberOreOccludes);
         TEST_FUNCTIONS.register("everyitemhasitsmodelandtexture",
                 () -> ItemLookGameTests::everyItemHasItsModelAndTexture);
+        TEST_FUNCTIONS.register("thelevelingsensorisinthecreativemenuafterthechips",
+                () -> LevelingSensorGameTests::theLevelingSensorIsInTheCreativeMenuAfterTheChips);
+        TEST_FUNCTIONS.register("thesensorisanupgradeofitsownkindattierone",
+                () -> LevelingSensorGameTests::theSensorIsAnUpgradeOfItsOwnKindAtTierOne);
+        TEST_FUNCTIONS.register("noitemisnamedartificialegg",
+                () -> LevelingSensorGameTests::noItemIsNamedArtificialEgg);
+        TEST_FUNCTIONS.register("thecrackedartificialeggisinthecreativemenu",
+                () -> LevelingSensorGameTests::theCrackedArtificialEggIsInTheCreativeMenu);
         TEST_FUNCTIONS.register("asilverfishdrawgivessilverfishdna",
                 () -> SyringeGameTests::aSilverfishDrawGivesSilverfishDna);
         TEST_FUNCTIONS.register("arightclickinstallsanetheritetank",

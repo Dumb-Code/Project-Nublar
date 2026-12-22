@@ -427,7 +427,6 @@
   "issue.projectnublar.output_full": "Output full",
   "issue.projectnublar.species_missing": "Species missing",
   "item.projectnublar.amber": "Amber",
-  "item.projectnublar.artificial_egg": "Artificial Egg",
   "item.projectnublar.cracked_artificial_egg": "Cracked Artificial Egg",
   "item.projectnublar.diamond_computer_chip": "Diamond Computer Chip",
   "item.projectnublar.diamond_filter": "Diamond Filter",
@@ -457,6 +456,7 @@
   "item.projectnublar.iron_plant_tank_ugprade": "Iron Plant Tank Upgrade",
   "item.projectnublar.iron_tank_upgrade": "Iron Tank Upgrade",
   "item.projectnublar.large_container_upgrade": "Large Container Upgrade",
+  "item.projectnublar.leveling_sensor": "Leveling Sensor",
   "item.projectnublar.netherite_tank_upgrade": "Netherite Tank Upgrade",
   "item.projectnublar.processor_assembled": "Fossil Processor (Assembled)",
   "item.projectnublar.processor_base": "Fossil Processor Base",
@@ -694,5 +694,6 @@
   "tooltip.projectnublar.tropical": "Fish colours: %s, %s",
   "tooltip.projectnublar.unknown_species": "Unknown species",
   "upgrade_kind.projectnublar.chip": "Chip",
+  "upgrade_kind.projectnublar.leveling_sensor": "Leveling Sensor",
   "upgrade_kind.projectnublar.tank": "Tank"
 }

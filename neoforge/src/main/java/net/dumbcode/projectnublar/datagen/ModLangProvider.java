@@ -258,7 +258,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.HARD_DRIVE,
                 ItemInit.SSD,
                 ItemInit.SYRINGE,
-                ItemInit.ARTIFICIAL_EGG,
+                ItemInit.LEVELING_SENSOR,
                 ItemInit.CRACKED_ARTIFICIAL_EGG,
                 ItemInit.UNINCUBATED_EGG,
                 ItemInit.SMALL_CONTAINER_UPGRADE,
@@ -604,6 +604,7 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineBlockEntity.UPGRADE_TIER_KEY, "%s: tier %s");
         add(UpgradeKind.CHIP.translationKey(), "Chip");
         add(UpgradeKind.TANK.translationKey(), "Tank");
+        add(UpgradeKind.LEVELING_SENSOR.translationKey(), "Leveling Sensor");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");

@@ -743,6 +743,7 @@ common/src/generated/resources/data/projectnublar/test_instance/nofilterraiseswr
 common/src/generated/resources/data/projectnublar/test_instance/nofossilinasandstonecolumnunderthepyramid.json
 common/src/generated/resources/data/projectnublar/test_instance/nofossiloreinanunlistedbiome.json
 common/src/generated/resources/data/projectnublar/test_instance/nofuelisnopowernotoverload.json
+common/src/generated/resources/data/projectnublar/test_instance/noitemisnamedartificialegg.json
 common/src/generated/resources/data/projectnublar/test_instance/nooreinadeserttempleoritschamber.json
 common/src/generated/resources/data/projectnublar/test_instance/nopowernoprogress.json
 common/src/generated/resources/data/projectnublar/test_instance/nopowerpausestherunandkeepsitsprogress.json
@@ -828,6 +829,7 @@ common/src/generated/resources/data/projectnublar/test_instance/theblockedplaced
 common/src/generated/resources/data/projectnublar/test_instance/thechipsetsthesynthesistime.json
 common/src/generated/resources/data/projectnublar/test_instance/thecolourisintheupdatetag.json
 common/src/generated/resources/data/projectnublar/test_instance/thecoloursurvivesasaveandload.json
+common/src/generated/resources/data/projectnublar/test_instance/thecrackedartificialeggisinthecreativemenu.json
 common/src/generated/resources/data/projectnublar/test_instance/thecreativeitemplacesafullprocessor.json
 common/src/generated/resources/data/projectnublar/test_instance/thecreativeitemplacesafullsequencer.json
 common/src/generated/resources/data/projectnublar/test_instance/thedebugsticknamestheriskbehaviour.json
@@ -868,6 +870,7 @@ common/src/generated/resources/data/projectnublar/test_instance/theinputslottake
 common/src/generated/resources/data/projectnublar/test_instance/thelargestnetworkadoptstheothers.json
 common/src/generated/resources/data/projectnublar/test_instance/thelastpartclearsthehint.json
 common/src/generated/resources/data/projectnublar/test_instance/thelastrunofafilterbreaksit.json
+common/src/generated/resources/data/projectnublar/test_instance/thelevelingsensorisinthecreativemenuafterthechips.json
 common/src/generated/resources/data/projectnublar/test_instance/thelookstackhasanameandnotooltipline.json
 common/src/generated/resources/data/projectnublar/test_instance/thelookstackisanincubatedeggwithitsmodelanddata.json
 common/src/generated/resources/data/projectnublar/test_instance/themaximumjumpeditclearsthelowpostandnotthehighpost.json
@@ -900,6 +903,7 @@ common/src/generated/resources/data/projectnublar/test_instance/therunthatfillsa
 common/src/generated/resources/data/projectnublar/test_instance/thesamecolourusesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/thesavedwateramountisunchanged.json
 common/src/generated/resources/data/projectnublar/test_instance/thescreenbuttonswitchesthegeneratorontheserver.json
+common/src/generated/resources/data/projectnublar/test_instance/thesensorisanupgradeofitsownkindattierone.json
 common/src/generated/resources/data/projectnublar/test_instance/thesequencersowndrivewritesdonot.json
 common/src/generated/resources/data/projectnublar/test_instance/thesequencerstillsavesitscolouratthesaveroot.json
 common/src/generated/resources/data/projectnublar/test_instance/theserverholdsacardforashippedfile.json
@@ -1012,6 +1016,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/gene/package-info.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/CommonConfigTestEnvironment.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/CommonSwitchTestEnvironment.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/GeneratorGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/machine/LevelingSensorGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/MachineFrameworkGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/MachinePickBlockGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/MachineScreenFlagGameTests.java
