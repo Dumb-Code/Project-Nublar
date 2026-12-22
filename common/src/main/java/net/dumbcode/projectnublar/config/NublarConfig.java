@@ -26,9 +26,10 @@ import org.jetbrains.annotations.Nullable;
  *       Team Reborn Energy bridge, the Sequencer's run times, tanks and use per run, the size
  *       mode and the worldgen switches. Both sides load it at game start; the server does not
  *       send it to clients.</li>
- *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
- *       the Processor settings. The loader loads it before the server levels load and unloads it
- *       when the server stops. The server sends it to each client that joins.</li>
+ *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval, the
+ *       Incubator settings and the Processor settings. The loader loads it before the server
+ *       levels load and unloads it when the server stops. The server sends it to each client that
+ *       joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
  *       settings, the species name form, and the motion and contrast of machine screens. Only
  *       the physical client loads this file.</li>
@@ -37,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Processor and fossil yield getters, which
+ * throws it while no server runs, except the Incubator, Processor and fossil yield getters, which
  * return their defaults. Worldgen workers also read the fossil generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
@@ -415,6 +416,16 @@ public final class NublarConfig {
      */
     public static int printerDrawFePerTick(int chipTier) {
         return tierValue(common.printerDrawFePerTick, chipTier).getAsInt();
+    }
+
+    /**
+     * Returns the FE per working tick of the Incubator. Tiers above the hot lamp use its key.
+     *
+     * @param lampTier the bulb tier, from 0 for the base lamp
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static int incubatorDrawFePerTick(int lampTier) {
+        return tierValue(common.incubatorDrawFePerTick, lampTier).getAsInt();
     }
 
     /** Returns the value of an upgrade tier; a tier above the last one reads the last one. */
@@ -803,6 +814,59 @@ public final class NublarConfig {
         return (float) (SERVER_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault());
     }
 
+    /** Returns the minutes of one incubation with the base lamp, default 30. */
+    public static int incubationMinutes() {
+        return server.incubationMinutes.read();
+    }
+
+    /**
+     * Returns the share of {@link #incubationMinutes()} that an incubation takes. Tiers above the
+     * hot lamp use its key.
+     *
+     * @param lampTier the bulb tier, from 0 for the base lamp
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static double incubationBulbScale(int lampTier) {
+        return serverYield(tierValue(server.incubationBulbScales, lampTier));
+    }
+
+    /**
+     * Returns the units of plant matter that the Incubator holds. Tiers above the large container
+     * use its key.
+     *
+     * @param containerTier the container tier, from 0 for no container
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static int incubationPlantMatter(int containerTier) {
+        return tierValue(server.incubationPlantMatter, containerTier).read();
+    }
+
+    /** Returns the plant matter that a working Incubator uses per minute, default 2. */
+    public static int incubationPlantMatterPerMinute() {
+        return server.incubationPlantMatterPerMinute.read();
+    }
+
+    /** Returns the minutes after which a stalled egg dies, default 5. */
+    public static int incubationStallDeathMinutes() {
+        return server.incubationStallDeathMinutes.read();
+    }
+
+    /** Returns the ticks that an egg incubates between two turns by the arm, default 6,000. */
+    public static int incubationArmTurnIntervalTicks() {
+        return server.incubationArmTurnIntervalTicks.read();
+    }
+
+    /**
+     * Returns the light level of a finished Incubator that has power. Tiers above the hot lamp use
+     * its key.
+     *
+     * @param lampTier the bulb tier, from 0 for the base lamp
+     * @throws IndexOutOfBoundsException if the tier is negative
+     */
+    public static int incubationLightLevel(int lampTier) {
+        return tierValue(server.incubationLightLevels, lampTier).read();
+    }
+
     /** Returns whether to log hatch rolls, off by default. */
     public static boolean hatchTrace() {
         ModConfigSpec.BooleanValue value = server.hatchTrace;
@@ -879,6 +943,8 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue printerBoneMealPerEgg;
         /** The FE per working tick of a print, by chip tier from 0. */
         private final List<ModConfigSpec.IntValue> printerDrawFePerTick;
+        /** The FE per working tick of the Incubator, by bulb tier from 0. */
+        private final List<ModConfigSpec.IntValue> incubatorDrawFePerTick;
         private final ModConfigSpec.DoubleValue syringeDamage;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
@@ -987,6 +1053,11 @@ public final class NublarConfig {
                     definePrinterDraw(builder, "iron", 26),
                     definePrinterDraw(builder, "gold", 37),
                     definePrinterDraw(builder, "diamond", 58));
+            incubatorDrawFePerTick = List.of(
+                    defineIncubatorDraw(builder, "base", 20),
+                    defineIncubatorDraw(builder, "warm", 25),
+                    defineIncubatorDraw(builder, "warmer", 33),
+                    defineIncubatorDraw(builder, "hot", 46));
             basicOutputFePerTick = builder
                     .comment("The energy in FE that a Basic Generator makes per tick while it",
                             "burns. It is also the energy of each fuel tick, so one coal",
@@ -1108,19 +1179,26 @@ public final class NublarConfig {
                 String chip, int drawFe) {
             builder.comment("The energy in FE that the Sequencer draws per working tick",
                     "while it synthesizes. Chip: " + chip + " (base = no chip).");
-            return defineChipDraw(builder, "sequencer.synthesis", chip, drawFe);
+            return defineTierDraw(builder, "sequencer.synthesis", chip, drawFe);
         }
 
         private static ModConfigSpec.IntValue definePrinterDraw(ModConfigSpec.Builder builder,
                 String chip, int drawFe) {
             builder.comment("The energy in FE that the Egg Printer draws per working tick.",
                     "Chip: " + chip + " (base = no chip).");
-            return defineChipDraw(builder, "printer", chip, drawFe);
+            return defineTierDraw(builder, "printer", chip, drawFe);
         }
 
-        private static ModConfigSpec.IntValue defineChipDraw(ModConfigSpec.Builder builder,
-                String job, String chip, int drawFe) {
-            return builder.defineInRange("machine_draw." + job + "." + chip, drawFe, 0, 10_000);
+        private static ModConfigSpec.IntValue defineIncubatorDraw(ModConfigSpec.Builder builder,
+                String lamp, int drawFe) {
+            builder.comment("The energy in FE that the Incubator draws per tick while at least one",
+                    "egg incubates. Lamp: " + lamp + " (base = no bulb).");
+            return defineTierDraw(builder, "incubator", lamp, drawFe);
+        }
+
+        private static ModConfigSpec.IntValue defineTierDraw(ModConfigSpec.Builder builder,
+                String job, String tier, int drawFe) {
+            return builder.defineInRange("machine_draw." + job + "." + tier, drawFe, 0, 10_000);
         }
 
         private static ModConfigSpec.IntValue definePrinterMinutes(ModConfigSpec.Builder builder,
@@ -1232,6 +1310,16 @@ public final class NublarConfig {
         private final ServerInt eggWobbleMinSeconds;
         private final ServerInt eggWobbleMaxSeconds;
         private final ModConfigSpec.DoubleValue eggWobbleDegrees;
+        private final ServerInt incubationMinutes;
+        /** The share of the incubation time, by bulb tier from 0. */
+        private final List<ModConfigSpec.DoubleValue> incubationBulbScales;
+        /** The plant matter limit in units, by container tier from 0. */
+        private final List<ServerInt> incubationPlantMatter;
+        private final ServerInt incubationPlantMatterPerMinute;
+        private final ServerInt incubationStallDeathMinutes;
+        private final ServerInt incubationArmTurnIntervalTicks;
+        /** The light level of the lamp, by bulb tier from 0. */
+        private final List<ServerInt> incubationLightLevels;
         private final ModConfigSpec.BooleanValue hatchTrace;
         private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
         private final ModConfigSpec.EnumValue<DnaRounding> rounding;
@@ -1276,6 +1364,33 @@ public final class NublarConfig {
             eggWobbleDegrees = builder
                     .comment("Peak egg wobble angle in the Incubator, in degrees.")
                     .defineInRange("egg_wobble_degrees", 4.0, 0.0, 15.0);
+            builder.comment("The minutes that one egg incubates with the base lamp.");
+            incubationMinutes = ServerInt.define(builder, "minutes", 30, 1, 240);
+            incubationBulbScales = List.of(
+                    defineBulbScale(builder, "base", 1.0),
+                    defineBulbScale(builder, "warm", 25.0 / 30.0),
+                    defineBulbScale(builder, "warmer", 20.0 / 30.0),
+                    defineBulbScale(builder, "hot", 15.0 / 30.0));
+            incubationPlantMatter = List.of(
+                    definePlantMatterLimit(builder, "none", 100),
+                    definePlantMatterLimit(builder, "small", 150),
+                    definePlantMatterLimit(builder, "large", 200));
+            builder.comment("The plant matter that one Incubator uses per minute while at least",
+                    "one egg incubates. Nine eggs use as much as one.");
+            incubationPlantMatterPerMinute =
+                    ServerInt.define(builder, "plant_matter_per_minute", 2, 0, 1200);
+            builder.comment("An egg that stops incubating for this many minutes dies.");
+            incubationStallDeathMinutes =
+                    ServerInt.define(builder, "stall_death_minutes", 5, 1, 120);
+            builder.comment("The ticks that an egg incubates between two turns by the arm",
+                    "(6000 = 5 minutes).");
+            incubationArmTurnIntervalTicks =
+                    ServerInt.define(builder, "arm_turn_interval_ticks", 6000, 20, 72_000);
+            incubationLightLevels = List.of(
+                    defineLightLevel(builder, "base", 9),
+                    defineLightLevel(builder, "warm", 11),
+                    defineLightLevel(builder, "warmer", 13),
+                    defineLightLevel(builder, "hot", 15));
             builder.pop();
 
             builder.push("debug");
@@ -1325,6 +1440,27 @@ public final class NublarConfig {
             builder.pop();
             editing = new EditingConfig(builder);
             colours = new ColourConfig(builder);
+        }
+
+        private static ModConfigSpec.DoubleValue defineBulbScale(ModConfigSpec.Builder builder,
+                String lamp, double scale) {
+            return builder.comment("The incubation time is the key minutes times this number.",
+                            "Lamp: " + lamp + " (base = no bulb).")
+                    .defineInRange("bulb_scale." + lamp, scale, 0.05, 4.0);
+        }
+
+        private static ServerInt definePlantMatterLimit(ModConfigSpec.Builder builder,
+                String container, int units) {
+            builder.comment("The units of plant matter that the Incubator holds. One item is 1.",
+                    "Container: " + container + ".");
+            return ServerInt.define(builder, "plant_matter." + container, units, 1, 10_000);
+        }
+
+        private static ServerInt defineLightLevel(ModConfigSpec.Builder builder, String lamp,
+                int level) {
+            builder.comment("The light level of an Incubator that has power.",
+                    "Lamp: " + lamp + " (base = no bulb).");
+            return ServerInt.define(builder, "light_level." + lamp, level, 0, 15);
         }
 
         private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,
