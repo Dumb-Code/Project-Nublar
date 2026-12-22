@@ -3539,7 +3539,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 
 #### Steps
 
-- [ ] Fuel and output.
+- [x] Fuel and output.
   - Fuel lasts `power.large_fuel_multiplier` (2) times longer than in the Basic Generator.
   - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
   - Buffer 80,000 FE (5 s).
@@ -3548,7 +3548,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
 - [x] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
   - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
   - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
-- [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
+- [x] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
   - The rest pose is "running" with every part lit. A part that is not lit has scale 0.
   - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone. The numbers show the same values from 00 to 99.
   - Digits: `digit_<stored|output|fuel>_<tens|ones>_<a to g>`, one bone for each segment.
@@ -3571,14 +3571,14 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
   - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
-- [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
+- [x] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
   - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
   - When its buffer cannot pay one more tick in full, it trips. If the demand falls below the supply first, it goes back to "working".
   - Technical choice: on a network with a Large Generator, the trip of every generator waits while the buffers of its running Large Generators can pay the missing energy of one tick.
   - A Large Generator that is off is not tripped by an overload; the network only holds its buffer. One that is starting goes on starting.
   - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
-- [ ] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
-- [ ] Sounds: a stand-in running loop that the lead picked; start and stop are silent until the artist delivers (D977).
+- [x] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
+- [x] Sounds: a stand-in running loop that the lead picked; start and stop are silent until the artist delivers (D977).
 - [ ] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
 
 #### Config (defaults)
