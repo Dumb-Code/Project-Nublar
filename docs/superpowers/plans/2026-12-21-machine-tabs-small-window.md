@@ -1,6 +1,6 @@
 # Machine tabs in small windows (D982, D983)
 
-**State:** built and reviewed on 2026-12-21 (`7c4f90a6`), after the lead's "Build it". Both loaders' GameTests passed. The shared in-game round of 2026-12-21 passed (`MachineTabsClientGameTest`). Three golden crops of the conduit tab scenes still show the old look and wait for renewal.
+**State:** built and reviewed on 2026-12-21 (`7c4f90a6`), after the lead's "Build it". Both loaders' GameTests passed. The shared in-game round of 2026-12-21 passed (`MachineTabsClientGameTest`). The fix pass of the same day renewed the six golden pictures of the conduit tab scenes that showed the old look; no run has compared them yet.
 
 **Goal, in game:** the tabs of linked machines are never cut off by the top of the window. They lie behind the machine's screen, so the screen covers their lower part. In a window with too little room above, the screen slides down to give them as much room as there is.
 
