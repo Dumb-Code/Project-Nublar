@@ -746,7 +746,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Gives the hover box the name, state, load, optional line loss, fuel time for a fuel
      * generator and stored energy. The clocks and energy come from the last sync.
      *
-     * @implSpec Calls shownStateKey once. The F1.11 overload line uses the fault colour.
+     * @implSpec Calls shownStateKey once. The overload and the tripped line use the fault colour.
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
      */

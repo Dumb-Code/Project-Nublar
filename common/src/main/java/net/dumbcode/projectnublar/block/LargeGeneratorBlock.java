@@ -87,8 +87,14 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide() || !isSource(state)) {
+        if (!isSource(state)) {
             return null;
+        }
+        if (level.isClientSide()) {
+            return createTickerHelper(
+                    type,
+                    BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
+                    (world, pos, current, core) -> core.particleTick(world, current));
         }
         return createTickerHelper(
                 type,

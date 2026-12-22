@@ -670,6 +670,32 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratorrepairsfuturestartingclocks",
                 () -> LargeGeneratorBreakerGameTests::largeGeneratorRepairsFutureStartingClocks);
+        TEST_FUNCTIONS.register(
+                "largegeneratoropensitsownmenubesidethepump",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorOpensItsOwnMenuBesideThePump);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenuhas26dataslotsonbothsides",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorMenuHas26DataSlotsOnBothSides);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenubuttonpumps",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorMenuButtonPumps);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenumovesfuelwithshiftclickandrefusesstone",
+                () ->
+                        LargeGeneratorMenuGameTests
+                                ::largeGeneratorMenuMovesFuelWithShiftClickAndRefusesStone);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenushowsvaluesabove65535",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorMenuShowsValuesAbove65535);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenushowsthehold",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorMenuShowsTheHold);
+        TEST_FUNCTIONS.register(
+                "largegeneratormenufueltimeusestheserversfactor",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorMenuFuelTimeUsesTheServersFactor);
+        TEST_FUNCTIONS.register(
+                "largegeneratorplaysitsownsoundeventsatitscentre",
+                () -> LargeGeneratorMenuGameTests::largeGeneratorPlaysItsOwnSoundEventsAtItsCentre);
     }
 
     private PowerTestInit() {

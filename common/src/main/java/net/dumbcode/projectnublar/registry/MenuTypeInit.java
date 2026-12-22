@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
+import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.flag.FeatureFlags;
@@ -33,6 +34,10 @@ public class MenuTypeInit {
     public static DeferredSupplier<MenuType<EggPrinterMenu>> EGG_PRINTER = MENU_TYPES.register("egg_printer", () -> new MenuType<>(EggPrinterMenu::new, FeatureFlags.VANILLA_SET));
     public static DeferredSupplier<MenuType<IncubatorMenu>> INCUBATOR = MENU_TYPES.register("incubator", Services.PLATFORM::registerIncubatorMenu);
     public static DeferredSupplier<MenuType<GeneratorMenu>> GENERATOR_MENU = MENU_TYPES.register("generator", ()-> new MenuType<>(GeneratorMenu::new, FeatureFlags.VANILLA_SET));
+    /** The four-slot Large Generator menu. */
+    public static final DeferredSupplier<MenuType<LargeGeneratorMenu>> LARGE_GENERATOR_MENU =
+            MENU_TYPES.register("large_generator",
+                    () -> new MenuType<>(LargeGeneratorMenu::new, FeatureFlags.VANILLA_SET));
 
     public static void loadClass() {
         MENU_TYPES.register();

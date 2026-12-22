@@ -66,7 +66,7 @@ public final class LargeGeneratorCells {
      *
      * @param center centre of the outlet in model units
      * @param halfSize distance from the centre to each edge in model units
-     * @param direction outward velocity per unit of puff speed
+     * @param direction outward vector that the caller normalises before applying speed
      */
     public record SmokeVent(Vec3 center, Vec3 halfSize, Vec3 direction) {
         /** Checks that all three vectors are present. */

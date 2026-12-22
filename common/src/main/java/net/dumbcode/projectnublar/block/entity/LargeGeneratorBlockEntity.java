@@ -9,7 +9,9 @@ import java.util.function.BiConsumer;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.power.rule.BreakerRule;
@@ -21,11 +23,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-/** The Large Generator's single power source, inventory and server tick. Game thread only. */
+/** The Large Generator's power source, inventory, menu and smoke outlets. Game thread only. */
 public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         implements BalmContainerProvider, GeoBlockEntity {
     /** Start value for the shortest interval between energy-only ride updates, in ticks. */
@@ -42,6 +48,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
 
     private final BlockPos[] cells = new BlockPos[LargeGeneratorCells.CELLS];
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
+    private final Vec3 centre;
+    @Nullable private LargeGeneratorSmoke smoke;
     private boolean cellsChecked;
     private boolean starting;
     private boolean offAfterTrip;
@@ -57,6 +65,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     public LargeGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(), pos, state, GeneratorRules.LARGE);
         Direction facing = state.getValue(LargeGeneratorBlock.FACING);
+        centre = LargeGeneratorCells.footprint(worldPosition, facing).getCenter();
         for (int i = 0; i < cells.length; i++) {
             cells[i] = LargeGeneratorCells.cellPos(worldPosition, facing, i);
         }
@@ -65,6 +74,55 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     @Override
     public Container getContainer() {
         return this;
+    }
+
+    @Override
+    protected LargeGeneratorMenu createMenu(int containerId, Inventory inventory) {
+        return new LargeGeneratorMenu(containerId, inventory, this, dataAccess);
+    }
+
+    /** Measures reach from the whole footprint's centre and requires the same loaded core. */
+    @Override
+    public boolean stillValid(Player player) {
+        return level == player.level()
+                && centre.distanceToSqr(player.getX(), player.getEyeY(), player.getZ())
+                        <= MachineMenu.TAB_REACH_BLOCKS * MachineMenu.TAB_REACH_BLOCKS
+                && LargeGeneratorBlock.findCore(level, worldPosition, getBlockState()) == this;
+    }
+
+    @Override
+    protected int menuValueCount() {
+        return LargeGeneratorMenu.VALUE_COUNT;
+    }
+
+    @Override
+    protected int menuValue(int index) {
+        return switch (index) {
+            case LargeGeneratorMenu.FUEL_MULTIPLIER ->
+                    GeneratorRules.LARGE.fuelMultiplier().getAsInt();
+            case LargeGeneratorMenu.OVERLOADED -> isOverloaded() ? 1 : 0;
+            case LargeGeneratorMenu.STARTING -> starting ? 1 : 0;
+            case LargeGeneratorMenu.HELD -> held ? 1 : 0;
+            default -> super.menuValue(index);
+        };
+    }
+
+    @Override
+    protected Vec3 soundPos() {
+        return centre;
+    }
+
+    /** Advances the vents on the core's client ticker. */
+    public void particleTick(Level level, BlockState state) {
+        clientSmoke().tick(this, level, state);
+    }
+
+    // Only the client ticker requests this state. Server cores never allocate it.
+    private LargeGeneratorSmoke clientSmoke() {
+        if (smoke == null) {
+            smoke = new LargeGeneratorSmoke();
+        }
+        return smoke;
     }
 
     @Override
