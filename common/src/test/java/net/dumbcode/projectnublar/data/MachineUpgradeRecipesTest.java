@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** The shipped crafting recipes for the tank upgrades and computer chips. */
+/** The shipped crafting recipes for the tank upgrades, computer chips and Leveling Sensor. */
 class MachineUpgradeRecipesTest {
     private static final String FOLDER = "/data/projectnublar/recipe/";
     private static final String IRON = "#c:ingots/iron";
@@ -37,7 +37,9 @@ class MachineUpgradeRecipesTest {
             new ShapedRow("gold_computer_chip", List.of("ROR", "OCO", "ROR"),
                     Map.of("R", REDSTONE, "O", GOLD, "C", COPPER)),
             new ShapedRow("diamond_computer_chip", List.of("RDR", "OCO", "RDR"),
-                    Map.of("R", REDSTONE, "D", DIAMOND, "O", GOLD, "C", COPPER)));
+                    Map.of("R", REDSTONE, "D", DIAMOND, "O", GOLD, "C", COPPER)),
+            new ShapedRow("leveling_sensor", List.of(" A ", "CRC", " O "),
+                    Map.of("A", "#c:gems/quartz", "C", COPPER, "R", REDSTONE, "O", GOLD)));
 
     @Test
     void everyRowHasItsFile() throws IOException {
