@@ -3288,8 +3288,8 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.19 layer 1, F2.12 | A head clip over walking turns the head from its normal pose. The head does not snap |
-| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.18 layer order | A resting Brachiosaurus keeps its front feet still |
+| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.16 layer 1, F2.12 | A head clip over walking turns the head from its normal pose. The head does not snap |
+| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.16 layer order | A resting Brachiosaurus keeps its front feet still |
 | 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.16 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
 | 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.15 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
 | 5 | Gallimimus clip fixes: the `move.walk` skid, the foot sink, the `sentry` keys after its end | Art list | A walking Gallimimus plants each foot with no forward slide |
@@ -3343,9 +3343,9 @@ The main results:
 | --- | --- | --- | --- |
 | 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.16 | A turning T. rex bends its tail, and the tail never passes through a leg |
 | 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.16 | No code layer drifts, pops or leaves a bone turned |
-| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.19 | A head clip over a walk keeps the head's normal tilt |
+| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.16 | A head clip over a walk keeps the head's normal tilt |
 | 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.14 | A lifted foot clears a step, and no knee flips at full stretch |
-| 5 | A layer weight returns through its fade when a clip ends early | F2.15 | Head look eases back in after a roar that was cut short |
+| 5 | A layer weight returns through its fade when a clip ends early | F2.16 | Head look eases back in after a roar that was cut short |
 | 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.10 | Nothing to see; the glow pass costs less |
 
 ### 12.7 Ice and Fire CE and Jupiter review (2026-11-30)
@@ -3394,7 +3394,7 @@ The main results:
 | 1 | A footstep shake is one dip, and only for a player on the ground | F2.17 | Each footfall moves the view down one time. A player in the air feels no footstep |
 | 2 | An interrupted blend starts from the pose on screen | F2.15 | The body does not snap when an attack starts in the first ticks of a walk |
 | 3 | Status effects with server switches, and water that washes the spit off | F2.29, F2.25 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
-| 4 | A go-there command, feeder trust and a refused feed | F2.28 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
+| 4 | A go-there command, feeder trust and a refused feed | R13, F2.26 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
 | 5 | A hungry animal warns before it starves | F2.20 | A short-tempered animal tells the player that the paddock needs food |
 
 ### 12.9 Book of Dragons and FAUNA Engine (2026-12-09)
@@ -3420,7 +3420,7 @@ The main results:
 | 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.26, F2.21 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
 | 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.10 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
 | 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.11 | An unpowered fence that is low enough does not hold the two jumpers |
-| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | F2.26 | A roam-free order, an order wheel and a whistle that calls one animal |
+| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | R13 | A roam-free order, an order wheel and a whistle that calls one animal |
 
 One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.12 must decide this.
 
