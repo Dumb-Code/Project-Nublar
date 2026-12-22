@@ -131,6 +131,10 @@ public final class CarcassRenderer extends EntityRenderer<CarcassEntity, Carcass
      * while it extracts a render state, by the age that the animal gained since the last one: the
      * first extraction starts the clip, and the second one, ten minutes later, ends it. The clip
      * holds its last frame.
+     *
+     * <p>GeckoLib's {@code setAnimationTime} cannot replace the jump (5.5.8): before the first
+     * extraction the start of the clip sets the time back to 0, and after it the frame does not
+     * change while the age stands still, so the carcass would stay in its rest pose.
      */
     private void layDown(Dinosaur animal) {
         EntityRenderer<? super Dinosaur, ?> renderer =
