@@ -948,7 +948,7 @@ Match the print motion of video 11:46-12:01.
 #### Effects and sounds
 
 - **Failed print.** The egg on the platform plays an egg-break effect.
-- **Sound events.** Start, print loop, finished, egg breaks, lid open, lid close and power-down. The lead picked start, finished, lid open and lid close by ear (D976, D977).
+- **Sound events.** Start, print loop, finished, egg breaks, lid open, lid close and power-down. The lead picked start, finished, lid open and lid close by ear (D976, D978).
 - **Sound assets.** Each sound uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### Failure

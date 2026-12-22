@@ -1957,10 +1957,10 @@ Needle raster sweep:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Start | Print begins | To check in game | F1.7 | MOD/sounds/block/egg_printer/start.ogg, from 292_Notif_DialogueBox_Open (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D977) |
-| Done | Egg ready | To check in game | F1.7 | MOD/sounds/block/egg_printer/finished.ogg, from 302_Notif_DialogueBox_Finish (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D977) |
+| Start | Print begins | To check in game | F1.7 | MOD/sounds/block/egg_printer/start.ogg, from 292_Notif_DialogueBox_Open (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D978) |
+| Done | Egg ready | To check in game | F1.7 | MOD/sounds/block/egg_printer/finished.ogg, from 302_Notif_DialogueBox_Finish (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D978) |
 | Fault: broken egg | 10% failed print | To check in game | F1.7 | Event `block.egg_printer.egg_break`. It plays the stand-in of the row "Egg breaks" in Eggs and hatching: the vanilla turtle egg break |
-| Lid open and close | Lid hinges open | To check in game | F1.7 | MOD/sounds/block/egg_printer/lid_open.ogg, from 66_Staff_Gate_Open_03, and lid_close.ogg, from 294_Staff_Gate_Close_03 (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked them by ear (D976, D977) |
+| Lid open and close | Lid hinges open | To check in game | F1.7 | MOD/sounds/block/egg_printer/lid_open.ogg, from 66_Staff_Gate_Open_03, and lid_close.ogg, from 294_Staff_Gate_Close_03 (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked them by ear (D976, D978) |
 | Printing loop | Machine runs | To check in game | F1.7 | MOD/sounds/block/egg_printer/print_1.ogg and print_2.ogg, from REPO machines/_common/sounds/mechanical/obj_mechanical_01.ogg, 06 (generic) |
 | Fault: no power | Machine stops | To check in game | F1.7 | MOD/sounds/block/egg_printer/power_down.ogg, from REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
 

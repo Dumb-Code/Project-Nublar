@@ -2567,7 +2567,7 @@ Matches video 11:44-11:55.
 
 #### In scope: sounds
 
-- [x] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own entry. The lead picked the files of start, finished, lid open and lid close by ear (2026-12-21, D976, D977).
+- [x] Sound events: start, printing loop, finished, broken egg, lid open, lid close and power-down. Each event has its own entry. The lead picked the files of start, finished, lid open and lid close by ear (2026-12-21, D976, D978).
 - [x] Sound assets: each event uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### In scope: faults
@@ -10670,7 +10670,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D968 | F2.1 | What armour and what stamina does a hatchling have? | Answered 2026-12-21 (lead): Armour 8 % of the adult's (0.96, 0.32, 0.24, 0.16, 1.12, 0.8 points), in a straight line to the adult value. Stamina as the adult at every age | Answered |
 | D969 | F2.1, F2.6 | How fast does each hunter chase its prey? | Answered 2026-12-21 (lead): At its run (D960): 6.5 blocks per second for the Tyrannosaurus, 7.0 for the Velociraptor and 6.2 for the Dilophosaurus. The lead's rule: a hunter's run beats its prey and a sprinting player (5.6; a player walks at 4.3), and stamina is the limit. From full stamina a chase lasts about 51, 37 and 34 seconds; then the hunter gives up and rests until its stamina is full. The Gallimimus runs at 6.4, so only the Dilophosaurus does not outrun it. The run of a plant eater has no user until it flees (F2.6) | Answered |
 
-### D970 to D977: the Egg Printer, of 2026-12-21
+### D970 to D976, D978: the Egg Printer, of 2026-12-21
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
@@ -10680,8 +10680,8 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D973 | F1.7 | The printer model in the asset repo has a cable port on its back since 2026-12-08 (commit `1e21d732`). No package brings it in. Does F1.7 add it? | Answered 2026-12-21 (lead): "Yes, in this package". F1.7 Task 3 brings in the five port cubes, the hole for them in two wall cubes and the 24 texture pixels, and nothing else. The one exception to "no art change". Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` | Answered |
 | D974 | F1.7 | How much bone meal does one Cracked Artificial Egg give in the crafting grid? | Answered 2026-12-21 (lead): "3 bone meal" | Answered |
 | D975 | F1.7 | What does the status chip of the Egg Printer say while a Cracked Artificial Egg waits in the egg output? | Answered 2026-12-21 (lead): "'Print failed' in red". A good egg shows "Done" in green | Answered |
-| D976 | F1.7 | Start, finished, lid open and lid close of the Egg Printer have no sound file. How do they come in? | Answered 2026-12-21 (lead): "Listening page during the build". The controller makes a page with playable candidates; the lead picks by ear; the four were silent until then. The picks: D977 | Answered |
-| D977 | F1.7 | Which sounds does the Egg Printer play at start, finished, lid open and lid close? | Answered 2026-12-21 (lead), by ear from the listening page: start 9 (`292_Notif_DialogueBox_Open`), finished 11 (`302_Notif_DialogueBox_Finish`), lid open 5 (`66_Staff_Gate_Open_03`), lid close 4 (`294_Staff_Gate_Close_03`; the lead typed "$", read as 4). `tools/machine-sounds/make_printer_sounds.py` makes the files at the loudness of the other machines | Answered |
+| D976 | F1.7 | Start, finished, lid open and lid close of the Egg Printer have no sound file. How do they come in? | Answered 2026-12-21 (lead): "Listening page during the build". The controller makes a page with playable candidates; the lead picks by ear; the four were silent until then. The picks: D978 | Answered |
+| D978 | F1.7 | Which sounds does the Egg Printer play at start, finished, lid open and lid close? | Answered 2026-12-21 (lead), by ear from the listening page: start 9 (`292_Notif_DialogueBox_Open`), finished 11 (`302_Notif_DialogueBox_Finish`), lid open 5 (`66_Staff_Gate_Open_03`), lid close 4 (`294_Staff_Gate_Close_03`; the lead typed "$", read as 4). `tools/machine-sounds/make_printer_sounds.py` makes the files at the loudness of the other machines | Answered |
 
 ## Change log
 
@@ -10861,4 +10861,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
-- **2026-12-21 (lead: Egg Printer):** D970 to D977. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
+- **2026-12-21 (lead: Egg Printer):** D970 to D976, D978. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
