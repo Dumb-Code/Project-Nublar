@@ -1,6 +1,6 @@
 # Machine tabs in small windows (D982, D983)
 
-**State:** built and reviewed on 2026-12-21 (`7c4f90a6`), after the lead's "Build it". Both loaders' GameTests passed. The acceptance lines wait for the shared in-game round.
+**State:** built and reviewed on 2026-12-21 (`7c4f90a6`), after the lead's "Build it". Both loaders' GameTests passed. The shared in-game round of 2026-12-21 passed (`MachineTabsClientGameTest`). Three golden crops of the conduit tab scenes still show the old look and wait for renewal.
 
 **Goal, in game:** the tabs of linked machines are never cut off by the top of the window. They lie behind the machine's screen, so the screen covers their lower part. In a window with too little room above, the screen slides down to give them as much room as there is.
 
@@ -50,8 +50,8 @@ Rules: `docs/java-best-practices.md`, `.claude/rules/gui.md`. Run `graphify quer
 
 ## Acceptance
 
-- [ ] At 240 GUI px, 10 px of each tab show on the Egg Printer and 18 px on the Fossil Processor, and a click on that part opens the machine.
-- [ ] No tab covers the frame of any machine, in any window.
+- [x] At 240 GUI px, 10 px of each tab show on the Egg Printer and 18 px on the Fossil Processor, and a click on that part opens the machine.
+- [x] No tab covers the frame of any machine, in any window.
 - [ ] In a window of h + 40 px or more, the screens stand where they stand today.
 - [ ] No slot, button or inventory row leaves the window at 320 × 240.
 
