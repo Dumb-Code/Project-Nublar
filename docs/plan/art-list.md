@@ -113,8 +113,8 @@ Status words:
 | Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
-| Eggs and hatching | 1 | 11 | 2 | 0 | 17 | 0 | 0 |
-| Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
+| Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
+| Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 2 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
@@ -128,11 +128,11 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **106** | **174** | **70** | **453** | **33** | **3** |
+| **Total (without guns)** | **250** | **108** | **174** | **70** | **451** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1086 (guns not included).
-- **Work left:** 803 rows (453 to make, 70 to export or convert, 174 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 803 rows (451 to make, 70 to export or convert, 174 to import, 108 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1542,23 +1542,22 @@ Egg model per species, from the REPO egg folders:
 - **Nest:** a female builds it from vanilla blocks, so it needs no art.
 - **Placed egg:** it is an entity.
 
-**To make (17)**
+**To make (16)**
 
 - Models (2): Broken placed egg (failed hatch) (placeholder); Play ball model.
 - Skins (7): Printed egg: `tall_3` model (placeholder), `normal` model (placeholder); Base egg texture for `tall_3` (Triceratops) (placeholder); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
 - Sounds (4, all placeholders): Egg wobble (rock tap); Egg crack; Hatch; Egg breaks.
-- Effects (1): Egg-break effect (failed print).
 - Sprites (3): Unincubated egg item (placeholder); Incubated egg item (placeholder); Play ball sprite.
 
 **To import (2)**
 
 - Skins (2): Natural egg: Tyrannosaurus, Velociraptor.
 
-**To check in game (11)**
+**To check in game (12)**
 
 - Models (6): Egg model: Brachiosaurus, Tyrannosaurus, Triceratops, Gallimimus, Velociraptor and Dilophosaurus; Shell pieces of the opening.
 - Skins (4): Printed egg: `tyrannosaurus` model, `velociraptor` model, `round` model; Crack stages.
-- Effects (1): Shell bits particle.
+- Effects (2): Shell bits particle; Egg-break effect (failed print).
 
 ### Models
 
@@ -1615,7 +1614,7 @@ Egg model per species, from the REPO egg folders:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Shell bits particle | Hatching | To check in game | F1.9 | Code-driven: vanilla item bits that take the shell texture of the egg model |
-| Egg-break effect (failed print) | The egg on the printer platform breaks on a failed print | Missing | F1.7 | Agent makes it (D330): the shell bits of the egg model, as the hatch |
+| Egg-break effect (failed print) | The egg on the printer platform breaks on a failed print | To check in game | F1.7 | Code-driven: the shell bits of the species' egg model, as the hatch. Agent makes it (D330) |
 
 ### Sprites
 
@@ -1655,9 +1654,9 @@ Milestone: Fossil to egg.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (6)**
+**To make (5)**
 
-- Skins (2): Chip texture swap per chip tier; Dye mask.
+- Skins (1): Chip texture swap per chip tier.
 - Sounds (1): Fault: no water or worn filter.
 - Sprites (3): Processor base; Processor body; Processor lid.
 
@@ -1665,9 +1664,9 @@ Milestone: Fossil to egg.
 
 - Nothing.
 
-**To fix (11)**
+**To fix (12)**
 
-- Skins (3): Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game); Console readout strip (check in game).
+- Skins (4): Dye mask (check in game); Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game); Console readout strip (check in game).
 - Sounds (4): Power-on sound (check in game); Working loop (check in game); Done (confirm shared); Fault: no power (confirm shared).
 - Sprites (2): Processor tanks (check in game); Processor (whole machine) (check in game).
 - GUI (2): Processor screen (check in game); Empty-slot icon: fossil (check in game).
@@ -1694,7 +1693,7 @@ Base, drum and lid cap:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
-| Dye mask | The cap, the band under it, the foot and the trim take the dye colour. No screen frame, meter or hazard stripe | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-fossil-processor.png (D539) |
+| Dye mask | The cap, the band under it, the foot and the trim take the dye colour. No screen frame, meter or hazard stripe | To check in game | F1.7 | MOD/textures/block/processor_dye_mask.png, made by tools/machine-looks/make_processor_looks.py --dye: a mask by code from the block texture, as for the Large Generator (D534). Agent makes it. No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-fossil-processor.png (D539) |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game. In the mod (F1.2 Task 13, 2026-12-11): the idle drum meters are empty track, the screens move with the power, the left drum meter shows the run, the right one the tank's water in blue, and the two columns move at random while a run works (D568). |
 | Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. In the mod (F1.4b Task 3, 2026-12-09): the housing is lighter, the lit pixel times 0.835 (D540). In the mod (F1.2 Task 13, 2026-12-11): the glass of the four screens and the fossil picture is black, and processor_lights_off.png is the texture with its lights off. |
 | Console readout strip | While a run works, the console screen scrolls a readout in the Processor's blues; idle, it is still (D569) | To check in game | F1.2 | Agent makes it (D483, D569): MOD/textures/machine/processor_readout.png, 8 × 20, a crop of the Sequencer's readout rows recoloured to the Processor's three blues, made by tools/machine-looks/processor_readout.py. In the mod (F1.2 Task 13, 2026-12-11). |

@@ -2447,15 +2447,15 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 
 Matches video 11:12-11:33.
 
-- [ ] The base first. Then the needle, the platform and the body, in any order.
+- [x] The base first. Then the needle, the platform and the body, in any order.
   - These are the video names, not the design doc's Chassis, Lid, Printer Frame and Dome.
 - [x] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
   - The developer splits them into bones (bone split below).
-- [ ] The F1.10 master and part code places each part. Only placed parts show.
+- [x] The F1.10 master and part code places each part. Only placed parts show.
 - [ ] The full machine looks like the current model `geo/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
   - Bones: `Printer` (root), `Panel` (platform: a plate of 14 by 14 px at y 2.5-3.5 and a flat plane of 16 by 14 px at y 3), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
   - The cable port (bone `power_port` under `Body`) shows with the body part (D973).
-- [ ] A creative-only item places a full Egg Printer (F1.10 rule).
+- [x] A creative-only item places a full Egg Printer (F1.10 rule).
 
 #### In scope: bone split (developer, no new art)
 
@@ -2482,25 +2482,25 @@ Matches video 11:38-12:33.
 
 #### In scope: function
 
-- [ ] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
+- [x] The printer takes the dinosaur-embryo syringe plus bone meal and gives the unincubated egg and the empty syringe (video 12:16-12:17).
   - The crafting step is gone since F1.6 (D933). There the old printer already takes the syringe and gives this egg.
-- [ ] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
+- [x] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
 - [ ] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
   - The egg output gets a cracked artificial egg, and the syringe output gets the empty syringe.
   - The bone meal stays in the gauge: a failed print uses none.
   - Test: force one failure, reload the world, and count each returned item once.
   - The artificial egg item stays in the game only as this failed-print result.
-- [ ] Time: 10 minutes by default. Chips: iron 8, gold 6, diamond 4 (video 12:11-12:20).
-- [ ] The printer saves its sensor and chip.
-- [ ] Use bone meal and refill on events, not one item per tick with a block update.
-- [ ] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
+- [x] Time: 10 minutes by default. Chips: iron 8, gold 6, diamond 4 (video 12:11-12:20).
+- [x] The printer saves its sensor and chip.
+- [x] Use bone meal and refill on events, not one item per tick with a block update.
+- [x] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
 - [x] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
 - [ ] The cracked artificial egg crafts into 3 bone meal (D974). The creative tab holds the cracked artificial egg.
   - The unincubated and incubated egg sprites need their own art first (Art list).
 
 #### In scope: upgrades and their looks
 
-- [ ] Chips (shared F1.10 items) set the print time. The Leveling Sensor removes the break chance.
+- [x] Chips (shared F1.10 items) set the print time. The Leveling Sensor removes the break chance.
 - [ ] Every upgrade changes the look. The chips and the sensor each get a texture swap on an existing bone. No new part.
   - The artist proposes the bones, and the lead approves them.
 
@@ -2508,23 +2508,23 @@ Matches video 11:38-12:33.
 
 The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
 
-- [ ] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
+- [x] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
   - `SequencerBlockEntity.useHeldItem`, `SequencerDyeCache` and `SequencerDyeTint` hold it today. An old Sequencer keeps its saved colour.
   - `MachineBlock` passes no click position to the machine today. The machine needs it to tell the glass from the body.
-- [ ] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
+- [x] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
 - [ ] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
 - [ ] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
   - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
   - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-egg-printer.png` (shell) and `docs/mockups/2026-12-08-dyes-egg-printer-glass.png` (glass).
-- [ ] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
+- [x] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-fossil-processor.png`.
 - [ ] Basic Generator: the black frame takes the body dye. The control panel, the side vents and the handle do not. The generator is no F1.10 machine, so it uses the shared dye rules from its own block.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-basic-generator.png`.
 
 #### In scope: power draw
 
-- [ ] The printer draws `power.machine_draw.printer.<chip>` only while a print makes progress. It draws zero while idle.
+- [x] The printer draws `power.machine_draw.printer.<chip>` only while a print makes progress. It draws zero while idle.
   - Values: 20 FE per tick at base, 26 iron, 37 gold, 58 diamond (the F1.10 run-cost rule).
   - The Leveling Sensor costs no extra power.
 - [ ] With no power, the print pauses and keeps its progress. The needle stops.
@@ -2557,7 +2557,7 @@ Matches video 11:44-11:55.
   - An egg model higher than the 10.5 px under the needle is drawn smaller in the printer: the Tyrannosaurus egg at 83 % (lead, 2026-12-21, D971).
 - [ ] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
 - [ ] With no job and no output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid, with only its outer faces drawn (lead, 2026-12-21, D972).
-- [ ] A failed print plays the egg-break effect on the platform egg.
+- [x] A failed print plays the egg-break effect on the platform egg.
 - [ ] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
@@ -2572,7 +2572,7 @@ Matches video 11:44-11:55.
 
 #### In scope: faults
 
-- [ ] The printer raises NO_POWER, NO_INPUT (a syringe that waits for bone meal; D818) and OUTPUT_FULL in the F1.10 fault mask.
+- [x] The printer raises NO_POWER, NO_INPUT (a syringe that waits for bone meal; D818) and OUTPUT_FULL in the F1.10 fault mask.
 
 #### Recipe rows
 
