@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
@@ -63,8 +64,9 @@ import net.neoforged.fml.config.ModConfig;
  * entity renderers, the menu screens, the colour layers and gene widgets,
  * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
  * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
- * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
- * and species projection. It is the one class of the Fabric module that names client classes.
+ * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch,
+ * species projection and growth clock. It is the one class of the Fabric module that names client
+ * classes.
  * It also registers the Sequencer's dye tint, and the disconnect hook clears its dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
@@ -136,8 +138,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
 
     /**
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
-     * species projection, the animal cards and the gene data, so the next world loads with its own
-     * values.
+     * species projection, the animal cards, the gene data and the growth clock's skipped ticks, so
+     * the next world loads with its own values.
      * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
      */
     private static void forgetServerData() {
@@ -146,6 +148,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
+        GrowthClock.clearSynced();
         SequencerDyeCache.client().clear();
     }
 

@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SynthesisRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -1216,6 +1217,31 @@ public final class GameTestInit {
                 "astoredpickstaysunsureateightypercentwhiletwogeneeditsfilltheslots",
                 () -> GenomeHatchGameTests
                         ::aStoredPickStaysUnsureAtEightyPercentWhileTwoGeneEditsFillTheSlots);
+        // F2.1: the growth clock and the hook of each data load. The type is registered here and
+        // not in TestMachineInit, because its package may not name this one (a new package cycle).
+        TestMachineInit.ENVIRONMENT_TYPES.register("growth_clock",
+                () -> GrowthClockTestEnvironment.CODEC);
+        TEST_FUNCTIONS.register("timeaddmovestheclockbyitsticksandsendsonepacket",
+                () -> GrowthClockGameTests::timeAddMovesTheClockByItsTicksAndSendsOnePacket);
+        TEST_FUNCTIONS.register("withnojumpnopacketgoesoutin200ticks",
+                () -> GrowthClockGameTests::withNoJumpNoPacketGoesOutIn200Ticks);
+        TEST_FUNCTIONS.register("abackwardtimesetaddsnothing",
+                () -> GrowthClockGameTests::aBackwardTimeSetAddsNothing);
+        TEST_FUNCTIONS.register("thenetherreadstheoverworldclock",
+                () -> GrowthClockGameTests::theNetherReadsTheOverworldClock);
+        TEST_FUNCTIONS.register("thedataloadhookranfortheserverstart",
+                () -> GrowthClockGameTests::theDataLoadHookRanForTheServerStart);
+        // F2.1: the fresh bone item.
+        TEST_FUNCTIONS.register("afreshboneofatyrannosaurusskullhasitsnameandthesourceremains",
+                () -> RemainsItemGameTests
+                        ::aFreshBoneOfATyrannosaurusSkullHasItsNameAndTheSourceRemains);
+        TEST_FUNCTIONS.register("afreshbonehasnoquality",
+                () -> RemainsItemGameTests::aFreshBoneHasNoQuality);
+        TEST_FUNCTIONS.register("thefreshbonemodelhasacaseforeverypieceofeveryshippedset",
+                () -> RemainsItemGameTests
+                        ::theFreshBoneModelHasACaseForEveryPieceOfEveryShippedSet);
+        TEST_FUNCTIONS.register("thefreshboneisinthecreativetab",
+                () -> RemainsItemGameTests::theFreshBoneIsInTheCreativeTab);
     }
 
     private GameTestInit() {

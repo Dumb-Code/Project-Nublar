@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
@@ -25,9 +26,9 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 /**
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
- * server's breeding switch, species projection, animal cards and gene data. FML loads this class on
- * the physical client only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML
- * picks the bus from the event type, and every event here is a game-bus event.
+ * server's breeding switch, species projection, animal cards, gene data and growth clock. FML loads
+ * this class on the physical client only ({@code value = Dist.CLIENT}). The annotation has no bus
+ * element: FML picks the bus from the event type, and every event here is a game-bus event.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */
@@ -57,9 +58,9 @@ public final class NeoForgeClientGameEvents {
     }
 
     /**
-     * Forgets the breeding switch, the species projection, the animal cards and the gene data that
-     * the server sent when the client leaves the world or server, so the next world loads its data
-     * with its own values.
+     * Forgets the breeding switch, the species projection, the animal cards, the gene data and the
+     * growth clock's skipped ticks that the server sent when the client leaves the world or server,
+     * so the next world loads its data with its own values.
      * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
      *
      * @param event the logging-out event of the client player
@@ -70,6 +71,7 @@ public final class NeoForgeClientGameEvents {
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
+        GrowthClock.clearSynced();
         SequencerDyeCache.client().clear();
     }
 

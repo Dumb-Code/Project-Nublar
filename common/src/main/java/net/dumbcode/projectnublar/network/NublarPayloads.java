@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.GrowthClockPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -92,7 +93,14 @@ public final class NublarPayloads {
             new ClientboundEntry<>(EditAnswerPayload.TYPE, EditAnswerPayload.STREAM_CODEC,
                     NublarPayloads::acceptEditAnswer),
             new ClientboundEntry<>(EditViewPayload.TYPE, EditViewPayload.STREAM_CODEC,
-                    NublarPayloads::acceptEditView));
+                    NublarPayloads::acceptEditView),
+            new ClientboundEntry<>(GrowthClockPayload.TYPE, GrowthClockPayload.STREAM_CODEC,
+                    GrowthClockPayload::handle));
+
+    static {
+        // Both loaders load this class to register the payloads, before a server starts.
+        GrowthClockPayload.installSender();
+    }
 
     /**
      * What the client does with each colour try from the server ({@link #acceptColourTrial});

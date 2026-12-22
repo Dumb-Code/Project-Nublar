@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:timeaddmovestheclockbyitsticksandsendsonepacket",
+  "function": "projectnublar:timeaddmovestheclockbyitsticksandsendsonepacket",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

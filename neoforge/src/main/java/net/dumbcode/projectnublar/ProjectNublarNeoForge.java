@@ -111,9 +111,12 @@ public class ProjectNublarNeoForge {
     /**
      * Counts each load and each reload of the server config file as a reload of the Sequencer's
      * rules ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab.
+     * Before that it logs the wrong values of the file ({@code SpeciesCoreConfig.logWrongValues}),
+     * once per load.
      */
     private static void countRules(ModConfig config) {
         if (config.getSpec() == NublarConfig.SERVER_SPEC) {
+            NublarConfig.species().logWrongValues();
             RuleReloads.changed();
         }
     }

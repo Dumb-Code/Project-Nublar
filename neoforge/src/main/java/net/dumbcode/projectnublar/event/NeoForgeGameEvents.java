@@ -1,22 +1,27 @@
 package net.dumbcode.projectnublar.event;
 
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
+import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.data.WeightClassReloadListener;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.GrowthClockPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.TriState;
 import net.minecraft.world.InteractionResult;
@@ -27,17 +32,20 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
  * data reload listeners, the recipe, species, animal card and gene data sync to clients, wire-spool
  * fence repair, fossil pouch pickup, pouch use on the Processor, the registration of the machine
- * tester commands ({@link MachineCommand}), the machine turbo reset at each server start and the
- * power network tick of each server level.
+ * tester commands ({@link MachineCommand}), the machine turbo reset at each server start, the
+ * power network tick of each server level, the growth clock's tick and join sync, the hook of each
+ * server data load, and the reset of the weight classes at each server stop.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -57,6 +65,7 @@ public final class NeoForgeGameEvents {
     public static void addReloadListeners(AddServerReloadListenersEvent event) {
         NeoForgePlatformHelper.serverReloadListeners().forEach(event::addListener);
         event.addDependency(Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
+        event.addDependency(Constants.modLoc("weight_classes"), Constants.modLoc("species"));
     }
 
     /**
@@ -110,6 +119,32 @@ public final class NeoForgeGameEvents {
         GeneDataSyncPayload payload = GeneDataReloadListener.syncPayload();
         event.getRelevantPlayers()
                 .forEach(player -> Services.NETWORK.sendToPlayer(player, payload));
+    }
+
+    /**
+     * Sends the growth clock's skipped ticks to the joining player. A {@code /reload} changes no
+     * clock, so it sends nothing: every later change goes out with the clock's own tick.
+     *
+     * @param event the data pack sync event of the join or the reload
+     */
+    @SubscribeEvent
+    public static void syncGrowthClock(OnDatapackSyncEvent event) {
+        ServerPlayer joining = event.getPlayer();
+        if (joining != null) {
+            Services.NETWORK.sendToPlayer(joining, new GrowthClockPayload(
+                    GrowthClock.get(joining.level().getServer()).skippedTicks()));
+        }
+    }
+
+    /**
+     * Runs {@link ReloadHooks#afterDataLoad} once after each server data load. NeoForge posts this
+     * event after the first data load of a server too, and once more for each {@code /reload}.
+     *
+     * @param event the server-side tags event, posted when the tags of the load are bound
+     */
+    @SubscribeEvent
+    public static void afterDataLoad(TagsUpdatedEvent.ServerDataLoad event) {
+        ReloadHooks.afterDataLoad(event.getRegistries());
     }
 
     /**
@@ -191,6 +226,18 @@ public final class NeoForgeGameEvents {
     }
 
     /**
+     * Forgets the last good weight class sheet when the server has stopped
+     * ({@link WeightClassReloadListener#forget}), so in single player it does not outlive its
+     * world. Not at a server start: the next world's data load runs before that.
+     *
+     * @param event the end of a server, after its worlds are saved
+     */
+    @SubscribeEvent
+    public static void forgetWeightClasses(ServerStoppedEvent event) {
+        WeightClassReloadListener.forget();
+    }
+
+    /**
      * Runs the power network manager of a server level at the end of the level's tick
      * ({@link PowerNetworkManager#tick}).
      *
@@ -200,6 +247,19 @@ public final class NeoForgeGameEvents {
     public static void tickPowerNetworks(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             PowerNetworkManager.get(level).tick(level);
+        }
+    }
+
+    /**
+     * Runs the growth clock at the end of each server level's tick ({@link GrowthClock#tick}); it
+     * looks at the overworld's day time only and skips the other levels.
+     *
+     * @param event the end of one level's tick, on the client or the server
+     */
+    @SubscribeEvent
+    public static void tickGrowthClock(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            GrowthClock.get(level.getServer()).tick(level);
         }
     }
 

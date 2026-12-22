@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.datagen;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
+import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
@@ -57,7 +58,8 @@ import java.util.stream.Collectors;
  * replaces the static fossil table, and the other forty check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
- * that every network reads.
+ * that every network reads. The four growth clock tests that move or watch the world's day time
+ * have one each too ({@link #CLOCK_ENVIRONMENTS}).
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -173,6 +175,18 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             CommonSwitchTestEnvironment> CONFIG_SWITCH_ENVIRONMENTS = Map.of(
                     environment("overloadtripsoffsharesthesupply"),
                     new CommonSwitchTestEnvironment("power.overload_trips", false));
+
+    /**
+     * The environments of the tests that move or watch the world's day time: the day time and the
+     * skipped ticks of the growth clock are put back at the end of their batch, also when a test
+     * fails, times out or is stopped ({@link GrowthClockTestEnvironment}). A new test that changes
+     * one of the two gets a key of its own here.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> CLOCK_ENVIRONMENTS =
+            Set.of(environment("timeaddmovestheclockbyitsticksandsendsonepacket"),
+                    environment("withnojumpnopacketgoesoutin200ticks"),
+                    environment("abackwardtimesetaddsnothing"),
+                    environment("thenetherreadstheoverworldclock"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -1099,7 +1113,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.
             speciesTest("arangechangelogsthecutgenesonetime"),
-            speciesTest("debugpresetchangesnothingandneedslevel2"));
+            speciesTest("debugpresetchangesnothingandneedslevel2"),
+            // The growth clock and the hook of each data load (F2.1), registered by GameTestInit.
+            // The quiet test counts 200 ticks; the others end within 10.
+            clockTest("timeaddmovestheclockbyitsticksandsendsonepacket", 40),
+            clockTest("withnojumpnopacketgoesoutin200ticks", 240),
+            clockTest("abackwardtimesetaddsnothing", 40),
+            clockTest("thenetherreadstheoverworldclock", 40),
+            machineTest("thedataloadhookranfortheserverstart", 20),
+            // The fresh bone item (F2.1), registered by GameTestInit.
+            fossilTest("afreshboneofatyrannosaurusskullhasitsnameandthesourceremains", 20),
+            fossilTest("afreshbonehasnoquality", 20),
+            fossilTest("thefreshbonemodelhasacaseforeverypieceofeveryshippedset", 20),
+            fossilTest("thefreshboneisinthecreativetab", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
@@ -1136,8 +1162,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
      * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
-     * ({@code projectnublar:common_config}), and the {@link #CONFIG_SWITCH_ENVIRONMENTS}, which
-     * get their switch environment ({@code projectnublar:common_config_switch}).
+     * ({@code projectnublar:common_config}), the {@link #CONFIG_SWITCH_ENVIRONMENTS}, which
+     * get their switch environment ({@code projectnublar:common_config_switch}), and the
+     * {@link #CLOCK_ENVIRONMENTS}, which get the growth clock environment
+     * ({@code projectnublar:growth_clock}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -1154,6 +1182,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         }
         if (NETWORK_LOOKUP_ENVIRONMENTS.contains(key)) {
             return new NetworkLookupTestEnvironment();
+        }
+        if (CLOCK_ENVIRONMENTS.contains(key)) {
+            return new GrowthClockTestEnvironment();
         }
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
@@ -1244,6 +1275,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
 
     /** A required machine test with its own config batch named after the test. */
     private static TestEntry configuredMachineTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true);
+    }
+
+    /**
+     * A required test that moves or watches the world's day time, alone in a growth clock
+     * environment named after the test; add that name to {@link #CLOCK_ENVIRONMENTS} too.
+     */
+    private static TestEntry clockTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true);
     }
 
