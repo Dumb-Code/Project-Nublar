@@ -70,7 +70,7 @@
     "hatchling_turn_rate_deg_per_tick": 15
   },
   "diet": {
-    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/tyrannosaurus_rex.json; it replaces the 1.20.1 diet_id. prey_preferences: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), each row's weight as a fraction. The weights carry no direction yet; on the card the rows are: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae); avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); no-go 0.95 (tyrannosauridae). The lead decides the format before F2.1 or F2.4 reads the key.",
+    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/tyrannosaurus_rex.json; it replaces the 1.20.1 diet_id. prey_preferences, avoids and never_attacks: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), split by D438. prey_preferences holds each row's weight as a fraction: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae). avoids and never_attacks have no weight; on the card the rows are: avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); no-go 0.95 (tyrannosauridae).",
     "diet": "projectnublar:tyrannosaurus_rex",
     "prey_preferences": {
       "ceratopsia": 0.51,
@@ -81,15 +81,17 @@
       "sauropodomorpha": 0.17,
       "thyreophora": 0.17,
       "pterosauromorpha": 0.17,
-      "compsognathidae": 0.17,
-      "paraves": 0.45,
-      "tetanurae": 0.45,
-      "spinosauridae": 0.8,
-      "allosauroidea": 0.8,
-      "abelisauroidea": 0.8,
-      "mosasauria": 0.8,
-      "tyrannosauridae": 0.95
-    }
+      "compsognathidae": 0.17
+    },
+    "avoids": [
+      "paraves",
+      "tetanurae",
+      "spinosauridae",
+      "allosauroidea",
+      "abelisauroidea",
+      "mosasauria"
+    ],
+    "never_attacks": ["tyrannosauridae"]
   },
   "fossil": {
     "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md); forest, taiga and swamp are twice the table's value (D543). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",

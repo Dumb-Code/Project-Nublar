@@ -101,6 +101,7 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
     @Override
     protected void start(E entity) {
         BrainUtil.setTargetOfEntity(entity, this.toTarget);
+        entity.setHuntTarget(this.toTarget);
         BrainUtil.clearMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
     }
 }

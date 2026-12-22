@@ -1,6 +1,7 @@
 {
-  "_basis": "entity_type: the registered entity id. clade absent: no source names it.",
+  "_basis": "entity_type: the registered entity id. clade: D963, default of the F2.1A plan, a name of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8).",
   "entity_type": "projectnublar:gallimimus",
+  "clade": "ornithomimosaurid",
   "stats": {
     "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 8 minutes.",
     "max_health": 40,

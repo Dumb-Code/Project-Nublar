@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are free-form clade names. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -18,7 +18,7 @@ How to read the table:
 | Key | Block | Type | Rule | Read by |
 | --- | --- | --- | --- | --- |
 | `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
-| `clade` | root | string | Optional. The key of other species' `prey_preferences` | planned: F2.1 |
+| `clade` | root | string | Optional. The clade of the species, which the prey lists of other species name (see "Clades and prey lists") | `CladeResolution` |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.1, F2.4 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
@@ -74,9 +74,9 @@ How to read the table:
 | `colour_families` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that often hatch in a colour near their lead layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `colour_links` | `look` | list of objects (see "Colour families and links") | Optional, default empty. Layers that always follow the colour of another layer. No Beta file sets it | `ColourUnits`, `SpeciesValidation` |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
-| `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
-| `avoids` | `diet` | list of strings | Optional, default empty. The clades that the species hunts only when it starves (D438). A clade is in one of `prey_preferences`, `avoids` and `never_attacks` at most | planned: F2.1 |
-| `never_attacks` | `diet` | list of strings | Optional, default empty. The clades that the species never hunts (D438). A clade is in one of the three lists at most | planned: F2.1 |
+| `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The clades that the species hunts, each with its weight. No code reads the weight yet: F2.4's prey score takes it. A clade is in one of `prey_preferences`, `avoids` and `never_attacks` at most | `PreyRules`; planned: F2.4 |
+| `avoids` | `diet` | list of strings | Optional, default empty. The clades that the species hunts only when it starves (D438). A clade is in one of the three lists at most | `PreyRules` |
+| `never_attacks` | `diet` | list of strings | Optional, default empty. The clades that the species never hunts (D438). A clade is in one of the three lists at most | `PreyRules` |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
 | `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
@@ -148,6 +148,53 @@ What a species file gets:
 - With a `body` block: the values of its class, each replaced by the value in the block. A class that the weight class file does not have stops the species file. The species then uses the mod's built-in file, and the log names the class. The built-in file also knows the mod's built-in classes, so a data pack that leaves out a class takes no species of the mod out of the game.
 - With no `body` block, for a species of the mod: the file loads with its own values and takes the `body` block of the mod's built-in file. The log gets one info line.
 - With no `body` block, for any other species: an adult mass of 400 kg, 8 ticks to full speed, a wade share of 0.55 and a waterline of 0.5. The log gets one warning.
+
+## Clades and prey lists
+
+A species file puts its prey into three lists of clades. The clade of the target decides what the hunter does:
+
+| The clade of the target is in | In game |
+| --- | --- |
+| `prey_preferences` | The species may hunt the target |
+| `avoids` | The species may hunt the target only when it starves (its hunger is 0) |
+| `never_attacks` | The species never hunts the target |
+| no list, or the target has no clade | The lists say nothing: the species hunts the target by its other rules, as it hunts a cow, a pig or a player |
+
+The lists do not replace the other hunt rules: a hunter that does not starve also leaves a target that is stronger than it is, and no hunter takes its own species. They judge a hunt only, not the fight of two large carnivores over their place. A hunt ends when its prey comes into a clade that the hunter avoids or never attacks, for example after a `/reload`.
+
+The clades of the shipped species:
+
+| Species | `clade` |
+| --- | --- |
+| Tyrannosaurus | `tyrannosauridae` |
+| Triceratops | `ceratopsia` |
+| Gallimimus | `ornithomimosaurid` |
+| Brachiosaurus | `sauropodomorpha` |
+| Velociraptor | `paraves` |
+| Dilophosaurus | none |
+
+Only the Tyrannosaurus has prey lists. It avoids `paraves` and never attacks `tyrannosauridae`, so it hunts a Velociraptor only when it starves, and never another Tyrannosaurus.
+
+### Animals of other mods
+
+An entity type with no species file takes its clade from an entity type tag, `projectnublar:clade/<clade>`. The mod ships no such tag. A data pack adds one in `data/projectnublar/tags/entity_type/clade/<clade>.json`:
+
+```json
+{
+  "values": [
+    "minecraft:pig",
+    { "id": "othermod:deer", "required": false }
+  ]
+}
+```
+
+Set `required` to `false` for an animal of another mod. Then the tag also loads when that mod is not there.
+
+At each data load, the log gets one warning for each of these faults:
+
+- A type that has a species file is in a clade tag. The tag has no effect on it, because the clade comes from the species file.
+- A type is in more than one clade tag. It gets no clade. The warning names the type and the tags.
+- A species file has unknown names in its prey lists: `<id>: <n> unknown prey clades: <names>`. The file loads, and an unknown name has no effect. A name is known when a loaded species has it as its `clade`, when a clade tag has it, or when it is one of the 16 clades of the Tyrannosaurus prey table (`docs/codebase-analysis.md`, "Prey preferences on the card").
 
 ## Colour palettes
 

@@ -29,6 +29,7 @@ public final class ReloadHooks {
         Objects.requireNonNull(registries, "registries");
         runs.incrementAndGet();
         ReferenceReport.afterReload();
+        CladeResolution.rebuild(registries);
     }
 
     /** Returns how many data loads this game has finished; for tests. */
