@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:largegeneratortripkeepsitslinepriceuntilanothersourcejoins",
+  "max_ticks": 44,
+  "structure": "projectnublar:herd_arena"
+}

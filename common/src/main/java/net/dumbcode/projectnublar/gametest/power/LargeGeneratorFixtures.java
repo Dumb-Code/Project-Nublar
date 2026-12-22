@@ -1,15 +1,19 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,6 +32,30 @@ import net.minecraft.world.phys.Vec3;
  */
 public record LargeGeneratorFixtures(
         GameTestHelper helper, ServerPlayer player, LargeGeneratorBlockEntity core) {
+    static final BlockPos CORE = new BlockPos(6, 1, 6);
+
+    static LargeGeneratorFixtures place(GameTestHelper helper) {
+        return place(helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
+    }
+
+    static LargeGeneratorFixtures beside(GameTestHelper helper) {
+        BlockPos next = CORE.east(2);
+        return place(helper, makeMenuPlayer(helper, next), next, Direction.NORTH);
+    }
+
+    // SplitRun uses absolute positions far outside the arena. Its chunks must already be ready.
+    static LargeGeneratorFixtures placeInRun(GameTestHelper helper, BlockPos pos) {
+        ServerPlayer player = makeMenuPlayer(helper, CORE);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+        var result = tryPlace(player, pos, Direction.NORTH);
+        helper.assertTrue(result.consumesAction(), "placement failed at " + pos);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "placed item");
+        return new LargeGeneratorFixtures(
+                helper,
+                player,
+                GridMemoryFixtures.blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class));
+    }
+
     /** Places with the registered item and checks the result and the player's stack. */
     public static LargeGeneratorFixtures place(
             GameTestHelper helper, ServerPlayer player, BlockPos core, Direction facing) {
@@ -82,6 +110,68 @@ public record LargeGeneratorFixtures(
         storage.setEnergy(storage.getCapacity());
     }
 
+    int stored() {
+        return core.getEnergyStorage().getEnergy();
+    }
+
+    void assertStored(int expected) {
+        helper.assertValueEqual(stored(), expected, "stored FE at " + core.getBlockPos());
+    }
+
+    void assertState(State expected) {
+        helper.assertValueEqual(core.breakerState(), expected, "breaker at " + core.getBlockPos());
+        helper.assertValueEqual(core.isTripped(), expected == State.TRIPPED, "trip");
+        helper.assertValueEqual(
+                core.isSwitchedOn(), expected == State.ON || expected == State.TRIPPED, "switch");
+    }
+
+    void click(State expected) {
+        var menu = player.containerMenu;
+        helper.assertTrue(pump().consumesAction(), "pump use was refused");
+        helper.assertTrue(player.containerMenu == menu, "pump opened a menu");
+        assertState(expected);
+    }
+
+    CompoundTag save() {
+        return core.saveWithoutMetadata(helper.getLevel().registryAccess());
+    }
+
+    CompoundTag update() {
+        return core.getUpdateTag(helper.getLevel().registryAccess());
+    }
+
+    LargeGeneratorBlockEntity copy(CompoundTag tag) {
+        var copy = new LargeGeneratorBlockEntity(core.getBlockPos(), core.getBlockState());
+        copy.setLevel(helper.getLevel());
+        GridMemoryFixtures.load(helper, copy, tag);
+        return copy;
+    }
+
+    LargeGeneratorFixtures reload() {
+        var restored = copy(save());
+        var level = helper.getLevel();
+        level.removeBlockEntity(core.getBlockPos());
+        level.setBlockEntity(restored);
+        helper.assertTrue(level.getBlockEntity(core.getBlockPos()) == restored, "reload failed");
+        return new LargeGeneratorFixtures(helper, player, restored);
+    }
+
+    // Start a network test from a running save. The next real burn precedes the first feed.
+    void running(int storedFe) {
+        fuel(1);
+        CompoundTag tag = save();
+        tag.putBoolean("switched_off", false);
+        tag.putInt("energy", storedFe);
+        GridMemoryFixtures.load(helper, core, tag);
+        assertState(State.ON);
+    }
+
+    void ageBurnClock(int ticks) {
+        CompoundTag tag = save();
+        tag.putLong("last_burn_game_time", helper.getLevel().getGameTime() - ticks);
+        GridMemoryFixtures.load(helper, core, tag);
+    }
+
     /** Uses the middle of the pump face on cell 11, inside the handle box in every facing. */
     public InteractionResult pump() {
         Direction facing = core.getBlockState().getValue(LargeGeneratorBlock.FACING);
@@ -124,7 +214,7 @@ public record LargeGeneratorFixtures(
 
     /** Clicks the pump and resumes the test sequence at the expected engine start. */
     public GameTestSequence startAndRun() {
-        helper.assertTrue(pump().consumesAction(), "pump use was refused");
+        click(State.STARTING);
         return helper.startSequence().thenIdle(63);
     }
 }

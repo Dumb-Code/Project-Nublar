@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:largegeneratorupdatetagservesafreshclient",
+  "max_ticks": 67,
+  "structure": "projectnublar:herd_arena"
+}

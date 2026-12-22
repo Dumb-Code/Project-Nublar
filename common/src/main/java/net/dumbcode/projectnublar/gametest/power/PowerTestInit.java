@@ -470,6 +470,200 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratorpartshowsthecoreshoverlines",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorPartShowsTheCoresHoverLines);
+        TEST_FUNCTIONS.register(
+                "largegeneratorstartsoff",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorStartsOff);
+        TEST_FUNCTIONS.register(
+                "largegeneratorpumpclickstartsitattick63",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorPumpClickStartsItAtTick63);
+        TEST_FUNCTIONS.register(
+                "largegeneratorignoresaclickwhilestarting",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorIgnoresAClickWhileStarting);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsecondclickswitchesitoff",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorSecondClickSwitchesItOff);
+        TEST_FUNCTIONS.register(
+                "largegeneratorignoresaclickintheoffstroke",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorIgnoresAClickInTheOffStroke);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsneakclickpumps",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorSneakClickPumps);
+        TEST_FUNCTIONS.register(
+                "largegeneratorkeepseachstateacrossareload",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorKeepsEachStateAcrossAReload);
+        TEST_FUNCTIONS.register(
+                "largegeneratorendsasavedstartatitsowntick",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorEndsASavedStartAtItsOwnTick);
+        TEST_FUNCTIONS.register(
+                "largegeneratorupdatetagservesafreshclient",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorUpdateTagServesAFreshClient);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsyncsastateedgeonceatthenexttick",
+                () ->
+                        LargeGeneratorBreakerGameTests
+                                ::largeGeneratorSyncsAStateEdgeOnceAtTheNextTick);
+        TEST_FUNCTIONS.register(
+                "largegeneratormakes800fepertick",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorMakes800FePerTick);
+        TEST_FUNCTIONS.register(
+                "largegeneratorburnsonecoalfor3200ticks",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorBurnsOneCoalFor3200Ticks);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbufferstopsat80000",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorBufferStopsAt80000);
+        TEST_FUNCTIONS.register(
+                "largegeneratorburnsitsslotsinreadingorder",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorBurnsItsSlotsInReadingOrder);
+        TEST_FUNCTIONS.register(
+                "largegeneratortimeawayburnsfuelandmakesnoenergy",
+                () ->
+                        LargeGeneratorBreakerGameTests
+                                ::largeGeneratorTimeAwayBurnsFuelAndMakesNoEnergy);
+        TEST_FUNCTIONS.register(
+                "largegeneratoremptyslotleavesnofuelkey",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorEmptySlotLeavesNoFuelKey);
+        TEST_FUNCTIONS.register(
+                "largegeneratorruns80postsandridesat81",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorRuns80PostsAndRidesAt81);
+        TEST_FUNCTIONS.register(
+                "largegeneratorpays396feedsthentrips",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorPays396FeedsThenTrips);
+        TEST_FUNCTIONS.register(
+                "largegeneratorstaystrippeduntiltwopumpclicks",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorStaysTrippedUntilTwoPumpClicks);
+        TEST_FUNCTIONS.register(
+                "largegeneratordoesnottripwhentheloadfallsintime",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorDoesNotTripWhenTheLoadFallsInTime);
+        TEST_FUNCTIONS.register(
+                "largegeneratordropsitsrideflagwhenthenetworkisbuiltagain",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorDropsItsRideFlagWhenTheNetworkIsBuiltAgain);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridefollowsarisingload",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorRideFollowsARisingLoad);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridelastswhiletheconsumerstakelittle",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorRideLastsWhileTheConsumersTakeLittle);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsyncsitsenergyevery4ticksonaride",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorSyncsItsEnergyEvery4TicksOnARide);
+        TEST_FUNCTIONS.register(
+                "largegeneratordoorandmenuagreeonthestoredenergy",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorDoorAndMenuAgreeOnTheStoredEnergy);
+        TEST_FUNCTIONS.register(
+                "largegeneratorextrasequaltheneedwithtworiders",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorExtrasEqualTheNeedWithTwoRiders);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridegivesnoextratoanoutsidecable",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorRideGivesNoExtraToAnOutsideCable);
+        TEST_FUNCTIONS.register(
+                "largegeneratorandbasicpay1000and200andtriptogether",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorAndBasicPay1000And200AndTripTogether);
+        TEST_FUNCTIONS.register(
+                "largegeneratorriderwithoutfuelgivesnoreserveandshowsnofuel",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorRiderWithoutFuelGivesNoReserveAndShowsNoFuel);
+        TEST_FUNCTIONS.register(
+                "largegeneratordoesnottripattheendofitsfuel",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorDoesNotTripAtTheEndOfItsFuel);
+        TEST_FUNCTIONS.register(
+                "largegeneratorthatisoffisnottrippedanditsbufferisheld",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorThatIsOffIsNotTrippedAndItsBufferIsHeld);
+        TEST_FUNCTIONS.register(
+                "largegeneratorthatstartsjoinsatrippednetwork",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorThatStartsJoinsATrippedNetwork);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridesanoverloadinitspoweronshow",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorRidesAnOverloadInItsPowerOnShow);
+        TEST_FUNCTIONS.register(
+                "largegeneratorreloadinaridedecidesagain",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorReloadInARideDecidesAgain);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcreativekeepsthenetworkpowered",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorCreativeKeepsTheNetworkPowered);
+        TEST_FUNCTIONS.register(
+                "largegeneratortripsdisabledduringridesharessupply",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorTripsDisabledDuringRideSharesSupply);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridepaysforcopperandgold",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorRidePaysForCopperAndGold);
+        TEST_FUNCTIONS.register(
+                "largegeneratortripkeepsitslinepriceuntilanothersourcejoins",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorTripKeepsItsLinePriceUntilAnotherSourceJoins);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsmallreservetripswithoutpaying",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorSmallReserveTripsWithoutPaying);
+        TEST_FUNCTIONS.register(
+                "largegeneratorkepttripletsanotherride",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorKeptTripLetsAnotherRide);
+        TEST_FUNCTIONS.register(
+                "largegeneratorkepttripholdsanoffneighbour",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorKeptTripHoldsAnOffNeighbour);
+        TEST_FUNCTIONS.register(
+                "largegeneratorjoinsatrippedbasicandtripsatonce",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorJoinsATrippedBasicAndTripsAtOnce);
+        TEST_FUNCTIONS.register(
+                "largegeneratoroffbufferdelaysreserveuse",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorOffBufferDelaysReserveUse);
+        TEST_FUNCTIONS.register(
+                "largegeneratorstoppedriderdrainsalone",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorStoppedRiderDrainsAlone);
+        TEST_FUNCTIONS.register(
+                "largegeneratorstoppedriderisheldbythebasic",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorStoppedRiderIsHeldByTheBasic);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsecondstartendstheride",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorSecondStartEndsTheRide);
+        TEST_FUNCTIONS.register(
+                "largegeneratorsharedconsumerstayspowered",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorSharedConsumerStaysPowered);
+        TEST_FUNCTIONS.register(
+                "largegeneratorrideendswithnotriponanopennetwork",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorRideEndsWithNoTripOnAnOpenNetwork);
+        TEST_FUNCTIONS.register(
+                "largegeneratorridewaitsingridmemory",
+                () -> LargeGeneratorOverloadGameTests::largeGeneratorRideWaitsInGridMemory);
+        TEST_FUNCTIONS.register(
+                "largegeneratorquietmixedgridkeepsitspathsandsums",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::largeGeneratorQuietMixedGridKeepsItsPathsAndSums);
     }
 
     private PowerTestInit() {
