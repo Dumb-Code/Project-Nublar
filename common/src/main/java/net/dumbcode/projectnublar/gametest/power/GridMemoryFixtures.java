@@ -13,11 +13,13 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -91,6 +93,30 @@ final class GridMemoryFixtures {
                 SectionPos.blockToSectionCoord(
                         origin.getX() - FAR_WEST_BLOCKS - region * REGION_BLOCKS),
                 SectionPos.blockToSectionCoord(origin.getZ()));
+    }
+
+    /**
+     * Returns {@code check} for a wait on chunks to load, tick, unload or come back: when it fails,
+     * the server gives its chunk and disk threads the real time of one tick before the next try.
+     *
+     * <p>A GameTest server starts each tick as soon as the last one ends, so a test that is alone
+     * in its batch can use up 1200 ticks in 0.2 seconds. Chunks and their entities load and save on
+     * other threads, which need real time, and a chunk ticks no block entity until its entities
+     * have loaded. With this wait, a tick limit gives those threads the time that it gives them on
+     * a running server. The check comes first, at the same point of the tick as without the wait,
+     * so the test sees a change in the tick after the chunk work made it.
+     */
+    static Runnable chunkWait(GameTestHelper helper, Runnable check) {
+        return () -> {
+            try {
+                check.run();
+            } catch (GameTestAssertException notYet) {
+                ServerLevel level = helper.getLevel();
+                long tickEnd = Util.getNanos() + level.tickRateManager().nanosecondsPerTick();
+                level.getServer().managedBlock(() -> Util.getNanos() >= tickEnd);
+                throw notYet;
+            }
+        };
     }
 
     /** Returns true when the chunk is loaded now ({@code getChunkNow}); it loads nothing. */
@@ -202,15 +228,15 @@ final class GridMemoryFixtures {
             }
         }
 
-        /** Fails while a chunk is unloaded or either endpoint cannot tick block entities. */
+        /** Fails unless every chunk of the run is loaded and ticks block entities. */
         void assertReadyForPlacement() {
             assertAllLoaded();
-            this.helper.assertTrue(
-                    this.level.isPositionTickingWithEntitiesLoaded(this.home.pack()),
-                    "the home chunk is not ready to tick block entities");
-            this.helper.assertTrue(
-                    this.level.isPositionTickingWithEntitiesLoaded(this.away.pack()),
-                    "the generator chunk is not ready to tick block entities");
+            for (int x = this.home.x(); x <= this.away.x(); x++) {
+                ChunkPos chunk = new ChunkPos(x, this.home.z());
+                this.helper.assertTrue(
+                        this.level.isPositionTickingWithEntitiesLoaded(chunk.pack()),
+                        "the chunk " + chunk + " is not ready to tick block entities");
+            }
         }
 
         /** Fails while the away chunk is loaded. */

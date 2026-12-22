@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR_Y;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.UNLOADED_CHUNKS_APART;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.load;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
@@ -35,8 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * aconsumerleftonnonetworkgoesunpowered} (a few ticks to fill, then 2 + 37 ticks); 60 for {@code
  * afullpoweredconsumerfromasavedrainsagain} (a few ticks to fill, then 3 ticks); 1200 for {@code
  * anetworkwithanawaygeneratordoesnottrip} (the chunks load and the machines start, the away chunk
- * goes, then about 5 + 20 ticks, and the away chunk loads again; in a full suite the server can
- * spend hundreds of ticks on these chunk changes); 200 for {@code
+ * goes, then about 5 + 20 ticks, and the away chunk loads again); 200 for {@code
  * aconsumeratanunloadedchunkedgekeepsitsflag} (the chunks load and the consumer fills, the away
  * chunk goes, then 2 ticks, and the away chunk loads again).
  */
@@ -166,7 +166,7 @@ public final class GridMemoryEdgeGameTests {
         ShareWatch[] watch = new ShareWatch[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     run.placeGenerator().setItem(0, new ItemStack(Items.COAL));
@@ -178,7 +178,7 @@ public final class GridMemoryEdgeGameTests {
                 })
                 .thenWaitUntil(() -> assertWorking(helper, machines, MACHINES - 1))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
                     machines[MACHINES - 1] = placeWorkingMachine(run, MACHINES - 1);
                 })
@@ -196,7 +196,7 @@ public final class GridMemoryEdgeGameTests {
                             watch[0].check(helper);
                         })
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
                 .thenExecute(() -> {
                     for (int i = 0; i < MACHINES; i++) {
                         run.clearMachine(i, machines[i]);
@@ -224,7 +224,7 @@ public final class GridMemoryEdgeGameTests {
         int[] edgeFe = new int[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     fillBuffer(run.placeGenerator());
@@ -232,14 +232,14 @@ public final class GridMemoryEdgeGameTests {
                 })
                 .thenWaitUntil(() -> assertFullAndPowered(helper, edge[0], "the edge consumer"))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
                     edgeFe[0] = edge[0].energyFe();
                     run.placeConsumer(0);
                 })
                 .thenExecuteAfter(JOIN_TICKS, () -> assertEdgeKept(helper, run, edge[0], edgeFe[0]))
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
                 .thenExecute(() -> {
                     ServerLevel level = helper.getLevel();
                     BlockState air = Blocks.AIR.defaultBlockState();
@@ -261,7 +261,7 @@ public final class GridMemoryEdgeGameTests {
         BlockPos consumer = run.generatorPos.north();
         GeneratorBlockEntity[] far = new GeneratorBlockEntity[1];
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     far[0] = run.placeHomeGenerator();
@@ -271,7 +271,7 @@ public final class GridMemoryEdgeGameTests {
                 })
                 .thenWaitUntil(() -> assertBothOffering(run, consumer))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecuteAfter(
                         1,
                         () -> {
@@ -283,8 +283,8 @@ public final class GridMemoryEdgeGameTests {
                             assertLineLoss(run, consumer, run.runLength() * 25);
                             run.setAwayForced(true);
                         })
-                .thenWaitUntil(run::assertAllLoaded)
-                .thenWaitUntil(() -> assertBothOffering(run, consumer))
+                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
+                .thenWaitUntil(chunkWait(helper, () -> assertBothOffering(run, consumer)))
                 .thenExecute(() -> {
                     run.level.setBlockAndUpdate(consumer, Blocks.AIR.defaultBlockState());
                     run.clear(0, null);
