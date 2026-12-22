@@ -7656,6 +7656,7 @@ Found by the F1.11 reviews. They matter once fence posts and pylons become flag 
 - A consumer on a powered network and an unpowered network keeps "powered" when the powered side is cut.
 - An endpoint that spans several cells needs its edge check by contact, not by one cell.
 - A network whose conductors sat in a chunk at level 34 is not rebuilt when that chunk comes back.
+- `PowerNetwork` counts supply from `hasFuel`, but the price needs an offer. This can cause a very rare needless trip (found by the F1.11b review).
 
 #### Today in the code
 
@@ -8590,6 +8591,10 @@ BH.1 removes dead code and makes a large park run at full speed on a server.
 - `Dinosaur.detectNewDay` casts the clock to `int` before it divides. Divide first.
 - `/data merge entity` on a live dinosaur drops its pending days-without-food and days-without-water counts until the next save and load. Keep the counts (D466).
 - Hunger, thirst and stamina are plain server fields at full precision, and every server rule reads them. A synced copy changes only when its value rounded to a step of 0.5 changes. An animal whose need values do not change sends no need data. The hover box and the Debug Stick read server values. If F2.1 keeps a synced head position, it syncs the offset from the entity in steps of 0.005 block (BD-39, row G149a; designs in `reports/Book of Dragons and FAUNA Engine designs.md`).
+- A structure pasted mirrored breaks every machine of more than one block: `MachineBlock` and the Large Generator have no mirror rule (F1.11b review).
+- After F3+T a machine's running loop stays silent until its next sync (F1.11b review).
+- `SyncingContainerBlockEntity`: the `setItem` with three arguments can write into an empty list (feeder, Incubator). Nothing reaches it today (F1.11b review).
+- `MachineBlock` has no `isPathfindable` rule (F1.11b review).
 
 #### Profiling
 
@@ -8725,6 +8730,7 @@ BH.3 proves, with agent tests only, that Nublar works beside popular mods.
 - [ ] **Popular mods by category** (the lead's list): entity, world gen, food, utility, tech, transportation, storage, magic, economy, adventure, game mechanics, optimization, management. The package plan picks the most-downloaded 26.2 mods of each category whose features meet Nublar's (spawns, biomes, items, recipes, energy, storage, entity AI), from public download counts.
 - [ ] Each mod runs as a test-only mod in an agent client or server GameTest run. It is downloaded from its official page with the lead's yes, free version only, and never shipped or declared as a dependency.
 - [ ] A fault found: fix it in Nublar where Nublar is wrong. Otherwise record the mod, its version and what breaks, for the release notes.
+- [ ] On NeoForge the Basic Generator offers no item access to the pipes of other mods. Add it (F1.11b review).
 
 **Acceptance:** each listed mod has an agent GameTest run beside Nublar with its result recorded; every Nublar-side fault found is fixed.
 
