@@ -46,6 +46,7 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                 BlockInit.CARNIVORE_FEEDER_ONE,
                 BlockInit.BASIC_GENERATOR,
                 BlockInit.CREATIVE_GENERATOR,
+                BlockInit.LARGE_GENERATOR,
                 BlockInit.POWER_CONDUIT,
                 BlockInit.GOLD_POWER_CONDUIT
                 )

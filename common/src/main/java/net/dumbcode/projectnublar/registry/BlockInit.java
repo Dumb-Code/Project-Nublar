@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.HighSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.IncubatorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LowSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
@@ -24,10 +25,13 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.item.GeoMultiBlockItem;
+import net.dumbcode.projectnublar.item.LargeGeneratorItem;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -95,6 +99,11 @@ public class BlockInit {
             properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.BASIC));
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
             properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
+    /** One block and one item for the entire Large Generator. */
+    public static final DeferredSupplier<Block> LARGE_GENERATOR = registerBlock("large_generator",
+            properties -> new LargeGeneratorBlock(properties.noOcclusion()),
+            block -> () -> new LargeGeneratorItem(block.get(),
+                    ItemInit.getItemProperties("large_generator").useBlockDescriptionPrefix()));
 
     public static DeferredSupplier<BlockEntityType<EggPrinterBlockEntity>> EGG_PRINTER_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("egg_printer",
@@ -114,6 +123,16 @@ public class BlockInit {
             BLOCK_ENTITIES.register("basic_generator",
                     () -> new BlockEntityType<>(GeneratorBlockEntity::new,
                             Set.of(BASIC_GENERATOR.get(), CREATIVE_GENERATOR.get())));
+    /** Fuel inventory and power source at cell zero. */
+    public static final DeferredSupplier<BlockEntityType<LargeGeneratorBlockEntity>>
+            LARGE_GENERATOR_BLOCK_ENTITY = BLOCK_ENTITIES.register("large_generator",
+                    () -> new BlockEntityType<>(LargeGeneratorBlockEntity::new,
+                            Set.of(LARGE_GENERATOR.get())));
+    /** The fifteen other conducting cells of the same block. */
+    public static final DeferredSupplier<BlockEntityType<LargeGeneratorPartBlockEntity>>
+            LARGE_GENERATOR_PART_BLOCK_ENTITY = BLOCK_ENTITIES.register("large_generator_part",
+                    () -> new BlockEntityType<>(LargeGeneratorPartBlockEntity::new,
+                            Set.of(LARGE_GENERATOR.get())));
 
     // Feeders.
     public static DeferredSupplier<Block> CARNIVORE_FEEDER_ONE = registerBlock("carnivore_feeder_one",

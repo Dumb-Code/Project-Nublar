@@ -393,6 +393,83 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "anoldconduitblockentityloadsonthecable",
                 () -> IdAliasGameTests::anOldConduitBlockEntityLoadsOnTheCable);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbaseshiftclickstopsafteronemove",
+                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickStopsAfterOneMove);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbaseshiftclickfillsseveralfuelslots",
+                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickFillsSeveralFuelSlots);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbasepushestoanewcableonthenexttick",
+                () -> PowerInteropGameTests::largeGeneratorBasePushesToANewCableOnTheNextTick);
+        TEST_FUNCTIONS.register(
+                "largegeneratoritemplacessixteencellsineachfacing",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorItemPlacesSixteenCellsInEachFacing);
+        TEST_FUNCTIONS.register(
+                "largegeneratorneedsallsixteencellsfree",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorNeedsAllSixteenCellsFree);
+        TEST_FUNCTIONS.register(
+                "largegeneratorisrefusedbyanentityinanycell",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorIsRefusedByAnEntityInAnyCell);
+        TEST_FUNCTIONS.register(
+                "largegeneratorisrefusedaroundtheplayer",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorIsRefusedAroundThePlayer);
+        TEST_FUNCTIONS.register(
+                "largegeneratorisrefusedatthebuildheightandtheworldborder",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorIsRefusedAtTheBuildHeightAndTheWorldBorder);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbreakswholefromeachcellwithoneitemandthefuelonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorBreaksWholeFromEachCellWithOneItemAndTheFuelOnce);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcreativebreakdropsnoitembutthefuel",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorCreativeBreakDropsNoItemButTheFuel);
+        TEST_FUNCTIONS.register(
+                "largegeneratorexplosiondropsatmostoneitem",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorExplosionDropsAtMostOneItem);
+        TEST_FUNCTIONS.register(
+                "largegeneratorleavesthegeneratorbesideitwhole",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorLeavesTheGeneratorBesideItWhole);
+        TEST_FUNCTIONS.register(
+                "largegeneratorcorefindsagapafteraloadandbreaksonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorCoreFindsAGapAfterALoadAndBreaksOnce);
+        TEST_FUNCTIONS.register(
+                "largegeneratororphancellgoesatitsnextuse",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorOrphanCellGoesAtItsNextUse);
+        TEST_FUNCTIONS.register(
+                "largegeneratortakesfuelfromahopperonapartcell",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorTakesFuelFromAHopperOnAPartCell);
+        TEST_FUNCTIONS.register(
+                "largegeneratorpartgivesnoslotwithoutaloadedcore",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorPartGivesNoSlotWithoutALoadedCore);
+        TEST_FUNCTIONS.register(
+                "largegeneratorgivesenergythroughapartcell",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorGivesEnergyThroughAPartCell);
+        TEST_FUNCTIONS.register(
+                "largegeneratorjoinsonenetworkwithonesourcefromanycell",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorJoinsOneNetworkWithOneSourceFromAnyCell);
+        TEST_FUNCTIONS.register(
+                "largegeneratorgetsthelongconduitarmatanycell",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorGetsTheLongConduitArmAtAnyCell);
+        TEST_FUNCTIONS.register(
+                "largegeneratorgivesnocomparatorsignal",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorGivesNoComparatorSignal);
+        TEST_FUNCTIONS.register(
+                "largegeneratorpartshowsthecoreshoverlines",
+                () -> LargeGeneratorBlockGameTests::largeGeneratorPartShowsTheCoresHoverLines);
     }
 
     private PowerTestInit() {
@@ -407,14 +484,5 @@ public final class PowerTestInit {
         BLOCKS.register();
         BLOCK_ENTITIES.register();
         TEST_FUNCTIONS.register();
-        TEST_FUNCTIONS.register(
-                "largegeneratorbaseshiftclickstopsafteronemove",
-                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickStopsAfterOneMove);
-        TEST_FUNCTIONS.register(
-                "largegeneratorbaseshiftclickfillsseveralfuelslots",
-                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickFillsSeveralFuelSlots);
-        TEST_FUNCTIONS.register(
-                "largegeneratorbasepushestoanewcableonthenexttick",
-                () -> PowerInteropGameTests::largeGeneratorBasePushesToANewCableOnTheNextTick);
     }
 }

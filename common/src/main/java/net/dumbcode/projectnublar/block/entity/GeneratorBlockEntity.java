@@ -980,6 +980,25 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.fuel.set(pSlot, pStack);
     }
 
+    /**
+     * Writes a fuel slot for NeoForge transfers, including snapshots and rollbacks. NeoForge's
+     * inherited setter writes to the empty pick-block list. Only NeoForge declares this overload,
+     * so common code cannot mark it {@code @Override}.
+     *
+     * @implSpec Calls {@link #setItem(int, ItemStack)} and leaves {@code setChanged()} to the
+     *     wrapper at commit when a transaction is open.
+     * @param slot index in this generator's fuel inventory
+     * @param stack new contents
+     * @param insideTransaction whether the caller defers notification until commit
+     * @throws IndexOutOfBoundsException if the slot is outside the fuel inventory
+     */
+    public void setItem(int slot, ItemStack stack, boolean insideTransaction) {
+        setItem(slot, stack);
+        if (!insideTransaction) {
+            setChanged();
+        }
+    }
+
     /** Returns true for fuel only ({@link FuelValues#isFuel}); hoppers obey it too. */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {

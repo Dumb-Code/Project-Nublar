@@ -136,6 +136,8 @@ public class ModModelProvider extends ModelProvider {
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
+        particleOnlyBlock(blockModels, BlockInit.LARGE_GENERATOR.get(), MACHINE_PARTICLE);
+        existingItemModel(itemModels, BlockInit.LARGE_GENERATOR.get().asItem());
         powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
                 COPPER_CONDUIT_TEXTURE);
         powerConduit(blockModels, itemModels, BlockInit.GOLD_POWER_CONDUIT.get(),

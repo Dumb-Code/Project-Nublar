@@ -93,7 +93,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<GeneratorBlock> codec() {
+    protected MapCodec<? extends GeneratorBlock> codec() {
         return CODEC;
     }
 
