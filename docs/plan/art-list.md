@@ -116,10 +116,10 @@ Status words:
 | Eggs and hatching | 1 | 11 | 2 | 0 | 17 | 0 | 0 |
 | Fossil Processor | 8 | 9 | 0 | 0 | 7 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
-| Egg Printer | 5 | 1 | 1 | 0 | 21 | 2 | 0 |
+| Egg Printer | 8 | 2 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
-| Lab items | 12 | 3 | 2 | 0 | 7 | 0 | 0 |
+| Lab items | 12 | 4 | 1 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 11 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **247** | **104** | **176** | **70** | **456** | **33** | **3** |
+| **Total (without guns)** | **250** | **106** | **174** | **70** | **453** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1086 (guns not included).
-- **Work left:** 806 rows (456 to make, 70 to export or convert, 176 to import, 104 to check in game), plus 33 shared files for the artist to confirm.
-- **Done:** 247.
+- **Work left:** 803 rows (453 to make, 70 to export or convert, 174 to import, 106 to check in game), plus 33 shared files for the artist to confirm.
+- **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -1621,8 +1621,8 @@ Egg model per species, from the REPO egg folders:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Unincubated egg item | Egg Printer output, egg before the incubator | Placeholder | F1.9 | Stand-in: same bytes as artificial_egg.png |
-| Incubated egg item | Egg after the incubator | Placeholder | F1.9 | Stand-in: same bytes as artificial_egg.png |
+| Unincubated egg item | Egg Printer output, egg before the incubator | Placeholder | F1.9 | Stand-in: the picture of the old uncracked artificial egg |
+| Incubated egg item | Egg after the incubator | Placeholder | F1.9 | Stand-in: the picture of the old uncracked artificial egg |
 | Play ball sprite | The play ball as an item (D737) | Missing | F2.5 | None |
 | Cracked artificial egg item | Failed-print result: a print fails 10% of the time without the Leveling Sensor. The artificial egg exists only in this form | Done | F1.7 | MOD/textures/item/cracked_artificial_egg.png |
 
@@ -1880,34 +1880,33 @@ Milestone: Fossil to egg.
 ### Art target
 
 - **Target:** the current model and texture in the mod.
-- **Model:** MOD/geo/block/egg_printer.geo.json, from F1.7 Task 3 on with the cable port of REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`, D973) and its own bones `base`, `rail` and `needle`.
+- **Model:** MOD/geckolib/models/block/egg_printer.geo.json, with the cable port of REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`, D973) and its own bones `base`, `rail` and `needle`.
 - **Bones:**
   - `Printer` (root).
   - `Panel`: the platform plate, 16 by 14 px, y 2.5-3.5.
-  - `Body` (22 cubes).
+  - `base` (8 cubes): the base, its own build step.
+  - `Body` (18 cubes): the case, with the two side rails. They are planes at x -2.5 and x 18.5 (y 16-18, z -5 to 6).
+  - `power_port` (5 cubes, under `Body`): the cable port on the back.
+  - `rail`: the cross-rail, a plane at y 15.5, from x 0 to 16.
+  - `needle` (under `rail`): a 1 by 2 px plane under the middle of the cross-rail (x 7.5-8.5, y 13.5-15.5).
   - `Egg` (y 3.5-13.5).
   - `Door`: the glass lid, hinge on the back top edge.
-- **Cubes inside `Body`:** the needle, the cross-rail and the two side rails have no bone of their own.
-  - The cross-rail is a plane at y 15.5, from x 0 to 16.
-  - The needle is a 1 by 2 px plane under its middle (x 7.5-8.5, y 13.5-15.5).
-  - The side rails are planes at x -2.5 and x 18.5 (y 16-18, z -5 to 6).
-- **Bone split:** a developer moves the needle and the cross-rail into bones of their own, with no art change.
 - **Platform room:** `Panel` has only 0.5 px of room below it, so it can lower 0.5 px at most.
 
-**To make (21)**
+**To make (18)**
 
-- Models (3): Base and body as separate bones; Cross-rail as its own bone; Needle as its own bone.
 - Skins (9): Dye mask; Glass mask; Light shades on a matching dye; Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (4): Start; Done; Fault: broken egg; Lid open and close.
 - Sprites (4): Egg Printer base; Egg Printer needle; Egg Printer platform; Egg Printer body.
 - GUI (1): Upgrade slots: chip and Leveling Sensor.
 
-**To import (1)**
+**To import (0)**
 
-- Models (1): Cable port.
+- Nothing.
 
-**To fix (3)**
+**To fix (4)**
 
+- Models (1): Cable port (check in game).
 - Sounds (2): Printing loop (confirm shared); Fault: no power (confirm shared).
 - Sprites (1): Egg Printer (whole machine) (check in game).
 
@@ -1915,13 +1914,13 @@ Milestone: Fossil to egg.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Base and body as separate bones | Built part by part, base first | Missing | F1.7 | Agent makes it in F1.7 Task 3: the developer splits it into its own bone (no art change). The base is its own build step. Today `Body` holds the base and the case in one bone |
-| Cross-rail as its own bone | Moves along Z on the side rails for the raster. Also shows the needle build step | Missing | F1.7 | Agent makes it in F1.7 Task 3: the developer splits it into its own bone (no art change). The cube exists inside `Body` (plane at y 15.5, x 0-16). The side-rail planes stay in `Body` |
-| Needle as its own bone (child of the cross-rail) | The needle moves along X on the cross-rail | Missing | F1.7 | Agent makes it in F1.7 Task 3: the developer splits it into its own bone (no art change). The cube exists inside `Body` (1 by 2 px plane, x 7.5-8.5, y 13.5-15.5) |
+| Base and body as separate bones | Built part by part, base first | Done | F1.7 | Bones `base` and `Body`, pivot [8, 0, 0]. No art change. The base is its own build step |
+| Cross-rail as its own bone | Moves along Z on the side rails for the raster. Also shows the needle build step | Done | F1.7 | Bone `rail`, pivot [8, 15.5, 0] (plane at y 15.5, x 0-16). No art change. The side-rail planes stay in `Body` |
+| Needle as its own bone (child of the cross-rail) | The needle moves along X on the cross-rail | Done | F1.7 | Bone `needle` under `rail`, pivot [8, 15.5, 0]. No art change (1 by 2 px plane, x 7.5-8.5, y 13.5-15.5) |
 | Platform | The egg rests on it. Build step | Done | F1.7 | Bone `Panel`, pivot [8, 0.5, 0] |
 | Lid with hinge | Lid opens 60 degrees while the screen is open or an egg waits | Done | F1.7 | Bone `Door`, pivot [8, 16.62, 7.17] on the back top edge. It turns about X |
 | Egg inside the printer | Egg builds from the bottom up | Done | F1.7 | Bone `Egg`, pivot [8, 0.5, 0] |
-| Cable port | The power cable goes in at the back. It shows with the body part | Ready to import | F1.7 | REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`): five cubes and 24 texture pixels. F1.7 Task 3 brings it in (D973). Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` |
+| Cable port | The power cable goes in at the back. It shows with the body part | To check in game | F1.7 | In the mod: bone `power_port` under `Body` (five cubes), and 24 texture pixels at (110 to 127, 126 to 127), from REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`, D973). Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` |
 
 ### Skins and textures
 
@@ -1983,9 +1982,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Egg Printer screen | Bone meal gauge and slot, syringe slot, egg picture with progress lines, two output slots | Done | F1.7 | MOD/textures/gui/egg_printer.png, bonemeal_bar.png, egg.png |
-| Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | Missing | F1.7 | None. egg_printer.png has no upgrade slots. Under the egg picture, side by side (the lead, 2026-12-21, D970). Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png`. Agent makes it, with icons from the item textures (D310). |
+| Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | Missing | F1.7 | The sprites are in the mod (MOD/textures/gui/sprites/egg_printer/slot_chip.png, slot_sensor.png), but no screen shows them yet: F1.7 Task 10 draws them. Under the egg picture, side by side (the lead, 2026-12-21, D970). Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png`. Agent makes it, with icons from the item textures (D310). |
 
-**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The three bone split rows are open until F1.7 Task 3.
+**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The bone split is in the mod.
 
 ---
 
@@ -2186,13 +2185,13 @@ Not in Beta:
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
 - Fossil pouch (2): Fossil pouch item (placeholder: agent makes it, the artist replaces it); Fossil pouch screen (placeholder: agent makes the strap banner look, the artist replaces it).
 
-**To import (2)**
+**To import (1)**
 
-- Sprites: upgrades and drives (2): Netherite tank upgrade; Leveling sensor.
+- Sprites: upgrades and drives (1): Netherite tank upgrade.
 
-**To fix (0)**
+**To fix (1)**
 
-- Nothing.
+- Sprites: upgrades and drives (1): Leveling sensor (check in game).
 
 ### Sprites: syringes, tubes and labels
 
@@ -2230,7 +2229,7 @@ Not in Beta:
 | --- | --- | --- | --- | --- |
 | Plant tank upgrades: iron, gold | Incubator plant tank | Missing | F1.8 | Items exist in code, no sprite |
 | Netherite tank upgrade | Sequencer tank 300%; Processor tank 12 buckets (D816) | Ready to import | F1.10 | REPO sprites/machine_upgrades/NetheriteTankUp. F1.10 registers the item and imports the sprite; F1.6 gives it its use. F1.4c gives it its use in the Processor |
-| Leveling sensor | Removes the broken-egg chance | Ready to import | F1.7 | REPO sprites/machine_upgrades/LevelingSensor.png |
+| Leveling sensor | Removes the broken-egg chance | To check in game | F1.7 | MOD/textures/item/leveling_sensor.png, from REPO sprites/machine_upgrades/LevelingSensor.png |
 | Filters: iron, gold, diamond | Processor filter | Done | F1.3 | MOD/textures/item/iron_filter.png, gold_filter.png, diamond_filter.png |
 | Computer chips: iron, gold, diamond | Faster machine | Done | F1.10 | MOD/textures/item/*_computer_chip.png |
 | Bulbs: warm, warmer, hot | Incubator bulb | Done | F1.8 | MOD/textures/item/warm_bulb.png, warmer_bulb.png, hot_bulb.png |

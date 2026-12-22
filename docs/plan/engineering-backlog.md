@@ -2449,7 +2449,7 @@ Matches video 11:12-11:33.
 
 - [ ] The base first. Then the needle, the platform and the body, in any order.
   - These are the video names, not the design doc's Chassis, Lid, Printer Frame and Dome.
-- [ ] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
+- [x] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
   - The developer splits them into bones (bone split below).
 - [ ] The F1.10 master and part code places each part. Only placed parts show.
 - [ ] The full machine looks like the current model `geo/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
@@ -2459,12 +2459,12 @@ Matches video 11:12-11:33.
 
 #### In scope: bone split (developer, no new art)
 
-- [ ] In `egg_printer.geo.json` and its .bbmodel, move cubes out of `Body` into new bones:
+- [x] In `egg_printer.geo.json` and its .bbmodel, move cubes out of `Body` into new bones:
   - The cross-rail cube (a plane at y 15.5, x 0 to 16) goes into bone `rail`.
   - The needle cube (x 7.5-8.5, y 13.5-15.5, under the middle of the cross-rail) goes into bone `needle`, a child of `rail`.
   - The base cubes go into bone `base`.
   - The side-rail planes (x -2.5 and x 18.5, y 16-18, z -5 to 6) stay in `Body`.
-- [ ] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels at (110 to 127, 126 to 127). No other pixel changes.
+- [x] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels at (110 to 127, 126 to 127). No other pixel changes.
   - Reason: GeckoLib animates bones, not single cubes. The raster moves the needle and the rail apart, and the base is its own build step.
 
 #### In scope: screen
@@ -2494,7 +2494,7 @@ Matches video 11:38-12:33.
 - [ ] The printer saves its sensor and chip.
 - [ ] Use bone meal and refill on events, not one item per tick with a block update.
 - [ ] Bone meal per egg: 16, so a stack of 64 prints 4 eggs.
-- [ ] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
+- [x] Delete the uncracked artificial egg sprite `artificial_egg.png`. The cracked artificial egg stays as the failed print.
 - [ ] The cracked artificial egg crafts into 3 bone meal (D974). The creative tab holds the cracked artificial egg.
   - The unincubated and incubated egg sprites need their own art first (Art list).
 
