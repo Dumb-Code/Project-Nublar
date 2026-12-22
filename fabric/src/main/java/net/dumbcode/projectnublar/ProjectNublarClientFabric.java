@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar;
 
+import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -33,6 +35,7 @@ import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -58,15 +61,13 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.fml.config.ModConfig;
 
 /**
- * The Fabric client entry point: the {@code client} entrypoint in {@code fabric.mod.json}, run on
- * the physical client only, after {@code ProjectNublarFabric}. It registers what NeoForge's
- * {@code NeoForgeClientEvents} and {@code NeoForgeClientGameEvents} register: the entity and block
- * entity renderers, the menu screens, the colour layers and gene widgets,
- * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
- * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
- * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
- * and species projection. It is the one class of the Fabric module that names client classes.
- * It also registers the Sequencer's dye tint, and the disconnect hook clears its dye colours.
+ * The {@code client} entry point in {@code fabric.mod.json}. Fabric runs it on the physical
+ * client after {@code ProjectNublarFabric}. It registers the dust puff provider through
+ * Architectury at client startup, alongside the entity and block entity renderers.
+ *
+ * <p>It also registers screens, colour layers, gene widgets, block tints, item model properties,
+ * HUD and key bindings, recipe and payload receivers, and the disconnect hook that clears
+ * server data and cached dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -86,7 +87,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     public void onInitializeClient() {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
-        ClientRegistrationHolder.registerParticleProviders();
+        ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();

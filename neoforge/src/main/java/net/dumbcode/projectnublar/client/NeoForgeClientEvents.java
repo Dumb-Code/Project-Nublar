@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -25,41 +26,44 @@ import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
- * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
- * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
- * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
- * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
- * names client classes.
- * It also registers the Sequencer's dye tint.
+ * NeoForge client registrations on the <b>mod bus</b>. FML loads this class only on the physical
+ * client. It registers renderers, particle providers, menu screens, block tints, item model
+ * properties, GUI layers, key mappings and clientbound payload handlers.
  *
- * <p>Only mod-bus events go here; client game-bus events need a class of their own.
+ * <p>Client game-bus events belong in {@link NeoForgeClientGameEvents}.
  */
-@Mod(value = Constants.MODID, dist = Dist.CLIENT)
 @EventBusSubscriber(modid = Constants.MODID, value = Dist.CLIENT)
 public final class NeoForgeClientEvents {
 
-    /** Queues the providers with Architectury before {@code RegisterParticleProvidersEvent}. */
-    public NeoForgeClientEvents() {
-        ClientRegistrationHolder.registerParticleProviders();
+    /**
+     * Registers the dust puff provider after the particle engine is created and before the first
+     * resource reload binds the sprites.
+     *
+     * @param event the particle provider registration event
+     */
+    @SubscribeEvent
+    public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(ParticleInit.DUST_PUFF.get(), DustPuffParticle.Provider::new);
     }
 
     /**
@@ -200,5 +204,8 @@ public final class NeoForgeClientEvents {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.registerCategory(MachineKeys.CATEGORY);
         event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
+    }
+
+    private NeoForgeClientEvents() {
     }
 }
