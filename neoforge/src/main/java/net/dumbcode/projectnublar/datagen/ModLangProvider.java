@@ -4,6 +4,8 @@ import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
@@ -25,10 +27,13 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
+import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.DebugSpawnCommand;
+import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -47,6 +52,7 @@ import net.neoforged.neoforge.common.data.LanguageProvider;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -286,6 +292,7 @@ public class ModLangProvider extends LanguageProvider {
         // Its registry id has a typo that saves keep, so its name does not come from the id.
         addItem(ItemInit.IRON_PLANT_TANK, "Iron Plant Tank Upgrade");
         addMachineFramework();
+        addDebugTools();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
         addSyringe();
@@ -497,6 +504,39 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /** The status line of the Debug Stick and the answers of the {@code debug} commands. */
+    private void addDebugTools() {
+        add(DebugStick.STATUS_KEY, "Need: %s · Activity: %s");
+        add(DinoActivity.UNKNOWN_KEY, "unknown (%s)");
+        for (UrgentNeed need : UrgentNeed.values()) {
+            add(need.translationKey(), wordsOf(need));
+        }
+        for (DinoActivity activity : DinoActivity.values()) {
+            add(activity.translationKey(), wordsOf(activity));
+        }
+        add(DebugSpawnCommand.SUCCESS_KEY, "Spawned an adult %s");
+        add(DebugSpawnCommand.NO_ROOM_KEY,
+                "No room here. This animal needs %s blocks of height and %s of width.");
+        add(DebugSpawnCommand.UNREADABLE_KEY, "Cannot read %s in the genome: %s");
+        add(DebugSpawnCommand.TOO_MANY_KEY, "%s in the genome has %s entries. The limit is %s.");
+        add(DebugSpawnCommand.UNKNOWN_GENE_KEY, "%s in the genome is not a gene");
+        add(DebugSpawnCommand.OUT_OF_RANGE_KEY,
+                "%s in the genome is %s. The limits are %s and %s.");
+        add(DebugSpawnCommand.OTHER_SPECIES_KEY, "%s in the genome is not the %s");
+        add(DebugSpawnCommand.INCUBATING_KEY,
+                "The genome cannot have %s. The animal is not in an egg.");
+        add(DebugWatchCommand.WATCH_KEY, "You watch %s");
+        add(DebugWatchCommand.CLEAR_KEY, "You watch no animal now");
+        add(DebugWatchCommand.NONE_KEY, "You do not watch an animal");
+        add(DebugWatchCommand.NOT_DINOSAUR_KEY, "%s is not a dinosaur");
+        add(DebugWatchCommand.OTHER_DIMENSION_KEY, "%s is in another dimension");
+    }
+
+    /** The name of a constant in lower case with spaces: {@code herd travel}. */
+    private static String wordsOf(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     /** The names of the genes and of their groups, which the Sequencer's gene views show. */

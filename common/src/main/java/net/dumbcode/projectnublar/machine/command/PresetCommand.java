@@ -26,10 +26,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * {@code /projectnublar debug preset <variant id>}, for permission level 2 (F1.5b Task 26): for the
- * dinosaur that the operator looks at, prints each gene that a named variant of its species sets.
- * It shows the animal's value now, the value in the species file, the value that the animal would
- * get and, where the game has a reader for it, the effect of that value. It only reads: no animal,
- * genome or item changes. {@link MachineCommand#register} adds it to the command tree.
+ * dinosaur that the operator watches ({@link DebugWatches}, D955), else the one that the operator
+ * looks at, prints each gene that a named variant of its species sets. It shows the animal's value
+ * now, the value in the species file, the value that the animal would get and, where the game has a
+ * reader for it, the effect of that value. It only reads: no animal, genome or item changes. {@link
+ * MachineCommand#register} adds it to the command tree.
  */
 public final class PresetCommand {
     /**
@@ -46,7 +47,7 @@ public final class PresetCommand {
     /** {@link #GENE_KEY} with a fifth argument, the effect of the applied value. */
     public static final String GENE_EFFECT_KEY = "commands.projectnublar.debug.preset.gene_effect";
 
-    /** The failure when the operator looks at no dinosaur in reach. */
+    /** The failure when the operator watches no dinosaur and looks at none in reach. */
     public static final String NO_ANIMAL_KEY = "commands.projectnublar.debug.preset.no_animal";
 
     /**
@@ -80,7 +81,7 @@ public final class PresetCommand {
     private static int show(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
-        Dinosaur animal = inSight(source.getPlayerOrException());
+        Dinosaur animal = watchedOrInSight(source.getPlayerOrException());
         if (animal == null) {
             source.sendFailure(Component.translatable(NO_ANIMAL_KEY));
             return 0;
@@ -129,17 +130,22 @@ public final class PresetCommand {
         return null;
     }
 
-    /** Suggests the named variants of the dinosaur that the source looks at; none for none. */
+    /** Suggests the named variants of the dinosaur that {@code preset} would read. */
     private static CompletableFuture<Suggestions> suggestVariants(
             CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
         ServerPlayer player = context.getSource().getPlayer();
-        Dinosaur animal = player == null ? null : inSight(player);
+        Dinosaur animal = player == null ? null : watchedOrInSight(player);
         if (animal == null) {
             return builder.buildFuture();
         }
         return SharedSuggestionProvider.suggest(
                 animal.getSpeciesData().look().namedVariants().stream().map(NamedVariant::id),
                 builder);
+    }
+
+    private static @Nullable Dinosaur watchedOrInSight(ServerPlayer player) {
+        Dinosaur watched = DebugWatches.watched(player);
+        return watched != null ? watched : inSight(player);
     }
 
     /**
