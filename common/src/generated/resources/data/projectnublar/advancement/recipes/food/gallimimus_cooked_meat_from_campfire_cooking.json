@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gallimimus_raw_meat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "projectnublar:gallimimus_raw_meat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "projectnublar:gallimimus_cooked_meat_from_campfire_cooking"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gallimimus_raw_meat"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "projectnublar:gallimimus_cooked_meat_from_campfire_cooking"
+    ]
+  }
+}

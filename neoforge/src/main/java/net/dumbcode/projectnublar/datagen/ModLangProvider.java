@@ -38,6 +38,7 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -127,10 +128,17 @@ public class ModLangProvider extends LanguageProvider {
                 if (ore != null) {
                     String prefix = base == FossilBase.STONE ? ""
                             : StringUtils.capitalize(base.getName()) + " ";
-                    addSpeciesName(ore.getDescriptionId(), fullSpeciesName(entity),
+                    addSpeciesName(ore.getDescriptionId(), fullSpeciesName(entity.getId()),
                             name -> prefix + name + " Fossil Ore");
                 }
             }
+        }
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            String species = fullSpeciesName(meat.species());
+            addSpeciesName(meat.raw().get().getDescriptionId(), species,
+                    name -> "Raw " + name + " Meat");
+            addSpeciesName(meat.cooked().get().getDescriptionId(), species,
+                    name -> "Cooked " + name + " Meat");
         }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("tooltip.projectnublar.dna_percent", "%s%% DNA");
@@ -462,10 +470,10 @@ public class ModLangProvider extends LanguageProvider {
         add(key + SpeciesNameTranslations.FULL_NAME_SUFFIX, text.apply(fullName));
     }
 
-    private static String fullSpeciesName(DeferredSupplier<EntityType<?>> species) {
-        String fullName = FULL_SPECIES_NAMES.get(species.getId().getPath());
+    private static String fullSpeciesName(Identifier species) {
+        String fullName = FULL_SPECIES_NAMES.get(species.getPath());
         if (fullName == null) {
-            throw new IllegalStateException("No full species name for " + species.getId());
+            throw new IllegalStateException("No full species name for " + species);
         }
         return fullName;
     }

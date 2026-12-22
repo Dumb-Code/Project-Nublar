@@ -189,6 +189,8 @@ public class ModModelProvider extends ModelProvider {
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
+        meatItems(itemModels);
+
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
         freshBoneItem(itemModels);
@@ -296,6 +298,21 @@ public class ModModelProvider extends ModelProvider {
                     "item/" + SequencerMachine.NAME);
             itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
         }
+    }
+
+    /** The meat of each species: flat items with the textures {@code item/meat/<species>_<state>}. */
+    private static void meatItems(ItemModelGenerators itemModels) {
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            String texture = "item/meat/" + meat.species().getPath();
+            meatItem(itemModels, meat.raw().get(), texture + "_raw");
+            meatItem(itemModels, meat.cooked().get(), texture + "_cooked");
+        }
+    }
+
+    private static void meatItem(ItemModelGenerators itemModels, Item item, String texture) {
+        Identifier model =
+                flatModel(itemModels, ModelLocationUtils.getModelLocation(item), texture);
+        itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
     }
 
     /**

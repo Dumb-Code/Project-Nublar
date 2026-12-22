@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "experience": 0.35,
+  "ingredient": "projectnublar:triceratops_raw_meat",
+  "result": {
+    "id": "projectnublar:triceratops_cooked_meat"
+  }
+}

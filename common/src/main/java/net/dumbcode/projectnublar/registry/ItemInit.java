@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.registry;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
 import net.dumbcode.projectnublar.item.AmberItem;
@@ -21,7 +22,10 @@ import net.dumbcode.projectnublar.item.UnincubatedEggItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.Item;
 
 /**
@@ -154,6 +158,33 @@ public class ItemInit {
     public static final DeferredSupplier<Item> NETHERITE_TANK_UPGRADE =
             ITEMS.register("netherite_tank_upgrade", () -> new TankItem(
                     getItemProperties("netherite_tank_upgrade"), 4, -1));
+
+    /** The raw and cooked meat of each dinosaur, in the order of {@link EntityInit#DINOSAURS}. */
+    public static final List<Meat> MEATS = EntityInit.DINOSAURS.stream()
+            .map(species -> registerMeat(species.getId()))
+            .toList();
+
+    /**
+     * The two meat items of one dinosaur species.
+     *
+     * @param species the entity type id of the dinosaur
+     * @param raw the raw meat, which feeds as raw beef does
+     * @param cooked the cooked meat, which feeds as steak does
+     */
+    public record Meat(
+            Identifier species, DeferredSupplier<Item> raw, DeferredSupplier<Item> cooked) {}
+
+    private static Meat registerMeat(Identifier species) {
+        return new Meat(species,
+                registerFood(species.getPath() + "_raw_meat", Foods.BEEF),
+                registerFood(species.getPath() + "_cooked_meat", Foods.COOKED_BEEF));
+    }
+
+    /** Registers a meat with the tooltip style of the other dinosaur remains. */
+    private static DeferredSupplier<Item> registerFood(String name, FoodProperties food) {
+        return ITEMS.register(name, () -> new Item(getItemProperties(name).food(food).component(
+                DataComponents.TOOLTIP_STYLE, TooltipFamily.FOSSILS.styleId())));
+    }
 
     /** Registers a plain item that stacks to one. */
     public static DeferredSupplier<Item> registerSingleItem(String name) {

@@ -131,6 +131,7 @@ public class CreativeTabInit {
                                 output.accept(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
                                 output.accept(ItemInit.WIRE_SPOOL.get());
                                 addFreshBones(output);
+                                addMeats(output);
                             })
                             .build());
 
@@ -140,6 +141,14 @@ public class CreativeTabInit {
             for (FossilPiece piece : SpeciesPieces.of(species)) {
                 output.accept(RemainsItem.freshBone(species, piece));
             }
+        }
+    }
+
+    /** Adds the raw and then the cooked meat of each species. */
+    private static void addMeats(CreativeModeTab.Output output) {
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            output.accept(meat.raw().get());
+            output.accept(meat.cooked().get());
         }
     }
 

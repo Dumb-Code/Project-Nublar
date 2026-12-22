@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "projectnublar:tyrannosaurus_rex_cooked_meat_from_smoking"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_tyrannosaurus_rex_raw_meat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "projectnublar:tyrannosaurus_rex_raw_meat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_tyrannosaurus_rex_raw_meat"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "projectnublar:tyrannosaurus_rex_cooked_meat_from_smoking"
+    ]
+  }
+}

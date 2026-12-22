@@ -10,14 +10,16 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The block and entity loot tables. Vanilla's own validation checks every generated table; no
- * table is required, so it does what the 1.20.1 {@code validate} override did.
+ * The block, entity and carcass loot tables. Vanilla's own validation checks every generated
+ * table; no table is required, so it does what the 1.20.1 {@code validate} override did.
  */
 public class ModLootTableProvider extends LootTableProvider {
     public ModLootTableProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
         super(output, Set.of(), List.of(
                 new SubProviderEntry(ModBlockLootTables::new, LootContextParamSets.BLOCK),
-                new SubProviderEntry(ModEntityLootTables::new, LootContextParamSets.ENTITY)
+                new SubProviderEntry(ModEntityLootTables::new, LootContextParamSets.ENTITY),
+                new SubProviderEntry(ModCarcassLootTables::new,
+                        LootContextParamSets.ENTITY_INTERACT)
         ), registries);
     }
 }

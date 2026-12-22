@@ -1,0 +1,16 @@
+{
+  "values": [
+    "projectnublar:tyrannosaurus_rex_raw_meat",
+    "projectnublar:tyrannosaurus_rex_cooked_meat",
+    "projectnublar:velociraptor_raw_meat",
+    "projectnublar:velociraptor_cooked_meat",
+    "projectnublar:dilophosaurus_raw_meat",
+    "projectnublar:dilophosaurus_cooked_meat",
+    "projectnublar:triceratops_raw_meat",
+    "projectnublar:triceratops_cooked_meat",
+    "projectnublar:brachiosaurus_raw_meat",
+    "projectnublar:brachiosaurus_cooked_meat",
+    "projectnublar:gallimimus_raw_meat",
+    "projectnublar:gallimimus_cooked_meat"
+  ]
+}

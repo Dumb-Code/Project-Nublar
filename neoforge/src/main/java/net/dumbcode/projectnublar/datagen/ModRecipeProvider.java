@@ -10,13 +10,23 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CookingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.common.Tags;
 
 import java.util.concurrent.CompletableFuture;
 
-/** The mod's crafting recipes and their recipe book unlocks. */
+/** The mod's crafting and cooking recipes and their recipe book unlocks. */
 public class ModRecipeProvider extends RecipeProvider {
+    // Vanilla's numbers for beef.
+    private static final float MEAT_EXPERIENCE = 0.35F;
+    private static final int SMELTING_TICKS = 200;
+    private static final int SMOKING_TICKS = 100;
+    private static final int CAMPFIRE_TICKS = 600;
+
     protected ModRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
         super(registries, output);
     }
@@ -47,6 +57,29 @@ public class ModRecipeProvider extends RecipeProvider {
         this.addPowerBlocks();
         this.addProcessorItems();
         this.addSequencerRows();
+        this.addMeats();
+    }
+
+    /** Cooks each raw meat as vanilla cooks beef: in a furnace, in a smoker and on a campfire. */
+    private void addMeats() {
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            Item raw = meat.raw().get();
+            Item cooked = meat.cooked().get();
+            Ingredient ingredient = Ingredient.of(raw);
+            String cookedId = meat.cooked().getId().toString();
+            SimpleCookingRecipeBuilder.smelting(ingredient, RecipeCategory.FOOD,
+                            CookingBookCategory.FOOD, cooked, MEAT_EXPERIENCE, SMELTING_TICKS)
+                    .unlockedBy(getHasName(raw), this.has(raw))
+                    .save(this.output);
+            SimpleCookingRecipeBuilder.smoking(ingredient, RecipeCategory.FOOD, cooked,
+                            MEAT_EXPERIENCE, SMOKING_TICKS)
+                    .unlockedBy(getHasName(raw), this.has(raw))
+                    .save(this.output, cookedId + "_from_smoking");
+            SimpleCookingRecipeBuilder.campfireCooking(ingredient, RecipeCategory.FOOD, cooked,
+                            MEAT_EXPERIENCE, CAMPFIRE_TICKS)
+                    .unlockedBy(getHasName(raw), this.has(raw))
+                    .save(this.output, cookedId + "_from_campfire_cooking");
+        }
     }
 
     private void addMachineUpgrades() {

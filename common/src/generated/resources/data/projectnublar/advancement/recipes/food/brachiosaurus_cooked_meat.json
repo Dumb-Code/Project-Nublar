@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_brachiosaurus_raw_meat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "projectnublar:brachiosaurus_raw_meat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "projectnublar:brachiosaurus_cooked_meat"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_brachiosaurus_raw_meat"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "projectnublar:brachiosaurus_cooked_meat"
+    ]
+  }
+}
