@@ -60,7 +60,10 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.DyeColor;
@@ -711,12 +714,141 @@ public final class EggPrinterGameTests {
         helper.succeed();
     }
 
+    /** The lit block model takes over when the printer finishes powering up. */
+    public static void aPoweredIdlePrinterShowsItsLitIdleModel(GameTestHelper helper) {
+        var printer = place(helper, MASTER);
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> animated(helper, printer))
+                .thenExecuteAfter(15, () -> checkLitModel(helper, printer))
+                .thenSucceed();
+    }
+
+    private static void checkLitModel(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        var state = printer.getBlockState();
+        helper.assertFalse(state.getValue(MachineBlock.ANIMATED), "idle renderer still on");
+        helper.assertTrue(state.getValue(MachineBlock.POWERED), "unlit idle model");
+    }
+
+    /** A stalled print goes dark and sends one puff at the loss and two more in 20 ticks. */
+    public static void aPrinterWithNoPowerIsDarkAndPuffsSmoke(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, MASTER);
+        var players = helper.getLevel().players();
+        EggPrinterBlockEntity printer;
+        players.add(player);
+        try {
+            printer = pause(helper);
+        } finally {
+            players.remove(player);
+        }
+        helper.assertTrue(printer.isDark(), "stalled printer still lit");
+        var master = printer.getBlockPos();
+        helper.assertValueEqual(puffs(player, master), 1, "puffs at power loss");
+
+        // Take the player off the recipient list before any further assertion can fail.
+        int[] counts = new int[3];
+        helper.startSequence()
+                .thenExecuteAfter(9, () -> counts[0] = puffs(player, master))
+                .thenExecuteAfter(1, () -> counts[1] = puffs(player, master))
+                .thenExecuteAfter(9, () -> counts[2] = puffs(player, master))
+                .thenExecuteAfter(1, () -> players.remove(player))
+                .thenExecute(() -> checkPuffs(helper, printer, player, counts))
+                .thenSucceed();
+        players.add(player);
+    }
+
+    private static void checkPuffs(
+            GameTestHelper helper,
+            EggPrinterBlockEntity printer,
+            ServerPlayer player,
+            int[] counts) {
+        helper.assertValueEqual(counts[0], 1, "puffs at tick 9");
+        helper.assertValueEqual(counts[1], 2, "puffs at tick 10");
+        helper.assertValueEqual(counts[2], 2, "puffs at tick 19");
+        helper.assertValueEqual(puffs(player, printer.getBlockPos()), 3, "puffs at tick 20");
+        helper.assertTrue(printer.isDark(), "printer lit after last puff");
+    }
+
+    private static int puffs(ServerPlayer player, BlockPos master) {
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        int count = 0;
+        for (var packet : connection.sent()) {
+            // Other tests can send smoke to the same player. Count only this printer's puffs.
+            if (packet instanceof ClientboundLevelParticlesPacket puff
+                    && puff.getParticle() == ParticleTypes.LARGE_SMOKE
+                    && Math.abs(puff.getX() - master.getX() - 0.5) <= 0.5
+                    && Math.abs(puff.getZ() - master.getZ() - 0.5) <= 0.5) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Each loss of idle power plays one sound, including a second loss after a refill. */
+    public static void thePrinterPlaysItsPowerDownOnEachPowerLoss(GameTestHelper helper) {
+        var printer = place(helper, MASTER);
+        tick(helper, printer);
+        helper.assertTrue(printer.isPowered(), "no initial charge");
+        helper.assertValueEqual(printer.powerDownSounds(), 0, "power-up");
+        for (int loss = 1; loss <= 2; loss++) {
+            printer.getEnergyStorage().setEnergy(0);
+            tick(helper, printer);
+            helper.assertFalse(printer.isPowered(), "still powered");
+            helper.assertValueEqual(printer.powerDownSounds(), loss, "idle loss");
+            tick(helper, printer);
+            helper.assertValueEqual(printer.powerDownSounds(), loss, "steady outage");
+            printer.getEnergyStorage().setEnergy(1000);
+            tick(helper, printer);
+            helper.assertTrue(printer.isPowered(), "refill ignored");
+            helper.assertValueEqual(printer.powerDownSounds(), loss, "refill");
+        }
+        helper.succeed();
+    }
+
+    /** A waiting egg holds the renderer while only the power change asks for ticks. */
+    public static void aPowerChangeWhileAnEggWaitsStillGetsItsTicks(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        int[] checks = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(80, () -> checks[0] = waitingChecks(helper, printer))
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            helper.assertValueEqual(printer.edgeChecks(), checks[0], "idle checks");
+                            printer.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(16, () -> checks[0] = shutdownChecks(helper, printer, checks[0]))
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            helper.assertValueEqual(printer.edgeChecks(), checks[0], "late checks");
+                            helper.assertValueEqual(printer.eggShow(), EggShow.READY, "lost egg");
+                            animated(helper, printer);
+                        })
+                .thenSucceed();
+    }
+
+    private static int waitingChecks(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        helper.assertValueEqual(printer.eggShow(), EggShow.READY, "waiting egg");
+        energy(helper, printer, 420);
+        helper.assertTrue(printer.isPowered(), "buffer empty");
+        animated(helper, printer);
+        return printer.edgeChecks();
+    }
+
+    private static int shutdownChecks(
+            GameTestHelper helper, EggPrinterBlockEntity printer, int before) {
+        int delta = printer.edgeChecks() - before;
+        helper.assertTrue(delta == 14 || delta == 15, "shutdown checks " + delta);
+        helper.assertFalse(printer.isPowered(), "shutdown missed");
+        return printer.edgeChecks();
+    }
+
     /** A settled printer sends no updates. */
     public static void anIdlePrinterSendsNoSync(GameTestHelper helper) {
         var printer = place(helper, MASTER);
         int[] sent = new int[1];
         helper.startSequence()
-                .thenExecuteAfter(15, () -> sent[0] = printer.syncsSent())
+                .thenExecuteAfter(20, () -> sent[0] = printer.syncsSent())
                 .thenExecuteAfter(
                         100,
                         () -> helper.assertValueEqual(printer.syncsSent(), sent[0], "idle updates"))

@@ -450,8 +450,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         return mask != null && colour != NO_TINT;
     }
 
+    /** Below full light the dark overlay lies under the fading glow, so a shaded light fades too. */
     static boolean usesDarkOverlays(float light) {
-        return light == 0;
+        return light < 1;
     }
 
     /** Selects one mask for both the lights-off base and the glow over it. */

@@ -118,13 +118,13 @@ class MachineGlowTest {
     }
 
     @Test
-    void aHousingFadeTakesTheLitOverlayList() {
+    void aHousingFadeTakesTheDarkOverlayList() {
         ScreenState screens = new ScreenState();
         for (boolean powered : new boolean[] {false, true}) {
             screens.step(0, false, powered, 4);
             float light = MachineRenderer.housingLight(ASSEMBLED, powered, !powered, screens);
             assertTrue(light > 0 && light < 1);
-            assertFalse(MachineRenderer.usesDarkOverlays(light));
+            assertTrue(MachineRenderer.usesDarkOverlays(light));
         }
     }
 

@@ -70,7 +70,7 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the machine dye tints. Only the Sequencer darkens its dye without power.
+     * Registers the machine dye tints. The Sequencer and Egg Printer darken without power.
      *
      * @param event the block tint registration event
      */
@@ -79,6 +79,8 @@ public final class NeoForgeClientEvents {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        event.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
         event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
                 BlockInit.BASIC_GENERATOR.get());
     }

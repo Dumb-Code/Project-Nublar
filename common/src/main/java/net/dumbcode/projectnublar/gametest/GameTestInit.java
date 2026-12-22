@@ -1313,6 +1313,14 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::aBrokenEggShowsPrintFailedAlsoWithASyringeWaiting);
         TEST_FUNCTIONS.register("theupdatetagroundtripkeepseveryrenderedfield",
                 () -> EggPrinterGameTests::theUpdateTagRoundTripKeepsEveryRenderedField);
+        TEST_FUNCTIONS.register("apoweredidleprintershowsitslitidlemodel",
+                () -> EggPrinterGameTests::aPoweredIdlePrinterShowsItsLitIdleModel);
+        TEST_FUNCTIONS.register("aprinterwithnopowerisdarkandpuffssmoke",
+                () -> EggPrinterGameTests::aPrinterWithNoPowerIsDarkAndPuffsSmoke);
+        TEST_FUNCTIONS.register("theprinterplaysitspowerdownoneachpowerloss",
+                () -> EggPrinterGameTests::thePrinterPlaysItsPowerDownOnEachPowerLoss);
+        TEST_FUNCTIONS.register("apowerchangewhileaneggwaitsstillgetsitsticks",
+                () -> EggPrinterGameTests::aPowerChangeWhileAnEggWaitsStillGetsItsTicks);
         TEST_FUNCTIONS.register("anidleprintersendsnosync",
                 () -> EggPrinterGameTests::anIdlePrinterSendsNoSync);
         TEST_FUNCTIONS.register("aprintingprintersendsnosyncbetweenitsedges",

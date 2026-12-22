@@ -412,6 +412,12 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
                 && (task.progressTicks() > 0 || task.running() && PrintRules.canRun(checked));
     }
 
+    /** Keeps the renderer through power changes and while a powered print holds progress. */
+    @Override
+    protected boolean hasScreens() {
+        return true;
+    }
+
     @Override
     protected boolean holdsPose() {
         return outputOccupied || (live() && !lastClock.running());

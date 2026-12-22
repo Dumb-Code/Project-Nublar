@@ -197,11 +197,13 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /** Only the Sequencer darkens its dye when it loses power. */
+    /** The Sequencer and Egg Printer darken their body dyes when they lose power. */
     private static void registerMachineTints() {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        BlockColorRegistry.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
         BlockColorRegistry.register(
                 List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
                 BlockInit.BASIC_GENERATOR.get());
