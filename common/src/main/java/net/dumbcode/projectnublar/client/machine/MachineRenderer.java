@@ -176,8 +176,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     static final int GLOW_ORDER = 4;
     /** Screen pictures use up to five orders, starting here. */
     protected static final int SCREEN_ORDER = 5;
-    /** Glass draws after the closing line at {@code SCREEN_ORDER + 4}. */
-    protected static final int GLASS_ORDER = SCREEN_ORDER + 5;
+    /** See-through geometry inside the machine, after the closing line at {@code SCREEN_ORDER + 4}. */
+    protected static final int INSIDE_ORDER = SCREEN_ORDER + 5;
+    /** Glass draws over the inside of the machine. */
+    protected static final int GLASS_ORDER = INSIDE_ORDER + 1;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**
@@ -395,7 +397,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Submits items inside the machine after any screen pictures. Each posed frame calls this
-     * hook, even without screens. Items use the plain collector and the game's own draw order.
+     * hook, even without screens. Items use the plain collector and the game's own draw order: a
+     * see-through item draws over the glass colour. See-through geometry that belongs behind the
+     * glass goes to {@link #INSIDE_ORDER}.
      * Read only the data from the pass. The base submits nothing.
      */
     protected void submitInside(RenderPassInfo<BlockEntityRenderState> pass,

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.screen;
 import static net.dumbcode.projectnublar.client.screen.GeneratorScreen.ON_KEY;
 import static net.dumbcode.projectnublar.client.screen.GeneratorScreen.SWITCH_OFF_HINT_KEY;
 import static net.dumbcode.projectnublar.client.screen.GeneratorScreen.SWITCH_ON_HINT_KEY;
+import static net.dumbcode.projectnublar.client.screen.GeneratorScreen.SWITCH_STARTING_HINT_KEY;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -23,6 +24,7 @@ import net.minecraft.resources.Identifier;
  * The On/Off switch, the concept's square switch: pressed in with a bar mark and "On" while the
  * generator is on, raised with a ring mark and "Off" while it is off. A click or the keyboard sends
  * the menu-button click. It shows the switch from the menu's data, as the server last sent it.
+ * While an engine starts, the switch still shows "Off" and its tooltip says to wait.
  */
 final class GeneratorSwitchButton extends AbstractButton {
     private static final Identifier SWITCH_ON = Constants.modLoc("generator/switch_on");
@@ -36,16 +38,25 @@ final class GeneratorSwitchButton extends AbstractButton {
 
     private final Font font;
     private final BooleanSupplier switchedOn;
+    private final BooleanSupplier starting;
     private final Runnable press;
     private boolean shownOn;
+    private boolean shownStarting;
     private String shownWord = "";
 
-    GeneratorSwitchButton(int x, int y, Font font, BooleanSupplier switchedOn, Runnable press) {
+    GeneratorSwitchButton(
+            int x,
+            int y,
+            Font font,
+            BooleanSupplier switchedOn,
+            BooleanSupplier starting,
+            Runnable press) {
         super(x, y, SWITCH_WIDTH, SWITCH_HEIGHT, Component.empty());
         this.font = Objects.requireNonNull(font, "font");
         this.switchedOn = Objects.requireNonNull(switchedOn, "switchedOn");
+        this.starting = Objects.requireNonNull(starting, "starting");
         this.press = Objects.requireNonNull(press, "press");
-        show(switchedOn.getAsBoolean());
+        show(switchedOn.getAsBoolean(), starting.getAsBoolean());
     }
 
     @Override
@@ -57,8 +68,9 @@ final class GeneratorSwitchButton extends AbstractButton {
     protected void extractContents(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean on = this.switchedOn.getAsBoolean();
-        if (on != this.shownOn) {
-            show(on);
+        boolean startingNow = this.starting.getAsBoolean();
+        if (on != this.shownOn || startingNow != this.shownStarting) {
+            show(on, startingNow);
         }
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
@@ -73,15 +85,18 @@ final class GeneratorSwitchButton extends AbstractButton {
     }
 
     /** Makes the word, the tooltip and the narration of the switch's state. */
-    private void show(boolean on) {
+    private void show(boolean on, boolean startingNow) {
         this.shownOn = on;
+        this.shownStarting = startingNow;
         Component word = Component.translatable(on ? ON_KEY : GeneratorBlockEntity.OFF_KEY);
         int room = getWidth() - (on ? SWITCH_ON_TEXT_X : SWITCH_OFF_TEXT_X) - 1;
         this.shownWord = TextFit.fit(word.getString(), room, this.font::width);
         setMessage(word);
+        String clickHint = on ? SWITCH_OFF_HINT_KEY : SWITCH_ON_HINT_KEY;
         setTooltip(
                 Tooltip.create(
-                        Component.translatable(on ? SWITCH_OFF_HINT_KEY : SWITCH_ON_HINT_KEY)));
+                        Component.translatable(
+                                startingNow ? SWITCH_STARTING_HINT_KEY : clickHint)));
     }
 
     /** Narrates the switch's state, then its tooltip says what a click does. */

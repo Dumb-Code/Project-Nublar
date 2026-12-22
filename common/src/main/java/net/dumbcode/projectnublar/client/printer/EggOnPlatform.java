@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.printer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.function.Function;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
@@ -14,14 +13,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
-import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +30,7 @@ final class EggOnPlatform {
     private final CutEgg cut = new CutEgg();
     private final LastStack<SpeciesProjection, ItemStack> stacks =
             new LastStack<>(EggOnPlatform::printedStack);
-    private @Nullable ItemStackRenderState ghost;
+    private @Nullable GhostEgg ghost;
     private @Nullable SpeciesProjection species;
     private float modelHeightPx = EggModels.heightPx(EggModels.NORMAL);
     private Drawing drawing = Drawing.NONE;
@@ -92,7 +86,17 @@ final class EggOnPlatform {
         return EggVisual.stack(new EggLook(model(species), tint, true, 0, false));
     }
 
-    void submit(ItemModelResolver resolver, PoseStack poses, SubmitNodeCollector tasks, int light) {
+    /**
+     * Submits this frame's egg.
+     *
+     * @param ghostOrder the order of the ghost, below the order of the glass
+     */
+    void submit(
+            ItemModelResolver resolver,
+            PoseStack poses,
+            SubmitNodeCollector tasks,
+            int ghostOrder,
+            int light) {
         if (drawing == Drawing.NONE) {
             return;
         }
@@ -108,9 +112,9 @@ final class EggOnPlatform {
             bounds = cut.fullBounds();
         } else {
             if (ghost == null) {
-                ghost = resolveGhost(resolver);
+                ghost = GhostEgg.resolve(resolver);
             }
-            bounds = ghost.getModelBoundingBox();
+            bounds = ghost.bounds();
         }
 
         poses.pushPose();
@@ -119,19 +123,11 @@ final class EggOnPlatform {
             if (drawing == Drawing.PRINTED) {
                 cut.submit(poses, tasks, light);
             } else {
-                ghost.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
+                ghost.submit(poses, tasks.order(ghostOrder), light);
             }
         } finally {
             poses.popPose();
         }
-    }
-
-    private static ItemStackRenderState resolveGhost(ItemModelResolver resolver) {
-        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
-        stack.set(DataComponents.ITEM_MODEL, Constants.modLoc("egg_printer_ghost_egg"));
-        ItemStackRenderState state = new ItemStackRenderState();
-        resolver.updateForTopItem(state, stack, ItemDisplayContext.NONE, null, null, 0);
-        return state;
     }
 
     private void place(PoseStack poses, AABB bounds) {

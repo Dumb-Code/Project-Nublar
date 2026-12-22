@@ -186,6 +186,7 @@
   "gui.projectnublar.generator.stored": "Stored",
   "gui.projectnublar.generator.switch_off_hint": "Switched on. Click to switch the generator off.",
   "gui.projectnublar.generator.switch_on_hint": "Switched off. Click to switch the generator on.",
+  "gui.projectnublar.generator.switch_starting_hint": "Starting. Wait for the engine.",
   "gui.projectnublar.large_generator.load_readout": "Load: %s / %s",
   "gui.projectnublar.large_generator.no_fuel": "No fuel",
   "gui.projectnublar.large_generator.starting": "Starting",

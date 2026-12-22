@@ -67,6 +67,9 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     public static final String SWITCH_OFF_HINT_KEY = "gui.projectnublar.generator.switch_off_hint";
     /** The language key of the switch's tooltip while it is off. */
     public static final String SWITCH_ON_HINT_KEY = "gui.projectnublar.generator.switch_on_hint";
+    /** The language key of the switch's tooltip while the engine starts and a click does nothing. */
+    public static final String SWITCH_STARTING_HINT_KEY =
+            "gui.projectnublar.generator.switch_starting_hint";
 
     private static final Identifier BACKGROUND = Constants.modLoc("container/basic_generator");
     static final Parts PARTS = new Parts(new ScreenPosition(29, 22), new ScreenPosition(62, 60));
@@ -144,7 +147,7 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
         this.energyBar = addRenderableWidget(Parts.energyBar(
                 this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight,
                 this::energyPerMille, this::isBurning, () -> this.energyText));
-        addRenderableWidget(Parts.switchButton(this.minecraft, this.menu, this.font,
+        addRenderableWidget(Parts.switchButton(this.minecraft, this.menu, this.font, () -> false,
                 this.leftPos + SWITCH_X, this.topPos + SWITCH_Y));
     }
 
@@ -359,9 +362,9 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
         }
 
         static GeneratorSwitchButton switchButton(Minecraft minecraft, GeneratorMenu menu,
-                Font font, int x, int y) {
+                Font font, BooleanSupplier starting, int x, int y) {
             return new GeneratorSwitchButton(x, y, font,
-                    () -> menu.value(GeneratorMenu.SWITCHED_ON) != 0,
+                    () -> menu.value(GeneratorMenu.SWITCHED_ON) != 0, starting,
                     () -> pressSwitch(minecraft, menu));
         }
 

@@ -674,6 +674,7 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorScreen.ON_KEY, "On");
         add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
         add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
+        add(GeneratorScreen.SWITCH_STARTING_HINT_KEY, "Starting. Wait for the engine.");
         add(LargeGeneratorScreen.LOAD_READOUT_KEY, "Load: %s / %s");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");

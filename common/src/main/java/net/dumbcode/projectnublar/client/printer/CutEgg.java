@@ -192,8 +192,9 @@ public final class CutEgg {
         state.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
     }
 
-    private static final class EggState extends ItemStackRenderState {
-        private final List<LayerRenderState> activeLayers = new ArrayList<>(2);
+    /** An item state that keeps its layers within reach. */
+    static final class EggState extends ItemStackRenderState {
+        final List<LayerRenderState> activeLayers = new ArrayList<>(2);
 
         // updateForTopItem clears the state before it fills the layers of the next model.
         @Override

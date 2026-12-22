@@ -273,6 +273,7 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
             picture(
                     "f111b_s3_starting",
                     Shown.stopped("Starting", FUEL, "Draining", ENERGY, "Load: 0 / 0", false));
+            hover(SWITCH, "Starting. Wait for the engine.", 1);
             this.site.thaw();
         }
 

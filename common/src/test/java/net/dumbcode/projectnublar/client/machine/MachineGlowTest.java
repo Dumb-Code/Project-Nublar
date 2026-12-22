@@ -76,7 +76,8 @@ class MachineGlowTest {
     @Test
     void theGlassPassIsTheLastOne() {
         assertTrue(MachineRenderer.GLOW_ORDER < MachineRenderer.SCREEN_ORDER);
-        assertTrue(MachineRenderer.SCREEN_ORDER + 4 < MachineRenderer.GLASS_ORDER);
+        assertTrue(MachineRenderer.SCREEN_ORDER + 4 < MachineRenderer.INSIDE_ORDER);
+        assertTrue(MachineRenderer.INSIDE_ORDER < MachineRenderer.GLASS_ORDER);
     }
 
     @Test

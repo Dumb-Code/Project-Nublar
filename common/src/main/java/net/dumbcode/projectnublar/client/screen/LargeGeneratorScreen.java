@@ -91,7 +91,12 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
                                 readout::energy));
         addRenderableWidget(
                 Parts.switchButton(
-                        minecraft, menu, font, leftPos + SWITCH.left(), topPos + SWITCH.top()));
+                        minecraft,
+                        menu,
+                        font,
+                        () -> menu.value(LargeGeneratorMenu.STARTING) != 0,
+                        leftPos + SWITCH.left(),
+                        topPos + SWITCH.top()));
     }
 
     /** Keeps a click on the outside bar from dropping the stack on the cursor. */
