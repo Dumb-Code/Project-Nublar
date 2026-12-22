@@ -19,20 +19,27 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * The six shipped species files, {@code data/projectnublar/species/<species>.json} (engineering
  * backlog M0.B00 "Filling the files"): each decodes with no unknown key and no rule break, holds
  * the working stats and the body values of backlog F2.1, names the source of every block, and keeps
- * the sleep windows of the backlog F2.0 table. The sleep cases are those of
+ * the sleep windows of the backlog F2.0 table. No text of a file is over a byte bound of the
+ * species sync, and a file with one over it takes the built-in file. The sleep cases are those of
  * {@code SleepWindowsTest}, read through {@link SpeciesData}.
  */
 class ShippedSpeciesFilesTest {
@@ -66,6 +73,11 @@ class ShippedSpeciesFilesTest {
             List.of(new SleepWindow(19_000, 22_000), new SleepWindow(9000, 10_000)));
     /** The decode error of a window that ends before it starts ({@link SleepWindow#CODEC}). */
     private static final String BACKWARDS_WINDOW_ERROR = "A sleep window must start before it ends";
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     private static JsonObject file(String species) throws IOException {
         InputStream stream = ShippedSpeciesFilesTest.class.getResourceAsStream(
@@ -292,6 +304,93 @@ class ShippedSpeciesFilesTest {
         String message = result.error().orElseThrow().message();
         assertTrue(message.contains(BACKWARDS_WINDOW_ERROR),
                 "the error names the sleep window rule: " + message);
+    }
+
+    /** The bounds of the species sync (F2.1A), in UTF-8 bytes. */
+    @Test
+    void noShippedFileIsOverAByteBound() throws IOException {
+        for (String name : SPECIES) {
+            SpeciesData data = species(name);
+            assertBytes(64, data.entityType().toString(), name + " entity_type");
+            assertBytes(32, data.fossil().period(), name + " fossil.period");
+            assertBytes(64, data.look().eggModel().orElseThrow().toString(),
+                    name + " look.egg_model");
+            for (SpeciesData.Variant variant : data.look().variants()) {
+                assertBytes(32, variant.id(), name + " look.variants id");
+            }
+            assertFalse(data.look().palettes().isEmpty(), name + " has no palettes");
+            for (Palette.Layer entry : data.look().palettes()) {
+                assertBytes(32, entry.key().variant(), name + " look.palettes variant");
+                assertBytes(64, entry.key().layer(), name + " look.palettes layer");
+            }
+        }
+    }
+
+    private static void assertBytes(int most, String text, String where) {
+        int bytes = text.getBytes(StandardCharsets.UTF_8).length;
+        assertTrue(bytes <= most, where + " has " + bytes + " bytes: " + text);
+    }
+
+    /** 17 characters with 33 bytes: the bound counts bytes. */
+    @Test
+    void aFileWithAVariantIdOf33BytesTakesTheBuiltInFile() throws IOException {
+        assertEquals(99, healthWithVariant("\u00e9".repeat(16)), DELTA, "32 bytes load");
+        assertEquals(35, healthWithVariant("\u00e9".repeat(16) + "a"), DELTA, "33 bytes");
+    }
+
+    private static double healthWithVariant(String id) throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        JsonObject variant = new JsonObject();
+        variant.addProperty("id", id);
+        variant.addProperty("biome_group", "desert");
+        variant.addProperty("texture_set", "desert");
+        JsonArray variants = new JsonArray();
+        variants.add(variant);
+        file.getAsJsonObject("look").add("variants", variants);
+        return loadedHealth(file, "look.variants[0].id");
+    }
+
+    @Test
+    void aPaletteEntryWithAVariantOf33BytesThatIsInNoVariantListTakesTheBuiltInFile()
+            throws IOException {
+        assertEquals(99, healthWithPaletteVariant("v".repeat(32)), DELTA, "32 bytes load");
+        assertEquals(35, healthWithPaletteVariant("v".repeat(33)), DELTA, "33 bytes");
+    }
+
+    private static double healthWithPaletteVariant(String variant) throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        JsonArray palettes = file.getAsJsonObject("look").getAsJsonArray("palettes");
+        JsonObject entry = palettes.get(0).getAsJsonObject().deepCopy();
+        entry.addProperty("variant", variant);
+        palettes.add(entry);
+        return loadedHealth(file, "look.palettes[" + (palettes.size() - 1) + "].variant");
+    }
+
+    /** The shipped Velociraptor file with a health of 99; the built-in one has 35. */
+    private static JsonObject velociraptorOfAPack() throws IOException {
+        JsonObject file = file("velociraptor");
+        file.getAsJsonObject("stats").addProperty("max_health", 99);
+        return file;
+    }
+
+    /**
+     * The health of the record that loads for a Velociraptor file. When the file is broken, its one
+     * line names {@code field}. The cow type stands for the Velociraptor, which the unit
+     * tests do not have.
+     */
+    private static double loadedHealth(JsonObject file, String field) {
+        Identifier velociraptor = Constants.modLoc("velociraptor");
+        List<String> errors = new ArrayList<>();
+        SpeciesData loaded = SpeciesReloadListener.decodeAll(Map.of(velociraptor, file),
+                SpeciesReloadListener::builtInFile,
+                id -> id.equals(velociraptor) ? Optional.of(EntityTypes.COW) : Optional.empty(),
+                errors::add).get(EntityTypes.COW);
+        assertNotNull(loaded, errors.toString());
+        if (!errors.isEmpty()) {
+            assertEquals(1, errors.size(), errors.toString());
+            assertTrue(errors.getFirst().contains("field=" + field), errors.toString());
+        }
+        return loaded.stats().maxHealth();
     }
 
     /** One species' pinned values of the M0.B00 table. */

@@ -432,6 +432,27 @@ class SpeciesDataCodecTest {
         assertFirstAndLastOfRange("behaviour", "hearing", 0, 2);
     }
 
+    /** With 0, no player would ever see the animal. */
+    @Test
+    void theTrackingRangeIsOneToThirtyTwoChunks() {
+        String key = "tracking_range_chunks";
+        assertOneBreak(breaksWith("behaviour", key, 0), "behaviour." + key, "0");
+        assertOneBreak(breaksWith("behaviour", key, -1), "behaviour." + key, "-1");
+        assertOneBreak(breaksWith("behaviour", key, 33), "behaviour." + key, "33");
+        assertFirstAndLastOfRange("behaviour", key, 1, 32);
+    }
+
+    /** 64 blocks are 4 chunks: the message must tell an author who meant blocks. */
+    @Test
+    void aWrongTrackingRangeNamesItsKeyAndTheUnit() {
+        List<String> breaks = breaksWith("behaviour", "tracking_range_chunks", 64);
+
+        assertEquals(1, breaks.size(), breaks.toString());
+        String message = breaks.getFirst();
+        assertTrue(message.contains("behaviour.tracking_range_chunks"), message);
+        assertTrue(message.contains("in chunks"), message);
+    }
+
     /** The view cone of {@link #full()} is 120 degrees, so its largest blind spot is 36. */
     @Test
     void aBlindSpotWithNoViewConeFails() {

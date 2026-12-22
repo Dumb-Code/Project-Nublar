@@ -14,7 +14,6 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.io.StringReader;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,9 +39,6 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.core.Logger;
-import org.apache.logging.log4j.core.appender.WriterAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -96,30 +92,22 @@ class SpeciesReloadTest {
         var config = CommentedConfig.inMemory();
         NublarConfig.COMMON_SPEC.correct(config);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
-        var output = new StringWriter();
-        var appender = WriterAppender.newBuilder().setName("rename-test").setTarget(output).build();
-        var logger = (Logger) LogManager.getLogger(Constants.LOG.getName());
         try {
             listener.apply(Map.of(id, json), null, null);
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
                     SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
             var previous = FossilTable.current();
             assertEquals(id, previous.species().getFirst().species());
-            appender.start();
-            logger.addAppender(appender);
             listener.apply(Map.of(renamed, json), null, null);
             var between = FossilTable.current();
             species.getAsJsonObject("fossil").addProperty("fossil_set", renamed.toString());
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
                     SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
-            assertFalse(output.toString().contains("unknown set"), output::toString);
             assertSame(previous, between, "The sets listener published a partial reload");
             var reloaded = FossilTable.current().species().getFirst();
             assertEquals(id, reloaded.species());
             assertSame(FossilSetReloadListener.sets().get(renamed), reloaded.set());
         } finally {
-            logger.removeAppender(appender);
-            appender.stop();
             listener.apply(oldSets, null, null);
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             SpeciesRegistry.replace(oldRecords);
@@ -536,7 +524,10 @@ class SpeciesReloadTest {
         assertEquals(1, lines.errors().size(), lines.toString());
         String line = lines.errors().getFirst();
         assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
-        assertTrue(line.contains("field=body.weight_class value=huge"), line);
+        assertTrue(line.contains("1 bad reference(s)"), line);
+        assertEquals(List.of("projectnublar:velociraptor: 1 bad references:"
+                + " projectnublar:species/velociraptor.json body.weight_class huge (must be a class"
+                + " of the weight class file [heavy, light, medium, titanic])"), lines.report());
         assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
         assertEquals(List.of(), lines.infos());
         assertEquals(List.of(), lines.warnings());
@@ -594,8 +585,10 @@ class SpeciesReloadTest {
 
         assertEquals(new BodyProfile(6940, 20, 0.55, 0.5), loaded.bodyProfile());
         assertEquals(1, lines.errors().size(), lines.toString());
-        assertTrue(lines.errors().getFirst().contains("field=body.weight_class value=heavy"),
-                lines.toString());
+        assertTrue(lines.errors().getFirst().contains("1 bad reference(s)"), lines.toString());
+        assertEquals(List.of("projectnublar:triceratops: 1 bad references:"
+                + " projectnublar:species/triceratops.json body.weight_class heavy (must be a class"
+                + " of the weight class file [light])"), lines.report());
     }
 
     /** A class of the pack's sheet wins over the built-in one, also for a built-in body block. */
@@ -671,15 +664,23 @@ class SpeciesReloadTest {
                 Map.of(fileId, file), SpeciesReloadListener::builtInFile,
                 id -> id.equals(species) ? Optional.of(EntityTypes.COW) : Optional.empty(),
                 ColourGates.DEFAULTS, lines.errors()::add, lines.warnings()::add,
-                lines.sheets(installed));
+                lines.sheets(installed), lines.references());
         assertEquals(Set.of(EntityTypes.COW), loaded.keySet(), lines.toString());
         return loaded.get(EntityTypes.COW);
     }
 
-    /** The lines of one load, by log level. */
-    private record BodyLines(List<String> errors, List<String> warnings, List<String> infos) {
+    /** The lines of one load, by log level, and its bad references. */
+    private record BodyLines(List<String> errors, List<String> warnings, List<String> infos,
+                             ReferenceReport.SpeciesCheck references) {
         BodyLines() {
-            this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                    new ReferenceReport.SpeciesCheck(Set.of(VELOCIRAPTOR_FILE, TRICERATOPS)));
+        }
+
+        /** The lines of the reference report of the load; the two species have good diets. */
+        List<String> report() {
+            return ReferenceReport.lines(references.faults(),
+                    Map.of(VELOCIRAPTOR_FILE, List.of(), TRICERATOPS, List.of()));
         }
 
         /** The weight classes of a load whose lines come here. */

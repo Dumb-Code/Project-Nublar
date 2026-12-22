@@ -28,6 +28,7 @@ public final class ReloadHooks {
     public static void afterDataLoad(HolderLookup.Provider registries) {
         Objects.requireNonNull(registries, "registries");
         runs.incrementAndGet();
+        ReferenceReport.afterReload();
     }
 
     /** Returns how many data loads this game has finished; for tests. */

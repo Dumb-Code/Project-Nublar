@@ -63,6 +63,18 @@ class FossilTableTest {
         assertTrue(log.getFirst().contains(id.toString()), log.getFirst());
     }
 
+    /** The report of bad references names the set, so the table logs nothing. */
+    @Test
+    void aSpeciesWithAnUnknownSetIsLeftOutWithNoLogLine() throws IOException {
+        JsonObject json = ShippedFossilSetsTest.file("species", Constants.modLoc("triceratops"));
+        json.getAsJsonObject("fossil").addProperty("fossil_set", "projectnublar:no_set");
+        List<String> log = new ArrayList<>();
+        FossilTable result = FossilTable.build(List.of(decode(json)), sets, BANDS,
+                RARITIES::get, log::add);
+        assertEquals(List.of(), result.species());
+        assertEquals(List.of(), log);
+    }
+
     @Test
     void missingDepthPairUsesPeriodAndMissingAmberHasZeroWeight() throws IOException {
         JsonObject json = ShippedFossilSetsTest.file("species", Constants.modLoc("triceratops"));

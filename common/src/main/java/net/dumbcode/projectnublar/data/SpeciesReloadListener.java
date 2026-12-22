@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -71,7 +70,9 @@ import org.jetbrains.annotations.Nullable;
  *       <its messages>} when the built-in file has problems too.</li>
  * </ul>
  * A decode message starts with the block or root key that failed ({@link SpeciesData#MAP_CODEC}),
- * such as {@code stats: Not a number: "35"}; an unknown key is named by its path. Vanilla logs a
+ * such as {@code stats: Not a number: "35"}; an unknown key is named by its path. A reference that
+ * names nothing, such as an unknown weight class, is not in the line: the line counts these, and
+ * {@link ReferenceReport} names them. Vanilla logs a
  * file that is not valid JSON and leaves it out of the map it hands to {@link #apply}; the
  * listener lists the folder again to find it ({@link #withUnreadableFiles}), so the log has
  * vanilla's line and one line from this listener.
@@ -131,6 +132,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Map<Identifier, JsonElement> files,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
+        // First, so that an apply that fails leaves no faults of the load before it.
+        ReferenceReport.storeSpeciesFaults(ReferenceReport.SpeciesFaults.NONE);
         Map<Identifier, Resource> listedFiles = new HashMap<>();
         for (Map.Entry<Identifier, Resource> entry
                 : FILE_TO_ID.listMatchingResources(resourceManager).entrySet()) {
@@ -158,7 +161,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     /**
      * Ends the wait of a load that ran before the server config, once that config is loaded: with
      * other shade values than the load used, it decodes the files again, also those that it left
-     * out, and publishes the records. Each load is judged again one time at most. After that the
+     * out, and publishes the records. The report of bad references is logged again only when it
+     * changed. Each load is judged again one time at most. After that the
      * files are gone, so a live change of the config judges no file before {@code /reload}: the
      * clients get the species only when they join and at {@code /reload}.
      */
@@ -172,17 +176,26 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Constants.LOG.info("Checking the species files again with the colors values of the"
                     + " server config");
             publish(early.files(), colours, early.logged());
+            if (ReferenceReport.differsFromLastReport()) {
+                ReferenceReport.afterReload();
+            }
         }
     }
 
-    /** Decodes and publishes the files; a line that {@code logged} holds is not logged again. */
+    /**
+     * Decodes and publishes the files, and stores their bad references for {@link
+     * ReferenceReport}; a line that {@code logged} holds is not logged again.
+     */
     private static void publish(Map<Identifier, JsonElement> files, ColourGates colours,
                                 Set<String> logged) {
         Consumer<String> warningLog = newLines(logged, WARNING_LOG);
+        ReferenceReport.SpeciesCheck references =
+                new ReferenceReport.SpeciesCheck(FossilSetReloadListener.sets().keySet());
         Map<EntityType<?>, SpeciesData> loaded = decodeAll(files,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
                 colours, newLines(logged, ERROR_LOG), warningLog,
-                BodySheets.inUse(newLines(logged, INFO_LOG), warningLog));
+                BodySheets.inUse(newLines(logged, INFO_LOG), warningLog), references);
+        ReferenceReport.storeSpeciesFaults(references.faults());
         SpeciesRegistry.replace(loaded);
         Constants.LOG.info("Loaded {} species records from {} species files", loaded.size(),
                 files.size());
@@ -317,12 +330,30 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     }
 
     /**
+     * {@link #decodeAll(Map, Function, Function, ColourGates, Consumer, Consumer, BodySheets,
+     * ReferenceReport.SpeciesCheck)} with the loaded fossil sets, for a caller that needs no list
+     * of the bad references.
+     */
+    static Map<EntityType<?>, SpeciesData> decodeAll(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            ColourGates colours,
+            Consumer<String> errorLog,
+            Consumer<String> warningLog,
+            BodySheets bodySheets) {
+        return decodeAll(files, builtInFiles, entityLookup, colours, errorLog, warningLog,
+                bodySheets,
+                new ReferenceReport.SpeciesCheck(FossilSetReloadListener.sets().keySet()));
+    }
+
+    /**
      * Decodes the species files of one load (see the class Javadoc): each broken file takes its
      * built-in file when that loads, else it is left out, with one line to {@code errorLog} per
      * broken file. The files are read in sorted file id order, so when two files name one entity
      * type, the first by file id loads whatever the iteration order of {@code files}; the line of
      * the later file names both. The built-in files are read after all of {@code files}. Pure: it
-     * changes nothing outside the returned map and the lines it sends.
+     * changes nothing outside the returned map, the lines it sends and {@code references}.
      *
      * @param files        the species files, by file id
      * @param builtInFiles the built-in file of a file id, empty when there is none
@@ -333,6 +364,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
      *                     more than one time
      * @param bodySheets   the weight classes, and the logs of a loaded file with no {@code body}
      *                     block
+     * @param references   receives the bad references of each file that decodes
      * @return the records that loaded, by entity type; unmodifiable
      */
     static Map<EntityType<?>, SpeciesData> decodeAll(
@@ -342,10 +374,12 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             ColourGates colours,
             Consumer<String> errorLog,
             Consumer<String> warningLog,
-            BodySheets bodySheets) {
+            BodySheets bodySheets,
+            ReferenceReport.SpeciesCheck references) {
         List<Identifier> fileIds = new ArrayList<>(files.keySet());
         Collections.sort(fileIds);
-        Records records = new Records(builtInFiles, entityLookup, colours, warningLog, bodySheets);
+        Records records = new Records(builtInFiles, entityLookup, colours, warningLog, bodySheets,
+                references);
         Map<Identifier, List<String>> brokenFiles = new LinkedHashMap<>();
         for (Identifier fileId : fileIds) {
             List<String> problems = records.load(fileId, files.get(fileId), Origin.DATA_PACKS);
@@ -379,8 +413,9 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
 
     /**
      * Returns the record of one file, or null when the decode fails, and adds each unknown key,
-     * the decode error and each rule break to {@code problems}. A decode error leaves the file
-     * out even when the codec offers a partial record.
+     * the decode error and each rule break to {@code problems}, but no unknown skin of a named
+     * variant: that is a bad reference. A decode error leaves the file out even when the codec
+     * offers a partial record.
      */
     @Nullable
     private static SpeciesData decode(JsonElement json, ColourGates colours,
@@ -399,7 +434,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             return null;
         }
         SpeciesData data = result.getOrThrow();
-        problems.addAll(SpeciesValidation.ruleBreaks(data, colours));
+        problems.addAll(SpeciesValidation.valueBreaks(data, colours));
         return data;
     }
 
@@ -492,17 +527,20 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         private final ColourGates colours;
         private final Consumer<String> warningLog;
         private final BodySheets bodySheets;
+        private final ReferenceReport.SpeciesCheck references;
         private final Map<EntityType<?>, SpeciesData> byType = new HashMap<>();
         private final Map<EntityType<?>, Identifier> fileOf = new HashMap<>();
 
         Records(Function<Identifier, Optional<JsonElement>> builtInFiles,
                 Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
-                Consumer<String> warningLog, BodySheets bodySheets) {
+                Consumer<String> warningLog, BodySheets bodySheets,
+                ReferenceReport.SpeciesCheck references) {
             this.builtInFiles = builtInFiles;
             this.entityLookup = entityLookup;
             this.colours = colours;
             this.warningLog = warningLog;
             this.bodySheets = bodySheets;
+            this.references = references;
         }
 
         /**
@@ -513,8 +551,16 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             List<String> problems = new ArrayList<>();
             SpeciesData data = decode(json, colours, problems);
             EntityType<?> type = data == null ? null : lookUp(data, entityLookup, problems);
-            Optional<BodyProfile> own =
-                    data == null ? Optional.empty() : ownBody(data, origin, problems);
+            Optional<BodyProfile> own = data == null
+                    ? Optional.empty()
+                    : data.body().flatMap(body -> bodySheets.resolve(body, origin));
+            if (data != null) {
+                int stopping = badReferences(fileId, data, own);
+                if (stopping > 0) {
+                    problems.add(stopping + " bad reference(s), named in the report of bad"
+                            + " references of this data load");
+                }
+            }
             if (type != null && problems.isEmpty()) {
                 Identifier firstFile = fileOf.putIfAbsent(type, fileId);
                 if (firstFile != null) {
@@ -530,22 +576,20 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         }
 
         /**
-         * Returns the body values of the file's own {@code body} block: empty with no block, and
-         * after a line to {@code problems} when no weight class has the name in the block.
+         * Gives {@link #references} each bad reference of a file, and returns how many of them stop
+         * the file: an unknown skin of a named variant, and a weight class that is not known, so
+         * that {@code own} is empty.
          */
-        private Optional<BodyProfile> ownBody(SpeciesData data, Origin origin,
-                                              List<String> problems) {
-            if (data.body().isEmpty()) {
-                return Optional.empty();
+        private int badReferences(Identifier fileId, SpeciesData data, Optional<BodyProfile> own) {
+            Identifier file = FILE_TO_ID.idToFile(fileId);
+            int stopping = references.check(file, data);
+            if (data.body().isPresent() && own.isEmpty()) {
+                references.addUnknownWeightClass(file, data.entityType(),
+                        data.body().orElseThrow().weightClass(),
+                        bodySheets.installed().classes().keySet());
+                stopping++;
             }
-            SpeciesData.Body body = data.body().orElseThrow();
-            Optional<BodyProfile> profile = bodySheets.resolve(body, origin);
-            if (profile.isEmpty()) {
-                problems.add("field=body.weight_class value=" + body.weightClass()
-                        + " rule=a class of the weight class file "
-                        + new TreeSet<>(bodySheets.installed().classes().keySet()));
-            }
-            return profile;
+            return stopping;
         }
 
         /**

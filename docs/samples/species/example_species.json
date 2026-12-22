@@ -1,0 +1,382 @@
+{
+  "_sample": "A species file with every key that the mod knows. The game does not load this copy: it is in no data folder. To use it, copy it to data/<namespace>/species/<name>.json in a data pack, set entity_type to a registered entity type, and change the values. A key that starts with _ is a note, and the game skips it. The values are examples, not balance values. All keys and their rules: docs/species-data-reference.md.",
+
+  "_fabric:load_conditions": "Optional. Fabric loads the file only when each condition is true. NeoForge skips this key. Leave the key out for a file that always loads.",
+  "fabric:load_conditions": [
+    {"condition": "projectnublar:feature_enabled", "feature": "breeding"}
+  ],
+  "_neoforge:conditions": "Optional. The same for NeoForge. Fabric skips this key. The name of the condition is in type, not in condition.",
+  "neoforge:conditions": [
+    {"type": "projectnublar:feature_enabled", "feature": "breeding"}
+  ],
+
+  "_entity_type": "Required. The id of a registered entity type, at most 64 bytes. Only one file can have each type.",
+  "entity_type": "projectnublar:example_species",
+  "_clade": "Optional. The clade of the species. The prey lists of other species use this name.",
+  "clade": "example_clade",
+
+  "_stats": "Required. The base values of an adult. No value is negative.",
+  "stats": {
+    "_max_health": "Required. The health of an adult. 2 is one heart.",
+    "max_health": 60,
+    "_health_regen_ticks_per_half_heart": "Optional. The ticks to heal half a heart. Without the key, the species does not heal by itself.",
+    "health_regen_ticks_per_half_heart": 300,
+    "_attack_damage": "Required. The damage of one hit.",
+    "attack_damage": 8,
+    "_defense": "Required. The armor value.",
+    "defense": 4,
+    "_speed": "Required. 0.05 to 2.0.",
+    "speed": 0.6,
+    "_energy": "Required. The maximum stamina.",
+    "energy": 150,
+    "_hunger": "Required. The size of the hunger bar.",
+    "hunger": 30,
+    "_thirst": "Required. The size of the thirst bar.",
+    "thirst": 25
+  },
+
+  "_group": "Required. The herd or the pack.",
+  "group": {
+    "_group_size_min": "Required. The smallest group, in animals. At most group_size_max.",
+    "group_size_min": 2,
+    "_group_size_max": "Required. The largest group, in animals.",
+    "group_size_max": 6,
+    "_dominance_weights": "Required. How much each trait counts for the leader of the group. The three weights have the sum 1.",
+    "dominance_weights": {
+      "_age": "Required. 0 to 1. The weight of the growth.",
+      "age": 0.5,
+      "_size": "Required. 0 to 1. The weight of the body size.",
+      "size": 0.3,
+      "_aggression": "Required. 0 to 1. The weight of the aggression gene.",
+      "aggression": 0.2
+    }
+  },
+
+  "_breeding": "Required. The eggs and the hatch.",
+  "breeding": {
+    "_egg_clutch_min": "Required. The fewest eggs in a nest. At most egg_clutch_max.",
+    "egg_clutch_min": 4,
+    "_egg_clutch_max": "Required. The most eggs in a nest.",
+    "egg_clutch_max": 8,
+    "_hatch_success": "Required. 0 to 1. The chance that an egg in a nest hatches.",
+    "hatch_success": 0.25,
+    "_lab_hatch_success": "Required. 0 to 1. The chance that a lab egg hatches.",
+    "lab_hatch_success": 0.9,
+    "_incubation_minutes": "Required. The incubation time, in minutes.",
+    "incubation_minutes": 30
+  },
+
+  "_growth": "Required. The adult size, and the growth to it.",
+  "growth": {
+    "_growth_days": "Required. The in-game days from the hatch to the full size.",
+    "growth_days": 30,
+    "_base_height_blocks": "Required. 0.01 to 15. The height of an adult, in blocks.",
+    "base_height_blocks": 2.5,
+    "_height_range_min": "Optional. 0.01 to 15. No adult is lower than this. At most height_range_max.",
+    "height_range_min": 2.0,
+    "_height_range_max": "Optional. 0.01 to 15. No adult is higher than this.",
+    "height_range_max": 3.0,
+    "_young_size_ratios": "Required. The height of a young animal, as a share of its adult height.",
+    "young_size_ratios": {
+      "_hatchling": "Required. The share at the hatch.",
+      "hatchling": 0.08,
+      "_infant": "Required. The share of an infant.",
+      "infant": 0.32
+    },
+    "_gender_size_weights": "Optional. The size roll at the hatch is multiplied by the weight of the gender.",
+    "gender_size_weights": {
+      "_male": "Required in the object.",
+      "male": 1.0,
+      "_female": "Required in the object.",
+      "female": 1.05
+    }
+  },
+
+  "_body": "Optional. The mass and the behavior in water. Without the block, the species takes the block of the mod's built-in file for its entity type, or fixed values when there is none.",
+  "body": {
+    "_weight_class": "Required in the block. A class of data/projectnublar/body/weight_classes.json: light, medium, heavy or titanic. An unknown class stops the file.",
+    "weight_class": "medium",
+    "_adult_mass_kg": "Optional. 0.1 to 200,000. The mass of an adult of the height base_height_blocks. Without the key: the value of the class.",
+    "adult_mass_kg": 500,
+    "_acceleration_ticks": "Optional. 1 to 200. The ticks from rest to full speed. Without the key: the value of the class.",
+    "acceleration_ticks": 8,
+    "_wade_share": "Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Without the key: the value of the class.",
+    "wade_share": 0.55,
+    "_waterline": "Optional. 0.2 to 0.9. The share of the height that is under water while the animal floats. Without the key: the value of the class.",
+    "waterline": 0.5
+  },
+
+  "_behaviour": "Required. Sleep, calls, stress and senses.",
+  "behaviour": {
+    "_activity_window": "Required. diurnal, nocturnal or cathemeral.",
+    "activity_window": "cathemeral",
+    "_sleep_windows": "A cathemeral species needs this list. Other species can leave it out. When the species sleeps, in ticks of the day.",
+    "sleep_windows": [
+      {
+        "_start": "Required. 0 to 24,000. Before end.",
+        "start": 16000,
+        "_end": "Required. 0 to 24,000.",
+        "end": 21000
+      },
+      {"start": 7000, "end": 9000}
+    ],
+    "_shifted_sleep_windows": "Optional. The sleep windows of a diurnal herbivore that the nocturnal gene shifts.",
+    "shifted_sleep_windows": [
+      {
+        "_start": "Required. 0 to 24,000. Before end.",
+        "start": 18000,
+        "_end": "Required. 0 to 24,000.",
+        "end": 22000
+      }
+    ],
+    "_call_interval_ticks": "Required. The ticks between two calls.",
+    "call_interval_ticks": 2400,
+    "_stress_threshold": "Required.",
+    "stress_threshold": 50,
+    "_flee_or_stand": "Required. flees, stands, stands_or_retreats or defends.",
+    "flee_or_stand": "stands_or_retreats",
+    "_personal_space_radius": "Required. In blocks.",
+    "personal_space_radius": 6,
+    "_intelligence_rating_min": "Required. At most intelligence_rating_max.",
+    "intelligence_rating_min": 4,
+    "_intelligence_rating_max": "Required.",
+    "intelligence_rating_max": 6,
+    "_default_special_gene": "Optional. The special gene that every animal has from the hatch: poison, gender_swapping, lysine_contingency, camouflage, bioluminescence, hyper_intelligence or thermal_detection.",
+    "default_special_gene": "camouflage",
+    "_tracking_range_chunks": "Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far players see the animal; the view distance can make it smaller.",
+    "tracking_range_chunks": 10,
+    "_follow_range": "Optional. In blocks.",
+    "follow_range": 32,
+    "_view_cone_degrees": "Optional. The angle in which the species sees.",
+    "view_cone_degrees": 120,
+    "_attack_reach": "Optional. In blocks.",
+    "attack_reach": 2.5,
+    "_hearing": "Optional. 0 to 2, default 1.0. A factor on the distance at which the species hears a sound.",
+    "hearing": 1.0,
+    "_blind_spot_degrees": "Optional. Default 0. The angle in front of the snout in which the species sees nothing. Above 0 it needs view_cone_degrees, and it is at most 0.6 of half of it.",
+    "blind_spot_degrees": 20,
+    "_cornered_defence": "Optional. Default false. True only in the file of the Gallimimus: true in the file of another species stops that file.",
+    "cornered_defence": false,
+    "_lead_snap_distance": "Optional. 4 to 32, default 12. The distance at which a lead snaps, in blocks.",
+    "lead_snap_distance": 12
+  },
+
+  "_movement": "Optional. The gaits, the turns and the jump.",
+  "movement": {
+    "_walk_speed": "Optional. In blocks per second.",
+    "walk_speed": 2.0,
+    "_run_speed": "Optional. In blocks per second.",
+    "run_speed": 8.0,
+    "_walk_to_run_switch_speed": "Optional. In blocks per second. The walk becomes a run at this speed.",
+    "walk_to_run_switch_speed": 4.0,
+    "_turn_rate_deg_per_tick": "Optional. 2 to 30, default 10. The fastest turn of an adult, in degrees per tick.",
+    "turn_rate_deg_per_tick": 10,
+    "_hatchling_turn_rate_deg_per_tick": "Optional. 2 to 30. The fastest turn at the hatch, in degrees per tick. Without the key: the rate of the adult.",
+    "hatchling_turn_rate_deg_per_tick": 18,
+    "_two_block_jump": "Optional. Default false. True only in the files of the Velociraptor and the Gallimimus: true in the file of another species stops that file.",
+    "two_block_jump": false
+  },
+
+  "_mouth": "Optional.",
+  "mouth": {
+    "_spit_opening": "Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult.",
+    "spit_opening": {
+      "_side": "Required in the object. -16 to 16. Toward the right of the animal.",
+      "side": 0.0,
+      "_up": "Required in the object. -16 to 16.",
+      "up": 2.2,
+      "_forward": "Required in the object. -16 to 16.",
+      "forward": 1.4
+    }
+  },
+
+  "_diet": "Required. What the species eats and hunts.",
+  "diet": {
+    "_diet": "Required. The id of the diet file: projectnublar:velociraptor is data/projectnublar/diet/velociraptor.json. That file gives the hunger of each item, by the description id of the item, such as item.minecraft.beef.",
+    "diet": "projectnublar:velociraptor",
+    "_prey_preferences": "Optional. The weight of each clade that the species hunts. A clade is in one of the three lists at most.",
+    "prey_preferences": {
+      "ornithomimosaurid": 0.5,
+      "hypsilophodontidae": 0.3
+    },
+    "_avoids": "Optional. The clades that the species hunts only when it starves.",
+    "avoids": ["ceratopsia"],
+    "_never_attacks": "Optional. The clades that the species never hunts.",
+    "never_attacks": ["example_clade"]
+  },
+
+  "_fossil": "Required. Where the fossils of the species generate.",
+  "fossil": {
+    "_period": "Required. The geological period, a name of the config block fossils.periods, at most 32 bytes.",
+    "period": "cretaceous",
+    "_depth_min": "Optional. The lowest y level. Give both depth keys or none. With none, the species takes the depth of its period.",
+    "depth_min": 40,
+    "_depth_max": "Optional. The highest y level.",
+    "depth_max": 75,
+    "_biomes": "Required. The share of the species in the fossils of each biome group, in whole percent, 0 to 100.",
+    "biomes": {
+      "desert": 50,
+      "badlands": 50,
+      "plains": 25
+    },
+    "_fossil_set": "Optional. The id of the fossil set: projectnublar:velociraptor is data/projectnublar/fossil_sets/velociraptor.json. Without a loaded set, the species has no fossils.",
+    "fossil_set": "projectnublar:velociraptor",
+    "_amber_weight": "Optional. Default 0. How often amber holds the species, against the other species.",
+    "amber_weight": 0.05
+  },
+
+  "_look": "Optional. The egg, the skins and the colors.",
+  "look": {
+    "_egg_model": "Optional. projectnublar:normal, round, tall_3, tyrannosaurus or velociraptor. At most 64 bytes.",
+    "egg_model": "projectnublar:normal",
+    "_egg_tint": "Optional. The color of the shell. Default #FFFFFF.",
+    "egg_tint": "#EAD9C9",
+    "_variants": "Optional. The skins of the species, at most 16.",
+    "variants": [
+      {
+        "_id": "Required. The name of the skin, 1 to 32 bytes.",
+        "id": "example_skin",
+        "_biome_group": "Required. The biome group of the skin.",
+        "biome_group": "desert",
+        "_texture_set": "Required. The textures of the skin.",
+        "texture_set": "example_skin"
+      }
+    ],
+    "_named_variants": "Optional. The variants that a player picks in the Edit tab, at most 16.",
+    "named_variants": [
+      {
+        "_id": "Required. 1 to 32 characters: small letters, digits and _.",
+        "id": "example_variant",
+        "_skin": "Optional. An id of the list variants. Without the key, the variant has the own skin of the species. An unknown id stops the file.",
+        "skin": "example_skin",
+        "_genes": "Required. The percent of each gene, -100 to 100: aggression, intelligence, social, tamability, nocturnal, stress_tolerance or agility.",
+        "genes": {
+          "aggression": -20,
+          "agility": 15
+        }
+      }
+    ],
+    "_colour_range": "Optional. 0 to 3, default 1.0. Below 1 the colors of the species are closer to each other, above 1 they are further apart.",
+    "colour_range": 1.0,
+    "_palettes": "Optional. The natural colors of each color layer, at most 96 entries. An entry has palettes or an offset, not both.",
+    "palettes": [
+      {
+        "_layer": "Required. The name of the color layer, at most 64 bytes.",
+        "layer": "base",
+        "_median": "Optional. The median color of the texture of the layer. The game keeps the light and dark detail of the texture with it.",
+        "median": {
+          "_saturation": "Required in the object. 0 to 100.",
+          "saturation": 30,
+          "_lightness": "Required in the object. 0 to 100.",
+          "lightness": 40
+        },
+        "_palettes": "The colors that the hatch rolls from. A range is [from, to], or one number.",
+        "palettes": [
+          {
+            "_hue": "Required. 0 to 359 degrees.",
+            "hue": [25, 35],
+            "_saturation": "Required. 0 to 100 percent.",
+            "saturation": [25, 35],
+            "_lightness": "Required. 0 to 100 percent.",
+            "lightness": [36, 44],
+            "_weight": "Optional. Above 0, default 10. How often the game picks this palette, against the others of the layer.",
+            "weight": 30
+          },
+          {"hue": [15, 24], "saturation": [25, 35], "lightness": [36, 44], "weight": 10}
+        ]
+      },
+      {
+        "layer": "belly",
+        "palettes": [
+          {"hue": [30, 45], "saturation": [25, 35], "lightness": [70, 80]}
+        ]
+      },
+      {
+        "layer": "stripes",
+        "palettes": [
+          {"hue": [15, 45], "saturation": [25, 45], "lightness": [30, 50]}
+        ]
+      },
+      {
+        "layer": "outline",
+        "_offset": "The color of this layer is the color of another layer, moved by these numbers.",
+        "offset": {
+          "_from": "Required in the object. A layer of the same skin that has palettes.",
+          "from": "base",
+          "_hue": "Required in the object. -180 to 180.",
+          "hue": 0,
+          "_saturation": "Required in the object. -100 to 100.",
+          "saturation": 0,
+          "_lightness": "Required in the object. -100 to 100.",
+          "lightness": -20
+        }
+      },
+      {
+        "_variant": "Optional. The skin that this entry is for, at most 32 bytes. Without the key: the own skin of the species.",
+        "variant": "example_skin",
+        "layer": "base",
+        "_sex": "Optional. male or female. Without the key: both.",
+        "sex": "male",
+        "palettes": [
+          {"hue": [200, 215], "saturation": [25, 35], "lightness": [36, 44]}
+        ]
+      }
+    ],
+    "_colour_families": "Optional. Layers that often hatch in a color near the color of their lead layer.",
+    "colour_families": [
+      {
+        "_lead": "Required. The layer that the members match.",
+        "lead": "base",
+        "_members": "Required. At least one layer, without the lead.",
+        "members": ["belly"],
+        "_chance": "Optional. 0 to 1. The chance of a match. Without the key: colors.family_chance of the server config.",
+        "chance": 0.5,
+        "_hue_span": "Optional. 0 to 180. How far the hue of a match is from the hue of the lead, in degrees each way. Without the key: colors.family_hue_span of the server config.",
+        "hue_span": 30
+      }
+    ],
+    "_colour_links": "Optional. Layers that always follow the color of another layer.",
+    "colour_links": [
+      {
+        "_lead": "Required. The layer that the follower follows.",
+        "lead": "base",
+        "_follower": "Required. It is in no family, and it leads no link.",
+        "follower": "stripes"
+      }
+    ]
+  },
+
+  "_carried_over": "Required. Values of the 1.20.1 version of the mod. Later versions replace them.",
+  "carried_over": {
+    "_eat_rate_per_day": "Required. Above 0, at most 100.",
+    "eat_rate_per_day": 5.0,
+    "_drink_rate_per_day": "Required. Above 0, at most 100.",
+    "drink_rate_per_day": 5.0,
+    "_max_days_without_food": "Required. At least 1. The animal starves after this time.",
+    "max_days_without_food": 7,
+    "_max_days_without_water": "Required. At least 1.",
+    "max_days_without_water": 3,
+    "_stamina_drain_per_second": "Required.",
+    "stamina_drain_per_second": 2.0,
+    "_uncomfortable_threshold": "Required. A share of the maximum of a need.",
+    "uncomfortable_threshold": 0.6,
+    "_rage_threshold": "Required. A share of the maximum of a need.",
+    "rage_threshold": 0.4,
+    "_can_form_group": "Required. Whether the species lives in groups.",
+    "can_form_group": true,
+    "_max_social_need": "Required.",
+    "max_social_need": 50,
+    "_taming_trust_threshold": "Required.",
+    "taming_trust_threshold": 100.0,
+    "_vision_quality": "Required.",
+    "vision_quality": 100.0,
+    "_aggression_level": "Required.",
+    "aggression_level": 80.0,
+    "_intelligence": "Required.",
+    "intelligence": 10.0,
+    "_fertility_chance": "Required.",
+    "fertility_chance": 100.0,
+    "_immunity": "Required.",
+    "immunity": 10.0
+  }
+}
