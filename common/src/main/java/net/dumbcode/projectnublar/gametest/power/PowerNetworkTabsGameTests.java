@@ -310,7 +310,7 @@ public final class PowerNetworkTabsGameTests {
         int[] version = new int[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(GridMemoryFixtures.chunkWait(helper, run::assertAllLoaded))
                 .thenExecute(() -> {
                     run.placeRun();
                     machines[0] = run.placeMachine(0);
@@ -326,13 +326,13 @@ public final class PowerNetworkTabsGameTests {
                                     "the far machine is not an endpoint of " + network[0]);
                             run.setAwayForced(false);
                         })
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(GridMemoryFixtures.chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
                     assertSameNetwork(helper, run, network[0], version[0], "while away");
                     assertLinked(helper, machines[0], List.of(machines[0]));
                     run.setAwayForced(true);
                 })
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(GridMemoryFixtures.chunkWait(helper, run::assertAllLoaded))
                 .thenExecute(() -> {
                     assertSameNetwork(helper, run, network[0], version[0], "after it");
                     assertLinked(helper, machines[0], List.of(machines[0], machines[1]));
