@@ -36,6 +36,9 @@ public final class EggOpeningGameTests {
     /** The most ticks after the climb until the baby's first step. */
     private static final int MOST_STEP_TICKS = 20;
 
+    /** A morning day time, outside the Velociraptor's sleep windows. */
+    private static final long MORNING_DAY_TIME = 1000L;
+
     private EggOpeningGameTests() {
         throw new AssertionError("No EggOpeningGameTests instances");
     }
@@ -93,8 +96,13 @@ public final class EggOpeningGameTests {
      * A pending walk and an animal that stands against the baby cannot move it during the climb.
      * After the climb the baby walks: the test asks for a step at each tick, because the baby's own
      * AI can ask for another walk in its first free tick.
+     *
+     * <p>The test sets the clock to {@link #MORNING_DAY_TIME}: in its sleep window a baby lies down
+     * as soon as it is out of the egg, and an animal that lies down takes no step.
      */
     public static void theBabyStandsStillDuringTheOpeningAndWalksAfter(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        helper.setTime(MORNING_DAY_TIME);
         Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
         Vec3 start = baby.position();
         requestStep(baby);
