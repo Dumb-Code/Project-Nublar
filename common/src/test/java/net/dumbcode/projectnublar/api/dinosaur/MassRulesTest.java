@@ -128,22 +128,24 @@ class MassRulesTest {
     }
 
     @Test
-    void everyAdultKeepsTodaysSpeedByDefault() {
-        assertEquals(0.25, MassRules.adultSpeedAttribute(0.25, false, 0.5, 0.75), TOLERANCE);
+    void theSpeedAttributeMovesTheWalkSpeed() {
+        assertEquals(0.223473, MassRules.speedAttribute(2.2), TOLERANCE);
+        assertEquals(0.228495, MassRules.speedAttribute(2.3), TOLERANCE);
+        assertEquals(0.252111, MassRules.speedAttribute(2.8), TOLERANCE);
+        assertEquals(0.178269, MassRules.speedAttribute(1.4), TOLERANCE);
+        assertEquals(0.171785, MassRules.speedAttribute(1.3), TOLERANCE);
+        assertEquals(0.25, MassRules.speedAttribute(2.753304), TOLERANCE);
     }
 
     @Test
-    void withTheSwitchOnTheSpeedFollowsTheStat() {
-        assertEquals(0.25, speedFromStat(0.75), TOLERANCE);
-        assertEquals(0.204124, speedFromStat(0.5), TOLERANCE);
-        assertEquals(0.232737, speedFromStat(0.65), TOLERANCE);
-        assertEquals(0.214087, speedFromStat(0.55), TOLERANCE);
-        assertEquals(0.170783, speedFromStat(0.35), TOLERANCE);
-        assertEquals(0.144338, speedFromStat(0.25), TOLERANCE);
-    }
-
-    private static double speedFromStat(double statSpeed) {
-        return MassRules.adultSpeedAttribute(0.25, true, statSpeed, 0.75);
+    void theRunModifierIsTheRootOfRunOverWalk() {
+        assertEquals(1.718879, MassRules.runModifier(2.2, 6.5), TOLERANCE, "Tyrannosaurus");
+        assertEquals(1.846372, MassRules.runModifier(2.2, 7.5), TOLERANCE, "Velociraptor");
+        assertEquals(1.655032, MassRules.runModifier(2.3, 6.3), TOLERANCE, "Dilophosaurus");
+        assertEquals(1.752549, MassRules.runModifier(2.8, 8.6), TOLERANCE, "Gallimimus");
+        assertEquals(1.690309, MassRules.runModifier(1.4, 4.0), TOLERANCE, "Triceratops");
+        assertEquals(1.493576, MassRules.runModifier(1.3, 2.9), TOLERANCE, "Brachiosaurus");
+        assertEquals(1.0, MassRules.runModifier(3, 3), TOLERANCE, "a run as fast as the walk");
     }
 
     @Test

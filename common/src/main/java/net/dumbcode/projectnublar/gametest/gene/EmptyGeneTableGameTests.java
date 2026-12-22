@@ -75,7 +75,7 @@ public final class EmptyGeneTableGameTests {
         }
     }
 
-    /** The species record's stats, the base speed and the size at a size factor of 1. */
+    /** The species record's stats, a Velociraptor's speed and the size at a size factor of 1. */
     private static void checkSpeciesStats(GameTestHelper helper, Dinosaur animal) {
         SpeciesData.Stats stats = animal.getSpeciesData().stats();
         assertNear(helper, animal.getMaxHealth(), stats.maxHealth(), "the maximum health");
@@ -87,7 +87,7 @@ public final class EmptyGeneTableGameTests {
         assertNear(
                 helper,
                 animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED),
-                Dinosaur.BASE_MOVEMENT_SPEED,
+                0.223_473,
                 "the movement speed");
         assertNear(helper, animal.scaleFactor(), animal.adultScaleOffset(), "the size");
         assertNear(

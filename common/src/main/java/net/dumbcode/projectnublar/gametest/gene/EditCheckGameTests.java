@@ -96,8 +96,11 @@ public final class EditCheckGameTests {
     private static final double WOLF_SHARE = 25D;
     private static final double SPEED_TOLERANCE = 1.0E-4D;
 
-    /** The movement attribute of a hatchling: 0.25 × √0.6, for 60 % of the ground speed. */
-    private static final double HATCHLING_SPEED = 0.193_65;
+    /**
+     * The movement attribute of a Tyrannosaurus hatchling: 0.223473 × √0.6, for 60 % of the ground
+     * speed.
+     */
+    private static final double HATCHLING_SPEED = 0.173_101;
 
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final LayerColour GREEN = new LayerColour(0x3A5F2B, 85, 70, 90);
@@ -584,8 +587,9 @@ public final class EditCheckGameTests {
         helper.assertValueEqual(genome.colourOf(BASE.layer()), GREEN, "the visible base colour");
         var factors = genome.variation().statFactors();
         helper.assertTrue(factors.containsKey(GeneInit.SPEED.get()), "no speed roll at hatch");
-        double unedited = HATCHLING_SPEED * factors.get(GeneInit.SPEED.get());
-        double expected = unedited * (1 + speedPercent() / FULL_PERCENT);
+        double edit = 1 + speedPercent() / FULL_PERCENT;
+        double roll = factors.get(GeneInit.SPEED.get());
+        double expected = HATCHLING_SPEED * Math.sqrt(edit * roll);
         double actual = animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         helper.assertTrue(
                 Math.abs(actual - expected) <= SPEED_TOLERANCE,

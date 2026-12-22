@@ -142,22 +142,6 @@ public final class SpeciesCoreConfig {
     }
 
     /**
-     * Returns whether the {@code stats.speed} of a species sets its ground speed ({@code
-     * movement.speed_from_stats}); when false, all species have one speed.
-     */
-    public boolean speedFromStats() {
-        return read(movement.speedFromStats);
-    }
-
-    /**
-     * Returns the {@code stats.speed} that gives the common ground speed ({@code
-     * movement.speed_reference}), 0.05 to 2.
-     */
-    public double speedReference() {
-        return read(movement.speedReference);
-    }
-
-    /**
      * Returns the mass in kg up to which an animal has no knockback resistance ({@code
      * body.knockback_mass_zero_kg}): the default when the full mass is not above it. For one load
      * of the file it is always below {@link #knockbackMassFullKg()}.
@@ -442,8 +426,6 @@ public final class SpeciesCoreConfig {
 
     /** The {@code movement} keys, with the reverse and the jump. */
     private static final class MovementKeys {
-        private final ModConfigSpec.BooleanValue speedFromStats;
-        private final ModConfigSpec.DoubleValue speedReference;
         private final ModConfigSpec.DoubleValue reverseMaxBlocks;
         private final ModConfigSpec.IntValue reverseMaxTicks;
         private final ModConfigSpec.IntValue reverseCooldownTicks;
@@ -452,17 +434,6 @@ public final class SpeciesCoreConfig {
 
         private MovementKeys(ModConfigSpec.Builder builder) {
             builder.push("movement");
-            speedFromStats =
-                    builder.comment(
-                                    "Whether stats.speed of the species file sets the ground speed",
-                                    "of a species (D960). When false, all species have one speed.",
-                                    TUNED)
-                            .define("speed_from_stats", false);
-            speedReference =
-                    builder.comment(
-                                    "The stats.speed that gives the common ground speed when",
-                                    "speed_from_stats is true (D960). " + TUNED)
-                            .defineInRange("speed_reference", 0.75, 0.05, 2.0);
             reverseMaxBlocks =
                     builder.comment(
                                     "How far in blocks a dinosaur walks back in one reverse; 0",

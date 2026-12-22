@@ -259,7 +259,7 @@ public final class GenomeGameTests {
 
     /**
      * An animal with no edit and no donor keeps today's stats and size: its species record's
-     * maximum health, attack damage and armour, the base speed 0.25, and its species' adult scale.
+     * maximum health, attack damage and armour, its walk speed, and its species' adult scale.
      */
     public static void anUneditedAnimalKeepsTodaysStatsAndSize(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
@@ -1149,9 +1149,12 @@ public final class GenomeGameTests {
         return helper.absolutePos(base).getY() + rows;
     }
 
-    /** The movement speed of a +30 % speed edit: base and value 0.25 × 1.3. */
+    /**
+     * The movement speed of a Velociraptor with a +30 % speed edit, base and value: 0.223473 ×
+     * √1.3, for 30 % more ground speed.
+     */
     private static void checkSpeed(GameTestHelper helper, Dinosaur animal) {
-        double expected = Dinosaur.BASE_MOVEMENT_SPEED * 1.3;
+        double expected = 0.254_798;
         assertNear(
                 helper,
                 animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED),
@@ -1164,7 +1167,7 @@ public final class GenomeGameTests {
                 "the movement speed");
     }
 
-    /** The stats of the species record and the size at gene 0. */
+    /** The stats of the species record, a Tyrannosaurus's speed and the size at gene 0. */
     private static void checkSpeciesStats(GameTestHelper helper, Dinosaur animal) {
         SpeciesData.Stats stats = animal.getSpeciesData().stats();
         assertNear(helper, animal.getMaxHealth(), stats.maxHealth(), "the maximum health");
@@ -1181,7 +1184,7 @@ public final class GenomeGameTests {
         assertNear(
                 helper,
                 animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED),
-                Dinosaur.BASE_MOVEMENT_SPEED,
+                0.223_473,
                 "the movement speed");
         assertNear(helper, animal.scaleFactor(), animal.adultScaleOffset(), "the size");
         assertNear(

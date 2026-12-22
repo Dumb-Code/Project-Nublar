@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -54,6 +55,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -85,6 +87,7 @@ public final class GrowthGameTests {
     static final double RATIO_TOLERANCE = 1.0E-4;
     private static final double HEALTH_TOLERANCE = 0.05;
     private static final double STAT_TOLERANCE = 5.0E-5;
+    private static final double SPEED_TOLERANCE = 5.0E-4;
 
     /** Ticks for a new animal's first server tick to have run. */
     static final int SETTLE_TICKS = 2;
@@ -119,18 +122,18 @@ public final class GrowthGameTests {
     // Size and stats.
 
     /**
-     * Six adults made as {@code /summon} makes them have the stats of their species files, and all
-     * run at the common speed.
+     * Six adults made as {@code /summon} makes them have the stats of their species files, and each
+     * species has its own pace.
      */
     public static void eachSummonedSpeciesHasTheStatsOfItsFile(GameTestHelper helper) {
         List<AdultStats> species =
                 List.of(
-                        new AdultStats(EntityInit.TYRANNOSAURUS_REX.get(), 155, 16, 12),
-                        new AdultStats(EntityInit.VELOCIRAPTOR.get(), 35, 8, 4),
-                        new AdultStats(EntityInit.DILOPHOSAURUS.get(), 40, 6, 3),
-                        new AdultStats(EntityInit.GALLIMIMUS.get(), 40, 3, 2),
-                        new AdultStats(EntityInit.TRICERATOPS.get(), 140, 13, 14),
-                        new AdultStats(EntityInit.BRACHIOSAURUS.get(), 300, 12, 10));
+                        new AdultStats(EntityInit.TYRANNOSAURUS_REX.get(), 155, 16, 12, 0.2235),
+                        new AdultStats(EntityInit.VELOCIRAPTOR.get(), 35, 8, 4, 0.2235),
+                        new AdultStats(EntityInit.DILOPHOSAURUS.get(), 40, 6, 3, 0.2285),
+                        new AdultStats(EntityInit.GALLIMIMUS.get(), 40, 3, 2, 0.2521),
+                        new AdultStats(EntityInit.TRICERATOPS.get(), 140, 13, 14, 0.1783),
+                        new AdultStats(EntityInit.BRACHIOSAURUS.get(), 300, 12, 10, 0.1718));
         Dinosaur[] animals = new Dinosaur[species.size()];
         for (int i = 0; i < animals.length; i++) {
             BlockPos pos = new BlockPos(5 + 7 * (i % 3), FLOOR_Y, 6 + 10 * (i / 3));
@@ -155,19 +158,83 @@ public final class GrowthGameTests {
         assertNear(helper, animal.getHealth(), expected.health(), TOLERANCE, "health now" + who);
         assertStat(helper, animal, Stat.ATTACK, expected.attack(), "attack" + who);
         assertStat(helper, animal, Stat.DEFENSE, expected.armour(), "armour" + who);
-        assertStat(helper, animal, Stat.SPEED, 0.25, "movement attribute" + who);
+        assertNear(
+                helper,
+                animal.getEffectiveStat(Stat.SPEED),
+                expected.speed(),
+                SPEED_TOLERANCE,
+                "movement attribute" + who);
     }
 
-    /** The speed gene multiplies the speed of an adult and of a hatchling by the same factor. */
+    /**
+     * The speed gene changes the attribute of an adult and of a hatchling by the root of its
+     * factor, because the ground speed rises with the square of the attribute.
+     */
     public static void aSpeedGeneStillChangesTheMovementAttribute(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         DinoData fast = withSpeedRoll(type, 1.1);
         Dinosaur adult = place(helper, create(helper, type), MIDDLE, fast, 1);
         Dinosaur hatchling = place(helper, create(helper, type), MIDDLE.east(4), fast, 0);
 
-        assertStat(helper, adult, Stat.SPEED, 0.275, "movement attribute of the adult");
-        assertStat(helper, hatchling, Stat.SPEED, 0.21301, "movement attribute of the hatchling");
+        assertStat(helper, adult, Stat.SPEED, 0.23438, "movement attribute of the adult");
+        assertStat(helper, hatchling, Stat.SPEED, 0.18155, "movement attribute of the hatchling");
         helper.succeed();
+    }
+
+    /**
+     * A Velociraptor walks 2.2 blocks per second, which is 0.11 blocks per tick. With a speed gene
+     * of +30 % it walks 0.143 blocks per tick over 20 blocks.
+     */
+    public static void aSpeedGeneOfThirtyPercentMovesThirtyPercentFaster(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        DinoData fast = DefaultBase.cleanGenome(type);
+        GenomeGameTests.editSpeed(fast);
+        BlockPos start = new BlockPos(1, FLOOR_Y, 12);
+        Dinosaur animal = place(helper, create(helper, type), start, fast, 1);
+        // It faces the goal, and it has no behaviours: it goes only where the test sends it.
+        animal.setYRot(-90F);
+        animal.setNoAi(false);
+        animal.removeFreeWill();
+        double startX = animal.getX();
+        int[] startTick = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            Path path = LandPathGameTests.findPath(helper, animal, start.east(21));
+                            helper.assertTrue(path.canReach(), "no way across the flat ground");
+                            startTick[0] = animal.tickCount;
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                animal.getX() - startX >= 20,
+                                "it walked " + (animal.getX() - startX) + " of 20 blocks"))
+                .thenExecute(() -> {
+                    double blocks = animal.getX() - startX;
+                    double blocksPerTick = blocks / (animal.tickCount - startTick[0]);
+                    assertNear(helper, blocksPerTick, 0.143, 0.05 * 0.143, "blocks per tick");
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A living animal whose species loses both speeds in a reload goes at the base attribute. */
+    public static void aSpeciesWithNoWalkSpeedKeepsTheBaseAttribute(GameTestHelper helper) {
+        RecordChange record = new RecordChange(helper, EntityInit.VELOCIRAPTOR.get());
+        Dinosaur animal = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, record.step(record::removeSpeeds))
+                .thenExecuteAfter(
+                        GrowthCurve.PASS_TICKS,
+                        record.lastStep(() ->
+                                assertStat(
+                                        helper,
+                                        animal,
+                                        Stat.SPEED,
+                                        0.25,
+                                        "movement attribute with no walk speed")))
+                .thenSucceed();
     }
 
     /** What a hatch prepares: a Velociraptor of 8 % of the adult's height, health and attack. */
@@ -185,7 +252,7 @@ public final class GrowthGameTests {
         assertStat(helper, hatchling, Stat.HEALTH, 2.8, "the maximum health");
         assertNear(helper, hatchling.getHealth(), 2.8, TOLERANCE, "the health");
         assertStat(helper, hatchling, Stat.ATTACK, 0.64, "the attack");
-        assertStat(helper, hatchling, Stat.SPEED, 0.19365, "the movement attribute");
+        assertStat(helper, hatchling, Stat.SPEED, 0.17310, "the movement attribute");
         helper.succeed();
     }
 
@@ -428,22 +495,6 @@ public final class GrowthGameTests {
         assertNear(helper, animal.getBbWidth(), 1.2, TOLERANCE, "the box width");
         assertNear(helper, animal.getBbHeight(), 2.6, TOLERANCE, "the box height");
         assertNear(helper, BodyMass.heightBlocks(animal), 3.3, TOLERANCE, "the height");
-        helper.succeed();
-    }
-
-    /**
-     * With {@code movement.speed_from_stats} on, a Triceratops (speed 0.35) has the movement
-     * attribute 0.25 x the root of 0.35 / 0.75.
-     */
-    public static void withSpeedFromStatsATriceratopsHasItsOwnSpeed(GameTestHelper helper) {
-        Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 1);
-
-        assertNear(
-                helper,
-                animal.getEffectiveStat(Stat.SPEED),
-                0.1708,
-                0.0005,
-                "the movement attribute");
         helper.succeed();
     }
 
@@ -1704,9 +1755,37 @@ public final class GrowthGameTests {
             setGrowth(this.loaded.get(this.type).growth().growthDays(), blocks);
         }
 
+        /** Takes both speeds out, because a file with only one of them fails. */
+        void removeSpeeds() {
+            SpeciesData data = this.loaded.get(this.type);
+            SpeciesData.Movement movement = data.movement();
+            set(
+                    data.growth(),
+                    new SpeciesData.Movement(
+                            Optional.empty(),
+                            Optional.empty(),
+                            movement.walkToRunSwitchSpeed(),
+                            movement.turnRateDegPerTick(),
+                            movement.hatchlingTurnRateDegPerTick(),
+                            movement.twoBlockJump()));
+        }
+
         private void setGrowth(int growthDays, double baseHeightBlocks) {
             SpeciesData data = this.loaded.get(this.type);
             SpeciesData.Growth growth = data.growth();
+            set(
+                    new SpeciesData.Growth(
+                            growthDays,
+                            baseHeightBlocks,
+                            growth.heightRangeMin(),
+                            growth.heightRangeMax(),
+                            growth.youngSizeRatios(),
+                            growth.genderSizeWeights()),
+                    data.movement());
+        }
+
+        private void set(SpeciesData.Growth growth, SpeciesData.Movement movement) {
+            SpeciesData data = this.loaded.get(this.type);
             set(
                     new SpeciesData(
                             data.entityType(),
@@ -1714,17 +1793,11 @@ public final class GrowthGameTests {
                             data.stats(),
                             data.group(),
                             data.breeding(),
-                            new SpeciesData.Growth(
-                                    growthDays,
-                                    baseHeightBlocks,
-                                    growth.heightRangeMin(),
-                                    growth.heightRangeMax(),
-                                    growth.youngSizeRatios(),
-                                    growth.genderSizeWeights()),
+                            growth,
                             data.behaviour(),
                             data.diet(),
                             data.fossil(),
-                            data.movement(),
+                            movement,
                             data.look(),
                             data.carriedOver(),
                             data.body(),
@@ -1757,7 +1830,11 @@ public final class GrowthGameTests {
 
     /** An adult's values in its species file. */
     private record AdultStats(
-            EntityType<? extends Dinosaur> type, double health, double attack, double armour) {}
+            EntityType<? extends Dinosaur> type,
+            double health,
+            double attack,
+            double armour,
+            double speed) {}
 
     /** A Velociraptor that counts what its growth does, and that can refuse a larger size. */
     private static final class TestRaptor extends Dinosaur {

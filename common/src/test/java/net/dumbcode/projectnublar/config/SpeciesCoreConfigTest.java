@@ -64,8 +64,6 @@ class SpeciesCoreConfigTest {
         assertEquals(0.08, config.hatchlingHealthShare(), TOLERANCE);
         assertEquals(0.08, config.hatchlingAttackShare(), TOLERANCE);
         assertEquals(0.6, config.hatchlingSpeedShare(), TOLERANCE);
-        assertFalse(config.speedFromStats());
-        assertEquals(0.75, config.speedReference(), TOLERANCE);
         assertEquals(10.0, config.knockbackMassZeroKg(), TOLERANCE);
         assertEquals(3162.0, config.knockbackMassFullKg(), TOLERANCE);
         assertEquals(1.0, config.knockbackMaxResistance(), TOLERANCE);
@@ -104,8 +102,6 @@ class SpeciesCoreConfigTest {
         file.set("growth.hatchling_health_share", 0.11);
         file.set("growth.hatchling_attack_share", 0.12);
         file.set("growth.hatchling_speed_share", 0.13);
-        file.set("movement.speed_from_stats", true);
-        file.set("movement.speed_reference", 0.5);
         file.set("body.knockback_mass_zero_kg", 20.0);
         file.set("body.knockback_mass_full_kg", 5000.0);
         file.set("body.knockback_max_resistance", 0.7);
@@ -141,8 +137,6 @@ class SpeciesCoreConfigTest {
         assertEquals(0.11, config.hatchlingHealthShare(), TOLERANCE);
         assertEquals(0.12, config.hatchlingAttackShare(), TOLERANCE);
         assertEquals(0.13, config.hatchlingSpeedShare(), TOLERANCE);
-        assertTrue(config.speedFromStats());
-        assertEquals(0.5, config.speedReference(), TOLERANCE);
         assertEquals(20.0, config.knockbackMassZeroKg(), TOLERANCE);
         assertEquals(5000.0, config.knockbackMassFullKg(), TOLERANCE);
         assertEquals(0.7, config.knockbackMaxResistance(), TOLERANCE);
@@ -178,7 +172,6 @@ class SpeciesCoreConfigTest {
         assertRange("growth.hatchling_health_share", 0.01, 1);
         assertRange("growth.hatchling_attack_share", 0.01, 1);
         assertRange("growth.hatchling_speed_share", 0.01, 1);
-        assertRange("movement.speed_reference", 0.05, 2);
         assertRange("body.knockback_mass_zero_kg", 0.1, 10_000);
         assertRange("body.knockback_mass_full_kg", 1, 1_000_000);
         assertRange("body.knockback_max_resistance", 0, 1);

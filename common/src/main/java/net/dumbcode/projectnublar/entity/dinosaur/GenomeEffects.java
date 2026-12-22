@@ -186,10 +186,11 @@ public final class GenomeEffects {
      * where it differs: {@code MAX_HEALTH} from {@code stats.max_health}, the health gene and
      * {@link GrowthCurve#healthShare}; {@code ATTACK_DAMAGE} and {@code ARMOR} from {@code
      * attack_damage} and {@code defense}, their genes and {@link GrowthCurve#linearShare}; and
-     * {@code MOVEMENT_SPEED} from {@link Dinosaur#BASE_MOVEMENT_SPEED} (or from the species' {@code
-     * speed} with {@code movement.speed_from_stats} on, D960), the speed gene and the square root
-     * of the ground speed share, because the ground speed rises with the square of the attribute.
-     * The shares at birth come from the {@code growth} block of the server config.
+     * {@code MOVEMENT_SPEED} from the species' {@code movement.walk_speed} ({@link
+     * Dinosaur#BASE_MOVEMENT_SPEED} for a species with none) and one square root over the speed
+     * gene and the ground speed share, because the ground speed rises with the square of the
+     * attribute: a gene of +30 % gives 30 % more speed on land. The shares at birth come from the
+     * {@code growth} block of the server config.
      *
      * @param animal the animal
      * @param data its species record
@@ -203,13 +204,13 @@ public final class GenomeEffects {
         SpeciesCoreConfig config = NublarConfig.species();
         double healthShare = GrowthCurve.healthShare(fraction, config.hatchlingHealthShare());
         double attackShare = GrowthCurve.linearShare(fraction, config.hatchlingAttackShare());
-        double groundSpeedShare = GrowthCurve.linearShare(fraction, config.hatchlingSpeedShare());
+        double ageSpeedShare = GrowthCurve.linearShare(fraction, config.hatchlingSpeedShare());
+        double groundSpeedShare = genes.factor(GeneInit.SPEED.get()) * ageSpeedShare;
         double adultSpeed =
-                MassRules.adultSpeedAttribute(
-                        Dinosaur.BASE_MOVEMENT_SPEED,
-                        config.speedFromStats(),
-                        stats.speed(),
-                        config.speedReference());
+                data.movement()
+                        .walkSpeed()
+                        .map(MassRules::speedAttribute)
+                        .orElse(Dinosaur.BASE_MOVEMENT_SPEED);
         DinoNeedsUtils.setBaseValue(
                 animal,
                 Attributes.MAX_HEALTH,
@@ -225,9 +226,7 @@ public final class GenomeEffects {
         DinoNeedsUtils.setBaseValue(
                 animal,
                 Attributes.MOVEMENT_SPEED,
-                adultSpeed
-                        * genes.factor(GeneInit.SPEED.get())
-                        * MassRules.attributeFactor(groundSpeedShare));
+                adultSpeed * MassRules.attributeFactor(groundSpeedShare));
     }
 
     /**

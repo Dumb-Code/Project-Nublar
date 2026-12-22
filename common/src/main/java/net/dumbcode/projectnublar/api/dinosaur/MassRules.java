@@ -8,6 +8,14 @@ import java.util.OptionalDouble;
  * turn rate). No method allocates, so tick and render code may call them.
  */
 public final class MassRules {
+    /**
+     * The blocks that a walking body moves per tick for each squared unit of its movement speed, on
+     * ground with vanilla's normal friction: each tick keeps 0.6 × 0.91 of the last tick's motion.
+     */
+    public static final double GROUND_BLOCKS_PER_SPEED_SQUARED = 1 / (1 - 0.6 * 0.91);
+
+    private static final double TICKS_PER_SECOND = 20.0;
+
     /** The limits of vanilla's {@code SCALE} attribute. */
     private static final double MIN_SCALE_ATTRIBUTE = 0.0625;
 
@@ -186,17 +194,26 @@ public final class MassRules {
     }
 
     /**
-     * Returns the movement speed attribute of an adult before its speed gene.
+     * Returns the movement speed attribute that moves an animal at a pace on flat ground, at the
+     * speed modifier 1.
      *
-     * @param base the attribute value that every species has by default
-     * @param fromStats whether the species' speed stat changes the attribute
-     * @param statSpeed the species' speed stat
-     * @param reference the speed stat that gives {@code base}, above 0
+     * @param walkBlocksPerSecond the pace, in blocks per second, 0 or more
      * @return the attribute value
      */
-    public static double adultSpeedAttribute(
-            double base, boolean fromStats, double statSpeed, double reference) {
-        return fromStats ? base * attributeFactor(statSpeed / reference) : base;
+    public static double speedAttribute(double walkBlocksPerSecond) {
+        return Math.sqrt(walkBlocksPerSecond / TICKS_PER_SECOND / GROUND_BLOCKS_PER_SPEED_SQUARED);
+    }
+
+    /**
+     * Returns the speed modifier that turns the walk of a species into its run. It works on the
+     * animal's own attribute, so it holds for each age and each speed gene.
+     *
+     * @param walkBlocksPerSecond the species' walk speed, in blocks per second, above 0
+     * @param runBlocksPerSecond the species' run speed, in blocks per second, 0 or more
+     * @return the speed modifier of the run
+     */
+    public static double runModifier(double walkBlocksPerSecond, double runBlocksPerSecond) {
+        return Math.sqrt(runBlocksPerSecond / walkBlocksPerSecond);
     }
 
     /**

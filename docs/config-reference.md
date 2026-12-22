@@ -178,8 +178,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `growth.hatchling_health_share` | `0.08` | double, 0.01..1 (part of the adult's health) | 11.9 | F2.1 |
 | `growth.hatchling_attack_share` | `0.08` | double, 0.01..1 (part of the adult's attack and armor) | 11.9 | F2.1 |
 | `growth.hatchling_speed_share` | `0.6` | double, 0.01..1 (part of the adult's ground speed) | 11.9 | F2.1 |
-| `movement.speed_from_stats` | `false` | boolean | 11.9 | F2.1 |
-| `movement.speed_reference` | `0.75` | double, 0.05..2 (the `stats.speed` that gives the common ground speed) | 11.9 | F2.1 |
 | `movement.reverse.max_blocks` | `3.0` | double, 0..6 (blocks; 0 turns the reverse off) | 11.9 | F2.1 |
 | `movement.reverse.max_ticks` | `60` | int, 0..200 | 11.9 | F2.1 |
 | `movement.reverse.cooldown_ticks` | `100` | int, 0..1200 | 11.9 | F2.1 |
@@ -260,7 +258,6 @@ Notes:
 - `needs.stamina_run_seconds` sets how many seconds of running empty a full stamina bar (D260). Until F2.4 only swimming reads it: a swim sprint drains stamina as running does. A calm swim drains `water.calm_swim_drain_share` of that (D755).
 - `growth.enabled`: when it is `false`, each young dinosaur keeps its age. When you turn it on again, the animal grows on from that age.
 - `growth.infant_fraction` sets the part of its growth time after which a dinosaur has its infant size (D959). The three `growth.hatchling_*_share` keys set what part of the adult's health (D485), attack and armor (D968), and ground speed (D960) a hatchling has.
-- `movement.speed_from_stats`: when it is `false`, all species have one ground speed. When it is `true`, `stats.speed` of the species file sets it, and a species whose `stats.speed` equals `movement.speed_reference` has the common speed (D960).
 - `movement.reverse.*` sets how far and for how long a dinosaur walks back, the time between two reverses, and the free space that it makes before it turns to leave a place (D753). `movement.jump_gap_ticks` is the least time between two jumps of one animal (D754).
 - `body.knockback_mass_zero_kg` and `body.knockback_mass_full_kg` set how mass protects a dinosaur from a push (D741). Up to the first mass a hit pushes it in full. From the second mass it has the resistance `body.knockback_max_resistance`. When the second mass is not above the first, both keys take their defaults and the log gets one warning at each load of the file.
 - `body.death_xp_cap` sets the most experience that the death of one dinosaur gives (D967).
@@ -315,9 +312,9 @@ Notes:
 ### How far the server sends dinosaurs
 
 - The tracking range is how far the server sends a dinosaur to a player. It is not how far the player sees it: the client stops drawing an entity at a distance that grows with the entity's hitbox and with the Entity Distance video setting. Vanilla draws an entity up to 64 blocks for each block of its average hitbox size (the mean of its width, height and depth), times the render distance divided by 8 (at least 1, at most 2.5), times the Entity Distance setting. So a small or young dinosaur can be inside the tracking range but too far away to be drawn.
-- A dinosaur is sent to a player when the player is within the tracking range of its species: 12 chunks (192 blocks) for the Brachiosaurus, 10 chunks (160 blocks) for the Tyrannosaurus and the Triceratops, and 8 chunks (128 blocks) for the Velociraptor, the Dilophosaurus and the Gallimimus. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
-- The value is `tracking_range_chunks` in the species file, 1 to 32 chunks. A data pack can change it. After a `/reload`, a dinosaur that is already in the world keeps its old range until its chunk loads again or it changes the dimension.
-- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur with a range of 10 chunks is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing for a species with a range of 10 or 12 chunks.
+- A dinosaur is sent to a player when the player is within the tracking range of its species: 10 chunks (160 blocks) for all six species. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
+- The value is `tracking_range_chunks` in the species file, 1 to 32 chunks. A data pack can change it for each species. After a `/reload`, a dinosaur that is already in the world keeps its old range until its chunk loads again or it changes the dimension.
+- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur with a range of 10 chunks is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing for a species with a range of 10 chunks.
 - In single-player and on a LAN host, the host's Entity Distance video setting scales the range instead, for every player of that world.
 
 ### Entity ids for the entity distance settings of other mods

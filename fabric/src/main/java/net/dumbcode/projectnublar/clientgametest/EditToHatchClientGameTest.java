@@ -51,6 +51,9 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
     private static final int CLONES = 3;
     private static final int SPEED_EDIT = 30;
 
+    /** The movement attribute of an adult Brachiosaurus, which walks 1.3 blocks per second. */
+    private static final double ADULT_SPEED = 0.171_785;
+
     /**
      * The ground speed of a hatchling against an adult; it rises with the square of the attribute.
      */
@@ -261,8 +264,7 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
                 roll != null && hasEdit(hatched, GeneInit.SPEED.get(), SPEED_EDIT),
                 "The hatch lost the speed edit or its rolled factor");
         // The animal has not ticked, so it has the speed of a birth.
-        double expected =
-                Dinosaur.BASE_MOVEMENT_SPEED * Math.sqrt(HATCHLING_SPEED_SHARE) * 1.30 * roll;
+        double expected = ADULT_SPEED * Math.sqrt(HATCHLING_SPEED_SHARE * 1.30 * roll);
         double actual = animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         require(
                 Math.abs(actual - expected) < SPEED_TOLERANCE,
