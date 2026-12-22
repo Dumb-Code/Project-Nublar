@@ -2877,7 +2877,7 @@ Ticks count from the pick. The turn waits for the lid, because the longer arm wo
 
 #### Sounds
 
-- [ ] Sound events: start, heater hum loop, egg placed, egg done, power-down, arm move (hydraulic), lid open, lid close and egg dies.
+- [ ] Sound events: start, heater hum loop, egg placed, egg done, power-down, arm move (hydraulic), lid open, lid close and egg dies. The lead picked the six files that were missing by ear (D1069).
   - Each event has its own file.
   - Each event uses the Incubator's own asset where one exists (the arm move), and a generic lab sound for the rest.
   - The artist also makes sounds of its own for each machine.
@@ -11602,7 +11602,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D982 | F1.10 | The tabs of linked machines leave the top of a window that is 240 GUI px high, on the Fossil Processor and the Egg Printer. What happens? | Answered 2026-12-21 (lead): "One fix for all". A small package of its own changes the tab layout of every machine screen. The lead sees a mock-up of the new place first | Answered |
 | D983 | F1.10 | Where do the tabs of linked machines go in a small window? | Answered 2026-12-21 (lead), from a picture of three layouts: "C: stay on top, slide down", then "the tabs need to sit behind the GUIs". The machine screen slides down as far as the window allows and always covers the tabs, also the open one, in every window. Picture: `docs/mockups/2026-12-21-machine-tabs-behind-the-screen.png` | Answered |
 
-### D1060 to D1068: the F1.8 plan, of 2026-12-22
+### D1060 to D1069: the F1.8 plan, of 2026-12-22
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
@@ -11615,6 +11615,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D1066 | F1.8 | Does the Incubator get the cable port of the asset repo's `incubator_02.bbmodel`? | Answered 2026-12-22 (lead): "Yes, add it". Six cubes and 36 texture pixels, no dye. Picture: `docs/mockups/2026-12-22-incubator-cable-port.png` | Answered |
 | D1067 | F1.8 | The approved dye pictures against the rule "vents take no dye": does the ribbed middle of the pedestal take the dye, and how strong is dyed glass? | Settled 2026-12-22 by the approved pictures of D539, told to the lead: the ribs take the dye. Glass alpha 115, with the glints drawn over it | Answered |
 | D1068 | F1.8 | Where do the bulb slot and the container slot go, and what are the containers called? | Shown to the lead on 2026-12-22, not answered. Built: bottom right; "Small Plant Matter Container" and "Large Plant Matter Container" | Shown |
+| D1069 | F1.8, Art list | Which sounds does the Incubator play at start, egg placed, egg ready, egg dies, lid open and lid close? | Answered 2026-12-22 (lead), by ear from the listening page: start 11 (`84_SolarPanel_Start_02`), egg placed 18 (Minecraft's azalea leaves), egg ready 8 (`351_Notif_Breed_Complete_All_01`), egg dies 14 + 9 in one sound (Minecraft's turtle egg break, then `92_Notif_StatusDialogue_Failed_01`), lid open 33 "but get rid of the music" (the cold storage door of the film, rebuilt from noise), lid close 31 (pixabay 503718, the valve shut-off) | Answered |
 
 ## Change log
 

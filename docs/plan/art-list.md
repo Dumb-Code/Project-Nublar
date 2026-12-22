@@ -117,7 +117,7 @@ Status words:
 | Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 16 | 0 | 0 | 6 | 0 | 0 |
-| Incubator | 8 | 19 | 0 | 0 | 6 | 2 | 0 |
+| Incubator | 8 | 24 | 0 | 0 | 1 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 12 | 4 | 1 | 0 | 6 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
@@ -128,11 +128,11 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **139** | **170** | **70** | **424** | **31** | **3** |
+| **Total (without guns)** | **250** | **144** | **170** | **70** | **419** | **31** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1084 (guns not included).
-- **Work left:** 803 rows (424 to make, 70 to export or convert, 170 to import, 139 to check in game), plus 31 shared files for the artist to confirm.
+- **Work left:** 803 rows (419 to make, 70 to export or convert, 170 to import, 144 to check in game), plus 31 shared files for the artist to confirm.
 - **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 54 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2013,16 +2013,15 @@ Milestone: Fossil to egg.
 - **REPO models:** incubator_02.bbmodel has the same arm groups, with the nest and the arm base still inside `body`. incubator_01.bbmodel and incubator_01.png are an older variant.
 - **No lift post:** the current model has no lift post and no separate lamp part. Code moves `cover` straight up.
 
-**To make (6)**
+**To make (1)**
 
 - Skins (1): Container upgrade texture swap.
-- Sounds (5): Start; Lid up and down; Egg placed; Done; Fault: egg dies.
 
-**To check (21)**
+**To check (26)**
 
 - Models (3): Arm links: base turn, shoulder, elbow, wrist; Nest bed holds 9 eggs; Cable port.
 - Skins (9): Dye mask; Glass mask; Light shade on a matching dye; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask; Dark texture (no power).
-- Sounds (3): Arm move; Heater hum (confirm shared); Fault: no power (confirm shared).
+- Sounds (8): Start; Lid up and down; Egg placed; Done; Fault: egg dies; Arm move; Heater hum (confirm shared); Fault: no power (confirm shared).
 - Sprites (1): Incubator base.
 - GUI (5): Spot cue; Upgrade slots: bulb and container; Bed fills with plants; Empty plant slot sprout icon; Incubator screen.
 
@@ -2084,11 +2083,11 @@ Arm reach and egg turn:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Start | Heater turns on | Missing | F1.8 | None |
-| Lid up and down | Lid lifts and lowers | Missing | F1.8 | None |
-| Egg placed | Player puts an egg on the bed | Missing | F1.8 | None |
-| Done | Egg ready | Missing | F1.8 | None |
-| Fault: egg dies | No power or no plant matter for 5 minutes | Missing | F1.8 | None |
+| Start | Heater turns on | To check in game | F1.8 | MOD/sounds/block/incubator/start.ogg. The lead's pick by ear (D1069) |
+| Lid up and down | Lid lifts and lowers | To check in game | F1.8 | MOD/sounds/block/incubator/lid_open.ogg, lid_close.ogg. The lead's pick by ear (D1069) |
+| Egg placed | Player puts an egg on the bed | To check in game | F1.8 | MOD/sounds/block/incubator/egg_placed.ogg. The lead's pick by ear (D1069) |
+| Done | Egg ready | To check in game | F1.8 | MOD/sounds/block/incubator/egg_done.ogg. The lead's pick by ear (D1069) |
+| Fault: egg dies | No power or no plant matter for 5 minutes | To check in game | F1.8 | MOD/sounds/block/incubator/egg_dies.ogg. The lead's pick by ear (D1069) |
 | Arm move | Arm reaches an egg | To check in game | F1.8 | MOD/sounds/block/incubator/arm_move.ogg, from REPO machines/incubator/hydraulic_08.ogg |
 | Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic). In the mod as hum_1.ogg and hum_2.ogg |
 | Fault: no power | Heater stops | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod as power_down.ogg |
