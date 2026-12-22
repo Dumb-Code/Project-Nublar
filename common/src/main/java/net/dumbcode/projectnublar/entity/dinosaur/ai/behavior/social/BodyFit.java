@@ -2,10 +2,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -92,13 +91,12 @@ public final class BodyFit {
     }
 
     /**
-     * The clearance box of a herd member, from its species, hitbox, growth stage and size: the
-     * percent of its size factor ({@link Dinosaur#geneFactors()}), which holds the rolled size.
+     * The clearance box of a herd member, from its species, its hitbox and its size ratio
+     * ({@link BodyMass#sizeRatio}), which holds the growth, the size gene and the rolled size.
      */
     static ClearanceBox boxOf(Dinosaur dinosaur) {
         return ClearanceBox.of(BuiltInRegistries.ENTITY_TYPE.getKey(dinosaur.getType()).getPath(),
-                dinosaur.getBbWidth(), dinosaur.getBbHeight(), dinosaur.getGrowthStage(),
-                GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.SIZE.get())));
+                dinosaur.getBbWidth(), dinosaur.getBbHeight(), BodyMass.sizeRatio(dinosaur));
     }
 
     /**

@@ -26,12 +26,12 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
     private static final float ADULT_SCALE_OFFSET = 1F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 190. Used only with the scale attribute on.
+     * "Part counts and boxes", line 190. Used in both size modes.
      */
     private static final float BOX_WIDTH = 1.56F;
     /**
      * Corrected adult box height, in blocks: the posed model height at render scale 1.0, {@code docs/codebase-analysis.md},
-     * "Model heights", line 2782 (inside the card's adult range of 3.78 to 6 blocks). Used only with the scale attribute on.
+     * "Model heights", line 2782 (inside the card's adult range of 3.78 to 6 blocks). Used in both size modes.
      */
     private static final float BOX_HEIGHT = 4.0F;
     /**
@@ -57,9 +57,13 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override
@@ -147,7 +151,6 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
     @Override
     public void tick() {
         super.tick();
-        refreshDimensions();
         updateParts();
     }
 

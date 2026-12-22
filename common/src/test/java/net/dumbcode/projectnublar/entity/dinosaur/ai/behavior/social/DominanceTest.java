@@ -54,6 +54,14 @@ class DominanceTest {
     }
 
     @Test
+    void theGrowthShareIsTheGrowthFraction() {
+        // Equal genes: 0.15 + 0.1 from the genes, plus 0.5 x the growth fraction.
+        assertEquals(0.25F, score(0F, 0D, 0D), EPSILON);
+        assertEquals(0.5F, score(0.5F, 0D, 0D), EPSILON);
+        assertEquals(0.75F, score(1F, 0D, 0D), EPSILON);
+    }
+
+    @Test
     void largerAndMoreAggressiveWinsBetweenAdults() {
         assertTrue(score(1F, 20D, 0D) > score(1F, 0D, 0D));
         assertTrue(score(1F, 0D, 20D) > score(1F, 0D, 0D));

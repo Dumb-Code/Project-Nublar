@@ -5,14 +5,14 @@ import java.util.Map;
 /**
  * The box a herd member's movement checks are made with (spec "Fitting", lead decision 5): per species, from
  * the model size. Width = max(hitbox width, model cross width x growth scale) + {@link #SIDE_MARGIN} per side;
- * height = max(hitbox height, model top x growth scale) + {@link #TOP_MARGIN}, where the size gene never
- * raises the model top above what the hitbox needs ({@link #of}); both rounded up to {@link #QUANTUM}. The
- * model's length is not in the box: an axis-aligned box cannot follow the yaw. Gallimimus (hitbox 1.2 x 2.6,
- * model 0.69 x 2.53): 1.25 x 3.0.
+ * height = max(hitbox height, model top x growth scale) + {@link #TOP_MARGIN}, where a size ratio above 1
+ * never raises the model top above what the hitbox needs ({@link #of}); both rounded up to
+ * {@link #QUANTUM}. The model's length is not in the box: an axis-aligned box cannot follow the yaw.
+ * Gallimimus (hitbox 1.2 x 2.6, model 0.69 x 2.53): 1.25 x 3.0.
  * <p>
  * {@link #MODEL_SIZES} comes from {@code tools/clearance/measure_models.py} (adult models, render scale
- * applied, size gene 0). {@link #growthScale} repeats the renderers' growth-stage scale (0.25, 0.5, 0.75, 1)
- * and size gene. Pure.
+ * applied, size gene 0). {@link #growthScale} scales them by the animal's size ratio, which the hitbox and
+ * the drawn model follow too. Pure.
  */
 final class ClearanceBox {
 
@@ -30,7 +30,6 @@ final class ClearanceBox {
     static final double MAX_WIDTH = 7.75D;
     /** Largest height the cache key holds (7 bits of quarters). */
     static final double MAX_HEIGHT = 31.75D;
-    private static final double[] GROWTH_FACTORS = {0.25D, 0.5D, 0.75D, 1.0D};
 
     /** An adult model's size in blocks: extent across the body (x) and highest point above the feet. */
     record ModelSize(double width, double top) {
@@ -56,28 +55,26 @@ final class ClearanceBox {
     }
 
     /**
-     * The box of an animal of {@code species} (entity id path) with this hitbox, growth stage (1-4) and size
-     * gene (%). The gene scales the rendered model but not the hitbox, so a positive gene never raises the
-     * model top above the hitbox height or the gene-0 model top of the stage, whichever is taller (playtest 2
-     * fix P8a: a Gallimimus with a gene of +8.7 % or more got a 3.25 box and refused every 3-high canopy its
-     * 2.6 hitbox walks under). A negative gene still shrinks the model, down to the hitbox.
+     * The box of an animal of {@code species} (entity id path) with this hitbox in use and size ratio. The
+     * ratio holds the growth and the size gene. The size gene never raises the box above what the hitbox needs
+     * (playtest 2 fix P8a): a ratio above 1 raises the model top at most to the hitbox height or to the model
+     * top at ratio 1, whichever is taller. A ratio below 1 shrinks the model top, down to the hitbox.
      */
-    static ClearanceBox of(String species, double hitboxWidth, double hitboxHeight, int growthStage, double sizeGenePercent) {
+    static ClearanceBox of(String species, double hitboxWidth, double hitboxHeight, double sizeRatio) {
         ModelSize model = MODEL_SIZES.get(species);
-        double scale = growthScale(growthStage, sizeGenePercent);
+        double scale = growthScale(sizeRatio);
         double bodyWidth = model == null ? hitboxWidth : Math.max(hitboxWidth, model.width() * scale);
         double bodyTop = hitboxHeight;
         if (model != null) {
-            double topCap = Math.max(hitboxHeight, model.top() * growthScale(growthStage, 0D));
+            double topCap = Math.max(hitboxHeight, model.top() * Math.min(scale, 1D));
             bodyTop = Math.max(hitboxHeight, Math.min(model.top() * scale, topCap));
         }
         return new ClearanceBox(bodyWidth + 2D * SIDE_MARGIN, bodyTop + TOP_MARGIN);
     }
 
-    /** The renderers' scale: 0.25, 0.5, 0.75 or 1 by growth stage (1 baby .. 4 adult), times 1 + size gene / 100. */
-    static double growthScale(int growthStage, double sizeGenePercent) {
-        int index = Math.max(1, Math.min(GROWTH_FACTORS.length, growthStage)) - 1;
-        return GROWTH_FACTORS[index] * (1D + sizeGenePercent / 100D);
+    /** The scale of the adult model: the size ratio, or 1 while it is NaN (before the first growth pass). */
+    static double growthScale(double sizeRatio) {
+        return Double.isNaN(sizeRatio) ? 1D : sizeRatio;
     }
 
     /** The nearest multiple of {@link #QUANTUM}: probe positions are rounded to it, so cached results match. */

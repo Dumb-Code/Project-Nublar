@@ -15,14 +15,13 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
     private static final float ADULT_SCALE_OFFSET = 0.84F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. Used only with the scale
-     * attribute on.
+     * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. Used in both size modes.
      */
     private static final float BOX_WIDTH = 0.94F;
     /**
      * Corrected adult box height, in blocks: the rest-pose model height 57.4 units (3.59 blocks) times render scale 0.84,
      * frill folded. It replaces the open-frill height of
-     * {@code docs/codebase-analysis.md}, "Model heights", line 2784. Used only with the scale attribute on.
+     * {@code docs/codebase-analysis.md}, "Model heights", line 2784. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 3.01F;
     /**
@@ -45,9 +44,13 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override

@@ -10,16 +10,16 @@ public class GallimimusEntity extends HerbivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code GallimimusRenderer}). */
     private static final float ADULT_SCALE_OFFSET = 1F;
     /**
-     * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 189 (layout reviewed by the lead, "Notes on the layouts", line 222). Used only with
-     * the scale attribute on.
+     * Adult box width, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
+     * Used in both size modes.
      */
-    private static final float BOX_WIDTH = 0.80F;
+    private static final float BOX_WIDTH = 1.2F;
     /**
-     * Corrected adult box height, in blocks: the posed model height at render scale 1.0, {@code docs/codebase-analysis.md},
-     * "Model heights", line 2785. Used only with the scale attribute on.
+     * Adult box height, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
+     * Used in both size modes. This is not the animal's height for mass and water: that is the
+     * {@code base_height_blocks} of its species file, 3.3.
      */
-    private static final float BOX_HEIGHT = 3.3F;
+    private static final float BOX_HEIGHT = 2.6F;
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code gallimimus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -40,9 +40,13 @@ public class GallimimusEntity extends HerbivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override

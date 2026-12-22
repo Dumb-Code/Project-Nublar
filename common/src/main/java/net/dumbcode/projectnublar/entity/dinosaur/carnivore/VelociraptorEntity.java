@@ -11,13 +11,12 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
     private static final float ADULT_SCALE_OFFSET = 0.6F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 193. Used only with the scale attribute on.
+     * "Part counts and boxes", line 193. Used in both size modes.
      */
     private static final float BOX_WIDTH = 0.67F;
     /**
      * Corrected adult box height, in blocks: the posed model height 3.5 times render scale 0.6, with the quills as
-     * the highest point, {@code docs/codebase-analysis.md}, "Model heights", line 2783. Used only with the scale
-     * attribute on.
+     * the highest point, {@code docs/codebase-analysis.md}, "Model heights", line 2783. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 2.1F;
     /**
@@ -40,9 +39,13 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override

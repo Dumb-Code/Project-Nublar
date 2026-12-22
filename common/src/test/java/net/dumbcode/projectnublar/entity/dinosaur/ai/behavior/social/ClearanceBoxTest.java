@@ -11,46 +11,64 @@ class ClearanceBoxTest {
     private static final double EPSILON = 1.0E-9D;
 
     @Test
-    void growthScaleMatchesTheRenderers() {
-        assertEquals(0.25D, ClearanceBox.growthScale(1, 0D), EPSILON);
-        assertEquals(0.75D, ClearanceBox.growthScale(3, 0D), EPSILON);
-        assertEquals(1D, ClearanceBox.growthScale(4, 0D), EPSILON);
-        assertEquals(1.5D, ClearanceBox.growthScale(4, 50D), EPSILON);
+    void theHerdBoxFollowsTheSizeRatio() {
+        assertEquals(0.096D, 1.2D * ClearanceBox.growthScale(0.08D), EPSILON);
+        assertEquals(0.6D, 1.2D * ClearanceBox.growthScale(0.5D), EPSILON);
+        assertEquals(1.2D, 1.2D * ClearanceBox.growthScale(1D), EPSILON);
+        // The model sets this box: 2.24 x 3.83 for an adult, so 1.12 x 1.915 at half size.
+        ClearanceBox half = ClearanceBox.of("triceratops", 1D, 1.5D, 0.5D);
+        assertEquals(1.25D, half.width(), EPSILON);
+        assertEquals(2.25D, half.height(), EPSILON);
+    }
+
+    @Test
+    void anAnimalWithNoSizeYetCountsAsAdult() {
+        assertEquals(1D, ClearanceBox.growthScale(Double.NaN), EPSILON);
     }
 
     @Test
     void gallimimusBoxIsTheHitboxWidthRoundedUpAndAQuarterTaller() {
         // Playtest 2 fix P8a: no side margin (the hitbox is the physical body), so 1.2 rounds up to 1.25:
         // 0.375 of slack either side in a 2-wide gap, against 0.125 with the old 1.75 box.
-        ClearanceBox box = ClearanceBox.of("gallimimus", 1.2D, 2.6D, 4, 0D);
+        ClearanceBox box = ClearanceBox.of("gallimimus", 1.2D, 2.6D, 1D);
         assertEquals(1.25D, box.width(), EPSILON);
         assertEquals(3.0D, box.height(), EPSILON);
     }
 
     @Test
     void aModelLargerThanItsHitboxSetsTheBox() {
-        ClearanceBox box = ClearanceBox.of("triceratops", 2D, 3D, 4, 0D);
+        ClearanceBox box = ClearanceBox.of("triceratops", 2D, 3D, 1D);
         assertEquals(2.25D, box.width(), EPSILON);
         assertEquals(4.25D, box.height(), EPSILON);
     }
 
     @Test
     void unknownSpeciesUsesTheHitbox() {
-        ClearanceBox box = ClearanceBox.of("unknown", 1D, 1D, 4, 0D);
+        ClearanceBox box = ClearanceBox.of("unknown", 1D, 1D, 1D);
         assertEquals(1.0D, box.width(), EPSILON);
         assertEquals(1.25D, box.height(), EPSILON);
     }
 
     @Test
     void sizeGeneNeverRaisesTheBoxTopAboveWhatTheHitboxNeeds() {
-        // The gene scales the model (2.53 for Gallimimus) while the hitbox stays 2.6. Before P8a a gene of
-        // +8.7 % or more made the box 3.25 tall and refused every 3-high canopy the body fits.
-        assertEquals(3.0D, ClearanceBox.of("gallimimus", 1.2D, 2.6D, 4, 10D).height(), EPSILON);
-        assertEquals(3.0D, ClearanceBox.of("gallimimus", 1.2D, 2.6D, 4, 100D).height(), EPSILON);
-        // A species whose adult model is taller than its hitbox at gene 0 keeps that model top (lead decision 5).
-        assertEquals(4.25D, ClearanceBox.of("triceratops", 2D, 3D, 4, 50D).height(), EPSILON);
-        // A negative gene still shrinks the model top, down to the hitbox.
-        assertEquals(3.25D, ClearanceBox.of("triceratops", 2D, 3D, 4, -50D).height(), EPSILON);
+        // The hitbox of 2.6 is taller than the Gallimimus model (2.53), so the ratio alone adds nothing.
+        assertEquals(3.0D, ClearanceBox.of("gallimimus", 1.2D, 2.6D, 1.1D).height(), EPSILON);
+        assertEquals(3.0D, ClearanceBox.of("gallimimus", 1.2D, 2.6D, 2D).height(), EPSILON);
+        // The Triceratops model (3.83) is taller than its hitbox (3.0 x ratio): the box keeps the model top
+        // of ratio 1 until the hitbox itself is taller (lead decision 5).
+        assertEquals(4.25D, ClearanceBox.of("triceratops", 1.45D, 3D, 1D).height(), EPSILON);
+        assertEquals(4.25D, ClearanceBox.of("triceratops", 1.5225D, 3.15D, 1.05D).height(), EPSILON);
+        assertEquals(4.25D, ClearanceBox.of("triceratops", 1.566D, 3.24D, 1.08D).height(), EPSILON);
+        assertEquals(4.25D, ClearanceBox.of("triceratops", 1.8125D, 3.75D, 1.25D).height(), EPSILON);
+        assertEquals(4.75D, ClearanceBox.of("triceratops", 2.175D, 4.5D, 1.5D).height(), EPSILON);
+        // A ratio below 1 still shrinks the model top, down to the hitbox.
+        assertEquals(3.25D, ClearanceBox.of("triceratops", 2D, 3D, 0.5D).height(), EPSILON);
+    }
+
+    @Test
+    void aLargeAnimalScalesItsModelWidth() {
+        // Size ratio 1.5: hitbox 2.175 wide, model 2.24 x 1.5 = 3.36.
+        assertEquals(3.5D, ClearanceBox.of("triceratops", 2.175D, 4.5D, 1.5D).width(), EPSILON);
     }
 
     @Test
