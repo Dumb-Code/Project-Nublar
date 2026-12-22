@@ -116,23 +116,23 @@ Status words:
 | Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
 | Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
-| Egg Printer | 8 | 2 | 0 | 0 | 18 | 2 | 0 |
+| Egg Printer | 8 | 16 | 0 | 0 | 6 | 0 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 12 | 4 | 1 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
-| Lab power | 0 | 4 | 0 | 0 | 11 | 0 | 0 |
+| Lab power | 0 | 5 | 0 | 0 | 10 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **108** | **174** | **70** | **451** | **33** | **3** |
+| **Total (without guns)** | **250** | **123** | **174** | **70** | **438** | **31** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1086 (guns not included).
-- **Work left:** 803 rows (451 to make, 70 to export or convert, 174 to import, 108 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 805 rows (438 to make, 70 to export or convert, 174 to import, 123 to check in game), plus 31 shared files for the artist to confirm.
 - **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 52 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1892,22 +1892,22 @@ Milestone: Fossil to egg.
   - `Door`: the glass lid, hinge on the back top edge.
 - **Platform room:** `Panel` has only 0.5 px of room below it, so it can lower 0.5 px at most.
 
-**To make (18)**
+**To make (6)**
 
-- Skins (9): Dye mask; Glass mask; Light shades on a matching dye; Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
-- Sounds (4): Start; Done; Fault: broken egg; Lid open and close.
+- Skins (2): Chip texture swap per chip tier; Leveling Sensor texture swap.
 - Sprites (4): Egg Printer base; Egg Printer needle; Egg Printer platform; Egg Printer body.
-- GUI (1): Upgrade slots: chip and Leveling Sensor.
 
 **To import (0)**
 
 - Nothing.
 
-**To fix (4)**
+**To fix (16)**
 
 - Models (1): Cable port (check in game).
-- Sounds (2): Printing loop (confirm shared); Fault: no power (confirm shared).
+- Skins (7, all check in game): Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power); Dye mask; Glass mask; Light shades on a matching dye; Ghost egg outline (idle printer).
+- Sounds (6, all check in game): Start; Done; Fault: broken egg; Lid open and close; Printing loop; Fault: no power.
 - Sprites (1): Egg Printer (whole machine) (check in game).
+- GUI (1): Upgrade slots: chip and Leveling Sensor (check in game).
 
 ### Models
 
@@ -1925,15 +1925,15 @@ Milestone: Fossil to egg.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps and the panel glow whenever the printer has power and animate while it prints | Missing | F1.7 | No emissive texture. The lamps and the panel are in the current texture |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | Missing | F1.7 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
-| Dark texture (no power) | The Egg Printer goes dark when it loses power | Missing | F1.7 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. The housing keeps about 84 % of its brightness (D540) |
+| Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps and the panel glow whenever the printer has power and animate while it prints | To check in game | F1.7 | In the glow mask MOD/textures/block/egg_printer_glow.png, made by tools/machine-looks/make_printer_looks.py. Agent makes it |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | To check in game | F1.7 | MOD/textures/block/egg_printer_glow.png, made by tools/machine-looks/make_printer_looks.py. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Egg Printer goes dark when it loses power | To check in game | F1.7 | MOD/textures/block/egg_printer_dark.png, made by tools/machine-looks/make_printer_looks.py. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. The housing keeps about 84 % of its brightness (D540) |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Leveling Sensor texture swap | Same | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
-| Dye mask | The shell and the chamber walls take the dye colour. No lid frame, handle, vent or light | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-egg-printer.png (D539) |
-| Glass mask | The window of the lid takes a dye of its own. With no dye it is clear | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-egg-printer-glass.png (D539). It fills the three empty window areas of bone `Door` |
-| Light shades on a matching dye | Red lights on red, yellow on yellow, green on green, blue on light blue and cyan stay easy to see | Missing | F1.7 | Agent makes it: a recolour by code of the light pixels, for the block texture, the dark texture and the glow mask (D539) |
-| Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | Missing | F1.7 | Agent makes it by code: the plain egg of the printer model, 35 % solid (lead, 2026-12-21, D972). Picture: `docs/mockups/2026-12-21-egg-printer-ghost-egg.png` |
+| Dye mask | The shell and the chamber walls take the dye colour. No lid frame, handle, vent or light | To check in game | F1.7 | MOD/textures/block/egg_printer_dye_mask.png, made by tools/machine-looks/make_printer_looks.py. Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-egg-printer.png (D539) |
+| Glass mask | The window of the lid takes a dye of its own. With no dye it is clear | To check in game | F1.7 | MOD/textures/block/egg_printer_glass_mask.png, made by tools/machine-looks/make_printer_looks.py. Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-egg-printer-glass.png (D539). It fills the three empty window areas of bone `Door` |
+| Light shades on a matching dye | Red lights on red, yellow on yellow, green on green, blue on light blue and cyan stay easy to see | To check in game | F1.7 | MOD/textures/block/egg_printer_shade_*.png and egg_printer_glow_*.png, one per light colour, made by tools/machine-looks/make_printer_looks.py. Agent makes it: a recolour by code of the light pixels, for the block texture, the dark texture and the glow mask (D539) |
+| Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | To check in game | F1.7 | MOD/textures/block/egg_printer_ghost.png and MOD/models/item/egg_printer_ghost_egg.json, made by tools/machine-looks/make_printer_looks.py. Agent makes it by code: the plain egg of the printer model, 35 % solid (lead, 2026-12-21, D972). Picture: `docs/mockups/2026-12-21-egg-printer-ghost-egg.png` |
 | Block texture | Machine look | Done | F1.7 | MOD/textures/block/egg_printer.png |
 
 ### Animations
@@ -1957,12 +1957,12 @@ Needle raster sweep:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Start | Print begins | Missing | F1.7 | None. The lead picks by ear on the listening page of the F1.7 build (D976) |
-| Done | Egg ready | Missing | F1.7 | None. The lead picks by ear on the listening page of the F1.7 build (D976) |
-| Fault: broken egg | 10% failed print | Missing | F1.7 | None |
-| Lid open and close | Lid hinges open | Missing | F1.7 | None. The lead picks by ear on the listening page of the F1.7 build (D976) |
-| Printing loop | Machine runs | Shared, artist to confirm | F1.7 | REPO machines/_common/sounds/mechanical/obj_mechanical_01.ogg, 06 (generic) |
-| Fault: no power | Machine stops | Shared, artist to confirm | F1.7 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
+| Start | Print begins | To check in game | F1.7 | MOD/sounds/block/egg_printer/start.ogg, from 292_Notif_DialogueBox_Open (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D977) |
+| Done | Egg ready | To check in game | F1.7 | MOD/sounds/block/egg_printer/finished.ogg, from 302_Notif_DialogueBox_Finish (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked it by ear (D976, D977) |
+| Fault: broken egg | 10% failed print | To check in game | F1.7 | Event `block.egg_printer.egg_break`. It plays the stand-in of the row "Egg breaks" in Eggs and hatching: the vanilla turtle egg break |
+| Lid open and close | Lid hinges open | To check in game | F1.7 | MOD/sounds/block/egg_printer/lid_open.ogg, from 66_Staff_Gate_Open_03, and lid_close.ogg, from 294_Staff_Gate_Close_03 (Sound Files), made by tools/machine-sounds/make_printer_sounds.py. The lead picked them by ear (D976, D977) |
+| Printing loop | Machine runs | To check in game | F1.7 | MOD/sounds/block/egg_printer/print_1.ogg and print_2.ogg, from REPO machines/_common/sounds/mechanical/obj_mechanical_01.ogg, 06 (generic) |
+| Fault: no power | Machine stops | To check in game | F1.7 | MOD/sounds/block/egg_printer/power_down.ogg, from REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
 
 ### Sprites
 
@@ -1981,9 +1981,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Egg Printer screen | Bone meal gauge and slot, syringe slot, egg picture with progress lines, two output slots | Done | F1.7 | MOD/textures/gui/egg_printer.png, bonemeal_bar.png, egg.png |
-| Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | Missing | F1.7 | The sprites are in the mod (MOD/textures/gui/sprites/egg_printer/slot_chip.png, slot_sensor.png), but no screen shows them yet: F1.7 Task 10 draws them. Under the egg picture, side by side (the lead, 2026-12-21, D970). Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png`. Agent makes it, with icons from the item textures (D310). |
+| Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | To check in game | F1.7 | MOD/textures/gui/sprites/egg_printer/slot_chip.png, slot_sensor.png. The screen draws them. Under the egg picture, side by side (the lead, 2026-12-21, D970). Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png`. Agent makes it, with icons from the item textures (D310). |
 
-**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The bone split is in the mod.
+**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The bone split, the looks, the screen slots and the sounds are in the mod. The looks show on the idle model; the printer in motion shows them from F1.7 Task 12 on.
 
 ---
 
@@ -2335,20 +2335,22 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 The Basic Generator and the power conduit that run the four lab machines and a first paddock.
 Milestone: Fossil to egg.
 
-**To make (9)**
+**To make (10)**
 
-- Models (1): Conduit block.
-- Skins (3): Conduit texture; Basic Generator flame glow and smoke; Basic Generator dye mask.
+- Models (3): Power Cable block (placeholder); Gold Power Cable block, texture and item (placeholder); Power Cable item: cable spool sprite.
+- Skins (2): Conduit texture (placeholder); Basic Generator flame glow and smoke.
 - Sounds (3): Generator start; Generator running loop; Generator stop or out of fuel.
-- Sprites (2): Basic Generator item; Conduit item.
+- Sprites (2): Basic Generator item; Conduit item (placeholder).
 
-**To import (2)**
+**To import (0)**
 
-- Skins (2): Basic Generator texture; Creative Generator textures.
+- Nothing.
 
-**To fix (1)**
+**To fix (5)**
 
-- Models (1): Basic Generator (convert).
+- Models (1): Basic Generator (check in game).
+- Skins (3, all check in game): Basic Generator texture; Creative Generator textures; Basic Generator dye mask.
+- GUI (1): Basic Generator screen (check in game).
 
 ### Models
 
@@ -2367,7 +2369,7 @@ Milestone: Fossil to egg.
 | Basic Generator texture | Machine look | To check in game | F1.11 | In the mod (da145e80): MOD/textures/block/basic_generator.png, copied unchanged from REPO machines/basic_power_generator/textures/basic_power_generator.png |
 | Creative Generator textures | Creative Generator look: a plain cube, as in 1.12.2 | To check in game | F1.11 | The five 1.12 textures `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/blocks/coal_generator_bottom.png, coal_generator_front.png, coal_generator_left.png, coal_generator_right.png, coal_generator_top.png. The 1.12 cube model models/block/creative_power.json (parent block/cube) puts bottom on the down and south faces, top up, front north, left east and right west. The item uses the block model |
 | Basic Generator flame glow and smoke | The flame glows while it burns. A smoke puff rises every 2 s. Light 13 | Missing | F1.11 | Smoke and light are in the mod (da145e80: vanilla smoke particle every 2 s; light 13 from Task 4). Still missing: an emissive flame texture for the glow |
-| Basic Generator dye mask | The black frame takes the dye colour. No control panel, side vent or handle | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-basic-generator.png (D539) |
+| Basic Generator dye mask | The black frame takes the dye colour. No control panel, side vent or handle | To check in game | F1.7 | MOD/textures/block/basic_generator_dye_mask.png, made by tools/machine-looks/make_generator_dye.py. Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-basic-generator.png (D539) |
 
 ### Sounds
 

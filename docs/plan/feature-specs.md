@@ -895,8 +895,8 @@ Match the build order of video 11:12-11:33.
 - **Order.** Base first. Then needle, platform and body in any order.
 - **Dye.** The shell takes the colour, with the walls of the print chamber. The lid frame, the handles, the vents and the lights do not (F1.10).
 - **Glass.** The window of the lid takes a dye of its own. With no dye it is clear, as today (F1.10).
-- **Model.** The current model `egg_printer.geo.json`, texture `egg_printer.png`. Bones: `Printer` (root), `Panel` (platform), `Body`, `Egg`, `Door` (glass lid).
-- **Parts in the model.** Platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body` today. A developer moves them into bones of their own, with no art change.
+- **Model.** The current model `egg_printer.geo.json`, texture `egg_printer.png`. Bones: `Printer` (root), `base`, `Panel` (platform), `Body` with `power_port` (cable port), `rail` (cross-rail) with `needle`, `Egg`, `Door` (glass lid).
+- **Parts in the model.** Platform = bone `Panel`. The base, the cross-rail and the needle have bones of their own: `base`, `rail` and `needle`. `Body` is the case.
 
 #### Screen
 
@@ -939,7 +939,6 @@ Match the print motion of video 11:46-12:01.
   - Each moves 2 px each way as a triangle wave.
   - X makes one back-and-forth per 20 ticks. Z makes one per 4 ticks.
   - Both rest in the centre when idle.
-  - A developer first moves the needle and cross-rail cubes out of `Body` into bones of their own, with no art change.
 - **Platform.** Bone `Panel` lowers with progress while a job runs or an egg waits in the output. It lowers 0.5 px at most.
 - **Egg.** The species' egg model (F1.9) with the printed texture builds from the bottom up on the platform as the print goes. The cut face is solid cream (#F7F1DD). At the end the egg rests on `Panel`.
 - **Idle.** With no job and no egg in the output, the platform shows a ghost egg outline.
@@ -949,7 +948,7 @@ Match the print motion of video 11:46-12:01.
 #### Effects and sounds
 
 - **Failed print.** The egg on the platform plays an egg-break effect.
-- **Sound events (proposal, lead decides).** Print loop, lid open and close, print done, egg breaks.
+- **Sound events.** Start, print loop, finished, egg breaks, lid open, lid close and power-down. The lead picked start, finished, lid open and lid close by ear (D976, D977).
 - **Sound assets.** Each sound uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### Failure
@@ -967,8 +966,8 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 
 #### Today in the code
 
-- It prints from an embryo syringe and 16 bone meal to an artificial egg, with a 10 % crack chance.
-- The sensor and the chip are not saved. Nothing in the model moves.
+- The build, the print, the failed print, the screen, the dyes, the idle look, the sounds and the recipes are in the code.
+- Nothing in the model moves yet, and the lamps do not animate.
 
 **Engineering:** backlog F1.7.
 
