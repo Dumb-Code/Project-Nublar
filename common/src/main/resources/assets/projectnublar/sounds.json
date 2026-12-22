@@ -125,7 +125,7 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.large_generator.run",
-    "sounds": []
+    "sounds": ["projectnublar:block/large_generator/run"]
   },
 
   "block.large_generator.fuel_out":
