@@ -967,7 +967,7 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 #### Today in the code
 
 - The build, the print, the failed print, the screen, the dyes, the idle look, the sounds and the recipes are in the code.
-- Nothing in the model moves yet, and the lamps do not animate.
+- The platform, the needle, the cross-rail and the lid move, the egg grows on the platform, and the lamps, the screens and the meters run while it prints.
 
 **Engineering:** backlog F1.7.
 

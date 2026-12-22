@@ -2512,8 +2512,8 @@ The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12
   - `SequencerBlockEntity.useHeldItem`, `SequencerDyeCache` and `SequencerDyeTint` hold it today. An old Sequencer keeps its saved colour.
   - `MachineBlock` passes no click position to the machine today. The machine needs it to tell the glass from the body.
 - [x] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
-- [ ] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
-- [ ] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
+- [x] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
+- [x] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
   - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
   - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-egg-printer.png` (shell) and `docs/mockups/2026-12-08-dyes-egg-printer-glass.png` (glass).
@@ -2560,10 +2560,10 @@ Matches video 11:44-11:55.
 - [x] A failed print plays the egg-break effect on the platform egg.
 - [x] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
-- [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
+- [x] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
 - [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size.
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
+- [x] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### In scope: sounds
 
@@ -2628,7 +2628,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - The bone meal per egg is 16, from the config.
 - The unincubated and incubated egg sprites show the picture of the old uncracked artificial egg. That sprite is no longer in the mod.
 - The base, the cross-rail and the needle have bones of their own (`base`, `rail`, `needle`).
-- No part of the printer moves yet. The lead's playtest of 2026-10-24 saw no animation. "In scope: animation (new)" holds the motion.
+- The platform, the cross-rail, the needle and the lid move, and the egg grows on the platform. The lamps, the screens and the meters run while it prints.
 
 **Changed since last review:** The player can dye the shell and the glass, and this package builds the shared dye code (D539). Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
 ### F1.8: Incubator
