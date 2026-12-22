@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterGameTests;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.LevelingSensorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
@@ -293,6 +294,16 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::theTankAndTheProgressSurviveSaveAndLoad);
         TEST_FUNCTIONS.register("theprocessorupdatetagroundtrips",
                 () -> ProcessorGameTests::theProcessorUpdateTagRoundTrips);
+        TEST_FUNCTIONS.register("adyecoloursaprocessorandopensnoscreen",
+                () -> ProcessorGameTests::aDyeColoursAProcessorAndOpensNoScreen);
+        TEST_FUNCTIONS.register("theprocessorkeepsitscolouranditswateracrossareload",
+                () -> ProcessorGameTests::theProcessorKeepsItsColourAndItsWaterAcrossAReload);
+        TEST_FUNCTIONS.register("aprocessorsavedbeforethedyeloadswithitswaterandnocolour",
+                () -> ProcessorGameTests::aProcessorSavedBeforeTheDyeLoadsWithItsWaterAndNoColour);
+        TEST_FUNCTIONS.register("awetspongeclearstheprocessor",
+                () -> ProcessorGameTests::aWetSpongeClearsTheProcessor);
+        TEST_FUNCTIONS.register("anunfinishedprocessortakesnodye",
+                () -> ProcessorGameTests::anUnfinishedProcessorTakesNoDye);
         TEST_FUNCTIONS.register("anidleprocessorstaysonitsrendererandsendsnothing",
                 () -> ProcessorGameTests::anIdleProcessorStaysOnItsRendererAndSendsNothing);
         TEST_FUNCTIONS.register("ageneratoronanycellfillstheprocessor",
@@ -1224,6 +1235,114 @@ public final class GameTestInit {
                 () -> AllVariantTubeGameTests::theSyringeTabHasOneSyringePerVariantAndHorseCoat);
         TEST_FUNCTIONS.register("eachpageslotmapstoitsmachineslot",
                 () -> SequencerMenuGameTests::eachPageSlotMapsToItsMachineSlot);
+        TEST_FUNCTIONS.register("thepartsgooninanyorderafterthebase",
+                () -> EggPrinterGameTests::thePartsGoOnInAnyOrderAfterTheBase);
+        TEST_FUNCTIONS.register("apartwithnobaseisnotplaced",
+                () -> EggPrinterGameTests::aPartWithNoBaseIsNotPlaced);
+        TEST_FUNCTIONS.register("anunfinishedprinteropensnoscreenandtakesnothingfromahopper",
+                () -> EggPrinterGameTests::anUnfinishedPrinterOpensNoScreenAndTakesNothingFromAHopper);
+        TEST_FUNCTIONS.register("thecreativepairplacesafullprinter",
+                () -> EggPrinterGameTests::theCreativePairPlacesAFullPrinter);
+        TEST_FUNCTIONS.register("asurvivalbreakdropsslotsupgradesgaugeandallfourpartsonce",
+                () -> EggPrinterGameTests::aSurvivalBreakDropsSlotsUpgradesGaugeAndAllFourPartsOnce);
+        TEST_FUNCTIONS.register("achipandasensorgoinbyhandandbyslot",
+                () -> EggPrinterGameTests::aChipAndASensorGoInByHandAndBySlot);
+        TEST_FUNCTIONS.register("thesensorandthechipsurviveareload",
+                () -> EggPrinterGameTests::theSensorAndTheChipSurviveAReload);
+        TEST_FUNCTIONS.register("thesameupgradeagainstaysinthehandandopenstheprocessorscreen",
+                () -> EggPrinterGameTests::theSameUpgradeAgainStaysInTheHandAndOpensTheProcessorScreen);
+        TEST_FUNCTIONS.register("theprinttimesareteneightsixandfourminutes",
+                () -> EggPrinterGameTests::thePrintTimesAreTenEightSixAndFourMinutes);
+        TEST_FUNCTIONS.register("thedevchipprintsintenticksononebuffer",
+                () -> EggPrinterGameTests::theDevChipPrintsInTenTicksOnOneBuffer);
+        TEST_FUNCTIONS.register("aprintmakestheeggofthesyringeandgivestheemptysyringeback",
+                () -> EggPrinterGameTests::aPrintMakesTheEggOfTheSyringeAndGivesTheEmptySyringeBack);
+        TEST_FUNCTIONS.register("thegaugetakesbonemealatonceandastackprintsfoureggs",
+                () -> EggPrinterGameTests::theGaugeTakesBoneMealAtOnceAndAStackPrintsFourEggs);
+        TEST_FUNCTIONS.register("aforcedfailuregivesacrackedeggandthesyringeandkeepsthebonemeal",
+                () -> EggPrinterGameTests::aForcedFailureGivesACrackedEggAndTheSyringeAndKeepsTheBoneMeal);
+        TEST_FUNCTIONS.register("withasensorthesamerollprintstheegg",
+                () -> EggPrinterGameTests::withASensorTheSameRollPrintsTheEgg);
+        TEST_FUNCTIONS.register("afterthequeuedrollsthelevelsrandomdecidesagain",
+                () -> EggPrinterGameTests::afterTheQueuedRollsTheLevelsRandomDecidesAgain);
+        TEST_FUNCTIONS.register("twohundredrealprintsbreakastheirrollssay",
+                () -> EggPrinterGameTests::twoHundredRealPrintsBreakAsTheirRollsSay);
+        TEST_FUNCTIONS.register("atthetickaprintendsthestateisdoneorfailedandtheneedleisoff",
+                () -> EggPrinterGameTests::atTheTickAPrintEndsTheStateIsDoneOrFailedAndTheNeedleIsOff);
+        TEST_FUNCTIONS.register("takingthesyringeoutsetstheprogresstozero",
+                () -> EggPrinterGameTests::takingTheSyringeOutSetsTheProgressToZero);
+        TEST_FUNCTIONS.register("anothersyringeinthesameticksetstheprogresstozero",
+                () -> EggPrinterGameTests::anotherSyringeInTheSameTickSetsTheProgressToZero);
+        TEST_FUNCTIONS.register("apickupwiththenextjobreadyletstheplatformriseintenticks",
+                () -> EggPrinterGameTests::aPickupWithTheNextJobReadyLetsThePlatformRiseInTenTicks);
+        TEST_FUNCTIONS.register("onesyringemoreofthesamekindkeepstheprogress",
+                () -> EggPrinterGameTests::oneSyringeMoreOfTheSameKindKeepsTheProgress);
+        TEST_FUNCTIONS.register("ahopperputsinonlybonemealandtherightsyringe",
+                () -> EggPrinterGameTests::aHopperPutsInOnlyBoneMealAndTheRightSyringe);
+        TEST_FUNCTIONS.register("theprinterpaysitskeyoneachprintingtick",
+                () -> EggPrinterGameTests::thePrinterPaysItsKeyOnEachPrintingTick);
+        TEST_FUNCTIONS.register("withnopowertheprintkeepsitsprogressandtheneedlestops",
+                () -> EggPrinterGameTests::withNoPowerThePrintKeepsItsProgressAndTheNeedleStops);
+        TEST_FUNCTIONS.register("thestatefollowsthepowerwithnoslotchange",
+                () -> EggPrinterGameTests::theStateFollowsThePowerWithNoSlotChange);
+        TEST_FUNCTIONS.register("eachstateofthetableshowsonarealmachine",
+                () -> EggPrinterGameTests::eachStateOfTheTableShowsOnARealMachine);
+        TEST_FUNCTIONS.register("anemptyprinterraisesnofault",
+                () -> EggPrinterGameTests::anEmptyPrinterRaisesNoFault);
+        TEST_FUNCTIONS.register("asyringewithnobonemealraisesnoinput",
+                () -> EggPrinterGameTests::aSyringeWithNoBoneMealRaisesNoInput);
+        TEST_FUNCTIONS.register("abrokeneggshowsprintfailedalsowithasyringewaiting",
+                () -> EggPrinterGameTests::aBrokenEggShowsPrintFailedAlsoWithASyringeWaiting);
+        TEST_FUNCTIONS.register("theupdatetagroundtripkeepseveryrenderedfield",
+                () -> EggPrinterGameTests::theUpdateTagRoundTripKeepsEveryRenderedField);
+        TEST_FUNCTIONS.register("anidleprintersendsnosync",
+                () -> EggPrinterGameTests::anIdlePrinterSendsNoSync);
+        TEST_FUNCTIONS.register("aprintingprintersendsnosyncbetweenitsedges",
+                () -> EggPrinterGameTests::aPrintingPrinterSendsNoSyncBetweenItsEdges);
+        TEST_FUNCTIONS.register("awaitingeggholdstheposewithnotickwork",
+                () -> EggPrinterGameTests::aWaitingEggHoldsThePoseWithNoTickWork);
+        TEST_FUNCTIONS.register("ascreenthatstaysopenasksfornotick",
+                () -> EggPrinterGameTests::aScreenThatStaysOpenAsksForNoTick);
+        TEST_FUNCTIONS.register("aslotchangewithnosyringerestartsnothing",
+                () -> EggPrinterGameTests::aSlotChangeWithNoSyringeRestartsNothing);
+        TEST_FUNCTIONS.register("thelidstatefollowsthescreenandtheegg",
+                () -> EggPrinterGameTests::theLidStateFollowsTheScreenAndTheEgg);
+        TEST_FUNCTIONS.register("theplatformstaysdownforaneggandforacrackedegg",
+                () -> EggPrinterGameTests::thePlatformStaysDownForAnEggAndForACrackedEgg);
+        TEST_FUNCTIONS.register("atakeneggletstheplatformrisefromwhereitis",
+                () -> EggPrinterGameTests::aTakenEggLetsThePlatformRiseFromWhereItIs);
+        TEST_FUNCTIONS.register("aflipinamovingblendkeepsitsvalue",
+                () -> EggPrinterGameTests::aFlipInAMovingBlendKeepsItsValue);
+        TEST_FUNCTIONS.register("anunfinishedprintershowsnoghost",
+                () -> EggPrinterGameTests::anUnfinishedPrinterShowsNoGhost);
+        TEST_FUNCTIONS.register("apausedprintcomesbackpausedafterareload",
+                () -> EggPrinterGameTests::aPausedPrintComesBackPausedAfterAReload);
+        TEST_FUNCTIONS.register("apoweredprintgoesonafterareload",
+                () -> EggPrinterGameTests::aPoweredPrintGoesOnAfterAReload);
+        TEST_FUNCTIONS.register("twoclientcopiesgivethesameframesatthirtyand144framespersecond",
+                () -> EggPrinterGameTests::twoClientCopiesGiveTheSameFramesAtThirtyAnd144FramesPerSecond);
+        TEST_FUNCTIONS.register("adyeonthelidwindowcoloursonlytheglass",
+                () -> EggPrinterGameTests::aDyeOnTheLidWindowColoursOnlyTheGlass);
+        TEST_FUNCTIONS.register("adyeontheshellcoloursonlythebody",
+                () -> EggPrinterGameTests::aDyeOnTheShellColoursOnlyTheBody);
+        TEST_FUNCTIONS.register("bothcolourssurviveareload",
+                () -> EggPrinterGameTests::bothColoursSurviveAReload);
+        TEST_FUNCTIONS.register("awetspongeclearstheglassandleavesthebody",
+                () -> EggPrinterGameTests::aWetSpongeClearsTheGlassAndLeavesTheBody);
+        TEST_FUNCTIONS.register("awetspongeclearsthebodyandleavestheglass",
+                () -> EggPrinterGameTests::aWetSpongeClearsTheBodyAndLeavesTheGlass);
+        TEST_FUNCTIONS.register("adyeontheopenlidstillcountstheclosedwindow",
+                () -> EggPrinterGameTests::aDyeOnTheOpenLidStillCountsTheClosedWindow);
+        TEST_FUNCTIONS.register("adyeneveropenstheprinterscreen",
+                () -> EggPrinterGameTests::aDyeNeverOpensThePrinterScreen);
+        TEST_FUNCTIONS.register("theprinterscreencloseswhentheprinterisbrokenorfaraway",
+                () -> EggPrinterGameTests::thePrinterScreenClosesWhenThePrinterIsBrokenOrFarAway);
+        TEST_FUNCTIONS.register("themenusendsthegaugethestateandtheuse",
+                () -> EggPrinterGameTests::theMenuSendsTheGaugeTheStateAndTheUse);
+        TEST_FUNCTIONS.register("araisedbonemealcostatthelasttickusesnothing",
+                () -> EggPrinterGameTests::aRaisedBoneMealCostAtTheLastTickUsesNothing);
+        TEST_FUNCTIONS.register("afullhopperunderawaitingeggsendsnosync",
+                () -> EggPrinterGameTests::aFullHopperUnderAWaitingEggSendsNoSync);
         // F1.5 final review F12: the hatch starts stamina at the edited maximum.
         TEST_FUNCTIONS.register("ahatchlingstartswithfullstaminaatitseditedmaximum",
                 () -> GenomeHatchGameTests::aHatchlingStartsWithFullStaminaAtItsEditedMaximum);

@@ -35,12 +35,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -53,6 +55,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /** Processor assembly, extraction, menu, power and persistence tests for both loaders. */
 public final class ProcessorGameTests {
     private static final BlockPos MASTER = new BlockPos(4, 1, 4);
+    private static final String ADDED = "projectnublar";
+    private static final String DYE_KEY = "dye_color";
 
     private ProcessorGameTests() {
         throw new AssertionError("No instances");
@@ -845,6 +849,132 @@ public final class ProcessorGameTests {
                     }
                 })
                 .thenSucceed();
+    }
+
+    /** Uses one dye on each cell and keeps the second dye when the colour is the same. */
+    public static void aDyeColoursAProcessorAndOpensNoScreen(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        List<BlockPos> cells = ProcessorFixtures.cells(machine, MASTER);
+        for (int i = 0; i < cells.size(); i++) {
+            BlockPos cell = cells.get(i);
+            DyeColor colour = i % 2 == 0 ? DyeColor.RED : DyeColor.BLUE;
+            dyeProcessor(helper, machine, player, cell, colour);
+
+            helper.useBlock(cell, player);
+            helper.assertTrue(machine.dye().body() == colour, "colour changed at " + cell);
+            assertHandAndMenu(helper, player, Items.DYE.pick(colour), 1);
+        }
+        helper.succeed();
+    }
+
+    /** Keeps the root tank, nested body colour and unknown fields through a chunk save. */
+    public static void theProcessorKeepsItsColourAndItsWaterAcrossAReload(GameTestHelper helper) {
+        var machine = ready(helper, MASTER, 750);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dyeProcessor(helper, machine, player, MASTER.above(), DyeColor.BLUE);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag saved = machine.saveWithFullMetadata(registries);
+        helper.assertTrue(saved.contains("tank"), "missing root tank");
+        helper.assertTrue(!saved.contains(DYE_KEY), "body colour at the root");
+        CompoundTag added = saved.getCompoundOrEmpty(ADDED);
+        helper.assertValueEqual(added.getStringOr(DYE_KEY, ""), "blue", "saved colour");
+        added.putString("future_field", "keep");
+
+        var copy = reloadProcessor(helper, machine, saved);
+        helper.assertTrue(copy.dye().body() == DyeColor.BLUE, "lost blue dye on reload");
+        helper.assertValueEqual(copy.waterMb(), 750, "water after reload");
+        CompoundTag again = copy.saveWithFullMetadata(registries).getCompoundOrEmpty(ADDED);
+        helper.assertValueEqual(again.getStringOr("future_field", ""), "keep", "unknown field");
+        helper.succeed();
+    }
+
+    /** Loads a save with the original tank and no extra compound. */
+    public static void aProcessorSavedBeforeTheDyeLoadsWithItsWaterAndNoColour(
+            GameTestHelper helper) {
+        var machine = ready(helper, MASTER, 500);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dyeProcessor(helper, machine, player, MASTER, DyeColor.RED);
+        CompoundTag saved = machine.saveWithFullMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(saved.contains("tank"), "missing original tank");
+        saved.remove(ADDED);
+
+        var copy = reloadProcessor(helper, machine, saved);
+        helper.assertTrue(copy.dye().isNone(), "an old save gave the Processor a colour");
+        helper.assertValueEqual(copy.waterMb(), 500, "water from the old save");
+        helper.succeed();
+    }
+
+    /** Clears the colour on the machine and in its save and keeps the wet sponge. */
+    public static void aWetSpongeClearsTheProcessor(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dyeProcessor(helper, machine, player, MASTER, DyeColor.RED);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag before = machine.saveWithFullMetadata(registries);
+        helper.assertTrue(before.getCompoundOrEmpty(ADDED).contains(DYE_KEY), "no saved dye");
+        var client = new ProcessorBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        ProcessorFixtures.dyeRoundTrip(helper, machine, client);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WET_SPONGE));
+        helper.useBlock(MASTER.above(), player);
+        assertHandAndMenu(helper, player, Items.WET_SPONGE, 1);
+        helper.assertTrue(machine.dye().isNone(), "the sponge left a colour");
+        CompoundTag after = machine.saveWithFullMetadata(registries);
+        helper.assertTrue(!after.getCompoundOrEmpty(ADDED).contains(DYE_KEY), "saved dye remains");
+        ProcessorFixtures.dyeRoundTrip(helper, machine, client);
+        helper.succeed();
+    }
+
+    /** Uses a dye on a complete machine, then keeps the remaining dye on a bare base. */
+    public static void anUnfinishedProcessorTakesNoDye(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        dyeProcessor(helper, machine, player, MASTER, DyeColor.RED);
+        BlockPos second = MASTER.offset(4, 0, 0);
+        var base = ProcessorFixtures.placeParts(helper, second, 1);
+
+        helper.useBlock(second, player);
+        helper.assertTrue(base.dye().isNone(), "the unfinished Processor took a colour");
+        helper.assertValueEqual(ProcessorFixtures.parts(base), 1, "parts after the dye");
+        assertHandAndMenu(helper, player, Items.DYE.pick(DyeColor.RED), 1);
+        helper.succeed();
+    }
+
+    private static void dyeProcessor(
+            GameTestHelper helper,
+            ProcessorBlockEntity machine,
+            Player player,
+            BlockPos cell,
+            DyeColor colour) {
+        Item dye = Items.DYE.pick(colour);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(dye, 2));
+        helper.useBlock(cell, player);
+        helper.assertTrue(machine.dye().body() == colour, "expected " + colour + " at " + cell);
+        assertHandAndMenu(helper, player, dye, 1);
+    }
+
+    private static void assertHandAndMenu(
+            GameTestHelper helper, Player player, Item item, int count) {
+        ItemStack held = player.getMainHandItem();
+        helper.assertTrue(held.getItem() == item, "wrong item in hand after use of " + item);
+        helper.assertValueEqual(held.getCount(), count, "items left in hand");
+        helper.assertTrue(
+                player.containerMenu == player.inventoryMenu, "opened a menu with " + item);
+    }
+
+    private static ProcessorBlockEntity reloadProcessor(
+            GameTestHelper helper, ProcessorBlockEntity machine, CompoundTag saved) {
+        BlockEntity loaded =
+                BlockEntity.loadStatic(
+                        machine.getBlockPos(),
+                        machine.getBlockState(),
+                        saved,
+                        helper.getLevel().registryAccess());
+        if (!(loaded instanceof ProcessorBlockEntity copy)) {
+            throw helper.assertionException(Component.literal("Processor loaded as " + loaded));
+        }
+        return copy;
     }
 
     /** Restores water and progress, holds the run for a tube and clears it for a lost fossil. */

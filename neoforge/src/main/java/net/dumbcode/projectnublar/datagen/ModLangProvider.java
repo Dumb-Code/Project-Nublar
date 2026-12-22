@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
@@ -144,6 +145,28 @@ public class ModLangProvider extends LanguageProvider {
         addItem(processor.assembledItem(), "Fossil Processor (Assembled)");
         addItem(processor.maxUpgradedItem(), "Fossil Processor (Max Upgraded)");
         add("task.projectnublar.processor.extract", "Extracting DNA");
+        var printer = BlockInit.EGG_PRINTER;
+        addItem(printer.partItems().get(EggPrinterMachine.BASE), "Egg Printer Base");
+        addItem(printer.partItems().get(EggPrinterMachine.NEEDLE), "Egg Printer Needle");
+        addItem(printer.partItems().get(EggPrinterMachine.PLATFORM), "Egg Printer Platform");
+        addItem(printer.partItems().get(EggPrinterMachine.BODY), "Egg Printer Body");
+        addItem(printer.assembledItem(), "Egg Printer (Assembled)");
+        addItem(printer.maxUpgradedItem(), "Egg Printer (Max Upgraded)");
+        add("task.projectnublar.egg_printer.print", "Print egg");
+        add("gui.projectnublar.egg_printer.chip.idle", "Idle");
+        add("gui.projectnublar.egg_printer.chip.add_syringe", "Add syringe");
+        add("gui.projectnublar.egg_printer.chip.add_bone_meal", "Add bone meal");
+        add("gui.projectnublar.egg_printer.chip.printing", "Printing");
+        add("gui.projectnublar.egg_printer.chip.done", "Done");
+        add("gui.projectnublar.egg_printer.chip.failed", "Print failed");
+        add("gui.projectnublar.egg_printer.message.egg_ready", "Egg ready");
+        add("gui.projectnublar.egg_printer.time", "%sm %ss (%s%%)");
+        add("gui.projectnublar.egg_printer.tooltip.chip.empty",
+                "Computer Chip: a chip makes a print faster");
+        add("gui.projectnublar.egg_printer.tooltip.chip.installed", "Print time: %s min");
+        add("gui.projectnublar.egg_printer.tooltip.sensor.empty",
+                "Leveling Sensor: with it no print breaks");
+        add("gui.projectnublar.egg_printer.tooltip.sensor.installed", "No print breaks");
         add("gui.projectnublar.processor.water", "%smB / %smB");
         add("gui.projectnublar.processor.chip.filter", "Insert a filter");
         add("gui.projectnublar.processor.chip.water", "Add water");
@@ -415,6 +438,11 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == BlockInit.EGG_PRINTER.block().get()
+                || entry.get() == BlockInit.EGG_PRINTER.partBlock().get()) {
+            addBlock(entry, "Egg Printer");
+            return;
+        }
         if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
                 || entry.get() == BlockInit.PROCESSOR_MACHINE.partBlock().get()) {
             addBlock(entry, "Fossil Processor");
