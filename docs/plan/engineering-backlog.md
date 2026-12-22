@@ -3187,7 +3187,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
   - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
 - [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
-  - Open: the tabs of linked machines leave the top of a window that is 240 GUI px high (for example 1280 × 720 at GUI scale 3). The Fossil Processor screen is 222 px high and the Egg Printer screen 230 px. Two reviews of F1.7 found it. The machine screen slides down and always lies over the tabs (D982, D983). Plan: `docs/superpowers/plans/2026-12-21-machine-tabs-small-window.md`, waits for the lead's go.
+  - The machine screen always lies over the tabs, also the open one. In a window with less than 20 px above the screen, it slides down as far as the window allows (D982, D983). At 240 GUI px, 10 px of each tab show on the Egg Printer and 18 px on the Fossil Processor. Built 2026-12-21 (`7c4f90a6`); the in-game check waits for the shared round. Plan: `docs/superpowers/plans/2026-12-21-machine-tabs-small-window.md`.
 - [ ] The green status bar sits outside the left edge of every machine screen (D455).
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
   - No art exists. An agent makes its sprites (D310).
