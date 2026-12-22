@@ -3990,7 +3990,7 @@ Spec F2.0 "Feeding together".
 - [ ] **Carcasses.** The F2.1 carcass uses the same spot model: its body box gives its edge, and the spot model sets how many eat at once.
   - The carnivore rules stay: rank order and scavenging.
   - A starving animal does not eat a mate.
-- [ ] **Feeder animation.** A feeder opens when the first hungry animal claims a spot or joins its queue. It closes by the F3.3 rule when no claim and no queue is left.
+- [ ] **Feeder animation.** A feeder opens on its feeding timer and closes by the F3.3 rule: 100 ticks with no bite, or at once when it is empty (D193, D194). A claim or a queue never opens it.
 
 #### Contentment
 
@@ -5591,7 +5591,6 @@ F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each n
 - **Regen pause (BD-33, row B19b):** after each stamina spend, recovery waits `needs.stamina.regen_pause_ticks` (40). A sprint spends each step, so the pause runs from its last spend. The remaining pause is saved.
 - **Swimming (D755, BD-15 part D):** a swim sprint, or braking from a sprint, empties a full bar in `needs.stamina_run_seconds` (60 s). Calm swimming drains `water.calm_swim_drain_share` (0.5) × that rate. Running on land uses its own drain (D969).
 - Fix these defects:
-  - `IS_HUNGRY` never clears.
   - The Drink distance differs from the walk distance. Use one close-enough distance.
   - `isSociallyDrained` reads stamina.
   - `tickSocial` is empty.
@@ -10845,4 +10844,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
 - **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.
-- **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723).
+- **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it.
