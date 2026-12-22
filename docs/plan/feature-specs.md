@@ -879,7 +879,7 @@ F1.7 is a 3D printer that builds an egg around the embryo, layer by layer, in fr
 - **Load.** The player loads bone meal and the dinosaur-embryo syringe.
 - **Print.** The needle sweeps back and forth over the platform. The species' egg grows from the bottom up for 10 minutes.
 - **Output.** The unincubated egg and the empty syringe come out.
-- **Idle.** An idle printer shows a ghost egg outline.
+- **Idle.** An idle printer shows a ghost egg.
 - **Failure.** One print in ten fails unless a Leveling Sensor is installed. The egg breaks with an effect and the embryo dies. The player gets a cracked artificial egg, the bone meal and the empty syringe.
 
 #### Differences from the 2022 video
@@ -895,8 +895,8 @@ Match the build order of video 11:12-11:33.
 - **Order.** Base first. Then needle, platform and body in any order.
 - **Dye.** The shell takes the colour, with the walls of the print chamber. The lid frame, the handles, the vents and the lights do not (F1.10).
 - **Glass.** The window of the lid takes a dye of its own. With no dye it is clear, as today (F1.10).
-- **Model.** The current model `egg_printer.geo.json`, texture `egg_printer.png`. Bones: `Printer` (root), `Panel` (platform), `Body`, `Egg`, `Door` (glass lid).
-- **Parts in the model.** Platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body` today. A developer moves them into bones of their own, with no art change.
+- **Model.** The current model `egg_printer.geo.json`, texture `egg_printer.png`. Bones: `Printer` (root), `base`, `Panel` (platform), `Body` with `power_port` (cable port), `rail` (cross-rail) with `needle`, `Egg`, `Door` (glass lid).
+- **Parts in the model.** Platform = bone `Panel`. The base, the cross-rail and the needle have bones of their own: `base`, `rail` and `needle`. `Body` is the case.
 
 #### Screen
 
@@ -906,7 +906,7 @@ Match the screen of video 11:35-12:18.
 - **Left column, top to bottom.** Bone meal gauge, bone meal slot, syringe slot.
 - **Centre.** A large egg picture. Thin progress lines along its top and bottom edges grow with the print (low confidence).
 - **Right column.** Egg output slot on top, empty-syringe slot below. Tooltip "10m 0s (0%)".
-- **Upgrade slots:** chip and Leveling Sensor (F1.10). The screen mock-up sets where they go.
+- **Upgrade slots:** chip and Leveling Sensor, side by side under the egg picture. The status chip is at the top right. After a broken egg it says "Print failed" in red (D970, D975).
 
 #### Inputs, outputs and numbers
 
@@ -914,7 +914,7 @@ Match the screen of video 11:35-12:18.
 | --- | --- |
 | Inputs | Bone meal and a dinosaur-embryo syringe |
 | Outputs | Unincubated egg and the empty syringe |
-| Failed print | Embryo dies. Cracked artificial egg, the bone meal and the empty syringe come out |
+| Failed print | Embryo dies. Cracked artificial egg and the empty syringe come out. The bone meal stays in the gauge |
 | Bone meal | 16 per egg, so a stack of 64 prints 4 eggs. Config value |
 | Time | 10 min. Iron chip 8 min, gold 6 min, diamond 4 min |
 | Failure chance | 10 % without the Leveling Sensor, 0 % with it |
@@ -939,17 +939,16 @@ Match the print motion of video 11:46-12:01.
   - Each moves 2 px each way as a triangle wave.
   - X makes one back-and-forth per 20 ticks. Z makes one per 4 ticks.
   - Both rest in the centre when idle.
-  - A developer first moves the needle and cross-rail cubes out of `Body` into bones of their own, with no art change.
 - **Platform.** Bone `Panel` lowers with progress while a job runs or an egg waits in the output. It lowers 0.5 px at most.
 - **Egg.** The species' egg model (F1.9) with the printed texture builds from the bottom up on the platform as the print goes. The cut face is solid cream (#F7F1DD). At the end the egg rests on `Panel`.
-- **Idle.** With no job and no egg in the output, the platform shows a ghost egg outline.
+- **Idle.** With no job and no egg in the output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid (D972).
 - **Lid.** Bone `Door` turns 60 degrees about X on its hinge, pivot [8, 16.62, 7.17] (the back top edge). It stays open while any player has the screen open or an egg waits in the output.
 - **Smoothing.** Each part moves smoothly to its new position in half a second.
 
 #### Effects and sounds
 
 - **Failed print.** The egg on the platform plays an egg-break effect.
-- **Sound events (proposal, lead decides).** Print loop, lid open and close, print done, egg breaks.
+- **Sound events.** Start, print loop, finished, egg breaks, lid open, lid close and power-down. The lead picked start, finished, lid open and lid close by ear (D976, D978).
 - **Sound assets.** Each sound uses the printer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### Failure
@@ -967,8 +966,10 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 
 #### Today in the code
 
-- It prints from an embryo syringe and 16 bone meal to an artificial egg, with a 10 % crack chance.
-- The sensor and the chip are not saved. Nothing in the model moves.
+- The build, the print, the failed print, the screen, the dyes, the idle look, the sounds and the recipes are in the code.
+- The platform, the needle, the cross-rail and the lid move, the egg grows on the platform, and the lamps, the screens and the meters run while it prints.
+- An installed chip or Leveling Sensor does not change the look yet. That art waits for the artist.
+- Nobody has seen the new printer in the game yet. It waits for the shared in-game round.
 
 **Engineering:** backlog F1.7.
 
@@ -1515,7 +1516,7 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
   - Basic Generator, power conduit, fossil pouch.
   - No Identification Tag.
 - **No recipe.** The two creative items of each lab machine, assembled and max-upgraded (creative only), fossils and amber (world drops), machine outputs (tubes, filled syringes, eggs, the cracked artificial egg).
-- **Bone meal.** A cracked artificial egg crafts into bone meal. The count is a proposal: 3 (lead decides).
+- **Bone meal.** A cracked artificial egg crafts into 3 bone meal (D974).
 - **Ids.** `basic_generator` replaces `coal_generator`, and `iron_plant_tank_upgrade` replaces `iron_plant_tank_ugprade`. A `*_base` part item starts each machine in survival.
 
 #### Materials and cost
@@ -1636,7 +1637,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Hunting | A hungry adult carnivore with no hunt cooldown and stamina above a third picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
+| Hunting | A hungry adult carnivore with no hunt cooldown, stamina above a third and no stocked feeder that it knows and can reach picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
 | Hunting with the pack (Velociraptor pack, T. rex pair) | The pack leader picks prey. Members take flank places | The leader's chase ends, prey is lost, or under half the members still chase |
 
 - A lone predator that loses sight of its prey first checks where the prey was heading, up to 2 s of its run ahead. Then it searches the last seen spot. A pack and a T. rex pair search the last seen spot only (D712).
@@ -1661,7 +1662,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A pack that loses its leader flees to safety first. Then the two members with the highest dominance contest the lead.
 - Fights move rank. A win raises an animal's dominance for one in-game day, and a retreat lowers it. A badly hurt animal (below 30 % health) counts for half. So a beaten or wounded leader can lose the lead in a contest (D524).
 - An animal gathers speed and slows down over a short time, longer for a heavier body. A Gallimimus is at full speed almost at once. A Brachiosaurus needs about 1.5 s (D525).
-- A tired animal (stamina below a third) does not sprint, except to flee. At zero stamina it only walks (D525).
+- A tired animal (stamina below a third) does not sprint, except to flee or to finish a chase that has already started. At zero stamina it only walks (D525).
 - An animal backs up a few blocks, slowly, to leave a feeder or a dead end, or before a tight turn with no room (D753).
 - The Velociraptor and the Gallimimus jump up a two-block ledge, young ones lower. They also jump onto or over a fence, wall or gate whose top they can reach and that has no power; a powered fence holds them. So a vanilla fence or wall, and an unpowered fence within their reach, do not hold these two species: a 3-block Low Security fence holds them on level ground, not from a 1-block mound beside it (D754).
 - Small animals go round deep water. Large animals wade.
@@ -1670,7 +1671,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A wading animal walks a little slower than on land. It crosses a shallow river rather than walk around it (D383).
 - A swimming animal does not bob like a vanilla mob, at any depth.
 - It floats at its species' own waterline, set from its model, and comes to rest with no bob (D742). On a ragged bank it keeps one gait. A route prefers one river crossing to two, and a ford counts as a crossing (D743).
-- An animal that flees or hunts across water swims half again as fast and tires as when it runs. Calm swimming tires it slowly. A tired calm swimmer heads for the nearest bank and stays on land until it has its breath back (D755).
+- An animal that flees or hunts across water swims half again as fast and tires in about 60 s. Calm swimming tires it slowly. A tired calm swimmer heads for the nearest bank and stays on land until it has its breath back (D755).
 - A wading or swimming animal climbs out where the shore lets it. In deep water it swims to a dry ledge and climbs up (D384).
 - A very thirsty animal that stands in water drinks there. A hunter follows prey into shallow water (D384).
 
@@ -1732,7 +1733,7 @@ When two activities can start, the higher rung runs. The "always on" layer runs 
 | --- | --- | --- |
 | 1 | Fleeing | A flee species or a baby that does not run first dies first |
 | 2 | Fighting (warning, attack, guarding young) | Damage and a threat to young beat every need |
-| 3 | Hunting | A hungry carnivore with stamina |
+| 3 | Hunting | A hungry carnivore with stamina and no stocked feeder to use |
 | 4 | Eating and drinking | Hunger and thirst |
 | 5 | Resting and sleeping | Stamina and the sleep window |
 | 6 | Travelling with the herd | The leader's journey |
@@ -2052,7 +2053,7 @@ Playtests tune the thirst damage.
 | Satisfied | 75 to 100 % stamina. Slept in its window | A herd leader may start a journey. A carnivore may hunt | Normal gait and idle |
 | Wants | A third to 75 % | No new roaming journey for a leader. Rests at a herd pause | Lies down with its rest clip. Yawns |
 | Urgent | Below a third | No new hunt. A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk. Breathes faster (D338) |
-| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
+| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides), and the hunter rests until its stamina is full (D969). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
 
 Sleep rules:
 
@@ -2980,7 +2981,7 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 
 - T. rex sounds: the artist names the folder that holds the real T. rex recordings (D91). New dinosaur sounds come from Jurassic World Evolution 3.
 - Animation speed that follows body size: not built. The lead parked this decision (D14).
-- Walk speed, run speed and the walk-to-run switch of each species: value open, lead decides (D292).
+- The walk-to-run switch of each species: value open, lead decides (D292). The walk and run speeds are set (D960).
 - Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The width of that band: value open, lead decides with D292 (D411).
 
 #### Today in the code
@@ -3089,7 +3090,7 @@ Stress and company bands: see F2.0, When needs fail, Stress and Company (part of
 
 #### Numbers
 
-Hunger and thirst maximums per species. Playtests tune them. The drain, regen and bite rates had no source, so the lead set them on 2026-10-19 (register D258 to D261): hunger full to empty in 2 in-game days, thirst in 1 in-game day, stamina empty after 60 s of running and full again after 120 s at rest, one bite per 3 s. All are config values.
+Hunger and thirst maximums per species. Playtests tune them. The drain, regen and bite rates had no source, so the lead set them on 2026-10-19 (register D258 to D261): hunger full to empty in 2 in-game days, thirst in 1 in-game day, stamina full again after 120 s at rest, one bite per 3 s. A full stamina bar lasts energy ÷ 4 seconds of running: Tyrannosaurus and Gallimimus 51 s, Velociraptor 37 s, Dilophosaurus 34 s, Triceratops 41 s, Brachiosaurus 61 s (D969). The land drain is species data; the rest are config values.
 
 | Species | Hunger | Thirst |
 | --- | --- | --- |
@@ -3337,7 +3338,6 @@ Rules that F2.0 holds in full:
 - The detection chance starts from a base of 25 % to 85 % by activity. Distance, the side of the animal's view, a small or crouching body, water and darkness at the player's position lower it. A player that scores nothing is not noticed. Intelligence raises the chance. The final chance is 0 % to 100 % (D723).
 - The same score decides when an animal first notices another animal: prey a predator, or a predator its prey. Once it has noticed the other animal, it keeps it in view while it can see it (D723).
 - Darkness costs the three carnivores half as much as the herbivores. The Nocturnal gene shrinks the darkness cost: +50 % halves it, +100 % removes it (D723).
-- Rain, snow and snowy biomes shrink the radius.
 - The detection range stays apart from the personal space.
 - Animals see players and other animals through electric fence wires, fences, fence gates, iron bars and glass panes. They cannot walk, bite or spit through them. Through such a block an animal watches and may warn, and it starts a hunt only when it has a way round. Fence posts and glass blocks stop sight (D729).
 - Animals hear by sound type. Base ranges: eating 6 blocks, steps and swimming 12, a placed or broken block 18, a voice 20, fighting 24, a roar 64, a long call 128. The species' hearing scales them. A running animal hears less far, down to 40 %; running does not shorten an alarm call. Then eating, steps, swimming, blocks and fighting stop at 16 blocks, and every sound at 128 (D716).
@@ -3692,7 +3692,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 - **Grow.** The fences of a larger park need more power than the machines, so the player builds a Large Generator.
 - **Pump.** The player works a pump handle on the machine to switch it on and off (D530).
 - **Dye.** The Large Generator is pine green. The player can dye it (D534).
-- **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows the fuel, the flame, the energy and the line status.
+- **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the height of that pylon pole. Pylons hum.
 - **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable follows any slope, like a fence wire.
 - **Fuel ends.** The generator runs on its buffer for about 5 s. Then the lamps go dark post by post over about 2 s.
@@ -3777,7 +3777,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 
 #### Screen
 
-- The Large Generator has a screen of its own: fuel slots, a burning flame, an energy bar and the line status.
+- The Large Generator has a screen of its own: four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977).
 
 #### Animations
 

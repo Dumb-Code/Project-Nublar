@@ -1,24 +1,28 @@
 package net.dumbcode.projectnublar;
 
+import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -28,10 +32,13 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -57,15 +64,13 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.fml.config.ModConfig;
 
 /**
- * The Fabric client entry point: the {@code client} entrypoint in {@code fabric.mod.json}, run on
- * the physical client only, after {@code ProjectNublarFabric}. It registers what NeoForge's
- * {@code NeoForgeClientEvents} and {@code NeoForgeClientGameEvents} register: the entity and block
- * entity renderers, the menu screens, the colour layers and gene widgets,
- * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
- * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
- * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
- * and species projection. It is the one class of the Fabric module that names client classes.
- * It also registers the Sequencer's dye tint, and the disconnect hook clears its dye colours.
+ * The {@code client} entry point in {@code fabric.mod.json}. Fabric runs it on the physical
+ * client after {@code ProjectNublarFabric}. It registers the dust puff provider through
+ * Architectury at client startup, alongside the entity and block entity renderers.
+ *
+ * <p>It also registers screens, colour layers, gene widgets, block tints, item model properties,
+ * HUD and key bindings, recipe and payload receivers, and the disconnect hook that clears
+ * server data and cached dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -85,10 +90,11 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     public void onInitializeClient() {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
-        registerSequencerDyeTint();
+        registerMachineTints();
         PictureInPictureRendererRegistry.register(
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
@@ -102,14 +108,19 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
+        BlockEntityRenderers.register(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
+                LargeGeneratorRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+                    MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
                 });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(
@@ -138,7 +149,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
      * species projection, the animal cards and the gene data, so the next world loads with its own
      * values.
-     * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
@@ -146,7 +157,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
-        SequencerDyeCache.client().clear();
+        MachineDyeCache.client().clear();
     }
 
     /**
@@ -191,13 +202,15 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
-     */
-    private static void registerSequencerDyeTint() {
+    /** The Sequencer and Egg Printer darken their body dyes when they lose power. */
+    private static void registerMachineTints() {
+        MachineDyeTint tint = MachineDyeTint.body(
+                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
+        BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        BlockColorRegistry.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
         BlockColorRegistry.register(
-                List.of(new SequencerDyeTint(SequencerDyeCache.client())),
-                BlockInit.SEQUENCER.block().get());
+                List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 }

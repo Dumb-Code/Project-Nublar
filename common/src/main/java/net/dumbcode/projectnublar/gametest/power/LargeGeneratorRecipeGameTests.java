@@ -1,0 +1,53 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import java.util.List;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+
+/** The Large Generator recipe as loaded by the server. */
+public final class LargeGeneratorRecipeGameTests {
+    private LargeGeneratorRecipeGameTests() {
+        throw new AssertionError();
+    }
+
+    /** Checks that the full grid crafts one Large Generator and a missing gold ingot stops it. */
+    public static void largeGeneratorCraftsInAGrid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipes = level.recipeAccess();
+        CraftingInput full = grid(new ItemStack(Items.GOLD_INGOT));
+        var match = recipes.getRecipeFor(RecipeType.CRAFTING, full, level);
+        var noMatch = Component.literal("No recipe matched the full Large Generator grid");
+        var recipe = match.orElseThrow(() -> helper.assertionException(noMatch));
+        ItemStack result = recipe.value().assemble(full);
+        helper.assertValueEqual(
+                result.getItem(), BlockInit.LARGE_GENERATOR.get().asItem(), "crafted item");
+        helper.assertValueEqual(result.getCount(), 1, "Large Generator count");
+
+        CraftingInput missingGold = grid(ItemStack.EMPTY);
+        helper.assertTrue(
+                recipes.getRecipeFor(RecipeType.CRAFTING, missingGold, level).isEmpty(),
+                "A recipe matched without the middle gold ingot");
+        helper.succeed();
+    }
+
+    private static CraftingInput grid(ItemStack topMiddle) {
+        return CraftingInput.of(
+                3,
+                3,
+                List.of(
+                        new ItemStack(Items.GOLD_INGOT),
+                        topMiddle,
+                        new ItemStack(Items.GOLD_INGOT),
+                        new ItemStack(BlockInit.BASIC_GENERATOR.get()),
+                        new ItemStack(Items.REDSTONE_BLOCK),
+                        new ItemStack(BlockInit.BASIC_GENERATOR.get()),
+                        new ItemStack(Items.IRON_INGOT),
+                        new ItemStack(Items.IRON_INGOT),
+                        new ItemStack(Items.IRON_INGOT)));
+    }
+}

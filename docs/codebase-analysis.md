@@ -261,7 +261,7 @@ This section gives the state of branch `m0.p2/port-26.2`, the port to Minecraft 
 | Java / Minecraft / Parchment | 25 / 26.2 / none | `gradle.properties`. The 26.2 game code has no obfuscation, so the build uses no mappings |
 | NeoForge | 26.2.0.93 | `gradle.properties` |
 | Fabric loader / API | 0.20.1 / 0.161.0+26.2 | `gradle.properties` |
-| GeckoLib | 5.5.6 in `common` and on NeoForge, 5.5.5 on Fabric | Models and animation. GeckoLib 5.5.6 has no Fabric build |
+| GeckoLib | 5.5.8 in `common` and on both loaders | Models and animation. One property, `geckolib_version` |
 | SmartBrainLib | 2.0.3 | Dinosaur AI |
 | Architectury API | 21.1.12 | Registration only |
 | Balm | 26.2.0.9 | Energy on 7 block entities. The Processor's water tank |
@@ -477,14 +477,56 @@ and time left. `J/client/processor/` draws the screen and the model.
   ring takes the place of the blue marks during work. The marks return at rest. Both screens
   close to a line and then a dot that fades to black. On startup they open from a dot to a line
   and then to the full picture.
-- Use vanilla dye on any cell of the finished machine to colour its black panels. The master saves and syncs the dye. The renderer applies a dye mask. The idle model reads the colour from `SequencerDyeCache` through a block tint.
+- Use vanilla dye on any cell of the finished machine to colour its black panels. The master saves and syncs the dye. The renderer applies a dye mask. The idle model reads the colour from `MachineDyeCache` through a block tint.
 - Pick block on any machine cell gives the creative item that places the assembled machine. This also works on an unfinished machine. The item places a full buffer and uses the standard configuration, including when the player picks with data.
 
-### 4.4 Egg printer and incubator
+### 4.4 Egg Printer and incubator
 
-- The printer uses an embryo syringe and 16 bone meal. A chicken or parrot in love mode supplies the embryo.
-- 10% of eggs crack when the printer has no leveling sensor.
-- `saveData` does not save the sensor or the chip (`:143-153`) `[v]`.
+**Egg Printer in F1.7 (Minecraft 26.2)**
+
+**Obtaining and assembly.** Craft and place the Base. Add the Needle, Platform and Body in any order after the Base.
+The Body includes a cable port at the centre of the back face of the master block.
+The port is part of the model. A Power Conduit can feed either cell of the printer's footprint.
+`J/block/entity/EggPrinterMachine.java` defines the parts, the two-cell footprint and the 1,000 FE buffer.
+The shared `MachineBlock` and `MachinePartBlock` handle placement. The model uses `base`, `rail`, `needle`
+and `Panel` for the build parts and motion. The `power_port` bone is a child of `Body`.
+
+**Usage.** Insert a dinosaur-embryo syringe and bone meal. A chicken or parrot in love mode supplies the embryo. The printer fills a gauge that holds 30 bone meal.
+A run needs enough bone meal and room for both results. It pauses when power is absent and keeps its progress.
+Remove the input syringe to clear that progress. The printer saves the installed chip and Leveling Sensor.
+With the default config, a successful print takes 16 bone meal and returns an Unincubated Egg and an empty syringe.
+The egg keeps the genome and starts with zero incubation progress. Without a Leveling Sensor, the default break chance is 10%.
+A failed print uses the embryo, returns an empty syringe and leaves the bone meal in the gauge.
+It sends shell particles and gives a Cracked Artificial Egg. Craft that egg into three bone meal.
+
+**Screen.** The chip and Leveling Sensor slots sit side by side under the egg picture. The status chip sits at the top right.
+The gauge and egg picture fill from the bottom. The screen reads progress and time from the server's print clock.
+With power, a good egg in the output shows “Done” in green. A new good egg also shows the “Egg ready” message.
+A cracked egg in the output shows “Print failed” in red. “No power” takes priority over either result.
+The printer reports `NO_INPUT` when a valid syringe waits for bone meal.
+
+**Motion and appearance.** An empty idle printer shows the plain ghost egg at about 35% opacity.
+During a print, the needle and rail move over the platform. The printed egg grows from the platform.
+The platform lowers for a print. The lid opens while a player views the screen or a good egg waits in the output.
+Each change in the platform, needle or lid blend takes 10 ticks (0.5 s).
+The renderer shows a whole egg for a good result and an empty platform for a cracked result.
+The printer scales a tall egg to fit under the needle. The Tyrannosaurus egg uses about 83% of its normal height here.
+
+`EggPrinterBlockEntity` syncs the egg display kind, species and three blends for the platform, needle and lid.
+`PrinterFrame` samples them with the print clock, game time and partial tick.
+`EggOnPlatform` resolves the species' item model. `CutEgg` clips the side faces and their UVs at the print height.
+A cream cap covers the cut. The cut advances in steps of 1/64 model pixel.
+At full print height, the renderer uses the original faces without a cap.
+The cut changes only the printer view. The egg item and the placed egg retain their full size.
+
+**Light and sound.** A powered idle printer shows steady lights. During a print, the red rows scroll up and the blue columns scroll left.
+One lamp goes dark in sequence. The displays and lamps step every 10 ticks (0.5 s). Both meters fill with print progress.
+When power fails, the housing darkens and the printer puffs smoke. The print loop stops and the power-down sound plays.
+The printer plays separate sounds at the start, at a successful finish and when the lid opens or closes.
+A failed print plays the turtle egg break sound through the printer's break event.
+
+**Incubator in the original analysis**
+
 - The incubator needs the nest, lid, arm base and arm. The player installs each part with a right-click (`J/block/IncubatorBlock.java:99`).
 - Incubation takes 18 s for each percent. The bulbs give 15, 12 and 9 s.
 - `J/init/ItemInit.java:46-47` registers the container upgrades as plain `Item` objects.
@@ -1772,6 +1814,8 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 
 ### 11.7 Synthesis, egg printer, incubator and hatch
 
+See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's current behavior.
+
 - The bird embryo joins the DNA in synthesis.
 - Synthesis takes a syringe with a bird embryo. It gives a syringe with a dinosaur embryo.
 - The egg printer takes that syringe and bone meal. It gives the unincubated egg.
@@ -1846,7 +1890,7 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 
 - The player builds each of the four machines from crafted parts in a set sequence.
 - An item that places a fully assembled machine is for creative mode only.
-- Upgrades change the look of the machine. Dye changes the colour of the sequencer.
+- Upgrades change the look of the machine.
 - A faster chip uses more power.
 - A machine with no power stops. A machine that does no work uses no power.
 - A player changes between linked machines with tabs and stays in the screen.
@@ -1933,9 +1977,33 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 - A machine pays for each working tick from its buffer. Without a new fill, it can work on its own charge for 100 ticks (5 s) by default. It then shows "No power" and keeps its progress. Section 11.11 gives the exceptions and the split order.
 - The machine screen shows tabs for assembled, loaded framework machines on the same conduit or generator network. A machine that touches two networks shows the joined set.
 - Tabs follow the order of `MachineDefinitions.all()`, then the master position by x, y and z. The menu checks every 20 ticks (1 s) and sends changes. Select a tab within 8 blocks to switch machines with the screen still open. A distant tab says "Too far".
-- The Test Machine, the Fossil Processor and the Sequencer use the framework's power and tab
-  rules. The Egg Printer and the Incubator receive energy as endpoints. They join the framework
-  in F1.7 and F1.8.
+- The Test Machine, Fossil Processor, Sequencer and Egg Printer use the framework's power and tab rules.
+  The Incubator receives energy as an endpoint. Its framework move is planned for F1.8.
+
+**Dye and wet sponge in F1.7.** Use a dye on a finished Sequencer, Fossil Processor, Egg Printer or Basic Generator.
+On the Egg Printer, click a window to colour the glass. Click the housing to colour the body.
+The click uses the window position with the lid closed. The rear cable port keeps its original colours.
+Use a wet sponge on the same area to clear the colour. The sponge stays wet.
+The server checks build permission and the machine lock. A changed colour uses one dye in survival.
+A dye or sponge use on a machine that accepts dye keeps its screen closed.
+
+`MachineBlockEntity` passes the local click position to `dyeZone()` and syncs both colours to the client.
+`MachineDye` stores the colours. `DyeUse` applies the rules for dye and wet sponge.
+`MachineDyeCache` and `MachineDyeTint` supply the idle model tints.
+The Basic Generator uses the shared dye rules with its own block entity.
+The Sequencer keeps `dye_color` at the save root. The printer, Processor and Basic Generator save their dye in `projectnublar`.
+
+**Held poses and motion in F1.7.** A waiting egg can keep the platform down and the lid open while the printer is still.
+`beforeEdges()` updates the pose before the framework checks render and sync flags.
+`holdsPose()` keeps the renderer active for a steady pose. `poseMoves()` requests another check while a pose moves.
+The renderer reads nearby poses through `addPoseData()` and applies them through `poseBones()`.
+Beyond the pose view distance, an animated machine draws its rest pose. The default distance is 48 blocks.
+
+**Glass and light shades in F1.7.** The egg stays visible through the printer's dyed glass. The glass keeps its tint when power fails.
+Some body dyes change the shade of the lights. The lights use the dark shade overlay during the housing fade.
+`MachineRenderer` draws the body tint and shade overlays in separate passes. A body dye can select a matching glow mask.
+The glass pass follows all five screen orders. It culls back faces and writes no depth, so translucent items can draw later.
+`submitInside()` submits items from the posed frame even when the machine has no screen pictures.
 
 ### 11.9 Dinosaurs
 
@@ -2323,6 +2391,15 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 - The hover box shows the state, the network load (for example, "Load: 180 / 200 FE/t") and stored energy. The Basic Generator also shows fuel time (for example, "Fuel: 1:20"). "Overload" uses the fault colour. If the player switches off a tripped generator, the box shows "Off". Generators give no comparator signal.
 - The T2b steel screen has a fuel slot, bolt meter, stored energy readout, load scale, state chip, On/Off switch and green buffer bar. The Basic Generator also shows the fuel time left. The bolt fills from the bottom by demand divided by supply, up to full. Lit rows pulse. It shows a grey slash when off or idle and a red bolt when tripped while on.
 - The Basic Generator triggers its ignite event when fuel starts burning. It triggers its fuel-out event when fuel ends, a trip stops the burn, or the player switches it off. The client runs the loop while the synced burning flag is set. The three events have empty sound lists, so they are silent. The Creative Generator has no burn sounds.
+
+In F1.11b, `LargeGeneratorItem` places the 16 cells of `LargeGeneratorBlock`, and
+`LargeGeneratorCells` maps their positions and pump hit box. The core
+`LargeGeneratorBlockEntity` extends `GeneratorBlockEntity`, uses `GeneratorRules.LARGE`
+for fuel and power, and uses `BreakerRule` for pump clicks and startup timing.
+`LargeGeneratorPartBlockEntity` gives the other cells access to the core's fuel and
+energy buffer. `LargeGeneratorMenu` syncs the four-slot generator's readouts.
+`LargeGeneratorDisplay` computes the display state for `LargeGeneratorRenderer`, and
+`LargeGeneratorSmoke` handles vent smoke on the client.
 
 **Power Conduit and networks in F1.11:**
 

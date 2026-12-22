@@ -8,6 +8,7 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.EasingType;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.animation.state.ControllerState;
@@ -48,12 +49,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link DinoAnimator#stopController}. Which state picks which clip is checked in game: {@code DinoAnimator} needs
  * a live {@code Dinosaur}.
  * <p>
- * The clips share a key-framed bone ({@code body}) and a bone that Molang moves with the controller's clock
+ * The clips share a key-framed bone ({@code body}) and a bone that Molang moves with clip time
  * ({@code tail}, {@code query.anim_time}, as the Brachiosaurus idle and walk do), and each has a bone of its own
  * ({@code idleOnly}, {@code walkOnly}). On {@code body} each clip also has a transform the other does not key: the
  * walk moves its position, the idle its scale (as the Brachiosaurus walk moves leg positions its idle does not key).
- * A pose is the six channels of {@link #CHANNELS}. A run moves the walk's bones and transforms, with a tail wave of
- * its own, for a switch inside one controller.
+ * A pose is the six channels of {@link #CHANNELS}. A run moves the walk's bones, with a tail wave
+ * of its own and the body's scale instead of its position, for a switch inside one controller.
  * <p>
  * No jump (the lead's proof, Task 58): the first hand-over frame repeats the frame before it, the blend moves every
  * channel by the same step on every frame (from a held pose to the new clip's held first frame), and the step out of
@@ -75,28 +76,39 @@ class ControllerHandOverTest {
     private static final int BODY_SCALE = 5;
     /** Render frames per tick (60 fps). */
     private static final int FRAMES_PER_TICK = 3;
-    /** Frames a blend takes: both controllers' transition ticks (5) at speed 1. */
-    private static final int BLEND_FRAMES = DinoAnimator.MOVEMENT_TRANSITION_TICKS * FRAMES_PER_TICK;
+    /**
+     * Frames a blend takes at speed 1: 5 ticks at 3 frames. A number, not the blend length of
+     * {@link DinoAnimator}, so a changed length fails the blend checks.
+     */
+    private static final int BLEND_FRAMES = 15;
     /** The idle's cycle, in seconds; its tail wave has the same period. */
     private static final double IDLE_CYCLE = 2D;
     /** The walk's cycle, in seconds; its tail wave has the same period. */
     private static final double WALK_CYCLE = 1D;
     /** The run's cycle, in seconds; its tail wave has the same period. */
     private static final double RUN_CYCLE = 0.5D;
-    /** Frames of idle before a walk starts: past its ease-in; its clock (1.57 s) is far from a whole walk cycle. */
+    /**
+     * Frames of idle before a walk or an attack starts: past its ease-in, at 1.57 s, where the tail
+     * and the body scale are far from rest.
+     */
     private static final int IDLE_FRAMES = 110;
     /** Frames of walk before a stop: past its ease-in, with every walk channel far from rest. */
     private static final int WALK_FRAMES = 50;
     /**
-     * Frames of walk, after the idle handed over, before a switch to run: past the walk's ease-in (15 frames) and the
-     * gait's 8-tick hold ({@code MovementGait.HOLD_TICKS}), so the carried clock still drifts, as in game.
+     * Frames of walk, after the idle handed over, before a switch to run: past the walk's ease-in
+     * (15 frames) and the gait's 8-tick hold ({@code MovementGait.HOLD_TICKS}), as in game.
      */
     private static final int SWITCH_FRAMES = 30;
-    /** Frames of attack before a walk starts: its clip time is then 0.4 s, short of its keyframe at 0.5 s. */
+    /**
+     * Frames of attack before a walk starts, or before the attack starts again: its clip time is
+     * then 0.4 s, short of its keyframe at 0.5 s.
+     */
     private static final int ATTACK_FRAMES = 40;
     /** The largest move of any channel in one frame of the clips themselves (the walk tail: 0.3 x 2 pi / 60). */
     private static final double CLIP_STEP = 0.032D;
     private static final double TOLERANCE = 1.0E-5D;
+    /** For a clip time in seconds, and a pose at that time, written to five decimals. */
+    private static final double CLIP_TOLERANCE = 1.0E-4D;
 
     private static final MathParser MOLANG = MathParser.create();
     private static final Animation IDLE_CLIP = Animation.create("misc.idle", IDLE_CYCLE, LoopType.LOOP,
@@ -114,23 +126,38 @@ class ControllerHandOverTest {
                     rotated(WALK_ONLY, onX(triangle(0.2D, 0.8D, WALK_CYCLE), 0D))},
             Animation.KeyframeMarkers.EMPTY);
     /**
-     * Keys every transform the walk keys, so at a walk to run switch only the clock can make a channel jump. No
-     * channel moves more than {@link #CLIP_STEP} in one frame (the tail: 0.15 x 4 pi / 60), as in the walk.
+     * Moves the walk's bones. On the body it keys the scale, which the walk does not, and not the
+     * position, which the walk does, so a switch each way meets a transform that the new clip
+     * lacks. No channel moves more than {@link #CLIP_STEP} in one frame
+     * (the tail: 0.15 x 4 pi / 60), as in the walk.
      */
     private static final Animation RUN_CLIP = Animation.create("run", RUN_CYCLE, LoopType.LOOP,
             new BoneAnimation[] {
                     new BoneAnimation(BODY, onX(triangle(0.2D, 0.5D, RUN_CYCLE), 0D),
-                            onY(triangle(0.8D, 1.0D, RUN_CYCLE)), KeyframeStack.EMPTY),
+                            KeyframeStack.EMPTY, onX(triangle(1.05D, 1.15D, RUN_CYCLE), 1D)),
                     rotated(TAIL, onY(molang("math.sin(query.anim_time * 720) * 0.15", RUN_CYCLE))),
                     rotated(WALK_ONLY, onX(triangle(0.3D, 0.6D, RUN_CYCLE), 0D))},
             Animation.KeyframeMarkers.EMPTY);
     /** An action that turns only {@code body}, as an attack that starts during a walk. */
     private static final Animation ATTACK_CLIP = Animation.create("attack1", 1D, LoopType.PLAY_ONCE,
             new BoneAnimation[] {rotated(BODY, onX(triangle(0.2D, 1.0D, 1D), 0D))}, Animation.KeyframeMarkers.EMPTY);
+    /** An attack that also moves the tail with Molang, for one that starts again while it plays. */
+    private static final Animation BITE_CLIP = Animation.create("attack2", 1D, LoopType.PLAY_ONCE,
+            new BoneAnimation[] {
+                    rotated(BODY, onX(triangle(0.2D, 1.0D, 1D), 0D)),
+                    rotated(TAIL, onY(molang("math.sin(query.anim_time * 360) * 0.4", 1D)))},
+            Animation.KeyframeMarkers.EMPTY);
+    /** A clip held on its last frame, as {@code dead}; it ends far from the pose it starts with. */
+    private static final Animation DEAD_CLIP = Animation.create("dead", 1D,
+            LoopType.HOLD_ON_LAST_FRAME,
+            new BoneAnimation[] {rotated(BODY, onX(triangle(0.2D, 1.0D, 2D), 0D))},
+            Animation.KeyframeMarkers.EMPTY);
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop(IDLE_CLIP.name());
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop(WALK_CLIP.name());
     private static final RawAnimation RUN = RawAnimation.begin().thenLoop(RUN_CLIP.name());
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay(ATTACK_CLIP.name());
+    private static final RawAnimation BITE = RawAnimation.begin().thenPlay(BITE_CLIP.name());
+    private static final RawAnimation DEAD = RawAnimation.begin().thenPlay(DEAD_CLIP.name());
 
     private boolean moving;
     /** The gait clip the movement controller plays while moving. */
@@ -138,14 +165,15 @@ class ControllerHandOverTest {
     /** What the main controller should play; {@code null} when it should stop. */
     private @Nullable RawAnimation mainClip = IDLE;
     private @Nullable RawAnimation mainPlaying;
+    /** Starts {@link #mainClip} again on the next frame, though it plays: a repeated attack. */
+    private boolean restartMain;
     /** The pose of the last frame before the main controller wrote over it. */
     private double[] movementOnly = new double[CHANNELS.length];
     /** Animatable age in ticks; each frame is a third of a tick (60 fps). */
     private double age;
     private final Animatable animatable = new Animatable();
     private final RestartableAnimationController<Animatable> movement = new RestartableAnimationController<>(
-            "movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS, this::movementHandler,
-            RestartableAnimationController.SwitchClock.CARRY);
+            "movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS, this::movementHandler);
     private final RestartableAnimationController<Animatable> main = new RestartableAnimationController<>(
             "dino_controller", DinoAnimator.MAIN_TRANSITION_TICKS, this::mainHandler);
     private final GeoModel<Animatable> model = new GeoModel<>() {
@@ -166,7 +194,9 @@ class ControllerHandOverTest {
 
         @Override
         public Animation getBakedAnimation(Animatable animatable, String name) {
-            for (Animation clip : new Animation[] {IDLE_CLIP, WALK_CLIP, RUN_CLIP, ATTACK_CLIP}) {
+            Animation[] clips =
+                    {IDLE_CLIP, WALK_CLIP, RUN_CLIP, ATTACK_CLIP, BITE_CLIP, DEAD_CLIP};
+            for (Animation clip : clips) {
                 if (clip.name().equals(name)) {
                     return clip;
                 }
@@ -213,9 +243,10 @@ class ControllerHandOverTest {
             this.mainPlaying = null;
             return DinoAnimator.stopController(test);
         }
-        if (this.mainClip != this.mainPlaying) {
+        if (this.mainClip != this.mainPlaying || this.restartMain) {
             ((RestartableAnimationController<?>) test.controller()).forceAnimationReset();
             this.mainPlaying = this.mainClip;
+            this.restartMain = false;
         }
         return DinoAnimator.playMain(test, this.mainClip, this.movement);
     }
@@ -291,8 +322,9 @@ class ControllerHandOverTest {
     /**
      * Walk start: the walk blends from the idle on screen, not from rest. The shared bones move from the idle pose
      * into the walk's first frame, the idle's own bone fades to rest, the walk's own bone moves in from rest, the
-     * tail, which both clips move with the clock, does not jump, and neither does the body scale the walk does not
-     * key.
+     * tail, which both clips move with {@code query.anim_time}, does not jump, and neither does the
+     * body scale the walk does not key. After the blend the walk plays at its own time, and the
+     * tail with it.
      */
     @Test
     void aWalkStartBlendsFromTheIdlePose() {
@@ -304,6 +336,10 @@ class ControllerHandOverTest {
         double[] walk = assertNoJump(idle, "walk start");
         assertEquals(0D, walk[IDLE_ONLY_ROTATION], TOLERANCE, "the idle's own bone is at rest after the blend");
         assertEquals(1D, walk[BODY_SCALE], TOLERANCE, "the scale the walk does not key is at rest after the blend");
+        double tail = play(10)[TAIL_ROTATION];
+        assertClipPlays(WALK_CLIP, 0.166_67D, this.movement);
+        assertEquals(0.259_81D, tail, CLIP_TOLERANCE,
+                "the tail at the walk's own time: sin(60 degrees) x 0.3");
     }
 
     /**
@@ -325,7 +361,7 @@ class ControllerHandOverTest {
     }
 
     /**
-     * GeckoLib 5.5.6 puts a transform the new clip does not key at rest on the first frame of a blend
+     * GeckoLib 5.5.8 puts a transform the new clip does not key at rest on the first frame of a blend
      * ({@code findTransitionPointValue}). The ease-in of a hand-over plays a copy of the clip with a rest key there, so
      * the body position, which only the walk keys, moves to rest in even steps; after the ease-in the clip itself
      * plays, unchanged.
@@ -346,84 +382,123 @@ class ControllerHandOverTest {
     }
 
     /**
-     * One clock: through the walk's ease-in its clock holds the idle's clock, so the tail that both clips move with
-     * {@code query.anim_time} holds its pose. Then the clock drifts into step with the walk's own time, by at most
-     * half a cycle, and after one walk cycle it is the walk's time plus a whole number of cycles, so the tail wave is
-     * back in phase with the walk's keyframes.
+     * A walk to run switch and back (Task 61), as the game plays it: the walk starts from the idle
+     * by the hand-over, a follower that falls behind starts to run, then it walks again. Each
+     * switch replaces a clip on the movement controller. The run does not key the body position and
+     * the walk does not key the body scale, so each switch eases one transform to rest, and both
+     * clips move the tail with {@code query.anim_time}. Each switch passes the no-jump proof (class
+     * comment).
      */
     @Test
-    void theClockCarriesOverAndDriftsIntoStepWithinOneCycle() {
-        play(IDLE_FRAMES);
-        double idleClock = this.main.getCurrentAnimationTime();
-        double drift = idleClock - WALK_CYCLE * Math.rint(idleClock / WALK_CYCLE);
-        assertTrue(Math.abs(drift) > 0.2D, "the idle clock is far from a whole number of walk cycles: " + idleClock);
-        this.moving = true;
-        this.mainClip = null;
-        for (int i = 0; i < BLEND_FRAMES; i++) {
-            frame();
-            assertEquals(idleClock, this.movement.getCurrentAnimationTime(), 1.0E-9D, "held on blend frame " + i);
-        }
-        double lastClock = idleClock;
-        double lastClipTime = 0D;
-        for (int i = 0; ; i++) {
-            assertTrue(i < 2 * FRAMES_PER_TICK * 20 * WALK_CYCLE, "the walk wraps within one cycle");
-            frame();
-            double clock = this.movement.getCurrentAnimationTime();
-            double clipTime = this.movement.getCurrentAnimationPoint().animTime();
-            if (clipTime < lastClipTime) {
-                break;
-            }
-            assertTrue(clock >= lastClock, "the clock never runs back: " + lastClock + " to " + clock);
-            assertTrue(Math.abs(clock - clipTime - idleClock) <= Math.abs(drift) + TOLERANCE,
-                    "it drifts by no more than " + drift);
-            lastClock = clock;
-            lastClipTime = clipTime;
-        }
-        double carried = this.movement.getCurrentAnimationTime() - this.movement.getCurrentAnimationPoint().animTime();
-        assertEquals(idleClock - drift, carried, 1.0E-9D, "in step after one cycle: a whole number of cycles");
-    }
-
-    /**
-     * A walk to run switch and back (Task 61), as the game plays it: the walk starts from the idle by the hand-over,
-     * so its clock is carried and still drifts when a follower that falls behind starts to run, and the run's clock
-     * drifts when it walks again. GeckoLib 5 works out the old clip's pose it blends from with the controller's clock,
-     * so the movement controller ({@link RestartableAnimationController.SwitchClock#CARRY}) carries the clock shown,
-     * not the old clip's own time, and the tail, which both clips move with {@code query.anim_time}, does not jump:
-     * each switch passes the no-jump proof (class comment).
-     */
-    @Test
-    void aWalkToRunSwitchAndBackKeepsTheTailPose() {
+    void aWalkToRunSwitchAndBackHasNoJump() {
         play(IDLE_FRAMES);
         this.moving = true;
         this.mainClip = null;
         double[] walk = play(SWITCH_FRAMES);
-        double walkCarry = this.movement.getCurrentAnimationTime()
-                - this.movement.getCurrentAnimationPoint().animTime();
-        assertTrue(Math.abs(walkCarry) > 0.2D, "the walk's clock is carried, not its clip time: " + walkCarry);
+        assertTrue(walk[BODY_POSITION] > 0.5D, "the walk moves the position the run does not key");
         this.gait = RUN;
         double[] run = assertNoJump(walk, "walk to run");
-        double runCarry = this.movement.getCurrentAnimationTime()
-                - this.movement.getCurrentAnimationPoint().animTime();
-        assertTrue(Math.abs(runCarry) > 0.2D, "the run's clock is carried, not its clip time: " + runCarry);
+        assertEquals(0D, run[BODY_POSITION], TOLERANCE,
+                "the position the run does not key is at rest");
+        assertTrue(run[BODY_SCALE] > 1.02D, "the run moves the scale the walk does not key");
+        double[] later = play(10);
+        assertEquals(0.129_90D, later[TAIL_ROTATION], CLIP_TOLERANCE,
+                "the run moves the tail: sin(120 degrees) x 0.15");
         this.gait = WALK;
-        assertNoJump(run, "run to walk");
+        double[] back = assertNoJump(later, "run to walk");
+        assertEquals(1D, back[BODY_SCALE], TOLERANCE, "the scale the walk does not key is at rest");
     }
 
     /**
-     * A switch in the main controller ({@link RestartableAnimationController.SwitchClock#RESTART}, P194) starts the
-     * new clip at its own time 0 and keeps the clip's own time, as Molang timed to the clip's keyframes expects (a
-     * T. rex bite): the idle, which moves the tail with {@code query.anim_time}, hands no clock to the attack.
+     * A walk that stops while the main controller plays nothing: the movement controller alone
+     * blends every channel in a straight line from the stop pose to rest
+     * ({@link DinoAnimator#blendToRest}), also the tail, which the walk moves with
+     * {@code query.anim_time}.
      */
     @Test
-    void aSwitchInTheMainControllerStartsTheNewClipAtItsOwnTime() {
-        play(IDLE_FRAMES);
-        assertTrue(this.main.getCurrentAnimationTime() > 0.5D, "the idle clock is far from 0");
-        this.mainClip = ATTACK;
-        for (int i = 0; i < ATTACK_FRAMES; i++) {
-            frame();
-            assertEquals(this.main.getCurrentAnimationPoint().animTime(), this.main.getCurrentAnimationTime(), 1.0E-9D,
-                    "the attack's own time on frame " + i);
+    void aWalkThatStopsWithNoIdleBlendsEveryBoneFromItsStopPose() {
+        this.mainClip = null;
+        this.moving = true;
+        double[] stop = play(WALK_FRAMES);
+        assertTrue(Math.abs(stop[TAIL_ROTATION]) > 0.1D, "the walk moves the tail");
+        this.moving = false;
+        double[] rest = {0D, 0D, 0D, 0D, 0D, 1D};
+        for (int i = 0; i < BLEND_FRAMES; i++) {
+            double left = 1D - i / 15D;
+            double[] expected = new double[CHANNELS.length];
+            for (int c = 0; c < CHANNELS.length; c++) {
+                expected[c] = rest[c] + (stop[c] - rest[c]) * left;
+            }
+            assertPose(expected, frame(), "blend frame " + i);
         }
+        assertPose(rest, frame(), "at rest after the blend");
+    }
+
+    /**
+     * A main clip that replaces a main clip: an attack out of the idle. The attack moves only the
+     * body's rotation, so the body scale, the tail (which the idle moves with
+     * {@code query.anim_time}) and the idle's own bone ease from the idle pose to rest, with no
+     * jump.
+     */
+    @Test
+    void aMainClipChangeHasNoJump() {
+        double[] idle = play(IDLE_FRAMES);
+        assertTrue(Math.abs(idle[TAIL_ROTATION]) > 0.1D && idle[BODY_SCALE] > 1.02D,
+                "the idle moves its channels");
+        this.mainClip = ATTACK;
+        double[] attack = assertNoJump(idle, "idle to attack");
+        assertEquals(0D, attack[TAIL_ROTATION], TOLERANCE, "the tail is at rest after the blend");
+        assertEquals(0D, attack[IDLE_ONLY_ROTATION], TOLERANCE,
+                "the idle's own bone is at rest after the blend");
+        assertEquals(1D, attack[BODY_SCALE], TOLERANCE,
+                "the scale the attack does not key is at rest");
+    }
+
+    /**
+     * An attack that starts again while it plays, over the short blend of a reaction: the first
+     * frame repeats the pose on screen, and after the blend the clip plays from its own time 0,
+     * with the tail at that time. This covers the controller's restart; {@code DinoAnimator.set},
+     * which asks for it, needs a live {@code Dinosaur} and is checked in game.
+     */
+    @Test
+    void aRepeatedAttackStartsFromThePoseOnScreen() {
+        this.mainClip = BITE;
+        double[] bite = play(ATTACK_FRAMES);
+        assertClipPlays(BITE_CLIP, 0.4D, this.main);
+        assertEquals(0.235_11D, bite[TAIL_ROTATION], CLIP_TOLERANCE,
+                "the tail: sin(144 degrees) x 0.4");
+        this.main.setTransitionTicks(DinoAnimator.REACTION_TRANSITION_TICKS);
+        this.restartMain = true;
+        assertPose(bite, frame(), "the first frame repeats the frame before it");
+        assertTrue(this.main.isTransitioning(), "the bite starts again with a blend");
+        play(9);
+        assertFalse(this.main.isTransitioning(), "the short blend is over");
+        double tail = frame()[TAIL_ROTATION];
+        assertClipPlays(BITE_CLIP, 0.066_67D, this.main);
+        assertEquals(0.162_69D, tail, CLIP_TOLERANCE,
+                "the tail at the new bite's time: sin(24 degrees) x 0.4");
+    }
+
+    /**
+     * A held clip replaces the idle, the animal leaves the view inside the ease-in, and it is drawn
+     * again after the clip's length: it lies in the clip's end pose, not in its first frame.
+     */
+    @Test
+    void aHeldClipThatEndsOutOfViewInsideItsEaseInShowsItsEndPose() {
+        play(IDLE_FRAMES);
+        this.mainClip = DEAD;
+        assertEndPoseAfterOutOfView();
+    }
+
+    /** The same for a held clip that takes its pose from the walk, by the hand-over. */
+    @Test
+    void aHeldClipOutOfAWalkThatEndsOutOfViewInsideItsEaseInShowsItsEndPose() {
+        this.mainClip = null;
+        this.moving = true;
+        play(WALK_FRAMES);
+        this.moving = false;
+        this.mainClip = DEAD;
+        assertEndPoseAfterOutOfView();
     }
 
     /**
@@ -498,6 +573,26 @@ class ControllerHandOverTest {
         assertPose(idle, first, "on screen");
     }
 
+    /**
+     * Draws the first frame of {@link #DEAD_CLIP}, then nothing for 60 ticks, three times the
+     * clip's length; checks that the next frame shows the clip's end pose.
+     */
+    private void assertEndPoseAfterOutOfView() {
+        frame();
+        assertTrue(this.main.isTransitioning(), "the animal leaves the view inside the ease-in");
+        this.age += 60D;
+        assertPose(new double[] {1D, 0D, 0D, 0D, 0D, 1D}, frame(), "the end pose");
+        assertClipPlays(DEAD_CLIP, 1D, this.main);
+    }
+
+    /** Checks that {@code controller} plays {@code clip} itself at {@code time} seconds. */
+    private static void assertClipPlays(Animation clip, double time,
+            RestartableAnimationController<?> controller) {
+        AnimationPoint point = controller.getCurrentAnimationPoint();
+        assertSame(clip, point.animation(), "the clip itself plays");
+        assertEquals(time, point.animTime(), CLIP_TOLERANCE, "the time of " + clip.name());
+    }
+
     private static void assertPose(double[] expected, double[] actual, String message) {
         for (int c = 0; c < CHANNELS.length; c++) {
             assertEquals(expected[c], actual[c], TOLERANCE, message + " (" + CHANNELS[c] + ")");
@@ -517,7 +612,7 @@ class ControllerHandOverTest {
         return new BoneAnimation(name, rotation, KeyframeStack.EMPTY, KeyframeStack.EMPTY);
     }
 
-    /** {@code keyframes} on the x axis, the other two held at {@code still}, as GeckoLib 5.5.6 bakes a transform. */
+    /** {@code keyframes} on the x axis, the other two held at {@code still}, as GeckoLib 5.5.8 bakes a transform. */
     private static KeyframeStack onX(Keyframe[] keyframes, double still) {
         return new KeyframeStack(keyframes, hold(still), hold(still));
     }
@@ -531,7 +626,7 @@ class ControllerHandOverTest {
         return new Keyframe[] {new Keyframe(0D, 0D, new Constant(value), new Constant(value), EasingType.LINEAR)};
     }
 
-    /** Keyframes from {@code low} up to {@code high} at half the cycle and back, linear, as GeckoLib 5.5.6 bakes. */
+    /** Keyframes from {@code low} up to {@code high} at half the cycle and back, linear, as GeckoLib 5.5.8 bakes. */
     private static Keyframe[] triangle(double low, double high, double cycle) {
         double half = cycle / 2D;
         return new Keyframe[] {

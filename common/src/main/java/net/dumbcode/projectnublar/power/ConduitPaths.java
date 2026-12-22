@@ -13,11 +13,12 @@ import it.unimi.dsi.fastutil.longs.LongPriorityQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
-/** Least loss from any offering generator to each endpoint, using only packed positions. */
+/** Least loss from a selected line start to each endpoint, using only packed positions. */
 final class ConduitPaths {
     static final byte GENERATOR = 0;
     static final byte COPPER = 1;
     static final byte GOLD = 2;
+    static final byte GENERATOR_CELL = 3;
 
     private static final Direction[] directions = Direction.values();
     private static final int UNREACHED = Integer.MAX_VALUE;
@@ -25,6 +26,41 @@ final class ConduitPaths {
 
     private ConduitPaths() {
         throw new AssertionError("No instances");
+    }
+
+    /** How a loaded source can contribute to line pricing. */
+    enum Start {
+        NONE,
+        AVAILABLE,
+        KEPT_TRIP
+    }
+
+    /**
+     * Returns the line start for a source that keeps no trip. Only the first sums and a restart can
+     * count a fuelled source before its buffer has energy to offer.
+     */
+    static Start startFor(boolean restart, boolean supplies, int offerFe) {
+        return (restart && supplies) || offerFe > 0 ? Start.AVAILABLE : Start.NONE;
+    }
+
+    /**
+     * Selects all available sources or, when there are none, all sources with a kept trip. Returns
+     * true if the previous paths need to be priced again.
+     */
+    static boolean selectStarts(Start[] candidates, BooleanList starts) {
+        Start selected = Start.KEPT_TRIP;
+        for (Start candidate : candidates) {
+            if (candidate == Start.AVAILABLE) {
+                selected = Start.AVAILABLE;
+                break;
+            }
+        }
+        boolean changed = false;
+        for (int i = 0; i < candidates.length; i++) {
+            boolean start = candidates[i] == selected;
+            changed |= starts.set(i, start) != start;
+        }
+        return changed;
     }
 
     /**
@@ -41,7 +77,7 @@ final class ConduitPaths {
 
         private int step(byte tier) {
             return switch (tier) {
-                case GENERATOR -> 0;
+                case GENERATOR, GENERATOR_CELL -> 0;
                 case COPPER -> copper;
                 case GOLD -> gold;
                 default -> throw new IllegalArgumentException("Unknown conductor tier " + tier);

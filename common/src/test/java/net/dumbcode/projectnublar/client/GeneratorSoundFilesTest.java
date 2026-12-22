@@ -4,11 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
@@ -23,10 +28,16 @@ final class GeneratorSoundFilesTest {
             RepositoryFiles.resolve(
                     Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
     private static final List<Identifier> EVENTS =
-            List.of(GeneratorSounds.IGNITE_ID, GeneratorSounds.RUN_ID, GeneratorSounds.FUEL_OUT_ID);
+            List.of(
+                    GeneratorSounds.IGNITE_ID,
+                    GeneratorSounds.RUN_ID,
+                    GeneratorSounds.FUEL_OUT_ID,
+                    GeneratorSounds.LARGE.ignite(),
+                    GeneratorSounds.LARGE.run(),
+                    GeneratorSounds.LARGE.fuelOut());
 
     @Test
-    void soundsJsonHasEachGeneratorEventAsABlockSoundWithNoFileYet() throws IOException {
+    void soundsJsonHasEachGeneratorEventAsABlockSound() throws IOException {
         JsonObject sounds = read(SOUNDS);
         for (Identifier event : EVENTS) {
             JsonObject entry = sounds.getAsJsonObject(event.getPath());
@@ -36,8 +47,41 @@ final class GeneratorSoundFilesTest {
                     GeneratorSounds.subtitleKey(event),
                     entry.get("subtitle").getAsString(),
                     event.toString());
-            assertTrue(entry.getAsJsonArray("sounds").isEmpty(), event.toString());
+            if (!GeneratorSounds.LARGE.run().equals(event)) {
+                assertTrue(entry.getAsJsonArray("sounds").isEmpty(), event.toString());
+            }
         }
+    }
+
+    @Test
+    void theLargeRunLoopHasItsOneFileAndTheFileExists()
+            throws IOException, NoSuchAlgorithmException {
+        JsonArray files =
+                read(SOUNDS).getAsJsonObject("block.large_generator.run").getAsJsonArray("sounds");
+        assertEquals(1, files.size());
+        assertEquals(new JsonPrimitive("projectnublar:block/large_generator/run"), files.get(0));
+
+        Path loop = SOUNDS.resolveSibling("sounds/block/large_generator/run.ogg");
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(loop));
+        assertEquals(
+                "c01f157f4dad0f30f1751fad15b90383cb72d371fc7714cc1a62dbdb9fba581e",
+                HexFormat.of().formatHex(hash),
+                loop.toString());
+    }
+
+    @Test
+    void theLargeGeneratorHasItsOwnSubtitles() throws IOException {
+        JsonObject lang = read(LANG);
+        GeneratorSounds.Events events = GeneratorSounds.LARGE;
+        assertSubtitle(lang, events.ignite(), "Large Generator starts");
+        assertSubtitle(lang, events.run(), "Large Generator runs");
+        assertSubtitle(lang, events.fuelOut(), "Large Generator stops");
+    }
+
+    private static void assertSubtitle(JsonObject lang, Identifier event, String expected) {
+        String key = GeneratorSounds.subtitleKey(event);
+        assertTrue(lang.has(key), "no English text for " + key);
+        assertEquals(expected, lang.get(key).getAsString(), key);
     }
 
     @Test

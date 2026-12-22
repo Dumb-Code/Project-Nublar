@@ -26,7 +26,7 @@ import net.minecraft.util.Util;
  * layer's grey mask ({@link RecolourMaskTexture}) in place of its texture, with the tint of {@code
  * RecolourMask}.
  *
- * <p>As GeckoLib 5.5.6's own emissive layer does ({@code AutoGlowingGeoLayer.EmissiveRenderType}):
+ * <p>As GeckoLib 5.5.8's own emissive layer does ({@code AutoGlowingGeoLayer.EmissiveRenderType}):
  * a pipeline made once, and one render type per texture, kept. {@code RenderType.create} is opened
  * by the access transformer and access widener. The pipelines are not in vanilla's static list:
  * each back end compiles a pipeline the first time it draws one, and again after a resource reload.

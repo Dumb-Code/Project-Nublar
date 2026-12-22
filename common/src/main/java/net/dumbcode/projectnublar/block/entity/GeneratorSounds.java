@@ -3,26 +3,19 @@ package net.dumbcode.projectnublar.block.entity;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Basic Generator's sound events and when each plays (F1.11, plan decision 25). The server
- * plays {@link #IGNITE_ID} on the edge to burning and {@link #FUEL_OUT_ID} on the edge from burning
- * ({@link #forEdge}): the fuel ends, an overload trips the generator, or the player switches it
- * off. Switching it on with fuel is an edge to burning, so it plays ignite; the switch has no event
- * of its own. The client plays the {@link #RUN_ID} loop while the generator's synced burning flag
- * is on ({@link #isLoopOn}); the client set-up sets the loop starter ({@link
- * #setClientLoopStarter}), so this common class names no client class. The Creative Generator never
- * burns, so it plays nothing.
- *
- * <p>No event has a sound file yet: each has an empty {@code sounds} list in {@code sounds.json},
- * so the artist's files only need a line each.
+ * The generator's sound events. The server plays the start and stop sounds when the burning flag
+ * changes. The client plays the run loop while the generator's synced burning flag is on ({@link
+ * #isLoopOn}); the client set-up sets the loop starter ({@link #setClientLoopStarter}), so this
+ * common class names no client class. The Creative Generator never burns, so it plays nothing.
  *
  * <p>One instance per generator keeps the last edge event that it played. Game-thread-only.
  */
@@ -36,6 +29,16 @@ public final class GeneratorSounds {
     /** The event of the edge from burning: the fuel ends, a trip or the switch off. */
     public static final Identifier FUEL_OUT_ID = id("block.basic_generator.fuel_out");
 
+    /** The original three Basic Generator events. */
+    public static final Events BASIC = new Events(IGNITE_ID, RUN_ID, FUEL_OUT_ID);
+
+    /** The Large Generator's own start, loop and stop sounds. */
+    public static final Events LARGE =
+            new Events(
+                    id("block.large_generator.ignite"),
+                    id("block.large_generator.run"),
+                    id("block.large_generator.fuel_out"));
+
     /** The volume of an edge sound: vanilla's neutral 1. */
     private static final float EDGE_VOLUME = 1.0F;
 
@@ -48,11 +51,44 @@ public final class GeneratorSounds {
      */
     private static Consumer<GeneratorBlockEntity> clientLoopStarter = generator -> {};
 
+    private final Events events;
+
     /** The event of the last edge that this generator played; null before the first. */
     @Nullable private Identifier lastEdgeEvent;
 
+    @Nullable private Vec3 lastEdgePos;
+
     /** Makes the sound state of one generator, with no edge played. */
-    GeneratorSounds() {}
+    GeneratorSounds(Events events) {
+        this.events = events;
+    }
+
+    /**
+     * The sound ids for one kind of generator.
+     *
+     * @param ignite when burning starts
+     * @param run loop while burning
+     * @param fuelOut when burning stops
+     */
+    public record Events(Identifier ignite, Identifier run, Identifier fuelOut) {
+        /**
+         * Requires all three event ids.
+         *
+         * @throws NullPointerException if an id is missing
+         */
+        public Events {
+            Objects.requireNonNull(ignite);
+            Objects.requireNonNull(run);
+            Objects.requireNonNull(fuelOut);
+        }
+
+        private @Nullable Identifier forEdge(boolean burnedBefore, boolean burnsNow) {
+            if (burnedBefore == burnsNow) {
+                return null;
+            }
+            return burnsNow ? ignite : fuelOut;
+        }
+    }
 
     /**
      * Returns the event of a burning edge: {@link #IGNITE_ID} from not burning to burning, {@link
@@ -64,10 +100,7 @@ public final class GeneratorSounds {
      */
     @Nullable
     public static Identifier forEdge(boolean burnedBefore, boolean burnsNow) {
-        if (burnedBefore == burnsNow) {
-            return null;
-        }
-        return burnsNow ? IGNITE_ID : FUEL_OUT_ID;
+        return BASIC.forEdge(burnedBefore, burnsNow);
     }
 
     /**
@@ -92,6 +125,22 @@ public final class GeneratorSounds {
         return generator.sounds.lastEdgeEvent;
     }
 
+    /** Returns the last server edge's sound point, or null before the first edge. */
+    @Nullable
+    public static Vec3 lastEdgePos(GeneratorBlockEntity generator) {
+        return generator.sounds.lastEdgePos;
+    }
+
+    /** Returns the point where the client starts this generator's loop. */
+    public static Vec3 loopPos(GeneratorBlockEntity generator) {
+        return generator.soundPos();
+    }
+
+    /** Returns the run event id for this generator's kind. */
+    public static Identifier runEvent(GeneratorBlockEntity generator) {
+        return generator.sounds.events.run();
+    }
+
     /**
      * Returns true while the generator's run loop plays: its synced burning flag. On the server,
      * the flag that the last sync sent; on the client, the synced one.
@@ -100,7 +149,7 @@ public final class GeneratorSounds {
      * @return whether the loop plays
      */
     public static boolean isLoopOn(GeneratorBlockEntity generator) {
-        return generator.syncedBurning;
+        return generator.isSyncedBurning();
     }
 
     /**
@@ -124,15 +173,17 @@ public final class GeneratorSounds {
      * @param burnedBefore whether fuel burned at the generator's last tick
      * @param burnsNow whether fuel burns at this tick
      */
-    void playEdge(Level level, BlockPos pos, boolean burnedBefore, boolean burnsNow) {
-        Identifier event = forEdge(burnedBefore, burnsNow);
+    void playEdge(Level level, Vec3 pos, boolean burnedBefore, boolean burnsNow) {
+        Identifier event = this.events.forEdge(burnedBefore, burnsNow);
         if (event == null || level.isClientSide()) {
             return;
         }
         this.lastEdgeEvent = event;
+        this.lastEdgePos = pos;
         SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getValue(event);
         if (sound != null) {
-            level.playSound(null, pos, sound, SoundSource.BLOCKS, EDGE_VOLUME, EDGE_PITCH);
+            level.playSound(
+                    null, pos.x, pos.y, pos.z, sound, SoundSource.BLOCKS, EDGE_VOLUME, EDGE_PITCH);
         }
     }
 
@@ -142,7 +193,7 @@ public final class GeneratorSounds {
      */
     static void afterRead(GeneratorBlockEntity generator) {
         Level level = generator.getLevel();
-        if (level != null && level.isClientSide() && generator.syncedBurning) {
+        if (level != null && level.isClientSide() && isLoopOn(generator)) {
             clientLoopStarter.accept(generator);
         }
     }

@@ -33,23 +33,25 @@ import com.geckolib.animation.state.AnimationTest;
  * {@link #MAIN_TRANSITION_TICKS} instead of snapping; flinch and attack use the shorter
  * {@link #REACTION_TRANSITION_TICKS}, so a hit or a bite shows at once.
  * <p>
- * A missing name is never requested (GeckoLib prints a line per frame for one); the controller stops instead.
+ * A missing name is never requested (GeckoLib logs an error, once for each name); the controller
+ * stops instead.
  * <p>
- * Stop: in GeckoLib 5 a handler that returns {@code STOP} does not end a looping or holding clip; the controller
- * loops or holds it for ever (GeckoLib 4 ended it at once). A walk would then never end, and an idle that never ends
- * overwrites the walk, because the main controller runs after {@code movement}. So every stop here ends the
- * animation. The movement controller first blends the legs back to rest over its transition ticks
- * ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it. The main controller ends at once
- * ({@link #stopController}): it is written over the walk, so a blend to rest would hold the bones it shares with the
- * walk on a fading pose and hide the walk. It stops mostly when a walk starts, and the walk has then taken its pose
- * over (hand-over).
+ * Stop: in GeckoLib 5.5.8 a handler that only returns {@code STOP} ends a looping or holding clip
+ * with GeckoLib's own end blend, which runs at the controller's speed and does not blend from the
+ * pose on screen: it blends from the clip's end pose, or, before the clip's first loop wrap, from
+ * the point the clip's start blended from. So every stop here ends the animation through
+ * {@code reset()}. The movement controller first blends the legs back to rest over its transition
+ * ticks ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it. The main controller ends
+ * at once ({@link #stopController}): it is written over the walk, so a blend to rest would hold the
+ * bones it shares with the walk on a fading pose and hide the walk. It stops mostly when a walk
+ * starts, and the walk has then taken its pose over (hand-over).
  * <p>
  * Hand-over (Task 58): a start with nothing playing blends from the other controller's pose instead of from rest
  * ({@link RestartableAnimationController}), so the shared bones do not snap to rest when one controller stops as the
  * other starts. A walk or run takes the main controller's whole pose ({@link #playGait}), so a bone only the main
  * clip moves fades to rest in the walk's ease-in. A main clip blends from the movement controller's pose (the stop
  * pose while it blends to rest) on the bones the main clip moves ({@link #playMain}); the movement controller keeps
- * the others. The receiving clock starts at the giving one, so no bone that {@code query.anim_time} moves jumps. A
+ * the others. The pose handed over keeps its own clip time, so no bone that {@code query.anim_time} moves jumps. A
  * controller still in its own ease-in would hand over its clip's first frame, not the pose shown; at the usual walk
  * start the idle began when the gait stopped, at least {@link MovementGait#HOLD_TICKS} earlier, and main clips play
  * at GeckoLib's default speed 1 (nothing here sets another), so their ease-in is over, as the walk's is (Task 56).
@@ -67,7 +69,7 @@ public final class DinoAnimator {
     /** Blend of the main controller into a new state or idle pick, in ticks. */
     public static final int MAIN_TRANSITION_TICKS = 5;
     /**
-     * Blend into flinch and attack, in ticks: shorter, so the reaction does not lag the hit. GeckoLib 5.5.6 counts
+     * Blend into flinch and attack, in ticks: shorter, so the reaction does not lag the hit. GeckoLib 5.5.8 counts
      * these 2 ticks as 3 (the float seconds of {@link #MOVEMENT_TRANSITION_TICKS}), so the blend ends two thirds of
      * the way and the clip steps the last third, also in a hand-over.
      */
@@ -367,8 +369,9 @@ public final class DinoAnimator {
     }
 
     /**
-     * Ends the controller's animation at once and returns {@code STOP}: in GeckoLib 5, {@code STOP} alone does not
-     * end a looping or holding clip (class comment). Package-private for the test.
+     * Ends the controller's animation at once and returns {@code STOP}: in GeckoLib 5.5.8,
+     * {@code STOP} alone ends the clip with GeckoLib's own end blend (class comment).
+     * Package-private for the test.
      */
     static PlayState stopController(AnimationTest<?> state) {
         state.controller().reset();

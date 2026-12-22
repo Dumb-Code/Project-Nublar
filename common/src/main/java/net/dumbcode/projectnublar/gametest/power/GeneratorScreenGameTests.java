@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
@@ -18,7 +19,11 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -121,6 +126,76 @@ public final class GeneratorScreenGameTests {
                                     helper, creative, creativePlayer, creativeMenu);
                         })
                 .thenSucceed();
+    }
+
+    /** One shift-click fills a single destination range and leaves any excess at its source. */
+    public static void largeGeneratorBaseShiftClickStopsAfterOneMove(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        player.openMenu(generator);
+        GeneratorMenu menu = assertGeneratorMenu(helper, player);
+        Inventory inventory = player.getInventory();
+
+        // In the one-slot menu the first main slot is 1 and the first hotbar slot is 28.
+        generator.setItem(0, new ItemStack(Items.COAL, 32));
+        inventory.setItem(9, new ItemStack(Items.COAL, 64));
+        int changes = inventory.getTimesChanged();
+        menu.clicked(1, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertValueEqual(generator.getItem(0).getCount(), 64, "fuel from inventory");
+        helper.assertValueEqual(inventory.getItem(9).getCount(), 32, "left in inventory");
+        helper.assertTrue(inventory.getItem(0).isEmpty(), "inventory spilled into hotbar");
+        helper.assertTrue(inventory.getTimesChanged() > changes, "source was not marked changed");
+
+        inventory.clearContent();
+        generator.setItem(0, new ItemStack(Items.COAL, 32));
+        inventory.setItem(0, new ItemStack(Items.COAL, 64));
+        menu.clicked(28, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertValueEqual(generator.getItem(0).getCount(), 64, "fuel from hotbar");
+        helper.assertValueEqual(inventory.getItem(0).getCount(), 32, "left in hotbar");
+        helper.assertTrue(inventory.getItem(9).isEmpty(), "hotbar spilled into inventory");
+
+        // Leave space for only 32 coal in the hotbar and ample room in the main inventory.
+        for (int slot = 1; slot < 9; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        menu.clicked(0, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertValueEqual(inventory.getItem(0).getCount(), 64, "coal in the hotbar");
+        helper.assertValueEqual(generator.getItem(0).getCount(), 32, "left in the generator");
+        helper.assertTrue(inventory.getItem(9).isEmpty(), "fuel spilled into inventory");
+        helper.succeed();
+    }
+
+    /** All four fuel slots belong to the same destination range for one shift-click. */
+    public static void largeGeneratorBaseShiftClickFillsSeveralFuelSlots(GameTestHelper helper) {
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        GeneratorMenu menu = new FourSlotMenu(player);
+        menu.getSlot(0).setByPlayer(new ItemStack(Items.COAL, 32));
+        player.getInventory().setItem(9, new ItemStack(Items.COAL, 64));
+        ItemStack result = menu.quickMoveStack(player, 4);
+        helper.assertTrue(result.isEmpty(), "a successful move requested another move");
+        helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 64, "first fuel slot");
+        helper.assertValueEqual(menu.getSlot(1).getItem().getCount(), 32, "second fuel slot");
+        helper.assertTrue(player.getInventory().getItem(9).isEmpty(), "coal left at source");
+        helper.succeed();
+    }
+
+    /** Exercises the base menu's four-slot layout before the Large Generator has a block. */
+    private static final class FourSlotMenu extends GeneratorMenu {
+        FourSlotMenu(ServerPlayer player) {
+            super(
+                    MenuTypeInit.GENERATOR_MENU.get(),
+                    0,
+                    player.getInventory(),
+                    new SimpleContainer(4),
+                    new SimpleContainerData(DATA_SLOT_COUNT),
+                    List.of(
+                            new FuelSlot(8, 21),
+                            new FuelSlot(26, 21),
+                            new FuelSlot(8, 39),
+                            new FuelSlot(26, 39)),
+                    100,
+                    VALUE_COUNT);
+        }
     }
 
     /** Checks the burning Basic Generator's menu, on the server and on the client. */

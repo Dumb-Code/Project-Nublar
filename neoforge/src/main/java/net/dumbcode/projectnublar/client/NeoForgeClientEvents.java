@@ -2,28 +2,34 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -36,23 +42,32 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
- * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
- * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
- * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
- * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
- * names client classes.
- * It also registers the Sequencer's dye tint.
+ * NeoForge client registrations on the <b>mod bus</b>. FML loads this class only on the physical
+ * client. It registers renderers, particle providers, menu screens, block tints, item model
+ * properties, GUI layers, key mappings and clientbound payload handlers.
  *
- * <p>Only mod-bus events go here; client game-bus events need a class of their own.
+ * <p>Client game-bus events belong in {@link NeoForgeClientGameEvents}.
  */
 @EventBusSubscriber(modid = Constants.MODID, value = Dist.CLIENT)
 public final class NeoForgeClientEvents {
+
+    /**
+     * Registers the dust puff provider after the particle engine is created and before the first
+     * resource reload binds the sprites.
+     *
+     * @param event the particle provider registration event
+     */
+    @SubscribeEvent
+    public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(ParticleInit.DUST_PUFF.get(), DustPuffParticle.Provider::new);
+    }
 
     /**
      * Tints the bone faces at index 0 towards the host stone colour. Tint strength varies
@@ -67,15 +82,19 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
+     * Registers the machine dye tints. The Sequencer and Egg Printer darken without power.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
-    public static void registerSequencerDyeTint(RegisterColorHandlersEvent.BlockTintSources event) {
-        event.register(List.of(new SequencerDyeTint(SequencerDyeCache.client())),
-                BlockInit.SEQUENCER.block().get());
+    public static void registerMachineTints(RegisterColorHandlersEvent.BlockTintSources event) {
+        MachineDyeTint tint = MachineDyeTint.body(
+                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
+        event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        event.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
+        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 
     /**
@@ -89,10 +108,14 @@ public final class NeoForgeClientEvents {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         event.registerBlockEntityRenderer(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
+                LargeGeneratorRenderer::new);
     }
 
     /**
@@ -166,6 +189,7 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+        event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

@@ -21,6 +21,7 @@ final class BasicGeneratorFilesTest {
     private static final Path GENERATED =
             RepositoryFiles.resolve(Path.of("common/src/generated/resources/assets/projectnublar"));
     private static final String MODEL = "projectnublar:block/basic_generator";
+    private static final String BLOCK_MODEL = "projectnublar:block/basic_generator_dyeable";
     private static final String TEXTURE = "projectnublar:block/basic_generator";
 
     /** The cubes of the artist's Tabula model. */
@@ -57,7 +58,7 @@ final class BasicGeneratorFilesTest {
                 String key = "facing=" + facing.getKey() + ",lit=" + lit;
                 expected.add(key);
                 JsonObject variant = variants.getAsJsonObject(key);
-                assertEquals(MODEL, variant.get("model").getAsString(), key);
+                assertEquals(BLOCK_MODEL, variant.get("model").getAsString(), key);
                 JsonElement y = variant.get("y");
                 assertEquals(facing.getValue(), y == null ? 0 : y.getAsInt(), key);
             }

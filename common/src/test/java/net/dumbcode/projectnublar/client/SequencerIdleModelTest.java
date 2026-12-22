@@ -53,7 +53,7 @@ class SequencerIdleModelTest {
 
     /**
      * The tint index of the dye faces: the first block tint of the Sequencer, the dye colour
-     * ({@code SequencerDyeTint}).
+     * ({@code MachineDyeTint}).
      */
     private static final int DYE_TINT_INDEX = 0;
 

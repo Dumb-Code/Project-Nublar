@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:largegeneratordoesnottripwhentheloadfallsintime",
+  "max_ticks": 17,
+  "structure": "projectnublar:herd_arena"
+}

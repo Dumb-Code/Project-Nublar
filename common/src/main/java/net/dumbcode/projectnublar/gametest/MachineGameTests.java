@@ -12,6 +12,8 @@ import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -22,7 +24,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
-import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -64,11 +66,9 @@ import java.util.function.Supplier;
 
 /**
  * GameTests for the machines: the machine chain from a fossil to an incubated egg, the energy that
- * reaches the multiblock machines of before the framework from a creative generator, and one check
- * of the data load condition of the feature switch. Such a machine has the block entity that
- * stores energy only at its core block (rows, columns and depth all 0);
- * {@code generatoronpartfillseachmachine} checks that a generator and the loader energy lookup
- * reach it from one non-core block of each machine (its far corner); on Fabric it checks the
+ * reaches the Egg Printer and Incubator from a creative generator, and a check of the feature
+ * switch on data load. The generator and loader lookup each reach the energy buffer through
+ * a cell away from the master or core. On Fabric the test checks the
  * lookup only while {@code power.team_reborn_energy_bridge} is on. The Processor and the Sequencer
  * are machines of the framework: their own tests are in {@code ProcessorGameTests} and
  * {@code SequencerGameTests}, and the chain places them through {@code ProcessorFixtures.place}
@@ -82,8 +82,8 @@ import java.util.function.Supplier;
  * <li>{@code machinechainsmoke}: a first stage runs the framework's test machine with turbo on;
  * then fossils go through the Processor, Sequencer, Egg Printer and Incubator to an incubated
  * egg.</li>
- * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
- * two legacy machines; each machine must fill up.</li>
+ * <li>{@code generatoronpartfillseachmachine} checks that generators connected to the far cells
+ * of the Egg Printer and Incubator fill both buffers.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
  * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * <li>Four Egg Printer tests cover chip swaps and repeated clicks with chips and leveling
@@ -130,12 +130,12 @@ public final class MachineGameTests {
     private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
             Constants.modLoc("gametest/feature_on_probe");
     /**
-     * The legacy machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
+     * The machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
      * Processor's case is {@code ProcessorGameTests.aGeneratorOnAnyCellFillsTheProcessor}, the
      * Sequencer's {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
      */
-    private static final List<Supplier<Block>> MACHINES =
-            List.of(BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
+    private static final List<Supplier<? extends Block>> MACHINES =
+            List.of(EggPrinterFixtures::block, BlockInit.INCUBATOR);
     /** Core of the first machine of {@link #generatorOnPartFillsEachMachine}. */
     private static final BlockPos FIRST_MACHINE_CORE = new BlockPos(4, FLOOR_Y, 4);
     /** East step between two cores: 2 machine columns and a gap, so no generator touches two. */
@@ -170,8 +170,16 @@ public final class MachineGameTests {
         for (int i = 0; i < MACHINES.size(); i++) {
             Block block = MACHINES.get(i).get();
             BlockPos core = FIRST_MACHINE_CORE.east(i * MACHINE_SPACING);
-            storages.add(energyOf(helper, placeMachine(helper, block, core, BlockEntity.class)));
-            BlockPos corner = farCorner(block, core);
+            BlockPos corner;
+            if (block == EggPrinterFixtures.block()) {
+                var printer = EggPrinterFixtures.place(helper, core);
+                printer.getEnergyStorage().setEnergy(0);
+                storages.add(printer.getEnergyStorage());
+                corner = core.west();
+            } else {
+                storages.add(energyOf(helper, placeMachine(helper, block, core, BlockEntity.class)));
+                corner = farCorner(block, core);
+            }
             lookupAccepted[i] = Services.PLATFORM.insertEnergy(helper.getLevel(),
                     helper.absolutePos(corner), Direction.WEST, 1, true);
             helper.setBlock(corner.west(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
@@ -323,8 +331,7 @@ public final class MachineGameTests {
         ProcessorBlockEntity processor = ProcessorFixtures.place(helper, PROCESSOR_CORE);
         ProcessorFixtures.power(helper, PROCESSOR_CORE);
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, CORE);
-        EggPrinterBlockEntity printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(),
-                PRINTER_CORE, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, PRINTER_CORE);
         IncubatorBlockEntity incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
                 IncubatorBlockEntity.class);
         for (BlockPos core : List.of(CORE, PRINTER_CORE, INCUBATOR_CORE)) {
@@ -336,9 +343,9 @@ public final class MachineGameTests {
         sequencer.setItem(SequencerMachine.SLOT_CHIP,
                 new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         fillSynthInputs(sequencer);
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
-        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        printer.setItem(EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
+        printer.setItem(EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setItem(EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(EggPrinterMachine.SLOT_BONE_MEAL,
                 new ItemStack(Items.BONE_MEAL, MATTER_STACK));
         incubator.setItem(IncubatorBlockEntity.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
@@ -361,8 +368,8 @@ public final class MachineGameTests {
                 synthesisStarted[0] = startSynthesis(sequencer, genome);
             }
             moveResult(sequencer, SequencerMachine.SLOT_SYNTHESIS_OUTPUT,
-                    printer, EggPrinterBlockEntity.SLOT_EMBRYO_INPUT);
-            moveResult(printer, EggPrinterBlockEntity.SLOT_EGG_OUTPUT, incubator, EGG_SLOT);
+                    printer, EggPrinterMachine.SLOT_SYRINGE);
+            moveResult(printer, EggPrinterMachine.SLOT_EGG_OUTPUT, incubator, EGG_SLOT);
         });
         helper.succeedWhen(() -> helper.assertTrue(
                 incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get()),
@@ -470,8 +477,8 @@ public final class MachineGameTests {
                 + DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE)).ids()
                 + " isSynthesizing=" + sequencer.isSynthesizing()
                 + " synthesisOutput=" + sequencer.getItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT)
-                + " printerSyringe=" + printer.getItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT)
-                + " printerEgg=" + printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+                + " printerSyringe=" + printer.getItem(EggPrinterMachine.SLOT_SYRINGE)
+                + " printerEgg=" + printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT)
                 + " incubatorEggSlot=" + incubator.getItem(EGG_SLOT);
     }
 
@@ -522,8 +529,7 @@ public final class MachineGameTests {
 
     /** Checks that the printer keeps one chip and leaves the rest of the stack in hand. */
     public static void theEggPrinterTakesOneChipOfAStack(GameTestHelper helper) {
-        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
-                EggPrinterBlockEntity.class);
+        var printer = EggPrinterFixtures.place(helper, CORE);
         var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
         Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
@@ -531,14 +537,13 @@ public final class MachineGameTests {
         helper.useBlock(CORE, player);
 
         assertStack(helper, player.getMainHandItem(), iron, 2, "hand");
-        assertStack(helper, printer.getChip(), iron, 1, "printer");
+        assertStack(helper, printer.getItem(EggPrinterMachine.SLOT_CHIP), iron, 1, "printer");
         helper.succeed();
     }
 
     /** Checks that every repeat click opens the printer and leaves both spare chips alone. */
     public static void aSecondChipOfTheSameKindStaysInTheHand(GameTestHelper helper) {
-        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
-                EggPrinterBlockEntity.class);
+        var printer = EggPrinterFixtures.place(helper, CORE);
         var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
         Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
@@ -547,20 +552,20 @@ public final class MachineGameTests {
         repeatPrinterClicks(helper, player);
 
         assertStack(helper, player.getMainHandItem(), iron, 2, "hand");
-        assertStack(helper, printer.getChip(), iron, 1, "printer");
+        assertStack(helper, printer.getItem(EggPrinterMachine.SLOT_CHIP), iron, 1, "printer");
         helper.assertItemEntityNotPresent(iron);
         helper.succeed();
     }
 
-    /** Checks that an off-hand gold chip replaces the iron chip and drops it at the printer. */
+    /** Checks that an off-hand gold chip replaces the iron chip and returns it to the inventory. */
     public static void anotherChipGivesTheOldOneBack(GameTestHelper helper) {
-        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
-                EggPrinterBlockEntity.class);
+        var printer = EggPrinterFixtures.place(helper, CORE);
         var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
         Item iron = ItemInit.IRON_COMPUTER_CHIP.get();
         Item gold = ItemInit.GOLD_COMPUTER_CHIP.get();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(iron, 3));
         helper.useBlock(CORE, player);
+        assertStack(helper, player.getMainHandItem(), iron, 2, "before swap");
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(gold));
 
         BlockPos pos = printer.getBlockPos();
@@ -568,17 +573,17 @@ public final class MachineGameTests {
         printer.getBlockState().useItemOn(player.getOffhandItem(), helper.getLevel(), player,
                 InteractionHand.OFF_HAND, hit);
 
-        helper.assertItemEntityCountIs(iron, CORE, 0, 1);
+        helper.assertItemEntityNotPresent(iron);
+        helper.assertValueEqual(player.getInventory().countItem(iron), 3, "all iron chips");
         helper.assertTrue(player.getOffhandItem().isEmpty(), "gold chip still in the off hand");
-        assertStack(helper, player.getMainHandItem(), iron, 2, "main hand");
-        assertStack(helper, printer.getChip(), gold, 1, "printer");
+        assertStack(helper, player.getMainHandItem(), iron, 3, "main hand");
+        assertStack(helper, printer.getItem(EggPrinterMachine.SLOT_CHIP), gold, 1, "printer");
         helper.succeed();
     }
 
     /** Checks that the first sensor goes in and the spare opens the printer on every click. */
     public static void aSecondLevelingSensorStaysInTheHand(GameTestHelper helper) {
-        var printer = placeMachine(helper, BlockInit.EGG_PRINTER.get(), CORE,
-                EggPrinterBlockEntity.class);
+        var printer = EggPrinterFixtures.place(helper, CORE);
         var player = MachineFrameworkGameTests.makeMenuPlayer(helper, CORE);
         Item sensor = ItemInit.LEVELING_SENSOR.get();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(sensor, 2));
@@ -588,7 +593,7 @@ public final class MachineGameTests {
         repeatPrinterClicks(helper, player);
 
         assertStack(helper, player.getMainHandItem(), sensor, 1, "hand");
-        assertStack(helper, printer.getSensor(), sensor, 1, "printer");
+        assertStack(helper, printer.getItem(EggPrinterMachine.SLOT_SENSOR), sensor, 1, "printer");
         helper.assertItemEntityNotPresent(sensor);
         helper.succeed();
     }

@@ -11,12 +11,10 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * The block entity of the GameTest consumer: a {@value #CAPACITY_FE} FE buffer that drains {@value
- * #DRAW_FE_PER_TICK} FE per tick on the server, a rated draw of {@value #DRAW_FE_PER_TICK} FE per
- * tick (a test may set another, {@link #setRatedDrawFePerTick}), and a saved {@code powered} flag
- * that the power network sets. The numbers are a low-security fence post's (backlog F1.11,
- * "Balance"). It saves its energy and the flag. It counts the energy that it drained since it was
- * made, for the energy sums of the GameTests.
+ * The GameTest consumer has a {@value #CAPACITY_FE} FE buffer and a saved {@code powered} flag. Its
+ * drain and rated draw each default to a low-security fence post's {@value #DRAW_FE_PER_TICK} FE
+ * per tick. A test may set them independently. It saves its energy and the flag, and counts the
+ * energy received and drained since it was made.
  *
  * <p>It drains while a network feeds it (a fill call with energy since its last tick, even when its
  * buffer was full and took nothing) or while it is not powered, so it runs on its own charge after
@@ -33,7 +31,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     /** The buffer size in FE. */
     public static final int CAPACITY_FE = 350;
 
-    /** The drain and the rated draw in FE per tick. */
+    /** The default drain and rated draw in FE per tick. */
     public static final int DRAW_FE_PER_TICK = 10;
 
     private static final String ENERGY_TAG = "energy";
@@ -42,6 +40,8 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     private final DefaultEnergyStorage storage = new DefaultEnergyStorage(CAPACITY_FE);
     private boolean powered;
     private long drainedFe;
+    private long receivedFe;
+    private int drainFePerTick = DRAW_FE_PER_TICK;
 
     /** True when a network offered energy through a fill since the last tick; not saved. */
     private boolean filledSinceTick;
@@ -60,8 +60,8 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     }
 
     /**
-     * Drains up to {@link #DRAW_FE_PER_TICK} FE from the buffer when a network fed it since the
-     * last tick or the consumer is not powered; the server ticker.
+     * Drains up to the configured amount from the buffer when a network fed it since the last tick
+     * or the consumer is not powered; the server ticker.
      */
     static void serverTick(
             Level level, BlockPos pos, BlockState state, TestConsumerBlockEntity consumer) {
@@ -70,7 +70,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
         if (consumer.powered && !filled) {
             return;
         }
-        int drained = consumer.storage.drain(DRAW_FE_PER_TICK, false);
+        int drained = consumer.storage.drain(consumer.drainFePerTick, false);
         if (drained > 0) {
             consumer.drainedFe += drained;
             consumer.setChanged();
@@ -80,6 +80,25 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     /** Returns the energy that the consumer drained since it was made, in FE; not saved. */
     public long drainedFe() {
         return this.drainedFe;
+    }
+
+    /** Returns the total FE the buffer accepted since the consumer was made. */
+    public long receivedFe() {
+        return this.receivedFe;
+    }
+
+    /**
+     * Sets the drain for each server tick without changing the rated draw. The drain is not saved.
+     *
+     * @param drainFePerTick the maximum FE to drain per tick, zero to keep all received energy
+     * @throws IllegalArgumentException if the drain is negative
+     */
+    public void setDrainFePerTick(int drainFePerTick) {
+        if (drainFePerTick < 0) {
+            throw new IllegalArgumentException(
+                    "the consumer at " + this.worldPosition + ": drain " + drainFePerTick + " FE");
+        }
+        this.drainFePerTick = drainFePerTick;
     }
 
     /** Returns the energy in the buffer, in FE. */
@@ -105,10 +124,8 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     }
 
     /**
-     * Sets the rated draw, for a test that needs a load other than a post's; it is not saved. The
-     * drain stays {@value #DRAW_FE_PER_TICK} FE per tick, so a draw above it leaves the buffer less
-     * room than the draw share. A change tells the power networks ({@link
-     * PowerHooks#demandChanged}).
+     * Sets the rated draw without changing the drain. A change tells the power networks ({@link
+     * PowerHooks#demandChanged}). The draw is not saved.
      *
      * @param drawFePerTick the rated draw in FE per tick, at least 0
      * @throws IllegalArgumentException if {@code drawFePerTick} is below 0
@@ -152,6 +169,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
         }
         int filled = this.storage.fill(amountFe, false);
         if (filled > 0) {
+            this.receivedFe += filled;
             setChanged();
         }
         return filled;

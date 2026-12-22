@@ -445,10 +445,15 @@ public final class PowerNetworkGameTests {
         level.setChunkForced(forcedX, chunkZ, true);
 
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                level.getChunkSource().getChunkNow(runChunkX, chunkZ) != null,
-                                "the chunk of the run has not loaded yet"))
+                .thenWaitUntil(
+                        GridMemoryFixtures.chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                level.getChunkSource()
+                                                                .getChunkNow(runChunkX, chunkZ)
+                                                        != null,
+                                                "the chunk of the run has not loaded yet")))
                 .thenExecute(() -> {
                     assertNeverFull(helper, level, away, "before the run");
                     placeEdgeRun(level, east);
@@ -540,10 +545,14 @@ public final class PowerNetworkGameTests {
         level.setChunkForced(far.x(), far.z(), true);
 
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                level.getChunkSource().getChunkNow(far.x(), far.z()) != null,
-                                "the far chunk has not loaded yet"))
+                .thenWaitUntil(
+                        GridMemoryFixtures.chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                level.getChunkSource().getChunkNow(far.x(), far.z())
+                                                        != null,
+                                                "the far chunk has not loaded yet")))
                 .thenExecute(() -> placeReloadRun(level, west))
                 .thenExecuteAfter(
                         JOIN_TICKS,
@@ -552,15 +561,22 @@ public final class PowerNetworkGameTests {
                                     helper, manager.networkOf(west), consumer, "before the unload");
                             level.setChunkForced(far.x(), far.z(), false);
                         })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                manager.networkOf(west) == null,
-                                "the far chunk has not unloaded yet"))
+                .thenWaitUntil(
+                        GridMemoryFixtures.chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                manager.networkOf(west) == null,
+                                                "the far chunk has not unloaded yet")))
                 .thenExecute(() -> level.setChunkForced(far.x(), far.z(), true))
-                .thenWaitUntil(() -> {
-                    rejoined[0] = manager.networkOf(west);
-                    helper.assertTrue(rejoined[0] != null, "the run has not rejoined yet");
-                })
+                .thenWaitUntil(
+                        GridMemoryFixtures.chunkWait(
+                                helper,
+                                () -> {
+                                    rejoined[0] = manager.networkOf(west);
+                                    helper.assertTrue(
+                                            rejoined[0] != null, "the run has not rejoined yet");
+                                }))
                 .thenExecute(() ->
                         assertReloadNetwork(helper, rejoined[0], consumer, "when it rejoined"))
                 .thenExecuteAfter(

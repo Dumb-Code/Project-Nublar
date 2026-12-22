@@ -1,0 +1,146 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "texture": "projectnublar:block/egg_printer",
+    "particle": "projectnublar:block/egg_printer"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        1,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            0.75,
+            11.25,
+            0.875
+          ],
+          "texture": "#texture"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            0.875,
+            11.25,
+            1.0
+          ],
+          "texture": "#texture"
+        },
+        "south": {
+          "uv": [
+            6.875,
+            9.5,
+            8.625,
+            9.625
+          ],
+          "texture": "#texture"
+        },
+        "west": {
+          "uv": [
+            8.625,
+            9.5,
+            10.375,
+            9.625
+          ],
+          "texture": "#texture"
+        },
+        "up": {
+          "uv": [
+            5.75,
+            1.75,
+            4.0,
+            0.0
+          ],
+          "texture": "#texture"
+        },
+        "down": {
+          "uv": [
+            5.75,
+            1.75,
+            4.0,
+            3.5
+          ],
+          "texture": "#texture"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0.5,
+        1
+      ],
+      "to": [
+        16,
+        0.525,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.875,
+            6.375,
+            10.875,
+            6.5
+          ],
+          "texture": "#texture"
+        },
+        "east": {
+          "uv": [
+            0.625,
+            9.625,
+            2.375,
+            9.75
+          ],
+          "texture": "#texture"
+        },
+        "south": {
+          "uv": [
+            9.125,
+            6.0,
+            11.125,
+            6.125
+          ],
+          "texture": "#texture"
+        },
+        "west": {
+          "uv": [
+            3.75,
+            9.625,
+            5.5,
+            9.75
+          ],
+          "texture": "#texture"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            1.75,
+            2.0,
+            0.0
+          ],
+          "texture": "#texture"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            1.75,
+            2.0,
+            3.5
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

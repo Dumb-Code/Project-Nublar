@@ -33,6 +33,24 @@ class MachineFlagsTest {
     }
 
     @Test
+    void aRestartedTaskWithARunningClockGetsANewClock() {
+        RunClock running = new RunClock(STOPPED_AT, 2, 10, true);
+        assertTrue(MachineBlockEntity.needsRestartSync(running, true));
+    }
+
+    @Test
+    void aRestartedTaskWithAStoppedClockAtZeroKeepsIt() {
+        assertFalse(MachineBlockEntity.needsRestartSync(RunClock.STOPPED, true));
+    }
+
+    @Test
+    void aTaskThatWasNotRestartedGetsNoClockFromTheMark() {
+        RunClock running = new RunClock(STOPPED_AT, 2, 10, true);
+        assertFalse(MachineBlockEntity.needsRestartSync(running, false));
+        assertFalse(MachineBlockEntity.needsRestartSync(RunClock.STOPPED, false));
+    }
+
+    @Test
     void unfinishedIsAnimated() {
         assertTrue(MachineBlockEntity.animated(false, false, STOPPED_AT + 500L, STOPPED_AT));
         assertTrue(MachineBlockEntity.animated(false, false, 0L, Long.MIN_VALUE));

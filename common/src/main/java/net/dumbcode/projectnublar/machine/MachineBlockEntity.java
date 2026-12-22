@@ -21,7 +21,10 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
@@ -57,6 +60,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -118,14 +123,13 @@ import org.jetbrains.annotations.Nullable;
  * it, the master's block state also holds {@link MachineBlock#POWERED}, the powered flag,
  * so the block model shows the lit look with power and the unlit look without. The update tag
  * ({@link #writeSync}) holds the flags ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue
- * mask, the power flip time, the upgrade tiers, one {@link RunClock} per task and the screen flag
- * with the game time and the door angle of its last flip, and no save data. The server sends it
- * only on an edge:
- * work starts or stops, a run ends or changes its run time, a clock runs
- * {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress, the power flag, an issue, a tier
- * or the screen flag changes, or a slot that shows in the world ({@link #slotShowsInWorld})
- * changes. The changes of {@link #SYNC_DELAY_TICKS} ticks go out as one block update
- * ({@link #markSyncDirty}).
+ * mask, the dye colours, the power flip time, the upgrade tiers, one {@link RunClock} per task
+ * and the screen flag with the game time and door angle of its last flip. It holds no save data.
+ * The server sends it when work starts or stops, a run ends or changes its run time, a clock runs
+ * {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress, the power flag, a colour,
+ * an issue, a tier or the screen flag changes, or a slot that shows in the world
+ * ({@link #slotShowsInWorld}) changes. The changes of {@link #SYNC_DELAY_TICKS} ticks go out
+ * as one block update ({@link #markSyncDirty}).
  * The client works out the progress from the clock and its game time ({@link #progressFraction}).
  * An open menu gets the values that its screen shows through {@link #menuData}. The server
  * decides every edge from the values it reads, never from a count of change callbacks.
@@ -233,6 +237,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String UNFED_TICKS_TAG = "unfed_ticks";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
+    /** The two colours in an update. Each machine owns its save keys. */
+    private static final String DYE_TAG = "dye";
     /** The sync key of the flags. */
     private static final String FLAGS_TAG = "flags";
     /** The sync key of the issue mask. */
@@ -352,6 +358,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private int ratedDraw;
     private int issueMask;
     private int flags;
+    private MachineDye dye = MachineDye.NONE;
     private long powerFlipGameTime = NO_POWER_FLIP;
     /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
     private long syncDueAt = NO_SYNC_DUE;
@@ -360,6 +367,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** True when the next tick must check the edges: a sync, the look or the power flag. */
     private boolean edgesPending;
     private int syncsSent;
+    private int edgeChecks;
     /** The update tags that this block entity has read; client only, for the hover box. */
     private int syncsRead;
     /** The players whose menu of this machine is open; server only, never saved. */
@@ -538,13 +546,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Marks the block entity removed (its block broken or its chunk unloaded), refreshes the
      * loader's lookups at the part cells ({@code refreshPartLookups}) and tells the power networks
-     * ({@code tellPowerNetworks}).
+     * ({@code tellPowerNetworks}). On the client it also clears the colours at this position.
      */
     @Override
     public void setRemoved() {
         super.setRemoved();
         refreshPartLookups();
         tellPowerNetworks();
+        if (this.level != null && this.level.isClientSide()) {
+            MachineDyeCache.client().remove(this.worldPosition);
+        }
     }
 
     /**
@@ -1120,20 +1131,63 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return UpgradeInstaller.install(this, player, hand);
     }
 
+    /** Returns the machine's colours. The client sees the last sync. */
+    public final MachineDye dye() {
+        return this.dye;
+    }
+
+    /** Restores the colours on load without scheduling a save or sync. */
+    protected final void setDye(MachineDye dye) {
+        this.dye = Objects.requireNonNull(dye, "dye");
+    }
+
+    /** Returns true for a machine that accepts dye and a wet sponge. The default is false. */
+    protected boolean takesDye() {
+        return false;
+    }
+
     /**
-     * Lets a finished machine take the stack that a player uses on any of its cells, when no
-     * upgrade slot took it ({@link #installUpgrade}); {@code MachineBlock} asks here on the client
-     * and on the server before the use opens the menu. A subclass gives the same answer on both
-     * sides, from the held stack, and changes the machine and the stack only on the server. The
-     * base takes nothing.
+     * Selects the zone at a point relative to the north-facing master. Every point colours
+     * the body unless a machine has glass that it can colour separately.
+     *
+     * @param local the hit in blocks from the lower corner of the master
+     */
+    protected MachineDye.Zone dyeZone(Vec3 local) {
+        return MachineDye.Zone.BODY;
+    }
+
+    /**
+     * Handles a click on a finished machine when no slot took an upgrade. On a machine that
+     * accepts dye, a dye or wet sponge ends the use on both sides even if the colour stays the
+     * same or access is denied. Only a player who can build and open the machine can change it.
+     * This method checks {@link #takesDye()} and asks {@link #dyeZone} which zone to change.
      *
      * @param player the player who uses the stack
      * @param hand   the hand that holds the stack
-     * @return true when the machine takes the use, which then ends and opens no menu; false, the
-     *         default, when the use goes on to open the menu
+     * @param hit    the original hit on the master or a part cell
+     * @return true to end the use without opening the menu
      */
-    protected boolean useHeldItem(Player player, InteractionHand hand) {
-        return false;
+    protected boolean useHeldItem(Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!takesDye()) {
+            return false;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (!DyeUse.isTool(held)) {
+            return false;
+        }
+        if (this.level == null || this.level.isClientSide()
+                || !player.mayBuild() || !canOpen(player)) {
+            return true;
+        }
+        Direction facing = getBlockState().getValue(MachineBlock.FACING);
+        Vec3 local = MachineShapes.toLocal(hit.getLocation(), this.worldPosition, facing);
+        MachineDye after = DyeUse.apply(this.dye, dyeZone(local), held, player);
+        if (!this.dye.equals(after)) {
+            this.dye = after;
+            markSyncDirty();
+            setChanged();
+        }
+        return true;
     }
 
     /**
@@ -1650,17 +1704,50 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             long now) {
         RunClock clock = this.clocks[index];
         int runTime = task.currentRunTimeTicks();
-        if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime
+        boolean restarted = task.takeRestart();
+        if (runEnded || needsRestartSync(clock, restarted) || clock.running() != running
+                || clock.runTimeTicks() != runTime
                 || needsProgressSync(clock, task.progressTicks(), now)) {
             this.clocks[index] = new RunClock(now, task.progressTicks(), runTime, running);
             markSyncDirty();
         }
     }
 
+    static boolean needsRestartSync(RunClock clock, boolean restarted) {
+        return restarted && clock.running();
+    }
+
     static boolean needsProgressSync(RunClock clock, int progress, long now) {
         return clock.running()
                 ? clock.ticksAt(now) - progress >= CLOCK_LEAD_LIMIT_TICKS
                 : clock.ticksAtEdge() != progress;
+    }
+
+    /** Updates the machine's pose before the renderer and sync decisions for this tick. */
+    protected void beforeEdges(long gameTime) {
+    }
+
+    /** Sends the next update at this tick's edge check, together with any pending changes. */
+    protected final void markSyncDue() {
+        markSyncDirty();
+        if (this.syncDueAt != NO_SYNC_DUE && this.level != null) {
+            this.syncDueAt = this.level.getGameTime();
+        }
+    }
+
+    /** Returns true for a steady pose that needs the renderer. */
+    protected boolean holdsPose() {
+        return false;
+    }
+
+    /** Returns true while a pose needs another edge check on the next tick. */
+    protected boolean poseMoves(long gameTime) {
+        return false;
+    }
+
+    /** Returns the number of edge checks on this instance for the GameTests. */
+    public int edgeChecks() {
+        return this.edgeChecks;
     }
 
     /**
@@ -1675,6 +1762,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * does not run holds progress ({@code heldProgress}).
      */
     private void updateEdges(Level level, long now, boolean heldProgress) {
+        beforeEdges(now);
+        this.edgeChecks++;
         boolean working = this.working;
         int newFlags = (working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
         if (newFlags != this.flags) {
@@ -1697,9 +1786,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean staticModel = hasStaticModel();
         boolean screens = staticModel && hasScreens();
         boolean showHeldProgress = screens && isPowered() && heldProgress;
-        boolean animated = !staticModel || showHeldProgress
-                || animated(assembled, working || isDark(), now, this.lastWorkGameTime)
+        boolean timedLook = animated(assembled, working || isDark(), now, this.lastWorkGameTime)
                 || (screens && ScreenTimes.inPowerMotion(isPowered(), this.powerFlipGameTime, now))
+                || poseMoves(now);
+        boolean animated = !staticModel || showHeldProgress || timedLook || holdsPose()
                 || screenAnimated(this.screenOpen, this.screenFlipGameTime, this.doorAngleAtFlip,
                         now);
         BlockState look = lookState(state, animated, isPowered());
@@ -1715,7 +1805,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         // active look, door swing or power motion) or for a puff still to come. Held progress
         // keeps the renderer until a change to the job or power wakes the work loop.
         this.edgesPending = this.syncDueAt != NO_SYNC_DUE
-                || (staticModel && animated && assembled && !working && !showHeldProgress)
+                || (staticModel && assembled && !working
+                        && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
+                                this.doorAngleAtFlip, now, 0.0F)))
                 || this.faultSmoke.pending();
     }
 
@@ -1825,9 +1917,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Writes the data that a client draws or shows: the flags, the issue mask, the upgrade
-     * tiers, the power flip time, one clock per task, and the screen flag with the game time and
-     * the door angle of its last flip. It never writes save data.
+     * Writes the flags, issue mask, colours, upgrade tiers, power flip time, one clock per task
+     * and the screen flag with the game time and door angle of its last flip. It writes no
+     * save data.
      * <p>
      * A subclass adds what its renderer or screen reads, calls {@code super}, and reads the same
      * in {@link #readSync}. When such a value changes, it calls {@link #markSyncDirty}.
@@ -1838,6 +1930,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putInt(FLAGS_TAG, this.flags);
         output.putLong(POWER_FLIP_TIME_TAG, this.powerFlipGameTime);
         output.putInt(ISSUES_TAG, this.issueMask);
+        if (!this.dye.isNone()) {
+            output.store(DYE_TAG, MachineDye.CODEC, this.dye);
+        }
         // A copy: the tag keeps the array, and the packet may be written later.
         output.putIntArray(TIERS_TAG, this.tiers.clone());
         ValueOutput.TypedOutputList<RunClock> clockList = output.list(CLOCKS_TAG, RunClock.CODEC);
@@ -1851,8 +1946,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Reads the data that {@link #writeSync} wrote, on the client. A value that is missing reads
-     * as 0, no power flip, a stopped clock, no tier or a closed screen with its door shut;
-     * values beyond the definition's tasks and upgrade slots are ignored.
+     * as 0, no power flip, a stopped clock, no tier or a closed screen with its door shut.
+     * An update without dye clears both colours. Values beyond the definition's tasks and
+     * upgrade slots are ignored.
      * <p>
      * A subclass reads what its {@code writeSync} adds and calls {@code super}.
      *
@@ -1878,6 +1974,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.screenOpen = input.getBooleanOr(SCREEN_OPEN_TAG, false);
         this.screenFlipGameTime = input.getLongOr(SCREEN_FLIP_TIME_TAG, 0L);
         this.doorAngleAtFlip = input.getFloatOr(DOOR_ANGLE_AT_FLIP_TAG, DoorSwing.CLOSED_ANGLE);
+        setDye(input.read(DYE_TAG, MachineDye.CODEC).orElse(MachineDye.NONE));
+        if (this.level != null && this.level.isClientSide()
+                && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
+            // Rebuild the section so the idle model shows the new colours.
+            BlockState state = getBlockState();
+            this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     /**

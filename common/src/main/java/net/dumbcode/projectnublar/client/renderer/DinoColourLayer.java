@@ -22,7 +22,7 @@ import net.minecraft.util.ARGB;
  * depends on it. A layer that is never tinted (basic layer -1) is drawn once, white. Texture baking is the real fix
  * ({@code docs/superpowers/specs/2026-10-08-dino-layer-baking-design.md}).
  *
- * <p>How a pass gets its colour on GeckoLib 5 (javap, 5.5.6 and 5.5.5): {@code GeoRenderer} has one
+ * <p>How a pass gets its colour on GeckoLib 5 (5.5.8 source): {@code GeoRenderer} has one
  * {@code submitRenderTasks(RenderPassInfo, OrderedSubmitNodeCollector, RenderType)}, with no colour argument. It reads
  * {@code RenderPassInfo.renderColor()} when it is called and hands that value to {@code BakedGeoModel.render} through
  * {@code submitCustomGeometry}; {@code renderColor()} reads {@code DataTickets.RENDER_COLOR} from the render state on

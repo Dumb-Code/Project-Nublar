@@ -6,18 +6,20 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
+import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -193,9 +195,8 @@ public final class MachineFinishGameTests {
     public static void finishChangesNothingOnAnIdleMachine(GameTestHelper helper) {
         ProcessorBlockEntity processor = ProcessorFixtures.place(helper, MACHINE);
         processor.setItem(ProcessorBlockEntity.SLOT_INPUT, FossilItem.pristineRexSkull());
-        EggPrinterBlockEntity printer =
-                place(helper, BlockInit.EGG_PRINTER.get(), SECOND, EggPrinterBlockEntity.class);
-        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, rexEmbryo());
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, SECOND);
+        printer.setItem(EggPrinterMachine.SLOT_SYRINGE, rexEmbryo());
         IncubatorBlockEntity incubator =
                 place(helper, BlockInit.INCUBATOR.get(), THIRD, IncubatorBlockEntity.class);
         incubator.setItem(EGG_SLOT, new ItemStack(ItemInit.INCUBATED_EGG.get()));
@@ -251,7 +252,7 @@ public final class MachineFinishGameTests {
         helper.assertValueEqual(
                 processor.getItem(ProcessorBlockEntity.SLOT_INPUT).getCount(), 1, "fossils");
         helper.assertTrue(
-                printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT).isEmpty(),
+                printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT).isEmpty(),
                 "the idle Egg Printer made an egg");
     }
 
@@ -350,20 +351,19 @@ public final class MachineFinishGameTests {
 
     /** Places an Egg Printer with power, an embryo and the bone meal of one print. */
     private static EggPrinterBlockEntity printingEggPrinter(GameTestHelper helper) {
-        EggPrinterBlockEntity printer =
-                place(helper, BlockInit.EGG_PRINTER.get(), MACHINE, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, MACHINE);
         printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
         // With a sensor no egg cracks.
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
-        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, rexEmbryo());
         printer.setItem(
-                EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
-                new ItemStack(Items.BONE_MEAL, BONE_MEAL));
+                EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setItem(EggPrinterMachine.SLOT_SYRINGE, rexEmbryo());
+        printer.setItem(
+                EggPrinterMachine.SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, BONE_MEAL));
         return printer;
     }
 
     private static boolean eggMade(EggPrinterBlockEntity printer) {
-        ItemStack egg = printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT);
+        ItemStack egg = printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT);
         return egg.is(ItemInit.UNINCUBATED_EGG.get())
                 && DinoData.fromStack(egg).getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get();
     }
@@ -403,7 +403,7 @@ public final class MachineFinishGameTests {
 
     /** Returns the Egg Printer's block beside its core. */
     private static BlockPos secondColumn(EggPrinterBlockEntity printer) {
-        Direction facing = printer.getBlockState().getValue(MultiBlock.FACING);
+        Direction facing = printer.getBlockState().getValue(MachineBlock.FACING);
         return MACHINE.relative(facing.getCounterClockWise());
     }
 }

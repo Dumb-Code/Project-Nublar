@@ -3,9 +3,9 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -108,7 +108,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                             && sequencer.isActive()
                             && sequencer.isPowered()
                             && !sequencer.isDark()
-                            && sequencer.dyeColor() == DyeColor.BLUE
+                            && sequencer.dye().body() == DyeColor.BLUE
                             && sequencer.getBlockState().getValue(MachineBlock.ANIMATED));
             requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_working");
@@ -123,7 +123,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
     private static void requireCachedColour(
             ClientGameTestContext context, @Nullable DyeColor colour) {
         DyeColor cached =
-                context.computeOnClient(client -> SequencerDyeCache.client().colour(MASTER));
+                context.computeOnClient(client -> MachineDyeCache.client().dye(MASTER).body());
         require(
                 cached == colour,
                 "The client's dye cache holds " + cached + " at the master, not " + colour);
@@ -162,7 +162,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                 && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
                 && sequencer.isPowered() == powered
                 && !sequencer.isDark()
-                && sequencer.dyeColor() == colour;
+                && sequencer.dye().body() == colour;
     }
 
     /** Takes one picture from the front and one from the north-east corner. */

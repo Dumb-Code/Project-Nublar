@@ -50,8 +50,8 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
      * Writes the data of the update tag, which every player near the block gets; {@link #loadData}
      * reads it on the client. A subclass whose stacks can hold data that only the server and the
      * player of the stack may see overrides it and leaves those out.
+     * This implementation writes {@link #saveData}.
      *
-     * @implSpec writes {@link #saveData}
      * @param output where the data goes
      */
     protected void writeSyncData(ValueOutput output) {

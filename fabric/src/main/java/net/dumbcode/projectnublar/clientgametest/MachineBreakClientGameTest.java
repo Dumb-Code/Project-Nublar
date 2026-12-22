@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -30,7 +30,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -44,9 +43,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * F1.4c P7 (Task 15). A player breaks a machine with the left mouse button, the crosshair on one of
  * its blocks. First a creative player breaks a cell of a finished Fossil Processor, then a block of
- * an Egg Printer that the player placed with its item; a creative break is instant, so no mining
- * chips mix in. Then a survival player does the same to a second Processor and a second Egg
- * Printer.
+ * an Egg Printer built from its parts; a creative break is instant, so no mining chips mix in. Then
+ * a survival player does the same to a second Processor and a second Egg Printer.
  *
  * <p>Code checks: every block of each broken machine is air on the server and on the client. The
  * test watches the client's block chips ({@link TerrainParticle}): it notes the chips that exist
@@ -57,7 +55,7 @@ import org.lwjgl.glfw.GLFW;
  * middle of the new chips lies within half a block of the broken block's centre, and every new chip
  * shows the plain sprite {@code minecraft:block/iron_block} (guess G6), not a piece of a machine's
  * texture sheet. In survival the machine's drops lie at the machine once: each part item of the
- * Processor exactly once, and one Egg Printer item, and nothing else.
+ * Processor exactly once, and all four Egg Printer parts once, and nothing else.
  *
  * <p>Pictures, taken in the tick that the burst is first seen, the camera three blocks from the
  * machine (G7 is the spread and speed of the burst: judge the look, not the numbers):
@@ -112,28 +110,17 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
             placePrinter(input, SURVIVAL_PRINTER);
             input.give(Map.of());
             breakProcessor(input, SURVIVAL_PROCESSOR, null);
-            requireDrops(input, SURVIVAL_PROCESSOR, processorParts());
+            requireDrops(input, SURVIVAL_PROCESSOR, machineParts(BlockInit.PROCESSOR_MACHINE));
             breakPrinter(input, SURVIVAL_PRINTER, null);
-            requireDrops(input, SURVIVAL_PRINTER, Map.of(BlockInit.EGG_PRINTER.get().asItem(), 1));
+            requireDrops(input, SURVIVAL_PRINTER, machineParts(BlockInit.EGG_PRINTER));
         }
     }
 
-    /** Places an Egg Printer with its item by a right-click on the floor, as a player does. */
     private static void placePrinter(PlayerInput input, BlockPos core) {
-        input.give(Map.of(0, new ItemStack(BlockInit.EGG_PRINTER.get())));
-        input.select(0);
         Vec3 feet = Vec3.atBottomCenterOf(core).add(0, 0, -STAND_OFF_BLOCKS);
-        input.useOn(feet, core.below(), Direction.UP);
-        input.world
-                .getServer()
-                .runOnServer(server ->
-                        require(
-                                server.overworld()
-                                        .getBlockState(core)
-                                        .is(BlockInit.EGG_PRINTER.get()),
-                                "The right-click placed no Egg Printer at " + core));
+        EggPrinterChipClientGameTest.assemble(input, core, feet, Map.of());
         input.context.waitFor(
-                client -> client.level.getBlockState(core).is(BlockInit.EGG_PRINTER.get()));
+                client -> client.level.getBlockState(core).is(BlockInit.EGG_PRINTER.block().get()));
     }
 
     private static void breakProcessor(PlayerInput input, BlockPos master, String picture) {
@@ -151,27 +138,16 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
     }
 
     private static void breakPrinter(PlayerInput input, BlockPos core, String picture) {
-        Block printer = BlockInit.EGG_PRINTER.get();
-        List<BlockPos> cells =
-                input.world
-                        .getServer()
-                        .computeOnServer(server -> {
-                            List<BlockPos> found = new ArrayList<>();
-                            for (BlockPos pos :
-                                    BlockPos.betweenClosed(
-                                            core.offset(-2, 0, -2), core.offset(2, 2, 2))) {
-                                BlockState state = server.overworld().getBlockState(pos);
-                                if (state.is(printer)
-                                        && MultiBlock.getCorePos(state, pos).equals(core)) {
-                                    found.add(pos.immutable());
-                                }
-                            }
-                            return List.copyOf(found);
-                        });
-        require(cells.size() == 2, "The Egg Printer at " + core + " has the blocks " + cells);
-        // The printer is two columns wide and only one row high. The cell above it is air.
+        Block master = BlockInit.EGG_PRINTER.block().get();
+        Block part = BlockInit.EGG_PRINTER.partBlock().get();
         Vec3 feet = Vec3.atBottomCenterOf(core).add(0, 0, -STAND_OFF_BLOCKS);
-        breakAndWatch(input, feet, core, state -> state.is(printer), cells, picture);
+        breakAndWatch(
+                input,
+                feet,
+                core,
+                state -> state.is(master) || state.is(part),
+                List.of(core, core.west()),
+                picture);
     }
 
     /**
@@ -278,9 +254,9 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static Map<Item, Integer> processorParts() {
+    private static Map<Item, Integer> machineParts(MachineRegistration<?> machine) {
         Map<Item, Integer> parts = new HashMap<>();
-        for (var part : BlockInit.PROCESSOR_MACHINE.partItems()) {
+        for (var part : machine.partItems()) {
             parts.merge(part.get(), 1, Integer::sum);
         }
         return Map.copyOf(parts);

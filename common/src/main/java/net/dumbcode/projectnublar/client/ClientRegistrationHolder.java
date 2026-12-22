@@ -4,10 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.*;
 import net.dumbcode.projectnublar.client.renderer.dinosaurs.*;
-import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.FossilPouchScreen;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
+import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.client.model.DinosaurGeoModel;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 
+/** Entity renderers, block entity renderers and menu screens shared by both loaders. */
 public class ClientRegistrationHolder {
 
     public static void registerEntityRenderers() {
@@ -47,14 +48,13 @@ public class ClientRegistrationHolder {
 
     public static void menuScreens() {
         MenuScreens.register(MenuTypeInit.FOSSIL_POUCH.get(), FossilPouchScreen::new);
-        MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         MenuScreens.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
         MenuScreens.register(MenuTypeInit.GENERATOR_MENU.get(), GeneratorScreen::new);
+        MenuScreens.register(MenuTypeInit.LARGE_GENERATOR_MENU.get(), LargeGeneratorScreen::new);
     }
 
     public static void registerBlockEntityRenderers() {
         BlockEntityRenderers.register(BlockInit.FEEDER_BLOCK_ENTITY.get(), CarnivoreFeederRenderer::new);
-         BlockEntityRenderers.register(BlockInit.EGG_PRINTER_BLOCK_ENTITY.get(), EggPrinterRenderer::new);
          BlockEntityRenderers.register(BlockInit.INCUBATOR_BLOCK_ENTITY.get(), IncubatorRenderer::new);
          BlockEntityRenderers.register(BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(), ElectricFenceRenderer::new);
          BlockEntityRenderers.register(BlockInit.ELECTRIC_FENCE_BLOCK_ENTITY.get(), (c)-> new ElectricWireRenderer());

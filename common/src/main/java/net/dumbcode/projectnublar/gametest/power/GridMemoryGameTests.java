@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.power;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR_Y;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.NOT_TICKING_CHUNKS_APART;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.UNLOADED_CHUNKS_APART;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.energySum;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
@@ -46,11 +47,11 @@ import net.minecraft.world.level.block.Blocks;
  * getChunkNow} and the block entity objects they kept, so no read loads it again.
  *
  * <p>The members, machine, control, batch-join, off-generator and non-ticking tests allow 1200
- * ticks overall. In a full suite the server can spend hundreds of ticks scheduling the initial
- * chunks and processing later ticket changes. Each test starts its gameplay checks when the
- * relevant transition occurs. The limit is 140 for {@code
- * aswitchonorarestartburnsnofuelforthetimebefore} (3 + 1 + 100 + 2 ticks); 80 for {@code
- * aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 + 40 + 2 ticks).
+ * ticks overall. Chunks load and unload in real time, not in ticks, so every wait for them is a
+ * {@link GridMemoryFixtures#chunkWait}. Each test starts its gameplay checks when the relevant
+ * transition occurs. The limit is 140 for {@code aswitchonorarestartburnsnofuelforthetimebefore} (3
+ * + 1 + 100 + 2 ticks); 80 for {@code aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 +
+ * 40 + 2 ticks).
  */
 public final class GridMemoryGameTests {
     /** Ticks after a change by which the manager has handled it. */
@@ -129,7 +130,7 @@ public final class GridMemoryGameTests {
         HeldState[] held = new HeldState[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -138,7 +139,7 @@ public final class GridMemoryGameTests {
                 })
                 .thenWaitUntil(() -> assertRunning(helper, generator[0], consumers[0]))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
                     held[0] = HeldState.record(generator[0], consumers[0]);
                     assertBurnsOutWhileAway(helper, held[0]);
@@ -151,7 +152,7 @@ public final class GridMemoryGameTests {
                             held[0].assertKept(helper, generator[0]);
                         })
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(() -> assertTickedNow(helper, run))
+                .thenWaitUntil(chunkWait(helper, () -> assertTickedNow(helper, run)))
                 .thenExecute(() ->
                         held[0].assertCaughtUp(helper, run.generator(), run.level.getGameTime()))
                 .thenWaitUntil(() -> assertBufferEmpty(helper, run))
@@ -196,7 +197,7 @@ public final class GridMemoryGameTests {
         });
 
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -211,7 +212,7 @@ public final class GridMemoryGameTests {
                                 workAtLastGeneratorTick[0] > 0 && machine[0].isPowered(),
                                 "the machine on the run does not work yet"))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecuteAfter(
                         limit + 2 * FIVE_SECONDS_TOLERANCE_TICKS,
                         () -> {
@@ -229,7 +230,7 @@ public final class GridMemoryGameTests {
                                     "the machine holds no charge");
                             run.setAwayForced(true);
                         })
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
                 .thenExecute(() -> run.clear(0, machine[0]))
                 .thenSucceed();
     }
@@ -245,7 +246,7 @@ public final class GridMemoryGameTests {
         TestConsumerBlockEntity[][] consumers = new TestConsumerBlockEntity[1][];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -291,7 +292,7 @@ public final class GridMemoryGameTests {
         int[] joinedVersion = new int[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -301,7 +302,7 @@ public final class GridMemoryGameTests {
                 })
                 .thenWaitUntil(() -> assertRunning(helper, generator[0], first[0]))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> {
                     consumers[CONSUMERS] = run.placeConsumer(CONSUMERS);
                 })
@@ -311,19 +312,23 @@ public final class GridMemoryGameTests {
                             assertBuiltAgainWhileAway(helper, run, first[0], consumers[CONSUMERS]);
                             run.setAwayForced(true);
                         })
-                .thenWaitUntil(() -> {
-                    // A chunk can join before its generator starts ticking again.
-                    if (manager.networkOf(run.generatorPos) == null) {
-                        assertTickedNow(helper, run);
-                        helper.runAfterDelay(
-                                PowerNetworkManager.HEARTBEAT_TICKS,
-                                () ->
-                                        helper.assertTrue(
-                                                manager.networkOf(run.generatorPos) != null,
-                                                "the generator did not join within one heartbeat"
-                                                        + " of its first tick after reload"));
-                    }
-                })
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () -> {
+                                    // A chunk can join before its generator starts ticking again.
+                                    if (manager.networkOf(run.generatorPos) == null) {
+                                        assertTickedNow(helper, run);
+                                        helper.runAfterDelay(
+                                                PowerNetworkManager.HEARTBEAT_TICKS,
+                                                () ->
+                                                        helper.assertTrue(
+                                                                manager.networkOf(run.generatorPos)
+                                                                        != null,
+                                                                "the generator did not join within one heartbeat"
+                                                                        + " of its first tick after reload"));
+                                    }
+                                }))
                 .thenWaitUntil(() -> {
                     joined[0] = assertGeneratorOnANetwork(helper, manager, run);
                 })
@@ -368,34 +373,50 @@ public final class GridMemoryGameTests {
         level.setChunkForced(lone.x(), lone.z(), true);
 
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(isLoaded(level, lone), "the lone chunk has not loaded"))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                isLoaded(level, lone),
+                                                "the lone chunk has not loaded")))
                 .thenExecute(() -> {
                     before[0] = placeFarGenerator(helper, positions[0]);
                     before[0].setItem(0, new ItemStack(Items.STICK));
                     before[1] = placeFarGenerator(helper, positions[1]);
                     before[1].setItem(0, new ItemStack(Items.COAL));
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                before[0].burnTicksLeft() > 0 && before[1].burnTicksLeft() > 0,
-                                "a generator is not lit yet"))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                before[0].burnTicksLeft() > 0
+                                                        && before[1].burnTicksLeft() > 0,
+                                                "a generator is not lit yet")))
                 .thenExecute(() -> {
                     before[0].setSwitchedOn(false);
                     offBurnTicks[0] = before[0].burnTicksLeft();
                     level.setChunkForced(lone.x(), lone.z(), false);
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                before[0].isRemoved() && before[1].isRemoved(),
-                                "the lone chunk has not unloaded yet"))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                before[0].isRemoved() && before[1].isRemoved(),
+                                                "the lone chunk has not unloaded yet")))
                 .thenExecuteAfter(AWAY_TICKS, () -> level.setChunkForced(lone.x(), lone.z(), true))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                isLoaded(level, lone)
-                                        && farGenerator(helper, positions[1]).lastTickGameTime()
-                                                == level.getGameTime(),
-                                "the burning generator has not ticked since its chunk loaded"))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                isLoaded(level, lone)
+                                                        && farGenerator(helper, positions[1])
+                                                                        .lastTickGameTime()
+                                                                == level.getGameTime(),
+                                                "the burning generator has not ticked since its chunk loaded")))
                 .thenExecute(() -> {
                     assertLoadedFromSave(helper, before, offBurnTicks[0], positions);
                     for (BlockPos pos : positions) {
@@ -421,7 +442,7 @@ public final class GridMemoryGameTests {
         HeldState[] held = new HeldState[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -430,7 +451,7 @@ public final class GridMemoryGameTests {
                 })
                 .thenWaitUntil(() -> assertRunning(helper, generator[0], consumers[0]))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(() -> assertLoadedButNotTicking(helper, run))
+                .thenWaitUntil(chunkWait(helper, () -> assertLoadedButNotTicking(helper, run)))
                 .thenExecute(() -> {
                     helper.assertTrue(
                             generator[0].lastTickGameTime() < run.level.getGameTime(),
@@ -446,7 +467,7 @@ public final class GridMemoryGameTests {
                             held[0].assertGeneratorIdle(helper, generator[0]);
                         })
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(() -> assertTickedNow(helper, run))
+                .thenWaitUntil(chunkWait(helper, () -> assertTickedNow(helper, run)))
                 .thenExecute(() -> {
                     held[0].assertCaughtUp(helper, generator[0], run.level.getGameTime());
                     helper.assertFalse(

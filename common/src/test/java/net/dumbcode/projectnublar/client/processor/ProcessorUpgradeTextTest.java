@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -53,6 +55,15 @@ class ProcessorUpgradeTextTest {
         assertEquals(
                 new ProcessorUpgradeText(KEY + "chip.installed", "0.9"),
                 ProcessorUpgradeText.forTier(UpgradeKind.CHIP, 3, 1020));
+    }
+
+    @Test
+    void theLevelingSensorIsRefused() {
+        IllegalArgumentException error =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ProcessorUpgradeText.forTier(UpgradeKind.LEVELING_SENSOR, 1, 3600));
+        assertTrue(error.getMessage().contains("LEVELING_SENSOR"), error.getMessage());
     }
 
     @Test

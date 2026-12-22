@@ -2,14 +2,19 @@ package net.dumbcode.projectnublar.power;
 
 import static net.dumbcode.projectnublar.power.ConduitPaths.COPPER;
 import static net.dumbcode.projectnublar.power.ConduitPaths.GENERATOR;
+import static net.dumbcode.projectnublar.power.ConduitPaths.GENERATOR_CELL;
 import static net.dumbcode.projectnublar.power.ConduitPaths.GOLD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.dumbcode.projectnublar.power.ConduitPaths.Start;
+import net.dumbcode.projectnublar.power.rule.ConduitLoss;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +35,104 @@ class ConduitPathsTest {
         contact(1);
         compute(DEFAULTS);
         assertEquals(0, losses.get(pos(1)));
+    }
+
+    @Test
+    void aGeneratorCellCarriesPowerWithNoLoss() {
+        start(0);
+        conductor(pos(1), GENERATOR_CELL);
+        conductor(pos(2), GENERATOR_CELL);
+        copper(3, 3);
+        contact(4);
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(pos(4)));
+    }
+
+    @Test
+    void aGeneratorCellIsNoStartOfALine() {
+        PowerNetwork network = new PowerNetwork(1);
+        network.addConductor(pos(0), GENERATOR);
+        network.addConductor(pos(1), GENERATOR_CELL);
+        assertEquals(2, network.conductorCount());
+        assertEquals(1, network.sourceCount());
+
+        start(0);
+        copper(1, 4);
+        conductor(pos(5), GENERATOR_CELL);
+        contact(6);
+        compute(DEFAULTS);
+        assertEquals(100, losses.get(pos(6)));
+    }
+
+    @Test
+    void aKeptTripPricesTheLineAfterATripAndOnARebuild() {
+        copperLine(40);
+        Start[] candidates = {Start.KEPT_TRIP};
+        assertFalse(ConduitPaths.selectStarts(candidates, starts));
+        compute(DEFAULTS);
+        assertEquals(1000, losses.get(pos(41)));
+
+        starts.set(0, false);
+        assertTrue(ConduitPaths.selectStarts(candidates, starts));
+        compute(DEFAULTS);
+        long price = ConduitLoss.price(800, losses.get(pos(41)));
+        assertEquals(889L, ConduitLoss.wholeFe(price));
+        assertEquals(10, ConduitLoss.percent(800, price));
+    }
+
+    @Test
+    void anAvailableSourceAlonePricesTheLineBesideAKeptTrip() {
+        idleGenerator(0);
+        copper(1, 40);
+        start(41);
+        copper(42, 42);
+        contact(43);
+        Start[] candidates = {Start.AVAILABLE, Start.KEPT_TRIP};
+        assertTrue(ConduitPaths.selectStarts(candidates, starts));
+        compute(DEFAULTS);
+        assertEquals(1025, losses.get(pos(43)));
+
+        candidates[0] = Start.NONE;
+        assertTrue(ConduitPaths.selectStarts(candidates, starts));
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(pos(43)));
+    }
+
+    @Test
+    void allKeptTripsPriceLinesWhenNoSourceIsAvailable() {
+        idleGenerator(0);
+        copper(1, 4);
+        idleGenerator(5);
+        long left = BlockPos.asLong(1, 1, 0);
+        long right = BlockPos.asLong(4, 1, 0);
+        contact(left, left);
+        contact(right, right);
+        Start[] candidates = {Start.KEPT_TRIP, Start.KEPT_TRIP};
+        assertTrue(ConduitPaths.selectStarts(candidates, starts));
+        compute(DEFAULTS);
+        assertEquals(25, losses.get(left));
+        assertEquals(25, losses.get(right));
+    }
+
+    @Test
+    void aFuelledSourceWithNoOfferDoesNotChangeTheSettledStarts() {
+        idleGenerator(0);
+        start(1);
+        idleGenerator(2);
+        Start[] candidates = {
+            Start.KEPT_TRIP,
+            ConduitPaths.startFor(false, true, 200),
+            ConduitPaths.startFor(false, true, 0)
+        };
+        // The feed already chose the only giver. Another sums pass must keep that choice.
+        assertFalse(ConduitPaths.selectStarts(candidates, starts));
+        assertFalse(starts.getBoolean(0));
+        assertTrue(starts.getBoolean(1));
+        assertFalse(starts.getBoolean(2));
+
+        assertEquals(Start.AVAILABLE, ConduitPaths.startFor(true, true, 0));
+        assertEquals(Start.NONE, ConduitPaths.startFor(true, false, 0));
+        assertEquals(Start.AVAILABLE, ConduitPaths.startFor(false, false, 10));
     }
 
     @Test

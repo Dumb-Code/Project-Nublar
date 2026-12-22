@@ -76,6 +76,45 @@ public final class PowerInteropGameTests {
         throw new AssertionError("No instances");
     }
 
+    /** A cable placed after the first scan receives a push before the next periodic scan. */
+    public static void largeGeneratorBasePushesToANewCableOnTheNextTick(GameTestHelper helper) {
+        assertLookupBridged(helper);
+        EnergyStorage basic = placeGenerator(helper, GENERATOR).getEnergyStorage();
+        basic.setEnergy(5000);
+        BlockPos creativePos = GENERATOR.east(4);
+        helper.setBlock(creativePos, BlockInit.CREATIVE_GENERATOR.get());
+        EnergyStorage creative =
+                helper.getBlockEntity(creativePos, GeneratorBlockEntity.class).getEnergyStorage();
+        BlockPos creativeCable = creativePos.east();
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertValueEqual(basic.getEnergy(), 5000, "Basic before push");
+                            helper.assertValueEqual(
+                                    creative.getEnergy(), 99_999, "Creative before push");
+                            placeCable(helper, CABLE).receiveOnly();
+                            placeCable(helper, creativeCable).receiveOnly();
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertPush(helper, CABLE, 200);
+                            assertPush(helper, creativeCable, 256);
+                            helper.assertValueEqual(basic.getEnergy(), 4800, "Basic after push");
+                            helper.assertValueEqual(
+                                    creative.getEnergy(), 99_743, "Creative after push");
+                        })
+                .thenSucceed();
+    }
+
+    private static void assertPush(GameTestHelper helper, BlockPos pos, int expectedFe) {
+        TestCableBlockEntity cable = helper.getBlockEntity(pos, TestCableBlockEntity.class);
+        helper.assertValueEqual(cable.takenFe(), 0L, "FE pulled by the cable at " + pos);
+        helper.assertValueEqual(cable.heldFe(), expectedFe, "FE pushed to the cable at " + pos);
+    }
+
     /**
      * A cable carries a generator's energy into a machine (spec F1.11, "Outside cables"): a Basic
      * Generator with coal, a cable east of it at the height of a Test Machine's upper cell, and the

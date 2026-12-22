@@ -48,7 +48,7 @@ class RestartableAnimationControllerTest {
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("move.walk");
     /** The leg's angle at the end of the walk clip, in radians. */
     private static final double RAMP = 0.7D;
-    /** The walk: one second, the leg turns linearly from 0 to {@link #RAMP} (keyframes as GeckoLib 5.5.6 bakes). */
+    /** The walk: one second, the leg turns linearly from 0 to {@link #RAMP} (keyframes as GeckoLib 5.5.8 bakes). */
     private static final Animation CLIP = Animation.create("move.walk", 1D, LoopType.LOOP, new BoneAnimation[] {
             new BoneAnimation("leg", new KeyframeStack(ramp(0D, RAMP), ramp(0D, 0D), ramp(0D, 0D)),
                     KeyframeStack.EMPTY, KeyframeStack.EMPTY)},
@@ -77,6 +77,8 @@ class RestartableAnimationControllerTest {
     private double gaitRate = 1D;
     /** Plays the ease-in at the gait rate too: the speed rule before Task 56, to show the jump it gave. */
     private boolean easeInAtGaitRate;
+    /** Stops with GeckoLib's own {@code STOP}, not the blend to rest, to show the difference. */
+    private boolean bareStop;
     /** Animatable age in ticks; each frame is a third of a tick (60 fps). */
     private double age;
     private final Animatable animatable = new Animatable();
@@ -131,11 +133,12 @@ class RestartableAnimationControllerTest {
 
     /**
      * The controller's handler, as {@link DinoAnimator#movement}: while {@link #moving}, the walk by the Task 56
-     * speed rule (or, with {@link #easeInAtGaitRate}, the rule before it), else the blend to rest.
+     * speed rule (or, with {@link #easeInAtGaitRate}, the rule before it), else the blend to rest
+     * (or, with {@link #bareStop}, GeckoLib's own stop).
      */
     private PlayState handle(AnimationTest<Animatable> test) {
         if (!this.moving) {
-            return DinoAnimator.blendToRest(test);
+            return this.bareStop ? PlayState.STOP : DinoAnimator.blendToRest(test);
         }
         if (this.easeInAtGaitRate) {
             test.controller().setAnimationSpeed(this.gaitRate);
@@ -212,23 +215,46 @@ class RestartableAnimationControllerTest {
     }
 
     /**
-     * Molang reads {@code query.anim_time} from the controller's clip time. During the blend it stays the time of the
-     * stop pose, so a bone moved by a Molang expression of the time holds its pose too; after it, nothing plays.
+     * Why {@link DinoAnimator#blendToRest} stays on GeckoLib 5.5.8. After the clip's first loop
+     * wrap, GeckoLib's own stop blends to rest from the clip's end pose, not from the pose on
+     * screen, so the leg jumps on the second frame. It also blends at the controller's speed, so
+     * after a grazing walk (rate 0.25) it lasts 60 frames, not 15. That walk stops before its first
+     * loop wrap: the from-point of its start is still set, so the leg moves from rest, not to it.
      */
     @Test
-    void theBlendKeepsTheStopTimeForMolang() {
-        walk(PAST_A_LOOP_WRAP + 10);
-        double stopTime = this.controller.getCurrentAnimationTime();
-        assertNotEquals(0D, stopTime);
+    void geckoLibsOwnStopIsNotTheBlendToRest() {
+        double stopPose = walk(PAST_A_LOOP_WRAP + 10);
+        assertEquals(0.28D, stopPose, 1.0E-5D, "the leg when the walk stops");
         this.moving = false;
-        for (int i = 0; i < BLEND_FRAMES; i++) {
-            frame();
-            assertEquals(stopTime, this.controller.getCurrentAnimationTime(), 1.0E-9D, "frame " + i);
+        this.bareStop = true;
+        assertEquals(0.28D, legAngle(frame()), 1.0E-5D,
+                "the first frame repeats the last walk frame");
+        double second = legAngle(frame());
+        assertEquals(0.653_33D, second, 0.05D, "the end pose, 0.7, one blend frame of 15 on");
+        assertTrue(Math.abs(second - stopPose) > 0.2D,
+                "a jump from the stop pose: " + stopPose + " to " + second);
+        assertTrue(endsWithin(20), "the blend at speed 1 is over");
+
+        this.walkClip = STRIDE;
+        this.gaitRate = GRAZE_RATE;
+        walk(30);
+        this.moving = false;
+        for (int i = 0; i < 29; i++) {
+            assertNotNull(frame(), "the slow blend still plays on frame " + i);
         }
-        // The blend ends on the next frame or the one after (the frame times add up in floating point).
-        frame();
-        frame();
-        assertEquals(0D, this.controller.getCurrentAnimationTime(), "nothing plays after the blend");
+        double thirtieth = legAngle(frame());
+        assertTrue(Math.abs(thirtieth) > 0.1D, "the leg is still away from rest: " + thirtieth);
+        assertTrue(endsWithin(40), "the slow blend is over within 70 frames");
+    }
+
+    /** Plays up to {@code frames} frames; returns whether the controller stopped on one of them. */
+    private boolean endsWithin(int frames) {
+        for (int i = 0; i < frames; i++) {
+            if (frame() == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A stop when nothing plays has nothing to blend: it ends at once. */

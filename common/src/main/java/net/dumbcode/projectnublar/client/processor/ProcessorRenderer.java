@@ -5,6 +5,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
@@ -32,13 +33,23 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
 
     private static final Identifier LIGHTS_OFF =
             Constants.modLoc("textures/block/processor_lights_off.png");
+    private static final Identifier DYE_MASK =
+            Constants.modLoc("textures/block/processor_dye_mask.png");
+    // Match the housing in processor_dark.png (D540).
+    private static final float UNLIT_SHADE = 0.835F;
     private static final int EXTRACTION = 0;
     private final ItemModelResolver itemModelResolver;
 
     /** Creates the renderer for the Processor master. */
     public ProcessorRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, LOOK);
+        super(context, LOOK, DYE_MASK);
         this.itemModelResolver = context.itemModelResolver();
+    }
+
+    /** Darkens the dye with the housing when the power goes out. */
+    @Override
+    protected int tintColour(ProcessorBlockEntity machine, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
     }
 
     @Override

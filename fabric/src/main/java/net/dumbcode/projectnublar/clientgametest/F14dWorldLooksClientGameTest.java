@@ -13,13 +13,13 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.client.sequencer.SequencerScreenState;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -395,8 +395,8 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
                     && !machine.isDark()
                     && !machine.screenOpen()
                     && !machine.getBlockState().getValue(MachineBlock.ANIMATED)
-                    && machine.dyeColor() == dye
-                    && SequencerDyeCache.client().colour(MASTER) == dye;
+                    && machine.dye().body() == dye
+                    && MachineDyeCache.client().dye(MASTER).body() == dye;
         });
         fixture.world.getConnection().waitForChunksRender();
         context.runOnClient(client -> GeneratorLookClientGameTest.requireInView(client, MASTER));
@@ -456,8 +456,8 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
                             && !machine.isDark()
                             && machine.screenOpen() == opening
                             && machine.getBlockState().getValue(MachineBlock.ANIMATED)
-                            && machine.dyeColor() == dye
-                            && SequencerDyeCache.client().colour(MASTER) == dye
+                            && machine.dye().body() == dye
+                            && MachineDyeCache.client().dye(MASTER).body() == dye
                             && screens instanceof SequencerScreenState view
                             && Math.abs(view.doorAngle() - angle) < 0.01,
                     "Wrong door angle, paint or power at " + name);
