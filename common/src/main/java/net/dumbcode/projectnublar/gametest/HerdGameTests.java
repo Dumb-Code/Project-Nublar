@@ -1101,7 +1101,7 @@ public final class HerdGameTests {
      * ({@link HerdMoveControl#ghostExempt}), is allowed inside the minimum (lead decision, playtest 2 fix P8b)
      * and its count starts over.
      */
-    private static void checkSpacing(GameTestHelper helper, List<Dinosaur> animals, int[][] close) {
+    static void checkSpacing(GameTestHelper helper, List<Dinosaur> animals, int[][] close) {
         for (int i = 0; i < animals.size(); i++) {
             for (int j = i + 1; j < animals.size(); j++) {
                 Dinosaur a = animals.get(i);
@@ -1210,7 +1210,7 @@ public final class HerdGameTests {
 
     /** The part of a travel test that differs per test: its own checks and its pass condition. */
     @FunctionalInterface
-    private interface JourneyCheck {
+    interface JourneyCheck {
         /**
          * Runs on every tick after the journey started, after the shared wall check. Fails the test through
          * {@code helper.fail} if one of the test's rules breaks.
@@ -1230,7 +1230,7 @@ public final class HerdGameTests {
      * set to {@link #MORNING_DAY_TIME} at the start (P13a fix round 1): in its sleep window the leader lies down until
      * the window ends and the journey pauses (ruling Q2), which would time the test out.
      */
-    private static void runJourney(GameTestHelper helper, List<Dinosaur> animals, BlockPos goal, int limitTicks,
+    static void runJourney(GameTestHelper helper, List<Dinosaur> animals, BlockPos goal, int limitTicks,
                                    String failure, Runnable everyTick, JourneyCheck check) {
         helper.setTime(MORNING_DAY_TIME);
         long[] clock = {0L, -1L}; // ticks, tick the journey started
@@ -1367,7 +1367,7 @@ public final class HerdGameTests {
     }
 
     /** The herd centre lies within {@link #GOAL_TOLERANCE} of the goal: the leader arrived there and the area recentred on it. */
-    private static boolean centreNearGoal(GameTestHelper helper, DinoGroup group, BlockPos goal) {
+    static boolean centreNearGoal(GameTestHelper helper, DinoGroup group, BlockPos goal) {
         Vec3 centre = helper.relativeVec(new Vec3(group.centreX(), 0D, group.centreZ()));
         double dx = centre.x - (goal.getX() + 0.5D);
         double dz = centre.z - (goal.getZ() + 0.5D);
@@ -1398,7 +1398,7 @@ public final class HerdGameTests {
      * need bars, full hunger and thirst and stamina at the species' {@code energy}. Its first
      * server tick applies its species stats and keeps those bars.
      */
-    private static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos,
+    static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos,
                                   double aggressionGene) {
         Dinosaur dinosaur = helper.spawn(type, pos);
         DinoData data = new DinoData();

@@ -251,7 +251,7 @@ final class ContextSteering {
      * @param wanted the walker's wanted ground speed, in blocks per tick
      * @param ahead  the mate's ground speed along the heading (0 or more)
      * @param free   free distance from the walker to the mate's hard minimum along the heading
-     * @param floor  the ground speed of the slowest walk ({@link GroundSpeed#MIN_WALK_MODIFIER})
+     * @param floor  the ground speed of the slowest walk ({@link GroundSpeed#minWalkModifier})
      * @return the ground speed to walk, at most {@code wanted}; 0 to stand
      */
     static double matchedSpeed(double wanted, double ahead, double free, double floor) {

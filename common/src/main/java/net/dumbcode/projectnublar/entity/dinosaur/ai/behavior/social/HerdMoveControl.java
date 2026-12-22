@@ -61,9 +61,9 @@ import java.util.UUID;
  * let the body coast on 1.2 times its last move: 0.24 blocks at the catch-up speed, {@link GroundSpeed}).
  * Speeds: the ground speed is quadratic in the modifier ({@link GroundSpeed}: 0.050 blocks per tick at the
  * graze speed 0.6, 0.088 at the journey speed 0.8, 0.20 at the catch-up speed 1.2); the slow-down factors
- * act on the ground speed, and a steering member never walks below {@link GroundSpeed#MIN_WALK_MODIFIER}
- * (the walk animation's floor). So spacing (T4) and fitting (T8) hold between evaluations and on
- * vanilla paths too. While steering, a guard stop at blocks counts as a blocked tick (lead decision 14:
+ * act on the ground speed, and no walk, steered or on a path, is below {@link GroundSpeed#minWalkModifier}
+ * (the walk animation's floor for the animal's own speed, {@link #setWantedPosition}). So spacing (T4) and
+ * fitting (T8) hold between evaluations and on vanilla paths too. While steering, a guard stop at blocks counts as a blocked tick (lead decision 14:
  * blocked by blocks is stuck), so a corner the probes miss still leads to a fallback path. A fallback path the
  * guard holds for {@link #PATH_HOLD_TICKS} is stopped ({@link #holdPath}): vanilla's own stuck detection is
  * blind while the guard keeps the speed at 0. Herd work is timed.
@@ -780,6 +780,18 @@ public class HerdMoveControl extends MoveControl {
         HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
     }
 
+    /**
+     * Sets the point to walk to, at no less than the least walk modifier of this animal
+     * ({@link GroundSpeed#minWalkModifier}). Vanilla navigation calls this in each tick of a path, so the one floor
+     * holds every path walk, also with a modifier that is too slow for a slow species. A modifier of 0 is a stop and
+     * stays 0: the body turns on the spot ({@link GroundSpeed#pathModifier}).
+     */
+    @Override
+    public void setWantedPosition(double x, double y, double z, double speedModifier) {
+        double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        super.setWantedPosition(x, y, z, GroundSpeed.pathModifier(speedModifier, attribute));
+    }
+
     /** Drops the walk of a lone lab hatchling that would leave its home, and gives it no move in this tick. */
     private void stopAtHomeEdge() {
         this.mob.getNavigation().stop();
@@ -793,9 +805,9 @@ public class HerdMoveControl extends MoveControl {
         return Math.max(EVALUATE_EVERY_TICKS, spread);
     }
 
-    /** The ground speed of the slowest walk ({@link GroundSpeed#MIN_WALK_MODIFIER}) for this attribute. */
+    /** The ground speed of the slowest walk ({@link GroundSpeed#minWalkModifier}) for this attribute. */
     private static double walkFloor(double attribute) {
-        return GroundSpeed.groundSpeed(GroundSpeed.MIN_WALK_MODIFIER, attribute);
+        return GroundSpeed.groundSpeed(GroundSpeed.minWalkModifier(attribute), attribute);
     }
 
     /**
@@ -813,7 +825,7 @@ public class HerdMoveControl extends MoveControl {
         }
         double matched = ContextSteering.matchedSpeed(fullPerTick, bodies.speedAlong(ahead, hx, hz),
                 bodies.freeTo(self, ahead, hx, hz), walkFloor(attribute));
-        return GroundSpeed.groundSpeed(GroundSpeed.walkModifier(GroundSpeed.modifierFor(matched, attribute)), attribute);
+        return GroundSpeed.groundSpeed(GroundSpeed.walkModifier(GroundSpeed.modifierFor(matched, attribute), attribute), attribute);
     }
 
     /** One tick of context steering toward (targetX, targetZ): evaluate when due, then walk the heading. */
@@ -821,7 +833,8 @@ public class HerdMoveControl extends MoveControl {
                             double targetX, double targetZ, double speed) {
         this.lastTargetX = targetX;
         this.lastTargetZ = targetZ;
-        if (GroundSpeed.walkModifier(speed) <= 0D) {
+        double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        if (GroundSpeed.walkModifier(speed, attribute) <= 0D) {
             // Held back (speed 0, or under the stop threshold: the slow-down factors only lower it): waiting,
             // wherever the body stands (checked before arrival, so it reports as waiting). A deliberate wait,
             // not a yield: it does not count against MAX_WAIT_TICKS.
@@ -872,7 +885,6 @@ public class HerdMoveControl extends MoveControl {
             return;
         }
         // stopTicks is settled below: a matched stand counts on, an easing-in stand or a walk clears it.
-        double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
         double hx = ContextSteering.dirX(this.heading);
         double hz = ContextSteering.dirZ(this.heading);
         // The free distance every tick (P12b; before, only at evaluations, so the slow-down stepped): blocks
@@ -886,12 +898,12 @@ public class HerdMoveControl extends MoveControl {
         if (ahead >= 0 && bodies.predictedMoving(self, ahead)) {
             // P12b: closing on a moving mate ahead, match its speed early and smoothly (motion cause 2).
             // A stand only the matching causes (the unmatched speed would walk) is a wait for the mate.
-            matchHolds = GroundSpeed.walkModifier(GroundSpeed.modifierFor(ground, attribute)) > 0D;
+            matchHolds = GroundSpeed.walkModifier(GroundSpeed.modifierFor(ground, attribute), attribute) > 0D;
             ground = ContextSteering.matchedSpeed(ground, bodies.speedAlong(ahead, hx, hz), memberFree, walkFloor(attribute));
         }
         // Floored at the walk animation's modifier, or the body stands if it is under the stop threshold (a
         // follower easing into its slot behind a stopped leader, or matched behind a mate slower than the floor).
-        double wanted = GroundSpeed.walkModifier(GroundSpeed.modifierFor(ground, attribute));
+        double wanted = GroundSpeed.walkModifier(GroundSpeed.modifierFor(ground, attribute), attribute);
         if (wanted <= 0D) {
             if (matchHolds) {
                 // P12b fix round 1: matched behind a mate slower than the floor, counted like a yield, so a mate
@@ -939,7 +951,7 @@ public class HerdMoveControl extends MoveControl {
         // of the others: the most it will walk this evaluation (the floor can lift a slow wanted speed; the
         // slow-down factors only lower it), matched per heading to a moving mate ahead (P12b, maskedSpeed).
         double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        double fullPerTick = GroundSpeed.groundSpeed(GroundSpeed.walkModifier(speed), attribute);
+        double fullPerTick = GroundSpeed.groundSpeed(GroundSpeed.walkModifier(speed, attribute), attribute);
         double width = this.mob.getBbWidth();
         double spacing = HerdArea.grazeSpacing(HerdSpacing.personalSpace(width, width));
         // Spec danger "a member within the graze spacing" applies while grazing; travel slots are 3.2 to 4.2 apart (Gallimimus),

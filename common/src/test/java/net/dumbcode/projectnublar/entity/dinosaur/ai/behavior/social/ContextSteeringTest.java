@@ -291,7 +291,7 @@ class ContextSteeringTest {
 
     /** The ground speed the walker really walks for a matched speed: under the stop threshold it stands, else the floor lifts it. */
     private static double walked(double matched) {
-        return GroundSpeed.groundSpeed(GroundSpeed.walkModifier(GroundSpeed.modifierFor(matched, ATTRIBUTE)), ATTRIBUTE);
+        return GroundSpeed.groundSpeed(GroundSpeed.walkModifier(GroundSpeed.modifierFor(matched, ATTRIBUTE), ATTRIBUTE), ATTRIBUTE);
     }
 
     @Test

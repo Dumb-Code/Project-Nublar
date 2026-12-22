@@ -19,9 +19,10 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * <p>
  * Every slow-down factor is meant for the ground speed, so the modifier takes its square root
  * ({@link #modifierFactor}). The client plays the walk animation only while the synced velocity (the stored
- * one, {@code 0.546 d}) has {@code (|vx| + |vz|) / 2 >= 0.005} ({@code DinosaurRenderer}), so a steering
- * member is never driven below {@link #MIN_WALK_MODIFIER}: under {@link #WALK_STOP_MODIFIER} it stands
- * instead ({@link #walkModifier}).
+ * one, {@code 0.546 d}) has {@code (|vx| + |vz|) / 2 >= 0.005} ({@code DinosaurRenderer}), so a walking
+ * animal is never driven below {@link #MIN_WALK_BLOCKS_PER_TICK}, whatever its own speed is
+ * ({@link #minWalkModifier}); a steering member with a much lower wanted speed stands instead
+ * ({@link #walkModifier}).
  */
 final class GroundSpeed {
 
@@ -48,14 +49,21 @@ final class GroundSpeed {
      */
     static final double WALK_ANIMATION_BLOCKS_PER_TICK = 2D * WALK_ANIMATION_VELOCITY / VELOCITY_KEPT;
     /**
-     * The least modifier a steering member walks at. The threshold modifier is
+     * The least modifier an animal with the attribute 0.25 or more walks at. The threshold modifier is
      * {@code sqrt(0.0183 / 2.20) / 0.25 = 0.36}; 0.45 moves 0.0279 blocks per tick, which is 1.52 times the
      * threshold on an axis heading and 2.15 times on a diagonal ({@code GroundSpeedTest}): room for the
      * velocity sync, a step up or a turn.
      */
     static final double MIN_WALK_MODIFIER = 0.45D;
-    /** Below this wanted modifier (a fifth of the floor's ground speed) a steering member stands instead of creeping. */
+    /**
+     * Below this wanted modifier (a fifth of the floor's ground speed) a steering member with the attribute 0.25
+     * or more stands instead of creeping. A slower animal stops at the same share of its own floor.
+     */
     static final double WALK_STOP_MODIFIER = 0.2D;
+    /** The attribute that {@link #MIN_WALK_MODIFIER} is tuned for. */
+    private static final double TUNED_ATTRIBUTE = 0.25D;
+    /** The least ground speed of a walk, for every species: 0.0279 blocks per tick. */
+    static final double MIN_WALK_BLOCKS_PER_TICK = groundSpeed(MIN_WALK_MODIFIER, TUNED_ATTRIBUTE);
     /**
      * A stored horizontal velocity (what is left after friction, {@link #storedVelocity}) above this counts as
      * moving: the walking threshold {@link HerdBodies#WALKING_SPEED} after friction, 0.0055. The slowest herd
@@ -73,8 +81,15 @@ final class GroundSpeed {
         return BLOCKS_PER_SPEED_SQUARED * speed * speed;
     }
 
-    /** The speed modifier that moves {@code groundSpeed} blocks per tick: the inverse of {@link #groundSpeed}. */
+    /**
+     * The speed modifier that moves {@code groundSpeed} blocks per tick: the inverse of {@link #groundSpeed}. 0
+     * for an attribute of 0 (a strong slowness effect): no modifier moves that animal, and a division would make
+     * its speed NaN.
+     */
     static double modifierFor(double groundSpeed, double attribute) {
+        if (attribute <= 0D) {
+            return 0D;
+        }
         return Math.sqrt(groundSpeed / BLOCKS_PER_SPEED_SQUARED) / attribute;
     }
 
@@ -94,13 +109,31 @@ final class GroundSpeed {
     }
 
     /**
-     * The modifier a steering member walks at for a wanted one: 0 (stand) under {@link #WALK_STOP_MODIFIER},
-     * otherwise at least {@link #MIN_WALK_MODIFIER}, so the walk animation plays whenever the body moves.
+     * The least modifier an animal with this {@code MOVEMENT_SPEED} walks at: {@link #MIN_WALK_MODIFIER}, or more
+     * for a slow animal, so that it still moves {@link #MIN_WALK_BLOCKS_PER_TICK}.
      */
-    static double walkModifier(double wanted) {
-        if (wanted < WALK_STOP_MODIFIER) {
+    static double minWalkModifier(double attribute) {
+        return Math.max(MIN_WALK_MODIFIER, modifierFor(MIN_WALK_BLOCKS_PER_TICK, attribute));
+    }
+
+    /**
+     * The modifier of a walk to a wanted position: at least {@link #minWalkModifier}. A wanted 0 (or less) stays 0:
+     * navigation stops the body with it, to turn on the spot at an edge or a hazard.
+     */
+    static double pathModifier(double wanted, double attribute) {
+        return wanted <= 0D ? 0D : Math.max(minWalkModifier(attribute), wanted);
+    }
+
+    /**
+     * The modifier a steering member walks at for a wanted one: 0 (stand) under the stop share of its floor
+     * ({@link #WALK_STOP_MODIFIER} to {@link #MIN_WALK_MODIFIER}), otherwise at least {@link #minWalkModifier}, so
+     * the walk animation plays whenever the body moves.
+     */
+    static double walkModifier(double wanted, double attribute) {
+        double floor = minWalkModifier(attribute);
+        if (wanted < floor * WALK_STOP_MODIFIER / MIN_WALK_MODIFIER) {
             return 0D;
         }
-        return Math.max(MIN_WALK_MODIFIER, wanted);
+        return Math.max(floor, wanted);
     }
 }

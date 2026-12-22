@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -302,7 +303,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.askingUntil = UNSET;
             return;
         }
-        if (isStuck(control, arc, now)) {
+        if (isStuck(entity, control, arc, now)) {
             LeaderTrail.TrailPoint ahead = trail.pointAt(Math.min(arc + FALLBACK_AHEAD, trail.headArc()));
             if (requestFallback(level, entity, group, control, ahead.x(), ahead.y(), ahead.z(), TravelOrder.CATCH_UP_SPEED)) {
                 this.askingUntil = UNSET;
@@ -345,7 +346,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         double distance = horizontalDistance(entity, spot.x(), spot.z());
         boolean there = distance <= SPOT_TOLERANCE;
-        if (!there && isStuck(control, -distance, now)) {
+        if (!there && isStuck(entity, control, -distance, now)) {
             if (distance > FALLBACK_MIN_DISTANCE) {
                 if (requestFallback(level, entity, group, control, spot.x(), this.restY, spot.z(), GRAZE_SPEED)) {
                     this.askingUntil = UNSET;
@@ -467,7 +468,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 // stands anyway once it cannot get on (blocked, or a yield that outlasted the time-out): no
                 // fallback path inside the area, or every member in a tight place would path to the centre.
                 this.standHere = roomBeside(level, entity, group, control)
-                        || stuck(control, -horizontalDistance(entity, centreX, centreZ), now);
+                        || stuck(entity, control, -horizontalDistance(entity, centreX, centreZ), now);
                 if (!this.standHere) {
                     control.steerTo(centreX, centreZ, GRAZE_SPEED);
                     return;
@@ -488,7 +489,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.fallbacksForSpot = 0;
             return;
         }
-        if (isStuck(control, -distance, now)) {
+        if (isStuck(entity, control, -distance, now)) {
             if (distance <= FALLBACK_MIN_DISTANCE) {
                 // Stuck close by: this place is the spot now (stay put), but only if it keeps the graze
                 // spacing from every other reserved spot (the spot rule, T2); otherwise pick again.
@@ -572,7 +573,8 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Spec "Stuck": less than 0.5 blocks of progress in 40 ticks while not waiting, or every heading masked
+     * Spec "Stuck": less than 0.5 blocks of progress in 40 ticks (longer for a slow animal,
+     * {@link ProgressMonitor#windowTicks}) while not waiting, or every heading masked
      * by blocks for {@link #BLOCKED_FALLBACK_TICKS} (lead decision 14). Waiting means held back on purpose
      * or yielding to members, and a yield counts as blocked after {@link ContextSteering#MAX_WAIT_TICKS}
      * ({@link HerdMoveControl#isWaiting}), so a stop behind members always ends here. Once stuck, the
@@ -581,25 +583,30 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
      *
      * @return {@code true} while the member should ask for a fallback path this tick
      */
-    private boolean isStuck(HerdMoveControl control, double measure, long now) {
-        if (stuck(control, measure, now)) {
-            this.askingUntil = now + ProgressMonitor.WINDOW_TICKS;
+    private boolean isStuck(E entity, HerdMoveControl control, double measure, long now) {
+        if (stuck(entity, control, measure, now)) {
+            this.askingUntil = now + stuckWindow(entity);
         }
         return now < this.askingUntil;
     }
 
     /** The stuck rule of {@link #isStuck} alone: this tick's progress measured, no fallback path asked for. */
-    private boolean stuck(HerdMoveControl control, double measure, long now) {
-        boolean stuck = this.progress.update(measure, control.isWaiting(), now)
+    private boolean stuck(E entity, HerdMoveControl control, double measure, long now) {
+        boolean stuck = this.progress.update(measure, control.isWaiting(), now, stuckWindow(entity))
                 || control.blockedTicks() >= BLOCKED_FALLBACK_TICKS;
         control.markProgress(this.progress.lastProgressTick());
         return stuck;
     }
 
+    /** The stuck window for the animal's own pace. */
+    private static int stuckWindow(Dinosaur entity) {
+        return ProgressMonitor.windowTicks(entity.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
     /** Steer to a fixed point the leader stood at; when stuck, a fallback path there. */
     private void walkTo(ServerLevel level, E entity, DinoGroup group, HerdMoveControl control,
                         double x, double y, double z, double speed, long now) {
-        if (isStuck(control, -horizontalDistance(entity, x, z), now)) {
+        if (isStuck(entity, control, -horizontalDistance(entity, x, z), now)) {
             if (requestFallback(level, entity, group, control, x, y, z, speed)) {
                 this.askingUntil = UNSET;
             }

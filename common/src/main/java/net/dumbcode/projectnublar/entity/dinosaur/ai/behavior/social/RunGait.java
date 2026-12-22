@@ -6,8 +6,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * <p>
  * Ground speed is quadratic in the speed setting, so the threshold is a ground speed: the one of setting 1.0,
  * between the herd's walks (graze 0.6, roaming journey 0.8) and its runs (urgent trips and catch-up 1.2,
- * chases 1.5). Hysteresis: a walker starts to run above the speed of {@link #ENTER_MODIFIER}, a runner walks
- * again below the speed of {@link #EXIT_MODIFIER}, so the animation does not flicker at the threshold.
+ * chases 1.5 to 1.85, by species). Hysteresis: a walker starts to run above the speed of
+ * {@link #ENTER_MODIFIER}, a runner walks again below the speed of {@link #EXIT_MODIFIER}, so the animation does
+ * not flicker at the threshold.
  * <p>
  * The leg cycle rate that keeps the feet in pace with this speed is the client's ({@code MovementGait}, fix P12a).
  * <p>
@@ -18,6 +19,12 @@ public final class RunGait {
     static final double ENTER_MODIFIER = 1.05D;
     /** A runner walks below the ground speed of this setting. */
     static final double EXIT_MODIFIER = 0.95D;
+    /**
+     * No animal runs at this ground speed or below it, however slow its own pace is: the walk floor
+     * ({@link GroundSpeed#MIN_WALK_BLOCKS_PER_TICK}) with the margin of {@link #ENTER_MODIFIER}, because the smoothed
+     * speed of the client reads up to a tenth more than the walk.
+     */
+    static final double SLOWEST_RUN = GroundSpeed.MIN_WALK_BLOCKS_PER_TICK * ENTER_MODIFIER * ENTER_MODIFIER;
     /**
      * A walk drains this fraction of the species' stamina drain (P13b, ruling Q3: 25 % less than before, so a
      * Gallimimus on a roaming journey walks about 82 blocks from the start minimum of 150 to tired, 80; 62 before).
@@ -35,6 +42,9 @@ public final class RunGait {
      * @param attribute   the animal's {@code MOVEMENT_SPEED} attribute
      */
     public static boolean running(boolean wasRunning, double groundSpeed, double attribute) {
+        if (groundSpeed <= SLOWEST_RUN) {
+            return false;
+        }
         if (wasRunning) {
             return groundSpeed >= GroundSpeed.groundSpeed(EXIT_MODIFIER, attribute);
         }

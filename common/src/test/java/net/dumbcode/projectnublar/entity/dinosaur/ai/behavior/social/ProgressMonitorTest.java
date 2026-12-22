@@ -12,7 +12,7 @@ class ProgressMonitorTest {
     void firstUpdateOnlySetsTheBaseline() {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
-        assertFalse(monitor.update(0D, false, 7L));
+        assertFalse(monitor.update(0D, false, 7L, ProgressMonitor.WINDOW_TICKS));
         assertEquals(7L, monitor.lastProgressTick());
     }
 
@@ -21,7 +21,7 @@ class ProgressMonitorTest {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
         for (long tick = 0L; tick <= 200L; tick++) {
-            assertFalse(monitor.update(tick * 0.1D, false, tick), "stalled at tick " + tick);
+            assertFalse(monitor.update(tick * 0.1D, false, tick, ProgressMonitor.WINDOW_TICKS), "stalled at tick " + tick);
         }
     }
 
@@ -29,20 +29,20 @@ class ProgressMonitorTest {
     void lessThanHalfABlockIn40TicksIsStuck() {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
-        monitor.update(0D, false, 0L);
+        monitor.update(0D, false, 0L, ProgressMonitor.WINDOW_TICKS);
         for (long tick = 1L; tick < ProgressMonitor.WINDOW_TICKS; tick++) {
-            assertFalse(monitor.update(0.4D, false, tick));
+            assertFalse(monitor.update(0.4D, false, tick, ProgressMonitor.WINDOW_TICKS));
         }
-        assertTrue(monitor.update(0.4D, false, ProgressMonitor.WINDOW_TICKS));
+        assertTrue(monitor.update(0.4D, false, ProgressMonitor.WINDOW_TICKS, ProgressMonitor.WINDOW_TICKS));
     }
 
     @Test
     void waitingIsNotStuck() {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
-        monitor.update(0D, false, 0L);
+        monitor.update(0D, false, 0L, ProgressMonitor.WINDOW_TICKS);
         for (long tick = 1L; tick <= 100L; tick++) {
-            assertFalse(monitor.update(0D, true, tick));
+            assertFalse(monitor.update(0D, true, tick, ProgressMonitor.WINDOW_TICKS));
         }
     }
 
@@ -50,20 +50,42 @@ class ProgressMonitorTest {
     void stuckFiresOnceThenStartsANewWindow() {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
-        monitor.update(0D, false, 0L);
-        assertTrue(monitor.update(0D, false, 40L));
-        assertFalse(monitor.update(0D, false, 41L));
-        assertTrue(monitor.update(0D, false, 80L));
+        monitor.update(0D, false, 0L, ProgressMonitor.WINDOW_TICKS);
+        assertTrue(monitor.update(0D, false, 40L, ProgressMonitor.WINDOW_TICKS));
+        assertFalse(monitor.update(0D, false, 41L, ProgressMonitor.WINDOW_TICKS));
+        assertTrue(monitor.update(0D, false, 80L, ProgressMonitor.WINDOW_TICKS));
     }
 
     @Test
     void aMemberStuckForSeveralWindowsKeepsItsLastProgressTick() {
         ProgressMonitor monitor = new ProgressMonitor();
         monitor.reset(Double.NaN, 0L);
-        monitor.update(0D, false, 5L);
-        assertTrue(monitor.update(0D, false, 45L));
-        assertTrue(monitor.update(0D, false, 85L));
-        assertTrue(monitor.update(0D, false, 125L));
+        monitor.update(0D, false, 5L, ProgressMonitor.WINDOW_TICKS);
+        assertTrue(monitor.update(0D, false, 45L, ProgressMonitor.WINDOW_TICKS));
+        assertTrue(monitor.update(0D, false, 85L, ProgressMonitor.WINDOW_TICKS));
+        assertTrue(monitor.update(0D, false, 125L, ProgressMonitor.WINDOW_TICKS));
         assertEquals(5L, monitor.lastProgressTick());
+    }
+
+    @Test
+    void theWindowFollowsTheOwnPaceOfTheAnimal() {
+        assertEquals(40, ProgressMonitor.windowTicks(0.25D));
+        assertEquals(40, ProgressMonitor.windowTicks(0.252111D), "Gallimimus");
+        assertEquals(51, ProgressMonitor.windowTicks(0.223473D), "Tyrannosaurus");
+        assertEquals(79, ProgressMonitor.windowTicks(0.178269D), "Triceratops");
+        assertEquals(120, ProgressMonitor.windowTicks(0.133064D), "a Brachiosaurus hatchling: 142 without the limit");
+        assertEquals(120, ProgressMonitor.windowTicks(0D), "an animal that cannot move");
+    }
+
+    @Test
+    void aStuckTriceratopsIsReportedAtItsLongerWindow() {
+        int window = ProgressMonitor.windowTicks(0.178269D);
+        ProgressMonitor monitor = new ProgressMonitor();
+        monitor.reset(Double.NaN, 0L);
+        monitor.update(0D, false, 0L, window);
+        for (long tick = 1L; tick < 79L; tick++) {
+            assertFalse(monitor.update(0.4D, false, tick, window), "stuck at tick " + tick);
+        }
+        assertTrue(monitor.update(0.4D, false, 79L, window));
     }
 }
