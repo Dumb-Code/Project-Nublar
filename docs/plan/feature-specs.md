@@ -1660,7 +1660,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A pack that loses its leader flees to safety first. Then the two members with the highest dominance contest the lead.
 - Fights move rank. A win raises an animal's dominance for one in-game day, and a retreat lowers it. A badly hurt animal (below 30 % health) counts for half. So a beaten or wounded leader can lose the lead in a contest (D524).
 - An animal gathers speed and slows down over a short time, longer for a heavier body. A Gallimimus is at full speed almost at once. A Brachiosaurus needs about 1.5 s (D525).
-- A tired animal (stamina below a third) does not sprint, except to flee. At zero stamina it only walks (D525).
+- A tired animal (stamina below a third) does not sprint, except to flee or to finish a chase that has already started. At zero stamina it only walks (D525).
 - An animal backs up a few blocks, slowly, to leave a feeder or a dead end, or before a tight turn with no room (D753).
 - The Velociraptor and the Gallimimus jump up a two-block ledge, young ones lower. They also jump onto or over a fence, wall or gate whose top they can reach and that has no power; a powered fence holds them. So a vanilla fence or wall, and an unpowered fence within their reach, do not hold these two species: a 3-block Low Security fence holds them on level ground, not from a 1-block mound beside it (D754).
 - Small animals go round deep water. Large animals wade.
@@ -1669,7 +1669,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A wading animal walks a little slower than on land. It crosses a shallow river rather than walk around it (D383).
 - A swimming animal does not bob like a vanilla mob, at any depth.
 - It floats at its species' own waterline, set from its model, and comes to rest with no bob (D742). On a ragged bank it keeps one gait. A route prefers one river crossing to two, and a ford counts as a crossing (D743).
-- An animal that flees or hunts across water swims half again as fast and tires as when it runs. Calm swimming tires it slowly. A tired calm swimmer heads for the nearest bank and stays on land until it has its breath back (D755).
+- An animal that flees or hunts across water swims half again as fast and tires in about 60 s. Calm swimming tires it slowly. A tired calm swimmer heads for the nearest bank and stays on land until it has its breath back (D755).
 - A wading or swimming animal climbs out where the shore lets it. In deep water it swims to a dry ledge and climbs up (D384).
 - A very thirsty animal that stands in water drinks there. A hunter follows prey into shallow water (D384).
 
@@ -2051,7 +2051,7 @@ Playtests tune the thirst damage.
 | Satisfied | 75 to 100 % stamina. Slept in its window | A herd leader may start a journey. A carnivore may hunt | Normal gait and idle |
 | Wants | A third to 75 % | No new roaming journey for a leader. Rests at a herd pause | Lies down with its rest clip. Yawns |
 | Urgent | Below a third | No new hunt. A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk. Breathes faster (D338) |
-| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
+| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides), and the hunter rests until its stamina is full (D969). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
 
 Sleep rules:
 
@@ -3088,7 +3088,7 @@ Stress and company bands: see F2.0, When needs fail, Stress and Company (part of
 
 #### Numbers
 
-Hunger and thirst maximums per species. Playtests tune them. The drain, regen and bite rates had no source, so the lead set them on 2026-10-19 (register D258 to D261): hunger full to empty in 2 in-game days, thirst in 1 in-game day, stamina empty after 60 s of running and full again after 120 s at rest, one bite per 3 s. All are config values.
+Hunger and thirst maximums per species. Playtests tune them. The drain, regen and bite rates had no source, so the lead set them on 2026-10-19 (register D258 to D261): hunger full to empty in 2 in-game days, thirst in 1 in-game day, stamina full again after 120 s at rest, one bite per 3 s. A full stamina bar lasts energy ÷ 4 seconds of running: Tyrannosaurus and Gallimimus 51 s, Velociraptor 37 s, Dilophosaurus 34 s, Triceratops 41 s, Brachiosaurus 61 s (D969). The land drain is species data; the rest are config values.
 
 | Species | Hunger | Thirst |
 | --- | --- | --- |
@@ -3336,7 +3336,6 @@ Rules that F2.0 holds in full:
 - The detection chance starts from a base of 25 % to 85 % by activity. Distance, the side of the animal's view, a small or crouching body, water and darkness at the player's position lower it. A player that scores nothing is not noticed. Intelligence raises the chance. The final chance is 0 % to 100 % (D723).
 - The same score decides when an animal first notices another animal: prey a predator, or a predator its prey. Once it has noticed the other animal, it keeps it in view while it can see it (D723).
 - Darkness costs the three carnivores half as much as the herbivores. The Nocturnal gene shrinks the darkness cost: +50 % halves it, +100 % removes it (D723).
-- Rain, snow and snowy biomes shrink the radius.
 - The detection range stays apart from the personal space.
 - Animals see players and other animals through electric fence wires, fences, fence gates, iron bars and glass panes. They cannot walk, bite or spit through them. Through such a block an animal watches and may warn, and it starts a hunt only when it has a way round. Fence posts and glass blocks stop sight (D729).
 - Animals hear by sound type. Base ranges: eating 6 blocks, steps and swimming 12, a placed or broken block 18, a voice 20, fighting 24, a roar 64, a long call 128. The species' hearing scales them. A running animal hears less far, down to 40 %; running does not shorten an alarm call. Then eating, steps, swimming, blocks and fighting stop at 16 blocks, and every sound at 128 (D716).
