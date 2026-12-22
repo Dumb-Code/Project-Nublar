@@ -5,21 +5,25 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetHunting;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -49,13 +53,22 @@ public final class BabyGameTests {
     /** Ticks for a new animal's first server tick to have run. */
     static final int SETTLE_TICKS = 2;
 
-    /** The speed of a moved animal: a hatchling walks 0.08 blocks per tick. */
+    /** The speed of a moved animal: a Velociraptor hatchling walks 0.066 blocks per tick. */
     private static final double STEP_BLOCKS = 0.05;
 
-    /** The speed of an adult's walk, which a hatchling cannot follow. */
-    private static final double ADULT_STEP_BLOCKS = 0.138;
+    /**
+     * The speed of a moved Triceratops or Brachiosaurus: their hatchlings walk 0.042 and 0.039
+     * blocks per tick.
+     */
+    private static final double SLOW_STEP_BLOCKS = 0.035;
+
+    /** The walk of an adult Velociraptor, 2.2 blocks per second: its hatchling cannot follow. */
+    private static final double ADULT_STEP_BLOCKS = 0.11;
 
     private static final int TWELVE_BLOCKS_TICKS = 240;
+
+    /** The ticks for 12 blocks at {@link #SLOW_STEP_BLOCKS}. */
+    private static final int SLOW_TWELVE_BLOCKS_TICKS = 343;
 
     /** The ticks in which a calf goes the last blocks to a parent that stands. */
     private static final int ARRIVE_TICKS = 100;
@@ -96,7 +109,7 @@ public final class BabyGameTests {
     }
 
     /**
-     * The parent walks 19 blocks at the speed of an adult. The hatchling falls back to more than 9
+     * The parent walks 15 blocks at the speed of an adult. The hatchling falls back to more than 9
      * blocks, outside the box in which it finds a parent, and still arrives.
      */
     public static void aHatchlingDoesNotLoseAParentThatWalksFaster(GameTestHelper helper) {
@@ -152,7 +165,7 @@ public final class BabyGameTests {
                 .thenExecuteFor(
                         STAND_TICKS,
                         () -> {
-                            stepEast(parent);
+                            stepEast(parent, SLOW_STEP_BLOCKS);
                             helper.assertTrue(calf.hasGroup(), "the calf is in no herd");
                             assertDoesNotFollow(helper, calf, parent);
                         })
@@ -244,10 +257,10 @@ public final class BabyGameTests {
         double calfX = calf.getX();
         helper.startSequence()
                 .thenExecuteFor(
-                        TWELVE_BLOCKS_TICKS,
+                        SLOW_TWELVE_BLOCKS_TICKS,
                         () -> {
-                            stepEast(first);
-                            stepEast(second);
+                            stepEast(first, SLOW_STEP_BLOCKS);
+                            stepEast(second, SLOW_STEP_BLOCKS);
                         })
                 .thenExecuteFor(
                         STAND_TICKS,
@@ -276,7 +289,7 @@ public final class BabyGameTests {
         makeCalf(calf, parent);
         double startX = calf.getX();
         helper.startSequence()
-                .thenExecuteFor(TWELVE_BLOCKS_TICKS, () -> stepEast(parent))
+                .thenExecuteFor(SLOW_TWELVE_BLOCKS_TICKS, () -> stepEast(parent, SLOW_STEP_BLOCKS))
                 .thenExecuteFor(STAND_TICKS, () -> assertApart(helper, calf, parent))
                 .thenExecute(() -> {
                     assertStopsAt(helper, calf, parent, 5);
@@ -337,7 +350,7 @@ public final class BabyGameTests {
         prepare(helper);
         Dinosaur parent = parentAt(helper, EntityInit.BRACHIOSAURUS.get(), at(15.5, 12.5));
         Dinosaur calf = calfOf(helper, parent, 0.7, at(8.2, 12.5));
-        // It faces its parent, so that one run of the follow rule is long enough for the whole way.
+        // It faces its parent, so that it loses no time with a turn.
         calf.snapTo(calf.getX(), calf.getY(), calf.getZ(), -90F, 0F);
         calf.setYBodyRot(-90F);
         calf.setYHeadRot(-90F);
@@ -360,7 +373,7 @@ public final class BabyGameTests {
         double secondX = second.getX();
         int[] together = new int[3];
         helper.startSequence()
-                .thenExecuteFor(TWELVE_BLOCKS_TICKS, () -> stepEast(parent))
+                .thenExecuteFor(SLOW_TWELVE_BLOCKS_TICKS, () -> stepEast(parent, SLOW_STEP_BLOCKS))
                 .thenExecuteAfter(
                         ARRIVE_TICKS,
                         () -> {
@@ -380,6 +393,33 @@ public final class BabyGameTests {
                             countTogether(helper, together, 2, second, parent);
                         })
                 .thenSucceed();
+    }
+
+    // The egg and the young of a summoned parent.
+
+    /** By its box alone vanilla stops drawing an egg at 38 blocks. */
+    public static void aPlacedEggIsDrawnFrom48Blocks(GameTestHelper helper) {
+        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
+        DefaultBase.cleanGenome(EntityInit.VELOCIRAPTOR.get()).saveTo(stack);
+        PlacedEggEntity egg =
+                PlacedEggEntity.place(helper.getLevel(), helper.absoluteVec(at(12.5, 12.5)), stack)
+                        .orElseThrow();
+        helper.assertTrue(egg.shouldRenderAtSqrDistance(45 * 45), "not drawn from 45 blocks away");
+        helper.assertFalse(egg.shouldRenderAtSqrDistance(49 * 49), "drawn from 49 blocks away");
+        egg.discard();
+        helper.succeed();
+    }
+
+    /** A summoned animal has no genome, so its genome names no species for its young. */
+    public static void aSummonedParentGetsAYoungOfItsOwnType(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur parent = helper.spawn(type, new BlockPos(12, FLOOR_Y, 12));
+        AgeableMob young = parent.getBreedOffspring(helper.getLevel(), parent);
+        parent.discard();
+        helper.assertTrue(
+                young != null && young.getType() == type,
+                "the young of a summoned Triceratops is " + young);
+        helper.succeed();
     }
 
     // No hunt.

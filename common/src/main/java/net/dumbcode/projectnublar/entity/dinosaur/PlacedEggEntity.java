@@ -269,6 +269,13 @@ public final class PlacedEggEntity extends Entity {
         return true;
     }
 
+    /** As for a dinosaur: an egg does not vanish before the hatchling beside it. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        double limit = CullingMemory.drawDistance(getBoundingBox().getSize(), getViewScale());
+        return distance < limit * limit;
+    }
+
     @Override
     protected MovementEmission getMovementEmission() {
         return MovementEmission.NONE;
