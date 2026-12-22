@@ -11,6 +11,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +60,7 @@ import org.joml.Matrix4f;
  * rebuild that brings the block model back runs later on another thread; without the overlap the
  * machine would vanish for a frame or two. When {@code ANIMATED} turns true, the model draws at
  * once while the old chunk mesh still holds the block model until its rebuild, so the two
- * overlap and nothing vanishes. The two looks match (below), so an overlap shows nothing.
+ * overlap and nothing vanishes. Translucent layers may look denser during the overlap.
  * Within {@code NublarConfig.machineRendererViewDistance()} blocks of the camera the model moves
  * ({@link #addPoseData}, {@link #poseBones}); farther away it draws in its rest pose, with no pose
  * data and no bone moves, so a far machine stays in view and costs little. The texture follows
@@ -91,10 +92,9 @@ import org.joml.Matrix4f;
  * values such as {@code MachineBlockEntity.progressFraction}, through {@link #addPoseData} and
  * {@link #poseBones}.
  * <p>
- * <b>Glow.</b> While the machine has all its parts, has power and is not dark, and its look has a
- * glow mask ({@link MachineLook#glowMask}; the rule is {@link #glows}), the renderer draws the
- * model a second time with the mask, after the model, the vanilla emissive way: full brightness
- * whatever the light, no light given to the world, no shader and no bloom (D355). The mask's
+ * <b>Glow.</b> An assembled machine with visible lamp light draws one mask from
+ * {@link #glowMask}, even during a power fade. The mask replaces the normal glow when the
+ * lights change shade. It draws at full brightness and gives no block light (D355). The mask's
  * pixels keep the face shades of the model, as the idle block model's glow faces keep theirs
  * ({@code "light_emission": 15}); the idle block model shows them while the master's
  * {@code MachineBlock.POWERED} is true. The brightness of each frame comes from
@@ -121,10 +121,9 @@ import org.joml.Matrix4f;
  * entity's box against the view (F1.4b Task 15).
  * <p>
  * <b>Hooks.</b> At each frame that draws the model, the game calls {@link #addRenderData}, which
- * also takes the frame's face lights, calls {@link #tintColour} for a renderer with a tint mask
- * and {@link #glowBrightness} for a machine that glows, and then
+ * also takes the frame's face lights and selects the textures and colours, and then
  * {@link #adjustModelBonesForRender}, which hides the bones; {@link #submitRenderTasks} draws the
- * model through the face lighting, and {@link #applyRenderLayers} draws the tint and the glow.
+ * model through the face lighting. {@link #applyRenderLayers} draws the other passes.
  * Within the view distance the renderer also calls
  * {@link #addPoseData} after {@code addRenderData}, and {@code adjustModelBonesForRender} calls
  * {@link #poseBones} after it hides the bones. A rebuild of the hidden set calls
@@ -168,20 +167,17 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     protected static final int NO_TINT = 0;
     /** The vertex colour that the glow pass multiplies the mask by: white, with no alpha. */
     private static final int GLOW_RGB = 0xFFFFFF;
-    /**
-     * The draw order of the tint pass: after the model (order 0), so the mask lies over the
-     * texture that it colours.
-     */
-    private static final int TINT_ORDER = 2;
-    /**
-     * The draw order of the glow pass: after the model and the tint, so the mask lies over the
-     * texture that it lights.
-     */
-    private static final int GLOW_ORDER = 3;
-    /** The dark housing overlays the lights-off base before the dye and the lamps. */
-    private static final int HOUSING_ORDER = 1;
-    /** Screen pictures cover the glass after its glow. */
-    protected static final int SCREEN_ORDER = 4;
+    /** The overlay keeps the colours of its own texture. */
+    private static final int WHITE = 0xFFFFFFFF;
+    /** The housing fade covers the base model at order 0. */
+    static final int HOUSING_ORDER = 1;
+    static final int TINT_ORDER = 2;
+    static final int SHADE_ORDER = 3;
+    static final int GLOW_ORDER = 4;
+    /** Screen pictures use up to five orders, starting here. */
+    protected static final int SCREEN_ORDER = 5;
+    /** Glass draws after the closing line at {@code SCREEN_ORDER + 4}. */
+    protected static final int GLASS_ORDER = SCREEN_ORDER + 5;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**
@@ -200,8 +196,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
 
     private final MachineLook look;
-    /** The glow pass's render type, made once from the look's mask; null for a look with none. */
-    private final @Nullable RenderType glowRenderType;
+    /** Each light shade uses a translucent overlay. */
+    private final Map<Identifier, RenderType> shadeTypes = new HashMap<>();
+    /** Glass needs a separate pipeline that leaves the depth buffer unchanged. */
+    private final Map<Identifier, RenderType> glassTypes = new HashMap<>();
+    /** A glow mask uses the emissive pipeline even if another pass uses the same file. */
+    private final Map<Identifier, RenderType> glowTypes = new HashMap<>();
     /** The tint pass's render type, made once from the tint mask; null for a renderer with none. */
     private final @Nullable RenderType tintRenderType;
     /** The translucent housing overlay, or null when the look has no dark texture. */
@@ -243,8 +243,6 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             @Nullable Identifier tintMask) {
         super(context, new LookModel<>(look));
         this.look = look;
-        Identifier mask = look.glowMask();
-        this.glowRenderType = mask == null ? null : RenderTypes.entityTranslucentEmissive(mask);
         // The model's own render type (GeckoLib's default), so the mask lies on the same faces.
         this.tintRenderType = tintMask == null ? null : RenderTypes.entityCutout(tintMask);
         this.fadingTintRenderType =
@@ -382,7 +380,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Submits the screen pictures at {@link #SCREEN_ORDER}, only within the pose view distance.
+     * Submits screen pictures starting at {@link #SCREEN_ORDER} within the pose view distance.
      * A {@link ScreenLayer.Picture} takes the face shade of its glass, as the glow mask under it
      * does, so a screen keeps its colours when the block model and the renderer take turns. The
      * base draws no pictures.
@@ -393,6 +391,15 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      */
     protected void submitScreenLayer(RenderPassInfo<BlockEntityRenderState> pass,
             SubmitNodeCollector tasks, ScreenState screens) {
+    }
+
+    /**
+     * Submits items inside the machine after any screen pictures. Each posed frame calls this
+     * hook, even without screens. Items use the plain collector and the game's own draw order.
+     * Read only the data from the pass. The base submits nothing.
+     */
+    protected void submitInside(RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks) {
     }
 
     /**
@@ -411,10 +418,52 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Returns true when a machine's model shows its glow mask: its look has one, and the machine
-     * has all its parts and some of its lamp light is visible.
+     * Returns the glass mask file, or null for no glass. Use opaque pixels on both faces of
+     * each pane. The game draws only the front side of each face.
+     */
+    protected @Nullable Identifier glassMask() {
+        return null;
+    }
+
+    /** Returns the glass colour in ARGB. Its alpha sets the opacity. {@link #NO_TINT} skips it. */
+    protected int glassColour(T machine) {
+        return NO_TINT;
+    }
+
+    /**
+     * Returns a constant, immutable list of light overlays for this body dye. The list is empty
+     * by default. Use the dark files only when {@code darkTexture} is true.
+     */
+    protected List<Identifier> shadeOverlays(T machine, boolean darkTexture) {
+        return List.of();
+    }
+
+    /**
+     * Returns the complete glow mask for this machine, or null for no glow. A shade replaces
+     * the look's mask so each lamp has one glow.
+     */
+    protected @Nullable Identifier glowMask(T machine) {
+        return this.look.glowMask();
+    }
+
+    static boolean drawsGlass(@Nullable Identifier mask, int colour) {
+        return mask != null && colour != NO_TINT;
+    }
+
+    static boolean usesDarkOverlays(float light) {
+        return light == 0;
+    }
+
+    /** Selects one mask for both the lights-off base and the glow over it. */
+    static @Nullable Identifier glowPass(@Nullable Identifier mask, boolean assembled,
+            float light) {
+        return glows(mask != null, assembled, light) ? mask : null;
+    }
+
+    /**
+     * Returns true when the machine has a mask, all its parts and some visible lamp light.
      *
-     * @param hasMask   whether the look has a glow mask
+     * @param hasMask   whether the renderer supplies a glow mask
      * @param assembled whether the machine has all its parts
      * @param light     the powered share of the housing and lamp light
      * @return true when the glow pass draws
@@ -466,17 +515,16 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      *
      * @param look      the machine's model and textures
      * @param lightsOff the texture with unlit lamps, or null for the painted look
-     * @param assembled whether the machine has all its parts
+     * @param glow      the selected glow mask, or null when the lamps do not glow
      * @param light     the powered share from {@link #housingLight}
      * @return the selected texture, falling back to the look's painted texture
      */
     static Identifier baseTexture(MachineLook look, @Nullable Identifier lightsOff,
-            boolean assembled, float light) {
+            @Nullable Identifier glow, float light) {
         if (light == 0 && look.darkTexture() != null) {
             return look.darkTexture();
         }
-        return lightsOff != null && glows(look.glowMask() != null, assembled, light)
-                ? lightsOff : look.texture();
+        return lightsOff != null && glow != null ? lightsOff : look.texture();
     }
 
     /**
@@ -501,6 +549,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * last power flip. Stores the hidden bones, texture, face lights and layer colours for this
      * frame. While {@code ANIMATED} is true it also moves the end of the handover to
      * {@link #HANDOVER_TICKS} ticks from now.
+     *
+     * @implSpec Calls {@link #createScreenState} once per view. Each frame requests
+     * {@link #glowMask}, {@link #lightsOffTexture}, {@link #shadeOverlays} and {@link #glassMask}.
+     * It requests {@link #glowBrightness} for a glow, {@link #tintColour} for a tint mask and
+     * {@link #glassColour} for a glass mask.
      */
     @Override
     public final void addRenderData(T machine, @Nullable Void relatedObject,
@@ -526,20 +579,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             renderState.addGeckolibData(SCREEN_STATE, screens);
         }
         float light = housingLight(assembled, powered, dark, screens);
+        view.glowMask = glowPass(glowMask(machine), assembled, light);
         renderState.addGeckolibData(TEXTURE, baseTexture(this.look, lightsOffTexture(),
-                assembled, light));
-        view.darkOverlay = light > 0 && light < 1 ? glowColour(1 - light) : 0;
-        if (this.tintRenderType != null) {
-            view.tint = light > 0 && light < 1
-                    ? ARGB.srgbLerp(light, tintColour(machine, true), tintColour(machine, false))
-                    : tintColour(machine, light == 0);
-        }
-        view.glow = NO_GLOW;
-        if (glows(this.glowRenderType != null, assembled, light)) {
-            float brightness = screens == null ? glowBrightness(machine, partialTick)
-                    : glowBrightness(machine, partialTick, screens);
-            view.glow = glowColour(light * brightness);
-        }
+                view.glowMask, light));
+        selectLayers(machine, view, light, partialTick);
         if (level == null) {
             return;
         }
@@ -550,6 +593,25 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             view.light(renderState, blocks, machine.getBlockPos(), machine.getBlockState(),
                     gameTime);
         }
+    }
+
+    private void selectLayers(T machine, MachineView view, float light, float partialTick) {
+        view.darkOverlay = light > 0 && light < 1 ? glowColour(1 - light) : 0;
+        if (this.tintRenderType != null) {
+            view.tint = light > 0 && light < 1
+                    ? ARGB.srgbLerp(light, tintColour(machine, true), tintColour(machine, false))
+                    : tintColour(machine, light == 0);
+        }
+        view.shades = shadeOverlays(machine, usesDarkOverlays(light));
+        view.glow = NO_GLOW;
+        if (view.glowMask != null) {
+            ScreenState screens = view.screens;
+            float brightness = screens == null ? glowBrightness(machine, partialTick)
+                    : glowBrightness(machine, partialTick, screens);
+            view.glow = glowColour(light * brightness);
+        }
+        view.glassMask = glassMask();
+        view.glass = view.glassMask == null ? NO_TINT : glassColour(machine);
     }
 
     /**
@@ -577,11 +639,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Draws GeckoLib's layers, then submits the dark housing overlay, tint and emissive glow
-     * selected by {@link #addRenderData}, in that order with the model's face lighting. The
-     * tint uses the translucent render type over a housing overlay and cutout otherwise.
-     * Within the pose view distance, a machine with screens then draws its pictures through
-     * {@link #submitScreenLayer}.
+     * Draws the housing fade, tint, light shades and one glow with the model's face lighting.
+     * Glass draws after the screen pictures. It writes no depth so translucent items that
+     * draw later stay visible through the pane.
+     *
+     * @implSpec In a posed frame, calls {@link #submitScreenLayer} if the screens show, then
+     * {@link #submitInside} with the plain collector.
      */
     @Override
     public final void applyRenderLayers(RenderPassInfo<BlockEntityRenderState> pass,
@@ -601,12 +664,26 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         if (view.tint != NO_TINT && tintType != null) {
             view.submitLit(pass, tasks.order(TINT_ORDER), tintType, view.tint);
         }
-        RenderType glowType = this.glowRenderType;
-        if (view.glow != NO_GLOW && glowType != null) {
+        for (int i = 0; i < view.shades.size(); i++) {
+            RenderType shade = this.shadeTypes.computeIfAbsent(view.shades.get(i),
+                    RenderTypes::entityTranslucent);
+            view.submitLit(pass, tasks.order(SHADE_ORDER), shade, WHITE);
+        }
+        if (view.glow != NO_GLOW && view.glowMask != null) {
+            RenderType glowType = this.glowTypes.computeIfAbsent(view.glowMask,
+                    RenderTypes::entityTranslucentEmissive);
             view.submitLit(pass, tasks.order(GLOW_ORDER), glowType, view.glow);
         }
-        if (view.showScreens && pass.getGeckolibData(POSED) != null) {
-            submitScreenLayer(pass, tasks, view.screens);
+        if (pass.getGeckolibData(POSED) != null) {
+            if (view.showScreens) {
+                submitScreenLayer(pass, tasks, view.screens);
+            }
+            submitInside(pass, tasks);
+        }
+        if (drawsGlass(view.glassMask, view.glass)) {
+            RenderType glass = this.glassTypes.computeIfAbsent(view.glassMask,
+                    RenderTypes::bannerPattern);
+            view.submitLit(pass, tasks.order(GLASS_ORDER), glass, view.glass);
         }
     }
 
@@ -842,6 +919,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private boolean showScreens;
         /** This frame's dye colour, or {@link #NO_TINT} to skip the tint pass. */
         private int tint;
+        /** The subclass supplies constant lists so a frame needs no copy. */
+        private List<Identifier> shades = List.of();
+        private @Nullable Identifier glowMask;
+        private @Nullable Identifier glassMask;
+        private int glass;
         /** This frame's mask colour, or {@link #NO_GLOW} to skip the glow pass. */
         private int glow;
         /** White with the dark housing's share as alpha, or zero to skip the overlay. */

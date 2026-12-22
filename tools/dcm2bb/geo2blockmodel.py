@@ -27,6 +27,15 @@ it (F1.4 Task 9). The dye mask is forced translucent ("force_translucent"): a ti
 (a machine with no colour) then draws nothing. These elements come after the base elements and
 before the glow elements.
 
+With --overlay, each light shade uses its own tint index. These translucent faces cover the
+glow and have full light emission only in a model with --glow. With --glass, tint 1 sets the
+opacity of the last layer. Use opaque mask pixels on both big faces of a pane: each face
+draws on its front side only.
+
+Use --skip-bone to omit the named bone's cubes from the base and mask layers. Use --ghost
+to replace a bone with its outer skin, even when --skip-bone names it too. The texture
+alone sets the opacity (35 %). The skin has no internal faces or bottom face on the machine.
+
 The model sets "ambientocclusion": false and keeps the default face shade, so the game lights it
 as MachineRenderer lights the GeckoLib model. No face is culled: the model reaches past the master
 cell into the machine's other cells.
@@ -38,7 +47,10 @@ limits (-16 to 32).
 
 Usage: geo2blockmodel.py <model.geo.json> <out.json> <texture id>
            [--glow <glow mask png> <glow texture id>] [--dye <dye mask png> <dye texture id>]
+           [--overlay <mask png> <texture id> <tint index>]... [--glass <mask png> <texture id>]
+           [--skip-bone <name>]... [--ghost <bone> <texture id>]
            [--parent <model id>]
+       geo2blockmodel.py --self-test
 Example, from the repository root (the Sequencer's lit idle model):
     python tools/dcm2bb/geo2blockmodel.py
         common/src/main/resources/assets/projectnublar/geckolib/models/block/sequencer.geo.json
@@ -54,6 +66,7 @@ projectnublar:block/sequencer_dark, the same --dye and no --glow.
 import argparse
 import json
 import math
+from itertools import combinations
 
 from PIL import Image
 
@@ -66,6 +79,7 @@ MAX_EXTENT = 32.0
 FULL_LIGHT_EMISSION = 15
 # The block tint index of the dye faces: the block's first tint.
 DYE_TINT_INDEX = 0
+GLASS_TINT_INDEX = 1
 DIRECTIONS = ["north", "east", "south", "west", "up", "down"]
 AXIS_OF = {"west": 0, "east": 0, "down": 1, "up": 1, "north": 2, "south": 2}
 
@@ -203,6 +217,92 @@ def block_box(cube):
     frm = [HALF_BLOCK - origin[0] - size[0], origin[1], origin[2] + HALF_BLOCK]
     to = [HALF_BLOCK - origin[0], origin[1] + size[1], origin[2] + size[2] + HALF_BLOCK]
     return frm, to
+
+
+def subtract_contact(part, contact, axes):
+    """Cut a neighbour's footprint out of a face. At most four disjoint strips remain."""
+    low, high = part
+    start, end = contact
+    if any(max(low[a], start[a]) >= min(high[a], end[a]) for a in axes):
+        yield part
+        return
+    # Cut the second pair of strips from the middle left by the first pair.
+    low, high = low.copy(), high.copy()
+    for axis in axes:
+        if low[axis] < start[axis]:
+            edge = high.copy()
+            edge[axis] = start[axis]
+            yield low.copy(), edge
+            low[axis] = start[axis]
+        if high[axis] > end[axis]:
+            edge = low.copy()
+            edge[axis] = end[axis]
+            yield edge, high.copy()
+            high[axis] = end[axis]
+
+
+def cropped_face(name, uv, box, part):
+    """One geo cube with just the visible rectangle and its share of the original UV."""
+    start, size, rotation = uv
+    low, high = box
+    frm, to = part
+    # Find the model axis and sign of each texture axis, including quarter turns.
+    corners = {point: GECKO_VERTEX[vertex] for point, vertex in
+               zip(gecko_uvs(0, 0, 1, 1, rotation), GECKO_QUAD[name])}
+    origin = corners[0, 0]
+    offset, span = [], []
+    for i, tip in enumerate((corners[1, 0], corners[0, 1])):
+        axis = next(a for a in range(3) if origin[a] != tip[a])
+        scale = size[i] / (high[axis] - low[axis])
+        distance = high[axis] - to[axis] if origin[axis] else frm[axis] - low[axis]
+        offset.append(start[i] + distance * scale)
+        span.append((to[axis] - frm[axis]) * scale)
+    face = {"uv": offset, "uv_size": span}
+    if rotation:
+        face["uv_rotation"] = rotation
+    # Undo block_box's x reflection and centre offset. Keep depth on the face normal.
+    return {"origin": [HALF_BLOCK - to[0], frm[1], frm[2] - HALF_BLOCK],
+            "size": [b - a for a, b in zip(frm, to)], "uv": {name: face}}
+
+
+def outer_faces(cubes):
+    """Return one-face geo cubes in the original model and texture pixels, for blocks or items.
+
+    The cubes must be axis-aligned and may touch but not overlap. Only the exposed rectangles
+    of named faces survive. The machine covers the lowest down faces.
+    """
+    cubes = list(cubes)
+    boxes = []
+    for cube in cubes:
+        check_cube("ghost", cube)
+        if any(cube.get("rotation", [])):
+            raise SystemExit("ghost cube at %s has a rotation" % cube["origin"])
+        # Test contact at the same precision as the element coordinates. Otherwise even
+        # 0.1 + 0.2 and 0.3 can give a false overlap or an extra pair of faces.
+        low, high = block_box(cube)
+        boxes.append((rounded(low), rounded(high)))
+    for (low, high), (start, end) in combinations(boxes, 2):
+        if all(max(low[a], start[a]) < min(high[a], end[a]) for a in range(3)):
+            raise SystemExit("ghost cubes at %s and %s overlap" % (low, start))
+
+    bottom = min((low[1] for low, _ in boxes), default=None)
+    faces = []
+    for cube, box in zip(cubes, boxes):
+        for name, uv in face_uvs(cube).items():
+            axis = AXIS_OF[name]
+            side = FACE_CORNERS[name][0][axis]
+            axes = [a for a in range(3) if a != axis]
+            if any(box[0][a] == box[1][a] for a in axes):
+                continue
+            if name == "down" and box[0][1] == bottom:
+                continue
+            parts = [box]
+            for other in boxes:
+                if other is box or box[side][axis] != other[1 - side][axis]:
+                    continue
+                parts = [strip for part in parts for strip in subtract_contact(part, other, axes)]
+            faces.extend(cropped_face(name, uv, box, part) for part in parts)
+    return faces
 
 
 def block_rotation(cube):
@@ -359,7 +459,22 @@ def open_mask(path, name, tex_w, tex_h):
     return mask
 
 
-def overlay(cube, base, rotation, mask, slot, tex_w, tex_h, extra):
+def cube_element(cube, name, tex_w, tex_h, slot):
+    """Build and verify one element. A flat cube keeps its named faces across the flat axis."""
+    frm, to = block_box(cube)
+    json_rotation, rotation = block_rotation(cube)
+    element = {"name": name, "from": rounded(frm), "to": rounded(to)}
+    if json_rotation:
+        element["rotation"] = json_rotation
+    element["faces"] = element_faces(cube, frm, to, tex_w, tex_h, slot, lambda *_: True)
+    if not element["faces"]:
+        raise SystemExit("cube %s has no face that GeckoLib draws" % name)
+    check_limits(element)
+    verify(cube, element, rotation, tex_w, tex_h)
+    return element, rotation
+
+
+def overlay(cube, base, rotation, mask, slot, tex_w, tex_h, tint, emissive):
     """One more element on the base element's box and rotation, with the faces whose UV area
     holds a mask pixel on the slot's texture; None when no face does."""
     frm, to = block_box(cube)
@@ -370,83 +485,156 @@ def overlay(cube, base, rotation, mask, slot, tex_w, tex_h, extra):
     element = {"name": "%s %s" % (base["name"], slot), "from": base["from"], "to": base["to"]}
     if "rotation" in base:
         element["rotation"] = base["rotation"]
-    element.update(extra)
-    if slot == "dye":
+    if emissive:
+        element["light_emission"] = FULL_LIGHT_EMISSION
+    if tint is not None:
         for face in faces.values():
-            face["tintindex"] = DYE_TINT_INDEX
+            face["tintindex"] = tint
     element["faces"] = faces
     verify(cube, element, rotation, tex_w, tex_h)
     return element
 
 
-def convert(geo_path, texture, glow, dye, parent):
+def convert(geo_path, texture, glow, dye, parent, *, glass=None, overlays=(), skip_bones=(),
+            ghost=None):
     """The block model, and its counts of base, dye and glow elements.
 
-    glow and dye are each (mask png, texture id) or None.
+    Glow, dye and glass are (mask png, texture id) or None. Each overlay also has a tint index.
+    The ghost is (bone name, texture id) or None.
     """
     with open(geo_path, encoding="utf-8") as handle:
         geometry = json.load(handle)["minecraft:geometry"][0]
     tex_w = geometry["description"]["texture_width"]
     tex_h = geometry["description"]["texture_height"]
-    glow_mask = open_mask(glow[0] if glow else None, "glow", tex_w, tex_h)
-    dye_mask = open_mask(dye[0] if dye else None, "dye", tex_w, tex_h)
+    textures = {"texture": texture, "particle": texture}
+    layers = {}
+    groups = {}
+
+    def add_layer(slot, source, tint, emissive=False):
+        mask = open_mask(source[0], slot, tex_w, tex_h)
+        layers[slot] = (mask, tint, emissive)
+        groups[slot] = []
+        textures[slot] = source[1] if tint is None else {
+            "sprite": source[1], "force_translucent": True}
+
+    # Keep the original texture key order. Draw order is set below.
+    if glow:
+        add_layer("glow", glow, None, True)
+    if dye:
+        add_layer("dye", dye, DYE_TINT_INDEX)
+    for index, source in enumerate(overlays):
+        try:
+            tint = int(source[2])
+        except ValueError:
+            raise SystemExit("invalid overlay tint index: %s" % source[2]) from None
+        add_layer("overlay%d" % index, source, tint, glow is not None)
+    if glass:
+        add_layer("glass", glass, GLASS_TINT_INDEX)
 
     elements = []
-    dye_elements = []
-    glow_elements = []
+    ghost_elements = []
     for bone in geometry["bones"]:
+        name = bone["name"]
+        if ghost and name == ghost[0]:
+            check_bone(bone)
+            textures["ghost"] = {"sprite": ghost[1], "force_translucent": True}
+            for index, cube in enumerate(outer_faces(bone.get("cubes", []))):
+                element, _ = cube_element(cube, "%s ghost %d" % (name, index),
+                                          tex_w, tex_h, "ghost")
+                ghost_elements.append(element)
+            continue
+        if name in skip_bones:
+            continue
         check_bone(bone)
         for index, cube in enumerate(bone.get("cubes", [])):
-            check_cube(bone["name"], cube)
-            frm, to = block_box(cube)
-            json_rotation, rotation = block_rotation(cube)
-            name = "%s %d" % (bone["name"], index)
-            base = {"name": name, "from": rounded(frm), "to": rounded(to)}
-            if json_rotation:
-                base["rotation"] = json_rotation
-            base["faces"] = element_faces(cube, frm, to, tex_w, tex_h, "texture",
-                                          lambda *_: True)
-            if not base["faces"]:
-                raise SystemExit("cube %s has no face that GeckoLib draws" % name)
-            check_limits(base)
-            verify(cube, base, rotation, tex_w, tex_h)
+            check_cube(name, cube)
+            base, rotation = cube_element(cube, "%s %d" % (name, index), tex_w, tex_h, "texture")
             elements.append(base)
-            if dye_mask is not None:
-                element = overlay(cube, base, rotation, dye_mask, "dye", tex_w, tex_h, {})
+            for slot, (mask, tint, emissive) in layers.items():
+                element = overlay(cube, base, rotation, mask, slot, tex_w, tex_h, tint, emissive)
                 if element:
-                    dye_elements.append(element)
-            if glow_mask is not None:
-                element = overlay(cube, base, rotation, glow_mask, "glow", tex_w, tex_h,
-                                  {"light_emission": FULL_LIGHT_EMISSION})
-                if element:
-                    glow_elements.append(element)
+                    groups[slot].append(element)
 
-    model = {"parent": parent, "ambientocclusion": False}
-    textures = {"texture": texture, "particle": texture}
-    if glow:
-        textures["glow"] = glow[1]
-    if dye:
-        textures["dye"] = {"sprite": dye[1], "force_translucent": True}
-    model["textures"] = textures
-    model["elements"] = elements + dye_elements + glow_elements
-    return model, len(elements), len(dye_elements), len(glow_elements)
+    if ghost and not ghost_elements:
+        raise SystemExit("no visible faces for ghost bone %s" % ghost[0])
+    bases = len(elements)
+    elements.extend(groups.get("dye", ()))
+    elements.extend(groups.get("glow", ()))
+    for index in range(len(overlays)):
+        elements.extend(groups["overlay%d" % index])
+    elements.extend(ghost_elements)
+    elements.extend(groups.get("glass", ()))
+    model = {"parent": parent, "ambientocclusion": False, "textures": textures,
+             "elements": elements}
+    return model, bases, len(groups.get("dye", ())), len(groups.get("glow", ()))
+
+
+def self_test():
+    """Check the exposed faces of the three stacked cubes, including both half-pixel rings."""
+    cubes = [{"origin": [-2.5, 3.5, -2.5], "size": [5, 1, 5], "uv": [0, 0]},
+             {"origin": [-3, 4.5, -3], "size": [6, 6, 6], "uv": [0, 8]},
+             {"origin": [-2.5, 10.5, -2.5], "size": [5, 3, 5], "uv": [0, 20]}]
+    faces = outer_faces(cubes)
+    counts = {3.5: 0, 4.5: 0, 10.5: 0}
+    rectangles = []
+    rings = {4.5: 0, 10.5: 0}
+    for index, cube in enumerate(faces):
+        element, _ = cube_element(cube, "ghost %d" % index, 32, 32, "ghost")
+        counts[element["from"][1]] += 1
+        (name, vertices), = vanilla_bake(element, None).items()
+        points = [point for point, _ in vertices]
+        low = list(map(min, zip(*points)))
+        high = list(map(max, zip(*points)))
+        rectangles.append((low, high))
+        if name in ("up", "down") and low[1] in rings:
+            width, depth = high[0] - low[0], high[2] - low[2]
+            if min(width, depth) != 0.5:
+                raise SystemExit("wrong ghost strip width at %s" % low)
+            rings[low[1]] += width * depth
+    if len(faces) != 21 or counts != {3.5: 4, 4.5: 12, 10.5: 5} or rings != {4.5: 11, 10.5: 11}:
+        raise SystemExit("wrong ghost faces or ring areas: %s, %s" % (counts, rings))
+    for (low, high), (start, end) in combinations(rectangles, 2):
+        overlap = [min(high[a], end[a]) - max(low[a], start[a]) for a in range(3)]
+        if min(overlap) == 0 and overlap.count(0) == 1:
+            raise SystemExit("ghost faces at %s and %s overlap" % (low, start))
+    touching = [{"origin": [0, 0.1, 0], "size": [1, 0.2, 1], "uv": [0, 0]},
+                {"origin": [0, 0.3, 0], "size": [1, 1, 1], "uv": [0, 0]}]
+    if len(outer_faces(touching)) != 9:
+        raise SystemExit("two cubes that meet at 0.3 must have eight sides and one top")
+    print("outer_faces passed: 21 faces, two half-pixel rings, no overlap")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("geo")
-    parser.add_argument("out")
-    parser.add_argument("texture")
+    parser.add_argument("geo", nargs="?")
+    parser.add_argument("out", nargs="?")
+    parser.add_argument("texture", nargs="?")
     parser.add_argument("--glow", nargs=2, metavar=("MASK_PNG", "TEXTURE_ID"))
     parser.add_argument("--dye", nargs=2, metavar=("MASK_PNG", "TEXTURE_ID"))
+    parser.add_argument("--glass", nargs=2, metavar=("MASK_PNG", "TEXTURE_ID"))
+    parser.add_argument("--overlay", nargs=3, action="append", default=[],
+                        metavar=("MASK_PNG", "TEXTURE_ID", "TINT_INDEX"))
+    parser.add_argument("--skip-bone", action="append", default=[], metavar="NAME")
+    parser.add_argument("--ghost", nargs=2, metavar=("BONE", "TEXTURE_ID"))
     parser.add_argument("--parent", default="minecraft:block/block")
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
-    model, bases, dyes, glows = convert(args.geo, args.texture, args.glow, args.dye, args.parent)
+    if args.self_test:
+        self_test()
+        return
+    if not (args.geo and args.out and args.texture):
+        parser.error("geo, out and texture are required")
+    model, bases, dyes, glows = convert(args.geo, args.texture, args.glow, args.dye, args.parent,
+                                        glass=args.glass, overlays=args.overlay,
+                                        skip_bones=args.skip_bone, ghost=args.ghost)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(model, handle, indent=2)
         handle.write("\n")
-    print("%d elements, %d dye elements and %d glow elements written to %s"
-          % (bases, dyes, glows, args.out))
+    if args.glass or args.overlay or args.ghost:
+        print("%d elements written to %s" % (len(model["elements"]), args.out))
+    else:
+        print("%d elements, %d dye elements and %d glow elements written to %s"
+              % (bases, dyes, glows, args.out))
 
 
 if __name__ == "__main__":
