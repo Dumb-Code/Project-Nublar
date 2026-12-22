@@ -1229,6 +1229,11 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GlowSquidSyringeC
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/HotbarNameClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorShiftClickClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ItemQuads.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorDyeClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorFacingsClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorScreenClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorSmokeClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorStatesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineAssemblyClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineBreakClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineChainClientGameTest.java
