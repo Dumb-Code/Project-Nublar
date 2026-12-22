@@ -21,6 +21,9 @@ import java.util.function.Predicate;
 public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2).hasMemory(MemoryModuleTypeInit.HAS_FOUND_WATER.get()).hasMemory(MemoryModuleTypeInit.IS_THIRSTY.get());
 
+    /** Drinking reach, squared: 2.24 blocks from the animal's feet to the middle of the water block. */
+    private static final double REACH_SQR = 5.0D;
+
     protected Predicate<? extends BlockState> targetPredicate = (blockState) -> true;
     protected Predicate<E> canTargetPredicate = (dinosaur) -> true;
     /** The block this drink is at. The sensor can change or clear the memory during the drink. */
@@ -43,11 +46,16 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
+    /** Returns whether the animal can drink from the water block at {@code water} where it stands. */
+    static boolean inReach(Dinosaur dinosaur, BlockPos water) {
+        return dinosaur.distanceToSqr(Vec3.atCenterOf(water)) <= REACH_SQR;
+    }
+
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         this.drinkSpot = WaterSpots.keepIfWater(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
 
-        if (this.drinkSpot == null || dinosaur.distanceToSqr(Vec3.atCenterOf(this.drinkSpot)) > 5) {
+        if (this.drinkSpot == null || !inReach(dinosaur, this.drinkSpot)) {
             return false;
         }
 

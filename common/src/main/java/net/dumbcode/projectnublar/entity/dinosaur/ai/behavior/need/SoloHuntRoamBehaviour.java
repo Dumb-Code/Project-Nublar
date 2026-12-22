@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
+import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.PathfinderMob;
@@ -79,7 +80,9 @@ public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBeh
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        return !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
+        // Only an animal that hunts looks for prey: no herbivore, and no carnivore that is not adult.
+        return entity instanceof CarnivoreDinosaur hunter && hunter.isAdult()
+                && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
     }
 
     @Override

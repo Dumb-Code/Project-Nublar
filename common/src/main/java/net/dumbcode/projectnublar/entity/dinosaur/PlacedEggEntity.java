@@ -431,6 +431,7 @@ public final class PlacedEggEntity extends Entity {
         baby.setUUID(result.babyId());
         baby.snapTo(position(), getYRot(), 0);
         baby.prepareHatchling(result.rolled());
+        LabHatchling.onHatch(baby);
         baby.setHiddenColours(
                 HiddenColours.of(egg).without(result.rolled().variation().layerColours().keySet()));
         if (!level.noCollision(baby) || !level.addFreshEntity(baby)) {

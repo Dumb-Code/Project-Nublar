@@ -42,9 +42,9 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (!this.canStartHuntingPredicate.test(entity)) {
             return false;
         }
-        // Before the feeder test: a known feeder does not let a baby, or an animal that rests, eats, drinks or sees
+        // Before the feeder test: a known feeder does not let a young animal, or an animal that rests, eats, drinks or sees
         // meat on the ground, start a hunt (before Task 40 it skipped these guards).
-        if (entity.isChild() || entity.isHuntingBlocked()) {
+        if (!entity.isAdult() || entity.isHuntingBlocked()) {
             return false;
         }
 

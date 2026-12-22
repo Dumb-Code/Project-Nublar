@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
@@ -41,7 +42,8 @@ protected SquareRadius radius = new SquareRadius(10, 3);
 
     /**
      * Sets the drink spot to the nearest block that passes the predicate, or clears it when no
-     * block does, so the brain holds no spot longer than one scan after its water is gone.
+     * block does, so the brain holds no spot longer than one scan after its water is gone. An
+     * alone lab hatchling finds only water inside its home ({@link LabHatchling#mayGoTo}).
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
@@ -59,7 +61,8 @@ protected SquareRadius radius = new SquareRadius(10, 3);
             if ((allLoaded || level.isLoaded(pos))
                     && this.predicate().test(entity, level.getBlockState(pos))) {
                 double distance = pos.distToCenterSqr(entity.position());
-                if (distance < nearestDistance) {
+                if (distance < nearestDistance
+                        && LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)) {
                     nearestWater = pos.immutable();
                     nearestDistance = distance;
                 }

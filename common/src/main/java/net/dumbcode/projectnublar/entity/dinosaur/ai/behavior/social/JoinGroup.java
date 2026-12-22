@@ -24,7 +24,8 @@ import java.util.UUID;
  *   <li>Followers do nothing here.</li>
  * </ul>
  * Babies stay out of groups because they follow a parent. Tamed animals stay out because they follow
- * their owner.
+ * their owner. A lab hatchling that is alone stays out because it stays near its hatch place
+ * ({@link Dinosaur#isAlone}).
  * <p>
  * The behaviour scans for animals itself, and only for groupless animals and leaders. An always-on
  * sensor would scan for every follower too, every second, for nothing. The scan radius grows with body
@@ -123,6 +124,7 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static boolean canBeGrouped(Dinosaur dinosaur) {
         return dinosaur.isAlive() && !dinosaur.isDinoBaby() && !dinosaur.isTame()
+                && !dinosaur.isAlone()
                 && dinosaur.getSpeciesData().carriedOver().canFormGroup();
     }
 

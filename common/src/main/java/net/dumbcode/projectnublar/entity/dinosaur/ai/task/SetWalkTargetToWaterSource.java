@@ -29,7 +29,25 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     protected BiFunction<E, BlockPos, Float> speedMod = (owner, pos) -> 1f;
     protected BiFunction<E, BlockPos, Integer> closeEnoughDist = (entity, pos) -> 4;
 
+    /** Water this far below the feet is out of drinking reach from its edge. */
+    private static final int DEEP_BLOCKS = 3;
+
+    /** The wait between two walks of an animal that finds no way, as for a calf that follows. */
+    private static final int NO_WAY_COOLDOWN_TICKS = 40;
+
     protected BlockPos target = null;
+
+    /**
+     * Makes the behaviour with its wait: without it, an animal at water behind a wall plans a path
+     * every few ticks.
+     */
+    public SetWalkTargetToWaterSource() {
+        cooldownFor(entity ->
+                BrainUtil.hasMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
+                        ? NO_WAY_COOLDOWN_TICKS
+                        : 0);
+    }
+
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return MEMORY_REQUIREMENTS;
@@ -60,8 +78,31 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected void start(E entity) {
-        BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.target, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
+        BrainUtil.setMemory(
+                entity,
+                MemoryModuleType.WALK_TARGET,
+                new WalkTarget(
+                        this.target,
+                        this.speedMod.apply(entity, this.target),
+                        this.closeEnough(entity)));
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
+    }
+
+    /**
+     * The distance at which the walk ends, in steps along the axes. An animal that cannot drink
+     * where it stands ({@link Drink#inReach}) goes one step nearer than wanted: 2 steps to the side
+     * and 1 down are 2.5 blocks, too far for a drink, and an animal that stopped there stood beside
+     * its water until it died of thirst. Not for water {@value #DEEP_BLOCKS} or more blocks below
+     * its feet: one step nearer would be a jump into deep water.
+     */
+    private int closeEnough(E entity) {
+        int wanted = this.closeEnoughDist.apply(entity, this.target);
+        boolean isDeep = entity.blockPosition().getY() - this.target.getY() >= DEEP_BLOCKS;
+        if (isDeep || Drink.inReach(entity, this.target)) {
+            return wanted;
+        }
+        int steps = this.target.distManhattan(entity.blockPosition());
+        return Math.max(0, Math.min(wanted, steps) - 1);
     }
 
     @Override
