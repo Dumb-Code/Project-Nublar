@@ -3187,7 +3187,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
   - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
 - [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
-  - Open, for the lead: the tabs of linked machines leave the top of a window that is 240 GUI px high (for example 1280 × 720 at GUI scale 3). The Fossil Processor screen is 222 px high and the Egg Printer screen 230 px. Two reviews of F1.7 found it. It needs one layout for all machines.
+  - Open: the tabs of linked machines leave the top of a window that is 240 GUI px high (for example 1280 × 720 at GUI scale 3). The Fossil Processor screen is 222 px high and the Egg Printer screen 230 px. Two reviews of F1.7 found it. A small package of its own gives every machine screen one new tab layout, after a mock-up for the lead (D982).
 - [ ] The green status bar sits outside the left edge of every machine screen (D455).
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
   - No art exists. An agent makes its sprites (D310).
@@ -10674,7 +10674,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D969 | F2.1, F2.6 | How fast does each hunter chase its prey? | Answered 2026-12-21 (lead): At its run (D960): 6.5 blocks per second for the Tyrannosaurus, 7.0 for the Velociraptor and 6.2 for the Dilophosaurus. The lead's rule: a hunter's run beats its prey and a sprinting player (5.6; a player walks at 4.3), and stamina is the limit. From full stamina a chase lasts about 51, 37 and 34 seconds; then the hunter gives up and rests until its stamina is full. The Gallimimus runs at 6.4, so only the Dilophosaurus does not outrun it. The run of a plant eater has no user until it flees (F2.6) | Answered |
 | D979 | F2.0, F2.4 | Hunting ranks above eating. Does a hungry carnivore with a stocked feeder still hunt? | Answered 2026-12-21 (lead): No, it uses the feeder | Answered |
 
-### D970 to D976, D978: the Egg Printer, of 2026-12-21
+### D970 to D976, D978, D980 to D982: the Egg Printer, of 2026-12-21
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
@@ -10685,7 +10685,10 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D974 | F1.7 | How much bone meal does one Cracked Artificial Egg give in the crafting grid? | Answered 2026-12-21 (lead): "3 bone meal" | Answered |
 | D975 | F1.7 | What does the status chip of the Egg Printer say while a Cracked Artificial Egg waits in the egg output? | Answered 2026-12-21 (lead): "'Print failed' in red". A good egg shows "Done" in green | Answered |
 | D976 | F1.7 | Start, finished, lid open and lid close of the Egg Printer have no sound file. How do they come in? | Answered 2026-12-21 (lead): "Listening page during the build". The controller makes a page with playable candidates; the lead picks by ear; the four were silent until then. The picks: D978 | Answered |
-| D978 | F1.7 | Which sounds does the Egg Printer play at start, finished, lid open and lid close? | Answered 2026-12-21 (lead), by ear from the listening page: start 9 (`292_Notif_DialogueBox_Open`), finished 11 (`302_Notif_DialogueBox_Finish`), lid open 5 (`66_Staff_Gate_Open_03`), lid close 4 (`294_Staff_Gate_Close_03`; the lead typed "$", read as 4). `tools/machine-sounds/make_printer_sounds.py` makes the files at the loudness of the other machines | Answered |
+| D978 | F1.7 | Which sounds does the Egg Printer play at start, finished, lid open and lid close? | Answered 2026-12-21 (lead), by ear from the listening page: start 9 (`292_Notif_DialogueBox_Open`), finished 11 (`302_Notif_DialogueBox_Finish`), lid open 5 (`66_Staff_Gate_Open_03`), lid close 4 (`294_Staff_Gate_Close_03`; the lead typed "$" and confirmed 4). `tools/machine-sounds/make_printer_sounds.py` makes the files at the loudness of the other machines | Answered |
+| D980 | F1.7 | The unlit lamps of a gray and a black Egg Printer almost vanish in the body. Keep them? | Answered 2026-12-21 (lead): "Keep them". The rule for lights that are off is the Fossil Processor's, on every body dye | Answered |
+| D981 | F1.7 | The faint syringe in the empty slot of the Egg Printer lies the other way than the syringe item. What happens to it? | Answered 2026-12-21 (lead): "Mirror it". The painted syringe in `textures/gui/egg_printer.png` is flipped, with the same pixels | Answered |
+| D982 | F1.10 | The tabs of linked machines leave the top of a window that is 240 GUI px high, on the Fossil Processor and the Egg Printer. What happens? | Answered 2026-12-21 (lead): "One fix for all". A small package of its own changes the tab layout of every machine screen. The lead sees a mock-up of the new place first | Answered |
 
 ## Change log
 
@@ -10865,6 +10868,6 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: leg solver):** D956. F2.1 part B solves each leg directly, by the Book of Dragons method in Nublar's own code. The CHAOS solver and foot planner go.
 - **2026-12-21 (lead: pitch and yaw):** D957. F2.1: two-legged animals pitch on slopes too, and the legs twist with the body in a turn.
 - **2026-12-21 (lead: F2.1 part A):** D958 to D969. Each species has its own walk and run speed. The three hunters hunt every animal that is not too strong for them, and a chase ends when the hunter is tired. Only grown animals leave bones.
-- **2026-12-21 (lead: Egg Printer):** D970 to D976, D978. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
+- **2026-12-21 (lead: Egg Printer):** D970 to D976, D978, D980 to D982. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
 - **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.
 - **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it. A hit Brachiosaurus skips its warning roar, as every species does after damage (F2.6).
