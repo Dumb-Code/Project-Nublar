@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -49,8 +50,8 @@ import java.util.UUID;
  * ({@link #tightGround}, re-measured once the body has moved {@link #TIGHT_REFRESH_DISTANCE}, never per
  * probe) and carried in the herd's {@link HerdBodies} snapshot, so the masks, the guard,
  * the unstack and the side-step clearance all keep one rule.
- * After vanilla has turned the body (at most 10 degrees per tick, eased in and out: {@link TurnEasing}) and set
- * the forward input, the <b>guard</b> tests the clearance box {@link #GUARD_AHEAD} blocks ahead along the real
+ * After vanilla has turned the body (at most the animal's own top turn per tick, eased in and out:
+ * {@link TurnEasing}) and set the forward input, the <b>guard</b> tests the clearance box {@link #GUARD_AHEAD} blocks ahead along the real
  * body yaw, and the members' hard minimums the same distance ahead along the move direction (playtest 4 fix
  * P12b: a turn's yaw no longer brakes; {@link #GUARD_TURN_LIMIT_DEGREES}), in every
  * mode: if it does not fit, or it does not stand there (fix P12c: a drop past the rim, {@link GroundSupport#standTop};
@@ -682,8 +683,20 @@ public class HerdMoveControl extends MoveControl {
         return this.box;
     }
 
+    /**
+     * Moves the animal for one tick. First the one check of a lone lab hatchling's home
+     * ({@link LabHatchling#blocksMove}): every walk of a dinosaur sets a wanted position of this control, so here a
+     * walk target, a path in use and a direct steering call all stop at the edge.
+     */
     @Override
     public void tick() {
+        // Not while it waits: the old point of a walk that ended is no move, and it would stop each new path, also the
+        // way home.
+        if (this.operation != Operation.WAIT
+                && LabHatchling.blocksMove(this.dinosaur, this.getWantedX(), this.getWantedZ())) {
+            stopAtHomeEdge();
+            return;
+        }
         ServerLevel level = (ServerLevel) this.mob.level();
         long start = System.nanoTime();
         Profiler.get().push("herdMove");
@@ -765,6 +778,13 @@ public class HerdMoveControl extends MoveControl {
         }
         Profiler.get().pop();
         HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
+    }
+
+    /** Drops the walk of a lone lab hatchling that would leave its home, and gives it no move in this tick. */
+    private void stopAtHomeEdge() {
+        this.mob.getNavigation().stop();
+        this.setWait();
+        this.mob.setZza(0.0F);
     }
 
     /** Ticks between two evaluations of one member of a herd this size: the cap spread over the whole herd. */
@@ -914,6 +934,7 @@ public class HerdMoveControl extends MoveControl {
         double y = this.mob.getY();
         double z = this.mob.getZ();
         float yaw = this.mob.getYRot();
+        double maxTurn = this.dinosaur.maxTurnDegrees();
         // The walker's own move per tick for the member masks, by the same law as the measured velocities
         // of the others: the most it will walk this evaluation (the floor can lift a slow wanted speed; the
         // slow-down factors only lower it), matched per heading to a moving mate ahead (P12b, maskedSpeed).
@@ -949,7 +970,7 @@ public class HerdMoveControl extends MoveControl {
                 double bestScore = Double.NEGATIVE_INFINITY;
                 for (int h = 0; h < ContextSteering.HEADINGS; h++) {
                     if (!this.masked[h] && !this.deep[h]) {
-                        double score = ContextSteering.interest(h, dx, dz, yaw) - this.danger[h];
+                        double score = ContextSteering.interest(h, dx, dz, yaw, maxTurn) - this.danger[h];
                         if (score > bestScore) {
                             bestScore = score;
                             next = h;
@@ -976,7 +997,7 @@ public class HerdMoveControl extends MoveControl {
                 this.masked[h] = true;
             }
         }
-        int pick = ContextSteering.pick(dx, dz, yaw, this.heading, this.masked, this.danger);
+        int pick = ContextSteering.pick(dx, dz, yaw, this.heading, this.masked, this.danger, maxTurn);
         if (pick != ContextSteering.STOP) {
             this.blockFree = this.danger[pick] >= ContextSteering.DANGER_BLOCKED_FAR ? PROBE_MID : PROBE_FAR;
         }
@@ -984,7 +1005,8 @@ public class HerdMoveControl extends MoveControl {
         // heading was not probed deeper, so its score is its interest alone: the member is the nearer cause.
         // The member that masked that heading is the one the walker yields to (the make-way ask, P8b).
         int yieldHeading = pick == ContextSteering.STOP
-                ? ContextSteering.yieldHeading(dx, dz, yaw, this.crowded, this.masked, this.danger) : ContextSteering.STOP;
+                ? ContextSteering.yieldHeading(dx, dz, yaw, this.crowded, this.masked, this.danger, maxTurn)
+                : ContextSteering.STOP;
         this.yieldingOnly = yieldHeading != ContextSteering.STOP;
         if (this.yieldingOnly) {
             this.yieldBlocker = bodies.id(this.crowder[yieldHeading]);

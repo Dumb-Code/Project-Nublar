@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit",
+  "function": "projectnublar:alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit",
+  "max_ticks": 460,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

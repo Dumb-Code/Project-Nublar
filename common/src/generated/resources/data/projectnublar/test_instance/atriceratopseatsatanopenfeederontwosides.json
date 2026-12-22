@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atriceratopseatsatanopenfeederontwosides",
+  "function": "projectnublar:atriceratopseatsatanopenfeederontwosides",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

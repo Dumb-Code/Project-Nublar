@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahungryherbivoredoesnotroamonahunt",
+  "function": "projectnublar:ahungryherbivoredoesnotroamonahunt",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

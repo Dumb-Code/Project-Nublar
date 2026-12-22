@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Eat;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -515,7 +516,7 @@ public final class HerdGameTests {
      * arena. Each herd test calls it first, before it spawns its own animals (Task 9): the
      * GameTest server places the tests of a run 5 blocks apart and leaves each test's animals in
      * the world, and a test's animals join a herd with room that an earlier test left beside the
-     * arena. On any other server it removes nothing ({@link LeftoverDinosaurCleanup}): with
+     * arena. It also removes the carcasses there, which draw a hungry meat eater. On any other server it removes nothing ({@link LeftoverDinosaurCleanup}): with
      * {@code /test run} in a normal world the animals near the arena are the players' own.
      */
     static void removeLeftoverDinosaurs(GameTestHelper helper) {
@@ -539,10 +540,13 @@ public final class HerdGameTests {
         }
     }
 
-    /** Discards every dinosaur in {@code area}: no death, no drops. */
+    /** Discards every dinosaur and every carcass in {@code area}: no death, no drops. */
     private static void removeDinosaursIn(ServerLevel level, AABB area) {
         for (Dinosaur dinosaur : level.getEntitiesOfClass(Dinosaur.class, area)) {
             dinosaur.discard();
+        }
+        for (CarcassEntity carcass : level.getEntitiesOfClass(CarcassEntity.class, area)) {
+            carcass.discard();
         }
     }
 

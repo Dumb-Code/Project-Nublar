@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aroutethatleavestheeightblocksstopsattheedge",
+  "function": "projectnublar:aroutethatleavestheeightblocksstopsattheedge",
+  "max_ticks": 660,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:younganimalsdrinkafterastraightwalk",
+  "function": "projectnublar:younganimalsdrinkafterastraightwalk",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

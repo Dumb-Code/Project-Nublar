@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acalmanimalgoesdownthreeblocksunhurt",
+  "function": "projectnublar:acalmanimalgoesdownthreeblocksunhurt",
+  "max_ticks": 240,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

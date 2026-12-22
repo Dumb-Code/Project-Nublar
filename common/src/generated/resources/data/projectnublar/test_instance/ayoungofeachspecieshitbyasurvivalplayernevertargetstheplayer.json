@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ayoungofeachspecieshitbyasurvivalplayernevertargetstheplayer",
+  "function": "projectnublar:ayoungofeachspecieshitbyasurvivalplayernevertargetstheplayer",
+  "max_ticks": 240,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

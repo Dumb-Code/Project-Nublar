@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:thecarcassofananimalthatdiedonfiregivescookedmeat",
+  "max_ticks": 200,
+  "structure": "projectnublar:herd_arena"
+}

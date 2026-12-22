@@ -24,8 +24,11 @@ public final class GrowthCurve {
     /** The steps in which the stats rise from birth to adult (start value). */
     public static final int STAT_STEPS = 1_000;
 
-    /** The growth fraction at which stage 2 starts. */
+    /** The growth fraction at which stage 2 starts, and the voice starts to get deeper. */
     private static final double SECOND_STAGE_FROM = 0.25;
+
+    /** The voice of a hatchling, as vanilla's baby; an adult's is 1. */
+    private static final double HATCHLING_VOICE_PITCH = 1.5;
 
     private GrowthCurve() {
         throw new AssertionError();
@@ -132,6 +135,18 @@ public final class GrowthCurve {
     public static double statFraction(double fraction) {
         double step = Math.floor(Math.sqrt(fraction) * STAT_STEPS) / STAT_STEPS;
         return step * step;
+    }
+
+    /**
+     * Returns the middle pitch of an animal's voice: a hatchling's up to a quarter grown, then a
+     * straight line down to 1 where the animal is adult (start value: the line is a guess).
+     *
+     * @param fraction the growth fraction, 0 to 1
+     * @return the pitch, 1.5 to 1
+     */
+    public static double voicePitch(double fraction) {
+        double deepened = (fraction - SECOND_STAGE_FROM) / (ADULT_ABOVE - SECOND_STAGE_FROM);
+        return HATCHLING_VOICE_PITCH + (1 - HATCHLING_VOICE_PITCH) * Math.clamp(deepened, 0.0, 1.0);
     }
 
     /**

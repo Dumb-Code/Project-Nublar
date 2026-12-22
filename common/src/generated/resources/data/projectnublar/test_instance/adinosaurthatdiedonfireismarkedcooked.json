@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:adinosaurthatdiedonfireismarkedcooked",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

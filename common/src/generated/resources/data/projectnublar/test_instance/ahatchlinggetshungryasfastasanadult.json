@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahatchlinggetshungryasfastasanadult",
+  "function": "projectnublar:ahatchlinggetshungryasfastasanadult",
+  "max_ticks": 660,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

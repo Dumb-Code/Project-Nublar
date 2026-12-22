@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahunterstaysonasevenblockedge",
+  "function": "projectnublar:ahunterstaysonasevenblockedge",
+  "max_ticks": 640,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

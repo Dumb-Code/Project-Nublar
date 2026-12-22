@@ -133,6 +133,15 @@ class GrowthCurveTest {
     }
 
     @Test
+    void theVoiceGetsDeeperFromAQuarterToThreeQuartersGrown() {
+        assertEquals(1.5, GrowthCurve.voicePitch(0.1), TOLERANCE);
+        assertEquals(1.5, GrowthCurve.voicePitch(0.25), TOLERANCE);
+        assertEquals(1.25, GrowthCurve.voicePitch(0.5), TOLERANCE);
+        assertEquals(1.0, GrowthCurve.voicePitch(0.75), TOLERANCE);
+        assertEquals(1.0, GrowthCurve.voicePitch(1), TOLERANCE);
+    }
+
+    @Test
     void aBirthStampGivesItsFractionBack() {
         long clock = 500_000;
         assertEquals(230_000, GrowthCurve.birthStampFor(clock, 0.25, TYRANNOSAURUS_DAYS));

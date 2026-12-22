@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twoadulttyrannosaurusstillfightovertheirplace",
+  "function": "projectnublar:twoadulttyrannosaurusstillfightovertheirplace",
+  "max_ticks": 140,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

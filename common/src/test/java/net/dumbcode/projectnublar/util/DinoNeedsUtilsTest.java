@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.util;
 
 import java.util.Map;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -72,5 +74,26 @@ class DinoNeedsUtilsTest {
             assertTrue(days < maxDaysWithoutWater, "day " + day + ": below the limit at the rollover");
             days = DinoNeedsUtils.daysWithoutWater(days, true);
         }
+    }
+
+    @Test
+    void aFenceLineBelowZeroReadsTheBlocksThatItCrosses() {
+        Vec3 from = new Vec3(-3.5, -60, -0.5);
+        Vec3 to = new Vec3(-0.5, -60, -0.5);
+        assertEquals(3, DinoNeedsUtils.lineSteps(from, to));
+        assertEquals(new BlockPos(-4, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 0));
+        assertEquals(new BlockPos(-3, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 1 / 3.0));
+        assertEquals(new BlockPos(-1, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 1));
+    }
+
+    @Test
+    void aFenceLineShorterThanABlockReadsTheBlocksAtItsTwoEnds() {
+        Vec3 from = new Vec3(10.8, 64, 10.5);
+        Vec3 to = new Vec3(11.3, 64, 10.5);
+        assertEquals(1, DinoNeedsUtils.lineSteps(from, to));
+        assertEquals(new BlockPos(10, 64, 10), DinoNeedsUtils.blockOnLine(from, to, 0));
+        assertEquals(new BlockPos(11, 64, 10), DinoNeedsUtils.blockOnLine(from, to, 1));
+        // Two bodies in one place.
+        assertEquals(1, DinoNeedsUtils.lineSteps(from, from));
     }
 }

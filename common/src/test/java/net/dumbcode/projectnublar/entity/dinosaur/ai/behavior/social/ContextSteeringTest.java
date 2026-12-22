@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ContextSteeringTest {
 
     private static final double EPSILON = 1.0E-9D;
+    /** The top turn of an adult of every species, in degrees per tick. */
+    private static final double ADULT_TURN = 10D;
 
     private static boolean[] open() {
         return new boolean[ContextSteering.HEADINGS];
@@ -40,14 +42,14 @@ class ContextSteeringTest {
 
     @Test
     void freeWayPicksTheHeadingTowardTheTarget() {
-        assertEquals(0, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, open(), calm()));
+        assertEquals(0, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, open(), calm(), ADULT_TURN));
     }
 
     @Test
     void maskedHeadingIsNeverPicked() {
         boolean[] masked = open();
         masked[0] = true;
-        int heading = ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm());
+        int heading = ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm(), ADULT_TURN);
         assertTrue(heading == 1 || heading == 11, "should take a neighbouring heading, was " + heading);
     }
 
@@ -58,7 +60,7 @@ class ContextSteeringTest {
         for (int heading : new int[]{10, 11, 0, 1, 2}) {
             masked[heading] = true;
         }
-        int heading = ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm());
+        int heading = ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm(), ADULT_TURN);
         assertTrue(heading == 3 || heading == 9, "should walk along the wall, was " + heading);
     }
 
@@ -66,7 +68,7 @@ class ContextSteeringTest {
     void allMaskedStops() {
         boolean[] masked = open();
         Arrays.fill(masked, true);
-        assertEquals(ContextSteering.STOP, ContextSteering.pick(0D, 1D, 0F, 0, masked, calm()));
+        assertEquals(ContextSteering.STOP, ContextSteering.pick(0D, 1D, 0F, 0, masked, calm(), ADULT_TURN));
     }
 
     @Test
@@ -77,19 +79,19 @@ class ContextSteeringTest {
         masked[5] = false;
         masked[6] = false;
         masked[7] = false;
-        assertEquals(ContextSteering.STOP, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm()));
+        assertEquals(ContextSteering.STOP, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, masked, calm(), ADULT_TURN));
     }
 
     @Test
     void hysteresisKeepsThePreviousHeading() {
         // The target is at yaw 20: heading 1 (yaw 30) scores a little better than heading 0, but not by HYSTERESIS.
-        assertEquals(1, ContextSteering.pick(dx(20D), dz(20D), 0F, ContextSteering.STOP, open(), calm()));
-        assertEquals(0, ContextSteering.pick(dx(20D), dz(20D), 0F, 0, open(), calm()));
+        assertEquals(1, ContextSteering.pick(dx(20D), dz(20D), 0F, ContextSteering.STOP, open(), calm(), ADULT_TURN));
+        assertEquals(0, ContextSteering.pick(dx(20D), dz(20D), 0F, 0, open(), calm(), ADULT_TURN));
     }
 
     @Test
     void clearlyBetterHeadingWins() {
-        assertEquals(3, ContextSteering.pick(dx(90D), dz(90D), 0F, 0, open(), calm()));
+        assertEquals(3, ContextSteering.pick(dx(90D), dz(90D), 0F, 0, open(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -99,15 +101,23 @@ class ContextSteeringTest {
         // 0.094, the most an adjacent heading can ever gain. HYSTERESIS must lie under it, or a walker can
         // never straighten up on a heading next to its own (it hugged walls until the mask took over).
         assertTrue(ContextSteering.HYSTERESIS < 1D - Math.cos(Math.toRadians(ContextSteering.STEP_DEGREES))
-                - ContextSteering.TURN_COST_PER_DEGREE * (ContextSteering.STEP_DEGREES - ContextSteering.MAX_TURN_DEGREES));
-        assertEquals(0, ContextSteering.pick(0D, 1D, 30F, 1, open(), calm()));
+                - ContextSteering.TURN_COST_PER_DEGREE * (ContextSteering.STEP_DEGREES - ADULT_TURN));
+        assertEquals(0, ContextSteering.pick(0D, 1D, 30F, 1, open(), calm(), ADULT_TURN));
+    }
+
+    @Test
+    void aHeadingInsideTheTurnRateCostsNothing() {
+        // The walker faces yaw -13, heading 0 lies straight at its target: the cosine is 1.
+        assertEquals(1D, ContextSteering.interest(0, 0D, 1D, -13F, 13D), EPSILON);
+        assertEquals(1D - 6D * ContextSteering.TURN_COST_PER_DEGREE,
+                ContextSteering.interest(0, 0D, 1D, -13F, 7D), EPSILON);
     }
 
     @Test
     void dangerSteersToTheSafeSide() {
         double[] danger = calm();
         danger[0] = ContextSteering.DANGER_BLOCKED_FAR;
-        assertEquals(1, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, open(), danger));
+        assertEquals(1, ContextSteering.pick(0D, 1D, 0F, ContextSteering.STOP, open(), danger, ADULT_TURN));
     }
 
     @Test
@@ -147,7 +157,7 @@ class ContextSteeringTest {
         // Target straight ahead; heading 0 is open to blocks but a member masks it, every other heading is
         // blocked: the member alone stopped the walker (lead decision 14: waiting, not stuck).
         boolean[] crowded = crowdedAt(0);
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm()));
+        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -155,13 +165,13 @@ class ContextSteeringTest {
         // Dead end: only the heading back the way it came (6) is open to blocks, and a member masks it.
         // The walker would not have turned round anyway (its interest is under STOP_SCORE): blocks stopped it.
         boolean[] crowded = crowdedAt(6);
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm()));
+        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
     void stoppedWithNoMemberMaskIsNotYielding() {
         boolean[] crowded = open();
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm()));
+        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -170,12 +180,12 @@ class ContextSteeringTest {
         boolean[] crowded = crowdedAt(0);
         boolean[] masked = allMasked();
         masked[1] = false;
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm()));
+        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
         // Heading 11 (0.866) is crowded, heading 0 (1) is open: the member cost the walker nothing.
         crowded = crowdedAt(11);
         masked = allMasked();
         masked[0] = false;
-        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm()));
+        assertFalse(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, calm(), ADULT_TURN));
     }
 
     @Test
@@ -183,14 +193,14 @@ class ContextSteeringTest {
         // Playtest 2 fix P8b: the make-way ask needs the member that masked the winning heading, so the yield
         // test names the heading. Heading 0 crowded, all else blocked: 0. Headings 0 and 1 crowded: 0 (the
         // better one). Heading 11 crowded with 0 open: no yield, STOP.
-        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowdedAt(0), allMasked(), calm()));
+        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowdedAt(0), allMasked(), calm(), ADULT_TURN));
         boolean[] crowded = crowdedAt(0);
         crowded[1] = true;
-        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, allMasked(), calm()));
+        assertEquals(0, ContextSteering.yieldHeading(0D, 1D, 0F, crowded, allMasked(), calm(), ADULT_TURN));
         boolean[] masked = allMasked();
         masked[0] = false;
-        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, crowdedAt(11), masked, calm()));
-        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, open(), allMasked(), calm()));
+        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, crowdedAt(11), masked, calm(), ADULT_TURN));
+        assertEquals(ContextSteering.STOP, ContextSteering.yieldHeading(0D, 1D, 0F, open(), allMasked(), calm(), ADULT_TURN));
     }
 
     @Test
@@ -201,7 +211,7 @@ class ContextSteeringTest {
         masked[0] = false;
         double[] danger = calm();
         danger[0] = ContextSteering.DANGER_BLOCKED_FAR;
-        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, danger));
+        assertTrue(ContextSteering.yielding(0D, 1D, 0F, crowded, masked, danger, ADULT_TURN));
     }
 
     @Test

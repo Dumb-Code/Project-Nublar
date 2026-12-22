@@ -48,15 +48,13 @@ class DinosaurSyncedDataOrderTest {
                 Dinosaur.BABY_DATA_ID, Dinosaur.JUVENILE_DATA_ID, Dinosaur.SUB_ADULT_DATA_ID, Dinosaur.ADULT_DATA_ID,
                 Dinosaur.SHOULD_TICK_STAMINA, Dinosaur.GROUP_LEADER, Dinosaur.DINOSAUR_HEAD_POS, Dinosaur.ONE_SHOT,
                 Dinosaur.HERD_TRAVELS, Dinosaur.SCALE_MODE,
-                Dinosaur.HUNGER, Dinosaur.THIRST, Dinosaur.STAMINA, Dinosaur.SOCIAL, Dinosaur.AGGRESSION,
-                Dinosaur.FERTILITY, Dinosaur.DOMESTICITY, Dinosaur.SIZE, Dinosaur.INTELLIGENCE, Dinosaur.VISION,
-                Dinosaur.IMMUNITY, Dinosaur.TAMING_SCORE,
                 Dinosaur.IS_EATING_STATE, Dinosaur.IS_DRINKING_STATE, Dinosaur.IS_NESTING_STATE,
                 Dinosaur.IS_ROARING_STATE, Dinosaur.IS_SPEAKING_STATE, Dinosaur.IS_SITTING_STATE,
                 Dinosaur.IS_RESTING_STATE, Dinosaur.IS_RISING_STATE, Dinosaur.IS_ATTACKING_STATE,
                 Dinosaur.IS_FLINCHING_STATE, Dinosaur.IS_DEAD_STATE, Dinosaur.IS_SWIMMING_STATE,
                 Dinosaur.LOOKING_LEFT_STATE, Dinosaur.LOOKING_RIGHT_STATE, Dinosaur.TURNING_LEFT_STATE,
                 Dinosaur.TURNING_RIGHT_STATE,
-                Dinosaur.BIRTH_STAMP, Dinosaur.FROZEN_AGE, Dinosaur.SIZE_RATIO);
+                Dinosaur.BIRTH_STAMP, Dinosaur.FROZEN_AGE, Dinosaur.SIZE_RATIO,
+                Dinosaur.URGENT_NEED, Dinosaur.ACTIVITY);
     }
 }

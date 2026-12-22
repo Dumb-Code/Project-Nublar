@@ -1,7 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-
 /**
  * Context steering for one herd member (spec: redesign, "Context steering"). The caller scores 12 headings
  * round the circle: it marks headings that are blocked (masks: the clearance box does not fit 1 or 2 blocks
@@ -9,7 +7,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
  * class adds interest (how well a heading points at the desired direction, minus a turn cost), keeps the
  * previous heading unless another is clearly better (hysteresis), and stops when nothing beats standing
  * still. Heading {@code i} faces Minecraft yaw {@code i x 30} degrees, direction {@code (-sin yaw, cos yaw)}.
- * Pure arithmetic; {@link Dinosaur#MAX_TURN_PER_TICK} is a compile-time constant.
+ * {@code maxTurn} is the walker's own top turn, in degrees per tick ({@code Dinosaur.maxTurnDegrees()}). Pure
+ * arithmetic.
  */
 final class ContextSteering {
 
@@ -17,9 +16,8 @@ final class ContextSteering {
     /** {@link #pick} result for "stand still". */
     static final int STOP = -1;
     static final double STEP_DEGREES = 360D / HEADINGS;
-    /** Interest lost per degree of turn beyond one tick's turn (the body turns 10 degrees per tick). */
+    /** Interest lost per degree of turn beyond one tick's turn (the walker's top turn). */
     static final double TURN_COST_PER_DEGREE = 0.002D;
-    static final double MAX_TURN_DEGREES = Dinosaur.MAX_TURN_PER_TICK;
     /** Half a heading step: a yaw within this of a heading's yaw walks that heading ({@link #walksHeading}). */
     static final double HALF_STEP_DEGREES = STEP_DEGREES / 2D;
     /**
@@ -129,15 +127,18 @@ final class ContextSteering {
         return wrapped;
     }
 
-    /** Cosine between the heading and the desired direction, minus the turn cost beyond one tick's turn. */
-    static double interest(int heading, double desiredX, double desiredZ, float currentYaw) {
+    /**
+     * Cosine between the heading and the desired direction, minus the turn cost beyond one tick's turn
+     * ({@code maxTurn} degrees).
+     */
+    static double interest(int heading, double desiredX, double desiredZ, float currentYaw, double maxTurn) {
         double length = Math.sqrt(desiredX * desiredX + desiredZ * desiredZ);
         if (length < 1.0E-9D) {
             return 0D;
         }
         double cosine = (DIR_X[heading] * desiredX + DIR_Z[heading] * desiredZ) / length;
         double turn = Math.abs(wrapDegrees(heading * STEP_DEGREES - currentYaw));
-        return cosine - TURN_COST_PER_DEGREE * Math.max(0D, turn - MAX_TURN_DEGREES);
+        return cosine - TURN_COST_PER_DEGREE * Math.max(0D, turn - maxTurn);
     }
 
     /**
@@ -146,22 +147,24 @@ final class ContextSteering {
      * @param previous the heading picked last time, or {@link #STOP}
      * @param masked   per heading: removed from the choice
      * @param danger   per heading: subtracted from the interest
+     * @param maxTurn  the walker's top turn, in degrees per tick
      */
-    static int pick(double desiredX, double desiredZ, float currentYaw, int previous, boolean[] masked, double[] danger) {
+    static int pick(double desiredX, double desiredZ, float currentYaw, int previous, boolean[] masked, double[] danger,
+                    double maxTurn) {
         int best = STOP;
         double bestScore = STOP_SCORE;
         for (int heading = 0; heading < HEADINGS; heading++) {
             if (masked[heading]) {
                 continue;
             }
-            double score = interest(heading, desiredX, desiredZ, currentYaw) - danger[heading];
+            double score = interest(heading, desiredX, desiredZ, currentYaw, maxTurn) - danger[heading];
             if (score > bestScore) {
                 bestScore = score;
                 best = heading;
             }
         }
         if (best != STOP && previous >= 0 && previous < HEADINGS && previous != best && !masked[previous]) {
-            double keep = interest(previous, desiredX, desiredZ, currentYaw) - danger[previous];
+            double keep = interest(previous, desiredX, desiredZ, currentYaw, maxTurn) - danger[previous];
             if (keep > STOP_SCORE && keep >= bestScore - HYSTERESIS) {
                 return previous;
             }
@@ -181,9 +184,11 @@ final class ContextSteering {
      * @param crowded per heading: open to blocks, masked by a member's hard minimum (a subset of {@code masked})
      * @param masked  per heading: removed from the choice (blocks, members, or not probed)
      * @param danger  per heading: subtracted from the interest
+     * @param maxTurn the walker's top turn, in degrees per tick
      */
-    static boolean yielding(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked, double[] danger) {
-        return yieldHeading(desiredX, desiredZ, currentYaw, crowded, masked, danger) != STOP;
+    static boolean yielding(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked,
+                            double[] danger, double maxTurn) {
+        return yieldHeading(desiredX, desiredZ, currentYaw, crowded, masked, danger, maxTurn) != STOP;
     }
 
     /**
@@ -192,18 +197,19 @@ final class ContextSteering {
      * member that masked it is the one the walker yields to, and the one it asks to make way (playtest 2 fix
      * P8b). Same arguments as {@link #yielding}.
      */
-    static int yieldHeading(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked, double[] danger) {
+    static int yieldHeading(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked,
+                            double[] danger, double maxTurn) {
         double bestOpen = STOP_SCORE;
         for (int heading = 0; heading < HEADINGS; heading++) {
             if (!masked[heading]) {
-                bestOpen = Math.max(bestOpen, interest(heading, desiredX, desiredZ, currentYaw) - danger[heading]);
+                bestOpen = Math.max(bestOpen, interest(heading, desiredX, desiredZ, currentYaw, maxTurn) - danger[heading]);
             }
         }
         int best = STOP;
         double bestScore = bestOpen;
         for (int heading = 0; heading < HEADINGS; heading++) {
             if (crowded[heading]) {
-                double score = interest(heading, desiredX, desiredZ, currentYaw) - danger[heading];
+                double score = interest(heading, desiredX, desiredZ, currentYaw, maxTurn) - danger[heading];
                 if (score > bestScore) {
                     bestScore = score;
                     best = heading;

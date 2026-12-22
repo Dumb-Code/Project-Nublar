@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astarvingtyrannosaurushuntsavelociraptor",
+  "function": "projectnublar:astarvingtyrannosaurushuntsavelociraptor",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

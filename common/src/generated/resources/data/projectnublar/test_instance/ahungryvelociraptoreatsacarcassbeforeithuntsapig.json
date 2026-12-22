@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahungryvelociraptoreatsacarcassbeforeithuntsapig",
+  "function": "projectnublar:ahungryvelociraptoreatsacarcassbeforeithuntsapig",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

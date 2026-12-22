@@ -1418,6 +1418,351 @@ public final class GameTestInit {
                 () -> MeatItemGameTests::rawMeatFeedsThreeAndCookedMeatEight);
         TEST_FUNCTIONS.register("themeatsareinthethreetagsandthecreativetab",
                 () -> MeatItemGameTests::theMeatsAreInTheThreeTagsAndTheCreativeTab);
+        // F2.1: the body rules of a dinosaur.
+        TEST_FUNCTIONS.register("avelociraptorhatchlingturnsat20andanadultat10",
+                () -> BodyRuleGameTests::aVelociraptorHatchlingTurnsAt20AndAnAdultAt10);
+        TEST_FUNCTIONS.register("ahalfturntakesahatchling13ticksandanadult22",
+                () -> BodyRuleGameTests::aHalfTurnTakesAHatchling13TicksAndAnAdult22);
+        TEST_FUNCTIONS.register("avelociraptorwithagilityplus30finishesa120degreeturninfewerticksthanonewithminus30",
+                () -> BodyRuleGameTests::aVelociraptorWithAgilityPlus30FinishesA120DegreeTurnInFewerTicksThanOneWithMinus30);
+        TEST_FUNCTIONS.register("aclientcopyeasesitsbodywiththeserverstopturn",
+                () -> BodyRuleGameTests::aClientCopyEasesItsBodyWithTheServersTopTurn);
+        TEST_FUNCTIONS.register("eachspeciesatfiveageswalksthroughberrybushesunhurtandatitsopengroundspeed",
+                () -> BodyRuleGameTests::eachSpeciesAtFiveAgesWalksThroughBerryBushesUnhurtAndAtItsOpenGroundSpeed);
+        TEST_FUNCTIONS.register("apigonthesamepathishurtandslower",
+                () -> BodyRuleGameTests::aPigOnTheSamePathIsHurtAndSlower);
+        TEST_FUNCTIONS.register("cactusfireandlavastillhurteachspecies",
+                () -> BodyRuleGameTests::cactusFireAndLavaStillHurtEachSpecies);
+        TEST_FUNCTIONS.register("afallintoabushstillresetsthefalldistance",
+                () -> BodyRuleGameTests::aFallIntoABushStillResetsTheFallDistance);
+        TEST_FUNCTIONS.register("ahatchlingvoicehasvolume0point2andanadult1point0",
+                () -> BodyRuleGameTests::aHatchlingVoiceHasVolume0Point2AndAnAdult1Point0);
+        TEST_FUNCTIONS.register("ahalfgrownanimalhasavoicebetweenyoungandadult",
+                () -> BodyRuleGameTests::aHalfGrownAnimalHasAVoiceBetweenYoungAndAdult);
+        TEST_FUNCTIONS.register("ahatchlingroarisafifthasloudasanadultroar",
+                () -> BodyRuleGameTests::aHatchlingRoarIsAFifthAsLoudAsAnAdultRoar);
+        TEST_FUNCTIONS.register("ahatchlingstephaspitchtwoandanadultstepone",
+                () -> BodyRuleGameTests::aHatchlingStepHasPitchTwoAndAnAdultStepOne);
+        TEST_FUNCTIONS.register("isatenthasloud",
+                () -> BodyRuleGameTests::isATenthAsLoud);
+        TEST_FUNCTIONS.register("thetwelveneedaccessorsaregone",
+                () -> BodyRuleGameTests::theTwelveNeedAccessorsAreGone);
+        TEST_FUNCTIONS.register("theneedvaluessaveandloadundertheiroldkeys",
+                () -> BodyRuleGameTests::theNeedValuesSaveAndLoadUnderTheirOldKeys);
+        TEST_FUNCTIONS.register("thestatusbyteschangeonlywhenthestatuschanges",
+                () -> BodyRuleGameTests::theStatusBytesChangeOnlyWhenTheStatusChanges);
+        TEST_FUNCTIONS.register("ahungryvelociraptorignoresanarmourstandandtakesthepig",
+                () -> BodyRuleGameTests::aHungryVelociraptorIgnoresAnArmourStandAndTakesThePig);
+        TEST_FUNCTIONS.register("awoundedhunterkeepsthepreyofitsrunninghunt",
+                () -> BodyRuleGameTests::aWoundedHunterKeepsThePreyOfItsRunningHunt);
+        TEST_FUNCTIONS.register("aplayerkillofeachadultgivesitsexperience",
+                () -> BodyRuleGameTests::aPlayerKillOfEachAdultGivesItsExperience);
+        TEST_FUNCTIONS.register("akillbyfalldamagewithnoplayerhitgivesnone",
+                () -> BodyRuleGameTests::aKillByFallDamageWithNoPlayerHitGivesNone);
+        TEST_FUNCTIONS.register("anewborngivesnone",
+                () -> BodyRuleGameTests::aNewbornGivesNone);
+        TEST_FUNCTIONS.register("adeadanimalbecomesacarcassattheendofitsdeathclip",
+                () -> BodyRuleGameTests::aDeadAnimalBecomesACarcassAtTheEndOfItsDeathClip);
+        TEST_FUNCTIONS.register("adinosaurthatdiedonfireismarkedcooked",
+                () -> BodyRuleGameTests::aDinosaurThatDiedOnFireIsMarkedCooked);
+        TEST_FUNCTIONS.register("onekilledwithfireaspect",
+                () -> BodyRuleGameTests::oneKilledWithFireAspect);
+        TEST_FUNCTIONS.register("onekilledwithaplainswordisnot",
+                () -> BodyRuleGameTests::oneKilledWithAPlainSwordIsNot);
+        TEST_FUNCTIONS.register("asavebetweenafireaspectkillandthecarcasskeepstheflag",
+                () -> BodyRuleGameTests::aSaveBetweenAFireAspectKillAndTheCarcassKeepsTheFlag);
+        TEST_FUNCTIONS.register("avelociraptorkilledfiveticksbeforeitsbitedoesnodamage",
+                () -> BodyRuleGameTests::aVelociraptorKilledFiveTicksBeforeItsBiteDoesNoDamage);
+        TEST_FUNCTIONS.register("adyinganimalhasnopathandnorunningbehaviourinthenexttick",
+                () -> BodyRuleGameTests::aDyingAnimalHasNoPathAndNoRunningBehaviourInTheNextTick);
+        TEST_FUNCTIONS.register("adyinganimaldropsapaththatnobehaviourstarted",
+                () -> BodyRuleGameTests::aDyingAnimalDropsAPathThatNoBehaviourStarted);
+        TEST_FUNCTIONS.register("adinosaurstickdoesnotpushasleepingvillager",
+                () -> BodyRuleGameTests::aDinosaursTickDoesNotPushASleepingVillager);
+        // F2.1: the prey lists and the clade tags.
+        TEST_FUNCTIONS.register("ahungrytyrannosaurushuntsatriceratopsandnotavelociraptor",
+                () -> PreyGameTests::aHungryTyrannosaurusHuntsATriceratopsAndNotAVelociraptor);
+        TEST_FUNCTIONS.register("astarvingtyrannosaurushuntsavelociraptor",
+                () -> PreyGameTests::aStarvingTyrannosaurusHuntsAVelociraptor);
+        TEST_FUNCTIONS.register("atyrannosaurusneverhuntsatyrannosaurus",
+                () -> PreyGameTests::aTyrannosaurusNeverHuntsATyrannosaurus);
+        TEST_FUNCTIONS.register("twoadulttyrannosaurusstillfightovertheirplace",
+                () -> PreyGameTests::twoAdultTyrannosaurusStillFightOverTheirPlace);
+        TEST_FUNCTIONS.register("atestpackcladekeepsahungrytyrannosaurusoffapigandanabsentmodentryloadswithnoerror",
+                () -> PreyGameTests::aTestPackCladeKeepsAHungryTyrannosaurusOffAPigAndAnAbsentModEntryLoadsWithNoError);
+        TEST_FUNCTIONS.register("apigintwocladetagshasnocladeandlogsonewarning",
+                () -> PreyGameTests::aPigInTwoCladeTagsHasNoCladeAndLogsOneWarning);
+        TEST_FUNCTIONS.register("apigthatentersanavoidedcladeduringahuntisdroppedwithin20ticks",
+                () -> PreyGameTests::aPigThatEntersAnAvoidedCladeDuringAHuntIsDroppedWithin20Ticks);
+        TEST_FUNCTIONS.register("ahungrytyrannosaurusstillhuntsacowandasurvivalplayer",
+                () -> PreyGameTests::aHungryTyrannosaurusStillHuntsACowAndASurvivalPlayer);
+        // F2.1: babies follow a parent.
+        TEST_FUNCTIONS.register("ababyfollowsitsparentandstopsthreeblocksaway",
+                () -> BabyGameTests::aBabyFollowsItsParentAndStopsThreeBlocksAway);
+        TEST_FUNCTIONS.register("ahatchlingdoesnotloseaparentthatwalksfaster",
+                () -> BabyGameTests::aHatchlingDoesNotLoseAParentThatWalksFaster);
+        TEST_FUNCTIONS.register("ahungrycalfleavesitsstandingparentforafeeder",
+                () -> BabyGameTests::aHungryCalfLeavesItsStandingParentForAFeeder);
+        TEST_FUNCTIONS.register("ahungrycalfleavesitsstandingparentforacarcass",
+                () -> BabyGameTests::aHungryCalfLeavesItsStandingParentForACarcass);
+        TEST_FUNCTIONS.register("acalfintheherdofitsparentdoesnotfollowbyitself",
+                () -> BabyGameTests::aCalfInTheHerdOfItsParentDoesNotFollowByItself);
+        TEST_FUNCTIONS.register("acalfwithnowaytoitsparenttriesonlynowandthen",
+                () -> BabyGameTests::aCalfWithNoWayToItsParentTriesOnlyNowAndThen);
+        TEST_FUNCTIONS.register("ababystopsfollowingbeyondsixteenblocks",
+                () -> BabyGameTests::aBabyStopsFollowingBeyondSixteenBlocks);
+        TEST_FUNCTIONS.register("ababydoesnotfollowaparenttenblocksabove",
+                () -> BabyGameTests::aBabyDoesNotFollowAParentTenBlocksAbove);
+        TEST_FUNCTIONS.register("abrachiosauruscalfstopsbesideitsparent",
+                () -> BabyGameTests::aBrachiosaurusCalfStopsBesideItsParent);
+        TEST_FUNCTIONS.register("thesamewithscalemodeoff",
+                () -> BabyGameTests::theSameWithScaleModeOff);
+        TEST_FUNCTIONS.register("acalfbelowitsparentonastairstopsbesideit",
+                () -> BabyGameTests::aCalfBelowItsParentOnAStairStopsBesideIt);
+        TEST_FUNCTIONS.register("acalfdoesnotwalkintoaparentthatwentupsixblocks",
+                () -> BabyGameTests::aCalfDoesNotWalkIntoAParentThatWentUpSixBlocks);
+        TEST_FUNCTIONS.register("twocalvesofoneparentpart",
+                () -> BabyGameTests::twoCalvesOfOneParentPart);
+        TEST_FUNCTIONS.register("ayoungcarnivoregetsnohuntingmemory",
+                () -> BabyGameTests::aYoungCarnivoreGetsNoHuntingMemory);
+        TEST_FUNCTIONS.register("ahungryherbivoredoesnotroamonahunt",
+                () -> BabyGameTests::aHungryHerbivoreDoesNotRoamOnAHunt);
+        TEST_FUNCTIONS.register("ahatchlinggetshungryasfastasanadult",
+                () -> BabyGameTests::aHatchlingGetsHungryAsFastAsAnAdult);
+        TEST_FUNCTIONS.register("ahungryyoungcarnivorebesideapigdoesnotattackitandeatsfromameatfeeder",
+                () -> BabyGameTests::aHungryYoungCarnivoreBesideAPigDoesNotAttackItAndEatsFromAMeatFeeder);
+        TEST_FUNCTIONS.register("ahungryyoungcarnivoreeatsfromacarcass",
+                () -> BabyGameTests::aHungryYoungCarnivoreEatsFromACarcass);
+        TEST_FUNCTIONS.register("ayounganimalwithnofoodstarvesasanadultdoes",
+                () -> BabyGameTests::aYoungAnimalWithNoFoodStarvesAsAnAdultDoes);
+        // F2.1: a lab hatchling has a home.
+        TEST_FUNCTIONS.register("alabhatchlingwithnoadultstayswithineightblocksofitshatchpoint",
+                () -> LabHatchlingGameTests::aLabHatchlingWithNoAdultStaysWithinEightBlocksOfItsHatchPoint);
+        TEST_FUNCTIONS.register("alabhatchlingeatsinsideitshomewhenanearerfeederisoutside",
+                () -> LabHatchlingGameTests::aLabHatchlingEatsInsideItsHomeWhenANearerFeederIsOutside);
+        TEST_FUNCTIONS.register("alabhatchlingdrinksinsideitshomewhennearerwaterisoutside",
+                () -> LabHatchlingGameTests::aLabHatchlingDrinksInsideItsHomeWhenNearerWaterIsOutside);
+        TEST_FUNCTIONS.register("aroutethatleavestheeightblocksstopsattheedge",
+                () -> LabHatchlingGameTests::aRouteThatLeavesTheEightBlocksStopsAtTheEdge);
+        TEST_FUNCTIONS.register("alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit",
+                () -> LabHatchlingGameTests::aLabHatchlingBesideAHerdOfYoungJoinsNoGroupAndDoesNotFollowIt);
+        TEST_FUNCTIONS.register("alabhatchlingcountsasalonefromitsfirsttickandafteraload",
+                () -> LabHatchlingGameTests::aLabHatchlingCountsAsAloneFromItsFirstTickAndAfterALoad);
+        TEST_FUNCTIONS.register("alabhatchlingwithanadultofitsspeciesnearwalkstothefeeder",
+                () -> LabHatchlingGameTests::aLabHatchlingWithAnAdultOfItsSpeciesNearWalksToTheFeeder);
+        TEST_FUNCTIONS.register("alabhatchlingpasttheyoungbandisfreeandnotalone",
+                () -> LabHatchlingGameTests::aLabHatchlingPastTheYoungBandIsFreeAndNotAlone);
+        TEST_FUNCTIONS.register("alabhatchlingpushedtwelveblocksoutwalksbackinside",
+                () -> LabHatchlingGameTests::aLabHatchlingPushedTwelveBlocksOutWalksBackInside);
+        TEST_FUNCTIONS.register("alabhatchlingbehindawallwalksroundittoitshome",
+                () -> LabHatchlingGameTests::aLabHatchlingBehindAWallWalksRoundItToItsHome);
+        TEST_FUNCTIONS.register("athirstylabhatchlingbehindawallwalksroundittothewater",
+                () -> LabHatchlingGameTests::aThirstyLabHatchlingBehindAWallWalksRoundItToTheWater);
+        TEST_FUNCTIONS.register("thefirstpassofalabhatchlingkeepsitsherd",
+                () -> LabHatchlingGameTests::theFirstPassOfALabHatchlingKeepsItsHerd);
+        TEST_FUNCTIONS.register("alabhatchlinginanotherdimensionisnotalone",
+                () -> LabHatchlingGameTests::aLabHatchlingInAnotherDimensionIsNotAlone);
+        TEST_FUNCTIONS.register("thehatchpointsurvivessaveandload",
+                () -> LabHatchlingGameTests::theHatchPointSurvivesSaveAndLoad);
+        // F2.1: the Debug Stick and the operator commands spawn, watch and preset.
+        TEST_FUNCTIONS.register("thestickshowsneedandactivitytoitsholderonly",
+                () -> DebugToolGameTests::theStickShowsNeedAndActivityToItsHolderOnly);
+        TEST_FUNCTIONS.register("asurvivalplayerwithnopermissiongetsnothing",
+                () -> DebugToolGameTests::aSurvivalPlayerWithNoPermissionGetsNothing);
+        TEST_FUNCTIONS.register("athirstyrestinganimalshowsthirstandrest",
+                () -> DebugToolGameTests::aThirstyRestingAnimalShowsThirstAndRest);
+        TEST_FUNCTIONS.register("spawnmakesoneadultwiththegenesofthetag",
+                () -> DebugToolGameTests::spawnMakesOneAdultWithTheGenesOfTheTag);
+        TEST_FUNCTIONS.register("spawnwithgrowthoffisstillanadult",
+                () -> DebugToolGameTests::spawnWithGrowthOffIsStillAnAdult);
+        TEST_FUNCTIONS.register("eachbadtaggivesnoentityandnamesitsfield",
+                () -> DebugToolGameTests::eachBadTagGivesNoEntityAndNamesItsField);
+        TEST_FUNCTIONS.register("spawnunderalowroofgivesanerrorandnoentity",
+                () -> DebugToolGameTests::spawnUnderALowRoofGivesAnErrorAndNoEntity);
+        TEST_FUNCTIONS.register("spawnunderaroofofthirteenblocksstands",
+                () -> DebugToolGameTests::spawnUnderARoofOfThirteenBlocksStands);
+        TEST_FUNCTIONS.register("atyrannosauruswithasizegeneofplus20needsitsrealheight",
+                () -> DebugToolGameTests::aTyrannosaurusWithASizeGeneOfPlus20NeedsItsRealHeight);
+        TEST_FUNCTIONS.register("presetreadsthewatchedanimalfirst",
+                () -> DebugToolGameTests::presetReadsTheWatchedAnimalFirst);
+        TEST_FUNCTIONS.register("andtheanimalinsightwithnowatch",
+                () -> DebugToolGameTests::andTheAnimalInSightWithNoWatch);
+        TEST_FUNCTIONS.register("watchclearandtheremovaloftheanimalendthewatch",
+                () -> DebugToolGameTests::watchClearAndTheRemovalOfTheAnimalEndTheWatch);
+        // F2.1: the attack target of the animals.
+        TEST_FUNCTIONS.register("ahungryvelociraptorhuntsapig",
+                () -> TargetGameTests::aHungryVelociraptorHuntsAPig);
+        TEST_FUNCTIONS.register("ahungrydilophosaurushuntsapig",
+                () -> TargetGameTests::aHungryDilophosaurusHuntsAPig);
+        TEST_FUNCTIONS.register("ahungryherbivorenexttoapiggetsnoattacktarget",
+                () -> TargetGameTests::aHungryHerbivoreNextToAPigGetsNoAttackTarget);
+        TEST_FUNCTIONS.register("ayoungofeachspecieshitbyasurvivalplayernevertargetstheplayer",
+                () -> TargetGameTests::aYoungOfEachSpeciesHitByASurvivalPlayerNeverTargetsThePlayer);
+        TEST_FUNCTIONS.register("ahungryyoungcarnivorenexttoaplayergetsnoattacktarget",
+                () -> TargetGameTests::aHungryYoungCarnivoreNextToAPlayerGetsNoAttackTarget);
+        TEST_FUNCTIONS.register("ahungryadultvelociraptordoesnothuntavelociraptor",
+                () -> TargetGameTests::aHungryAdultVelociraptorDoesNotHuntAVelociraptor);
+        // F2.1: the path search on land and the drop limits.
+        TEST_FUNCTIONS.register("atriceratopshatchlingwalksontoabottomslabandupaoneblockrise",
+                () -> LandPathGameTests::aTriceratopsHatchlingWalksOntoABottomSlabAndUpAOneBlockRise);
+        TEST_FUNCTIONS.register("atriceratopshatchlingfindsnopathupablockwithacarpetortwosnowlayers",
+                () -> LandPathGameTests::aTriceratopsHatchlingFindsNoPathUpABlockWithACarpetOrTwoSnowLayers);
+        TEST_FUNCTIONS.register("anadultbrachiosaurusreachesfoodonatwoandahalfblockbank",
+                () -> LandPathGameTests::anAdultBrachiosaurusReachesFoodOnATwoAndAHalfBlockBank);
+        TEST_FUNCTIONS.register("ananimalwithastepoftwoandahalfreachesatwoandahalfblockbank",
+                () -> LandPathGameTests::anAnimalWithAStepOfTwoAndAHalfReachesATwoAndAHalfBlockBank);
+        TEST_FUNCTIONS.register("ananimalwithastepoftwoandahalfdoesnotreachfoodonathreeblockbank",
+                () -> LandPathGameTests::anAnimalWithAStepOfTwoAndAHalfDoesNotReachFoodOnAThreeBlockBank);
+        TEST_FUNCTIONS.register("acolumnunderanoverhanggivesnorise",
+                () -> LandPathGameTests::aColumnUnderAnOverhangGivesNoRise);
+        TEST_FUNCTIONS.register("atyrannosaurusfindsnopathoveraoneblockrisetoppedbyanoakfence",
+                () -> LandPathGameTests::aTyrannosaurusFindsNoPathOverAOneBlockRiseToppedByAnOakFence);
+        TEST_FUNCTIONS.register("astepontoablockwithagapisnottaken",
+                () -> LandPathGameTests::aStepOntoABlockWithAGapIsNotTaken);
+        TEST_FUNCTIONS.register("anoakfenceastonewallaclosedgateandanelectricpostarefencelikeandstoneisnot",
+                () -> LandPathGameTests::anOakFenceAStoneWallAClosedGateAndAnElectricPostAreFenceLikeAndStoneIsNot);
+        TEST_FUNCTIONS.register("anadulttyrannosaurusdoesnotpaththroughaonewidegap",
+                () -> LandPathGameTests::anAdultTyrannosaurusDoesNotPathThroughAOneWideGap);
+        TEST_FUNCTIONS.register("anadultbrachiosaurusreachesafeederinaonewidealcove",
+                () -> LandPathGameTests::anAdultBrachiosaurusReachesAFeederInAOneWideAlcove);
+        TEST_FUNCTIONS.register("avelociraptorhatchlingwalksthroughanopendoorwithnooverlapwiththepanel",
+                () -> LandPathGameTests::aVelociraptorHatchlingWalksThroughAnOpenDoorWithNoOverlapWithThePanel);
+        TEST_FUNCTIONS.register("avelociraptordoesnotcatchonthedoorpanel",
+                () -> LandPathGameTests::aVelociraptorDoesNotCatchOnTheDoorPanel);
+        TEST_FUNCTIONS.register("adoorthatclosestwoblocksaheaddropstheaim",
+                () -> LandPathGameTests::aDoorThatClosesTwoBlocksAheadDropsTheAim);
+        TEST_FUNCTIONS.register("acloseddoorgivesnopath",
+                () -> LandPathGameTests::aClosedDoorGivesNoPath);
+        TEST_FUNCTIONS.register("ahuntergoesdownasixblockedge",
+                () -> LandPathGameTests::aHunterGoesDownASixBlockEdge);
+        TEST_FUNCTIONS.register("ahunterstaysonasevenblockedge",
+                () -> LandPathGameTests::aHunterStaysOnASevenBlockEdge);
+        TEST_FUNCTIONS.register("avelociraptordoesnoteatthroughawallorafence",
+                () -> FeederReachGameTests::aVelociraptorDoesNotEatThroughAWallOrAFence);
+        TEST_FUNCTIONS.register("abrachiosaurusdoesnoteatthroughawallorafence",
+                () -> FeederReachGameTests::aBrachiosaurusDoesNotEatThroughAWallOrAFence);
+        TEST_FUNCTIONS.register("theeatingreachfollowsthecolumnsofthebody",
+                () -> FeederReachGameTests::theEatingReachFollowsTheColumnsOfTheBody);
+        TEST_FUNCTIONS.register("ahunterstaysontheedgewhileitspreyrunsalongit",
+                () -> LandPathGameTests::aHunterStaysOnTheEdgeWhileItsPreyRunsAlongIt);
+        TEST_FUNCTIONS.register("ahuntercatchespreythatfleesataslant",
+                () -> PathTurnGameTests::aHunterCatchesPreyThatFleesAtASlant);
+        TEST_FUNCTIONS.register("nospeciescirclesaplaceofitspathroundtheendofawall",
+                () -> PathTurnGameTests::noSpeciesCirclesAPlaceOfItsPathRoundTheEndOfAWall);
+        TEST_FUNCTIONS.register("acalmanimalstaysonafourblockedge",
+                () -> LandPathGameTests::aCalmAnimalStaysOnAFourBlockEdge);
+        TEST_FUNCTIONS.register("acalmanimalgoesdownthreeblocksunhurt",
+                () -> LandPathGameTests::aCalmAnimalGoesDownThreeBlocksUnhurt);
+        TEST_FUNCTIONS.register("thedroplimitfollowsthehealthofthehunter",
+                () -> LandPathGameTests::theDropLimitFollowsTheHealthOfTheHunter);
+        TEST_FUNCTIONS.register("awoundedhunterplansnopathoverafourblockedge",
+                () -> LandPathGameTests::aWoundedHunterPlansNoPathOverAFourBlockEdge);
+        // F2.1: the push by weight.
+        TEST_FUNCTIONS.register("onepushgivesachicken0point05andthetriceratopsnothing",
+                () -> PushGameTests::onePushGivesAChicken0Point05AndTheTriceratopsNothing);
+        TEST_FUNCTIONS.register("onepushgivestwooverlappedgallimimusvanillasvalue",
+                () -> PushGameTests::onePushGivesTwoOverlappedGallimimusVanillasValue);
+        TEST_FUNCTIONS.register("azombiemovesanadultvelociraptorlessthanathirdasfarasitismoved",
+                () -> PushGameTests::aZombieMovesAnAdultVelociraptorLessThanAThirdAsFarAsItIsMoved);
+        TEST_FUNCTIONS.register("tenchickensagainstanadulttriceratopsmoveitlessthan0point05blocksin100ticks",
+                () -> PushGameTests::tenChickensAgainstAnAdultTriceratopsMoveItLessThan0Point05BlocksIn100Ticks);
+        TEST_FUNCTIONS.register("twoadultgallimimusthatoverlappart",
+                () -> PushGameTests::twoAdultGallimimusThatOverlapPart);
+        TEST_FUNCTIONS.register("ahatchlingamongadultsmovesanddoesnotmovethem",
+                () -> PushGameTests::aHatchlingAmongAdultsMovesAndDoesNotMoveThem);
+        TEST_FUNCTIONS.register("ahatchlinginitseggisnotpushed",
+                () -> PushGameTests::aHatchlingInItsEggIsNotPushed);
+        TEST_FUNCTIONS.register("aplacedeggisstillpushed",
+                () -> PushGameTests::aPlacedEggIsStillPushed);
+        TEST_FUNCTIONS.register("aboatthathitsatriceratopsisstoppedasbyacow",
+                () -> PushGameTests::aBoatThatHitsATriceratopsIsStoppedAsByACow);
+        // F2.1: young animals reach the water.
+        TEST_FUNCTIONS.register("younganimalsdrinkafterastraightwalk",
+                () -> BabyGameTests::youngAnimalsDrinkAfterAStraightWalk);
+        TEST_FUNCTIONS.register("anadulttyrannosaurusoffthelinewalkstothewateranddrinks",
+                () -> BabyGameTests::anAdultTyrannosaurusOffTheLineWalksToTheWaterAndDrinks);
+        TEST_FUNCTIONS.register("agallimimusstaysontheedgeabovedeepwater",
+                () -> BabyGameTests::aGallimimusStaysOnTheEdgeAboveDeepWater);
+        TEST_FUNCTIONS.register("athirstyanimalwithnowaytoitswatertriesonlynowandthen",
+                () -> BabyGameTests::aThirstyAnimalWithNoWayToItsWaterTriesOnlyNowAndThen);
+        TEST_FUNCTIONS.register("arestingcarcasshasnospeedandfallswhenitsblockgoes",
+                () -> CarcassGameTests::aRestingCarcassHasNoSpeedAndFallsWhenItsBlockGoes);
+        TEST_FUNCTIONS.register("ahungryvelociraptoreatsacarcassbeforeithuntsapig",
+                () -> CarcassChoiceGameTests::aHungryVelociraptorEatsACarcassBeforeItHuntsAPig);
+        TEST_FUNCTIONS.register("avelociraptoreatsafreecarcasswhentheneareronesarefencedin",
+                () -> CarcassChoiceGameTests
+                        ::aVelociraptorEatsAFreeCarcassWhenTheNearerOnesAreFencedIn);
+        TEST_FUNCTIONS.register("atyrannosauruseatsatanopenfeederontwosides",
+                () -> LandPathGameTests::aTyrannosaurusEatsAtAnOpenFeederOnTwoSides);
+        TEST_FUNCTIONS.register("atriceratopseatsatanopenfeederontwosides",
+                () -> LandPathGameTests::aTriceratopsEatsAtAnOpenFeederOnTwoSides);
+        TEST_FUNCTIONS.register("abrachiosauruseatsatanopenfeederontwosides",
+                () -> LandPathGameTests::aBrachiosaurusEatsAtAnOpenFeederOnTwoSides);
+        TEST_FUNCTIONS.register("atriceratopseatsanitemafterastraightwalk",
+                () -> LandPathGameTests::aTriceratopsEatsAnItemAfterAStraightWalk);
+        // F2.1: the carcass of a dead dinosaur.
+        TEST_FUNCTIONS.register("akilledtriceratopsleavesonecarcassafteritsdeathclip",
+                () -> CarcassGameTests::aKilledTriceratopsLeavesOneCarcassAfterItsDeathClip);
+        TEST_FUNCTIONS.register("acarcassgoesafter24000ticks",
+                () -> CarcassGameTests::aCarcassGoesAfter24000Ticks);
+        TEST_FUNCTIONS.register("thecarcassispickable",
+                () -> CarcassGameTests::theCarcassIsPickable);
+        TEST_FUNCTIONS.register("anewborncarcassisdrawnfrom48blocks",
+                () -> CarcassGameTests::aNewbornCarcassIsDrawnFrom48Blocks);
+        TEST_FUNCTIONS.register("ausetakesonestageandasecondusewithintentickstakesnone",
+                () -> CarcassGameTests::aUseTakesOneStageAndASecondUseWithinTenTicksTakesNone);
+        TEST_FUNCTIONS.register("ausedropsoneortworawmeatofthespecies",
+                () -> CarcassGameTests::aUseDropsOneOrTwoRawMeatOfTheSpecies);
+        TEST_FUNCTIONS.register("ausewithlootingthreedropsfourorfive",
+                () -> CarcassGameTests::aUseWithLootingThreeDropsFourOrFive);
+        TEST_FUNCTIONS.register("anadventureplayergetsnothingandthecarcasskeepsitspool",
+                () -> CarcassGameTests::anAdventurePlayerGetsNothingAndTheCarcassKeepsItsPool);
+        TEST_FUNCTIONS.register("asurvivalplayerwithanemptyhandharvests",
+                () -> CarcassGameTests::aSurvivalPlayerWithAnEmptyHandHarvests);
+        TEST_FUNCTIONS.register("anoffhandusedoesnothing",
+                () -> CarcassGameTests::anOffHandUseDoesNothing);
+        TEST_FUNCTIONS.register("apacktablecanaskforthetool",
+                () -> CarcassGameTests::aPackTableCanAskForTheTool);
+        TEST_FUNCTIONS.register("thecarcassofananimalthatdiedonfiregivescookedmeat",
+                () -> CarcassGameTests::theCarcassOfAnAnimalThatDiedOnFireGivesCookedMeat);
+        TEST_FUNCTIONS.register("ofonekilledwithfireaspecttoo",
+                () -> CarcassGameTests::ofOneKilledWithFireAspectToo);
+        TEST_FUNCTIONS.register("acarcasssetonfiregivescookedmeatfromthenon",
+                () -> CarcassGameTests::aCarcassSetOnFireGivesCookedMeatFromThenOn);
+        TEST_FUNCTIONS.register(
+                "thelaststageofatyrannosaurusdropsfreshbonesofitssetonestackpertickthengoes",
+                () -> CarcassGameTests
+                        ::theLastStageOfATyrannosaurusDropsFreshBonesOfItsSetOneStackPerTickThenGoes);
+        TEST_FUNCTIONS.register("asaveafterthefirstboneloadswiththesamelistanddropstherest",
+                () -> CarcassGameTests::aSaveAfterTheFirstBoneLoadsWithTheSameListAndDropsTheRest);
+        TEST_FUNCTIONS.register("acarcassofahalfgrownanimalleavesmeatandnobones",
+                () -> CarcassGameTests::aCarcassOfAHalfGrownAnimalLeavesMeatAndNoBones);
+        TEST_FUNCTIONS.register("anewborncarcasshasonestageandthengoes",
+                () -> CarcassGameTests::aNewbornCarcassHasOneStageAndThenGoes);
+        TEST_FUNCTIONS.register("withaminimumgrowthofzeroanewborncarcassleavesbones",
+                () -> CarcassGameTests::withAMinimumGrowthOfZeroANewbornCarcassLeavesBones);
+        TEST_FUNCTIONS.register("akilledvelociraptordropsnoteeth",
+                () -> CarcassGameTests::aKilledVelociraptorDropsNoTeeth);
+        TEST_FUNCTIONS.register("abiteshrinksthepoolbyoneshareandfeedsthebiter",
+                () -> CarcassGameTests::aBiteShrinksThePoolByOneShareAndFeedsTheBiter);
+        TEST_FUNCTIONS.register("ahungryvelociraptorwalkstoacarcassandeats",
+                () -> CarcassGameTests::aHungryVelociraptorWalksToACarcassAndEats);
+        TEST_FUNCTIONS.register(
+                "alonehatchlingeatsthecarcassinsideitshomeandnottheneareroneoutside",
+                () -> CarcassGameTests
+                        ::aLoneHatchlingEatsTheCarcassInsideItsHomeAndNotTheNearerOneOutside);
+        TEST_FUNCTIONS.register("ahungrytriceratopsignoresit",
+                () -> CarcassGameTests::aHungryTriceratopsIgnoresIt);
+        TEST_FUNCTIONS.register("acarcasssurvivessaveandload",
+                () -> CarcassGameTests::aCarcassSurvivesSaveAndLoad);
+        TEST_FUNCTIONS.register("adarkenedcarcasshasdarkerlayercolours",
+                () -> CarcassGameTests::aDarkenedCarcassHasDarkerLayerColours);
+        TEST_FUNCTIONS.register("nobloworblastusesupacarcass",
+                () -> CarcassGameTests::noBlowOrBlastUsesUpACarcass);
+        TEST_FUNCTIONS.register("aburningcarcasslosesnomeat",
+                () -> CarcassGameTests::aBurningCarcassLosesNoMeat);
+        TEST_FUNCTIONS.register("akilledcarcassgoeswithnodrops",
+                () -> CarcassGameTests::aKilledCarcassGoesWithNoDrops);
     }
 
     private GameTestInit() {

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahungrytriceratopsignoresit",
+  "function": "projectnublar:ahungrytriceratopsignoresit",
+  "max_ticks": 140,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
