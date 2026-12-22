@@ -140,7 +140,7 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 
 - The T. rex band, y 40 to 75, is fixed. The other Cretaceous bands spread around it by age: an older species lies deeper.
 - The Dilophosaurus is the only Beta fossil in deepslate. From y 30 to 35, no Beta fossil generates.
-- Biome groups list vanilla biomes, and each group also takes the matching common biome tag, so modded biomes join:
+- Biome groups list vanilla biomes, and each group except Caves also takes the matching common biome tag, so modded biomes join. A modded cave biome takes the group of the land above it:
   - Desert: desert. Badlands: badlands, eroded badlands, wooded badlands. Plains: plains, sunflower plains.
   - Forest: forest, flower forest, birch forest, old growth birch forest, dark forest, pale garden.
   - Taiga: taiga, old growth pine taiga, old growth spruce taiga.
@@ -1175,7 +1175,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 
 - Hatch success is a separate roll from incubation failure.
 - A lab egg uses the lab hatch rate of its species. The species data holds it, apart from the nest rate. Config values, and playtests tune them.
-- A nest egg uses the nest hatch rate of its species (F2.19). Config values.
+- A nest egg uses the nest hatch rate of its species (F2.22). Config values.
 
 | Species | Lab hatch start value | Nest hatch rate |
 | --- | --- | --- |
@@ -1203,14 +1203,14 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 #### Failure and edge cases
 
 - A failed hatch leaves a broken egg that stands until a player hits it. It drops 1 Cracked Artificial Egg (D893).
-- A failed nest egg is different: it cracks open, drops tissue and vanishes (F2.19).
+- A failed nest egg is different: it cracks open, drops tissue and vanishes (F2.22).
 - With no room for the baby, the egg waits and retries every 5 s. It tells players within 8 blocks on the action bar.
 - A player who breaks a placed egg gets the egg item with its genome. An explosion or an attack destroys the egg and its genome (D893).
 - An egg whose time passed while its chunk was unloaded hatches when the chunk loads.
 
 #### Art needed
 
-See Art list → Eggs and hatching (egg models per species, natural and printed egg textures, crack stages, wobble and shake, sounds, shell particle, egg sprites), each species (Sprites: species icon). The nest uses vanilla blocks (F2.19).
+See Art list → Eggs and hatching (egg models per species, natural and printed egg textures, crack stages, wobble and shake, sounds, shell particle, egg sprites), each species (Sprites: species icon). The nest uses vanilla blocks (F2.22).
 
 #### Open questions
 
@@ -1422,7 +1422,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 - Generators and machines keep their stored energy over a reload.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading.
+- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
 
 #### Screen, look and sounds
 
@@ -1430,7 +1430,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - **Animation.** The original has none. The flame glows while it burns. A smoke puff rises every 2 s (proposal, lead decides).
 - **Light.** Light level 13 while it burns, like a lit furnace.
 - **Creative Generator (creative only).** A plain cube, as in 1.12.2. It uses the five 1.12.2 coal generator textures: top, bottom, front, left and right.
-- **Hover box.** Always on. A client setting hides it. It shows the state ("Burning", "Idle", "Off" or "Overload" in the fault colour), the load ("Load: 180 / 200 FE/t") and the fuel time left ("Fuel: 1:20").
+- **Hover box.** Always on. A client setting hides it. It shows the state ("Burning", "Idle", "No fuel", "Off" or "Overload" in the fault colour; "No fuel" comes with F3.1, D1007), the load ("Load: 180 / 200 FE/t", and with F3.1 also the total with the parts that are not loaded, D1008) and the fuel time left ("Fuel: 1:20").
 - **Sounds.** Run loop, ignite, fuel out (events: proposal, lead decides). The generator gets sounds of its own.
 
 #### Failure
@@ -1471,10 +1471,6 @@ Machine draw in FE per tick, with the run time in brackets. Machines draw only w
 #### Art needed
 
 See Art list → Lab power (Basic Generator, Creative Generator, flame glow and smoke, generator sounds, conduit).
-
-#### Open questions
-
-- Whether the catch-up burn after a chunk loads makes energy is an implementation choice. The developer decides it in the task plan.
 
 #### Today in the code
 
@@ -1575,9 +1571,9 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 
 ### Dinosaur behaviour
 
-**Built by:** F2.3, F2.9, F2.10, F2.14, F2.15 and F2.19.
+**Built by:** F2.3, F2.12, F2.13, F2.17, F2.18 and F2.22.
 
-"Dinosaur behaviour" is one model for everything a dinosaur does, what a well-kept dinosaur looks like, and how a park keeper sees that an animal is content or in trouble. It ties F2.9 (needs), F2.2 (groups) and F2.18 (the player) together and links to their rules by id.
+"Dinosaur behaviour" is one model for everything a dinosaur does, what a well-kept dinosaur looks like, and how a park keeper sees that an animal is content or in trouble. It ties F2.12 (needs), F2.2 (groups) and F2.21 (the player) together and links to their rules by id.
 
 #### At a glance
 
@@ -1640,7 +1636,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Hunting | A hungry adult carnivore with no hunt cooldown, stamina above a third and no stocked feeder that it knows and can reach picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
+| Hunting | A hungry adult carnivore with no hunt cooldown, stamina above a third and no stocked feeder that it knows and can reach (one with an aggression gene of +50 % or more hunts anyway) picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
 | Hunting with the pack (Velociraptor pack, T. rex pair) | The pack leader picks prey. Members take flank places | The leader's chase ends, prey is lost, or under half the members still chase |
 
 - A lone predator that loses sight of its prey first checks where the prey was heading, up to 2 s of its run ahead. Then it searches the last seen spot. A pack and a T. rex pair search the last seen spot only (D712).
@@ -1723,7 +1719,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - Loneliness is a cause of stress, not a need of its own.
 - Play uses existing clips only (run, Velociraptor pounce). No new clip.
 - Mating has two more gates: full health, and no own young under half grown within 16 blocks.
-- The female builds a nest from vanilla blocks of her surroundings, then lays her eggs in it (F2.19).
+- The female builds a nest from vanilla blocks of her surroundings, then lays her eggs in it (F2.22).
 - A stressed animal refuses offered food. It plays its warning and gains a little stress, and a stressed carnivore may snap at the player (D497).
 - Riding is not in Beta. It comes with taming in Release 1 (R04) for the Triceratops, the Gallimimus and the Brachiosaurus (D487).
 - A server switch, on by default, lets wild dinosaurs target players (D488). The switch for tamed dinosaurs comes with R03.
@@ -1736,7 +1732,7 @@ When two activities can start, the higher rung runs. The "always on" layer runs 
 | --- | --- | --- |
 | 1 | Fleeing | A flee species or a baby that does not run first dies first |
 | 2 | Fighting (warning, attack, guarding young) | Damage and a threat to young beat every need |
-| 3 | Hunting | A hungry carnivore with stamina and no stocked feeder to use |
+| 3 | Hunting | A hungry carnivore with stamina and no stocked feeder to use, or with an aggression gene of +50 % or more |
 | 4 | Eating and drinking | Hunger and thirst |
 | 5 | Resting and sleeping | Stamina and the sleep window |
 | 6 | Travelling with the herd | The leader's journey |
@@ -1803,7 +1799,7 @@ A healthy, needs-met dinosaur meets every part of this table at once.
 
 | Part of "needs met" | Healthy when |
 | --- | --- |
-| Hunger | Never below 25 %. Back above 75 % after each meal, then a cooldown with no food search |
+| Hunger | Never below 25 %. Back above 90 % after each full meal, then a cooldown with no food search |
 | Thirst | Never below 25 %. Back above 75 % after each drink. Seeks water at 75 %, runs to it at 25 % |
 | Stamina | Above a third outside a chase. A herd leader is at 75 % or more when it starts a journey |
 | Sleep | Sleeps in each of its sleep windows each in-game day. Damage or a threat does not wake it |
@@ -1966,7 +1962,7 @@ Animals share their food. Herbivores and carnivores gather around one food sourc
 - **Turn order.** Within a group, the higher dominance eats first, so the leader eats first. Then the longest wait goes first. This holds for every species and every source.
 - **Between groups.** Between groups and between species, the longest wait goes first.
 - **Claims.** A claim on a feeder spot frees after 5 s (100 ticks) if the animal has not arrived. A claim on a plant block frees after 10 s (200 ticks).
-- **Turn end.** The eater leaves its spot when it is full (hunger back above 75 %). If others wait, it also leaves after a turn limit of 30 s. It then waits again if it is still hungry.
+- **Turn end.** The eater leaves its spot when it is full (hunger back above 90 %). If others wait, it also leaves after a turn limit of 30 s. It then waits again if it is still hungry.
 - **Cooldown.** The need cooldown starts when the animal is full.
 - **Waiting.** A waiting animal stands within 6 blocks of the source, outside the feeding spots and the walk lanes to them, and plays idle acts.
 - **No fights at the source.** A waiting animal never pushes an eater off a spot and never attacks a mate for food.
@@ -1989,7 +1985,7 @@ Animals share their food. Herbivores and carnivores gather around one food sourc
 
 - A content or idle herbivore plays its graze behaviour (its eat clip) at a grass or plant block in its reach.
 - Each idle graze adds a small hunger gain, `needs.idle_graze_hunger` (1 % of the hunger maximum, proposal, lead decides).
-- By default an idle graze does not remove the block, so a content herd does not strip its pasture. A hungry animal still eats and removes the block.
+- By default an idle graze does not remove the block, so a content herd does not strip its pasture. A hungry animal still eats and removes the block, or one growth stage of a crop.
 - An idle grazer uses the same block claims as a hungry eater, so no two animals use one block.
 
 ##### How many eat at once
@@ -2014,7 +2010,7 @@ The Brachiosaurus width is its movement box. Its fit box may be wider.
 - At a tall tree, a Brachiosaurus herd stands around the crown, each animal with its head in a different part of the leaves.
 - A fed Gallimimus herd grazes through the afternoon. Each animal pecks at its own grass block, its hunger rises slowly, and the grass stays.
 
-Engineering: feeding spots and the wait queue live on the feeder registry ("Needs: hunger, thirst, stamina, sleep, stress and company", F3.5). Block claims with an expiry live in the F2.10 grazing search. F2.10 owns the spot model and the order rule. F2.15 supplies dominance. See backlog F2.10 "Scope: feeding together".
+Engineering: feeding spots and the wait queue live on the feeder registry ("Needs: hunger, thirst, stamina, sleep, stress and company", F3.5). Block claims with an expiry live in the F2.13 grazing search. F2.13 owns the spot model and the order rule. F2.18 supplies dominance. See backlog F2.13 "Scope: feeding together".
 
 #### When needs fail
 
@@ -2184,7 +2180,7 @@ The hover box names the problem. The animal's body and voice show it without a l
 | Tired | Yawns, lies down, slow walk. A predator gives up its chase |
 | Lonely | Calls to gather more often, looks around |
 | Stressed | Sits less, calls more, paces, warns sooner |
-| Hurt or starving | Hurt flash and own hurt sound, flinch, limp below 30 % health |
+| Hurt or starving | Hurt flash and own hurt sound, a flinch at a hard hit, limp below 30 % health |
 
 Per species, what tells a keeper content from stressed. Clips and sounds are the species' own, with no stand-ins. The stressed signs are a proposal, lead decides.
 
@@ -2262,7 +2258,7 @@ Section 11.6: aggression, intelligence, herd size, pack size, tamability, noctur
   - An animal's intelligence is the middle of its species range, moved by its intelligence gene and by hyper intelligence, at most 10. Nothing is rolled at hatch (D726).
   - With intelligence I on the 0 to 10 scale after genes: (1) the food and water search radius is × (0.75 + 0.05 × I), and the retry delay is ÷ the same factor.
   - (2) A failed target stays remembered × (1 + 0.05 × I), so the animal stops trying an unreachable feeder sooner.
-  - (3) The detection chance (F2.18) rises by I points.
+  - (3) The detection chance (F2.21) rises by I points.
   - (4) It remembers more food and water spots: 1 below 4, 2 from 4, 3 from 7 (D386, start values).
   - Example: an unedited Velociraptor (intelligence 8.05: the middle, 7, plus its hyper intelligence) searches × 1.15, an unedited Brachiosaurus (intelligence 0.75) × 0.79. The raptor's search ring is about 46 % wider, so it finds a new feeder sooner (D726).
 - **Herd size, pack size.** Herd size acts on herbivores, pack size on carnivores. A larger minimum makes a small group lonely sooner (company part of contentment).
@@ -2299,11 +2295,11 @@ The sniffer donor gives a "decrease in metabolism for herbivores".
 | Heat resistance | A lower path cost near fire, lava and magma, scaled by the gene. It also takes less fire damage (F1.5) | Hoglin fire resistance +55 % |
 | Health regen | It recovers sooner after a fight, so its health part of contentment returns sooner | Axolotl +55 %, sniffer +43 % |
 | Immunity | Shorter Poison, from a Dilophosaurus spit or a potion (F1.5). No behaviour change | Section 11.6 |
-| Fertility, egg clutch, gestation time | The breeding roll, the clutch size and the days to laying (F2.19) | Mule fertility −40 %, frog clutch +25 %, armadillo gestation +40 % |
+| Fertility, egg clutch, gestation time | The breeding roll, the clutch size and the days to laying (F2.22) | Mule fertility −40 %, frog clutch +25 %, armadillo gestation +40 % |
 
 There is no vision gene. Night sight is part of the Nocturnal gene (see "Behaviour genes").
 
-- **Size.** Size is a dominance input. A bigger animal browses higher (reach band × growth, F2.10). A wider body means fewer animals fit at one feeder, and herd spacing grows.
+- **Size.** Size is a dominance input. A bigger animal browses higher (reach band × growth, F2.13). A wider body means fewer animals fit at one feeder, and herd spacing grows.
 - **Strength and defense.** The prey pick compares threat, so a stronger animal takes bigger prey and is a threat to more animals. Very high stress raises attack damage.
   - A standing animal compares its threat with the attacker's. A carnivore adds the summed threat of its group.
   - It retreats when the attacker's threat is more than 2 × its own. The Stress Tolerance gene moves this from 1.5 × to 2.5 × (D722).
@@ -2317,7 +2313,7 @@ Section 11.6: all seven are in Beta.
 | --- | --- | --- |
 | Hyper intelligence | Takes items from chests, notices when an electric fence is off. +15 % to intelligence and to food and water detection | Slots: 1 at 50 %, 2 at 75 %, 3 at 100 % DNA. Every Velociraptor carries it from hatch |
 | Camouflage | Players find it hard to see while it stands still. A camouflaged ambusher waits no longer. Hiding costs stamina, and at about half stamina the animal shows itself (D871) | T. rex, Velociraptor, Dilophosaurus |
-| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned. A player close to fire, lava or a lit campfire is hidden from it (D870) | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.18 task plan |
+| Thermal detection | It senses players through walls within a range, so a hidden player still gets noticed and warned. A player close to fire, lava or a lit campfire is hidden from it (D870) | T. rex, Velociraptor, Dilophosaurus. Range: set in the F2.21 task plan |
 | Poison | Its bite, and the Dilophosaurus spit, poisons. Its choices do not change | Found in the Dilophosaurus. Every Dilophosaurus carries it from hatch |
 | Gender swapping | Changes gender only in a one-gender group (bullets below). Its skin stays | 10 in-game days |
 | Lysine contingency | It needs lysine from food, or it falls into a coma and dies (bullets below) | Any species |
@@ -2369,7 +2365,7 @@ Every abnormal animal still warns before it attacks. The Debug Stick names the a
 
 #### Art needed
 
-See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with F2.11.
+See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with F2.14.
 
 - Idle clips: idle 1, idle 2, yawn, sneeze, sit, curious, ground peck, sentry, startled, shake body, scratch, speak, limp.
 - Calls: contact, nest, mating, hatchling. Hurt sounds.
@@ -2384,12 +2380,12 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 - Stress and social do nothing. No contentment score and no hover box for dinosaurs exist.
 - No animal swims. An animal in deep water sinks to the bottom and drowns if it cannot climb out.
 
-**Engineering:** backlog F2.3, F2.9, F2.10, F2.14, F2.15 and F2.19 (new package). Scope owned here: the activity ladder and the idle pool (from F2.9), the stress-band idle shift (from F2.7), the temperament mapping (from F2.18). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.2 and F3.5), contentment, and the behaviour gene readers (with F1.5).
+**Engineering:** backlog F2.3, F2.12, F2.13, F2.17, F2.18 and F2.22 (new package). Scope owned here: the activity ladder and the idle pool (from F2.12), the stress-band idle shift (from F2.10), the temperament mapping (from F2.21). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.2 and F3.5), contentment, and the behaviour gene readers (with F1.5).
 
 **Changed since last review:** A lone predator first checks where its lost prey was heading (D712). The hover box adds one reason line (D715). Stress Tolerance also moves drowsiness and the retreat line, and the aggression and Stress Tolerance effects have sizes (D722, D724). Intelligence is the middle of the species range moved by the genes, with no roll (D726). Up to 8 danger places, also from harm it saw (D734). No healing while starving (D771). Lost sleep builds up: 30 % stamina regeneration after two missed windows (D756). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size adds stress (D774). Bluff charges and circling in a fight are in Beta (D528, D529). Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
 ### Species core
 
-**Built by:** F2.1, F2.5, F2.6 and F2.13.
+**Built by:** F2.1, F2.5, F2.6, F2.7, F2.8, F2.9 and F2.16.
 
 "Species core" gives the six species their own stats, smooth growth, real-size bodies, hits that land where you aim, and a carcass when they die.
 
@@ -2415,7 +2411,7 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 - **Hit parts.** They cover the visible body: one head, a neck chain, two torso parts, one part per leg, a tail chain.
   - No arm parts and no frill part.
   - Parts follow the real clips.
-- **Attacks land with the clip.** A bite hits when the jaws close in its clip, and reach counts from the jaws, horns, claws or tail tip that strike (D335).
+- **Attacks land with the clip.** A bite hits when the jaws close in its clip, and reach counts from the jaws, horns, claws or tail tip that strike (D335). Each attack hits only where that part passes: a tail whip behind and to the sides, a bite in front (D991).
 - **Terrain.** Neck and tail bend away from blocks. Feet sit on the ground.
 - **Weight.** Each species has an adult mass, and young animals are much lighter. A hit or a blast pushes a light animal more than a heavy one. Most hatchlings fly back as far as a pig, and a Brachiosaurus hatchling a little less. A grown Tyrannosaurus, Triceratops or Brachiosaurus does not move (D741).
 - **Standing on a back.** A player can stand on the back of a still adult Tyrannosaurus, Triceratops or Brachiosaurus, or of a large young one. When the animal starts to move, turns or lies down, the player slides off to one side. A fall from the back hurts as a normal fall (D762).
@@ -2441,7 +2437,7 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 | Adult mass (kg) | 3,820 | 425 | 400 | 600 | 6,940 | 56,400 |
 
 - Tyrannosaurus extra card values: regen half a heart per 15 ticks, hunger 80, thirst 70.
-- Full size is at the neutral growth rate. Contentment changes the rate (F2.14). Playtests tune it.
+- Full size is at the neutral growth rate. Contentment changes the rate (F2.17). Playtests tune it.
 - The hit-part layouts are in `docs/dinosaur-hitbox-layouts.html`.
 
 #### Size
@@ -2689,7 +2685,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 ### Animations, sounds and visual effects per species
 
-**Built by:** F2.7, F2.8 and F2.11 to F2.13.
+**Built by:** F2.10, F2.11 and F2.14 to F2.16.
 
 "Animations, sounds and visual effects per species" gives each species its own clips, its own sounds and the full set of dinosaur effects, so it moves, calls and reacts like itself.
 
@@ -2736,13 +2732,13 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
   - **Short head clips over walking.** Look, speak and similar clips that move only the head, neck, jaw or tail play while the legs keep walking. The head keeps its normal tilt (D341).
   - **Neck reach.** When the animal drinks or eats, the neck bends a little so the snout meets the water or food surface.
   - **Tail lag.** The tail swings out behind a turn and settles. A light tail overshoots a little. A heavy tail settles slowly with no overshoot. The tip trails more than the base, so the tail bends. It never passes through the animal's own legs or into the ground (D403).
-  - **Breathing.** A slow sway per species, never doubled with a clip's own sway. As stamina falls below a third, the breathing gets faster and deeper, so a tired animal pants (D338). The breathing never moves a planted foot (D342). Each animal breathes on its own rhythm, a little faster or slower than the others, so a herd at rest never breathes in step (D360).
+  - **Breathing.** A slow sway per species, never doubled with a clip's own sway. Big animals breathe slower: a calm Brachiosaurus every 10 s, a Velociraptor every 5 s. In the cold the breath puffs as the chest sinks (D994). As stamina falls below a third, the breathing gets faster and deeper, so a tired animal pants (D338). The breathing never moves a planted foot (D342). Each animal breathes on its own rhythm, a little faster or slower than the others, so a herd at rest never breathes in step (D360).
   - **Footfall bounce.** Each step gives the body a light dip and settle, so the weight shows (D347).
   - **Control bones.** A clip can turn a code layer down at exact times, for example head look off during a roar (D348). When such a clip ends early, the layer eases back in (D403).
   - **Body lean.** The body lifts and tilts a little to fit uneven ground, and the hit parts follow it ("Species core", D380). It shows at every distance.
-  - **Feet on the ground.** Legs bend so the feet sit on slopes and steps (F2.6). Full within 32 blocks, a little less often to 48, and a cheaper leg shift to 64 (D393). A foot that a clip lifts stays lifted over a step (D403).
+  - **Feet on the ground.** Legs bend so the feet sit on slopes and steps (F2.9). Full within 32 blocks, a little less often to 48, and a cheaper leg shift to 64 (D393). A foot that a clip lifts stays lifted over a step (D403).
   - **No pops.** A code layer fades in and out. None switches on or off in one frame, and none drifts (D403).
-  - The other layers run within 32 blocks. Farther animals hold their pose. The 32-block line has a 4-block margin on each side, so an animal near it does not switch back and forth (D803).
+  - The other layers run within 32 blocks. Farther animals play only their clip, with fewer pose updates the farther they are. The 32-block line has a 4-block margin on each side, so an animal near it does not switch back and forth (D803).
 - **Blinking** (D745). An awake animal within 32 blocks of the player closes its eyes for a moment every 5 to 20 s. The lid sweeps down over the eye, holds, and lifts again, so a blink is smooth, not a sudden swap. It also blinks while it lies down awake. Only sleep and death keep the eyes shut. An animal whose model has no closed-eye layer never blinks.
 
 #### Sound rules
@@ -2924,7 +2920,7 @@ The species sections below list what each species needs. The Art list gives the 
 
 Every effect in the matrix is in Beta. Screen shake has a config switch.
 
-- **Screen shake** (D489, D490). A footstep gives the view one short downward dip, stronger for a heavier animal. A roar shakes the view with smooth noise. Footsteps and stomps shake only a player who stands on the ground. Roars shake every player in range.
+- **Screen shake** (D489, D490). A footstep gives the view one short downward dip, stronger for a heavier animal. A roar shakes the view with smooth noise. Footsteps and stomps shake only a player who stands on the ground. Roars shake every player in range. The held item stays still (D995).
 - **Status effects** (D499). A big stomp and a close T. rex roar slow the player for about 2 s. Venom uses blindness, nausea and poison. Each effect has its own server switch.
 - **Mouth effects** (D500). Saliva, breath, venom and water start inside the mouth, between the jaws. They never start at a jaw tip.
 - **Roar saliva** (D501). Small droplets fly off the teeth, tongue and lips at uneven moments. Thin strands between the teeth stretch, hold a moment and snap.
@@ -2948,7 +2944,7 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 | Snort effect | yes | yes | yes | yes | yes | yes |
 | Fading footprints | large biped | small biped | small biped | quadruped | sauropod | small biped |
 | Dust trail when walking and running | yes | yes | yes | yes | yes | yes |
-| Body-impact dust | death | death | death | death, ram | death, stomp | death |
+| Body-impact dust | death, landing | death, landing | death, landing | death, landing, ram | death, landing, stomp | death, landing |
 | Air trails on attack clips | bite | claws, pounce | bite | horns, ram | tail whip, neck | kick |
 | Screen shake near a large walker or roar | yes | no | no | yes | yes | no |
 | Snow cover overlay while sitting or sleeping in snow | yes | yes | yes | yes | yes | yes |
@@ -2968,14 +2964,14 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
   - Splash rings and ripples start where a leg, the snout or the tail crosses the water surface. A fast part makes a bigger splash than a slow one.
   - A drinking animal makes a small splash when its snout meets the water.
   - An effect outside the mouth, for example a snort or a sneeze from the nostrils (D514), starts at the existing bone nearest the place, with an offset where its pivot is too far away.
-- **Dust from the ground** (D340): the dust puffs take the colour of the ground under each foot, a little paler, so sand makes sand-coloured dust, snow white dust and grass light brown dust. Each puff starts as a small cloud at the foot and breaks up into specks as it fades, as campfire smoke does. Each puff has its own size and opacity, is thrown back behind the foot and stays low to the ground. Larger and faster animals make more and bigger dust, and a Brachiosaurus raises dust at all four feet. The dust takes the colour that vanilla's own block particles have, so grass gives brown dust and a resource pack that recolours a block recolours its dust too (D357). Every species raises dust at a walk, on every ground, but only a few small, faint puffs, a lot less than at any faster movement. A trot raises more, a sprint the most, and a moving herd never fills the screen (D358, D374).
-- **Body impacts** (D404). A body that hits the ground raises one burst of the same dust, in the colour of the ground: every species when its body lands in its death clip, the Triceratops when its ram hits, the Brachiosaurus when its stomp lands. A death burst spreads along the body, and the puffs fly outward and stay low. It is as much dust as every foot of that species landing at a run at once. A large animal's fall also shakes the screen as one of its footsteps does. A fall into water makes splashes, not dust. A carcass that the player finds later raises no dust.
-- **Ground strength** (D406). Loose ground such as sand, gravel and snow raises more dust. Hard ground such as stone raises less, but never none. The colour and the look of each puff stay the same. Loose ground starts at 1.5 times the dust and hard ground at half. Both are start values for playtest (D410).
-- **Footprints on soft ground** (D407). A footstep leaves a print on dirt, grass, sand, gravel, snow, mud and clay. Stone, planks and glass take no print.
+- **Dust from the ground** (D340): the dust puffs take the colour of the ground under each foot, a little paler, so sand makes sand-coloured dust, snow white dust and grass light brown dust. Each puff starts as a small cloud at the foot and breaks up into specks as it fades, as campfire smoke does. Each puff has its own size and opacity, is thrown back behind the foot and stays low to the ground. Larger and faster animals make more and bigger dust, and a Brachiosaurus raises dust at all four feet. The dust takes the colour that vanilla's own block particles have, so grass gives brown dust and a resource pack that recolours a block recolours its dust too (D357). In the rain under open sky no dinosaur raises dust, not even with a stomp or a ram. In dry weather every species raises dust at a walk, on every ground, but only a few small, faint puffs, a lot less than at any faster movement. A trot raises more, a sprint the most, and a moving herd never fills the screen (D358, D374).
+- **Body impacts** (D404). A body that hits the ground raises one burst of the same dust, in the colour of the ground: every species when its body lands in its death clip, the Triceratops when its ram hits, the Brachiosaurus when its stomp lands, and every species when it lands from a drop. A death burst spreads along the body, and its puffs fly outward and stay low. A stomp and a ram also send up a second cloud that climbs, so a player sees it from across the park. It is as much dust as every foot of that species landing at a run at once. A large animal's fall also shakes the screen as one of its footsteps does. A fall into water makes splashes, not dust. A carcass that the player finds later raises no dust.
+- **Ground strength** (D406). Loose ground such as sand, gravel and snow raises more dust. Hard ground such as stone raises less, but in dry weather never none. The colour and the look of each puff stay the same. Loose ground starts at 1.5 times the dust and hard ground at half. Both are start values for playtest (D410).
+- **Footprints on soft ground** (D407). A footstep leaves a print on dirt, grass, sand, gravel, snow, mud and clay. Stone, planks and glass take no print, apart from the short wet trail of an animal that comes out of water.
 - **The right foot** (D409). Each puff and each print starts at the foot that landed.
 - **Open sky** (D408). Snow builds up and rain wets the back only under open sky. An animal under a roof, a tree canopy or a cave ceiling stays clear.
 - **Glow.** Glowing eyes and bioluminescent patterns look lit without a shader pack (D355).
-- **Snow builds up** (D366, D373). The longer an animal rests in snow or in snowfall, the more snow lies on its back and runs part way down its upper sides. Legs stay clear. Once it moves, the snow fades slowly. In a warm biome it melts fast, and in water it is gone at once.
+- **Snow builds up** (D366, D373). The longer an animal rests in snow or in snowfall, the more snow lies on its back and runs part way down its upper sides. Legs stay clear. Once it moves, the snow fades slowly. In a place too warm for snow it melts fast, but on a high peak in a warm land it stays. In water it is gone at once.
 - **Overlays in steps** (D367, D373). Snow, coats and blood show in 4 steps, as patches. Skin holds little, as on elephants, rhinos and crocodilians, so the skin pattern still shows at the last step. Blood stays in small patches at the front of the jaws.
 - **Blood fades** (D369). A bloody mouth or claws step down over time after feeding or a fight, and clear at once when the animal drinks or swims.
 - **Wounds** (D485, D794). A hit leaves a wound where it lands, and the kind of wound follows the cause. A bite leaves tooth marks. Any other blow, for example claws, a ram, a tail or a zombie's hit, leaves a scratch, or a small scratch when it is weak. A cactus leaves a scratch. An arrow that stays in the body is the mark itself. A trident or a Piercing arrow leaves a small round puncture. A fall bruises the lowest leg. A data pack can add more causes to these groups. The wound has the size of what struck, so a Velociraptor's claws leave a small scratch on a Triceratops and a large one on a Gallimimus. A wound can spread over more than one body part, and a bite wider than a neck closes round it, with tooth marks on both sides. An animal shows at most 8 wounds. They fade as it heals, and are gone at full health or after one in-game day. A bad bite or scratch (20 % or more of maximum health) heals into a pale scar that stays. A smaller one leaves a scar that fades over 7 in-game days. The decals are placeholders until the artist draws the real ones.
@@ -2990,8 +2986,7 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 
 - T. rex sounds: the artist names the folder that holds the real T. rex recordings (D91). New dinosaur sounds come from Jurassic World Evolution 3.
 - Animation speed that follows body size: not built. The lead parked this decision (D14).
-- The walk-to-run switch of each species: value open, lead decides (D292). The walk and run speeds are set (D960).
-- Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The width of that band: value open, lead decides with D292 (D411).
+- Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The walk plays alone up to 1.15 times the walk speed of the species, and the run alone from 1.85 times (D292, D411; start values, tuned in playtest). The Triceratops gallops in another foot order, so it changes clip without a mix.
 
 #### Today in the code
 
@@ -3005,19 +3000,19 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 - Every bite lands 20 ticks after the attack starts, whatever the species' clip.
 - Seams open at the bent neck and leg joints of every species, most already in the rest pose.
 
-**Engineering:** backlog F2.7.
+**Engineering:** backlog F2.10.
 
 **Changed since last review:** The blink sweeps the lid down and up row by row (D745). A species file may let one clip serve two actions (D744). Awake animals blink, also while they lie down awake, and only sleep and death keep the eyes shut. Moving pupils wait for a movable pupil (D745). The kind of wound follows its cause, and a shot can leave a small round puncture (D794). Walk and run mix around the switch speed (D411). The tail bends as it lags and stays out of the legs and the ground. Code layers fade and never pop or drift. A layer eases back in when a clip ends early. A lifted foot stays lifted over a step (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). Herd footsteps share a pool, so a herd sounds like a herd (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each puff and print starts at the foot that landed (D406 to D409). The dust ground factors start at 1.5 and 0.5 (D410). Breathing and low growls follow what a T. rex does: walking, running, resting and feeding (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow builds up and fades, snow and blood show in 4 steps, blood washes off in water, and wet skin shows after a swim or rain (D366 to D369). Sand, dirt and mud coats are in Beta (D370 to D372). The body leans to fit uneven ground at every distance, and feet stay on the ground out to 64 blocks (D380, D393). Every call plays, sounds vary in pitch and volume, levels are clean, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour and grows with speed (D357, D358). Each animal breathes on its own rhythm (D360). Glow looks lit with no shader pack (D355). Head clips over walking keep the head's normal tilt (D341). Breathing never moves a planted foot (D342). A light footfall bounce and control bones (D347, D348). Animals step as they turn, never spinning on the spot (D346). Mouth effects start inside the mouth, between the jaws; other effects start at the bone nearest the place (D500). Yawns leave the mouth, sneezes the nostrils (D514). Agents make no new clips; the artist makes every new clip (D331). A quality bar for every clip, and code layers for head look, short head clips over walking, neck reach, tail lag and breathing (D333). Panting breath (D338). Turn lean waits until after Beta (D337). Effects start at the body part, and the dust trail takes the colour of the ground (D339, D340). Gallimimus gets blood drips and a bloody mouth. Screen shake only on T. rex, Triceratops and Brachiosaurus. T. rex and Dilophosaurus get bloody claws. Only T. rex and Velociraptor play a nesting clip. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down.
 ### Needs: hunger, thirst, stamina, sleep, stress and company
 
-**Built by:** F2.9, F2.10 and F2.16.
+**Built by:** F2.12, F2.13 and F2.19.
 
 Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park that neglects them pays for it.
 
 #### At a glance
 
 - **Carnivores.** A hungry carnivore hunts, scavenges a carcass or eats dropped meat.
-- **Herbivores.** A hungry herbivore grazes the plants its head can reach and removes the block. A content herbivore grazes when idle, gains a little hunger and leaves the block in place.
+- **Herbivores.** A hungry herbivore grazes the plants its head can reach and removes the block, or one growth stage of a crop. A content herbivore grazes when idle, gains a little hunger and leaves the block in place.
 - **Herds eat together.** A herd gathers around one tree or plant patch, and each animal eats a different block.
 - **Water.** A thirsty animal walks to water, turns to face it, and drinks with its head at the surface.
 - **Escape.** A tired predator gives up the chase, so a player can escape.
@@ -3045,7 +3040,7 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 - **Moving on.** A hungry animal that finds nothing wanders away from the ground it has stripped (D386).
 - **Favourite food.** Each carnivore has a favourite and a treat: its own meat raw and cooked. Tyrannosaurus beef, Velociraptor chicken, Dilophosaurus porkchop. In Release 1, by hand they build trust faster (R04). Herbivores get theirs when their plant diets exist. A species may have a refused food: it skips it in feeders, from the hand and on the ground until its hunger is urgent. No Beta species has one (D708).
 - **Take away.** An animal that waits its turn at a feeder or carcass takes one piece when its turn comes and eats it 8 to 12 blocks away. Young animals do this too. A carrier that a threat scares drops the piece (D760).
-- **Feeding young.** A carnivore parent takes one piece of meat from a carcass, a carnivore feeder or dropped meat and carries it to its hungry young. It gives the piece mouth to mouth, or leaves it at the young's feet after about 10 s (D760, F2.19).
+- **Feeding young.** A carnivore parent takes one piece of meat from a carcass, a carnivore feeder or dropped meat and carries it to its hungry young. It gives the piece mouth to mouth, or leaves it at the young's feet after about 10 s (D760, F2.22).
 - **Scraps.** A hungry animal leaves a dropped piece of food while a larger animal stands over it. It takes another piece, or waits and gets hungrier. Feeders do not change. A parent never blocks the piece it dropped for its own young (D767).
 - **Meal reserve.** A meal fills a hidden reserve as large as its food value. Sprinting and strikes use the reserve first, then hunger. A second meal tops the reserve up to its own value; meals do not add up. No new bar (D772).
 
@@ -3096,7 +3091,7 @@ Stress and company bands: see "Dinosaur behaviour", When needs fail, Stress and 
 #### Fire
 
 - A dinosaur notices fire within a radius around its body. It moves away before it reaches the fire.
-- A dinosaur whose body box catches fire moves out of the fire.
+- A dinosaur whose body box catches fire runs to water within 5 blocks, else out of the fire.
 - The radius: value open, lead decides.
 
 #### Numbers
@@ -3114,13 +3109,13 @@ Hunger and thirst maximums per species. Playtests tune them. The drain, regen an
 
 #### Animations, sounds and effects
 
-- **Animations.** Eat, drink, rest, get up and sleep clips per species (F2.7).
-- **Sounds.** Eat, drink and sleep sounds per species (F2.12).
+- **Animations.** Eat, drink, rest, get up and sleep clips per species (F2.10).
+- **Sounds.** Eat, drink and sleep sounds per species (F2.15).
 - **Effects.** Drinking drips, blood drips and bloody mouth, plant bits, Zzz and bubbles, snow cover while sleeping in snow.
 
 #### Art needed
 
-See Art list → each species (eat, drink, rest and sleep clips and sounds), Dinosaur effects. Shared with F2.7.
+See Art list → each species (eat, drink, rest and sleep clips and sounds), Dinosaur effects. Shared with F2.10.
 
 #### Today in the code
 
@@ -3131,13 +3126,13 @@ See Art list → each species (eat, drink, rest and sleep clips and sounds), Din
 - Stress and social do nothing.
 - No dinosaur reacts to fire or to damage. Nothing senses a hurt, no panic or flee behaviour runs, and the mod does not change the path cost of fire. The panic was switched off on 1.20.1 too. Path costs keep paths away from water and fire, but an animal that stands still never moves when fire spreads under it.
 
-**Engineering:** backlog F2.9.
+**Engineering:** backlog F2.12.
 
 **Changed since last review:** Favourite foods and treats (D708). Queued animals take food away, and carnivore parents feed their young (D760). Scraps under a larger animal are left (D767). A hidden meal reserve pays for sprints and strikes (D772). A remembered bed, and no sleep near a danger place (D738, D734). Drowsiness grows with the day's effort (D770). Lost sleep builds a debt (D756). No healing while starving (D771). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size shows "Needs more room" and adds stress (D774). A hunter swallows a small kill whole (D535). Hunters prefer young, hurt and stray prey (D520). Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
 
 ### Groups: herds, packs, leaders, breeding, nests
 
-**Built by:** F2.2, F2.15, F2.16, F2.18, F2.19 and F2.20.
+**Built by:** F2.2, F2.18, F2.19, F2.21, F2.22 and F2.23.
 
 Herds travel together, packs hunt together, a leader rules each group, and calm pairs nest and raise young.
 
@@ -3187,13 +3182,13 @@ Rules that "Dinosaur behaviour" holds in full:
 - **Witnesses.** A group member that sees a player hurt a mate, or a parent that sees a player hurt its own young, fears that player: about a quarter of the fear of a direct hit, twice that for its own young. It counts the hardest hit that it saw, once. It warns or flees from that player sooner. The group does not attack together (D703).
 - **Remembered attackers.** An animal remembers the pack or herd that hurt it, or hurt a mate or its young in its view. When the attacker belongs to neither, it remembers the species.
   - A flee species then flees from that pack or herd sooner, also from a member that waits in ambush. So prey that survived an ambush is harder to ambush again.
-  - A predator first seen close startles it: at 6 blocks for a predator as tall as itself, farther for a larger one and nearer for a smaller one, from 3 to 12 blocks.
+  - A predator first seen close startles it when it is awake, can reach the animal, and is hungry or hunts: at 6 blocks for a predator as tall as itself, farther for a larger one and nearer for a smaller one, from 3 to 12 blocks.
   - A standing species plays its warning display at a remembered attacker and does not attack (D706).
 - **Play turns.** Young at play take turns: a touch swaps chaser and chased, and the two must part before the next catch counts.
 
 #### Closing up under threat
 
-- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member closes up around its leader. The young go to the safe side. The nearest adults face the threat (D859).
+- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member (a fence shock does not count, D990) closes up around its leader. The young go to the safe side. The nearest adults face the threat (D859).
 - Raptors look for young and stray animals, so a closed herd is hard to hunt. The danger is the animal that stands far away.
 - A player starts it only as a real threat: after a hit, at a warning, or when the herd fears that player. A trusted keeper walks through a grazing herd.
 - About 10 s after the last sign of danger the herd spreads out and grazes.
@@ -3227,7 +3222,7 @@ Rules that "Dinosaur behaviour" holds in full:
 - **Paddocks.** A fenced herd picks journey targets inside its paddock only.
 - **Water trips.** When the leader's thirst falls below 75 %, its next journey goes to the known water: a spot where a member drank before (D385). The herd drinks together at spots along the shore, like a herd meal, then regroups.
 - **Detours.** The urgent-need detour (below 25 %): see "Dinosaur behaviour", Which activity wins, Journeys.
-- **Herd flight.** A fleeing herd runs as one body in one direction, each animal on its own line a little to either side. It turns along a fence that blocks its way. An animal whose way is blocked, or whose line would pass the threat, escapes on its own (D710).
+- **Herd flight.** A fleeing herd runs at its full run (D960) as one body in one direction, each animal on its own line a little to either side. It turns along a fence that blocks its way. An animal whose way is blocked, or whose line would pass the threat, escapes on its own (D710).
 - **Trapped in a pen.** An animal that flees in a closed pen first runs to the far side from the threat. That run counts as neither an escape nor a failure. Only failed escapes after it can make the animal cornered (D739).
 - **Night rest.** At night and in long rests the herd lies down close together. An adult with no bed of its own walks to within 3 body widths of a mate before it lies down. In a short daytime pause, members lie in their travel places (D773).
 
@@ -3279,7 +3274,7 @@ A neglected paddock stops breeding.
 #### Animations and sounds
 
 - **Animations.** Call at a journey start. Sentry while the leader keeps watch. Startled when a predator comes close (3 to 12 blocks by its size against the animal's), or when a player surprises it (see "The player: threat displays, detection, keeper memory"). Nesting clip. Pounce (Velociraptor), stalk (T. rex, once its export is verified; until then it stalks with its walk clip).
-- **Sounds.** Contact call, alarm call, mating call, nest call and hatchling call per species (F2.12).
+- **Sounds.** Contact call, alarm call, mating call, nest call and hatchling call per species (F2.15).
 
 #### Art needed
 
@@ -3297,7 +3292,7 @@ See Art list → Eggs and hatching (natural egg textures), each species (Animati
 
 ### The player: threat displays, detection, keeper memory
 
-**Built by:** F2.18, F2.20 and F2.21.
+**Built by:** F2.21, F2.23 and F2.24.
 
 Dinosaurs notice you, warn you before they strike, run or stand by species, and remember each player.
 
@@ -3323,7 +3318,7 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
 - **Aggressive animals.** An aggressive animal notices players 50 % farther away, and its warning cooldown halves.
   - A standing species attacks a player outside its personal space, after a warning.
   - Fleeing species still flee.
-- **Roar.** A roar scares passive mobs and villagers near it for a few seconds. Villagers flee loose carnivores as they flee zombies.
+- **Roar.** A T. rex roar scares passive mobs, monsters and villagers near it for a few seconds. Villagers keep 12 blocks from a loose T. rex, and 8 from a loose Velociraptor or Dilophosaurus.
 - **Spit.** A Dilophosaurus spit blinds. With the poison gene it also poisons.
   - It does not spit while a herd mate stands in the line of fire. It plays the spit clip with no spit and tries again later (D790).
   - A spit that meets water stops at the surface with a splash (D791).
@@ -3380,7 +3375,7 @@ Rules that "Dinosaur behaviour" holds in full:
 | Warning length | As long as the species clip |
 | Warning inside the warning distance | The warning plays at once. The answer follows when the clip ends (D702) |
 | Warning cooldown | 10 to 20 s (proposal, lead decides) |
-| Spit | 4 damage, 30 s of blindness, range 10 blocks. After a full blindness, no new spit blindness for 1 minute. After a wash in water or a bucket of milk, none for twice the time the player was blind. Death clears both (D714) |
+| Spit | 4 damage, 30 s of blindness for a player who looks toward it, range 10 blocks. A raised shield stops all of it. After a full blindness, no new spit blindness for 1 minute. After a wash in water or a bucket of milk, none for twice the time the player was blind. Death clears both (D714) |
 | Approach to hand-feed | A calm animal lets a sneaking player who holds its food into its personal space, with no warning |
 
 Playtests tune the detection levels.
@@ -3389,7 +3384,7 @@ Playtests tune the detection levels.
 
 | Species | Warning clip | Warning sound |
 | --- | --- | --- |
-| Tyrannosaurus | Roar | Roar |
+| Tyrannosaurus | Short roar | Roar |
 | Velociraptor | Screech | Screech, apart from the pack call |
 | Dilophosaurus | Intimidate display, then spit if the player stays | Hoot during the frill display |
 | Triceratops | Roar, then ram wind-up and ram | Snort (domination display) |
@@ -3400,20 +3395,20 @@ Playtests tune the detection levels.
 
 #### Art needed
 
-See Art list → each species (Animations: warning clips. Sounds: warning sounds), Dinosaur effects. Shared with F2.7.
+See Art list → each species (Animations: warning clips. Sounds: warning sounds), Dinosaur effects. Shared with F2.10.
 
 #### Today in the code
 
 - Every species plays the T. rex roar as its warning. This is a defect.
 - Detection chance does not work.
 
-**Engineering:** backlog F2.18.
+**Engineering:** backlog F2.21.
 
 **Changed since last review:** Taming, the orders and the owner tools move to Release 1 (R04). Bluff charges and circling (D528, D529). A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Every player sees contentment. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal. Each animal remembers fear and familiarity per player; the warning distance follows the player; a startle needs surprise. Sight by distance, angle, size, water and darkness; sight through fences and panes; hearing by sound type; noise checks. A fight with no progress ends after 10 s. A cornered adult Gallimimus kicks. Lead length. Food look and approach, touch look. Spit holds for mates, stops at water, opens hunts and cannot keep a player blind.
 
 ### Special genes and quirks, DNA from your own dinosaurs
 
-**Built by:** F2.17.
+**Built by:** F2.20.
 
 Seven special genes and donor quirks change what an animal can do, and the player's own dinosaurs supply fresh DNA.
 
@@ -3485,7 +3480,7 @@ See Art list → each species (Skins: bioluminescence glow mask), Fossils and am
 
 Special genes, quirks and remains have no code.
 
-**Engineering:** backlog F2.17 (remains, live syringe and egg sample included).
+**Engineering:** backlog F2.20 (remains, live syringe and egg sample included).
 
 **Changed since last review:** Every Velociraptor hatches hyper-intelligent. Every Dilophosaurus hatches with poison. No Lysine Pills item. No cocoa allergy. Stress Tolerance is a basic number gene. Camouflage and thermal detection fit the three carnivores only. Item carrying and fetch come with taming in Release 1 (R04).
 
@@ -3514,7 +3509,7 @@ The features: "Fences: 1:1 with the 1.12.2 fence", "Power grid: Large Generator,
 
 - **Build.** The player places posts and strings wires between them with a Wire Spool.
 - **Power.** Power spreads post by post, and the lamps light one after another.
-- **Shock.** A live wire shocks anything that touches it and throws it back.
+- **Shock.** A live wire shocks anything that touches it and throws it back. Dropped items and experience orbs are safe (D1003).
 - **Dead fence.** Without power, any animal can climb the wire, and every species but the Gallimimus can tear through it. A Velociraptor or a Dilophosaurus tears only through a Low Security fence (D536).
 - **Cut and repair.** A player cuts one wire at a time and repairs it with a spool.
 - **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when an animal tears it.
@@ -3531,7 +3526,7 @@ The features: "Fences: 1:1 with the 1.12.2 fence", "Power grid: Large Generator,
 
 - Two posts: low security is 3 blocks high with 6 wires. High security is 8 blocks high with 8 wires.
 - Only posts of one type link.
-- Right-click post A with a spool, then post B. Wires string between them, and B becomes the next start.
+- Right-click post A with a spool, then post B. Wires string between them, and B becomes the next start. With too few spools the start stays at A (D1002).
 - Wires follow any slope. A solid block on the line leaves a gap.
 - A post turns to face its wires. An empty-hand click on a post flips it 180°.
 - The outline and the collision box of a post turn with the post.
@@ -3569,7 +3564,7 @@ The mock-up is `docs/mockups/2026-12-16-paddock-sign-screen.html`. It shows each
 
 - The sign is a flat cut-out of an island, about one block in size, with a disc and a logo on it. It hangs on a wall, a fence post or a gate, and faces the player who places it.
 - A new sign is a blank, shaded Isla Nublar (1993).
-- An empty-hand click opens the sign screen. Done keeps the design, and Cancel drops the changes.
+- A new blank sign opens the sign screen when it is placed. Later an empty-hand click opens it. Done keeps the design, and Cancel drops the changes.
 - A broken sign drops as an item with its design. Sneak + click on a sign with a blank sign in the hand copies the design to that item.
 - The sign drops when the wall, post or gate behind it goes.
 - Survival recipe (F3.7): any wooden sign and one iron ingot.
@@ -3625,7 +3620,7 @@ The rules of F1.4 "Screen motion" apply: a click shows its result in the same fr
 
 - One fed post powers the whole connected fence.
 - One broken wire block kills that wire.
-- A live wire deals ½ heart through armour, throws the entity back and bursts 15 sparks.
+- A live wire deals ½ heart through armour, throws the entity back and bursts sparks (the number is in F3.2).
 - A death message names the fence. Dinosaurs take the shock too.
 - A shock uses no energy.
 - Fuel ends: the lamps go dark post by post within seconds.
@@ -3715,7 +3710,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - **Dye.** The Large Generator is pine green. The player can dye it (D534).
 - **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the height of that pylon pole. Pylons hum.
-- **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable follows any slope, like a fence wire.
+- **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable hangs in a curve and follows any slope.
 - **Fuel ends.** The generator runs on its buffer for about 5 s. Then the lamps go dark post by post over about 2 s.
 - **Overload.** When the load is more than the supply, the Large Generator warns and runs on its buffer. When the buffer is empty, its breaker trips. It stays off until the player uses the pump.
 
@@ -3751,12 +3746,14 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 #### Pylons and cables
 
-- Pylons carry power across long distances with no loss.
+- Pylons carry power across long distances with a small loss per link (D826).
 - The player links pylon to pylon and pylon to post with the Wire Spool.
-- A pylon also feeds the nearest post within 4 blocks, with no link.
+- A pylon also feeds the nearest post within 4 blocks, with no link. The distance counts across the ground, whatever the height of the pole. The info box names the post, or says that none is near.
 - The pylon head sits on top of a fence pole block. One pole block serves as a fence pole or a pylon pole.
 - A pylon pole is a plain block the player stacks by hand to any height, with the Pylon Head on top. It looks like a fence post. A fence post keeps 3 blocks (low) or 8 blocks (high), as fence parity says, and takes a Pylon Head on top with no extra pole blocks.
-- A pylon cable behaves like a fence wire: it goes in any direction and follows any slope.
+- A pylon cable goes in any direction and follows any slope. It hangs in a curve.
+- It needs free air. The spool refuses when something stands in the way and shows the blocks in red for 10 seconds. A block that is placed in the cable later cuts it.
+- A cut cable and a broken pylon give the spools back. The Fence Remover takes off one cable.
 
 #### Fences on the grid
 
@@ -3778,7 +3775,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - Fuel ends: the generator runs on its buffer for about 5 s.
 - Then each post runs on its own 350 FE, and the lamps fade post by post over about 2 s.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. A developer decides whether that burn makes energy.
+- When the chunk loads, the generator burns fuel for the time that passed. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
 
 #### Numbers
 
@@ -3865,6 +3862,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 - **Place and fill.** The player places a feeder on the ground like any block, with no digging. Only its hatch lid shows. The player fills it by hand, with a hopper or with a pipe, from outside the paddock.
 - **Timer.** The player sets the feeding timer on the feeder screen: 2, 5, 10 or 20 minutes.
+- **Power.** The hatch needs power to move. In a blackout a shut hatch stays shut, and the info box says so.
 - **Open.** On the timer, the hatch doors slide apart and the food rises out of the ground. Carnivores get meat on a platform. Herbivores get a potted plant on a lift, at the height of their reach.
 - **Heights.** The lift is low for a Triceratops or a Gallimimus, and very tall for a Brachiosaurus.
 - **Shared.** Hungry animals gather around the open hatch and eat side by side. The rest wait their turn.
@@ -3915,10 +3913,10 @@ Each feeder is a block of its own. In each model, y = 0 is the ground. The origi
 | Feeder | Motion | When it plays |
 | --- | --- | --- |
 | All feeders | Closed | Only the hatch lid shows. The food waits under the ground |
-| Food feeders | Open | The timer fires and the feeder holds food. Doors slide apart, food rises. Holds its last frame |
+| Food feeders | Open | The timer fires, and the feeder holds food and has power. Doors slide apart, food rises. Holds its last frame |
 | Food feeders | Open loop | Loops while the hatch stays open ("Idle" or "idle(open)") |
 | Food feeders | Close | After 5 s with no bite. An empty feeder always closes |
-| Live-Bait Feeder | Release | At the set interval, the hatch opens and one animal comes out on the chain |
+| Live-Bait Feeder | Release | At the set interval, with power, the hatch opens and one animal comes out on the chain |
 | All feeders | Fill look | Empty look at an empty gauge, full look when the gauge holds food |
 
 - A carnivore platform rises in one smooth motion, with the meat on it for the whole rise.
@@ -3938,8 +3936,8 @@ Each feeder is a block of its own. In each model, y = 0 is the ground. The origi
 #### Food
 
 - The player fills a feeder by hand, hopper or pipe, and can do it from outside the paddock.
-- The gauge stores the food. Inputs convert into the gauge up to 100 %.
-- The slots hold the inputs above 100 % as an overflow buffer.
+- The gauge stores the food. An item goes into the gauge when all of its points fit.
+- The slots hold the inputs that do not fit as an overflow buffer.
 - Herbivore feeders take four food tags:
   - Leaves and saplings.
   - Crops and produce: wheat, carrots, potatoes, beetroot, melon, pumpkin, apples, berries.
@@ -4095,10 +4093,10 @@ See Art list → Fences, Power, Feeders (item sprites).
 - **Build.** The player crafts and fits each gate part by part, like a lab machine. The two sliding gates start from two normal fence posts, which take the look of the gate during assembly. A Wire Spool strings the fence wires to the gate, and the gate's cables line up with them.
 - **Pick a size.** The player picks the size on the panels. Low or High Security posts make the gate low or high.
 - **Dye.** A dye colours the door of the modern gate and of the JP basic gate, and a wet sponge clears it. The Airlock Gate takes no dye.
-- **Open.** An empty-hand click or a redstone signal opens the door. It opens by itself for a driven vehicle.
+- **Open.** An empty-hand click or a redstone signal opens the door. It opens by itself for a driven vehicle and for a driverless tour.
 - **Power.** The door moves only while its fence has power. Power passes through the gate, and the cables above its panels shock.
 - **Airlock modes.** One door set at a time, the other set shuts itself, or each set on its own. A sneak-click on the bolt housing switches the mode.
-- **Animals.** A powered gate holds every dinosaur. Without power, a Tyrannosaurus, a Triceratops or a Brachiosaurus can break it. No animal opens a gate.
+- **Animals.** A powered gate holds every dinosaur. Without power, a Tyrannosaurus, a Triceratops or a Brachiosaurus can break it. No animal opens a gate by itself, but a dinosaur on a pressure plate that is wired to a powered gate opens it (D1006).
 
 #### Sizes
 
@@ -4153,7 +4151,7 @@ The features: "Digsites, paleontologists, Paleo-Illager sites, maps", "Vehicles:
 - **Paleontologist.** Trades fossils, amber, special pieces, maps, tools and parts for emeralds.
 - **Lab worker.** Any lab machine is its workstation, so a paleontologist can also work in the player's lab.
 - **Golem joke.** Paleontologists give iron golems fossil pieces, and a golem drops its piece when it dies.
-- **Maps.** A map leads to a digsite within 1,000 blocks and can name its species. Paleontologists sell most maps. Cartographers and wandering traders also sell them, at a higher price.
+- **Maps.** A map leads to a digsite up to 2,000 blocks away and can name its species. Paleontologists sell most maps. Cartographers and wandering traders also sell them, at a higher price.
 - **Illager sites.** Pillagers and vindicators guard some sites and attack on sight. Clearing them gives the site's fossils, chests and machines.
 
 #### Not in Beta
@@ -4200,8 +4198,8 @@ The features: "Digsites, paleontologists, Paleo-Illager sites, maps", "Vehicles:
 
 | Value | Rule |
 | --- | --- |
-| Map search range | A digsite within 1,000 blocks |
-| Digsite spacing | 42 chunks, separation 28 (start values, proposal, lead decides) |
+| Map search range | A digsite up to 2,000 blocks away |
+| Digsite spacing | 42 chunks, separation 28 (start values; F4.1 also measures 34 and 22, then the lead decides, D997) |
 | Hero of the Village gift | 1 to 3 empty test tubes, or 1 empty syringe |
 | Trades per level | 2, picked at random from the level's list, as for vanilla villagers |
 | Lab house spawn rate | The normal rate of a village house |
@@ -4302,9 +4300,11 @@ See Art list → Digsites and villagers.
 #### Collisions
 
 - **Leaves and vines (D485, proposal, lead decides).** A driven vehicle that moves faster than about 4 blocks per second (proposal, lead decides) breaks the leaves and vines in its path, so it can drive through a jungle. It never breaks logs, and it leaves player-placed leaves alone. A broken block drops what it drops when a player breaks it by hand.
-- Below a speed threshold, a vehicle pushes mobs and players aside with no damage.
+- Below a speed threshold, a vehicle pushes mobs and players aside with no damage. An adult Tyrannosaurus, Triceratops or Brachiosaurus that resists knockback fully does not move and stops it.
 - Above it, a vehicle hurts what it hits, more at a higher speed. The threshold is a config value.
 - A vehicle that meets an electric fence stops like at a wall. A live fence shocks the driver once.
+- Two moving vehicles bump and stop. A moving one pushes a parked one slowly ahead (D999).
+- The FMTV truck and the long flatbed are solid along their whole length (D998).
 
 #### Handling
 
@@ -4331,7 +4331,7 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 - The player names each stop marker in a name field like the anvil's.
 - The redstone lamp of a stop marker lights while the Explorer stands at the stop.
 - Players can board at any time, also while the Explorer moves.
-- A broken track loop stops the tour start and shows where the gap is (proposal, lead decides).
+- A gap in the loaded track stops the tour start, and a gap farther away stops the car there. Both show where the gap is (proposal, lead decides).
 
 #### Numbers
 
@@ -4460,7 +4460,7 @@ See Art list → Guns (blocked, list only).
 - **Handle a cage.** An empty-hand click opens and shuts the door. An empty cage can be picked up as an item. A click moves a cage between the ground and the flatbed beside it.
 - **Tow.** The cage rides on a flatbed trailer. The Jeep tows the five smaller cages. The FMTV truck (F4.3) tows the large and the cargo cage.
 - **Towing feel.** A loaded trailer makes drifts and air tricks extremely hard, but not impossible.
-- **Release.** The player opens the door, and the dinosaur wakes and walks out. It is the same animal, with its genes, growth, name and memory of players.
+- **Release.** The player opens the door, and the dinosaur wakes and walks out. It is the same animal, with its genes, growth, name and memory of players. It keeps its herd until it has been more than 32 blocks from it for 3 Minecraft days or joins another herd. Let out more than 32 blocks from its old place, it forgets its bed, water, feeders and danger places (D996).
 
 #### Cages
 
@@ -4522,7 +4522,7 @@ A calm dinosaur that trusts you can be tamed. Its owner gives it orders, cares f
 #### Open
 
 - An owner on a hatch without sneaking. The R03 task plan writes the rule.
-- Riding and mount storage have no design yet (D487, D761).
+- Riding and mount storage have no full design yet (D487, D761).
 
 #### Taming and trust
 
@@ -4530,11 +4530,11 @@ A calm dinosaur that trusts you can be tamed. Its owner gives it orders, cares f
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Tame commands: follow, stay, defend, go there, roam free (D735) | Trust reaches the taming line | Hunger or stress breaks the bond |
+| Tame commands: follow, stay, defend, go there, roam free (D735), guard here | Trust reaches the taming line | Hunger or stress breaks the bond |
 
 - Trust rises while a player is near a calm animal, and hand-feeding gives a big boost. Trust rises only while stress is below 20. A hand-feed counts once per 2 minutes for each animal, and only while its hunger is 75 % or lower. A hit costs that player 20 trust, and for 5 s after a hit that player's care gives no trust (D701, D752).
 - An animal that eats from a feeder trusts the last player who filled it by hand a little more. A hopper fill gives none (D495).
-- **Feeding to tame.** A hand-feed (F2.20) gives trust once every 2 minutes, and only while the animal is hungry.
+- **Feeding to tame.** A hand-feed (F2.23) gives trust once every 2 minutes, and only while the animal is hungry.
 - **Stress and the bond.** Taming trust rises only below stress 20 (calm band). In the uneasy band taming trust does not rise. In the stressed band a tame bond ends, and the owner is no longer safe.
 - Taming reads stress, not contentment. Contentment has no effect on taming.
 - **Memory of each player** (D700). Each animal also keeps trust for each player. Fear does not slow trust. A calm minute near the animal takes away more fear the more it trusts that player (D808).
@@ -4552,9 +4552,9 @@ A calm dinosaur that trusts you can be tamed. Its owner gives it orders, cares f
 - **Meals heal** (D775). A hand-fed meal heals a wounded tame by up to half the food's value. The rest fills hunger. It counts as the feed of those 2 minutes.
 - **Asking for help** (D777). When its owner, or a player it trusts, comes back within 16 blocks after a minute away, an animal with an urgent need turns to that player and calls once. That player's hover box shows the need, for example "Hungry: needs food", until the need is met or 1 minute passes. No extra trust.
 - **Roam free** (D735). The fifth order. The tame joins a herd of its species and lives as a wild member does: it grazes, travels, sleeps and flees with it. It keeps its owner. Alone it gets stressed, and the bond can break as for any tame. Its young are wild.
-- **Order wheel** (D782). A click with an empty hand cycles the order. Holding the use key for half a second opens a wheel with the five orders.
+- **Order wheel** (D782). A click with an empty hand cycles the order. Holding the use key for half a second opens a wheel with the six orders.
 - **Give or release** (D719). The owner sneaks and uses an empty hand on the animal: this offers it to the nearest player within 8 blocks, or releases it when nobody is near. A click switches between give and release. A second sneak-use within 5 s confirms. A given animal stays where it stands for its new owner. A released animal is wild again.
-- **Call off** (D783). A key (V by default) makes every animal of the owner within 16 blocks drop its attack target. It leaves that target alone for 1 minute unless the target hurts it, its owner or its young. The key starts no attack.
+- **Call off** (D783). A key (R by default, D1001) makes every animal of the owner within 16 blocks drop its attack target. It leaves that target alone for 1 minute unless the target hurts it, its owner or its young. The key starts no attack.
 - **Keeper Whistle** (D784). The owner binds a whistle to one animal. A blow calls it from up to 32 blocks: it walks over on a normal path, then follows. It never teleports and is never stored. It wakes a sleeping animal. The whistle is crafted from 1 bone and 1 iron nugget and can be dyed.
 - **Sleeping place** (D781). The owner uses a bed item on a tame to set its sleeping place. On follow or defend, at sleep time, it walks there and sleeps there when the place is within 48 blocks and it can reach it. A roaming tame in a herd uses it only when the place lies inside that night's herd rest area. On stay or go there it sleeps on its spot. By day it follows its order. Setting the place never changes the order, and the place is kept when it is not used.
 - **Mark** (D747). The owner puts a coloured mark on its animal with an Animal Marker (16 dye colours, 16 uses). Every player sees it. It lasts 3 in-game days. Water washes it off, rain does not. The owner can rub it off or mark over it. It never touches DNA, eggs or young.
