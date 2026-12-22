@@ -667,6 +667,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("largegeneratorendsasavedstartatitsowntick", 65),
             machineTest("largegeneratorupdatetagservesafreshclient", 67),
             machineTest("largegeneratorsyncsastateedgeonceatthenexttick", 5),
+            machineTest("largegeneratorrepairsfutureoffclocks", 18),
+            machineTest("largegeneratorrepairsfuturestartingclocks", 66),
             machineTest("largegeneratormakes800fepertick", 13),
             machineTest("largegeneratorburnsonecoalfor3200ticks", 6),
             machineTest("largegeneratorbufferstopsat80000", 5),

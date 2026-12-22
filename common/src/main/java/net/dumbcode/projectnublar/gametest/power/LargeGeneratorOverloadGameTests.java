@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.beside;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.place;
@@ -12,6 +13,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
@@ -85,10 +87,14 @@ public final class LargeGeneratorOverloadGameTests {
         machine.helper().assertValueEqual(machine.core().isOverloaded(), riding, "ride flag");
     }
 
-    private static void assertTrip(LargeGeneratorFixtures machine, int stored) {
+    private static void assertKeptTrip(LargeGeneratorFixtures machine, int stored) {
         machine.assertState(State.TRIPPED);
         machine.assertStored(stored);
         machine.helper().assertTrue(machine.core().staysTripped(), "missing kept trip");
+    }
+
+    private static void assertTrip(LargeGeneratorFixtures machine, int stored) {
+        assertKeptTrip(machine, stored);
         machine.helper().assertFalse(machine.core().isOverloaded(), "ride survived trip");
     }
 
@@ -410,23 +416,27 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecute(() -> empty.assertStored(3400))
                 .thenExecute(() -> machine.assertStored(78_800))
                 .thenExecute(() -> assertPaid(helper, consumers, 360))
-                .thenExecute(() -> checkNoFuel(empty))
+                .thenExecute(
+                        () -> helper.assertValueEqual(empty.core().rideReserveFe(), 0, "reserve"))
+                .thenExecute(
+                        () -> checkRideState(empty, "gui.projectnublar.large_generator.no_fuel"))
                 .thenSucceed();
     }
 
-    private static void checkNoFuel(LargeGeneratorFixtures empty) {
-        var helper = empty.helper();
-        helper.assertValueEqual(empty.core().rideReserveFe(), 0, "unfuelled reserve");
-        var client = empty.copy(empty.update());
+    private static Component checkRideState(LargeGeneratorFixtures machine, String key) {
+        var helper = machine.helper();
+        var client = machine.copy(machine.update());
         var reading = new Reading();
         client.read(reading, 0);
         helper.assertTrue(reading.overloaded() && !reading.burning(), "client ride and fire");
         List<Component> lines = new ArrayList<>();
         client.addHoverLines(lines::add, helper.getLevel().getGameTime());
+        Component line = lines.get(1);
         helper.assertTrue(
-                lines.get(1).getContents() instanceof TranslatableContents text
-                        && text.getKey().equals("gui.projectnublar.large_generator.no_fuel"),
-                "unfuelled rider state");
+                line.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(key),
+                "expected " + key + " on the riding network, got " + line);
+        return line;
     }
 
     /** The last burn removes supply, leaving the switch on and the buffer draining at 800. */
@@ -644,9 +654,19 @@ public final class LargeGeneratorOverloadGameTests {
         helper.startSequence()
                 .thenExecuteAfter(3, () -> assertRunning(other, true))
                 .thenExecute(() -> other.assertStored(19_400))
-                .thenExecute(() -> assertTrip(trip, 80_000))
+                .thenExecute(() -> assertKeptTrip(trip, 80_000))
+                .thenExecute(() -> checkTrippedHover(trip))
                 .thenExecute(() -> assertPaid(helper, consumers, 300))
                 .thenSucceed();
+    }
+
+    private static void checkTrippedHover(LargeGeneratorFixtures trip) {
+        var helper = trip.helper();
+        Component state = checkRideState(trip, "gui.projectnublar.large_generator.tripped");
+        var colour = state.getStyle().getColor();
+        helper.assertTrue(
+                colour != null && colour.getValue() == (HoverInfoProvider.FAULT_COLOUR & 0xFF_FFFF),
+                "tripped state colour " + colour);
     }
 
     /** With no supply a kept trip holds a full stopped neighbour until reset. */
@@ -797,17 +817,17 @@ public final class LargeGeneratorOverloadGameTests {
         var grid = new Grid(helper, 10, GridMemoryFixtures.UNLOADED_CHUNKS_APART);
         var run = grid.run;
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(grid::homeRide)
                 .thenExecuteAfter(1, () -> assertRunning(grid.machine, true))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenExecute(() -> rate(run.placeConsumer(4), 240))
                 .thenWaitUntil(() -> helper.assertTrue(run.assertNetwork().isOpen(), "line closed"))
                 .thenExecute(grid::checkOpen)
                 .thenExecuteAfter(1, grid::checkShortFeed)
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> grid.clear(5))
                 .thenSucceed();
     }
@@ -817,15 +837,15 @@ public final class LargeGeneratorOverloadGameTests {
         var grid = new Grid(helper, 11, GridMemoryFixtures.NOT_TICKING_CHUNKS_APART);
         var run = grid.run;
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(grid::awayRide)
                 .thenExecuteAfter(1, () -> assertRunning(grid.machine, true))
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(grid::assertPaused)
+                .thenWaitUntil(chunkWait(helper, grid::assertPaused))
                 .thenExecute(grid::recordPause)
                 .thenExecuteFor(20, grid::assertUnpaid)
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(grid::assertResumed)
+                .thenWaitUntil(chunkWait(helper, grid::assertResumed))
                 .thenExecute(() -> grid.clear(4))
                 .thenSucceed();
     }
@@ -835,16 +855,16 @@ public final class LargeGeneratorOverloadGameTests {
         var grid = new Grid(helper, 12, GridMemoryFixtures.NOT_TICKING_CHUNKS_APART);
         var run = grid.run;
         helper.startSequence()
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(grid::mixed)
                 .thenExecuteAfter(2, grid::checkMixed)
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(grid::assertAwayEmpty)
+                .thenWaitUntil(chunkWait(helper, grid::assertAwayEmpty))
                 .thenExecuteAfter(2, grid::recordPasses)
                 .thenIdle(1)
                 .thenExecuteFor(20, grid::assertQuiet)
                 .thenExecute(() -> run.setAwayForced(true))
-                .thenWaitUntil(run::assertReadyForPlacement)
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
                 .thenExecute(() -> grid.clear(4))
                 .thenSucceed();
     }

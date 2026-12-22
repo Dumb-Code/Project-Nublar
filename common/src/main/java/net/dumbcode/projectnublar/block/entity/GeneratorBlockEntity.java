@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
@@ -754,7 +755,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         lines.accept(getBlockState().getBlock().getName());
         String state = shownStateKey();
         MutableComponent stateLine = Component.translatable(state);
-        lines.accept(OVERLOAD_KEY.equals(state) ? stateLine.withColor(FAULT_COLOUR) : stateLine);
+        lines.accept(OVERLOAD_KEY.equals(state) || LargeGeneratorDisplay.TRIPPED_KEY.equals(state)
+                ? stateLine.withColor(FAULT_COLOUR) : stateLine);
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
                 this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
         if (this.lineLossPercent > 0) {

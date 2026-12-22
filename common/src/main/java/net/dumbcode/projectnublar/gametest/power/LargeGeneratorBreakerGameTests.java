@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.C
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.place;
 
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -75,10 +76,21 @@ public final class LargeGeneratorBreakerGameTests {
     public static void largeGeneratorSecondClickSwitchesItOff(GameTestHelper helper) {
         var machine = place(helper);
         machine.fuel(1);
+        long firstBurn = helper.getLevel().getGameTime() + 63;
+        var restored = new LargeGeneratorFixtures[1];
         machine.startAndRun()
                 .thenExecute(() -> machine.click(State.OFF))
                 .thenExecuteAfter(1, () -> assertStopped(machine))
+                .thenExecute(() -> assertLitTime(machine, firstBurn))
+                .thenExecute(() -> restored[0] = machine.reload())
+                .thenExecuteAfter(1, () -> assertLitTime(restored[0], firstBurn))
                 .thenSucceed();
+    }
+
+    private static void assertLitTime(LargeGeneratorFixtures machine, long expected) {
+        machine.assertStored(800);
+        long stamp = added(machine).getLongOr("lit_change_game_time", -1);
+        machine.helper().assertValueEqual(stamp, expected, "charged light");
     }
 
     private static void assertStopped(LargeGeneratorFixtures machine) {
@@ -100,6 +112,61 @@ public final class LargeGeneratorBreakerGameTests {
                 .thenExecuteAfter(14, () -> machine.click(State.OFF))
                 .thenExecuteAfter(1, () -> machine.click(State.STARTING))
                 .thenSucceed();
+    }
+
+    /** An OFF save ahead of world time finishes the light fade and unlocks after one stroke. */
+    public static void largeGeneratorRepairsFutureOffClocks(GameTestHelper helper) {
+        var machine = place(helper);
+        long firstTick = loadFutureClocks(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertRepairedClocks(machine, firstTick))
+                .thenExecuteAfter(14, () -> machine.click(State.OFF))
+                .thenExecute(() -> assertFadeEnded(machine))
+                .thenExecuteAfter(1, () -> machine.click(State.STARTING))
+                .thenSucceed();
+    }
+
+    /** A STARTING save ahead of world time burns its first coal 63 ticks after repair. */
+    public static void largeGeneratorRepairsFutureStartingClocks(GameTestHelper helper) {
+        var machine = place(helper);
+        machine.fuel(1);
+        machine.click(State.STARTING);
+        long firstTick = loadFutureClocks(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertRepairedClocks(machine, firstTick))
+                .thenExecuteAfter(62, () -> assertWaiting(machine))
+                .thenExecuteAfter(1, () -> assertFirstBurn(machine, firstTick))
+                .thenSucceed();
+    }
+
+    private static long loadFutureClocks(LargeGeneratorFixtures machine) {
+        var helper = machine.helper();
+        long now = helper.getLevel().getGameTime();
+        var save = machine.save();
+        var extra = save.getCompoundOrEmpty("projectnublar");
+        extra.putLong("state_game_time", now + 6000);
+        extra.putLong("lit_change_game_time", now + 6000);
+        GridMemoryFixtures.load(helper, machine.core(), save);
+        return now + 1;
+    }
+
+    private static void assertRepairedClocks(LargeGeneratorFixtures machine, long firstTick) {
+        var helper = machine.helper();
+        helper.assertValueEqual(machine.core().blockUpdatesSent(), 1, "clock repair updates");
+        var saved = added(machine);
+        var shown = machine.update();
+        helper.assertValueEqual(saved.getLongOr("state_game_time", -1), firstTick, "saved stroke");
+        helper.assertValueEqual(
+                saved.getLongOr("lit_change_game_time", -1), firstTick, "saved light");
+        helper.assertValueEqual(shown.getLongOr("state_game_time", -1), firstTick, "shown stroke");
+        helper.assertValueEqual(
+                shown.getLongOr("lit_change_game_time", -1), firstTick, "shown light");
+    }
+
+    private static void assertFadeEnded(LargeGeneratorFixtures machine) {
+        var reading = new Reading();
+        machine.copy(machine.update()).read(reading, 0);
+        machine.helper().assertFalse(LargeGeneratorDisplay.powered(reading), "empty machine glows");
     }
 
     /** Sneaking on a non-pump face starts the engine without opening a menu. */
@@ -160,6 +227,9 @@ public final class LargeGeneratorBreakerGameTests {
         var cleared = trip.reload();
         cleared.assertState(State.OFF);
         helper.assertTrue(added(cleared).getBooleanOr("off_after_trip", false), "reset stroke");
+        var reading = new Reading();
+        cleared.copy(cleared.update()).read(reading, 0);
+        helper.assertTrue(reading.offAfterTrip(), "fresh client lost the reset stroke");
         cleared.click(State.OFF);
     }
 
@@ -217,13 +287,15 @@ public final class LargeGeneratorBreakerGameTests {
         helper.assertValueEqual(tag.getLongOr("state_game_time", -1), click, "click stamp");
         helper.assertValueEqual(tag.getLongOr("lit_change_game_time", -1), click + 63, "lit stamp");
         helper.assertValueEqual(tag.getIntOr("synced_capacity", -1), 80_000, "sent capacity");
+        // The receiving side must use the server's capacity even when its local config differs.
+        tag.putInt("synced_capacity", 40_000);
         var client = machine.copy(tag);
         var reading = new Reading();
         client.read(reading, 0.5f);
         helper.assertTrue(client.isEmpty(), "client got a stack");
         helper.assertValueEqual(reading.state(), State.ON, "client breaker");
         helper.assertTrue(reading.lit() && reading.burning(), "client fire");
-        helper.assertValueEqual(reading.bufferFe(), 80_000, "client capacity");
+        helper.assertValueEqual(reading.bufferFe(), 40_000, "client capacity");
         helper.assertValueEqual(reading.litItemTicksLeft(), 3197, "client burn ticks");
         helper.assertValueEqual(reading.litItemBurnTicks(), 3200, "client coal time");
         helper.assertTrue(Math.abs(reading.stateAge() - 65.5f) < 0.001f, "client stroke age");

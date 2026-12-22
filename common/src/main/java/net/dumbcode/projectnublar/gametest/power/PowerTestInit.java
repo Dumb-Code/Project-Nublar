@@ -664,6 +664,12 @@ public final class PowerTestInit {
                 () ->
                         LargeGeneratorOverloadGameTests
                                 ::largeGeneratorQuietMixedGridKeepsItsPathsAndSums);
+        TEST_FUNCTIONS.register(
+                "largegeneratorrepairsfutureoffclocks",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorRepairsFutureOffClocks);
+        TEST_FUNCTIONS.register(
+                "largegeneratorrepairsfuturestartingclocks",
+                () -> LargeGeneratorBreakerGameTests::largeGeneratorRepairsFutureStartingClocks);
     }
 
     private PowerTestInit() {

@@ -76,6 +76,13 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
             }
         }
         long now = level.getGameTime();
+        // A chunk save can be newer than the restored world clock.
+        if (stateGameTime > now || litChangeGameTime > now) {
+            stateGameTime = Math.min(stateGameTime, now);
+            litChangeGameTime = Math.min(litChangeGameTime, now);
+            markForSave();
+            markShown();
+        }
         if (starting && BreakerRule.engineStarts(now - stateGameTime)) {
             changeBreaker(State.ON, now);
         }
