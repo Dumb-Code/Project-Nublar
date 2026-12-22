@@ -1009,7 +1009,9 @@ Match the build of video 12:34-12:54, without the lift.
   - The arm chain `RoboticHand1` to `RoboticHand6` with a two-finger claw.
 - **Glass.** It stays see-through with shaders. The dome takes a dye of its own (F1.10).
 - **Dye.** The pedestal, the arm base and the lid cap take the colour. The arm, the nest, the screen, the vents and the red button do not (F1.10).
-- **Nest.** An empty bed: an iron tray with no wool and no hay. The bed stays empty until the player fills it with plant matter.
+- **Nest.** An empty bed: a tray with no wool and no hay. Eggs lie at half size.
+- **Port.** A cable port on the back of the pedestal.
+- **Leaves.** The raised leaves of the nest show only while plant matter is in. The bed stays empty until the player fills it with plant matter.
 
 #### Screen
 
@@ -1019,9 +1021,9 @@ Match the screen of video 12:50-13:32.
 - **Bed pane.** One large pane at the top. Eggs show as small egg markers at their real bed spot.
 - **Plant matter.** Bottom left of the pane: a plant icon (a sprout outline when empty), the plant matter count and a long bar. Adding leaves plays a small icon and bar animation.
 - **Bed fill.** The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood when empty, then dark green, then leaves when full. It empties as the plant matter drains.
-- **Placing.** Holding an egg over the pane turns it bright green where the egg can go and red where it cannot. A placed egg can be dragged to a new spot.
+- **Placing.** A small square under the held egg is green with a check where the egg can go, and red with a cross where it cannot. The bed keeps its own colour. A placed egg can be dragged to a new spot.
 - **Egg tooltip.** Name, progress %, time left, "Press shift for DNA breakdown". Time left stops at 0.
-- **Upgrade slots:** bulb, container and plant tank (F1.10). The screen mock-up sets where they go.
+- **Upgrade slots:** bulb and container (F1.10), at the bottom right of the bed.
 
 #### Inputs and outputs
 
@@ -1031,13 +1033,13 @@ Match the screen of video 12:50-13:32.
 
 #### Capacity and timing
 
-| Upgrade | Eggs | Plant matter |
-| --- | --- | --- |
-| None | 3 | 100 |
-| Small container | 6 | – |
-| Large container | 9 | – |
-| Iron plant tank | – | 150 |
-| Gold plant tank | – | 200 |
+The bed holds 9 eggs from the start.
+
+| Container | Plant matter |
+| --- | --- |
+| None | 100 |
+| Small | 150 |
+| Large | 200 |
 
 | Lamp | Time | Per % | Power (FE per tick) | Light level |
 | --- | --- | --- | --- | --- |
@@ -1048,7 +1050,7 @@ Match the screen of video 12:50-13:32.
 
 - Every species takes 30 minutes at the base lamp. The time is a config value, and playtests tune it.
 - Plant matter drains per machine, not per egg. The rate is a config value, and playtests set it.
-- It needs power to run. Containers and plant tanks cost no extra power (F1.11).
+- It needs power to run. Containers cost no extra power (F1.11).
 - It gives block light whenever it has power, also with no egg. The light level follows the lamp tier in the table.
 
 #### Lamp glow
@@ -1060,31 +1062,31 @@ Match the screen of video 12:50-13:32.
 #### Upgrades
 
 - The bulb changes the lamp glow: an emissive texture per tier on the lamp cap of `cover`, with no new part.
-- Every upgrade changes the look. Containers and plant tanks each get a texture swap on an existing bone. No new part.
+- Every upgrade changes the look. Containers get a texture swap on an existing bone. No new part.
 
 #### Animations
 
 Match the lid and arm of video 13:36-13:46.
 
-- **Lid.** Bone `cover` lifts straight up 12.5 px.
-  - It is up while a player has the screen open, while the arm works, and for 1.5 s after.
+- **Lid.** Bone `cover` lifts straight up 16 px, one block.
+  - It is up while a player has the screen open, while the arm works, and until it is back beside the lid.
   - It is fully up before the arm reaches.
   - Each lift and each lowering takes 1 s with a sine ease.
   - The two small tabs on one edge of the lid do not change the lift.
 - **When.** Each egg is due for a turn 5 minutes after its last turn, counted while it incubates.
-  - The arm visits every egg. When any egg is due, the lid opens and the arm picks one due egg at random.
+  - The arm visits every egg. When any egg is due, the lid opens, and then the arm turns to the egg that waited longest.
   - The game remembers each egg's last turn over a save and reload.
 - **Reach.** The arm reaches the real egg wherever it lies, with no preset positions. Eggs lie at random tilts that show where the claw grips.
 - **Turn.**
   - `RoboticHand1` turns the arm to the egg about Y.
-  - `RoboticHand2` (shoulder, pivot [1.5, 21.5, 2]) and `RoboticHand3` (elbow, pivot [1.5, 28, 2.01]) reach as a two-link arm with 6.5 px links.
-  - `RoboticHand4` (wrist, pivot [1.5, 28, 8.53]) points the hand at the egg and rolls the egg over in about 2.5 s. Then the arm lets go.
-  - About 6 s for each egg. After the turn, the `RoboticHand1` turn gives a small settle shake.
-- **Next egg.** The arm moves straight to the next due egg and repeats. The roll direction flips each time.
+  - `RoboticHand2` (shoulder) and `RoboticHand3` (elbow) reach as a two-link arm with 10 px links.
+  - `RoboticHand4` (wrist) points the hand at the egg and rolls the egg over in about 2.5 s. Then the arm lets go.
+  - About 8 s for the first egg and 5.5 s for each next egg. After the turn, the `RoboticHand1` turn gives a small settle shake.
+- **Next egg.** The arm lifts its claw, goes across, comes down on the next due egg and repeats. The roll direction flips each time.
   - When no egg is due, the arm folds back home.
   - If the player takes the egg away, the arm goes home at once.
 - **Speed.** Every arm move runs at an even speed. No ease in or out.
-- **Claw.** The two fingers `RoboticHand5` and `RoboticHand6` (pivots [2.99, 28, 10.5] and [0.01, 28, 10.5]) turn about Y in opposite directions. They open while the arm reaches, close to grip, and open at release.
+- **Claw.** The two fingers `RoboticHand5` and `RoboticHand6` turn about Y in opposite directions. They open while the arm reaches, close to grip, and open at release.
 
 #### Sounds
 
@@ -1094,17 +1096,16 @@ Match the lid and arm of video 13:36-13:46.
 #### Failure
 
 - Without power or plant matter, incubation stops. The screen shows "No power" or "No plant matter".
-- An egg stalled for 5 minutes dies. Config value.
+- An egg stalled for 5 minutes dies. Config value. A dead egg, and a failed one, leaves a Cracked Artificial Egg at its spot.
 - Incubation failure rolls at 100 % from the genome risk.
 
 #### Art needed
 
-See Art list → Incubator (models, texture swaps, animations, sounds, screen), Lab items (bulbs, container upgrades, plant tank upgrades, machine part sprites).
+See Art list → Incubator (models, texture swaps, animations, sounds, screen), Lab items (bulbs, container upgrades, machine part sprites).
 
 #### Open questions
 
-- Which existing bones take the texture swaps for the containers and the plant tanks? The artist proposes them, and the lead approves them.
-- The arm links are 6.5 px each. Does the reach cover all 9 bed spots? If not, the bed spots move inward or the artist scales the arm.
+- Which existing bone takes the texture swap for the containers? The artist proposes them, and the lead approves them.
 
 #### Today in the code
 
@@ -1115,7 +1116,7 @@ See Art list → Incubator (models, texture swaps, animations, sounds, screen), 
 
 **Engineering:** backlog F1.8.
 
-**Changed since last review:** The player can dye the body and, apart from it, the glass dome (D539). 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set. Bulb, container and plant tank slots on the screen.
+**Changed since last review:** The bed holds 9 eggs. The containers raise the plant matter limit, and the plant tanks go. The arm is longer, the lid lifts one block, and the eggs draw at half size. A dead egg leaves a Cracked Artificial Egg. The player can dye the body and, apart from it, the glass dome (D539). 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set. Bulb, container and plant tank slots on the screen.
 
 ---
 
@@ -1254,7 +1255,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - Part names follow the video: Base, Needle, Platform, Body (Egg Printer). They do not use the design doc's Chassis, Lid, Printer Frame and Dome.
 - **Creative items.** The Processor, the Sequencer, the Egg Printer and the Incubator each have two creative-only items. Each item places the whole machine.
   - Assembled: all parts, no upgrades.
-  - Max-upgraded: all parts, with every upgrade the machine takes, at its best tier. Example: the Incubator holds the 9-egg container, and the Egg Printer holds the Leveling Sensor.
+  - Max-upgraded: all parts, with every upgrade the machine takes, at its best tier. Example: the Incubator holds the hot bulb and the large container, and the Egg Printer holds the Leveling Sensor.
   - Both arrive with full stored energy. The Processor also arrives with a full water tank.
 - Parts can be reused to build another machine. Breaking any part drops every item once.
 - The hitbox matches the model. Breaking one machine never breaks its neighbours.
@@ -1267,7 +1268,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
   - Processor: tank and chip (F1.3).
   - Sequencer: chip and tank, on the Synthesis tab (F1.6).
   - Egg Printer: chip and Leveling Sensor (F1.7).
-  - Incubator: bulb, container and plant tank (F1.8).
+  - Incubator: bulb and container (F1.8).
   - A slot takes only its own upgrade. With the slot empty, the machine works at its base tier.
   - The screen design of each machine sets where its slots go.
 - **Look.** Every upgrade changes the look, with no new part. The Processor tanks and the Sequencer chips use parts of the current models. Every other upgrade gets a texture swap on an existing bone.
@@ -1512,12 +1513,12 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
   - Tank upgrades: iron, gold, diamond, netherite.
   - 3 filters, 3 shared chips, Hard Drive, SSD.
   - Syringe, test tube.
-  - 3 bulbs, 2 container upgrades, 2 plant tanks, Leveling Sensor.
+  - 3 bulbs, 2 container upgrades, Leveling Sensor.
   - Basic Generator, power conduit, fossil pouch.
   - No Identification Tag.
 - **No recipe.** The two creative items of each lab machine, assembled and max-upgraded (creative only), fossils and amber (world drops), machine outputs (tubes, filled syringes, eggs, the cracked artificial egg).
 - **Bone meal.** A cracked artificial egg crafts into 3 bone meal (D974).
-- **Ids.** `basic_generator` replaces `coal_generator`, and `iron_plant_tank_upgrade` replaces `iron_plant_tank_ugprade`. A `*_base` part item starts each machine in survival.
+- **Ids.** `basic_generator` replaces `coal_generator`. A `*_base` part item starts each machine in survival.
 
 #### Materials and cost
 

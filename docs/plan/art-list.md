@@ -117,9 +117,9 @@ Status words:
 | Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 16 | 0 | 0 | 6 | 0 | 0 |
-| Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
+| Incubator | 8 | 19 | 0 | 0 | 6 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
-| Lab items | 12 | 4 | 1 | 0 | 7 | 0 | 0 |
+| Lab items | 12 | 4 | 1 | 0 | 6 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 5 | 0 | 0 | 10 | 0 | 0 |
 | Park power | 0 | 3 | 1 | 1 | 6 | 0 | 0 |
@@ -128,13 +128,13 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **126** | **171** | **70** | **437** | **31** | **3** |
+| **Total (without guns)** | **250** | **139** | **170** | **70** | **424** | **31** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1085 (guns not included).
-- **Work left:** 804 rows (437 to make, 70 to export or convert, 171 to import, 126 to check in game), plus 31 shared files for the artist to confirm.
+- **Counted rows:** 1084 (guns not included).
+- **Work left:** 803 rows (424 to make, 70 to export or convert, 170 to import, 139 to check in game), plus 31 shared files for the artist to confirm.
 - **Done:** 250.
-- **Not counted:** 3 rows that wait on the lead, 53 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 54 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -176,9 +176,8 @@ The Decisions register in the Engineering backlog holds the answers to all other
   - The processor tank tiers use their bones (`base_tanks`, `iron_tanks`, `gold_tanks`, `diamond_tanks`).
   - The sequencer chips use the 4 chip cubes, which a developer moves into bones of their own.
   - The incubator bulbs use emissive textures on the lamp cap.
-  - Every other upgrade gets a texture swap on an existing bone: the processor chips, the sequencer tanks, the egg printer chips and Leveling Sensor, and the incubator containers and plant tanks.
+  - Every other upgrade gets a texture swap on an existing bone: the processor chips, the sequencer tanks, the egg printer chips and Leveling Sensor, and the incubator containers.
   - Which bone takes each swap?
-- Q13. **Incubator arm (artist).** The claw is the current two-finger claw. The arm links are 6.5 px: does the reach cover 9 eggs?
 - Q14. **Shared sounds (artist).**
   - Machine sounds follow the "Machine sounds" rule at the top of this page.
   - The machine rows marked "Shared, artist to confirm" keep that status until the artist's own sounds replace them.
@@ -2014,30 +2013,28 @@ Milestone: Fossil to egg.
 - **REPO models:** incubator_02.bbmodel has the same arm groups, with the nest and the arm base still inside `body`. incubator_01.bbmodel and incubator_01.png are an older variant.
 - **No lift post:** the current model has no lift post and no separate lamp part. Code moves `cover` straight up.
 
-**To make (18)**
+**To make (6)**
 
-- Skins (11): Dye mask; Glass mask; Light shade on a matching dye; Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
+- Skins (1): Container upgrade texture swap.
 - Sounds (5): Start; Lid up and down; Egg placed; Done; Fault: egg dies.
-- GUI (2): Bed tint: green and red; Upgrade slots: bulb, container and plant tank.
 
-**To import (1)**
+**To check (21)**
 
-- Sounds (1): Arm move.
-
-**To fix (8)**
-
-- Models (2): Arm links: base turn, shoulder, elbow, wrist (check in game); Nest bed holds 9 eggs (check in game).
-- Sounds (2): Heater hum (confirm shared); Fault: no power (confirm shared).
-- Sprites (1): Incubator base (check in game).
-- GUI (3): Bed fills with plants (check in game); Empty plant slot sprout icon (check in game); Incubator screen (check in game).
+- Models (3): Arm links: base turn, shoulder, elbow, wrist; Nest bed holds 9 eggs; Cable port.
+- Skins (9): Dye mask; Glass mask; Light shade on a matching dye; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask; Dark texture (no power).
+- Sounds (3): Arm move; Heater hum (confirm shared); Fault: no power (confirm shared).
+- Sprites (1): Incubator base.
+- GUI (5): Spot cue; Upgrade slots: bulb and container; Bed fills with plants; Empty plant slot sprout icon; Incubator screen.
 
 ### Models
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Arm links: base turn, shoulder, elbow, wrist | Arm reaches each egg | To check in game | F1.8 | See the pivots below. Links are 6.5 px: check that the reach covers 9 eggs (question 13) |
-| Nest bed holds 9 eggs | 3, 6 or 9 eggs at their real bed spots | To check in game | F1.8 | Bone `nest` and the mod bed shader (shaders/core/incubator_bed.*). Check that 9 eggs fit |
-| Two-finger claw | Grip and turn the egg | Done | F1.8 | Bones `RoboticHand5` [2.99, 28, 10.5] and `RoboticHand6` [0.01, 28, 10.5], a mirror pair on `RoboticHand4` |
+| Arm links: base turn, shoulder, elbow, wrist | Arm reaches each egg | To check in game | F1.8 | See the pivots below. Links are 10 px in the game's model (D1063), so the arm reaches the whole nest |
+| Nest bed holds 9 eggs | 9 eggs at their real bed spots, at half size (D1065) | To check in game | F1.8 | Bone `nest` |
+| Cable port | A cable port on the back of the pedestal (D1066) | To check in game | F1.8 | Bone `power_port` under `body`, from REPO incubator_02.bbmodel |
+| Idle model | – | No art needed | F1.8 | The Incubator does not fit one block model, as the Processor. The renderer draws it at all times |
+| Two-finger claw | Grip and turn the egg | Done | F1.8 | Bones `RoboticHand5` [-2.99, 31.5, -13.99] and `RoboticHand6` [-0.01, 31.5, -13.99], a mirror pair on `RoboticHand4` |
 | Base, nest, lid, arm base, arm | Built part by part | Done | F1.8 | MOD/geo/block/incubator.geo.json bones `body`, `nest`, `cover`, `arm_base`, `RoboticHand1` |
 | Lid (glass dome, lamp cap, two small tabs) | The lid lifts straight up while the screen is open or the arm works | Done | F1.8 | Bone `cover`. Code moves it by translation, so no hinge is needed. The two tabs do not change the lift |
 | Lamp per bulb tier | Light gets brighter with each bulb upgrade: 9, 11, 13, 15 | No art needed | F1.8 | Adapted: the lamp cap is the top cube of `cover` (10 by 10 px). The 4 emissive textures show the tier. No new part |
@@ -2045,26 +2042,25 @@ Milestone: Fossil to egg.
 
 Arm link pivots:
 
-- `RoboticHand1` [1.5, 19.04, -0.04]
-- `RoboticHand2` [1.5, 21.5, 2]
-- `RoboticHand3` [1.5, 28, 2.01]
-- `RoboticHand4` [1.5, 28, 8.53]
+- `RoboticHand1` [-1.5, 19.04, 0.04]
+- `RoboticHand2` [-1.5, 21.5, -2]
+- `RoboticHand3` [-1.5, 31.5, -2.01]
+- `RoboticHand4` [-1.5, 31.5, -12.01]
 
 ### Skins and textures
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Container upgrade texture swap (6 and 9 eggs) | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
-| Plant tank upgrade texture swap | Same | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
-| Dye mask | The pedestal, the arm base and the lid cap take the dye colour. No arm, nest, screen, vent or button | Missing | F1.8 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-incubator.png (D539) |
-| Glass mask | The glass dome takes a dye of its own | Missing | F1.8 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-incubator-glass.png (D539). The painted glints stay lighter |
-| Light shade on a matching dye | The blue screen stays easy to see on a light blue body | Missing | F1.8 | Agent makes it: a recolour by code of the light pixels, for the block texture, the dark texture and the glow mask (D539) |
-| Emissive lamp texture: base lamp | Lamp glow on the lamp cap of `cover` whenever the Incubator has power, also with no egg. The built-in lamp is the base bulb. Light 9. Colour: warm white (placeholder, the artist sets the final colour) | Missing | F1.8 | None. The lamp changes with the bulb |
-| Emissive lamp texture: warm bulb | Same. Light 11. Colour: yellow (placeholder) | Missing | F1.8 | None |
-| Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | Missing | F1.8 | None |
-| Emissive lamp texture: hot bulb | Same. Light 15. Colour: red-orange (placeholder) | Missing | F1.8 | None |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | Missing | F1.8 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
-| Dark texture (no power) | The Incubator goes dark when it loses power | Missing | F1.8 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. The housing keeps about 84 % of its brightness (D540) |
+| Container upgrade texture swap (small and large) | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
+| Dye mask | The pedestal with its ribbed middle, the arm base and the lid cap take the dye colour. No arm, nest, screen, vent, button or port | To check in game | F1.8 | MOD/textures/block/incubator_dye_mask.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Glass mask | The glass dome takes a dye of its own | To check in game | F1.8 | MOD/textures/block/incubator_glass_mask.png, incubator_glass_glint.png (the glints over the dyed glass, D1067). Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Light shade on a matching dye | The blue screen stays easy to see on a light blue body | To check in game | F1.8 | MOD/textures/block/incubator_shade_royal_blue.png, _dark.png, and the four incubator_glow_*_royal_blue.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Emissive lamp texture: base lamp | Lamp glow on the lamp cap of `cover` whenever the Incubator has power, also with no egg. The built-in lamp is the base bulb. Light 9. Colour: warm white (placeholder, the artist sets the final colour) | To check in game | F1.8 | MOD/textures/block/incubator_glow_base.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Emissive lamp texture: warm bulb | Same. Light 11. Colour: yellow (placeholder) | To check in game | F1.8 | MOD/textures/block/incubator_glow_warm.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | To check in game | F1.8 | MOD/textures/block/incubator_glow_warmer.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Emissive lamp texture: hot bulb | Same. Light 15. Colour: red-orange (placeholder) | To check in game | F1.8 | MOD/textures/block/incubator_glow_hot.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | To check in game | F1.8 | MOD/textures/block/incubator_glow_*.png: the screen and the lamp. Agent made it, by tools/machine-looks/make_incubator_looks.py |
+| Dark texture (no power) | The Incubator goes dark when it loses power | To check in game | F1.8 | MOD/textures/block/incubator_dark.png, incubator_lights_off.png. Agent made it, by tools/machine-looks/make_incubator_looks.py |
 | Block texture | Machine look | Done | F1.8 | MOD/textures/block/incubator.png |
 
 ### Animations
@@ -2074,7 +2070,7 @@ All code-driven. Numbers are in backlog F1.8 "The arm" and spec F1.8 "Animations
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Arm reach and egg turn | Turn each egg every 5 minutes | No art needed | F1.8 | Code-driven. See the notes below |
-| Lid lifts and lowers | Up while the screen is open or the arm works. It is up before the arm reaches | No art needed | F1.8 | Code-driven. Moves `cover` straight up 12.5 px with a sine ease over 20 ticks, and lowers it the same way |
+| Lid lifts and lowers | Up while the screen is open or the arm works. It is up before the arm reaches | No art needed | F1.8 | Code-driven. Moves `cover` straight up 16 px with a sine ease over 20 ticks, and lowers it the same way |
 | Arm settle shake | Small shake after the arm turns | No art needed | F1.8 | Code-driven. A small shake of the `RoboticHand1` turn. `arm_base` stays still |
 | Claw open and close | Grip the egg. Opens while the arm reaches, closes on the egg, opens at release | No art needed | F1.8 | Code-driven. Turns `RoboticHand5` and `RoboticHand6` about Y in opposite directions |
 
@@ -2093,9 +2089,9 @@ Arm reach and egg turn:
 | Egg placed | Player puts an egg on the bed | Missing | F1.8 | None |
 | Done | Egg ready | Missing | F1.8 | None |
 | Fault: egg dies | No power or no plant matter for 5 minutes | Missing | F1.8 | None |
-| Arm move | Arm reaches an egg | Ready to import | F1.8 | REPO machines/incubator/hydraulic_08.ogg (incubator sound) |
-| Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic) |
-| Fault: no power | Heater stops | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
+| Arm move | Arm reaches an egg | To check in game | F1.8 | MOD/sounds/block/incubator/arm_move.ogg, from REPO machines/incubator/hydraulic_08.ogg |
+| Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic). In the mod as hum_1.ogg and hum_2.ogg |
+| Fault: no power | Heater stops | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod as power_down.ogg |
 
 ### Sprites
 
@@ -2114,9 +2110,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Bed tint: green and red | Green where an egg can go, red where it cannot | Missing | F1.8 | None found. Agent makes it (D310). |
-| Upgrade slots: bulb, container and plant tank | Slot frames with empty-slot icons for the bulb, the container and the plant tank | Missing | F1.8 | None. incubator.png has no upgrade slots. The Incubator screen mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
-| Bed fills with plants | The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood, then dark green, then leaves | To check in game | F1.8 | MOD/shaders/core/incubator_bed.* draws this fill, but no code uses it: `IncubatorScreen` draws a plain texture. Check that it matches the 1.12 effect |
+| Spot cue: green and red square with check and cross | Under the held egg: green where it can go, red where it cannot (D1060) | To check in game | F1.8 | MOD/textures/gui/sprites/incubator/cue_*.png. Agent made it (D310) |
+| Upgrade slots: bulb and container | Slot frames with empty-slot icons for the bulb and the container | To check in game | F1.8 | MOD/textures/gui/sprites/incubator/slot_bulb.png, slot_container.png. Agent made it (D310) |
+| Bed fills with plants | The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood, then dark green, then leaves | To check in game | F1.8 | MOD/textures/gui/incubator_bed.png: 21 baked pictures. Check that it matches the 1.12 effect |
 | Empty plant slot sprout icon | Plant slot when empty | To check in game | F1.8 | In MOD/textures/gui/incubator.png, bottom left of the bed pane beside the plant bar |
 | Incubator screen | Leaf bed pane, egg markers, plant matter icon and bar | To check in game | F1.8 | MOD/textures/gui/incubator.png. Check in game that each item from the video is there |
 
@@ -2178,10 +2174,9 @@ Not in Beta:
 - No lysine item.
 - No DNA label sprite on the tube. The DNA percent shows only in the tooltip.
 
-**To make (7)**
+**To make (6)**
 
 - Sprites: syringes, tubes and labels (4): Syringe with dinosaur embryo; Test tube: Unidentified DNA look, Identified DNA look, Full DNA look.
-- Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
 - Fossil pouch (2): Fossil pouch item (placeholder: agent makes it, the artist replaces it); Fossil pouch screen (placeholder: agent makes the strap banner look, the artist replaces it).
 
 **To import (1)**
@@ -2226,7 +2221,6 @@ Not in Beta:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Plant tank upgrades: iron, gold | Incubator plant tank | Missing | F1.8 | Items exist in code, no sprite |
 | Netherite tank upgrade | Sequencer tank 300%; Processor tank 12 buckets (D816) | Ready to import | F1.10 | REPO sprites/machine_upgrades/NetheriteTankUp. F1.10 registers the item and imports the sprite; F1.6 gives it its use. F1.4c gives it its use in the Processor |
 | Leveling sensor | Removes the broken-egg chance | To check in game | F1.7 | MOD/textures/item/leveling_sensor.png, from REPO sprites/machine_upgrades/LevelingSensor.png |
 | Filters: iron, gold, diamond | Processor filter | Done | F1.3 | MOD/textures/item/iron_filter.png, gold_filter.png, diamond_filter.png |
@@ -2235,7 +2229,7 @@ Not in Beta:
 | Hard drive | Sequencer drive | Done | F1.4 | MOD/textures/item/hard_drive.png |
 | SSD | Faster drive | Done | F1.4 | MOD/textures/item/ssd.png |
 | Tank upgrades: iron, gold, diamond | Processor and sequencer tanks | Done | F1.3 | MOD/textures/item/*_tank_upgrade.png |
-| Container upgrades: small, large | Incubator 6 and 9 eggs | Done | F1.8 | MOD/textures/item/small_container_upgrade.png, large_container_upgrade.png |
+| Container upgrades: small, large | Incubator, 150 and 200 plant matter | Done | F1.8 | MOD/textures/item/small_container_upgrade.png, large_container_upgrade.png |
 | Drill extractor parts, tablet, tracking beacon | Not in Beta | Not in Beta | F1.12 | REPO sprites/machine_upgrades, tablet, tracking_beacon |
 
 ### Tablet model and animations

@@ -2682,7 +2682,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 #### At a glance
 
 - **Build.** Five parts in order: base, nest, lid, arm base, arm.
-- **Fill.** The Incubator holds 3, 6 or 9 eggs. It needs power and plant matter.
+- **Fill.** The bed holds 9 eggs. It needs power and plant matter.
 - **Time.** Every species incubates for 30 minutes at the base lamp. Bulbs make it faster.
 - **The arm.** The lid opens, the arm reaches the egg wherever it lies, turns it and folds back.
 - **Light.** The built-in lamp is the base bulb. It glows at light level 9, and each bulb upgrade raises it: 11, 13, 15.
@@ -2716,13 +2716,13 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 
 #### Function
 
-- [ ] Capacity 3, 6 or 9 eggs. Fix the `ContainerUpgradeItem` registration (the spec flags the 6-egg tier "NEEDS FIXING").
+- [ ] The bed holds 9 eggs from the start (D1062). No upgrade changes that.
 - [ ] It needs power and plant matter. It stalls without either one.
   - The built-in lamp is the base bulb, so it runs with no bulb item.
 - [ ] An egg that stays stalled for `incubation.stall_death_minutes` (default 5) dies.
-- [ ] Plant matter capacity: 100, 150, 200 by tank tier. The plant matter tag `projectnublar:plant_matter` of F1.6 sets the items.
+- [ ] Plant matter capacity: 100, 150 with the small container, 200 with the large one (D1062). The plant matter tag `projectnublar:plant_matter` of F1.6 sets the items.
 - [ ] Plant matter drains per machine, not per egg, at `incubation.plant_matter_per_minute`.
-  - The task plan proposes the start value, and playtests set it.
+  - Start value: 2 a minute. Playtests set it.
   - Target: about one stack per run.
 - [ ] Time: 30 minutes for every species in Beta, scaled by the bulb.
   - Bulb scale: default 1, warm 25/30, warmer 20/30, hot 15/30 (30, 25, 20, 15 minutes).
@@ -2730,6 +2730,8 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - [ ] Progress syncs as a fraction, not as ticks, so the bar never wraps past 32,767 ticks.
 - [ ] `UpdateIncubatorSlotPacket` checks index and position. Remove `UpdateIncubatorPacket` or use it.
 - [ ] Use plant matter and refill on events, not one item per tick with a block update.
+- [ ] A dead egg and a failed incubation leave a Cracked Artificial Egg at the egg's spot (D1061). It takes up its place until the player takes it out. The chip says "Egg died" in red, after an active fault.
+- [ ] An egg keeps its progress in whole percent when it leaves the bed. A bulb change keeps each egg's percent.
 - [ ] The time left stops at 0.
 
 #### Screen
@@ -2737,20 +2739,21 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - [ ] Screen art: the current `textures/gui/incubator.png`. It already holds the bed pane, the plant icon and the plant bar.
 - [ ] A bed pane over the player inventory, with the status bar.
 - [ ] Egg position in the pane = egg position on the nest.
-  - While the player holds an egg, the pane turns green where it can go and red when no more fit.
+  - While the player holds or drags an egg over the bed, a small square under it is green with a check where the egg can go, and red with a cross where it cannot (D1060). The bed keeps its own colour.
+  - The bed takes no egg under the slots, the bar and the chip.
   - A placed egg can be dragged to a new spot.
 - [ ] A plant matter icon (a sprout outline when empty) with its number and a bar at the bottom left.
   - Inserting plant matter plays a small icon and bar animation.
 - [ ] The bed in the bed pane fills with plants as plant matter goes in, as in 1.12: bare wood when empty, then dark green, then leaves when full. The fill follows the plant matter fraction.
   - The mod has an unused bed shader (`shaders/core/incubator_bed.*`). Today the screen draws a plain texture.
-- [ ] Egg tooltip: species, percent, time left, then the F1.9 tooltip lines.
+- [ ] Egg tooltip: name, percent, time left, "Press shift for DNA breakdown". With shift, the F1.9 lines.
 - [ ] The Incubator tab icon for the F1.10 tab host: a nest, in an active and an inactive look.
 
 #### Upgrades and their looks
 
 - [ ] Bulbs (warm, warmer, hot) set the time scale, change the lamp glow and raise the light level.
   - The lamp cap is the top cube of `cover`. An emissive texture per tier (base lamp and three bulbs) lights it. No new part.
-- [ ] Container upgrades (small for 6 eggs, large for 9) and plant tanks (iron, gold) change the capacity.
+- [ ] Container upgrades (small, large) raise the plant matter limit (D1062). The iron and gold plant tank items go.
   - Every upgrade changes the look. Each gets a texture swap on an existing bone. No new part.
   - The artist proposes the bones, and the lead approves them.
 
@@ -2758,7 +2761,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 
 - [ ] The Incubator draws `power.machine_draw.incubator` only while it incubates. It draws zero with no egg.
   - Values: 20 FE per tick with the base lamp, 25 warm, 33 warmer, 46 hot (the F1.10 run-cost rule).
-- [ ] Containers and plant tanks cost no extra power.
+- [ ] Containers cost no extra power.
 - [ ] No water-bottle input.
 - [ ] With no power, incubation stalls, and the stall timer of each egg runs.
 
@@ -2770,25 +2773,26 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - [ ] The lamp texture glows in its bulb colour whenever the Incubator has power, also with no egg.
   - Colours: warm white for the base lamp, yellow warm, orange warmer, red-orange hot. These are placeholders. The artist sets the final colours.
   - Vanilla block light has no colour, so the colour shows only in the emissive lamp texture.
-- [ ] The screen and the LEDs on the body move as the Sequencer screens do (F1.2 renderer; lead, 2026-12-10). While an egg incubates, the screen shows its real progress and the LEDs blink. At idle with power they are lit and still. With no power they are dark. Only the parts painted in the current `incubator.png`. Speeds and times are guesses, set in playtest.
+- [ ] The screen on the body moves as the Sequencer screens do (F1.2 renderer; lead, 2026-12-10). While an egg incubates, it shows the real progress. At idle with power it is lit and still. With no power it is dark. The current `incubator.png` has no painted LEDs. Speeds and times are guesses, set in playtest.
 - [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the Incubator's `ModShapes` shape at 2.9 to 3.0 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer, with a test of the grid size.
 
 #### The arm
 
 ##### Bones
 
-Pivots are the file values of `incubator.geo.json`.
+Pivots are the values of `incubator.geo.json` since F1.8 Task 2. Before, x and z had the wrong sign and the links were 6.5 px.
 
 | Joint | Bone | Pivot |
 | --- | --- | --- |
-| Base yaw | `RoboticHand1` | [1.5, 19.04, -0.04] |
-| Shoulder | `RoboticHand2` | [1.5, 21.5, 2] |
-| Elbow | `RoboticHand3` | [1.5, 28, 2.01] |
-| Wrist, hand aim, egg roll | `RoboticHand4` | [1.5, 28, 8.53] |
-| Claw finger | `RoboticHand5` | [2.99, 28, 10.5] |
-| Claw finger (mirror) | `RoboticHand6` | [0.01, 28, 10.5] |
+| Base yaw | `RoboticHand1` | [-1.5, 19.04, 0.04] |
+| Shoulder | `RoboticHand2` | [-1.5, 21.5, -2] |
+| Elbow | `RoboticHand3` | [-1.5, 31.5, -2.01] |
+| Wrist, hand aim, egg roll | `RoboticHand4` | [-1.5, 31.5, -12.01] |
+| Claw finger | `RoboticHand5` | [-2.99, 31.5, -13.99] |
+| Claw finger (mirror) | `RoboticHand6` | [-0.01, 31.5, -13.99] |
 
-- The upper and lower links are 6.5 px each.
+- The upper and lower links are 10 px each (D1063). Only the game's model has the longer links.
+- The cable port (bone `power_port` under `body`) shows with the base (D1066).
 - The hand is about 5 px from the wrist pivot to the finger tips.
 - `RoboticHand4` is both the wrist helper and the hand.
 - `arm_base` stays still.
@@ -2797,71 +2801,67 @@ Pivots are the file values of `incubator.geo.json`.
 
 - [ ] Each egg stores a nest position (from the screen click) and a pickup direction. Poses save and sync.
 - [ ] The server chooses the direction once, at placement.
-  - It aims from the egg toward a point at arm height minus a random 0.2 to 1.05 blocks, turned by a random yaw.
-  - It accepts the direction if the point 0.25 blocks along it lies inside the arm's reach.
-  - The reach comes from the 6.5 px link lengths of this model, not the original's 8.75/16 and 7/16 blocks.
-  - After a capped number of tries with no fit, the egg is not placed and the pane shows red.
+  - It has a pitch of 25° to 80° and a yaw of at most 60° beside the line to the arm.
+  - It fits when the egg stays inside the closed lid and meets no other egg, and the claw reaches it and turns it clear of the raised lid, the tray and the other eggs, by the real boxes of the model. The leaf strips do not count.
+  - After a capped number of tries with no fit, the egg is not placed and the cue is red.
+- [ ] Eggs draw at 50 % in the nest (D1065).
 - [ ] The arm reaches any stored pose. There are no preset positions.
 - [ ] Each egg in the nest draws at its pose, tilted along its pickup direction, with its species' egg model and printed texture (F1.9).
 
 ##### Trigger
 
-- [ ] Each egg keeps the game time of its last turn.
-- [ ] An egg is eligible when all of these are true:
-  - It sits in a slot.
-  - Its incubation has power and runs.
-  - `incubation.arm_turn_interval_ticks` (default 6,000 ticks, 5 minutes) have passed since its own last turn.
+- [ ] Each egg keeps the ticks that it incubated since its last turn.
+- [ ] An egg is eligible when it incubates and has incubated `incubation.arm_turn_interval_ticks` (default 6,000 ticks, 5 minutes) since its own last turn.
 - [ ] So each egg turns every 5 minutes, and the arm visits every egg.
-- [ ] The arm picks one eligible egg with the server random. It searches when idle for more than 75 ticks, or right after a turn.
+- [ ] The arm picks the egg that waited longest. The server random picks among equal ones. A chain turns each egg once.
 - [ ] Do not copy the original's 1,200 counted frames. That is a bug.
 
 ##### Timeline
 
-Ticks count from the pick.
+Ticks count from the pick. The turn waits for the lid, because the longer arm would pass through the rising lid (D1064).
 
 | Ticks | Phase | What moves |
 | --- | --- | --- |
-| 0-20 | Lid lift | `cover` lifts straight up 12.5 px with the sine ease |
-| 0-20 | Turn | Base yaw (`RoboticHand1`) moves to the egg's yaw |
-| 20-35 | Settle | Damped shake on base yaw (`RoboticHand1`), peak about 3° |
-| 35-55 | Reach | `RoboticHand2`, `RoboticHand3`, `RoboticHand4` move to the solved angles. Hand roll goes to +90° or −90° |
-| 55-65 | Grip | Nothing moves |
-| 65-115 | Spin | Hand roll (`RoboticHand4`) turns 180° more (3.6° per tick) |
-| 115-125 | Release | Nothing moves |
+| 0-20 | Lid lift | `cover` lifts straight up 16 px with the sine ease |
+| 20-40 | Turn | Base yaw (`RoboticHand1`) moves to the egg's yaw |
+| 40-55 | Settle | Damped shake on base yaw, peak about 3° |
+| 55-75 | Reach | The claw moves to a point over the egg at the carry height |
+| 75-85 | Down | The claw comes down on the egg |
+| 85-95 | Grip | The claw closes |
+| 95-145 | Spin | The hand rolls the egg 180° (3.6° per tick) |
+| 145-155 | Release | The claw opens |
 
-- **Lid lift.** The lid lifts while the base turns. It is fully up before the reach starts at tick 35.
 - **Settle shake.** (π/30) × sin(8π i) × max(0.5 − i, 0), with i = 0 to 1 over 15 ticks.
 - **Spin.** The egg turns 180° about its long axis.
-- **Chain.** If another egg is eligible at tick 125, the timer jumps to 35 and the arm moves straight there in 20 ticks. The roll direction flips for each egg in the chain.
-- **Return.** Joints go to rest in ticks 0-20, and base yaw goes to rest in 20-40. Then the settle shake plays. The lid stays up for 30 ticks after the last turn ends, then lowers in 20 ticks.
+- **Chain.** The next due egg takes 110 ticks: up 10, across 20, down 10, grip 10, spin 50, release 10. The roll direction flips for each egg in the chain. Nine eggs take 1,035 ticks.
+- **Return.** 65 ticks. The lid stays up for the first 50, then lowers in 20 ticks.
 - **Egg removed.** An egg removed during a turn makes the arm return from its current pose.
 
 ##### Solver and interpolation
 
 - [ ] A closed-form two-link solver (law of cosines) from the arm pivot. About 30 lines, exact, no iteration.
-  - Base yaw comes from the horizontal direction to the hand target (egg position + pickup direction × hand length).
+  - Base yaw comes from the horizontal direction to the hand target (the wrist stands along the pickup direction from the egg).
   - The hand points down, turns to the approach yaw, and takes its pitch from the pickup direction.
   - Clamp the reach so the solver never returns NaN.
   - The CHAOS FABRIK solver is not used.
-- [ ] Interpolation is linear in angle, the short way round, from a snapshot of the current pose.
+- [ ] The claw moves on straight lines at an even speed, and the solver gives the arm's angles in each frame. So the arm passes over the other eggs.
   - Progress clamps to 0 and 1.
-  - The arm keeps even-speed moves for parity, not eased moves.
 
 ##### State and sync
 
-- [ ] The server owns and saves the active egg, the chain step, the phase start game time, and each egg's spin angle and last-turn time.
+- [ ] The server owns and saves the active egg, the chain step, the phase start game time, and each egg's spin angle and turn wait.
 - [ ] It sends one event at each pick (egg index, start game time, chain flag).
 - [ ] Clients compute the pose from game time plus the partial tick. Two players see the same pose.
 
 ##### Lid
 
-- [ ] The lid (`cover` bone) lifts straight up by 12.5 px and lowers the same way. The bone moves by translation, so no hinge is needed.
+- [ ] The lid (`cover` bone) lifts straight up by 16 px (D1064) and lowers the same way. The bone moves by translation, so no hinge is needed.
 - [ ] The lid is up in these cases:
   - A player has the screen open.
   - An egg is active.
-  - For 30 ticks after the arm last worked.
+  - For the first 50 ticks of the arm's return.
 - [ ] Lift and lowering each take 20 ticks with a sine ease.
-  - Height = (sin(π(x − 0.5)) × 0.5 + 0.5) × 12.5 px, with x = lid ticks ÷ 20.
+  - Height = (sin(π(x − 0.5)) × 0.5 + 0.5) × 16 px, with x = lid ticks ÷ 20.
   - The lid is fully up before the arm reaches.
 - [ ] The two small tabs on one edge of the lid do not change the lift.
 
@@ -2873,35 +2873,34 @@ Ticks count from the pick.
 
 ##### Fault and idle models
 
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
+- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark texture and glow mask (agent-made from one pixel map, D474, D483). The Incubator has no idle block model: it does not fit one, as the Processor.
 
 #### Sounds
 
-- [ ] Sound events: start, heater hum loop, egg placed, egg done, power-down, arm move (hydraulic), lid open and lid close.
+- [ ] Sound events: start, heater hum loop, egg placed, egg done, power-down, arm move (hydraulic), lid open, lid close and egg dies.
   - Each event has its own file.
   - Each event uses the Incubator's own asset where one exists (the arm move), and a generic lab sound for the rest.
   - The artist also makes sounds of its own for each machine.
 
 #### Faults
 
-- [ ] The Incubator raises NO_POWER, NO_PLANT_MATTER and NO_EGG in the F1.10 fault mask.
+- [ ] The Incubator raises NO_POWER and NO_PLANT_MATTER in the F1.10 fault mask. A bed with no egg raises no fault (D818).
 - [ ] The screen shows "No power" or "No plant matter".
 - [ ] No NO_BULB: the built-in lamp is the base bulb.
 
 #### Recipe rows
 
-Incubator base, nest, lid, arm base and arm. Warm, warmer and hot bulbs. Small and large container upgrades. Iron and gold plant tanks. This package adds the rows to the recipe provider when the recipe table gives their ingredients.
+Incubator base, nest, lid, arm base and arm. Warm, warmer and hot bulbs. Small and large container upgrades. This package adds the rows to the recipe provider when the recipe table gives their ingredients.
 
 #### Config (defaults)
 
 | Key | Default |
 | --- | --- |
-| `incubation.capacity.<tier>` | 3, 6, 9 |
-| `incubation.plant_matter.<tier>` | 100, 150, 200 |
+| `incubation.plant_matter.<container>` | 100, 150, 200 |
 | `incubation.bulb_scale.<tier>` | 1, 25/30, 20/30, 15/30 |
 | `incubation.stall_death_minutes` | 5 |
 | `incubation.minutes` | 30, every species |
-| `incubation.plant_matter_per_minute` | Set in the task plan, per machine, tuned in playtest |
+| `incubation.plant_matter_per_minute` | 2, per machine, tuned in playtest |
 | `incubation.arm_turn_interval_ticks` | 6,000 |
 | `incubation.light_level.<tier>` | 9, 11, 13, 15 |
 | `power.machine_draw.incubator` | 20, 25, 33, 46 FE per tick (base lamp, warm, warmer, hot) |
@@ -2916,7 +2915,7 @@ Incubator base, nest, lid, arm base and arm. Warm, warmer and hot bulbs. Small a
 
 #### Art
 
-See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgrades, plant tanks, Incubator part sprites), Screens (GUI) (incubator screen, tab icon). Not done until those rows are Done (no Placeholder, no To check).
+See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgrades, Incubator part sprites), Screens (GUI) (incubator screen, tab icon). Not done until those rows are Done (no Placeholder, no To check).
 
 - Art list → Incubator → GUI: Bed fills with plants. Skins: the emissive lamp textures take the colour of each tier, and the glow mask.
 
@@ -2926,20 +2925,20 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - A survival player builds the Incubator from its five parts in the video's order, on both loaders. A part out of order is refused.
 - Breaking any part drops every egg and slot once and returns the other parts as items. Breaking one Incubator leaves its neighbour intact.
 - The screen, egg placement and arm turn match the video at 12:50-13:50 and 13:38-13:46 (screenshots and a clip in the PR).
-- GameTest on both loaders: a creative setup prints and incubates three eggs, one per capacity tier.
+- GameTest on both loaders: a creative setup prints and incubates eggs with no container, with the small one and with the large one.
 - An egg stalled for 5 minutes dies. An egg stalled for 4 minutes lives.
 - An Incubator with no bulb item runs at the 30-minute base time.
-- A golden save fixture with an egg mid-turn loads with its slots, turn time and angle. The Incubator saves share `SaveVersion` (F1.9; BD-35, row G102a).
+- A golden save fixture with an egg mid-turn loads with its slots, turn wait and angle. The Incubator saves share `SaveVersion` (F1.9; BD-35, row G102a).
 - Plant matter falls at the same rate with 1 egg and with 9 eggs.
 - With the interval set to 100 ticks for the test, each egg becomes due once per interval. The arm turns the egg that waited longest first.
-- Nine due eggs take one chain of 845 ticks (125 for the first egg, 90 for each next egg). Each egg turns once in the chain.
+- Nine due eggs take one chain of 1,035 ticks (155 for the first egg, 110 for each next egg). Each egg turns once in the chain.
 - At 30 fps and at 144 fps the turn starts at the same game tick.
 - Two clients watch one Incubator. They see the same egg turned at the same tick, with the same pose.
 - Nine eggs at nine different nest spots are each reached with no NaN and no clipping through the nest.
-- A world reload keeps each egg's last-turn time and spin angle.
+- A world reload keeps each egg's turn wait and spin angle.
 - An egg taken out during a turn makes the arm return at once.
-- Unit tests: the two-link solver against known poses with the 6.5 px links, the timeline phase at each tick, the lid ease curve.
-- While it has power, also with no egg, the light level is 9 with the base lamp, 11 warm, 13 warmer and 15 hot. Each bulb, container and plant tank tier shows its approved look.
+- Unit tests: the two-link solver against known poses with the 10 px links, the timeline phase at each tick, the lid ease curve.
+- While it has power, also with no egg, the light level is 9 with the base lamp, 11 warm, 13 warmer and 15 hot. Each bulb and container tier shows its approved look.
 - While it has power, also with no egg, each bulb tier shows its own lamp colour. Plant matter that goes in fills the bed in the bed pane with plants, and the fill drops as plant matter drains.
 - Two clients see the claw open and close at the same tick.
 - A dye on the dome colours only the glass, and a dye on the pedestal colours only the body. The eggs are easy to see through each of the 16 glass colours (D539).
@@ -2949,7 +2948,7 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 
-**Changed since last review:** The player can dye the body and the glass dome (D539). Built-in lamp is the base bulb, so no bulb item is needed and there is no NO_BULB fault. Stalled eggs die after 5 minutes. Every species takes 30 minutes. Each egg turns every 5 minutes. Claw fingers move. Lid lifts straight up. Power draw values set. No water input. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set.
+**Changed since last review:** The bed holds 9 eggs, and the containers raise the plant matter limit in place of the plant tanks (D1062). The arm is longer, the lid lifts one block and the eggs draw at half size (D1063 to D1065). The cable port comes in (D1066). A dead egg leaves a Cracked Artificial Egg (D1061). The player can dye the body and the glass dome (D539). Built-in lamp is the base bulb, so no bulb item is needed and there is no NO_BULB fault. Stalled eggs die after 5 minutes. Every species takes 30 minutes. Each egg turns every 5 minutes. Claw fingers move. Lid lifts straight up. Power draw values set. No water input. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set.
 
 ### F1.9: Eggs and hatching
 
@@ -3154,7 +3153,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - Part block entities do not tick and hold no state of their own.
 - [ ] Two creative-only items per machine place a fully assembled machine. Each machine package registers its own pair.
   - Assembled: all parts, no upgrades.
-  - Max-upgraded: all parts, with every upgrade the machine takes, at its best tier. Example: the Incubator holds the 9-egg container, and the Egg Printer holds the Leveling Sensor.
+  - Max-upgraded: all parts, with every upgrade the machine takes, at its best tier. Example: the Incubator holds the hot bulb and the large container, and the Egg Printer holds the Leveling Sensor.
   - Both arrive with full stored energy. The Processor also arrives with a full water tank.
 - [ ] Part names follow the video (Base, Needle, Platform, Body on the Egg Printer), not the design doc names.
 - [ ] Parts of a broken machine can build another machine.
@@ -3173,7 +3172,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - The Processor tanks and the Sequencer chips use parts. Every other upgrade swaps the texture of an existing bone.
   - Each machine package fills it.
 - [ ] Upgrade slots: every machine screen has one slot for each upgrade that the machine takes.
-  - Processor tank and chip (F1.3). Sequencer chip and tank on the Synthesis tab (F1.6). Egg Printer chip and Leveling Sensor (F1.7). Incubator bulb, container and plant tank (F1.8).
+  - Processor tank and chip (F1.3). Sequencer chip and tank on the Synthesis tab (F1.6). Egg Printer chip and Leveling Sensor (F1.7). Incubator bulb and container (F1.8).
   - A slot takes only its own upgrade item. Taking the item out returns the machine to its base tier.
   - Each machine package places its slots. F1.6, F1.7 and F1.8 place them with their screen mock-ups.
 - [ ] At most 3 upgrades per machine.
@@ -3701,7 +3700,6 @@ F1.12 makes every lab item craftable in survival from vanilla materials, adds th
 
 - [ ] Id renames. No world-compat shims (global constraint).
   - `coal_generator` to `basic_generator`.
-  - `iron_plant_tank_ugprade` to `iron_plant_tank_upgrade`.
   - `carnivore_feeder_one` and `carnivore_feeder_two` to `small_carnivore_feeder` and `large_carnivore_feeder`.
 - [ ] New `*_base` part items start each machine in survival.
 - [ ] The whole-machine items `processor`, `sequencer`, `egg_printer` and `incubator` become creative only.
@@ -10220,10 +10218,8 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 | Warm bulb | F1.8 | Iron | `.L.` / `IRI` / `.I.` | Approved |
 | Warmer bulb | F1.8 | Gold | `.L.` / `ORO` / `.I.` | Approved |
 | Hot bulb | F1.8 | Nether (blaze) | `.L.` / `BRB` / `.O.`. B = blaze powder | Approved |
-| Small container upgrade (6 eggs) | F1.8 | Iron | `IWI` / `WXW` / `IWI`. X = chest (`#c:chests/wooden`) | Approved |
-| Large container upgrade (9 eggs) | F1.8 | Gold | `OWO` / `WXW` / `OWO`. X = chest | Approved |
-| Iron plant tank (`iron_plant_tank_upgrade`) | F1.8 | Iron | `ILI` / `LXL` / `ILI`. X = composter | Approved |
-| Gold plant tank | F1.8 | Gold | `OLO` / `LXL` / `OLO`. X = composter | Approved |
+| Small container upgrade (150 plant matter) | F1.8 | Iron | `IWI` / `WXW` / `IWI`. X = chest (`#c:chests/wooden`) | Approved |
+| Large container upgrade (200 plant matter) | F1.8 | Gold | `OWO` / `WXW` / `OWO`. X = chest | Approved |
 | Iron tank upgrade | F1.10 | Iron | `ILI` / `LBL` / `ILI`. B = bucket | Approved |
 | Gold tank upgrade | F1.10 | Gold | `OLO` / `LBL` / `OLO`. B = bucket | Approved |
 | Diamond tank upgrade | F1.10 | Diamond | `ODO` / `LBL` / `ODO`. B = bucket | Approved |
@@ -11605,6 +11601,20 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D981 | F1.7 | The faint syringe in the empty slot of the Egg Printer lies the other way than the syringe item. What happens to it? | Answered 2026-12-21 (lead): "Mirror it". The painted syringe in `textures/gui/egg_printer.png` is flipped, with the same pixels | Answered |
 | D982 | F1.10 | The tabs of linked machines leave the top of a window that is 240 GUI px high, on the Fossil Processor and the Egg Printer. What happens? | Answered 2026-12-21 (lead): "One fix for all". A small package of its own changes the tab layout of every machine screen. The lead sees a mock-up of the new place first | Answered |
 | D983 | F1.10 | Where do the tabs of linked machines go in a small window? | Answered 2026-12-21 (lead), from a picture of three layouts: "C: stay on top, slide down", then "the tabs need to sit behind the GUIs". The machine screen slides down as far as the window allows and always covers the tabs, also the open one, in every window. Picture: `docs/mockups/2026-12-21-machine-tabs-behind-the-screen.png` | Answered |
+
+### D1060 to D1068: the F1.8 plan, of 2026-12-22
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D1060 | F1.8 | The player holds an egg over the bed. What turns green (it fits) or red (bed full)? | Answered 2026-12-22 (lead): "Only the spot at the egg". A small square under the held egg, with a check or a cross | Answered |
+| D1061 | F1.8 | An egg dies after 5 minutes with no power or plant matter, or fails at 100 % from its genome risk. What is left on the bed? | Answered 2026-12-22 (lead): "Cracked Artificial Egg". It lies at its spot until the player takes it out. The chip says "Egg died" in red | Answered |
+| D1062 | F1.8, F1.10, F1.12 | The bed does not change its size. Why would a container change how many eggs it holds? | Answered 2026-12-22 (lead): "repurpose the container as the plant tank upgrade", "9 eggs is right". The bed holds 9 eggs from the start. The small container gives 150 plant matter and the large one 200. The iron and gold plant tank items, their recipes and their slot go. This voids the plant tank parts of D85, D251 and D281 | Answered |
+| D1063 | F1.8 | The 6.5 px links reach about 60 % of the nest. Keep the arm, or make it longer? | Answered 2026-12-22 (lead): "Make the arm longer". 10 px each, in the game's model only. Picture: `docs/mockups/2026-12-22-incubator-long-arm.png` | Answered |
+| D1064 | F1.8 | How high does the lid lift? | Answered 2026-12-22 (lead): "lift the lid higher". 16 px in place of 12.5, a start value. The arm turns when the lid is up | Answered |
+| D1065 | F1.8 | How large are the eggs in the nest? | Answered 2026-12-22 (lead): full-size eggs are too massive. 50 %, the size of the original mod, told to the lead | Answered |
+| D1066 | F1.8 | Does the Incubator get the cable port of the asset repo's `incubator_02.bbmodel`? | Answered 2026-12-22 (lead): "Yes, add it". Six cubes and 36 texture pixels, no dye. Picture: `docs/mockups/2026-12-22-incubator-cable-port.png` | Answered |
+| D1067 | F1.8 | The approved dye pictures against the rule "vents take no dye": does the ribbed middle of the pedestal take the dye, and how strong is dyed glass? | Settled 2026-12-22 by the approved pictures of D539, told to the lead: the ribs take the dye. Glass alpha 115, with the glints drawn over it | Answered |
+| D1068 | F1.8 | Where do the bulb slot and the container slot go, and what are the containers called? | Shown to the lead on 2026-12-22, not answered. Built: bottom right; "Small Plant Matter Container" and "Large Plant Matter Container" | Shown |
 
 ## Change log
 
