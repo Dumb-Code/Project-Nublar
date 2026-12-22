@@ -2425,7 +2425,7 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Size:** XL
 - **Depends on:** F1.6, F1.9, F1.10, F1.11
 - **Spec sections:** 11.7, 11.8, 4.4, 7.4
-- **Touches:** `J/block/EggPrinterBlock`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geo/block/egg_printer.geo.json` (bone split by the developer; one art change: the cable port of the asset repo's model, commit `1e21d732`, comes in, D973), the Egg Printer part items, sound events. The artist's `.bbmodel` in the asset repo is not changed.
+- **Touches:** `J/block/entity/EggPrinterMachine`, `J/block/entity/EggPrinterBlockEntity`, the printer screen, new printer renderer, `geckolib/models/block/egg_printer.geo.json` (bone split by the developer; one art change: the cable port of the asset repo's model, commit `1e21d732`, comes in, D973), the Egg Printer part items, sound events. The artist's `.bbmodel` in the asset repo is not changed.
 
 **In game:** the Egg Printer matches the video in behaviour (11:12-12:33) and prints the egg in code. This package delivers the whole machine.
 
@@ -2435,8 +2435,8 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Print.** The needle sweeps in a raster over the platform, the platform lowers as the egg grows, and the egg grows from the bottom up.
 - **Lid.** The lid opens while a player has the screen open or an egg waits.
 - **Dye.** The player dyes the shell and the glass. This package also builds the dye of the Processor and the Basic Generator.
-- **Output.** The unincubated egg. An idle printer shows a ghost egg outline.
-- **Failure.** A failed print breaks the egg with an effect and gives a cracked artificial egg, the bone meal and the empty syringe.
+- **Output.** The unincubated egg. An idle printer shows a ghost egg.
+- **Failure.** A failed print breaks the egg with an effect and gives a cracked artificial egg and the empty syringe. The bone meal stays in the gauge.
 - **Power.** It draws power only while it prints.
 
 #### Not in Beta
@@ -2452,7 +2452,7 @@ Matches video 11:12-11:33.
 - [x] Parts in the current model: platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
   - The developer splits them into bones (bone split below).
 - [x] The F1.10 master and part code places each part. Only placed parts show.
-- [ ] The full machine looks like the current model `geo/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
+- [ ] The full machine looks like the current model `geckolib/models/block/egg_printer.geo.json` with `textures/block/egg_printer.png`.
   - Bones: `Printer` (root), `Panel` (platform: a plate of 14 by 14 px at y 2.5-3.5 and a flat plane of 16 by 14 px at y 3), `Body`, `Egg` (y 3.5-13.5), `Door` (glass lid).
   - The cable port (bone `power_port` under `Body`) shows with the body part (D973).
 - [x] A creative-only item places a full Egg Printer (F1.10 rule).
@@ -2464,7 +2464,7 @@ Matches video 11:12-11:33.
   - The needle cube (x 7.5-8.5, y 13.5-15.5, under the middle of the cross-rail) goes into bone `needle`, a child of `rail`.
   - The base cubes go into bone `base`.
   - The side-rail planes (x -2.5 and x 18.5, y 16-18, z -5 to 6) stay in `Body`.
-- [x] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels at (110 to 127, 126 to 127). No other pixel changes.
+- [x] Keep each cube's position, size and UV. One exception (lead, 2026-12-21, D973): the cable port comes in. Its five cubes are new, the two wall cubes around it are cut into eight with their texels kept, and the texture gets the port's 24 pixels: x 110 to 127 on row 126 and x 110 to 115 on row 127. No other pixel changes.
   - Reason: GeckoLib animates bones, not single cubes. The raster moves the needle and the rail apart, and the base is its own build step.
 
 #### In scope: screen
@@ -2509,12 +2509,12 @@ Matches video 11:38-12:33.
 The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
 
 - [x] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
-  - `SequencerBlockEntity.useHeldItem`, `SequencerDyeCache` and `SequencerDyeTint` hold it today. An old Sequencer keeps its saved colour.
-  - `MachineBlock` passes no click position to the machine today. The machine needs it to tell the glass from the body.
+  - `MachineDye`, `MachineDyeCache` and `MachineDyeTint` hold it. An old Sequencer keeps its saved colour.
+  - The click position tells the glass from the body.
 - [x] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
 - [x] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
 - [x] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
-  - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
+  - The window of `Door` is three empty areas of the texture: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
   - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-egg-printer.png` (shell) and `docs/mockups/2026-12-08-dyes-egg-printer-glass.png` (glass).
 - [x] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
@@ -2552,7 +2552,7 @@ Matches video 11:44-11:55.
   - Needle raster: `needle` moves along X on the cross-rail, and `rail` moves along Z on the side rails.
   - Each axis is a triangle wave. X makes one back-and-forth per 20 ticks, Z one back-and-forth per 4 ticks.
 - [x] The egg grows from the bottom up with progress.
-  - A clip plane or a scaled and masked `Egg` bone cuts it. The cut face is solid cream (`0xFFF7F1DD`).
+  - The renderer hides bone `Egg` and cuts the species' egg model at the print height. The cut face is solid cream (`0xFFF7F1DD`).
   - The egg sits on `Panel` and moves down with it. With an egg in the output, progress shows as 1.
   - An egg model higher than the 10.5 px under the needle is drawn smaller in the printer: the Tyrannosaurus egg at 83 % (lead, 2026-12-21, D971).
 - [x] The printed egg is the species' egg model with the printed texture. It lands with F1.9. The original always showed one round egg.
@@ -2562,7 +2562,7 @@ Matches video 11:44-11:55.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [x] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
-- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size.
+- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size. The shape is fixed and a test holds it at 200 grid points or fewer. The cost in the game is not measured yet.
 - [x] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### In scope: sounds
@@ -2607,8 +2607,8 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - The screen and the print animation match the video at 11:38-12:33 except the section 11.7 changes (screenshots and a clip in the PR).
 - A base-tier print takes 10 minutes. With chips, 8, 6 and 4.
 - Over 200 prints with no sensor, about 10 % fail. With the sensor, none fail.
-- A failed print plays the egg-break effect. The output holds a cracked artificial egg, and the bone meal and the empty syringe come back. No embryo comes out.
-- An idle printer with an empty output shows the ghost egg outline. During a print the platform shows the species' egg model with the printed texture.
+- A failed print plays the egg-break effect. The output holds a cracked artificial egg, the empty syringe comes back, and the bone meal stays in the gauge. No embryo comes out.
+- An idle printer with an empty output shows the ghost egg. During a print the platform shows the species' egg model with the printed texture.
 - Each chip tier and the sensor show their approved texture swaps.
 - Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps. Checked on two client copies of one printer's synced state, with no two-player run.
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
@@ -2626,9 +2626,11 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 #### Today in the code
 
 - The bone meal per egg is 16, from the config.
-- The unincubated and incubated egg sprites show the picture of the old uncracked artificial egg. That sprite is no longer in the mod.
+- The uncracked artificial egg and its sprite are gone. The printer shows the species' egg model. The item sprites of the unincubated and the incubated egg still show the old picture until their own art exists.
 - The base, the cross-rail and the needle have bones of their own (`base`, `rail`, `needle`).
 - The platform, the cross-rail, the needle and the lid move, and the egg grows on the platform. The lamps, the screens and the meters run while it prints.
+- An installed chip or Leveling Sensor does not change the look yet, and the four parts have no item sprites. Both wait for the artist.
+- Nobody has seen the new printer in the game yet. Its five scenes are written and wait for the shared in-game round.
 
 **Changed since last review:** The player can dye the shell and the glass, and this package builds the shared dye code (D539). Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
 ### F1.8: Incubator
@@ -3185,6 +3187,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
   - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
 - [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
+  - Open, for the lead: the tabs of linked machines leave the top of a window that is 240 GUI px high (for example 1280 × 720 at GUI scale 3). The Fossil Processor screen is 222 px high and the Egg Printer screen 230 px. Two reviews of F1.7 found it. It needs one layout for all machines.
 - [ ] The green status bar sits outside the left edge of every machine screen (D455).
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
   - No art exists. An agent makes its sprites (D310).

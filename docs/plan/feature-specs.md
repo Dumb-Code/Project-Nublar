@@ -879,7 +879,7 @@ F1.7 is a 3D printer that builds an egg around the embryo, layer by layer, in fr
 - **Load.** The player loads bone meal and the dinosaur-embryo syringe.
 - **Print.** The needle sweeps back and forth over the platform. The species' egg grows from the bottom up for 10 minutes.
 - **Output.** The unincubated egg and the empty syringe come out.
-- **Idle.** An idle printer shows a ghost egg outline.
+- **Idle.** An idle printer shows a ghost egg.
 - **Failure.** One print in ten fails unless a Leveling Sensor is installed. The egg breaks with an effect and the embryo dies. The player gets a cracked artificial egg, the bone meal and the empty syringe.
 
 #### Differences from the 2022 video
@@ -914,7 +914,7 @@ Match the screen of video 11:35-12:18.
 | --- | --- |
 | Inputs | Bone meal and a dinosaur-embryo syringe |
 | Outputs | Unincubated egg and the empty syringe |
-| Failed print | Embryo dies. Cracked artificial egg, the bone meal and the empty syringe come out |
+| Failed print | Embryo dies. Cracked artificial egg and the empty syringe come out. The bone meal stays in the gauge |
 | Bone meal | 16 per egg, so a stack of 64 prints 4 eggs. Config value |
 | Time | 10 min. Iron chip 8 min, gold 6 min, diamond 4 min |
 | Failure chance | 10 % without the Leveling Sensor, 0 % with it |
@@ -941,7 +941,7 @@ Match the print motion of video 11:46-12:01.
   - Both rest in the centre when idle.
 - **Platform.** Bone `Panel` lowers with progress while a job runs or an egg waits in the output. It lowers 0.5 px at most.
 - **Egg.** The species' egg model (F1.9) with the printed texture builds from the bottom up on the platform as the print goes. The cut face is solid cream (#F7F1DD). At the end the egg rests on `Panel`.
-- **Idle.** With no job and no egg in the output, the platform shows a ghost egg outline.
+- **Idle.** With no job and no egg in the output, the platform shows a ghost egg: the plain egg of the printer model, 35 % solid (D972).
 - **Lid.** Bone `Door` turns 60 degrees about X on its hinge, pivot [8, 16.62, 7.17] (the back top edge). It stays open while any player has the screen open or an egg waits in the output.
 - **Smoothing.** Each part moves smoothly to its new position in half a second.
 
@@ -968,6 +968,8 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 
 - The build, the print, the failed print, the screen, the dyes, the idle look, the sounds and the recipes are in the code.
 - The platform, the needle, the cross-rail and the lid move, the egg grows on the platform, and the lamps, the screens and the meters run while it prints.
+- An installed chip or Leveling Sensor does not change the look yet. That art waits for the artist.
+- Nobody has seen the new printer in the game yet. It waits for the shared in-game round.
 
 **Engineering:** backlog F1.7.
 

@@ -1919,7 +1919,7 @@ Milestone: Fossil to egg.
 | Platform | The egg rests on it. Build step | Done | F1.7 | Bone `Panel`, pivot [8, 0.5, 0] |
 | Lid with hinge | Lid opens 60 degrees while the screen is open or an egg waits | Done | F1.7 | Bone `Door`, pivot [8, 16.62, 7.17] on the back top edge. It turns about X |
 | Egg inside the printer | Egg builds from the bottom up | Done | F1.7 | Bone `Egg`, pivot [8, 0.5, 0] |
-| Cable port | The power cable goes in at the back. It shows with the body part | To check in game | F1.7 | In the mod: bone `power_port` under `Body` (five cubes), and 24 texture pixels at (110 to 127, 126 to 127), from REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`, D973). Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` |
+| Cable port | The power cable goes in at the back. It shows with the body part | To check in game | F1.7 | In the mod: bone `power_port` under `Body` (five cubes), and 24 texture pixels (x 110 to 127 on row 126, x 110 to 115 on row 127), from REPO machines/egg_printer/models/egg_printer.bbmodel (commit `1e21d732`, D973). Picture: `docs/mockups/2026-12-21-egg-printer-cable-port.png` |
 
 ### Skins and textures
 
@@ -1983,7 +1983,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Egg Printer screen | Bone meal gauge and slot, syringe slot, egg picture with progress lines, two output slots | Done | F1.7 | MOD/textures/gui/egg_printer.png, bonemeal_bar.png, egg.png |
 | Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | To check in game | F1.7 | MOD/textures/gui/sprites/egg_printer/slot_chip.png, slot_sensor.png. The screen draws them. Under the egg picture, side by side (the lead, 2026-12-21, D970). Picture: `docs/mockups/2026-12-21-egg-printer-screen-approved.png`. Agent makes it, with icons from the item textures (D310). |
 
-**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The bone split, the looks, the screen slots and the sounds are in the mod. The looks show on the idle model; the printer in motion shows them from F1.7 Task 12 on.
+**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor. Cable port row added (D973). The bone split, the looks, the screen slots and the sounds are in the mod. The idle model and the printer in motion both show the looks. Nobody has seen them in the game yet.
 
 ---
 
