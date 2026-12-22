@@ -8,7 +8,11 @@ import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.AddedSave;
+import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.EnergySync;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
@@ -25,6 +29,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -39,6 +44,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -147,6 +153,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
     /** The update tag key for line loss as a whole percent. A save never has it. */
     private static final String SYNCED_LINE_LOSS_TAG = "synced_line_loss";
+    private static final String DYE_TAG = "dye";
     private static final int CONTAINER_SIZE = 1;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
@@ -178,6 +185,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     private EnergyStorage energyStorage;
     private ItemStack fuelStack = ItemStack.EMPTY;
+    private CompoundTag added = new CompoundTag();
+    private MachineDye dye = MachineDye.NONE;
     /** The burn ticks left of the lit fuel item; 0 when none burns. Saved. */
     private int burnTicksLeft;
     /** The burn ticks of the lit fuel item when it was lit. Saved. */
@@ -285,9 +294,46 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         };
     }
 
+    /** Returns the extra save fields for this generator. Subclasses update only their own keys. */
+    protected CompoundTag added() {
+        return this.added;
+    }
+
+    /** Returns the frame colour, or the last colour received on the client. */
+    public MachineDye dye() {
+        return this.dye;
+    }
+
+    /**
+     * Saves and sends a changed frame colour once on the server game thread.
+     *
+     * @throws NullPointerException if the colour is null
+     */
+    public void setDye(MachineDye dye) {
+        if (this.dye.equals(Objects.requireNonNull(dye, "dye"))) {
+            return;
+        }
+        this.dye = dye;
+        if (this.level != null && !this.level.isClientSide()) {
+            markForSave();
+            sendUpdate(this.level, this.worldPosition);
+        }
+    }
+
+    /** Applies a dye or wet sponge on the server if the player can build and open the lock. */
+    public void useDye(Player player, InteractionHand hand) {
+        if (this.level == null || this.level.isClientSide()
+                || !player.mayBuild() || !canOpen(player)) {
+            return;
+        }
+        setDye(DyeUse.apply(this.dye, MachineDye.Zone.BODY, player.getItemInHand(hand), player));
+    }
+
     @Override
     protected void saveData(ValueOutput output) {
         SaveVersion.write(output);
+        this.dye.save(this.added);
+        AddedSave.save(output, this.added);
         output.store(FUEL_TAG, ItemStack.OPTIONAL_CODEC, fuelStack);
         output.putInt(BURN_TICKS_LEFT_TAG, this.burnTicksLeft);
         output.putInt(LIT_ITEM_BURN_TICKS_TAG, this.litItemBurnTicks);
@@ -308,7 +354,21 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         EnergyStorage storage = getEnergyStorage();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         // Only an update tag holds these; a loaded save has synced nothing yet.
-        this.syncedEnergy = input.getIntOr(SYNCED_ENERGY_TAG, 0);
+        var syncedEnergy = input.getInt(SYNCED_ENERGY_TAG);
+        this.syncedEnergy = syncedEnergy.orElse(0);
+        // Every update has synced energy, even when a sponge removed the last colour.
+        if (syncedEnergy.isPresent()) {
+            this.dye = input.read(DYE_TAG, MachineDye.CODEC).orElse(MachineDye.NONE);
+        } else {
+            this.added = AddedSave.load(input);
+            this.dye = MachineDye.load(this.added);
+        }
+        if (this.level != null && this.level.isClientSide()
+                && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
+            // Rebuild the section so the frame shows the new colour.
+            BlockState state = getBlockState();
+            this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
@@ -322,7 +382,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
      * energy and burning flag, the tripped flag, the switch, the network's load and the fuel time
      * (an end game time while it burns, else the burn time held). It holds no fuel and no burn
-     * time of its own.
+     * time of its own. Only a dyed frame adds a colour.
      */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -335,6 +395,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
         tag.putInt(SYNCED_LINE_LOSS_TAG, this.lineLossPercent);
         this.fuelDisplay.write(tag);
+        if (!this.dye.isNone()) {
+            tag.store(DYE_TAG, MachineDye.CODEC, this.dye);
+        }
         return tag;
     }
 
@@ -662,6 +725,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedBurning = this.burning;
         this.shownValuesChanged = false;
         this.nextEnergySyncTick = gameTime + EnergySync.INTERVAL_TICKS;
+        sendUpdate(level, pos);
+    }
+
+    private void sendUpdate(Level level, BlockPos pos) {
         BlockState state = getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         this.blockUpdatesSent++;
@@ -681,6 +748,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public void setRemoved() {
         super.setRemoved();
+        if (this.level != null && this.level.isClientSide()) {
+            MachineDyeCache.client().remove(this.worldPosition);
+        }
         PowerHooks.memberChanged(this.level, this.worldPosition);
     }
 

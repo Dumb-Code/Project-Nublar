@@ -68,7 +68,7 @@ import net.neoforged.fml.config.ModConfig;
  * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
  * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
  * and species projection. It is the one class of the Fabric module that names client classes.
- * It also registers the Sequencer's dye tint, and the disconnect hook clears its dye colours.
+ * It also registers the machine dye tints. The disconnect hook clears the dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -91,7 +91,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
-        registerSequencerTint();
+        registerMachineTints();
         PictureInPictureRendererRegistry.register(
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
@@ -197,13 +197,13 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
-     */
-    private static void registerSequencerTint() {
+    /** Only the Sequencer darkens its dye when it loses power. */
+    private static void registerMachineTints() {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        BlockColorRegistry.register(
+                List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 }

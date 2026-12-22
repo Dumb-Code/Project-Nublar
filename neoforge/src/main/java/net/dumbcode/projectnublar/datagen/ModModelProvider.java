@@ -485,17 +485,14 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /**
-     * The Basic Generator (F1.11 Task 12): the artist's model, which
-     * {@code tools/dcm2bb/tbl2blockmodel.py} converts from the Tabula file into the hand-placed
-     * {@code models/block/basic_generator.json}, turned to each facing as a furnace is. Both
-     * {@code lit} values use the same model until the flame glow art exists. The item shows the
-     * block model.
+     * Both lit states use the dyeable frame turned to each facing. The item keeps the original
+     * model because an item without a tint would show the mask in white.
      */
     private static void basicGenerator(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         Block block = BlockInit.BASIC_GENERATOR.get();
         MultiVariant model = BlockModelGenerators.plainVariant(
-                ModelLocationUtils.getModelLocation(block));
+                ModelLocationUtils.getModelLocation(block, "_dyeable"));
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
                 PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT)
                         .generate((facing, lit) -> model.with(switch (facing) {

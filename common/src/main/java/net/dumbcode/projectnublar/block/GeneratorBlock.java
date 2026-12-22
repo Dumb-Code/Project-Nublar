@@ -7,14 +7,17 @@ import java.util.Objects;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -46,7 +49,8 @@ import org.jetbrains.annotations.Nullable;
  * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
  * burning edge only. The Creative Generator has neither property and gives no light.
  *
- * <p>A use without sneak opens the screen. A sneaking player with empty hands switches the
+ * <p>A dye or wet sponge on the Basic Generator changes the frame colour. Other uses without
+ * sneak open the screen. A sneaking player with empty hands switches the
  * generator on or off and opens nothing; with an item in either hand, the game gives a sneaking
  * use to the item and never reaches the block ({@code ServerPlayerGameMode.useItemOn}).
  */
@@ -127,6 +131,24 @@ public class GeneratorBlock extends BaseEntityBlock {
         return state.hasProperty(FACING)
                 ? state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
                 : state;
+    }
+
+    private static boolean takesDye(Kind kind) {
+        return kind == Kind.BASIC;
+    }
+
+    /** Keeps a dye or wet sponge use out of the menu, even if the colour stays the same. */
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+            BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!takesDye(this.kind) || !DyeUse.isTool(stack)) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (!level.isClientSide()
+                && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+            generator.useDye(player, hand);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     /**

@@ -50,7 +50,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
  * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
  * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
  * names client classes.
- * It also registers the Sequencer's dye tint.
+ * It also registers the machine dye tints.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
@@ -70,16 +70,17 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
+     * Registers the machine dye tints. Only the Sequencer darkens its dye without power.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
-    public static void registerSequencerTint(RegisterColorHandlersEvent.BlockTintSources event) {
+    public static void registerMachineTints(RegisterColorHandlersEvent.BlockTintSources event) {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 
     /**
