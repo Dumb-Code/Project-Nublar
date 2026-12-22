@@ -3781,10 +3781,13 @@ F2.0 builds one brain skeleton for every dinosaur: an activity ladder, need and 
 
 - **Size:** L (part A) + M (part B) + M (feeding together, contentment, behaviour genes).
 - **Depends on:**
-  - Part A: F2.1 part A, F2.5 part A, M0.B00 (species data).
-  - Feeding together: F2.4 (feeder registry, grazing search). F3.3 writes the edges of its new feeders later. Until then, the existing Carnivore Feeder gives its open edges from its block box.
-  - Behaviour genes: F1.5 (`GenomeEffects`).
-  - Part B: F2.4, F2.5 part B, F2.6. Part B needs no F3.3 feeder, because F3.3 comes after M2 (it depends on F3.1, which depends on M2).
+  - Part A: F2.1 part A, F2.5 part A, M0.B00.
+  - Behaviour gene readers: F1.5.
+  - Feeding together: F2.0 part A, F2.4.
+  - Contentment: F2.0 part A, F2.4.
+  - Part B: F2.0 behaviour gene readers, F2.0 feeding together, F2.0 contentment, F2.4, F2.5 part B, F2.6.
+  - Uses: from F2.1 part A, the status bytes (task 11), the Debug Stick readout (task 14) and the carcass (task 15). From F2.4, the feeder registry and the grazing search. From F1.5, `GenomeEffects`.
+  - Note: F3.3 writes the edges of its new feeders later. Until then, the existing Carnivore Feeder gives its open edges from its block box. So no part waits for F3.3, which comes after M2.
 - **Design:** codebase analysis sections 11.6, 11.9, 11.10, 11.12, 11.16, 7.3.
 - **Specs:** feature spec F2.0 "Dinosaur behaviour", with its sections "Feeding together", "Contentment" and "How genes change behaviour".
 - **Research designs:** `BD-<n>` is design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from there.
@@ -4221,7 +4224,12 @@ See Art list → each species. Shared with F2.3.
 F2.1 gives each species its own stats, smooth growth, a carcass at death, baby behaviour, and section hitboxes with IK.
 
 - **Size:** XL (part A) + XL (part B) + M to L (part C)
-- **Depends on:** F1.5, F1.4c, F1.5b and F1.9. It does not wait for the rest of M1 or the M1 exit gate (D875). Part B also needs F2.2 and F2.5 part A. Part C needs part B.
+- **Depends on:**
+  - Part A: F1.5, F1.4c, F1.5b, F1.9.
+  - Part B: F2.1 part A, F2.2, F2.5 part A, F2.0 part A.
+  - Part C: F2.1 part B.
+  - Uses: part B takes the loaded-line test from F2.0 part A.
+  - Note: part A does not wait for the rest of M1 or the M1 exit gate (D875).
 - **Specs:** part B follows `docs/dinosaur-hitboxes-and-movement-design.md` ("Hitboxes", "Anti-clipping and IK", "Cross-loader implementation").
 - **Research designs:** a pointer `BD-<n>` names design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from that design.
 - **Touches:** `J/entity/dinosaur/Dinosaur`, `CarnivoreDinosaur`, `HerbivoreDinosaur`, the six species classes, `J/entity/dinosaur/PartEntity`, both `DinosaurPart` classes (removed), `J/registry/EntityInit`, `MemoryModuleTypeInit`, `AttributesInit`, `J/util/DinoNeedsUtils`, `FenceAwareNodeEvaluator`, `J/init/DataSerializerInit`, the species renderers, new `CarcassEntity`, `RemainsItem`, part, pose-state and bake classes, a Gradle bake task, both loader modules.
@@ -4438,7 +4446,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - [ ] Damage multipliers: head ×1.5, neck ×1.25, torso ×1.0, legs ×1.0, tail ×0.5.
   - Parts filter environmental damage and forward the same `DamageSource`.
   - The parent box is not pickable. Parts pass right-clicks to the parent.
-- [ ] One damage event per accepted hit, on the parent, carries the section and the hit point. A hit is accepted after vanilla's invulnerability check and armour, with health lost above 0, so a hit that a part forwards counts once (D794). The wound record, the wound decal (D485) and the stuck arrow (F2.2) read this one event. Environmental damage reaches the parent with no part and lands at the source position on the nearest part box, else on the lowest leg.
+- [ ] One damage event per accepted hit, on the parent, carries the section and the hit point. A hit is accepted after vanilla's invulnerability check and armour, with health lost above 0, so a hit that a part forwards counts once (D794). The wound record, the wound decal (D485) and the stuck arrow (F2.1) read this one event. Environmental damage reaches the parent with no part and lands at the source position on the nearest part box, else on the lowest leg.
 - [ ] Functional wounds (D707, BD-7). Adults only (growth above 0.75). Young animals take decals only.
   - One record per adult with three slots: head, leg and tail. Health lost after armour on a section adds strain to its slot. Strain leaks at the limit ÷ 600 per tick. Strain at 25 % of maximum health makes a wound.
   - One wound per slot. A hit does not extend it.
@@ -4542,6 +4550,11 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Species data holds only the events that clip files lack.
 - [ ] Clips crossfade over 4 ticks through the GeckoLib transition length.
 - [ ] Part hit code never depends on the order of `getEntities` results (D418). Moonrise returns them in a different order from vanilla (Moonrise issue 168).
+- [ ] Stuck arrows (D764, BD-17):
+  - An arrow hit stores its body section, and the point and direction in that section's rest frame. At most `contact.arrow_max` (24) per animal; the oldest goes first. A trident, a Piercing arrow, `contact.arrow_max` 0 and a killing arrow leave none; such a shot leaves a puncture (F2.3, D794). A hit that leaves a stuck arrow stores no wound decal.
+  - Drop: one arrow after 20 × max(1, 30 − count) ticks, so 580 ticks for one arrow and 120 ticks each at 24. Game time, checked every 20 ticks and on load.
+  - The arrow is gone on hit, as vanilla does. A drop spawns no entity and no item. The client draws it falling for up to 20 ticks.
+  - Client: a GeckoLib render layer draws the vanilla arrow model on the bone at the hit point, within `render.arrow_render_distance` (32 blocks). One packet per change. A carcass draws none.
 
 #### Scope, part C: body pose on uneven ground
 
@@ -4571,6 +4584,7 @@ Part C needs part B: the bake gives the foot spots, the sampler gives the ground
 - `movement.reverse.max_blocks`: 3, 0 turns it off. `movement.reverse.max_ticks`: 60. `movement.reverse.cooldown_ticks`: 100. `movement.reverse.departure_clear_blocks`: 1 (D753).
 - `movement.jump_gap_ticks`: 10. Species data `movement.two_block_jump`: true for the Velociraptor and the Gallimimus only (D754).
 - `contact.stand_min_mass_kg`: 2,400. `contact.stand_open_delay_ticks`: 10. `contact.slide_speed`: 0.3 (D762). `contact.push_margin`: 0.2. `contact.push_speed`: 0.05, 0 turns it off. `contact.push_period_ticks`: 4. `contact.push_small_ratio`: 0.5 (D763). Server file, sent to clients.
+- `contact.arrow_max`: 24. Client file: `render.arrow_render_distance`: 32 (D764).
 - Block tag `projectnublar:no_slide_into`: magma block, sweet berry bush, wither rose. It only extends the coded slide-off check of a back (D762).
 - Client file: `ik.pin_stance_share`: 0.5. `ik.pin_lift_blocks`: 0.15. `ik.pin_twist_degrees`: 40. `ik.walk_full_pin`: true (BD-34, row B133c). `debug.limb_history_ms`: 1,500 (BD-34, row B184a).
 - Server file: `perf.chain_rest`: on (BD-8, row I5).
@@ -4677,6 +4691,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - Client GameTest: 100 Gallimimus with sequential ids at 40 blocks each solve their legs 100 times in 200 ticks, and 49 to 51 solve on each tick. GameTest with `perf.chain_rest` set to compare: a grazing herd logs a rest, a wake and a fresh solve, and no mismatch (BD-8, row I5).
 - Unit test: a turn of 5° per tick twists the leg of one side only, never past 25°. The leg is back within 1° in 10 ticks after the turn. A turn of 0.7° per tick gives no twist (D957).
 - An operator previews a clip on a watched Gallimimus: only that client sees it, the server pose and path match a control run, and no sound plays. `events` lists a heard block and an arrow hit, newest first, and the list is gone 41 ticks later. A watched T. rex leg records only that leg (BD-34, rows M131a, M133b, B184a).
+- Stuck arrows (D764, BD-17): the 25th arrow evicts the first. One arrow drops at 580 ticks. A trident, a Piercing arrow and a killing hit add none. The player's arrows and the item entities are the same after drops, death and reload. In a client test the arrow moves with the leg bone of a walking Triceratops.
 
 #### Acceptance, part C (both loaders)
 
@@ -4897,22 +4912,12 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - The culling box is F2.1's. F2.2 renders inside it.
 - Render notices and counts (BD-35, row B186a): `RenderNotices` logs each reason and asset once per resource reload (a missing bone or clip, a bad keyframe event name, a bad mask, a bake layer of another size, the cull-box fallback). The client switch `debug.render_counts` logs first and repeat submissions every 600 frames. It changes no render setting.
 
-#### Scope: stuck arrows (D764)
-
-- An arrow hit stores its body section, and the point and direction in that section's rest frame. At most `contact.arrow_max` (24) per animal; the oldest goes first. A trident, a Piercing arrow, `contact.arrow_max` 0 and a killing arrow leave none; such a shot leaves a puncture (F2.3, D794). A hit that leaves a stuck arrow stores no wound decal.
-- Drop: one arrow after 20 × max(1, 30 − count) ticks, so 580 ticks for one arrow and 120 ticks each at 24. Game time, checked every 20 ticks and on load.
-- The arrow is gone on hit, as vanilla does. A drop spawns no entity and no item. The client draws it falling for up to 20 ticks.
-- Client: a GeckoLib render layer draws the vanilla arrow model on the bone at the hit point, within `render.arrow_render_distance` (32 blocks). One packet per change. A carcass draws none.
-- It lands with the F2.1 part B body sections (BD-17).
-
 #### Config (defaults)
 
 Render scale and variants are species data (M0.B00).
 
 | Key | Default |
 | --- | --- |
-| `contact.arrow_max` | 24 |
-| `render.arrow_render_distance` (client) | 32 |
 | `debug.render_counts` (client) | false |
 | `render.bake_cache_size` (client) | 32 |
 | `render.bake_edited_ceiling` (client, at least the cache size) | 128 |
@@ -4950,7 +4955,6 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 - A test resource pack that lacks one file of a skin set draws the base set and logs one error. Resource lookups per frame: 0 (BD-35, row B2b).
 - A `/reload` that changes one species' skin set rebakes only that species (BD-35, row B146b). A unit test fails for a static map in the client renderer packages that keeps per-animal render data keyed by entity or entity id.
 - 100 equal render notices log 1 line. A `debug.render_counts` capture changes no render setting (BD-35, row B186a).
-- Stuck arrows (D764, BD-17): the 25th arrow evicts the first. One arrow drops at 580 ticks. A trident, a Piercing arrow and a killing hit add none. The player's arrows and the item entities are the same after drops, death and reload. In a client test the arrow moves with the leg bone of a walking Triceratops.
 
 #### Today in the code
 
@@ -5401,16 +5405,16 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Any other clip can carry the key later with no new code: the `tranqed` clip (F4.3), and the sit and rest clips, which have the same body drop anchor.
   - Source of the idea: Prehistoric Kingdom raises dust when an animal rolls over or is hit by an Apatosaurus (dev diary, October 2026).
 - [ ] Overlays (blood, snow) are render layers with F2.2 bone masks. Wound decals are separate (below).
-  - The F2.2 stuck-arrow layer draws after the skin and wound layers (D764, BD-17).
+  - The F2.1 stuck-arrow layer draws after the skin and wound layers (D764, BD-17).
 - [ ] Coverage (D366, D369): each overlay has a coverage value from 0 to 1 per animal, kept on the client from synced state. No packet.
   - Snow: rises while the animal sits, rests or sleeps in a snow biome or in snowfall. It falls slowly once the animal moves, fast in a warm biome, and drops to 0 in water.
     - Open sky (D408): the snow rises only while the animal is under open sky. Under a roof, a tree canopy or a cave ceiling it does not rise, in a snow biome too. One vanilla sky test at the animal's position, a few times per second.
   - Bloody mouth: full after the eat clip on meat or a carcass. Bloody claws: full after an attack hit. Both fall over time, and drop to 0 when the animal drinks or swims.
   - Rise and fall rates are config values, set in playtest.
-- [ ] Wound decals (D485): a hit that does damage leaves a wound where it lands, on any living Project Nublar entity with a GeckoLib model. A shot that leaves a stuck arrow (F2.2) stores no wound, sends no wound packet and takes no wound slot (D794). Vehicles get none (vehicle damage is D206).
+- [ ] Wound decals (D485): a hit that does damage leaves a wound where it lands, on any living Project Nublar entity with a GeckoLib model. A shot that leaves a stuck arrow (F2.1) stores no wound, sends no wound packet and takes no wound slot (D794). Vehicles get none (vehicle damage is D206).
   - Hit point: for a dinosaur attack, the point of the hit part's box nearest the striking bone at the hit tick (D335). For player melee, the attacker's look ray clipped to the hit part's box, or else the nearest point of that box. For a projectile, its position. A fall puts a bruise on the lowest leg (start value).
-  - Kind by the cause (D794): three damage-type tags, checked in this order. `projectnublar:wound/shot` (arrow, trident, mob projectile) gives a puncture, or no wound when the arrow stays stuck (F2.2). `projectnublar:wound/spike` (cactus, sweet berry bush) gives a scratch. `projectnublar:wound/strike` (player and mob attacks, sting, mace smash, spear) gives a bite for a jaw attack. Every other strike (a claw, a blade, a ram, a tail, a stomp, a fist, a mob's melee) gives a scratch, or a small scratch for a weak hit. A type in no group: a fall gives a bruise, or bruises for a strong hit, and any other hit a small scratch. A data pack adds types to a group with a tag file. Species data names the kind of each attack clip. A strong hit takes 10 % or more of maximum health (start value).
-  - One resolve per accepted damage on the parent stores the wound, the stuck arrow (F2.2) and the D707 wound effects together, so a hit that a part forwards counts once. Environmental damage lands at the source position on the nearest part box, else on the lowest leg (BD-30).
+  - Kind by the cause (D794): three damage-type tags, checked in this order. `projectnublar:wound/shot` (arrow, trident, mob projectile) gives a puncture, or no wound when the arrow stays stuck (F2.1). `projectnublar:wound/spike` (cactus, sweet berry bush) gives a scratch. `projectnublar:wound/strike` (player and mob attacks, sting, mace smash, spear) gives a bite for a jaw attack. Every other strike (a claw, a blade, a ram, a tail, a stomp, a fist, a mob's melee) gives a scratch, or a small scratch for a weak hit. A type in no group: a fall gives a bruise, or bruises for a strong hit, and any other hit a small scratch. A data pack adds types to a group with a tag file. Species data names the kind of each attack clip. A strong hit takes 10 % or more of maximum health (start value).
+  - One resolve per accepted damage on the parent stores the wound, the stuck arrow (F2.1) and the D707 wound effects together, so a hit that a part forwards counts once. Environmental damage lands at the source position on the nearest part box, else on the lowest leg (BD-30).
   - Size by the attacker: a wound has the real size of what struck. A bite is as wide as the attacker's head, a claw scratch as long as its hand or foot with the claws, a ram, stomp or tail scratch as wide as the horns, foot or tail tip. Each size comes from the attacker's rest-pose model, baked per attack with the F2.1 tables at build time, times its growth scale, so a Velociraptor scratch is small on a Triceratops and large on a Gallimimus. Player weapons and arrows have fixed sizes (start values: sword or axe 0.4 block, arrow 0.15 block). A fall bruise is as wide as the fallen animal's foot. Any other attacker or hit uses the arrow size (start value). There is no minimum and no maximum size.
   - Spread: a wound covers every cube face inside its square around the hit point, across cubes and bones. Each piece moves with its own bone. Where two bones meet, the pieces part a little when the body bends, as the skin texture does.
   - Visible skin only: a piece never covers a face part that is hidden inside the model, or a skin texel that is clear.
@@ -5549,7 +5553,9 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each need have results, and keeps a 100-dinosaur park at 20 ticks per second.
 
 - **Size:** XL
-- **Depends on:** F2.1 part A, F2.5 part A
+- **Depends on:**
+  - All: F2.1 part A, F2.5 part A, F2.0 part A, F2.0 behaviour gene readers.
+  - Uses: from F2.0, the activity ladder (FEED and REST), the sleep windows and the `BehaviourGenes` reader. From F2.1 part A, the prey tables (task 12), the carcass (task 15) and the swim stamina (task 24). From F2.5 part A, the reachable-area fill and the group food memory. From F2.3, the neck reach and the gait signal.
 - **Gate:** build the needs other than stamina into herd play only after F2.5 part A passes its playtests.
 - **Specs:** design sections 11.10 and 6.2
 - **Research designs:** `BD-<n>` is design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from there.
@@ -5849,7 +5855,7 @@ Stress start values for playtest (proposal, lead decides):
   - Every 20 ticks with no path: a search runs again if the animal moved 8 blocks since the last one. Else the animal paths straight to the spot if it is within 20 blocks, or else it takes a hop toward the spot.
   - It stops within 8 blocks of the spot, and the normal search runs.
   - If the distance does not fall by more than 2 blocks over 4 checks, the spot joins the failed-target ring and the trek ends.
-- A herd member does not trek alone. It writes its spot into the group memory, and the leader's journey goes there (F2.5 part A, herd water trip and herd meal).
+- A herd member does not trek alone. It writes its spot into the group memory, and the leader's journey goes there (F2.5 part B, herd water trip, and F2.0 herd meal).
 - **Foraging drift (D386):** while a need's last search found nothing and the need is still in WANTS or lower, wander picks targets far from the last 16 failed search spots. So the animal leaves a stripped patch.
 - Trek paths count against `ai.path_budget_per_tick` like any need walk.
 
@@ -6028,7 +6034,10 @@ GameTests on both loaders.
 F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed and guard their nests. Part A is movement and herd travel. Part B is social life and breeding.
 
 - **Size:** XL (part A) + L (part B)
-- **Depends on:** part A: F2.1 part A. Part B: F2.4 and part A.
+- **Depends on:**
+  - Part A: F2.1 part A.
+  - Part B: F2.5 part A, F2.4, F2.0 part A, F2.1 part B, F2.2.
+  - Uses: part A takes from F2.1 part A the weight classes (task 1), the step height (task 4), growth and size (task 6), the path search (task 16), the move operation (task 19), the reverse (task 22) and the two-block jump (task 23). Part B takes babies (task 13) and the carcass (task 15) from F2.1 part A, the hit test from F2.1 part B, the activity ladder (BREED and SOCIAL) from F2.0 part A, and the colour rules for mixed looks from F2.2.
 - **Specs:** design sections 11.9 and 11.10. Part A follows `docs/dinosaur-hitboxes-and-movement-design.md` ("Movement", the planning half of "Anti-clipping and IK", its decisions register) and `docs/superpowers/specs/2026-10-08-herd-movement-redesign.md`.
 - **Research designs:** a pointer `BD-<n>` names design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the details from there.
 - **Touches:** `FenceAwareNavigation`, `FenceAwareNodeEvaluator`, `J/entity/dinosaur/ai/behavior/social/*` (`HerdMoveControl`, `HerdSpacing`, `HerdBodies`, `BodyFit`, `ClearanceBox`, `TravelOrder`, `LeaderTrail`, `JourneyPolicy`, `LeaderJourney`, `ContextSteering`, `FallbackBudget`, `GroundSupport`, `GroupManager`, `DinoGroup`, `Dominance`, `ChallengeGroupLeader`, `JoinGroup`, `LargeCarnivoreFight`), `Dinosaur` (growth, dimensions, turning, mating), `SetMateFromNearbyDinosaurs`, new `NestBlock`, species config
@@ -6060,7 +6069,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 
 - **Part A** owns group formation, joining, herd travel, spacing and the herd clips (calling at a journey start, sentry, startled).
 - **Part B** owns leaders, dominance contests, calls, pack hunting and breeding.
-- Part B reads part A's groups and does not change how a herd moves.
+- Part B reads part A's groups. It adds the herd water trip to part A's journeys and does not change how a herd moves.
 - The herd fight chase: fight chases are excepted from herd decision 16 (D36), so part A has no fight-chase rule. F2.6 builds the herd's response once flee and attack exist (herd decision 32, see F2.6 "Herd while its leader fights").
 
 #### Starting point
@@ -6197,27 +6206,18 @@ Build in this order.
   - One fill runner per level (D774, BD-25 parts B to D): first in, first out, at most `room.fill_cells_per_tick` (1,024) cells per tick, cap 16,384 cells. The result is closed, open or unknown. A fill loads no chunk.
   - One record per group, body size and area part, and one per lone animal. A block change at a record's cells marks it stale and queues a refill, at most one per `room.refill_gap_ticks` (200). Each new result, stale mark or eviction of a record sets the F2.4 room state of the animals that read it at once; F2.4 charges the cramped step at most once a day.
   - The fill also keeps its boundary cells: the filled cells that have an unfilled neighbour.
-- [ ] Far point in a closed pen (D739): an animal that flees inside a closed reachable area first walks to the boundary cell farthest from the threat that its own body can stand on. A lone animal reads its own area fill (F2.4, D774). At most 3 paths and 16 fit tests per flight; it has arrived within 2 blocks.
-  - Only after this walk do failed escapes count toward the F2.6 cornered rules (D523, D711). The walk itself is never an escape or a failure.
-  - With no current result it asks one fill (coalesced) and waits while the fill runs. An open or unknown result, or an animal outside the measured area, gives no far-point walk (BD-2).
 - [ ] When herd tests end, the Gallimimus `group_size` returns from 20 to 6 to 12.
   - Until the playtests pass, restore the `hasGroup` guard in `SetHunting`.
 - [ ] A hungry carnivore group journeys to find prey.
   - Otherwise the leader roams its home area near its spot, and the pack follows in the wedge.
   - Beta has no home territory.
   - The roam radius is a config value in the task plan.
-- [ ] **Herd water trip** (D273). When the leader's thirst falls below 75 % (WANTS), its next journey target is the known water (a water spot that members wrote into the group memory, F2.4, or a search from the herd area).
-  - At the shore, each member claims a drinking spot along the water edge with the F2.0 spot model and drinks. Members with no spot wait as at a herd meal.
-  - All regroup after the drink, and the herd returns to its area. No new clips: drink and walk.
-  - A member whose own thirst is urgent still takes the D36 detour.
-  - With the herd meal journey (F2.0 "A herd gathers at one source", D385) and the D36 detour, this covers the leader's water and food detour that herd decision 30 deferred. There is no other detour.
 - [ ] Before each path search, set the node multiplier to `min(1, cap ÷ (max(follow range, 16) × 16))`.
   - Cap from species data, start 200.
   - Check that a 24-block leg still finds its path per species.
   - Measure the Brachiosaurus path cost again.
 - [ ] A second new search in the same tick after a failure returns no path and sets "throttled".
   - A re-path to the same target stays allowed.
-- [ ] Herd journey and fallback path requests use the F2.4 failed-goal skip, route stats and stale-request drop (BD-33, rows G172c, M75b, B62a).
 - [ ] A per-search column cache wraps the `BodyFit` probe.
   - Path types over the body height once per footprint column, cleared at search start and end.
   - A J13 compare switch checks it.
@@ -6244,12 +6244,22 @@ Build in this order.
   - The Debug Stick path line shows where the path really ends, beside the target it asked for, and the last corner the body cut, for 200 ticks (BD-37, row M135c).
   - Route inspection (BD-37, row M135b): the operator command `/projectnublar debug route pin|again|clear` asks one read-only search for the animal that the operator looks at within 32 blocks and compares it with the last ask. It takes one slot of the path budget and changes no path, ticket or failure record. At most 16 pins per level, not saved.
   - The Debug Stick shows the measured room of the clicked animal: enclosed, cap reached or unavailable, floor cells, version and age. It reads the cached record only and starts no fill (BD-37, row M87b).
-  - The route line also shows the F2.4 route stats and route pressure, a diagnosis only, apart from the F2.6 flee-failure count (BD-33, rows M75b, B64b).
 
 #### In scope, part B: social life and breeding
 
 - `GroupManager`, `DinoGroup`, `Dominance`, `ChallengeGroupLeader`, `JoinGroup` and `LargeCarnivoreFight` exist in the herd work and port with M0.
 - **Order:** part B items that need genes, stats, hunger, thirst or attack wait until the part A herd movement passes. Test on the Gallimimus only.
+
+##### Herd travel that needs F2.4
+
+- These items use the herd travel of part A and the needs of F2.4. So do the bed and danger-place rules in "Travel and journeys" and "Herd area and grazing" (D734, D738, D773).
+- [ ] **Herd water trip** (D273). When the leader's thirst falls below 75 % (WANTS), its next journey target is the known water (a water spot that members wrote into the group memory, F2.4, or a search from the herd area).
+  - At the shore, each member claims a drinking spot along the water edge with the F2.0 spot model and drinks. Members with no spot wait as at a herd meal.
+  - All regroup after the drink, and the herd returns to its area. No new clips: drink and walk.
+  - A member whose own thirst is urgent still takes the D36 detour.
+  - With the herd meal journey (F2.0 "A herd gathers at one source", D385) and the D36 detour, this covers the leader's water and food detour that herd decision 30 deferred. There is no other detour.
+- [ ] Herd journey and fallback path requests use the F2.4 failed-goal skip, route stats and stale-request drop (BD-33, rows G172c, M75b, B62a).
+- [ ] The route line also shows the F2.4 route stats and route pressure, a diagnosis only, apart from the F2.6 flee-failure count (BD-33, rows M75b, B64b).
 
 ##### Calls and alarms
 
@@ -6498,7 +6508,6 @@ One pure function with tests.
 | `ai.flee.herd_heading` (D710) | true |
 | `ai.flee.heading_spread_deg` (D710) | 30 (0 to 90) |
 | `ai.flee.heading_step_ticks`, `.max_turn_degrees`, `.front_cone_degrees`, `.lookahead_blocks`, `.mover_speed` (D710) | 20, 45, 60, 8, 0.05 |
-| `ai.flee.far_point_arrive_blocks`, `.far_point_tries`, `.far_point_fit_tests` (D739) | 2.0, 3, 16 |
 | species `behaviour.hunt_styles` (D709) | T. rex `stalk`, `stalk_rear`, `rush`; Velociraptor all five; Dilophosaurus all but `pounce`; absent for the others |
 | `ai.hunt.spring_blocks`, `.spring_weight_aggression`, `.spring_weight_intelligence`, `.spring_min_factor`, `.spring_max_factor` (D709) | 8.0, 0.5, 0.25, 0.75, 1.75 |
 | `ai.hunt.style.*`, `ai.hunt.situation.*` (D709) | the BD-4 style table |
@@ -6561,7 +6570,6 @@ GameTests on both loaders, in common code.
   - Load B, 100 dinosaurs in five herds: 9 to 15 ms plus repath spikes.
   - Herd AI for 20 animals: under 1 ms on average, under 5 ms in any tick.
 - A fenced Gallimimus herd makes journeys with no NO_PROGRESS end.
-- Herd water trip: a Triceratops herd of 4 with its leader at 70 % thirst travels to the paddock's water on its next journey. All 4 drink within 60 s of arrival, and no member's thirst falls below 25 % (D273).
 - A fed Velociraptor pack starts no journey and roams near its leader. A hungry pack with no prey in range starts a journey.
 - Kill a pack leader: the pack flees to safety, then the two highest-dominance members contest, and one leads.
 - 20 Gallimimus in one paddock (maximum 12) form two herds, each with a leader. In a paddock with the room that each herd needs, their stress does not rise from crowding (D774).
@@ -6574,10 +6582,8 @@ GameTests on both loaders, in common code.
 - An animal held for 60 ticks starts the ladder. A member waiting behind a mate does not.
 - Newcomer look: a groupless Gallimimus joins a herd of 8. Each awake member within 16 blocks that sees it turns to it once. A member behind a wall or asleep does not (D732).
 - Juvenile companion: three young Gallimimus (growth 0.10, 0.12, 0.30) are linked within 400 ticks, the closest in age first, and the links survive a reload. Two Triceratops calves of one mother lie side by side at night and walk at her side (D736).
-- Far point: an adult Gallimimus alone in a closed 9 × 9 pen, with a threat at one side, walks to within 2 blocks of the far side before its first failed escape (D739).
 - Rest pull: a Gallimimus herd of 6 with no beds lies down at night, each follower within 3.6 blocks of a mate's spot, and uses those beds the next night. A tired member in a 200-tick daytime pause lies in its slot (D773).
 - A 30-block fence row placed across a herd route 30 blocks ahead: each member whose route passes within 8 blocks gets one replacement path to its old goal, the others none, and path starts stay inside the budgets (BD-37, row B61a).
-- Move the herd from one closed pen to another. Its first far-point request waits for one coalesced fill and then runs to the new pen's far boundary (BD-37, row M88b).
 
 #### Acceptance, part B
 
@@ -6643,6 +6649,7 @@ Both loaders.
 - Colour layers: parents with red (palette weight 10) and blue (weight 5), each with no hidden colour, give young that all show red and hide blue, bit for bit. Over 400 seeded young of two such young, blue shows in 20 to 30 %. A conflict between two layers makes the young show its other copy. When no mix fits, the failing layer shows its inherited colour nudged to 3.5 or more, and no palette roll is made (D799, D796).
 - A parent saved before a gene existed gives the species default for its half only; a parent at the version that adds it gives its DNA value (BD-37, row G5a).
 - Hunt style choice: the worked raptors of BD-4 (zero shift, wolf, hoglin and chicken DNA) pick the listed styles. A style missing from `hunt_styles` never wins (D709).
+- Herd water trip: a Triceratops herd of 4 with its leader at 70 % thirst travels to the paddock's water on its next journey. All 4 drink within 60 s of arrival, and no member's thirst falls below 25 % (D273).
 
 #### Today in the code
 
@@ -6654,7 +6661,9 @@ Both loaders.
 F2.6 decides how a dinosaur notices a player, how it warns before an attack, and what each animal remembers of each player.
 
 - **Size:** L
-- **Depends on:** F2.1, F2.4, F2.5, F2.7
+- **Depends on:**
+  - All: F2.1, F2.4, F2.5, F2.7, F2.0 part A.
+  - Uses: from F2.0 part A, the activity ladder (AVOID and FIGHT) and the temperaments. From F2.1 part B, the head part and the hit test. From F2.3, the soft call and the measured spit opening.
 - **Specs:** sections 11.10, 6.2
 - **Touches:** `ThreatDisplay`, `J/entity/dinosaur/Dinosaur` (hand-feeding), new `DetectionService`, `J/entity/dinosaur/ai/sensor/*`
 
@@ -6787,7 +6796,10 @@ Connect `ThreatDisplay`:
   - Pack: the members move one ring slot round (60°) together, so no two cross. A T. rex pair keeps opposite sides. Start values, a proposal for playtest.
 - The fight's attack approach closes by the F2.5 rule "Closing in" (BD-37, row M111a). The bluff and the circling keep their own lines.
 - **Aggressive mood:** notice range × 1.5 and warning cooldown halved. A standing species attacks a player outside its personal space after a warning. A fleeing species still flees.
-- **Cornered Gallimimus (D711):** an adult Gallimimus counts failed escape attempts against one threat in its flight, after its far-point run (F2.5). After 3 failures in a row it attacks that threat with `attack1` or `attack2`, with no warning, while the threat is inside its reaction distance (D702). An escape, a new threat or the end of that flight resets the count; the count has no time window.
+- **Far point in a closed pen (D739):** an animal that flees inside a closed reachable area (the F2.5 fill) first walks to the boundary cell farthest from the threat that its own body can stand on. A lone animal reads its own area fill (F2.4, D774). At most 3 paths and 16 fit tests per flight; it has arrived within 2 blocks.
+  - Only after this walk do failed escapes count toward the cornered rules (D523, D711). The walk itself is never an escape or a failure.
+  - With no current result it asks one fill (coalesced) and waits while the fill runs. An open or unknown result, or an animal outside the measured area, gives no far-point walk (BD-2).
+- **Cornered Gallimimus (D711):** an adult Gallimimus counts failed escape attempts against one threat in its flight, after its far-point run. After 3 failures in a row it attacks that threat with `attack1` or `attack2`, with no warning, while the threat is inside its reaction distance (D702). An escape, a new threat or the end of that flight resets the count; the count has no time window.
   - It reads the D488 switch `targeting.wild_target_players`. A threat that leaves the reaction distance ends the defence, and the flight goes on.
   - Young of every species never do this. Species key `behaviour.cornered_defence`: true only in the Gallimimus file; true in any other file fails that file (BD-2).
 - **Display at a remembered attacker (D706):** a standing species that is awake and in no fight, hunt or flight faces a remembered attacker (F2.5 "Attacker memory") that it sees inside that reaction distance. It plays its Done display clip once per warning cooldown, one cooldown shared with the player warning. No attack target, fight record, bluff, herd alarm or stress step comes from it. Only a played display is aimed at the attacker, and the attacker gives way (F2.5, D765). A species with no Done display clip faces only, and that asks nothing of the attacker (BD-1 part M).
@@ -6941,6 +6953,7 @@ Connect `ThreatDisplay`:
 | `effects_on_player.spit_blind_immunity_ticks` (D714) | 1,200 |
 | `mouth.spit_opening` (species data, BD-38, G95a) | Measured by F2.3 per spitting species; required for a species with a spit |
 | `debug.observation_slots` (BD-6, row I4) | 8 |
+| `ai.flee.far_point_arrive_blocks`, `.far_point_tries`, `.far_point_fit_tests` (D739) | 2.0, 3, 16 |
 
 #### Produces
 
@@ -6988,6 +7001,8 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A raptor sees a player behind a wire, a fence gate or a glass pane and cannot reach through; a stone wall, a glass block or a fence post blocks sight. A raptor that sees a Gallimimus through a fence starts no hunt while no path exists. No bite or spit passes a fence, iron bars or a glass pane (D729).
 - One broken block makes a calm Gallimimus glance; two from one place send exactly one herd member there and back; one break alone moves nobody (D731, D713). A file with a blind spot loads and scores as one with none (D717).
 - A raptor that cannot reach a player on a ledge ends the fight after 200 counted ticks with no D524 record, and targets that player again only after 600 ticks or a new hit (D769).
+- Far point: an adult Gallimimus alone in a closed 9 × 9 pen, with a threat at one side, walks to within 2 blocks of the far side before its first failed escape (D739).
+- Move the herd from one closed pen to another. Its first far-point request waits for one coalesced fill and then runs to the new pen's far boundary (BD-37, row M88b).
 - Two adult Gallimimus in a closed pen with a threat: after the far-point run and 3 failed escapes one kicks the threat inside its reaction distance, never before; a young one never does; a wild one with `targeting.wild_target_players` false never targets a player (D711).
 - A raptor in a 3-block dead end against a T. rex fights on after 3 failed escapes, and retreats within 100 ticks once the far fence is removed (BD-2, row I1).
 - Six hungry Gallimimus and one keeper with wheat: all six look, exactly 3 walk up (D730). A known player's empty-hand touch makes a calm raptor look once per 40 ticks, with no trust (D740).
@@ -8813,7 +8828,11 @@ R01 adds five plants, four wood sets and the petrified tree.
 R02 adds the five Release 1 species.
 
 - **Size:** XL per species
-- **Depends on:** Beta released
+- **Depends on:**
+  - Land species: Beta released.
+  - Mosasaurus (R02d): R02 land species, R03 water part.
+  - Pteranodon (R02e): Beta released.
+  - Note: the Pteranodon starts only when its clips exist (D392).
 - **Specs:** section 7.3 (Release Plan), 8.5
 
 **In game:** five new species hatch, live and behave like the Beta species. The Mosasaurus lives in water. The Pteranodon flies.
@@ -8854,7 +8873,10 @@ R02 adds the five Release 1 species.
 R03 adds the world data for the new species and the water systems that the Mosasaurus needs.
 
 - **Size:** L
-- **Depends on:** R02 land species (species data); the Pteranodon's fossil data lands with R02e. R02d (the Mosasaurus) depends on the R03 water systems, so R03's water part lands before R02d.
+- **Depends on:**
+  - Water part: Beta released.
+  - Land species data: R02 land species.
+  - Pteranodon data: R02 Pteranodon.
 - **Specs:** sections 11.13, 7.3. The Fish Feeder follows the F3.3 feeder rules.
 
 **In game:** each new species has fossils to find and digsites that hold them. A Mosasaurus lives in a water enclosure and eats from a Fish Feeder.
@@ -10429,7 +10451,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D736 | F2.5 | Does a juvenile have a preferred companion? | Answered 2026-12-08 (lead): as a trial. Each juvenile has one preferred companion it rests, walks and plays beside. Follow-ups of 2026-12-09: any juvenile of the species can be the companion, and the closest in age is preferred; a juvenile rests at its companion's side first and uses its own bed on nights apart | Answered |
 | D737 | F2.5 | Does a lone juvenile get a play object? | Answered 2026-12-08 (lead): later, when art exists. A ball for a lone juvenile is wanted; the ball model and sprite go on the Art list as a need | Answered |
 | D738 | F2.4, F2.5, R04 | Does an animal look for a place to sleep? | Answered 2026-12-08 (lead): yes. At rest time it checks reachable spots once, prefers a covered one and returns to it each night while it stays reachable. Follow-ups 2026-12-09: leaves count as cover; a juvenile rests at its companion's side first and uses its own bed on nights apart. A tame juvenile with an owner-set sleeping place goes there, and its companion lies beside it (D781). Answered 2026-12-09 (lead, D804): the tame juvenile's sleeping place comes with R04. | Answered |
-| D739 | F2.5, F2.6 | Where does a cornered animal in a closed pen run before a failed escape counts? | Answered 2026-12-08 (lead): yes. It first runs to the farthest point it can reach; only then does a failed escape count. Adds to D711 and the D523 count | Answered |
+| D739 | F2.6 | Where does a cornered animal in a closed pen run before a failed escape counts? | Answered 2026-12-08 (lead): yes. It first runs to the farthest point it can reach; only then does a failed escape count. Adds to D711 and the D523 count | Answered |
 | D740 | F2.6, R04 | Does an empty-hand touch make a calm animal react? | Answered 2026-12-08 (lead): a calm look. A calm animal that knows the player turns and looks, at most once per 40 ticks. No trust. Answered 2026-12-09 (lead, D806): in the Beta a player is known at familiarity 50 and fear below 10, with no trust clause. The owner's look comes with R04. | Answered |
 | D741 | F2.1, Unassigned backlog (D532) | Does each species have a body mass that changes how far a hit moves it? | Answered 2026-12-08 (lead): yes, with knockback now. Each species has an adult mass, scaled with growth. A hit moves a light animal more than a heavy one. Carrying capacity and load slowing use it later. Answered 2026-12-09 (lead): the adult mass is the franchise mass scaled to the in-game body height (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg); Dilophosaurus keeps 400 kg. Mass also resists the push of an explosion. Resistance follows a capped log curve with a maximum of 1.0, so an animal of 3,162 kg or more (the adult Tyrannosaurus, Triceratops and Brachiosaurus) is not moved by a hit or a blast | Answered |
 | D742 | F2.1 | At what height does a swimming animal float? | Answered 2026-12-08 (lead): at a set waterline per species, start half the body under water, tuned per species. Answered 2026-12-09 (lead): the waterline of each species is set from its model. Each of the six species files writes `body.waterline` (start 0.5), and a playtest checks each species' float height | Answered |
@@ -10454,7 +10476,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D761 | R04 | Should a mount carry the keeper's supplies? | Answered 2026-12-08 (lead): mount storage is decided with riding (D487). Nothing now. Answered 2026-12-09 (lead, D807): mount storage joins R04 with riding. | Answered |
 | D762 | F2.1 | Can a player stand on the back of a large animal? | Answered 2026-12-08 (lead): yes, while it stands still. Answered 2026-12-09 (lead): an animal of 2,400 kg or more can be stood on: adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height. A player who slides off takes normal fall damage. A back beside a fence can still be stood on | Answered |
 | D763 | F2.1 | Do body sections push players and small animals? | Answered 2026-12-08 (lead): yes. Each body section gently pushes players and small animals aside, once per creature. Answered 2026-12-09 (lead): any small animal is pushed, the pusher's own young and herd mates included. The push has no safety guard: it can push into a fence, fire or lava, or off a ledge | Answered |
-| D764 | F2.2 | Do arrows stay stuck in a dinosaur? | Answered 2026-12-08 (lead): up to 24 arrows stay where they hit, move with the body and drop off over time. Answered 2026-12-09 (lead): an arrow that drops off falls visibly and leaves no entity and no item; a Piercing arrow leaves none; a carcass shows none | Answered |
+| D764 | F2.1 | Do arrows stay stuck in a dinosaur? | Answered 2026-12-08 (lead): up to 24 arrows stay where they hit, move with the body and drop off over time. Answered 2026-12-09 (lead): an arrow that drops off falls visibly and leaves no entity and no item; a Piercing arrow leaves none; a carcass shows none | Answered |
 | D765 | F2.5, F2.6 | Does an animal react when a warning display is aimed at it? | Answered 2026-12-09 (lead): yes. It gives way for up to 80 ticks, longer the closer it stood. No fight | Answered |
 | D766 | F2.5, F2.6 | What does an animal do when an animal of another herd or species crowds its personal space? | Answered 2026-12-09 (lead): it steps back for up to 40 ticks, warns for up to 80 and stops when the other leaves. No attack, no grudge; herd mates keep the feeding queue. Follow-ups: at a feeder or carcass the feeding queue wins, so an animal that holds a spot or a queue place is not shooed; a predator and its prey never crowd each other, and only the hunt and flee rules answer them | Answered |
 | D767 | F2.4 | Does a hungry animal take dropped food from under a larger animal? | Answered 2026-12-09 (lead): no. It skips the piece while a larger animal stands over it, and picks another or waits. Hunger keeps falling; feeders do not change. Follow-up: a parent never blocks the piece it dropped for its own young | Answered |
@@ -10887,3 +10909,4 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 - **2026-12-21 (lead: Egg Printer):** D970 to D976, D978, D980 to D983. F1.7: both upgrade slots under the egg, the Tyrannosaurus egg at 83 % in the printer, a 35 % ghost egg, the cable port comes in, 3 bone meal from a Cracked Artificial Egg, "Print failed" in red, four sounds picked by ear.
 - **2026-12-21 (lead: feeder before hunt):** D979. A hungry carnivore that knows a stocked feeder it can reach eats there and does not start a hunt.
 - **2026-12-21 (conflicts in the plan):** Two older rules now follow the newer answers. A run on land lasts energy ÷ 4 seconds (D969), and the 60 s of D260 holds for a swim sprint only. A chase that has started keeps its sprint below a third of stamina, and a hunter with an empty bar rests until it is full (D969). Rain, snow and snowy biomes no longer shrink detection (D723). The F2.0 feeder animation line follows the feeding timer (D193, D194). The `IS_HUNGRY` defect is gone from the F2.4 list, because the code already clears it. A hit Brachiosaurus skips its warning roar, as every species does after damage (F2.6).
+- **2026-12-22 (lead: dependencies by part):** Each package with parts names what every part waits for. Lines that made two packages wait for each other moved, with no change to the rules: the herd water trip, the failed-goal skip and the route stats to F2.5 part B, the far point in a closed pen (D739) to F2.6, and stuck arrows (D764) to F2.1 part B.

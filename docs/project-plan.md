@@ -34,6 +34,50 @@ flowchart LR
 - **Shared:** the 1085 include 31 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
 - **Not counted:** 1 asset that waits on a lead decision, and the guns, which are blocked.
 
+## What waits for what
+
+Packages that are not done. A package with parts has one row for each part. The full list, with the tasks that each part uses, is the "Depends on" list of each package in the Engineering backlog.
+
+| Package | Part | Waits for |
+| --- | --- | --- |
+| F1.8 Incubator | All | Nothing. It can start |
+| F1.12 Lab recipes and advancements | All | F1.8 |
+| F2.0 Behaviour model | Part A | F2.1 part A, F2.5 part A |
+| | Behaviour gene readers | Nothing. They can start |
+| | Feeding together | F2.0 part A, F2.4 |
+| | Contentment | F2.0 part A, F2.4 |
+| | Part B (proof) | The other parts of F2.0, F2.4, F2.5 part B, F2.6 |
+| F2.1 Species core | Part A | Nothing. It is in work |
+| | Part B | F2.1 part A, F2.5 part A, F2.0 part A, F2.2 |
+| | Part C | F2.1 part B |
+| F2.2 Appearance | All | F2.1 part A |
+| F2.3 Animations, sounds, effects | All | F2.1 part B, F2.2 |
+| F2.4 Needs | All | F2.1 part A, F2.5 part A, F2.0 part A, F2.0 behaviour gene readers |
+| F2.5 Herds and packs | Part A | F2.1 part A |
+| | Part B | F2.5 part A, F2.4, F2.0 part A, F2.1 part B, F2.2 |
+| F2.6 The player | All | F2.0 part A, F2.1, F2.4, F2.5, F2.7 |
+| F2.7 Special genes | All | F2.1, F2.4 |
+| F3.2 Power grid | All | M2 |
+| F3.1 Fences | All | M2, F3.2 |
+| F3.5 Fence gates | All | F3.1, F3.2 |
+| F3.3 Feeders | All | F3.1 |
+| F3.4 Park recipes | All | F3.1, F3.2, F3.3, F3.5 |
+| F4.1 Digsites and maps | All | M3 |
+| F4.2 Vehicles | All | M3 |
+| F4.3 Guns | All | Your decision D08 |
+| F4.4 Dinosaur cages | All | F4.2, F3.5, F2.1, F2.3, F2.6 |
+| BH.1 Cleanup and performance | All | M4 |
+| BH.3 Other-mod compatibility | All | BH.1 |
+| BH.2 Balance playtest and release | All | BH.1, BH.3 |
+| R01 Plants and wood sets | All | Beta released |
+| R02 Release 1 species | Land species | Beta released |
+| | Mosasaurus | R02 land species, R03 water part |
+| | Pteranodon | Beta released, and its clips |
+| R03 Release 1 systems | Water part | Beta released |
+| | Land species data | R02 land species |
+| | Pteranodon data | R02 Pteranodon |
+| R04 Taming | All | Beta released |
+
 ## Waiting on you
 
 Nothing blocks the M1 build. No draft, reading or flag waits for you. The full lists are in the Feature specs and the Decisions register.
