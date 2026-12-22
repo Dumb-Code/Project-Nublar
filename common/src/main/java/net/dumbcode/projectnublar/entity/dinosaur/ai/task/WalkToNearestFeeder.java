@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -23,7 +24,8 @@ import java.util.function.BiPredicate;
  * A hungry animal walks to the feeder its sensor found, if the feeder holds food it eats (meat for a meat-eater).
  * The walk target is set once per walk, to the block beside the feeder on the animal's side (a path to the feeder block
  * itself ends on its top), and the walk ends beside the feeder ({@link EatFromMeatFeeder#isBeside}) or, for a body that
- * comes no nearer, at the end of its path. The animal then eats when it is in eating reach
+ * comes no nearer, at the end of its path. It also ends in eating reach when another animal holds the body back
+ * ({@link #isHeldInReach}). The animal then eats when it is in eating reach
  * ({@link EatFromMeatFeeder#inReach}).
  * Before Task 41 every animal that had seen any feeder walked to it, the walk target was set again every tick, and the
  * walk ended 3 blocks out, where eating failed, so animals stood at the feeder and held their herd there.
@@ -35,6 +37,10 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
             .noMemory(MemoryModuleTypeInit.HUNTING.get())
             .hasMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
 
+    /** An animal that is held back trembles by up to 0.1 blocks; one that walks leaves a spot of this radius. */
+    private static final double STILL_BLOCKS = 0.25;
+    /** A walk is held back when the animal stays on one spot this long. */
+    private static final int STILL_TICKS = 20;
 
     protected BiPredicate<E, BlockPos> predicate = (entity, block) -> true;
     protected BiFunction<E, BlockPos, Float> speedMod = (owner, pos) -> 1f;
@@ -44,6 +50,9 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     protected BlockPos target = null;
     /** The block this walk heads for, beside {@link #target}. */
     protected BlockPos spot = null;
+    /** Where the animal was when it last left a spot, and how many ticks ago that was. */
+    private Vec3 lastPlace = Vec3.ZERO;
+    private int stillTicks;
 
     public WalkToNearestFeeder() {
         // It runs for the whole walk and ends by shouldKeepRunning, however long the walk takes.
@@ -82,19 +91,38 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     @Override
     protected void start(E entity) {
         this.spot = standingSpot(this.target, entity);
+        this.lastPlace = entity.position();
+        this.stillTicks = 0;
         BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
 
+    @Override
+    protected void tick(E entity) {
+        if (entity.position().closerThan(this.lastPlace, STILL_BLOCKS)) {
+            this.stillTicks++;
+        } else {
+            this.lastPlace = entity.position();
+            this.stillTicks = 0;
+        }
+    }
+
+    /** Whether the animal no longer gets nearer, with the feeder in eating reach. */
+    private boolean isHeldInReach(E entity) {
+        return this.stillTicks >= STILL_TICKS && EatFromMeatFeeder.inReach(entity, this.target);
+    }
+
     /**
-     * The walk goes on while the animal still wants food, is not yet beside the feeder, and the walk target is still
-     * this walk's. At the end of the path the walk target goes ({@code MoveToWalkTarget}).
+     * The walk goes on while the animal still wants food, is not yet beside the feeder and not held back in reach of
+     * it, and the walk target is still this walk's. At the end of the path the walk target goes
+     * ({@code MoveToWalkTarget}).
      */
     @Override
     protected boolean shouldKeepRunning(E entity) {
         WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
         return walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)
-                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.isBeside(entity, this.target);
+                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.isBeside(entity, this.target)
+                && !this.isHeldInReach(entity);
     }
 
     /**

@@ -42,6 +42,24 @@ class TurnBrakeTest {
         assertEquals(0.3, TurnBrake.modifier(0.3, SPEED, TURN, 180, 0.01));
     }
 
+    @Test
+    void aBodyAtThePlaceKeepsTheModifier() {
+        assertEquals(HUNT, TurnBrake.modifier(HUNT, SPEED, TURN, 0, 0));
+        assertEquals(HUNT, TurnBrake.modifier(HUNT, SPEED, TURN, 180, 0));
+    }
+
+    /**
+     * A hunt runs at 0.3097 blocks per tick, and 0.546 of the speed is left after each tick: 0.3097
+     * / 0.454 = 0.682. At 0.375 blocks per tick it is 0.826.
+     */
+    @Test
+    void aFasterBodyRollsFarther() {
+        assertEquals(0.682, TurnBrake.rollBlocks(HUNT, SPEED), 0.001);
+        double fasterSpeed = GroundSpeed.modifierFor(0.375, HUNT);
+        assertEquals(0.826, TurnBrake.rollBlocks(HUNT, fasterSpeed), 0.001);
+        assertEquals(0, TurnBrake.rollBlocks(0, SPEED));
+    }
+
     /**
      * Each place 1 to 3 blocks round the body: with the brake it gets there, without it circles.
      */

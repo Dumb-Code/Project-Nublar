@@ -22,6 +22,9 @@ import net.minecraft.world.phys.Vec3;
  * holds the food back.
  */
 public final class FeederReachGameTests {
+    /** An animal that is held back in reach eats before this many ticks are over. */
+    private static final int HELD_TICKS = 30;
+
     private FeederReachGameTests() {
         throw new AssertionError("No FeederReachGameTests instances");
     }
@@ -98,6 +101,33 @@ public final class FeederReachGameTests {
                     LandPathGameTests.FLOOR_Y + up,
                     block.defaultBlockState());
         }
+    }
+
+    /**
+     * A Triceratops stands at the feeder, so the Velociraptor behind it gets in reach but not
+     * beside the feeder. It must not wait for the end of its walk, which vanilla stops after 5 to 7
+     * seconds without progress.
+     */
+    public static void anAnimalThatAnotherHoldsBackEatsInReach(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        BlockPos pos = new BlockPos(8, LandPathGameTests.FLOOR_Y, LandPathGameTests.MIDDLE_ROW);
+        Meal.placeFeeder(helper, pos, Items.BEEF);
+        Dinosaur other = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), pos.east(), 1);
+        placeSide(helper, other, pos, 0.5);
+        Meal meal = new Meal(helper, EntityInit.VELOCIRAPTOR.get(), pos.east(9));
+        helper.startSequence()
+                .thenExecute(meal::start)
+                .thenWaitUntil(meal::assertKnowsFeeder)
+                .thenExecute(meal::makeHungry)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                EatFromMeatFeeder.inReach(meal.animal(), helper.absolutePos(pos)),
+                                "the animal is not in reach"))
+                .thenExecuteAfter(
+                        HELD_TICKS,
+                        () -> helper.assertTrue(meal.isEating(), "it waits in reach of the food"))
+                .thenExecute(meal::end)
+                .thenSucceed();
     }
 
     /**

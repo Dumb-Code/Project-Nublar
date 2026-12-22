@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -327,6 +328,38 @@ public final class BodyFit {
             }
         }
         return true;
+    }
+
+    /**
+     * Returns whether a body in a box touches a block that the path search refuses or takes only at a price, or
+     * stands on one: a hazard of the herd, a lit campfire, a cauldron of lava, honey, or a rail. The box must be free
+     * of collisions and stand on ground ({@link #fullSupport}).
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param box   the box of the body, with its bottom at the feet
+     */
+    public static boolean touchesHazard(BlockGetter level, AABB box) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int feet = Mth.floor(box.minY + EPSILON);
+        for (int bx = Mth.floor(box.minX + EPSILON); bx <= Mth.floor(box.maxX - EPSILON); bx++) {
+            for (int bz = Mth.floor(box.minZ + EPSILON); bz <= Mth.floor(box.maxZ - EPSILON); bz++) {
+                for (int by = Mth.floor(box.maxY - EPSILON); by > feet - NODE_GROUND_ROWS; by--) {
+                    BlockState state = level.getBlockState(cell.set(bx, by, bz));
+                    if (isAvoidedByPaths(state)) {
+                        return true;
+                    }
+                    if (by <= feet && !state.getCollisionShape(level, cell).isEmpty()) {
+                        break;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAvoidedByPaths(BlockState state) {
+        return !state.isAir() && (isHazard(state) || NodeEvaluator.isBurningBlock(state)
+                || state.is(Blocks.HONEY_BLOCK) || state.is(BlockTags.RAILS));
     }
 
     /**

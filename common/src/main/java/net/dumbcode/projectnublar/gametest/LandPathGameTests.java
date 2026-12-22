@@ -68,8 +68,11 @@ public final class LandPathGameTests {
     /** Ticks for a new animal to stand on the ground: it plans no path in the air. */
     static final int STAND_TICKS = 5;
 
-    /** Ticks in which an animal with no way to its goal has walked as far as it can. */
-    static final int NO_WAY_TICKS = 100;
+    /**
+     * Ticks in which an animal with no way to its goal has walked as far as it can. The slowest, a
+     * Triceratops hatchling, needs 121 to the bank.
+     */
+    static final int NO_WAY_TICKS = 130;
 
     /** The way of a hungry animal to its food. */
     private static final int MEAL_WALK_BLOCKS = 8;

@@ -6,7 +6,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnBrake;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -31,25 +30,24 @@ import org.jetbrains.annotations.Nullable;
  *       door that closes ends this at once. A path with no marked node reads no block for it.</li>
  *   <li><b>Places of the path</b> ({@link #followThePath}): a wide body reaches a path node where it walks to, and it
  *       walks on to the last one.</li>
- *   <li><b>Straight run</b> ({@link #straightToPrey}): on open ground a hunter runs straight at its prey, and not from
- *       block centre to block centre.</li>
+ *   <li><b>Straight run</b> ({@link #runStraight}): on open ground a hunter runs straight at a place farther
+ *       on along its path, and not from block centre to block centre.</li>
  *   <li><b>Turns</b> ({@link #turnSpeed}, {@link TurnBrake}): an animal slows down when the next place lies inside its
- *       turning circle, and at an edge it turns on the spot. Without this a large hunter walks round the place, also
- *       over an edge beside it.</li>
+ *       turning circle, and at an edge or a hazard it turns on the spot. Without this a large hunter walks round the
+ *       place, also over an edge beside it.</li>
  * </ul>
  */
 public class FenceAwareNavigation extends GroundPathNavigation {
 
     /** How near a wide body comes to the end of its path, in blocks on each axis. */
     private static final float END_TOLERANCE = 0.5F;
-    /** The longest lane that is tested for a straight run at the prey, in blocks. */
-    private static final double LANE_BLOCKS = 4.0;
-    /** The path of a hunt ends this near to the prey, in blocks: the prey can have moved on since it was made. */
-    private static final double PREY_PATH_BLOCKS = 4.0;
-    /** In a wider turn than this an animal looks for an edge, in degrees. */
-    private static final double EDGE_TURN_DEGREES = 30.0;
-    /** How far it looks: a body at the speed of a hunt rolls on for 0.4 blocks. */
-    private static final double EDGE_LOOK_BLOCKS = 0.6;
+    /** The longest straight run of a hunter, in blocks. */
+    private static final int STRAIGHT_BLOCKS = 4;
+    /** A place of the path this much higher or lower than the body can lie on another floor. In blocks. */
+    private static final double LEVEL_BLOCKS = 1.0;
+
+    /** The place that a hunter last chose for a straight run, on the path of that time. */
+    private @Nullable Node straightPlace;
 
     public FenceAwareNavigation(Mob mob, Level level) {
         super(mob, level);
@@ -102,9 +100,14 @@ public class FenceAwareNavigation extends GroundPathNavigation {
      *
      * <p>A wide body walks on to {@link #END_TOLERANCE} from the last node; vanilla's half body width would end the
      * path of the widest species more than a block before it.
+     *
+     * <p>For a hunter the next place is the farthest one that it can run straight at.
      */
     @Override
     protected void followThePath() {
+        if (this.mob.getTarget() != null) {
+            this.runStraight();
+        }
         Vec3 feet = this.getTempMobPos();
         Vec3 place = this.path.getNextEntityPos(this.mob);
         float width = this.mob.getBbWidth();
@@ -134,8 +137,8 @@ public class FenceAwareNavigation extends GroundPathNavigation {
     }
 
     /**
-     * Vanilla walks to the next path node. Near an open door the body walks on the door's line instead, a hunter on
-     * open ground runs straight at its prey, and in a turn the body slows down.
+     * Vanilla walks to the next path node. Near an open door the body walks on the door's line instead, and in a turn
+     * it slows down.
      */
     @Override
     public void tick() {
@@ -145,9 +148,6 @@ public class FenceAwareNavigation extends GroundPathNavigation {
         }
         MoveControl<?> control = this.mob.getMoveControl();
         Vec3 aim = DoorAim.steer(this.level, this.path, this.mob.position(), this.mob.getBbWidth());
-        if (aim == null) {
-            aim = this.straightToPrey();
-        }
         if (aim != null) {
             control.setWantedPosition(aim.x, this.getGroundY(aim), aim.z, this.speedModifier);
         }
@@ -158,44 +158,75 @@ public class FenceAwareNavigation extends GroundPathNavigation {
     }
 
     /**
-     * Returns the place to run to on a straight lane to the attack target, or {@code null} for none. A path goes from
-     * block centre to block centre, so behind prey that flees at a slant to the grid it bends at most of its places. A
-     * body that turns slowly swings from side to side on it and loses a tenth of its speed.
-     *
-     * <p>The lane must be free and level, with ground under all of it. It is the box round the way, so it is wider
-     * than the way itself.
+     * Ends the path. Vanilla keeps a new plan that it still owes; here that plan belongs to the hunt that ends, and
+     * the animal would walk to the old place of its prey.
      */
-    private @Nullable Vec3 straightToPrey() {
-        LivingEntity prey = this.mob.getTarget();
-        if (prey == null || !this.path.canReach()
-                || !this.path.getTarget().closerThan(prey.blockPosition(), PREY_PATH_BLOCKS)) {
-            return null;
-        }
-        Vec3 way = prey.position().subtract(this.mob.position()).multiply(1, 0, 1);
-        if (way.length() > LANE_BLOCKS) {
-            way = way.normalize().scale(LANE_BLOCKS);
-        }
-        AABB lane = this.mob.getBoundingBox().expandTowards(way);
-        boolean isOpen = this.level.noCollision(this.mob, lane) && BodyFit.fullSupport(this.level, lane);
-        return isOpen ? this.mob.position().add(way) : null;
+    @Override
+    public void stop() {
+        super.stop();
+        this.hasDelayedRecomputation = false;
+        this.straightPlace = null;
     }
 
     /**
-     * Returns the speed modifier for the way to a place. A body moves along its heading while it turns, so at an edge
-     * it turns on the spot; elsewhere {@link TurnBrake} gives the speed.
+     * Makes the farthest place of the path that the body can run straight at the next one. A path goes from block
+     * centre to block centre, so behind prey that flees at a slant to the grid it bends at most of its places. A body
+     * that turns slowly swings from side to side on it and loses a tenth of its speed.
+     */
+    private void runStraight() {
+        int next = this.path.getNextNodeIndex();
+        for (int i = Math.min(next + STRAIGHT_BLOCKS, this.path.getNodeCount() - 1); i > next; i--) {
+            if (this.isStraightWayFree(this.path.getEntityPosAtNode(this.mob, i))) {
+                this.path.setNextNodeIndex(i);
+                this.straightPlace = this.path.getNode(i);
+                return;
+            }
+        }
+        if (this.path.getNextNode() == this.straightPlace
+                && !this.isStraightWayFree(this.path.getNextEntityPos(this.mob))) {
+            // The body was pushed aside, or a block changed. Vanilla plans a new path at its next tick.
+            this.hasDelayedRecomputation = true;
+        }
+    }
+
+    /**
+     * Whether the way to a place is short, free and level, with ground under all of it and no block that the path
+     * search avoids. The lane is the box round the way, so it is wider than the way itself.
+     */
+    private boolean isStraightWayFree(Vec3 place) {
+        Vec3 way = place.subtract(this.mob.position());
+        if (Math.abs(way.y) > LEVEL_BLOCKS || way.horizontalDistanceSqr() > STRAIGHT_BLOCKS * STRAIGHT_BLOCKS) {
+            return false;
+        }
+        AABB lane = this.mob.getBoundingBox().expandTowards(way.x, 0, way.z);
+        return this.level.noCollision(this.mob, lane) && BodyFit.fullSupport(this.level, lane)
+                && !BodyFit.touchesHazard(this.level, lane);
+    }
+
+    /**
+     * Returns the speed modifier for the way to a place. A body moves along its heading while it turns, so a turn that
+     * takes more than one tick is made on the spot before an edge or a hazard; elsewhere {@link TurnBrake} gives the
+     * speed.
      */
     private double turnSpeed(Dinosaur dinosaur, double x, double z) {
         double dx = x - dinosaur.getX();
         double dz = z - dinosaur.getZ();
         double yaw = Math.toDegrees(Mth.atan2(dz, dx)) - 90;
         double angle = Mth.wrapDegrees(yaw - dinosaur.getYRot());
-        if (Math.abs(angle) > EDGE_TURN_DEGREES) {
-            Vec3 ahead = Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(EDGE_LOOK_BLOCKS);
-            if (!BodyFit.fullSupport(this.level, dinosaur.getBoundingBox().move(ahead))) {
-                return 0;
-            }
+        double maxTurn = dinosaur.maxTurnDegrees();
+        double speed = dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        if (Math.abs(angle) > maxTurn && this.rollsIntoDanger(dinosaur, speed)) {
+            return 0;
         }
-        return TurnBrake.modifier(this.speedModifier, dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED),
-                dinosaur.maxTurnDegrees(), angle, Math.sqrt(dx * dx + dz * dz));
+        return TurnBrake.modifier(this.speedModifier, speed, maxTurn, angle, Math.sqrt(dx * dx + dz * dz));
+    }
+
+    /** Whether the body would go on over an edge, or into a hazard that it does not touch yet. */
+    private boolean rollsIntoDanger(Dinosaur dinosaur, double speed) {
+        AABB body = dinosaur.getBoundingBox();
+        double roll = TurnBrake.rollBlocks(this.speedModifier, speed);
+        AABB ahead = body.move(Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll));
+        return !BodyFit.fullSupport(this.level, ahead)
+                || (BodyFit.touchesHazard(this.level, ahead) && !BodyFit.touchesHazard(this.level, body));
     }
 }
