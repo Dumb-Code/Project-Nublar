@@ -1988,7 +1988,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 ## Incubator
 
-The fourth lab machine. It warms 3, 6 or 9 eggs on a leaf bed while a robotic arm turns them.
+The fourth lab machine. It warms up to 9 eggs on a leaf bed while a robotic arm turns them.
 Milestone: Fossil to egg.
 
 ### References
