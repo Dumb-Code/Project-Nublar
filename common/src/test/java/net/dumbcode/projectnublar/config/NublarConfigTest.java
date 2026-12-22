@@ -630,6 +630,42 @@ class NublarConfigTest {
                 .forEach(NublarConfigTest::assertSequencerTankBuckets);
     }
 
+    @Test
+    void thePrinterKeysHaveTheirDefaultsAndRanges() {
+        Map.of("base", 10, "iron", 8, "gold", 6, "diamond", 4).forEach((chip, minutes) ->
+                assertCommonInt("printer.minutes." + chip, minutes, 1, 120));
+        Map.of("base", 20, "iron", 26, "gold", 37, "diamond", 58).forEach((chip, draw) ->
+                assertCommonInt("power.machine_draw.printer." + chip, draw, 0, 10_000));
+        assertCommonInt("printer.bone_meal_per_egg", 16, 1, 30);
+        String path = "printer.break_chance";
+        assertEquals(0.10, (double) commonDefault(path), TOLERANCE, path);
+        ModConfigSpec.Range<Double> range = valueSpec(NublarConfig.COMMON_SPEC, path).getRange();
+        assertEquals(0.0, range.getMin(), TOLERANCE, path);
+        assertEquals(1.0, range.getMax(), TOLERANCE, path);
+    }
+
+    @Test
+    void thePrinterReadsEachChipAndUsesDiamondAboveTierThree() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        List<String> chips = List.of("base", "iron", "gold", "diamond");
+        for (int tier = 0; tier < chips.size(); tier++) {
+            common.set("printer.minutes." + chips.get(tier), 12 - tier);
+            common.set("power.machine_draw.printer." + chips.get(tier), 50 + tier);
+        }
+        common.set("printer.break_chance", 0.25);
+        common.set("printer.bone_meal_per_egg", 30);
+        withCommonFile(common, () -> {
+            for (int tier = 0; tier < chips.size(); tier++) {
+                assertEquals(12 - tier, NublarConfig.printerMinutes(tier));
+                assertEquals(50 + tier, NublarConfig.printerDrawFePerTick(tier));
+            }
+            assertEquals(9, NublarConfig.printerMinutes(4));
+            assertEquals(53, NublarConfig.printerDrawFePerTick(4));
+            assertEquals(0.25, NublarConfig.printerBreakChance(), TOLERANCE);
+            assertEquals(30, NublarConfig.printerBoneMealPerEgg());
+        });
+    }
+
     private static void assertCommonInt(String path, int expected, int min, int max) {
         assertEquals(expected, commonDefault(path), path);
         assertRange(NublarConfig.COMMON_SPEC, path, min, max);
