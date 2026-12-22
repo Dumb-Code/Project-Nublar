@@ -1,0 +1,450 @@
+package net.dumbcode.projectnublar.client.machine;
+
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.GeoBlockRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Bolt;
+import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/** The Large Generator's model, mechanical parts and live displays. Client render thread only. */
+public final class LargeGeneratorRenderer
+        extends GeoBlockRenderer<LargeGeneratorBlockEntity, BlockEntityRenderState> {
+    private static final Identifier MODEL = Constants.modLoc("block/large_generator");
+    private static final Identifier LIT = Constants.modLoc("textures/block/large_generator.png");
+    private static final Identifier DARK =
+            Constants.modLoc("textures/block/large_generator_dark.png");
+    private static final Identifier GLOW =
+            Constants.modLoc("textures/block/large_generator_glow.png");
+    private static final DataTicket<Identifier> TEXTURE =
+            DataTicket.create("projectnublar_large_generator_texture", Identifier.class);
+    private static final DataTicket<View> VIEW =
+            DataTicket.create("projectnublar_large_generator_view", View.class);
+    private static final int GLOW_ORDER = 3;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final double CENTRE_X = 0.5;
+    private static final double CENTRE_Z = -1.5;
+    private static final double BOX_MARGIN = 0.5;
+
+    private final RenderType glow = RenderTypes.entityTranslucentEmissive(GLOW);
+    private final Map<LargeGeneratorBlockEntity, View> views = new WeakHashMap<>();
+    private final Set<BakedGeoModel> warnedModels = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Creates the renderer shared by all Large Generator cores. */
+    public LargeGeneratorRenderer(BlockEntityRendererProvider.Context context) {
+        super(context, new Model());
+    }
+
+    @Override
+    public void adjustRenderPose(RenderPassInfo<BlockEntityRenderState> pass) {
+        super.adjustRenderPose(pass);
+        pass.poseStack().translate(CENTRE_X, 0, CENTRE_Z);
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
+    public boolean shouldRender(LargeGeneratorBlockEntity generator, Vec3 cameraPosition) {
+        return Minecraft.getInstance()
+                .gameRenderer
+                .mainCamera()
+                .getCullFrustum()
+                .isVisible(getRenderBoundingBox(generator));
+    }
+
+    /** Returns the padded footprint for NeoForge's culling test and our test on both loaders. */
+    public AABB getRenderBoundingBox(LargeGeneratorBlockEntity generator) {
+        return view(generator).box;
+    }
+
+    static AABB renderBox(BlockPos core, Direction facing) {
+        return LargeGeneratorCells.footprint(core, facing).inflate(BOX_MARGIN);
+    }
+
+    private View view(LargeGeneratorBlockEntity generator) {
+        Direction facing = generator.getBlockState().getValue(LargeGeneratorBlock.FACING);
+        View view = views.get(generator);
+        if (view == null) {
+            view = new View(generator.getBlockPos(), facing);
+            views.put(generator, view);
+        } else if (view.facing != facing) {
+            view.facing = facing;
+            view.box = renderBox(generator.getBlockPos(), facing);
+        }
+        return view;
+    }
+
+    @Override
+    public void addRenderData(
+            LargeGeneratorBlockEntity generator,
+            @Nullable Void relatedObject,
+            BlockEntityRenderState state,
+            float partialTick) {
+        View view = view(generator);
+        generator.read(view.reading, partialTick);
+        state.addGeckolibData(TEXTURE, LargeGeneratorDisplay.powered(view.reading) ? LIT : DARK);
+        Level level = generator.getLevel();
+        if (level instanceof BlockAndTintGetter blocks) {
+            long tick = level.getGameTime();
+            view.seconds = (tick + (double) partialTick) / SharedConstants.TICKS_PER_SECOND;
+            view.draws.lighting.sample(
+                    blocks, generator.getBlockPos(), generator.getBlockState(), tick);
+            state.addGeckolibData(VIEW, view);
+        }
+    }
+
+    @Override
+    public void submitRenderTasks(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            OrderedSubmitNodeCollector tasks,
+            @Nullable RenderType renderType) {
+        View view = pass.getGeckolibData(VIEW);
+        if (renderType == null || view == null || pass.model().isMissingno()) {
+            super.submitRenderTasks(pass, tasks, renderType);
+            return;
+        }
+        view.draws.submit(pass, tasks, renderType, pass.renderColor());
+    }
+
+    @Override
+    public void adjustModelBonesForRender(
+            RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
+        View view = pass.getGeckolibData(VIEW);
+        if (view == null || pass.model().isMissingno()) {
+            return;
+        }
+        // Even snapshots.get(GeoBone) falls back to a name lookup and a new snapshot.
+        Pose pose = view.pose;
+        if (pose == null || pose.model != pass.model()) {
+            pose = newPose(pass.model());
+            view.pose = pose;
+            view.draws.bind(pose.snapshots);
+        }
+        pose.update(view.reading, view.seconds);
+    }
+
+    Pose newPose(BakedGeoModel model) {
+        Binding binding = new Binding(model);
+        Pose pose = new Pose(model, binding);
+        if (!binding.missing.isEmpty() && warnedModels.add(model)) {
+            Constants.LOG.warn(
+                    "Model {} is missing Large Generator bones {}", MODEL, binding.missing);
+        }
+        return pose;
+    }
+
+    @Override
+    public void applyRenderLayers(
+            RenderPassInfo<BlockEntityRenderState> pass, SubmitNodeCollector tasks) {
+        super.applyRenderLayers(pass, tasks);
+        View view = pass.getGeckolibData(VIEW);
+        if (view == null || !pass.willRender() || pass.model().isMissingno()) {
+            return;
+        }
+
+        // Task 9 adds the hull tint and lime overlay here, between the base and glow.
+        if (LIT.equals(pass.getGeckolibData(TEXTURE))) {
+            view.draws.submit(pass, tasks.order(GLOW_ORDER), glow, WHITE);
+        }
+    }
+
+    /** The core owns no client data. Its weak map entry lives through the last queued draw. */
+    private static final class View {
+        private final Reading reading = new Reading();
+        private final PosedDraw.Pool draws =
+                new PosedDraw.Pool(new BlockFaceLighting(Services.PLATFORM::blendsSlopedFaceShade));
+        private Direction facing;
+        private AABB box;
+        private double seconds;
+        private @Nullable Pose pose;
+
+        View(BlockPos core, Direction facing) {
+            this.facing = facing;
+            this.box = renderBox(core, facing);
+        }
+    }
+
+    /** Resolves a view's bones at setup. Only present bones take part in a deferred draw. */
+    private static final class Binding {
+        private static final int SEGMENTS = 7;
+        private final Map<String, GeoBone> byName;
+        private final List<BoneSnapshot> present = new ArrayList<>();
+        private final List<String> missing = new ArrayList<>();
+
+        Binding(BakedGeoModel model) {
+            byName = model.boneLookup().get();
+        }
+
+        private @Nullable BoneSnapshot bone(String name) {
+            GeoBone found = byName.get(name);
+            if (found == null) {
+                missing.add(name);
+                return null;
+            }
+            BoneSnapshot snapshot = BoneSnapshot.create(found);
+            present.add(snapshot);
+            return snapshot;
+        }
+
+        private @Nullable BoneSnapshot raised(String name, float z) {
+            BoneSnapshot snapshot = bone(name);
+            return snapshot == null ? null : snapshot.setTranslateZ(z);
+        }
+
+        private BoneSnapshot[] digit(String prefix) {
+            BoneSnapshot[] segments = new BoneSnapshot[SEGMENTS];
+            for (int i = 0; i < segments.length; i++) {
+                segments[i] = bone(prefix + (char) ('a' + i));
+            }
+            return segments;
+        }
+    }
+
+    /** One generator's reusable pose for one baked model. */
+    static final class Pose {
+        private static final int DRAWERS = 7;
+        private final BakedGeoModel model;
+        final List<BoneSnapshot> snapshots;
+        private final @Nullable BoneSnapshot screen;
+        private final Display stored;
+        private final Display output;
+        private final Display fuel;
+        private final @Nullable BoneSnapshot outputDigits;
+        private final @Nullable BoneSnapshot overloadMeter;
+        private final @Nullable BoneSnapshot boltOn;
+        private final @Nullable BoneSnapshot boltPulse;
+        private final @Nullable BoneSnapshot boltOff;
+        private final @Nullable BoneSnapshot boltOverload;
+        private final BoneSnapshot[] drawers = new BoneSnapshot[DRAWERS];
+        private final BoneSnapshot[] lights;
+        private final BoneSnapshot[] tailAndMarker;
+        private final BoneSnapshot[] ports;
+        private final @Nullable BoneSnapshot harness;
+        private final @Nullable BoneSnapshot charged;
+        private final @Nullable BoneSnapshot closed;
+        private final @Nullable BoneSnapshot close;
+        private final @Nullable BoneSnapshot open;
+        private final @Nullable BoneSnapshot pump;
+        private final @Nullable BoneSnapshot body;
+        private final BoneSnapshot[] doors;
+
+        private Pose(BakedGeoModel model, Binding binding) {
+            this.model = model;
+            screen = binding.bone("screen_content");
+            stored = new Display(binding, "stored");
+            output = new Display(binding, "output");
+            fuel = new Display(binding, "fuel");
+            outputDigits = binding.bone("digits_output");
+            overloadMeter =
+                    binding.raised("meter_output_overload", LargeGeneratorDisplay.OVERLOAD_METER_Z);
+            boltOn = binding.bone("screen_bolt_on");
+            boltPulse = binding.raised("screen_bolt_pulse", LargeGeneratorDisplay.BOLT_Z);
+            boltOff = binding.raised("screen_bolt_off", LargeGeneratorDisplay.BOLT_Z);
+            boltOverload = binding.raised("screen_bolt_overload", LargeGeneratorDisplay.BOLT_Z);
+            for (int i = 0; i < drawers.length; i++) {
+                drawers[i] = binding.bone("sector_" + (i + 1));
+            }
+            lights = headAndStatusLights(binding);
+            tailAndMarker =
+                    new BoneSnapshot[] {
+                        binding.bone("light_tail_left_bottom"),
+                        binding.bone("light_tail_left_top"),
+                        binding.bone("light_tail_right_bottom"),
+                        binding.bone("light_tail_right_top"),
+                        binding.bone("light_marker_left"),
+                        binding.bone("light_marker_right")
+                    };
+            ports =
+                    new BoneSnapshot[] {
+                        binding.bone("light_port_left"), binding.bone("light_port_right")
+                    };
+            harness = binding.bone("light_harness");
+            charged = binding.bone("flag_charged");
+            closed = binding.bone("flag_closed");
+            close = binding.bone("button_close");
+            open = binding.bone("button_open");
+            pump = binding.bone("breaker_pump");
+            body = binding.bone("body");
+            doors =
+                    new BoneSnapshot[] {
+                        binding.bone("door_left_front"),
+                        binding.bone("door_left_rear"),
+                        binding.bone("door_right_front"),
+                        binding.bone("door_right_rear")
+                    };
+            snapshots = List.copyOf(binding.present);
+        }
+
+        private static BoneSnapshot[] headAndStatusLights(Binding binding) {
+            return new BoneSnapshot[] {
+                binding.bone("light_head_left"),
+                binding.bone("light_head_right"),
+                binding.bone("light_status_left_front"),
+                binding.bone("light_status_left_rear"),
+                binding.bone("light_status_right_front"),
+                binding.bone("light_status_right_rear"),
+                binding.bone("light_status_rear"),
+                binding.bone("light_status_roof")
+            };
+        }
+
+        void update(Reading reading, double seconds) {
+            show(screen, LargeGeneratorDisplay.screenShown(reading));
+            stored.set(
+                    LargeGeneratorDisplay.storedShown(reading),
+                    LargeGeneratorDisplay.storedNumber(reading),
+                    LargeGeneratorDisplay.storedMeter(reading));
+            output.set(
+                    LargeGeneratorDisplay.outputShown(reading),
+                    LargeGeneratorDisplay.outputNumber(reading),
+                    LargeGeneratorDisplay.outputMeter(reading));
+            fuel.set(
+                    LargeGeneratorDisplay.fuelShown(reading),
+                    LargeGeneratorDisplay.fuelNumber(reading),
+                    LargeGeneratorDisplay.fuelMeter(reading));
+            show(outputDigits, LargeGeneratorDisplay.outputDigitsShown(reading));
+            show(overloadMeter, LargeGeneratorDisplay.overloadMeterShown(reading));
+
+            Bolt bolt = LargeGeneratorDisplay.bolt(reading);
+            show(boltOn, bolt == Bolt.ON);
+            show(boltPulse, bolt == Bolt.ON_PULSE);
+            show(boltOff, bolt == Bolt.OFF);
+            show(boltOverload, bolt == Bolt.OVERLOAD);
+
+            for (int i = 0; i < drawers.length; i++) {
+                show(drawers[i], LargeGeneratorDisplay.drawerShown(reading, i + 1));
+            }
+            showAll(lights, LargeGeneratorDisplay.lightsShown(reading));
+            showAll(tailAndMarker, LargeGeneratorDisplay.tailAndMarkerShown(reading));
+            showAll(ports, LargeGeneratorDisplay.portLampsShown(reading));
+            show(harness, LargeGeneratorDisplay.harnessShown(reading));
+            moveParts(reading, seconds);
+        }
+
+        private void moveParts(Reading reading, double seconds) {
+            show(charged, LargeGeneratorDisplay.chargedFlagShown(reading));
+            show(closed, LargeGeneratorDisplay.closedFlagShown(reading));
+            press(close, LargeGeneratorDisplay.closePressed(reading));
+            press(open, LargeGeneratorDisplay.openPressed(reading));
+            if (pump != null) {
+                pump.setRotZ((float) Math.toRadians(LargeGeneratorDisplay.pumpDegrees(reading)));
+            }
+
+            float x = (float) Math.toRadians(LargeGeneratorDisplay.shakeXDegrees(reading, seconds));
+            float z = (float) Math.toRadians(LargeGeneratorDisplay.shakeZDegrees(reading, seconds));
+            float lift = LargeGeneratorDisplay.doorLiftPixels(reading, seconds);
+            if (body != null) {
+                body.setRotation(x, 0, z);
+            }
+            for (BoneSnapshot door : doors) {
+                if (door != null) {
+                    door.setRotation(x, 0, z).setTranslateY(lift);
+                }
+            }
+        }
+
+        private static void press(@Nullable BoneSnapshot button, boolean pressed) {
+            if (button != null) {
+                button.setTranslateX(pressed ? LargeGeneratorDisplay.BUTTON_PRESS_X : 0);
+            }
+        }
+
+        private static void showAll(BoneSnapshot[] group, boolean visible) {
+            for (BoneSnapshot bone : group) {
+                show(bone, visible);
+            }
+        }
+    }
+
+    private static void show(@Nullable BoneSnapshot bone, boolean visible) {
+        if (bone != null) {
+            bone.skipRender(!visible).skipChildrenRender(!visible);
+        }
+    }
+
+    private static final class Display {
+        private final @Nullable BoneSnapshot parent;
+        private final @Nullable BoneSnapshot meter;
+        private final BoneSnapshot[] tens;
+        private final BoneSnapshot[] ones;
+
+        Display(Binding binding, String kind) {
+            parent = binding.bone("display_" + kind);
+            meter = binding.bone("meter_" + kind);
+            tens = binding.digit("digit_" + kind + "_tens_");
+            ones = binding.digit("digit_" + kind + "_ones_");
+        }
+
+        void set(boolean visible, int number, float scale) {
+            show(parent, visible);
+            show(meter, scale > 0);
+            // PoseStack divides by the scale even when the cube will be skipped.
+            if (meter != null) {
+                meter.setScaleY(scale > 0 ? scale : 1);
+            }
+            // A negative glyph represents a dash in both positions.
+            setDigit(tens, number < 0 ? number : number / 10);
+            setDigit(ones, number % 10);
+        }
+
+        private static void setDigit(BoneSnapshot[] segments, int glyph) {
+            for (int i = 0; i < segments.length; i++) {
+                show(segments[i], LargeGeneratorDisplay.segmentShown(glyph, (char) ('a' + i)));
+            }
+        }
+    }
+
+    private static final class Model extends GeoModel<LargeGeneratorBlockEntity> {
+        @Override
+        public Identifier getModelResource(GeoRenderState state) {
+            return MODEL;
+        }
+
+        @Override
+        public Identifier getTextureResource(GeoRenderState state) {
+            return state.getOrDefaultGeckolibData(TEXTURE, DARK);
+        }
+
+        @Override
+        public Identifier getAnimationResource(LargeGeneratorBlockEntity generator) {
+            // Required by GeoModel. The core has no controller, so this id is never loaded.
+            return MODEL;
+        }
+    }
+}

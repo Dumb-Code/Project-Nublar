@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -106,6 +107,8 @@ public final class NeoForgeClientEvents {
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.LARGE_GENERATOR_BLOCK_ENTITY.get(),
+                LargeGeneratorRenderer::new);
     }
 
     /**
