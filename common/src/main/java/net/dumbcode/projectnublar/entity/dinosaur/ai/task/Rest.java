@@ -15,7 +15,9 @@ import java.util.Set;
 /**
  * The animal sits down, then rests. It starts when the animal is tired, or when its sleep window has begun
  * ({@link HerdNeeds#sleepsNow}, Task 42). In its sleep window it sleeps on until the window ends; outside it, it
- * gets up at full stamina. A starving or dehydrated animal gets up at once, in its window too, to eat or drink.
+ * gets up at full stamina. A starving or dehydrated animal gets up at once, in its window too, to
+ * eat or drink; a tired one ({@link DinoNeedsUtils#isTired}) first rests until it is no longer
+ * tired.
  *
  * @param <E> the dinosaur that rests
  */
@@ -40,7 +42,9 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         super.tick(dinosaur);
 
         // Hunger or thirst at zero gets the animal up, in its sleep window too (Task 42), so it goes to eat or drink.
-        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur)) {
+        // Not while it is tired (F2.1): a starving hunter that ran its stamina empty would never get
+        // stamina back.
+        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur) && !DinoNeedsUtils.isTired(dinosaur)) {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
             BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get(), true);
             DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);

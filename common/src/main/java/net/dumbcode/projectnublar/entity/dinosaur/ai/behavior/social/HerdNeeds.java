@@ -40,8 +40,8 @@ public final class HerdNeeds {
         return sitting || resting || rising || restingMemory || gettingUpMemory;
     }
 
-    /** {@link #isDown} for an animal. */
-    static boolean isDown(Dinosaur dinosaur) {
+    /** Returns whether an animal is down: it sits down, rests or gets up. */
+    public static boolean isDown(Dinosaur dinosaur) {
         return isDown(dinosaur.isSitting(), dinosaur.isResting(), dinosaur.isRising(),
                 BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get()),
                 BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get()));
@@ -56,8 +56,8 @@ public final class HerdNeeds {
      * Task 42 (backlog F2.0 "Sleep windows"): the animal lies down because its sleep window has begun, tired or
      * not. {@code Rest} starts on this or on tiredness, and keeps the sleeper down until the window ends. The rule
      * is the same for a solo animal, a leader and a member. No sleep starts while the animal gets up, off dry
-     * ground, with an empty hunger or thirst bar (it must eat or drink; {@code Rest} also gets it up then), or
-     * while its herd travels: a roaming leader lies down through the journey pause ({@link #lieDown}), and an
+     * ground, with an empty hunger or thirst bar (it must eat or drink; {@code Rest} also gets it up then,
+     * unless it is tired), or while its herd travels: a roaming leader lies down through the journey pause ({@link #lieDown}), and an
      * urgent trip ends before the herd sleeps.
      *
      * @param inSleepWindow        the day time is in the species' sleep window

@@ -13,12 +13,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.data.CladeResolution;
 import net.dumbcode.projectnublar.data.ReloadHooks;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PreyRules;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LargeCarnivoreFight;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -27,6 +30,7 @@ import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -48,14 +52,14 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the prey lists and the clade tags (F2.1): which animals a Tyrannosaurus hunts. Run a
- * test with {@code /test run projectnublar:<name>}, where the name is the method name in lower
- * case.
+ * GameTests of the prey lists and the clade tags (F2.1): which animals a Tyrannosaurus hunts, and
+ * of the end of a chase: a hunter with an empty stamina bar gives up and rests. Run a test with
+ * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
  *
  * <p>The hunter has its AI and picks its target itself; the prey has none, so it stays in its
  * place. Each test needs an environment of its own: a hunter sees 35 blocks far, so it could find
- * the animals of a test that runs beside it. The three tests with a test data pack change the
- * clades of the whole server, so they run only on the GameTest server ({@link TestPack}).
+ * the animals of a test that runs beside it. The four tests with a test data pack change the clades
+ * of the whole server, so they run only on the GameTest server ({@link TestPack}).
  */
 public final class PreyGameTests {
     /** First walkable layer of the arena. */
@@ -82,7 +86,13 @@ public final class PreyGameTests {
     /** The most ticks from a clade that changes to the end of the hunt. */
     private static final int DROP_TICKS = 20;
 
-    /** The morning of day 0. The save data of {@link #loadHunter} is of the same day. */
+    /** The most ticks from the end of a rest to the next hunt. The hunter first gets up. */
+    private static final int NEXT_HUNT_TICKS = 200;
+
+    /**
+     * The morning of day 0, outside the sleep windows of every species. At noon a Velociraptor
+     * sleeps. The save data of {@link #loadAnimal} is of the same day.
+     */
     private static final long MORNING = 1_000L;
 
     private static final String HUNGER_BAR_KEY = "hunger_bar";
@@ -135,15 +145,15 @@ public final class PreyGameTests {
     }
 
     /**
-     * Not even when it starves. A cow that comes later is hunted, which proves that the hunter was
-     * ready to hunt.
+     * A Tyrannosaurus avoids its own kind. A cow that comes later is hunted, which proves that the
+     * hunter was ready to hunt.
      */
-    public static void aTyrannosaurusNeverHuntsATyrannosaurus(GameTestHelper helper) {
+    public static void aHungryTyrannosaurusDoesNotHuntATyrannosaurus(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
         HerdGameTests.removeLeftoverDinosaurs(helper);
         Dinosaur other =
                 GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), PREY_POS, 1);
-        Dinosaur hunter = loadHunter(helper, STARVING);
+        Dinosaur hunter = loadHunter(helper, HUNGRY);
         Mob[] cow = new Mob[1];
         helper.startSequence()
                 .thenExecuteFor(
@@ -160,8 +170,43 @@ public final class PreyGameTests {
     }
 
     /**
+     * No shipped species has a {@code never_attacks} list, so a data pack gives the Tyrannosaurus
+     * one, and puts the pig into its clade. A cow that comes later is hunted.
+     */
+    public static void aTestPackCladeInNeverAttacksIsNeverHuntedAlsoByAStarvingHunter(
+            GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        TestPack pack = new TestPack(helper);
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Mob pig = spawnPrey(helper, EntityTypes.PIG, PREY_POS);
+        Dinosaur[] hunter = new Dinosaur[1];
+        Mob[] cow = new Mob[1];
+        helper.startSequence()
+                .thenExecute(
+                        pack.step(() -> {
+                            CladeResolution.rebuild(
+                                    TestPack.load(Map.of("test_clade", TestPack.PIG_TAG)));
+                            pack.setNeverAttacks(
+                                    EntityInit.TYRANNOSAURUS_REX.get(), List.of("test_clade"));
+                            hunter[0] = loadHunter(helper, STARVING);
+                        }))
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        pack.step(() -> {
+                            assertHuntsNothing(helper, hunter[0]);
+                            helper.assertFalse(
+                                    PreyRules.mayHunt(hunter[0], pig),
+                                    "the lists of a Tyrannosaurus allow a hunt of the pig");
+                        }))
+                .thenExecute(() -> cow[0] = spawnPrey(helper, EntityTypes.COW, LATE_PREY_POS))
+                .thenWaitUntil(() -> assertHunts(helper, hunter[0], cow[0]))
+                .thenExecute(pack::restore)
+                .thenSucceed();
+    }
+
+    /**
      * The fight over a place is no hunt, so the prey lists do not end it, although a Tyrannosaurus
-     * never hunts a Tyrannosaurus.
+     * hunts a Tyrannosaurus only when it starves.
      */
     public static void twoAdultTyrannosaurusStillFightOverTheirPlace(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
@@ -319,6 +364,113 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /** The hunter gives up when its stamina bar is empty, and it stops. */
+    public static void aChaseThatCannotSucceedEndsWhenTheStaminaIsEmpty(GameTestHelper helper) {
+        Chase chase = new Chase(helper, HUNGRY);
+        chase.startSequence()
+                .thenIdle(Chase.STOP_TICKS)
+                .thenExecute(chase::assertStopped)
+                .thenSucceed();
+    }
+
+    /** The cow stands still, 6 blocks away, and the hunter rests first. */
+    public static void aHunterThatGaveUpStartsNoHuntUntilItsRestEnds(GameTestHelper helper) {
+        Chase chase = new Chase(helper, HUNGRY);
+        Dinosaur hunter = chase.hunter;
+        long[] restEnd = new long[1];
+        chase.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(hunter.isResting(), "the hunter does not rest"))
+                .thenExecute(() ->
+                        // One recovery before the end of the rest.
+                        DinoNeedsUtils.setCurrentStamina(
+                                hunter, DinoNeedsUtils.getMaxStamina(hunter) - 10F))
+                .thenWaitUntil(() -> assertRestEnded(helper, hunter))
+                .thenExecute(() -> restEnd[0] = helper.getTick())
+                .thenWaitUntil(() -> assertHunts(helper, hunter, chase.cow))
+                .thenExecute(() -> assertHuntsAgainInTime(helper, restEnd[0]))
+                .thenSucceed();
+    }
+
+    /**
+     * Hunger gets an animal up from its rest, but not a tired one: before, a starving hunter got up
+     * at once and never got stamina back.
+     */
+    public static void aStarvingHunterGivesUpAtTheSameTickAndHuntsAgainWhenItIsNoLongerTired(
+            GameTestHelper helper) {
+        Chase chase = new Chase(helper, STARVING);
+        Dinosaur hunter = chase.hunter;
+        long[] restEnd = new long[1];
+        chase.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(isDown(hunter), "the hunter does not lie down"))
+                .thenWaitUntil(() -> assertRestEnded(helper, hunter))
+                .thenExecute(() -> {
+                    float stamina = DinoNeedsUtils.getCurrentStamina(hunter);
+                    float maximum = DinoNeedsUtils.getMaxStamina(hunter);
+                    helper.assertTrue(
+                            stamina >= 0.4F * maximum && stamina < maximum,
+                            "the hunter got up with the stamina " + stamina + " of " + maximum);
+                    restEnd[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> assertHunts(helper, hunter, chase.cow))
+                .thenExecute(() -> assertHuntsAgainInTime(helper, restEnd[0]))
+                .thenSucceed();
+    }
+
+    /** It rests with food in its stomach, and then its hunger bar is empty. */
+    public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Dinosaur animal = loadAnimal(helper, EntityInit.TRICERATOPS.get(), HUNGRY, HUNTER_POS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            halveStamina(animal);
+                            BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_TIRED.get(), true);
+                        })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(animal.isResting(), "the animal does not rest"))
+                .thenExecute(() -> {
+                    halveStamina(animal);
+                    DinoNeedsUtils.setCurrentHunger(animal, STARVING);
+                })
+                .thenExecuteAfter(2, () -> assertRestEnded(helper, animal))
+                .thenSucceed();
+    }
+
+    /** The empty bar ends a hunt only. */
+    public static void theFightOfTwoTyrannosaurusDoesNotEndAtAnEmptyBar(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        Dinosaur host = spawnHunter(helper, WEST_POS);
+        Dinosaur rival = spawnHunter(helper, EAST_POS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            new TestFight(host, rival).doFight(host);
+                            new TestFight(rival, host).doFight(rival);
+                        })
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            DinoNeedsUtils.setCurrentStamina(host, 0F);
+                            DinoNeedsUtils.setCurrentStamina(rival, 0F);
+                        })
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            assertHasTarget(helper, host, rival);
+                            assertHasTarget(helper, rival, host);
+                            helper.assertTrue(
+                                    DinoNeedsUtils.isExhausted(host)
+                                            && DinoNeedsUtils.isExhausted(rival),
+                                    "a fighter has stamina, so this proves nothing");
+                        })
+                .thenSucceed();
+    }
+
     /**
      * An adult Tyrannosaurus with its AI and full need bars. It sets the clock to the morning,
      * because a hunter does not hunt in its sleep window and the clock of the test world goes on
@@ -332,20 +484,28 @@ public final class PreyGameTests {
         return hunter;
     }
 
-    /**
-     * An adult Tyrannosaurus with its AI and this hunger, loaded from save data with no hunger tick
-     * left on its day: a hunger tick kills an animal that starves. It sets the clock to that day,
-     * so the test needs a growth clock environment.
-     */
+    /** An adult Tyrannosaurus of {@link #loadAnimal}. */
     private static Dinosaur loadHunter(GameTestHelper helper, float hunger) {
+        return loadAnimal(helper, EntityInit.TYRANNOSAURUS_REX.get(), hunger, HUNTER_POS);
+    }
+
+    /**
+     * An adult with its AI and this hunger, loaded from save data with no hunger tick left on its
+     * day: a hunger tick kills an animal that starves. It sets the clock to that day, so the test
+     * needs a growth clock environment.
+     */
+    private static Dinosaur loadAnimal(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            float hunger,
+            BlockPos pos) {
         helper.setTime(MORNING);
         CompoundTag tag = new CompoundTag();
         tag.putFloat(HUNGER_BAR_KEY, hunger);
         tag.putInt(DAY_COUNT_KEY, 0);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
-        return HerdGameTests.loadDinosaur(
-                helper, EntityInit.TYRANNOSAURUS_REX.get(), tag, HUNTER_POS);
+        return HerdGameTests.loadDinosaur(helper, type, tag, pos);
     }
 
     /** An animal with no AI, so it stays in its place. */
@@ -379,6 +539,152 @@ public final class PreyGameTests {
         helper.assertTrue(target == expected, "the target is " + target + ", not " + expected);
     }
 
+    /** Half of the maximum: the animal is not tired, and its rest goes on. */
+    private static void halveStamina(Dinosaur animal) {
+        DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal) / 2F);
+    }
+
+    /** From the start of {@code Rest} to its end: the animal sits down, and then it rests. */
+    private static boolean isDown(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_RESTING.get());
+    }
+
+    private static void assertRestEnded(GameTestHelper helper, Dinosaur animal) {
+        helper.assertFalse(
+                isDown(animal),
+                "the animal rests, stamina " + DinoNeedsUtils.getCurrentStamina(animal));
+    }
+
+    private static void assertHuntsAgainInTime(GameTestHelper helper, long restEnd) {
+        long ticks = helper.getTick() - restEnd;
+        helper.assertTrue(
+                ticks <= NEXT_HUNT_TICKS, "the next hunt came " + ticks + " ticks after the rest");
+    }
+
+    /**
+     * An adult Velociraptor that hunts a cow which it cannot catch, on a flat lane 46 blocks long:
+     * the test needs the structure {@link HerdGameTests#TRACK}. The cow has no AI: the test keeps
+     * it 6 blocks ahead until the hunter gives up, and then it stands still.
+     */
+    private static final class Chase {
+        /** How long after the end of the hunt the hunter stands. */
+        static final int STOP_TICKS = 40;
+
+        private static final BlockPos START_POS = new BlockPos(4, FLOOR_Y, 12);
+
+        /** How far the cow is ahead. */
+        private static final double LEAD_BLOCKS = 6;
+
+        /** Three drains of a run, at 4 points each and one each 20 ticks. */
+        private static final float LAST_STAMINA = 12F;
+
+        private static final int LAST_RUN_TICKS = 60;
+
+        private static final int TOLERANCE_TICKS = 6;
+
+        /** The lane less the lead of the cow. */
+        private static final double MAX_RUN_BLOCKS = 40;
+
+        /** Under this speed, in blocks per tick, the hunter stands. */
+        private static final double STANDS_BELOW = 0.05;
+
+        final Dinosaur hunter;
+        final Mob cow;
+        private final GameTestHelper helper;
+
+        /** Where the hunter was one tick ago. */
+        private Vec3 lastPlace;
+
+        private double lastStep;
+        private double runBlocks;
+
+        /** The tick of the first drain; 0 before it. */
+        private long firstDrain;
+
+        /** The tick in which the hunter had no target any more; 0 before it. */
+        private long gaveUp;
+
+        Chase(GameTestHelper helper, float hunger) {
+            HerdGameTests.requireClockChangeAllowed(helper);
+            HerdGameTests.removeLeftoverDinosaurs(helper);
+            this.helper = helper;
+            this.hunter = loadAnimal(helper, EntityInit.VELOCIRAPTOR.get(), hunger, START_POS);
+            this.cow = spawnPrey(helper, EntityTypes.COW, START_POS);
+            this.lastPlace = this.hunter.position();
+            moveCowAhead();
+            BrainUtil.setTargetOfEntity(this.hunter, this.cow);
+            this.hunter.setHuntTarget(this.cow);
+        }
+
+        /**
+         * Runs the chase. The next step of the sequence runs when the hunter has given up. From
+         * then on each tick checks that it starts no hunt with an empty bar or in its rest.
+         */
+        GameTestSequence startSequence() {
+            this.helper.onEachTick(this::tick);
+            return this.helper
+                    .startSequence()
+                    .thenWaitUntil(() ->
+                            this.helper.assertTrue(this.gaveUp != 0, "the hunter still hunts"));
+        }
+
+        private void tick() {
+            Vec3 place = this.hunter.position();
+            this.lastStep = place.subtract(this.lastPlace).horizontalDistance();
+            this.runBlocks += this.lastStep;
+            this.lastPlace = place;
+
+            if (this.gaveUp != 0) {
+                assertNoHuntBeforeItIsRested();
+                return;
+            }
+            // Its first server tick fills the bar.
+            if (this.firstDrain == 0
+                    && this.hunter.tickCount > 1
+                    && !DinoNeedsUtils.isStaminaFull(this.hunter)) {
+                this.firstDrain = this.helper.getTick();
+                DinoNeedsUtils.setCurrentStamina(this.hunter, LAST_STAMINA);
+            }
+            if (BrainUtil.getTargetOfEntity(this.hunter) == null) {
+                this.gaveUp = this.helper.getTick();
+                long ticks = this.gaveUp - this.firstDrain;
+                this.helper.assertTrue(
+                        this.firstDrain != 0 && Math.abs(ticks - LAST_RUN_TICKS) <= TOLERANCE_TICKS,
+                        "the hunter gave up " + ticks + " ticks after its first drain");
+                assertNoHuntBeforeItIsRested();
+                return;
+            }
+            this.helper.assertFalse(
+                    this.firstDrain != 0
+                            && this.helper.getTick()
+                                    > this.firstDrain + LAST_RUN_TICKS + TOLERANCE_TICKS,
+                    "the hunter does not give up, stamina "
+                            + DinoNeedsUtils.getCurrentStamina(this.hunter));
+            moveCowAhead();
+        }
+
+        private void moveCowAhead() {
+            Vec3 lane = this.helper.absoluteVec(Vec3.atBottomCenterOf(START_POS));
+            this.cow.setPos(this.hunter.getX() + LEAD_BLOCKS, lane.y, lane.z);
+        }
+
+        private void assertNoHuntBeforeItIsRested() {
+            if (DinoNeedsUtils.isExhausted(this.hunter) || isDown(this.hunter)) {
+                assertHuntsNothing(this.helper, this.hunter);
+                this.helper.assertTrue(
+                        this.hunter.isHuntingBlocked(), "the hunter may start a hunt");
+            }
+        }
+
+        void assertStopped() {
+            this.helper.assertTrue(
+                    this.lastStep < STANDS_BELOW,
+                    "the hunter still moves at " + this.lastStep + " blocks per tick");
+            this.helper.assertTrue(
+                    this.runBlocks < MAX_RUN_BLOCKS, "the hunter ran " + this.runBlocks);
+        }
+    }
+
     /**
      * The end of the turf war, which sets the attack target. No brain runs this behaviour yet, so
      * the test gives it its two animals.
@@ -404,9 +710,10 @@ public final class PreyGameTests {
     }
 
     /**
-     * Gives the animals of the server the clades of a test data pack. The clades of the real data
-     * load go back on every exit: after the last step ({@link #restore}), when a step fails ({@link
-     * #step}) and one tick before the time limit.
+     * Gives the animals of the server the clades of a test data pack, and a species a changed prey
+     * list. The clades and the records of the real data load go back on every exit: after the last
+     * step ({@link #restore}), when a step fails ({@link #step}) and one tick before the time
+     * limit.
      */
     private static final class TestPack {
         /** A clade tag with the pig. */
@@ -416,6 +723,9 @@ public final class PreyGameTests {
                 "This test changes the clade of every pig. It runs only on the GameTest server.";
 
         private final GameTestHelper helper;
+
+        /** The species records of the data load, while this pack changes one; else null. */
+        private @Nullable Map<EntityType<?>, SpeciesData> loaded;
 
         /** Fails the test at once when its server is not the GameTest server. */
         TestPack(GameTestHelper helper) {
@@ -437,7 +747,37 @@ public final class PreyGameTests {
             };
         }
 
+        /** Gives the species file of a hunter this {@code never_attacks} list. */
+        void setNeverAttacks(EntityType<?> hunter, List<String> clades) {
+            this.loaded = SpeciesRegistry.records();
+            SpeciesData data = this.loaded.get(hunter);
+            SpeciesData.Diet diet = data.diet();
+            SpeciesData changed =
+                    new SpeciesData(
+                            data.entityType(),
+                            data.clade(),
+                            data.stats(),
+                            data.group(),
+                            data.breeding(),
+                            data.growth(),
+                            data.behaviour(),
+                            new SpeciesData.Diet(
+                                    diet.diet(), diet.preyPreferences(), diet.avoids(), clades),
+                            data.fossil(),
+                            data.movement(),
+                            data.look(),
+                            data.carriedOver(),
+                            data.body(),
+                            data.mouth(),
+                            data.bodyProfile());
+            SpeciesRegistry.replace(HerdGameTests.withRecord(this.loaded, hunter, changed));
+        }
+
         void restore() {
+            if (this.loaded != null) {
+                SpeciesRegistry.replace(this.loaded);
+                this.loaded = null;
+            }
             CladeResolution.rebuild(this.helper.getLevel().registryAccess());
         }
 

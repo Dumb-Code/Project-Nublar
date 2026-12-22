@@ -49,15 +49,15 @@ import org.junit.jupiter.api.Test;
 class PreyRulesTest {
     private static final String FOLDER = "/data/projectnublar/species/";
 
-    /** The clade of each shipped species; empty for none. */
-    private static final Map<String, Optional<String>> SHIPPED_CLADES =
+    /** The clade of each shipped species. */
+    private static final Map<String, String> SHIPPED_CLADES =
             Map.of(
-                    "tyrannosaurus_rex", Optional.of("tyrannosauridae"),
-                    "velociraptor", Optional.of("paraves"),
-                    "dilophosaurus", Optional.empty(),
-                    "gallimimus", Optional.of("ornithomimosaurid"),
-                    "triceratops", Optional.of("ceratopsia"),
-                    "brachiosaurus", Optional.of("sauropodomorpha"));
+                    "tyrannosaurus_rex", "tyrannosauridae",
+                    "velociraptor", "paraves",
+                    "dilophosaurus", "dilophosauridae",
+                    "gallimimus", "ornithomimosaurid",
+                    "triceratops", "ceratopsia",
+                    "brachiosaurus", "sauropodomorpha");
 
     private final SpeciesData hunter =
             species(
@@ -115,12 +115,12 @@ class PreyRulesTest {
     }
 
     @Test
-    void theShippedTyrannosaurusPrefersCeratopsiaAvoidsParavesAndNeverAttacksTyrannosauridae()
+    void theShippedTyrannosaurusPrefersCeratopsiaAndAvoidsParavesAndTyrannosauridae()
             throws IOException {
         SpeciesData tyrannosaurus = shipped("tyrannosaurus_rex");
         assertEquals(Verdict.PREY, PreyRules.verdict(tyrannosaurus, "ceratopsia"));
         assertEquals(Verdict.AVOID, PreyRules.verdict(tyrannosaurus, "paraves"));
-        assertEquals(Verdict.NEVER, PreyRules.verdict(tyrannosaurus, "tyrannosauridae"));
+        assertEquals(Verdict.AVOID, PreyRules.verdict(tyrannosaurus, "tyrannosauridae"));
 
         SpeciesData.Diet lists = tyrannosaurus.diet();
         assertEquals(0.51, lists.preyPreferences().get("ceratopsia"), 1e-9, "the weight");
@@ -132,16 +132,32 @@ class PreyRulesTest {
                         "spinosauridae",
                         "allosauroidea",
                         "abelisauroidea",
-                        "mosasauria"),
+                        "mosasauria",
+                        "tyrannosauridae"),
                 Set.copyOf(lists.avoids()));
-        assertEquals(List.of("tyrannosauridae"), lists.neverAttacks());
     }
 
     @Test
-    void theShippedSpeciesHaveTheirClades() throws IOException {
-        for (Map.Entry<String, Optional<String>> expected : SHIPPED_CLADES.entrySet()) {
+    void noShippedFileHasANeverAttacksEntry() throws IOException {
+        for (String name : SHIPPED_CLADES.keySet()) {
+            assertEquals(List.of(), shipped(name).diet().neverAttacks(), name);
+        }
+    }
+
+    @Test
+    void eachShippedSpeciesHasItsClade() throws IOException {
+        for (Map.Entry<String, String> expected : SHIPPED_CLADES.entrySet()) {
             assertEquals(
-                    expected.getValue(), shipped(expected.getKey()).clade(), expected.getKey());
+                    Optional.of(expected.getValue()),
+                    shipped(expected.getKey()).clade(),
+                    expected.getKey());
+        }
+    }
+
+    @Test
+    void noShippedPreyListNamesTheDilophosaurusClade() throws IOException {
+        for (String name : SHIPPED_CLADES.keySet()) {
+            assertEquals(Verdict.NONE, PreyRules.verdict(shipped(name), "dilophosauridae"), name);
         }
     }
 
