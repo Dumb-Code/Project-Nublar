@@ -407,5 +407,14 @@ public final class PowerTestInit {
         BLOCKS.register();
         BLOCK_ENTITIES.register();
         TEST_FUNCTIONS.register();
+        TEST_FUNCTIONS.register(
+                "largegeneratorbaseshiftclickstopsafteronemove",
+                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickStopsAfterOneMove);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbaseshiftclickfillsseveralfuelslots",
+                () -> GeneratorScreenGameTests::largeGeneratorBaseShiftClickFillsSeveralFuelSlots);
+        TEST_FUNCTIONS.register(
+                "largegeneratorbasepushestoanewcableonthenexttick",
+                () -> PowerInteropGameTests::largeGeneratorBasePushesToANewCableOnTheNextTick);
     }
 }

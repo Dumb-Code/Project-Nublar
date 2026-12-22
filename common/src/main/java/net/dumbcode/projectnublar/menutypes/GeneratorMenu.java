@@ -89,6 +89,9 @@ public class GeneratorMenu extends AbstractContainerMenu {
      * @param y vertical position in pixels
      */
     protected record FuelSlot(int x, int y) {
+        /** Lets menu subclasses in other packages supply their own slot positions. */
+        public FuelSlot {
+        }
     }
 
     /** Makes the client's menu, with an empty container and data that the server fills. */
@@ -303,7 +306,6 @@ public class GeneratorMenu extends AbstractContainerMenu {
         }
 
         ItemStack stack = slot.getItem();
-        ItemStack original = stack.copy();
         int end = this.fuelSlotCount + Inventory.INVENTORY_SIZE;
         int hotbar = end - Inventory.SELECTION_SIZE;
         boolean moved;
@@ -327,7 +329,8 @@ public class GeneratorMenu extends AbstractContainerMenu {
             slot.setChanged();
         }
         slot.onTake(player, stack);
-        return original;
+        // A nonempty result makes vanilla retry with the remainder in a different range.
+        return ItemStack.EMPTY;
     }
 
     /**

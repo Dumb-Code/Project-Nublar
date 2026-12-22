@@ -4,6 +4,7 @@ import com.mojang.serialization.DynamicOps;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
@@ -45,6 +46,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,6 +120,9 @@ import java.util.function.Consumer;
  */
 public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         implements BalmEnergyStorageProvider, HoverInfoProvider, PowerSource {
+    // The compiler inlines the mod name, keeping this package independent of the root logger field.
+    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
+
     /** The language key of the hover box state of a generator that makes energy, "Burning". */
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
     /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
@@ -402,10 +408,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         for (int slot = 1; slot < this.fuel.size(); slot++) {
             String key = FUEL_TAG + "_" + slot;
             ItemStack stack = this.fuel.get(slot);
-            if (stack.isEmpty()) {
-                added().remove(key);
-            } else {
-                added().store(key, ItemStack.CODEC, ops, stack);
+            // A failed encode with no partial value must not restore the previous stack.
+            added().remove(key);
+            if (!stack.isEmpty()) {
+                ItemStack.CODEC.encodeStart(ops, stack)
+                        .resultOrPartial(error -> LOG.warn(
+                                "Failed to encode {} in {} at {}. {}",
+                                stack, key, this.worldPosition, error))
+                        .ifPresent(value -> added().put(key, value));
             }
         }
     }

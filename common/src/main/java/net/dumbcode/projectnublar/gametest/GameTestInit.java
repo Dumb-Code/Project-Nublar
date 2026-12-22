@@ -742,6 +742,8 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::largeGeneratorBasePlaysItsSoundsAtItsBlock);
         TEST_FUNCTIONS.register("largegeneratorbasefeedsanewcablewithin20ticks",
                 () -> GeneratorGameTests::largeGeneratorBaseFeedsANewCableWithin20Ticks);
+        TEST_FUNCTIONS.register("largegeneratorbasesavespastanunencodablefuelstack",
+                () -> GeneratorGameTests::largeGeneratorBaseSavesPastAnUnencodableFuelStack);
         // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
         TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
                 () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);

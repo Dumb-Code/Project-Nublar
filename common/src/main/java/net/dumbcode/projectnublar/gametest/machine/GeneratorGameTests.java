@@ -31,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
@@ -561,6 +562,8 @@ public final class GeneratorGameTests {
         save.putLong("last_burn_game_time", 2345L);
         save.putBoolean("tripped", true);
         save.putBoolean("switched_off", false);
+        // Vanilla writes the block entity's component map even when it is empty.
+        save.put("components", new CompoundTag());
 
         GeneratorBlockEntity copy = loadCopy(helper, placeBasic(helper, GENERATOR), save);
         helper.assertTrue(ItemStack.matches(copy.getItem(0), new ItemStack(Items.COAL, 3)),
@@ -571,8 +574,37 @@ public final class GeneratorGameTests {
         helper.assertValueEqual(copy.getEnergyStorage().getEnergy(), 18_000, "stored FE");
         helper.assertValueEqual(copy.lastTickGameTime(), 2345L, "burn clock");
         helper.assertTrue(copy.isTripped() && copy.isSwitchedOn(), "F1.11 flags changed");
-        helper.assertTrue(!copy.saveWithoutMetadata(helper.getLevel().registryAccess())
-                .contains("projectnublar"), "an empty compound was saved");
+        CompoundTag resaved = copy.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(!resaved.contains("projectnublar"), "an empty compound was saved");
+        helper.assertValueEqual(resaved.keySet(), save.keySet(), "F1.11 root keys");
+        for (String key : save.keySet()) {
+            helper.assertValueEqual(resaved.get(key), save.get(key), "F1.11 root value " + key);
+        }
+        helper.succeed();
+    }
+
+    /** Saves later slots and the buffer even when an extra fuel stack fails to encode. */
+    public static void largeGeneratorBaseSavesPastAnUnencodableFuelStack(GameTestHelper helper) {
+        LargeBase generator = new LargeBase(helper);
+        generator.setItem(1, new ItemStack(Items.STICK));
+        CompoundTag first = generator.save().getCompoundOrEmpty("projectnublar");
+        helper.assertValueEqual(first.getCompoundOrEmpty("fuel_1").getStringOr("id", ""),
+                "minecraft:stick", "previous fuel");
+
+        // The item codec accepts counts from 1 through 99.
+        generator.setItem(1, new ItemStack(Items.COAL, 100));
+        generator.setItem(2, new ItemStack(Items.STICK, 3));
+        generator.getEnergyStorage().setEnergy(5000);
+        CompoundTag saved = generator.save();
+        CompoundTag extra = saved.getCompoundOrEmpty("projectnublar");
+        helper.assertFalse("minecraft:stick".equals(
+                extra.getCompoundOrEmpty("fuel_1").getStringOr("id", "")),
+                "the failed slot kept its previous stack");
+        helper.assertValueEqual(saved.getIntOr("energy", -1), 5000, "stored FE");
+        helper.assertValueEqual(extra.getCompoundOrEmpty("fuel_2").getStringOr("id", ""),
+                "minecraft:stick", "fuel after the failed slot");
+        helper.assertValueEqual(extra.getCompoundOrEmpty("fuel_2").getIntOr("count", -1),
+                3, "count after the failed slot");
         helper.succeed();
     }
 
@@ -750,7 +782,7 @@ public final class GeneratorGameTests {
         helper.succeed();
     }
 
-    /** A cable added after the first scan gets the stored energy within one scan interval. */
+    /** The periodic scan finds a silent placement. A normal removal clears it next tick. */
     public static void largeGeneratorBaseFeedsANewCableWithin20Ticks(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
         generator.getEnergyStorage().setEnergy(5000);
@@ -763,15 +795,18 @@ public final class GeneratorGameTests {
                     helper.assertValueEqual(generator.getEnergyStorage().getEnergy(), 5000,
                             "energy before the cable");
                     helper.assertTrue(!generator.hasOutsideTarget(target), "air is a target");
-                    helper.setBlock(neighbour, BuiltInRegistries.BLOCK.getValue(cable));
+                    // Skip the shape update so only the periodic scan can find the cable.
+                    helper.getLevel().setBlock(target,
+                            BuiltInRegistries.BLOCK.getValue(cable).defaultBlockState(),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 })
-                .thenExecuteAfter(20, () -> {
-                    // The GameTest cable pulls. Its drain alone cannot prove the push scan ran.
+                .thenExecuteAfter(1, () -> helper.assertTrue(!generator.hasOutsideTarget(target),
+                        "a silent placement caused an early scan"))
+                .thenExecuteAfter(19, () -> {
                     helper.assertTrue(generator.hasOutsideTarget(target), "missed the new cable");
                     helper.assertTrue(generator.getEnergyStorage().getEnergy() < 5000,
                             "the cable got no FE");
                     helper.setBlock(neighbour, Blocks.AIR);
-                    generator.outsideNeighbourChanged();
                 })
                 .thenExecuteAfter(1, () -> helper.assertTrue(!generator.hasOutsideTarget(target),
                         "the next tick kept the removed cable"))

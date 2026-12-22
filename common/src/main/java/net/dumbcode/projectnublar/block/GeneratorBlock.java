@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -175,14 +178,22 @@ public class GeneratorBlock extends BaseEntityBlock {
      * On the server, notes a changed neighbour that is no conductor at the power networks: a
      * generator has no arms to compare, so it notes each such change, and the networks check it
      * against their contacts. So an endpoint block placed or broken next to the generator joins or
-     * leaves its network. A conductor that comes or goes runs its own block entity hook.
+     * leaves its network. The generator also checks for outside cables on its next tick.
+     * A conductor that comes or goes runs its own block entity hook.
      */
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
             BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos,
             BlockState neighbourState, RandomSource random) {
-        if (!ConduitBlock.isConductor(neighbourState) && level instanceof Level world) {
-            PowerHooks.memberChanged(world, neighbourPos);
+        if (!ConduitBlock.isConductor(neighbourState) && level instanceof ServerLevel server) {
+            PowerHooks.memberChanged(server, neighbourPos);
+            LevelChunk chunk = server.getChunkSource().getChunkNow(
+                    SectionPos.blockToSectionCoord(pos.getX()),
+                    SectionPos.blockToSectionCoord(pos.getZ()));
+            if (chunk != null
+                    && chunk.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+                generator.outsideNeighbourChanged();
+            }
         }
         return super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos,
                 neighbourState, random);
