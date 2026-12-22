@@ -119,6 +119,15 @@ class LargeGeneratorDisplayTest {
     }
 
     @Test
+    void anOffClickKeepsTheGreenBoltOnlyWithBurnTimeLeft() {
+        Reading reading = new Reading();
+        reading.set(State.OFF, false, false, true, false, 800, 80_000, 400, 800, 1, 3200, 5, 100);
+        assertEquals(Bolt.ON, bolt(reading));
+        reading.set(State.OFF, false, false, true, false, 800, 80_000, 400, 800, 0, 0, 5, 100);
+        assertEquals(Bolt.OFF, bolt(reading));
+    }
+
+    @Test
     void withNoPowerEverythingButTheBreakerPartsIsDark() {
         Reading reading = dark(State.ON, 200, 14);
         assertFalse(powered(reading));

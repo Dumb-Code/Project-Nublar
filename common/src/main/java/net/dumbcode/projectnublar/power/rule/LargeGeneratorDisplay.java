@@ -514,10 +514,13 @@ public final class LargeGeneratorDisplay {
         return switch (reading.state) {
             case TRIPPED -> Bolt.OVERLOAD;
             case OFF -> {
-                if (reading.stateAge < OPEN_AT) {
-                    yield reading.offAfterTrip ? Bolt.OVERLOAD : Bolt.ON;
+                if (reading.stateAge >= OPEN_AT) {
+                    yield Bolt.OFF;
                 }
-                yield Bolt.OFF;
+                if (reading.offAfterTrip) {
+                    yield Bolt.OVERLOAD;
+                }
+                yield reading.litItemTicksLeft > 0 ? Bolt.ON : Bolt.OFF;
             }
             case STARTING -> Bolt.OFF;
             case ON -> {
