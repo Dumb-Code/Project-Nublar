@@ -62,8 +62,9 @@ public final class MovementGait {
      */
     public static final double MAX_RATE_STEP = 0.05D;
     /**
-     * Most blocks one tick counts in the average (P12a fix round 1). The fastest setting the AI uses is a chase
-     * (modifier 1.5: 0.31 blocks per tick at {@code MOVEMENT_SPEED} 0.25), and a burst tick moves 4/3 of that (0.41).
+     * Most blocks one tick counts in the average (P12a fix round 1). It was made for a chase of 0.31 blocks per tick,
+     * the speed of every species before F2.1, where a burst tick moves 4/3 of that (0.41). Each species now has its own
+     * run ({@code Dinosaur.runModifier}): a Velociraptor runs 0.375, and this cuts its burst ticks.
      * A longer move in one tick is a teleport or a position correction, not a step: it counts as one fast step, so a
      * standing animal walks for the hold and does not run, and the average is back down within a few ticks.
      */

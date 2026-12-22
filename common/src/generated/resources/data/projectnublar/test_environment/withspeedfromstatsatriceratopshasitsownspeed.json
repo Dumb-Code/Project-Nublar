@@ -1,5 +1,0 @@
-{
-  "type": "projectnublar:server_config",
-  "path": "movement.speed_from_stats",
-  "value": "true"
-}

@@ -1,10 +1,14 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
@@ -14,13 +18,16 @@ import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
- * What a hungry meat eater takes when it has a choice (F2.1): a carcass before a hunt, and a
- * carcass that it can reach before a nearer one that it cannot. The other tests of the carcass are
- * in {@link CarcassGameTests}.
+ * What a hungry meat eater takes when it has a choice (F2.1): a carcass before a hunt and before a
+ * rest, and a carcass that it can reach before a nearer one that it cannot. The other tests of the
+ * carcass are in {@link CarcassGameTests}.
  */
 public final class CarcassChoiceGameTests {
     /** Half of the hunger bar of a Velociraptor: hungry, and not starving. */
     private static final float HUNGRY = 50;
+
+    /** A Velociraptor with a maximum of 149 is tired below 59.6. */
+    private static final float TIRED_STAMINA = 30;
 
     /** A growth fraction below the adult one: only an adult roams to find prey. */
     private static final double NOT_GROWN = 0.6;
@@ -102,6 +109,66 @@ public final class CarcassChoiceGameTests {
                     CarcassGameTests.clear(helper);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The meal comes before the rest, but not in the middle of one. The raptor is as after a long
+     * hunt: its hunger bar is empty, and it is tired. It eats the carcass beside it, and then it
+     * lies down. A second carcass comes to the same place while it rests. Hunger gets it up, and it
+     * eats only when it stands.
+     */
+    public static void aStarvingTiredVelociraptorEatsFirstAndLiesDownAfter(GameTestHelper helper) {
+        CarcassGameTests.prepareMeatEaters(helper);
+        BlockPos place = GrowthGameTests.MIDDLE.west(2);
+        CarcassEntity first = carcassAt(helper, place);
+        float full = first.pool();
+        Dinosaur raptor = loadStarvingAndTired(helper);
+        helper.onEachTick(() -> {
+            if (first.pool() == full) {
+                helper.assertFalse(raptor.isSitting(), "the raptor lies down beside the meat");
+            }
+            helper.assertFalse(
+                    raptor.isEating() && isDown(raptor),
+                    "the raptor eats while it rests or gets up");
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isResting(), "it does not rest yet"))
+                .thenExecute(() -> {
+                    helper.assertTrue(first.isRemoved(), "the raptor rests before it ate all");
+                    // In reach of the raptor, which must not eat from it before it stands.
+                    carcassAt(helper, place);
+                    // No longer tired, so that hunger gets it up at once.
+                    DinoNeedsUtils.setCurrentStamina(
+                            raptor, DinoNeedsUtils.getMaxStamina(raptor) / 2);
+                    CarcassGameTests.makeHungry(raptor, 0);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isRising(), "it does not get up"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(raptor.needs().getHunger() > 0, "no meal after the rest"))
+                .thenExecute(() -> CarcassGameTests.clear(helper))
+                .thenSucceed();
+    }
+
+    /** The memory comes before the get-up clip: the clip starts a tick or more later. */
+    private static boolean isDown(Dinosaur animal) {
+        return animal.isResting()
+                || animal.isRising()
+                || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.GETTING_UP.get());
+    }
+
+    /**
+     * An adult Velociraptor with an empty hunger bar and little stamina, loaded with no hunger tick
+     * left on its day: a hunger tick kills an animal that starves.
+     */
+    private static Dinosaur loadStarvingAndTired(GameTestHelper helper) {
+        CompoundTag tag = new CompoundTag();
+        tag.putFloat("hunger_bar", 0F);
+        tag.putFloat("stamina_bar", TIRED_STAMINA);
+        tag.putInt("day_count", 0);
+        DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
+        DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
+        return HerdGameTests.loadDinosaur(
+                helper, EntityInit.VELOCIRAPTOR.get(), tag, GrowthGameTests.MIDDLE);
     }
 
     private static boolean sees(Dinosaur animal, Pig pig) {

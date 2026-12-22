@@ -3,17 +3,20 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
+import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.gametest.RecordingRaptor.SoundPlayed;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -24,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -35,8 +39,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -113,6 +121,38 @@ public final class BodyRuleGameTests {
     /** The part of the maximum: hungry (below 75 %), and far from starving. */
     private static final float HUNGRY_SHARE = 0.5F;
 
+    // The walk to and fro: 7 blocks north and south of the start, a new goal every 30 ticks.
+    private static final int TO_AND_FRO_BLOCKS = 7;
+
+    private static final int TO_AND_FRO_TICKS = 30;
+
+    /** The length of the chase: a hunter at its top speed does not reach the end of it. */
+    private static final int CHASE_BLOCKS = 30;
+
+    /** The ticks in which a hunter gets to its run speed. */
+    private static final int SPEED_UP_TICKS = 20;
+
+    private static final int RUN_TICKS = 40;
+
+    /** The part by which a ground speed may differ. */
+    private static final double SPEED_TOLERANCE = 0.05;
+
+    /** The start and the walk of the prey that goes away from its hunter. */
+    private static final int WALKING_PREY_LEAD_BLOCKS = 8;
+
+    private static final double WALKING_PREY_STEP = 0.14;
+
+    private static final int HIT_TICKS = 300;
+
+    /** A wounded hunter gives its prey up within this time. */
+    private static final int GIVE_UP_TICKS = 5;
+
+    /** Three scans of the sensor for living entities. */
+    private static final int NO_NEW_HUNT_TICKS = 60;
+
+    /** The place of a feeder, 8 blocks from the hunter in the middle. */
+    private static final BlockPos FEEDER_POS = new BlockPos(20, FLOOR_Y, 12);
+
     private static final List<Need> NEEDS =
             List.of(
                     new Need("hunger_bar", NeedState::getHunger, NeedState::setHunger),
@@ -161,7 +201,10 @@ public final class BodyRuleGameTests {
                 "the top turn of a Velociraptor grown to " + fraction);
     }
 
-    /** One call per tick, as the move control turns the animal. */
+    /**
+     * Two calls per tick, as for an animal on a lead: vanilla turns it once for the lead and once
+     * in the move control. The two do not add up.
+     */
     public static void aHalfTurnTakesAHatchling13TicksAndAnAdult22(GameTestHelper helper) {
         Dinosaur hatchling = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0);
         Dinosaur adult = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1);
@@ -206,16 +249,95 @@ public final class BodyRuleGameTests {
         return GrowthGameTests.place(helper, GrowthGameTests.create(helper, type), pos, genome, 1);
     }
 
-    /** Turns a standing animal, with no AI, and counts the ticks until its yaw is there. */
+    /**
+     * Turns a standing animal, with no AI, two times in each tick and counts the ticks until its
+     * yaw is there.
+     */
     private static int ticksToTurn(Dinosaur animal, float degrees) {
         float goal = Mth.wrapDegrees(animal.getYRot() + degrees);
         int ticks = 0;
         while (Math.abs(Mth.wrapDegrees(goal - animal.getYRot())) > 0.01F && ticks < 100) {
             animal.tickCount++;
             animal.setYRot(goal);
+            animal.setYRot(goal);
             ticks++;
         }
         return ticks;
+    }
+
+    /**
+     * Two animals with no behaviours walk to and fro. The test reads the yaw, and not the drawn
+     * body, which may turn faster to catch up. The largest step shows that the animals did turn.
+     */
+    public static void aWalkingAnimalNeverTurnsFasterThanItsTopTurn(GameTestHelper helper) {
+        TurnWatch adult = new TurnWatch(helper, new BlockPos(7, FLOOR_Y, 12), 1);
+        TurnWatch hatchling = new TurnWatch(helper, new BlockPos(17, FLOOR_Y, 12), 0);
+        helper.onEachTick(() -> {
+            adult.check();
+            hatchling.check();
+        });
+        GameTestSequence sequence = helper.startSequence().thenIdle(LandPathGameTests.STAND_TICKS);
+        for (int blocksSouth :
+                new int[] {-TO_AND_FRO_BLOCKS, TO_AND_FRO_BLOCKS, -TO_AND_FRO_BLOCKS}) {
+            sequence.thenExecute(
+                            () -> {
+                                adult.walkTo(blocksSouth);
+                                hatchling.walkTo(blocksSouth);
+                            })
+                    .thenIdle(TO_AND_FRO_TICKS);
+        }
+        sequence.thenExecute(
+                        () -> {
+                            adult.assertTurned(9.5);
+                            hatchling.assertTurned(19.5);
+                        })
+                .thenSucceed();
+    }
+
+    /** A Velociraptor that goes only where the test sends it, and its yaw of the tick before. */
+    private static final class TurnWatch {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final Vec3 start;
+        private float lastYaw;
+        private double largestStep;
+
+        TurnWatch(GameTestHelper helper, BlockPos pos, double fraction) {
+            this.helper = helper;
+            this.animal =
+                    LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), pos, fraction);
+            this.start = this.animal.position();
+            this.lastYaw = this.animal.getYRot();
+        }
+
+        void walkTo(int blocksSouth) {
+            this.animal.getNavigation().stop();
+            this.helper.assertTrue(
+                    this.animal
+                            .getNavigation()
+                            .moveTo(this.start.x, this.start.y, this.start.z + blocksSouth, 1),
+                    "no path to the goal");
+        }
+
+        void check() {
+            float yaw = this.animal.getYRot();
+            double step = Math.abs(Mth.wrapDegrees(yaw - this.lastYaw));
+            this.lastYaw = yaw;
+            this.largestStep = Math.max(this.largestStep, step);
+            this.helper.assertTrue(
+                    step <= this.animal.maxTurnDegrees() + GrowthGameTests.TOLERANCE,
+                    "a turn of " + step + " degrees in one tick, " + this.who());
+        }
+
+        void assertTurned(double degrees) {
+            this.helper.assertTrue(
+                    this.largestStep >= degrees,
+                    "the largest turn in one tick is " + this.largestStep + ", " + this.who());
+        }
+
+        private String who() {
+            return "for a Velociraptor grown to " + this.animal.getGrowthFraction();
+        }
     }
 
     /**
@@ -618,20 +740,291 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
-    /** A wound makes the hunter the weaker one of the two; it chose this prey before. */
-    public static void aWoundedHunterKeepsThePreyOfItsRunningHunt(GameTestHelper helper) {
+    /**
+     * A wound makes the hunter the weaker one of the two, while it runs at the pig. It gives the
+     * pig up, and it does not run on to it. The test wounds it again in each tick, because the
+     * animal heals.
+     */
+    public static void aHunterThatFallsBelowThePreysThreatGivesUp(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         Dinosaur hunter = spawnHungryHunter(helper);
         Pig pig = spawnToughPig(helper);
         helper.startSequence()
-                .thenWaitUntil(() -> assertHunts(helper, hunter, pig))
-                .thenExecute(() -> {
-                    hunter.setHealth(1);
-                    helper.assertFalse(
-                            hunter.canTarget(pig), "the wounded hunter would still choose the pig");
+                .thenWaitUntil(() -> {
+                    assertHunts(helper, hunter, pig);
+                    helper.assertTrue(runsAt(hunter, pig), "no run at the pig yet");
                 })
+                .thenExecute(() -> hunter.setHealth(1))
+                .thenExecuteAfter(
+                        GIVE_UP_TICKS,
+                        () ->
+                                helper.assertValueEqual(
+                                        pig.getHealth(),
+                                        pig.getMaxHealth(),
+                                        "the health of the pig"))
+                .thenExecuteFor(
+                        NO_NEW_HUNT_TICKS,
+                        () -> {
+                            hunter.setHealth(1);
+                            LivingEntity target = BrainUtil.getTargetOfEntity(hunter);
+                            helper.assertTrue(
+                                    target == null, "the weak hunter has the target " + target);
+                            helper.assertFalse(
+                                    runsAt(hunter, pig), "the weak hunter still runs to the pig");
+                        })
+                .thenSucceed();
+    }
+
+    /** The same wound: ten times the threat of a hunter that starves is still enough. */
+    public static void aStarvingWoundedHunterHuntsOn(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur hunter = loadStarvingHunter(helper);
+        Pig pig = spawnToughPig(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertHunts(helper, hunter, pig))
+                .thenExecute(() -> hunter.setHealth(1))
                 .thenExecuteFor(20, () -> assertHunts(helper, hunter, pig))
                 .thenSucceed();
+    }
+
+    // The chase.
+
+    public static void eachAdultHunterRunsToItsPreyAtItsRunSpeed(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        GameTestSequence sequence = helper.startSequence();
+        runs(helper, sequence, () -> onLane(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1), 0.325);
+        runs(helper, sequence, () -> onLane(helper, EntityInit.VELOCIRAPTOR.get(), 1), 0.375);
+        runs(helper, sequence, () -> onLane(helper, EntityInit.DILOPHOSAURUS.get(), 1), 0.315);
+        sequence.thenSucceed();
+    }
+
+    public static void aTyrannosaurusOfEightTenthsGrownRunsSlower(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        GameTestSequence sequence = helper.startSequence();
+        runs(
+                helper,
+                sequence,
+                () -> onLane(helper, EntityInit.TYRANNOSAURUS_REX.get(), 0.8),
+                0.299);
+        sequence.thenSucceed();
+    }
+
+    /** The gene moves the ground speed by its own factor, 1.1. */
+    public static void aVelociraptorWithAFastGeneRunsFaster(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        DinoData genome = DefaultBase.cleanGenome(type);
+        genome.setGeneValue(GeneInit.SPEED.get(), 10);
+        GameTestSequence sequence = helper.startSequence();
+        runs(
+                helper,
+                sequence,
+                () ->
+                        GrowthGameTests.place(
+                                helper,
+                                GrowthGameTests.create(helper, type),
+                                LANE_START,
+                                genome,
+                                1),
+                0.4125);
+        sequence.thenSucceed();
+    }
+
+    /** A hunter at the start of the lane, which it runs along to the east. */
+    private static Dinosaur onLane(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, double fraction) {
+        return GrowthGameTests.spawn(helper, type, LANE_START, fraction);
+    }
+
+    /** Hunts a cow that stands at the end of the chase, and measures the way of 40 ticks. */
+    private static void runs(
+            GameTestHelper helper,
+            GameTestSequence sequence,
+            Supplier<Dinosaur> spawn,
+            double blocksPerTick) {
+        Chase chase = new Chase(helper);
+        Vec3[] from = new Vec3[1];
+        sequence.thenExecute(() -> chase.spawn(spawn.get(), EntityTypes.COW, CHASE_BLOCKS))
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, chase::start)
+                .thenExecuteAfter(SPEED_UP_TICKS, () -> from[0] = chase.hunter.position())
+                .thenExecuteFor(
+                        RUN_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        chase.hunter.isRunning(),
+                                        name(chase.hunter) + " does not run"))
+                .thenExecute(() -> {
+                    double way = chase.hunter.position().subtract(from[0]).horizontalDistance();
+                    GrowthGameTests.assertNear(
+                            helper,
+                            way / RUN_TICKS,
+                            blocksPerTick,
+                            blocksPerTick * SPEED_TOLERANCE,
+                            "the run speed of " + name(chase.hunter));
+                    chase.end();
+                });
+    }
+
+    /** With no speeds in its record, a species keeps the modifier of every run before F2.1. */
+    public static void aSpeciesWithNoRunSpeedRunsWithTheOldModifier(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        RecordChange record = new RecordChange(helper, type);
+        Dinosaur[] hunter = new Dinosaur[1];
+        helper.startSequence()
+                .thenExecute(
+                        record.step(() -> {
+                            record.removeSpeeds();
+                            hunter[0] = spawnFighter(helper, type, spawnToughPig(helper));
+                        }))
+                .thenWaitUntil(() -> walkModifier(helper, hunter[0]))
+                .thenExecute(
+                        record.lastStep(() ->
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        walkModifier(helper, hunter[0]),
+                                        1.5,
+                                        GrowthGameTests.TOLERANCE,
+                                        "the modifier of the run")))
+                .thenSucceed();
+    }
+
+    /** The end of the turf war sets the attack target alone: the rival is no prey. */
+    public static void aFightOfTwoTyrannosaurusAlsoRunsAtTheRunModifier(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Dinosaur rival = GrowthGameTests.spawn(helper, type, PREY_POS, 1);
+        Dinosaur host = spawnFighter(helper, type, rival);
+        helper.startSequence()
+                .thenWaitUntil(() -> walkModifier(helper, host))
+                .thenExecute(() -> {
+                    helper.assertTrue(host.huntTarget() == null, "the rival is a hunt target");
+                    GrowthGameTests.assertNear(
+                            helper,
+                            walkModifier(helper, host),
+                            1.7189,
+                            GrowthGameTests.TOLERANCE,
+                            "the modifier of the run in a fight");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The hatch of the feeder is open, and the hunger comes after the sight of it: a hunter then
+     * goes to the feeder and starts no hunt.
+     */
+    public static void aHuntersWalkToItsFeederKeepsTheModifierOfItsBehaviour(
+            GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        PlacedBlocks feeder = new PlacedBlocks(helper).meatFeeder(FEEDER_POS);
+        helper.getBlockEntity(FEEDER_POS, DinosaurFeederBlockEntity.class).dispenseFood();
+        Meal meal = new Meal(helper, EntityInit.VELOCIRAPTOR.get(), MIDDLE);
+        meal.start();
+        BlockPos place = helper.absolutePos(FEEDER_POS);
+        feeder.startSequence()
+                .thenWaitUntil(meal::assertKnowsFeeder)
+                .thenExecute(meal::makeHungry)
+                .thenWaitUntil(() -> {
+                    BlockPos goal =
+                            walkTarget(helper, meal.animal()).getTarget().currentBlockPosition();
+                    helper.assertTrue(
+                            goal.closerThan(place, 2), "it does not walk to the feeder yet");
+                })
+                .thenExecute(() ->
+                        GrowthGameTests.assertNear(
+                                helper,
+                                walkModifier(helper, meal.animal()),
+                                1,
+                                GrowthGameTests.TOLERANCE,
+                                "the modifier of the walk to the feeder"))
+                .thenSucceed();
+    }
+
+    private static double walkModifier(GameTestHelper helper, Dinosaur animal) {
+        return walkTarget(helper, animal).getSpeedModifier();
+    }
+
+    /** The walk target of the animal's brain; it fails for an animal with none. */
+    private static WalkTarget walkTarget(GameTestHelper helper, Dinosaur animal) {
+        WalkTarget target = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        helper.assertTrue(target != null, name(animal) + " has no walk target yet");
+        return target;
+    }
+
+    /** The prey does not stand still for the 20 ticks of the bite. */
+    public static void theBiteLandsOnPreyThatWalksAway(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type : LandPathGameTests.hunters()) {
+            Chase chase = new Chase(helper);
+            int[] ticks = new int[1];
+            sequence.thenExecute(() ->
+                            chase.spawn(
+                                    onLane(helper, type, 1),
+                                    EntityInit.GALLIMIMUS.get(),
+                                    WALKING_PREY_LEAD_BLOCKS))
+                    .thenExecuteAfter(LandPathGameTests.STAND_TICKS, chase::start)
+                    .thenWaitUntil(() -> {
+                        Vec3 at = chase.prey.position();
+                        chase.prey.setPos(at.x + WALKING_PREY_STEP, at.y, at.z);
+                        if (ticks[0]++ > HIT_TICKS) {
+                            helper.fail(type + " did not hit in " + HIT_TICKS + " ticks");
+                        }
+                        helper.assertTrue(
+                                chase.prey.getHealth() < chase.prey.getMaxHealth(), "no hit yet");
+                    })
+                    .thenExecute(chase::end);
+        }
+        sequence.thenSucceed();
+    }
+
+    /** The reach is the square root of (3 x 0.67) x (3 x 0.67) + 0.6: 2.154 blocks. */
+    public static void theBiteStartsAndStopsTheChaseAtTodaysReach(GameTestHelper helper) {
+        Dinosaur raptor = raptor(helper, 1);
+        Villager target = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, MIDDLE);
+        GrowthGameTests.assertNear(
+                helper, target.getBbWidth(), 0.6, FLOAT_ROUNDING, "the width of the target");
+        raptor.setPos(target.position().subtract(2.15, 0, 0));
+        helper.assertTrue(raptor.isWithinMeleeAttackRange(target), "2.15 blocks are too far");
+        helper.assertTrue(raptor.isWithinBiteReach(target, 0), "2.15 blocks are too far to bite");
+        raptor.setPos(target.position().subtract(2.16, 0, 0));
+        helper.assertFalse(raptor.isWithinMeleeAttackRange(target), "2.16 blocks are in reach");
+        helper.assertFalse(raptor.isWithinBiteReach(target, 0), "a bite reaches 2.16 blocks");
+        raptor.setPos(target.position().subtract(3.15, 0, 0));
+        helper.assertTrue(raptor.isWithinBiteReach(target, 1), "3.15 blocks are too far");
+        raptor.setPos(target.position().subtract(3.16, 0, 0));
+        helper.assertFalse(raptor.isWithinBiteReach(target, 1), "a bite reaches 3.16 blocks");
+        helper.succeed();
+    }
+
+    /** One hunter with its AI at the start of the lane, and its prey, which has none. */
+    private static final class Chase {
+        private final GameTestHelper helper;
+        private Dinosaur hunter;
+        private Mob prey;
+
+        Chase(GameTestHelper helper) {
+            this.helper = helper;
+        }
+
+        /** The hunter faces its prey, which is so many blocks to the east. */
+        void spawn(Dinosaur newHunter, EntityType<? extends Mob> preyType, int blocks) {
+            this.hunter = newHunter;
+            this.hunter.setYRot(EAST_YAW);
+            this.hunter.setNoAi(false);
+            this.prey = this.helper.spawn(preyType, LANE_START.east(blocks));
+            this.prey.setNoAi(true);
+        }
+
+        void start() {
+            BrainUtil.setTargetOfEntity(this.hunter, this.prey);
+            this.hunter.setHuntTarget(this.prey);
+        }
+
+        void end() {
+            this.hunter.discard();
+            this.prey.discard();
+        }
     }
 
     // The death.
@@ -921,6 +1314,28 @@ public final class BodyRuleGameTests {
         return hunter;
     }
 
+    /**
+     * An adult Velociraptor that starves, with its AI. It is loaded with no hunger tick left on its
+     * day, because a hunger tick kills an animal that starves.
+     */
+    private static Dinosaur loadStarvingHunter(GameTestHelper helper) {
+        CompoundTag tag = new CompoundTag();
+        tag.putFloat("hunger_bar", 0F);
+        tag.putInt("day_count", 0);
+        DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
+        DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
+        return HerdGameTests.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), tag, MIDDLE);
+    }
+
+    /** An adult with its AI in the middle of the arena, which runs at a target. */
+    private static Dinosaur spawnFighter(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, LivingEntity target) {
+        Dinosaur fighter = GrowthGameTests.spawn(helper, type, 1);
+        fighter.setNoAi(false);
+        BrainUtil.setTargetOfEntity(fighter, target);
+        return fighter;
+    }
+
     /** A pig that stays in its place and lives through a few bites. */
     private static Pig spawnToughPig(GameTestHelper helper) {
         Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, PREY_POS);
@@ -977,6 +1392,14 @@ public final class BodyRuleGameTests {
             orb.discard();
         }
         return total;
+    }
+
+    /** Whether the walk target of the hunter follows the prey. */
+    private static boolean runsAt(Dinosaur hunter, LivingEntity prey) {
+        WalkTarget walk = BrainUtil.getMemory(hunter, MemoryModuleType.WALK_TARGET);
+        return walk != null
+                && walk.getTarget() instanceof EntityTracker tracker
+                && tracker.getEntity() == prey;
     }
 
     private static void assertHunts(GameTestHelper helper, Dinosaur hunter, LivingEntity prey) {

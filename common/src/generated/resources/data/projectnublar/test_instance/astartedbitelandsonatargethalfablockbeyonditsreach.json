@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astartedbitelandsonatargethalfablockbeyonditsreach",
+  "function": "projectnublar:astartedbitelandsonatargethalfablockbeyonditsreach",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

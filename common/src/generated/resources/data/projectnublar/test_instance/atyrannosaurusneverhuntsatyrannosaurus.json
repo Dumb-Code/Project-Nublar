@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:atyrannosaurusneverhuntsatyrannosaurus",
-  "function": "projectnublar:atyrannosaurusneverhuntsatyrannosaurus",
-  "max_ticks": 300,
-  "sky_access": true,
-  "structure": "projectnublar:herd_arena"
-}

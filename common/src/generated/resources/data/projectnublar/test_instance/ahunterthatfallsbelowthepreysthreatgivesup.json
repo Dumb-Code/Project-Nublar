@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahunterthatfallsbelowthepreysthreatgivesup",
+  "function": "projectnublar:ahunterthatfallsbelowthepreysthreatgivesup",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

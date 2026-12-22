@@ -38,7 +38,9 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.DinosaurLookAtTarget;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.GettingUpFromRestBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.EatCarcass;
@@ -124,8 +126,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
-import net.tslat.smartbrainlib.api.core.behaviour.custom.attack.AnimatableMeleeAttack;
-import net.tslat.smartbrainlib.api.core.behaviour.custom.move.MoveToWalkTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetRandomWalkTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetWalkTargetToAttackTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.target.InvalidateAttackTarget;
@@ -337,10 +337,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** What the animal does now, a {@link DinoActivity#id()}. The server writes it; it is sent when it changes. */
     public static final EntityDataAccessor<Byte> ACTIVITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
-     * The {@code MOVEMENT_SPEED} attribute every dinosaur spawns with. Herd steering derives its walk floor
-     * from it ({@code GroundSpeed}): the ground speed is 0.138 x modifier^2 blocks per tick at this value.
+     * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
+     * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
      */
     public static final double BASE_MOVEMENT_SPEED = 0.25D;
+
+    /** The speed modifier of the run at an attack target, for a species with no run speed of its own. */
+    private static final float DEFAULT_RUN_MODIFIER = 1.5F;
+
+    /** The reach of a bite, in widths of the animal. */
+    private static final double BITE_REACH_WIDTHS = 3;
 
     /** Client: chooses the animations (fix P10). Before {@link #cache}: the controllers refer to it. */
     private final DinoAnimator animator = new DinoAnimator(this);
@@ -883,7 +889,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * first new day. Last, the days without food and water that the loaded data held become the
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
      * them, and an animal with a thirst bar below its maximum is thirsty again
-     * ({@link #restoreThirstyFlag}).
+     * ({@link #restoreThirstyFlag}), one that wants food is hungry again, and one with little
+     * stamina is tired again ({@link #restoreTiredFlag}).
      */
     private void onFirstServerTick() {
         this.fixScaleMode();
@@ -897,6 +904,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         this.restoreNeedCounts();
         this.restoreThirstyFlag();
+        // Before the tired flag: the brain ticks before the needs code of this tick, and a hungry, tired animal eats
+        // from a carcass before it lies down.
+        DinoNeedsUtils.updateHungryFlag(this);
+        this.restoreTiredFlag();
     }
 
     /**
@@ -909,6 +920,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private void restoreThirstyFlag() {
         if (DinoNeedsUtils.getCurrentThirst(this) < DinoNeedsUtils.getMaxThirst(this)) {
             BrainUtil.setMemory(this, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        }
+    }
+
+    /**
+     * Sets the {@code IS_TIRED} memory, which starts the rest, for an animal that is tired
+     * ({@link DinoNeedsUtils#isTired}). The memory is not saved, and only a drain while the animal
+     * walks sets it: without this, a hunter that was saved in its rest stood up at the load and
+     * could hunt at once.
+     */
+    private void restoreTiredFlag() {
+        if (DinoNeedsUtils.isTired(this)) {
+            BrainUtil.setMemory(this, MemoryModuleTypeInit.IS_TIRED.get(), true);
         }
     }
 
@@ -1636,20 +1659,38 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.huntTarget = target;
     }
 
-    /** Server: the hunt is over when its prey is no longer the attack target. */
+    /**
+     * Server: the hunt is over when its prey is no longer the attack target. The walk to that prey ends with it: the
+     * fight sets the walk target, and nothing else takes it away, so a hunter that gave up ran on at its prey.
+     */
     private void forgetEndedHunt() {
         if (this.huntTarget != null
                 && BrainUtil.getMemory(this, MemoryModuleType.ATTACK_TARGET) != this.huntTarget) {
+            if (ChaseWalk.follows(this, this.huntTarget)) {
+                BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
+            }
             this.huntTarget = null;
         }
     }
 
     /**
+     * Returns whether this animal is strong enough for a fight with a target. A hunt asks it when it picks its prey
+     * ({@link #canTarget}) and in each tick while it runs, so a hunter that a wound makes too weak gives up. An
+     * animal with no rule of its own is strong enough for each target.
+     *
+     * @param target the prey
+     */
+    public boolean isStrongEnoughFor(LivingEntity target) {
+        return true;
+    }
+
+    /**
      * Whether the fight drops its target: a dead one, a player in creative or spectator mode, and the prey of a hunt
-     * when the hunter is no longer adult or its species may no longer hunt that prey ({@link PreyRules#mayHunt}), such
-     * as after a data pack reload with another clade. A running hunt does not ask the rest of {@link #canTarget}: the
-     * threat falls with each wound of the hunter, and the enclosure test reads each block between the two. The target
-     * of a fight between two large carnivores is no prey, so the hunt rules do not judge it.
+     * that ends. A running hunt ends when the hunter is no longer adult, when its species may no longer hunt that prey
+     * ({@link PreyRules#mayHunt}), such as after a data pack reload with another clade, when its stamina bar is empty,
+     * and when it is no longer strong enough for the prey ({@link #isStrongEnoughFor}), such as after a wound. It does
+     * not ask the whole {@link #canTarget}: the enclosure test reads each block between the two. The target of a fight
+     * between two large carnivores is no prey, so the hunt rules do not judge it.
      */
     private static boolean dropsAttackTarget(Dinosaur dinosaur, LivingEntity target) {
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
@@ -1659,7 +1700,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return true;
         }
         return target == dinosaur.huntTarget()
-                && (!dinosaur.isAdult() || !PreyRules.mayHunt(dinosaur, target));
+                && (!dinosaur.isAdult()
+                        || DinoNeedsUtils.isExhausted(dinosaur)
+                        || !PreyRules.mayHunt(dinosaur, target)
+                        || !dinosaur.isStrongEnoughFor(target));
     }
 
     /**
@@ -1688,8 +1732,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.isDinoBaby() || this.isJuvanile();
     }
 
+    /**
+     * Returns whether this animal starts no hunt now: its stamina bar is empty, it rests, eats or drinks, or it sees
+     * meat on the ground.
+     */
     public boolean isHuntingBlocked(){
-        return BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_RESTING.get()) ||BrainUtil.hasMemory(this, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM) || BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_EATING.get()) ||
+        return DinoNeedsUtils.isExhausted(this) ||
+                BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_RESTING.get()) ||BrainUtil.hasMemory(this, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM) || BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_EATING.get()) ||
                 BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_DRINKING.get());
     }
 
@@ -1814,15 +1863,42 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     //BRAIN
 
     /**
-     * The 1.20.1 melee reach, which the brain's attack ({@code AnimatableMeleeAttack}) checks: true when the squared
-     * distance to the target's position is at most (3 x this width)^2 + the target's width. 26.2 vanilla measures
-     * reach from the hitbox instead and has no range method to override, so the 1.20.1 test is kept here. The
-     * 1.20.1 rider-shielding offset (a rider on a camel) is gone, as in vanilla 26.2.
+     * The 1.20.1 melee reach, which the start of a bite ({@link BiteAttack}) and the walk to the attack target check:
+     * {@link #isWithinBiteReach} with nothing added. 26.2 vanilla measures reach from the hitbox instead and has no
+     * range method to override, so the 1.20.1 test is kept here. The 1.20.1 rider-shielding offset (a rider on a
+     * camel) is gone, as in vanilla 26.2.
      */
     @Override
     public boolean isWithinMeleeAttackRange(LivingEntity target) {
-        double range = this.getBbWidth() * 3.0F * this.getBbWidth() * 3.0F + target.getBbWidth();
-        return this.distanceToSqr(target.position()) <= range;
+        return this.isWithinBiteReach(target, 0);
+    }
+
+    /**
+     * Returns whether a bite of this animal reaches a target: the distance to the target's position is at most the
+     * square root of (3 x this width)^2 + the target's width, and the blocks added to it.
+     *
+     * @param target the target of the bite
+     * @param extraBlocks how far beyond the reach the target may be, in blocks, 0 or more
+     */
+    public boolean isWithinBiteReach(LivingEntity target, double extraBlocks) {
+        double ownReach = this.getBbWidth() * BITE_REACH_WIDTHS;
+        double reach = Math.sqrt(ownReach * ownReach + target.getBbWidth()) + extraBlocks;
+        return this.distanceToSqr(target.position()) <= reach * reach;
+    }
+
+    /**
+     * Returns the speed modifier with which this animal runs at its attack target: its species' run speed against its
+     * walk speed ({@link MassRules#runModifier}), or 1.5 for a species with no run speed. It works on the animal's own
+     * movement attribute, so an animal that still grows and one with a speed gene run at their own share. It is the
+     * server's only: a client has no species records of a dedicated server.
+     */
+    public float runModifier() {
+        SpeciesData.Movement movement = this.getSpeciesData().movement();
+        // A species file has both speeds or none. Tested first, so that no default is boxed in each tick.
+        if (movement.walkSpeed().isEmpty() || movement.runSpeed().isEmpty()) {
+            return DEFAULT_RUN_MODIFIER;
+        }
+        return (float) MassRules.runModifier(movement.walkSpeed().orElseThrow(), movement.runSpeed().orElseThrow());
     }
 
     @Override
@@ -1893,7 +1969,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public List<? extends BehaviorControl<?>> getAlwaysRunningBehaviours(Dinosaur owner) {
         return List.of(
                 new DinosaurLookAtTarget<>().stopIf((entity) -> (entity instanceof Dinosaur dinosaur) && (dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying())),
-                new MoveToWalkTarget<>().stopIf((entity) -> (entity instanceof Dinosaur dinosaur) && (dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying())) ,
+                new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
                 // Lead decision 8: a travelling follower leaves the line only for a critical need (HerdNeeds).
                 new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(HerdNeeds::mayLeaveForNeeds),
@@ -1923,6 +1999,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new Eat<>(69).startCondition(HerdNeeds::mayLeaveForNeeds)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
+                        // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
+                        // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
+                        // down beside it before it eats.
+                        new EatCarcass<>().startCondition(
+                                dinosaur -> HerdNeeds.mayLeaveForNeeds(dinosaur) && !HerdNeeds.isDown(dinosaur)),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
                         new Rest<>(69).startCondition(HerdNeeds::mayRest)
@@ -1935,8 +2016,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new GettingUpFromRestBehaviour<>(69)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
-                        // Before the hunt: a hungry meat eater eats a carcass in reach first.
-                        new EatCarcass<>().startCondition(HerdNeeds::mayLeaveForNeeds),
                        new SoloHuntingBehaviour<>()
                                 .attackablePredicate(this::isHuntTarget)
                                 .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
@@ -1962,11 +2041,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public List<? extends BehaviorControl<?>> getFightingBehaviours(Dinosaur owner) {
         return List.of(
                 new InvalidateAttackTarget<Dinosaur>().invalidateIf(Dinosaur::dropsAttackTarget),
-                new SetWalkTargetToAttackTarget<>().speedModifier((attacker, target) -> 1.5f),
+                new SetWalkTargetToAttackTarget<Dinosaur>().speedModifier((attacker, target) -> attacker.runModifier()),
                 new BreakFenceBehaviour<>(20),
-                new AnimatableMeleeAttack<>(20)
-                        .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState((Dinosaur) dinosaur,"attack",true))
-                        .whenStopping(dinosaur -> DinoAnimationUtils.setAnimationState((Dinosaur) dinosaur,"attack",false))
+                new BiteAttack(20)
+                        .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"attack",true))
+                        .whenStopping(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"attack",false))
         );
     }
     private int flinchAnimTicks;
@@ -2402,13 +2481,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns a newborn with the size of its age. {@link #spawnChildFromBreeding} gives it a genome; vanilla adds it
+     * Returns a newborn of this animal's own type, with the size of its age. The base species of the genome does not
+     * decide: a summoned parent has none. {@link #spawnChildFromBreeding} gives the newborn a genome; vanilla adds it
      * to the world as it is when a spawn egg is used on this animal.
      */
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        EntityType<?> babyType = this.getDinoData().getBaseDino();
-        Dinosaur young = (Dinosaur) babyType.create(serverLevel, EntitySpawnReason.BREEDING);
+        Dinosaur young = (Dinosaur) this.getType().create(serverLevel, EntitySpawnReason.BREEDING);
         if (young != null) {
             young.setBaby(true);
             GrowthPass.firstSize(young);

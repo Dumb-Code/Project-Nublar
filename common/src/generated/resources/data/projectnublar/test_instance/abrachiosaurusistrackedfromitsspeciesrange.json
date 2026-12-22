@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:abrachiosaurusistrackedfromitsspeciesrange",
-  "function": "projectnublar:abrachiosaurusistrackedfromitsspeciesrange",
-  "max_ticks": 100,
-  "structure": "projectnublar:herd_arena"
-}

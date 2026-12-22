@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astarvingwoundedhunterhuntson",
+  "function": "projectnublar:astarvingwoundedhunterhuntson",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

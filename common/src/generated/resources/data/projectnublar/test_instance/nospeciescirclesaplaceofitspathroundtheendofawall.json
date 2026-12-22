@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:nospeciescirclesaplaceofitspathroundtheendofawall",
   "function": "projectnublar:nospeciescirclesaplaceofitspathroundtheendofawall",
-  "max_ticks": 3000,
+  "max_ticks": 3300,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }
