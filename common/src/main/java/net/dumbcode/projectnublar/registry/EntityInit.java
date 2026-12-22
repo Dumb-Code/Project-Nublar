@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
+import net.dumbcode.projectnublar.item.RemainsRoll;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -93,6 +95,14 @@ public class EntityInit {
                     () -> EntityType.Builder.<EggShellEntity>of(
                                     EggShellEntity::new, MobCategory.MISC)
                             .sized(0.5F, 0.5F).clientTrackingRange(10).noSave().noSummon());
+
+    /** The body of a dead dinosaur. Its box is the one of the dead animal, not this size. */
+    public static final DeferredSupplier<EntityType<CarcassEntity>> CARCASS =
+            registerEntity("carcass",
+                    () -> EntityType.Builder.<CarcassEntity>of(
+                                    (type, level) -> new CarcassEntity(type, level, RemainsRoll::roll),
+                                    MobCategory.MISC)
+                            .sized(1.0F, 1.0F).clientTrackingRange(10));
 
     /** Dinosaur registrations in base order. Their ids are available before the registry binds. */
     public static final List<DeferredSupplier<? extends EntityType<?>>> DINOSAURS =

@@ -15,10 +15,12 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.IdleSway;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -26,7 +28,9 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
@@ -78,6 +82,14 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
+    /**
+     * The colour of a pass that has no layer colour, for the display animal of a carcass that has darkened: white
+     * times {@link CarcassEntity#brightness}. No data for every other animal.
+     */
+    private static final DataTicket<Integer> DARK_WHITE =
+            DataTicket.create("projectnublar_dinosaur_dark_white", Integer.class);
+    /** The value of {@link #DARK_WHITE} for each tint step, 0 to 3, boxed once. */
+    private static final List<Integer> DARK_WHITES = List.of(darkWhite(0), darkWhite(1), darkWhite(2), darkWhite(3));
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
 
     private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
@@ -91,6 +103,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      */
     private static final String MALE_CREST = "crestMale1";
     private static final String FEMALE_CREST = "crestFemale1";
+
+    /** The red, green and blue of white. */
+    private static final int WHITE_RGB = 0xFFFFFF;
+    private static final int OPAQUE_ALPHA = 0xFF;
 
     /** The one colour of {@link #drawSolidBlack}, boxed once. */
     private static final Integer SOLID_BLACK = 0xFF000000;
@@ -115,6 +131,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             renderState.addGeckolibData(EGG_CLIMB, climb);
         }
         renderState.addGeckolibData(GROUP_LEADER, animatable.isGroupLeader());
+        int tintStep = animatable.displayTintStep();
+        if (tintStep > 0) {
+            renderState.addGeckolibData(DARK_WHITE, DARK_WHITES.get(tintStep));
+        }
 
         List<DinoLayer> layers = animatable.getLayers();
         int[] colours = new int[layers.size()];
@@ -207,27 +227,83 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      */
     @Override
     protected AABB getBoundingBoxForCulling(Dinosaur entity) {
-        EntityDimensions bounds = entity.modelBounds();
-        float scale = entity.scaleFactor() * CULLING_MARGIN;
+        return cullingBox(entity, entity, super.getBoundingBoxForCulling(entity));
+    }
+
+    /**
+     * The culling box of an entity that draws as a dinosaur (see {@link #getBoundingBoxForCulling}). The margin also
+     * holds the last frame of every {@code dead} clip: a lying body reaches at most a tenth further than a standing
+     * one.
+     *
+     * @param animal  the animal that is drawn
+     * @param body    the entity in the world: the animal itself, or the carcass that draws it
+     * @param vanilla the box that vanilla uses for {@code body}
+     */
+    static AABB cullingBox(Dinosaur animal, Entity body, AABB vanilla) {
+        EntityDimensions bounds = animal.modelBounds();
+        float scale = animal.scaleFactor() * CULLING_MARGIN;
         double half = bounds.width() * scale / 2;
         double top = bounds.height() * scale;
-        AABB model = new AABB(entity.getX() - half, entity.getY(), entity.getZ() - half,
-                entity.getX() + half, entity.getY() + top, entity.getZ() + half);
-        AABB vanilla = super.getBoundingBoxForCulling(entity);
+        AABB model = new AABB(body.getX() - half, body.getY(), body.getZ() - half,
+                body.getX() + half, body.getY() + top, body.getZ() + half);
         AABB wanted = vanilla.minmax(model);
-        AABB box = entity.cullingMemory().choose(wanted, vanilla, entity.tickCount);
+        AABB box = animal.cullingMemory().choose(wanted, vanilla, body.tickCount);
         if (box != wanted) {
-            reportBrokenBox(entity, wanted);
+            reportBrokenBox(animal, body, wanted);
         }
         return box;
     }
 
-    private static void reportBrokenBox(Dinosaur entity, AABB box) {
-        Identifier species = EntityType.getKey(entity.getType());
+    private static void reportBrokenBox(Dinosaur animal, Entity body, AABB box) {
+        Identifier species = EntityType.getKey(animal.getType());
         if (CullingMemory.firstReport(species)) {
             Constants.LOG.warn("Culling box of {} (entity {}) is not finite or too large: {}."
-                    + " Its last good box or its hitbox is used.", species, entity.getId(), box);
+                    + " Its last good box or its hitbox is used.", species, body.getId(), box);
         }
+    }
+
+    /**
+     * Gives the display animal of a carcass its look at a tint step: every colour of it is darker, and its layer
+     * colours have less saturation. The layer colours change in the genome ({@link CarcassEntity#displayGenome}),
+     * where both recolour paths and {@link Dinosaur#layerColor} read them; {@link #submitRenderTasks} darkens the
+     * passes that have none. Call it when the step changes, not in each frame.
+     *
+     * @param display the display animal
+     * @param carcass its carcass
+     * @param step    the tint step, 0 (fresh) to 3
+     */
+    static void setTint(Dinosaur display, CarcassEntity carcass, int step) {
+        display.setDisplayTintStep(step);
+        display.setDinoData(carcass.displayGenome(step));
+    }
+
+    private static int darkWhite(int tintStep) {
+        return ARGB.gray(CarcassEntity.brightness(tintStep));
+    }
+
+    /**
+     * Every pass of the model goes through here. A white pass has no layer colour, so on a darkened carcass it draws
+     * in the dark white of its tint step. The other passes have their darker colour already ({@link #setTint}): from
+     * step 1 none of them is white, and a packed recolour never is.
+     */
+    @Override
+    public void submitRenderTasks(RenderPassInfo<LivingEntityRenderState> renderPassInfo,
+            OrderedSubmitNodeCollector renderTasks, @Nullable RenderType renderType) {
+        LivingEntityRenderState state = renderPassInfo.renderState();
+        Integer darkWhite = state.getGeckolibData(DARK_WHITE);
+        Integer colour = darkWhite == null ? null : state.getGeckolibData(DataTickets.RENDER_COLOR);
+        if (colour == null || (colour & WHITE_RGB) != WHITE_RGB) {
+            super.submitRenderTasks(renderPassInfo, renderTasks, renderType);
+            return;
+        }
+        if (ARGB.alpha(colour) == OPAQUE_ALPHA) {
+            state.addGeckolibData(DataTickets.RENDER_COLOR, darkWhite);
+        } else {
+            // An invisible animal is faint: the alpha of the pass stays. Only this case makes a new value.
+            state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.color(ARGB.alpha(colour), darkWhite));
+        }
+        super.submitRenderTasks(renderPassInfo, renderTasks, renderType);
+        state.addGeckolibData(DataTickets.RENDER_COLOR, colour);
     }
 
     /**
