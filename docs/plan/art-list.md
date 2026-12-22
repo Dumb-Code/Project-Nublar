@@ -122,17 +122,17 @@ Status words:
 | Lab items | 12 | 3 | 2 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 11 | 0 | 0 |
-| Park power | 0 | 0 | 4 | 1 | 6 | 0 | 0 |
+| Park power | 0 | 3 | 1 | 1 | 6 | 0 | 0 |
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **104** | **175** | **70** | **452** | **33** | **3** |
+| **Total (without guns)** | **250** | **107** | **172** | **70** | **452** | **33** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1084 (guns not included).
-- **Work left:** 801 rows (452 to make, 70 to export or convert, 175 to import, 104 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 801 rows (452 to make, 70 to export or convert, 172 to import, 107 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 250.
 - **Not counted:** 3 rows that wait on the lead, 53 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2411,14 +2411,14 @@ Milestone: Park.
 - Sprites (1): Pylon head item.
 - GUI (1): Large Generator screen.
 
-**To import (4)**
+**To import (1)**
 
-- Models (1): Large Generator (D519).
-- Skins (3): Large Generator texture; Large Generator glow mask, dark texture and dye mask; Pylon textures.
+- Skins (1): Pylon textures.
 
-**To fix (2)**
+**To fix (5)**
 
-- Models (1): Pylon head (convert).
+- Models (2): Pylon head (convert); Large Generator (check in game).
+- Skins (2): Large Generator texture; Large Generator glow mask, dark texture and dye mask (check in game).
 - Sounds (1): Large Generator running loop (confirm shared).
 
 ### Models
@@ -2426,7 +2426,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon head | Sits on top of a fence pole and carries power far | Needs conversion | F3.2 | REPO blocks/pylons/models/pylon_pole_head.tbl. Question 19 |
-| Large Generator | Park power. A cable port on each side, number displays on the rear door, a breaker with a pump handle, load drawers and a wire rack | Ready to import | F1.11b | REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519, D530). `advanced_power_generator_ports_and_screen.json` gives the port positions, the bones of the displays and drawers, the click box of the pump and the smoke points. The old `tbl/power_generator_advanced.tbl` is not used |
+| Large Generator | Park power. A cable port on each side, number displays on the rear door, a breaker with a pump handle, load drawers and a wire rack | To check in game | F1.11b | MOD/geckolib/models/block/large_generator.geo.json, from REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519, D530). `advanced_power_generator_ports_and_screen.json` gives the port positions, the bones of the displays and drawers, the click box of the pump and the smoke points. The old `tbl/power_generator_advanced.tbl` is not used |
 | Power line between pylons | Wire. A pylon cable behaves like a fence wire | No art needed | F3.2 | Drawn in code (ElectricWireRenderer). Acceptance is a code task in F3.2 |
 | Pylon pole | The fence pole block serves as the pylon pole | No art needed | F3.2 | The fence post model serves. REPO pylon_pole.tbl is not used |
 | Backup generator | Not selected for Beta | Not in Beta | F3.2 | None |
@@ -2435,8 +2435,8 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator texture | Machine look, pine green | Ready to import | F1.11b | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530, D534). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
-| Large Generator glow mask, dark texture and dye mask | The displays, the drawers and the lamps glow while it has power. With no power it is dark. The hull takes the dye colour | Ready to import | F1.11b | Same folder: advanced_power_generator_glow.png, advanced_power_generator_dark.png and advanced_power_generator_dye_mask.png (D519, D530, D534). Look on all 16 dyes: docs/mockups/2026-12-08-dyes-large-generator.png (D539) |
+| Large Generator texture | Machine look, pine green | To check in game | F1.11b | MOD/textures/block/large_generator.png, from REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530, D534). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
+| Large Generator glow mask, dark texture and dye mask | The displays, the drawers and the lamps glow while it has power. With no power it is dark. The hull takes the dye colour | To check in game | F1.11b | MOD/textures/block/large_generator_glow.png, large_generator_dark.png and large_generator_dye_mask.png, from the same REPO folder: advanced_power_generator_glow.png, advanced_power_generator_dark.png and advanced_power_generator_dye_mask.png (D519, D530, D534). Look on all 16 dyes: docs/mockups/2026-12-08-dyes-large-generator.png (D539) |
 | Pylon textures | Pylon look | Ready to import | F3.2 | REPO blocks/pylons/textures/ (4 PNG) |
 
 ### Sounds
@@ -2444,7 +2444,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon hum | A hum loop near a pylon | Placeholder | F3.2 | Stand-in: the fence hum loop obj_electric_fence_lp.ogg |
-| Large Generator running loop | Running | Placeholder | F1.11b | Stand-in: REPO `machines/_common/sounds/conveyor/obj_conveyor_lp.ogg` (the lead's pick, D977), to be in the mod as `sounds/block/large_generator/run.ogg`. Generators get sounds of their own (Machine sounds rule) |
+| Large Generator running loop | Running | Placeholder | F1.11b | Stand-in: REPO `machines/_common/sounds/conveyor/obj_conveyor_lp.ogg` (the lead's pick, D977). It is in the mod as `sounds/block/large_generator/run.ogg`. The artist's loop is still open. Generators get sounds of their own (Machine sounds rule) |
 | Large Generator ignite | Fuel starts to burn | Missing | F1.11b | Artist makes it |
 | Large Generator fuel out | The last fuel burns out, the buffer runs down | Missing | F1.11b | Artist makes it |
 
@@ -2459,7 +2459,7 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator screen | A screen of its own: four fuel slots, the bolt, energy bar, network load | Missing | F1.11b | Agent makes it (D310): the Basic Generator frame, 16 rows taller, with four slot frames and a bolt box; no flame icon. By `tools/generator/make_large_generator_assets.py` |
+| Large Generator screen | A screen of its own: four fuel slots, the bolt, energy bar, network load | Missing | F1.11b | Agent makes it (D310): the Basic Generator frame, 16 rows taller, with four slot frames and a bolt box; no flame icon. The frame is in the mod (MOD/textures/gui/sprites/container/large_generator.png, by `tools/generator/make_large_generator_assets.py`), but no screen shows it yet: F1.11b Task 8 builds the screen |
 
 **Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art. Its hull is pine green, and a dye mask lets the player dye it (D534).
 
