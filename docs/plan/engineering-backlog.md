@@ -3553,7 +3553,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - Output is `power.large_output_multiplier` (4) times the Basic Generator output: 800 FE per tick.
   - Buffer 80,000 FE (5 s).
   - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values. This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
-- [ ] A screen of its own: four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977). Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
+- [x] A screen of its own: four fuel slots, the bolt of the Basic Generator (green by the output, grey with a slash when off, red on overload), the green status bar of F1.10 as the energy bar, and the network status (D977). Until F3.2 adds pylons, the status is the conduit network's state: load and supply, as in the Basic Generator hover box. The task plan defines it.
 - [x] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
   - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
   - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
@@ -3566,13 +3566,13 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
   - The shake moves `body` and the side doors. It is stronger with the load.
   - The speeds and times are start values from the approved clip (`docs/mockups/2026-12-08-large-generator-full-run.mp4`), set in playtest.
-- [ ] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
+- [x] Pump (D530): a right-click on the click box of `breaker_pump` switches the generator. The box is in the JSON file. A right-click on any other part opens the GUI screen.
   - It sets the same saved switch as D509. The GUI button and sneak + right-click also set it and play the same motion.
   - On: three strokes, then the breaker closes and the engine starts (about 3 s after the click). The generator burns fuel and makes energy from the engine start. Off: one stroke.
   - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
   - A click during the power-on motion does nothing.
   - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
-- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
+- [x] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4, F1.4b). Reuse the Sequencer dye code; F1.7 builds the dye of the other machines.
   - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
   - A dye in the hand never opens the GUI screen and never moves the pump.
   - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
@@ -3588,7 +3588,7 @@ F1.11b brings the Large Generator forward from F3.2 into M1, on the F1.11 power 
   - A tripped Large Generator does not start again by itself when supply covers demand. The first pump click after a trip switches it off, and the next one starts it. Basic Generators on the same network keep the F1.11 rule.
 - [x] Smoke (D530): puffs leave the locators `smoke_roof`, `smoke_left` and `smoke_right`. The JSON file gives the area, the direction and the start rates for each state. The puffs use the `dust_0` to `dust_3` sprites of D340 with a grey tint. No new art.
 - [x] Sounds: a stand-in running loop that the lead picked; start and stop are silent until the artist delivers (D977).
-- [ ] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
+- [x] Recipe row (from F3.2 and F3.4): Large Generator, `OOO` / `BXB` / `III` (B = Basic Generator, X = block of redstone), from the approved recipe table. It crafts in survival.
 
 #### Config (defaults)
 
