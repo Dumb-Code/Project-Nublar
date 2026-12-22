@@ -49,10 +49,10 @@ def cap(text, limit=320):
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def expand_deps(raw, pkg_ids, ms_of, me):
+def expand_deps(raw, pkg_ids, me):
     """Turn a 'Depends on' line into package ids and open decision ids.
 
-    A milestone name means all of its packages and its exit gate, without the parked packages.
+    A milestone name means its exit gate, which waits for every package of the milestone.
     """
     deps, blocked = [], []
     blocked += re.findall(r"(D\d+) \(open\)", raw)
@@ -62,9 +62,9 @@ def expand_deps(raw, pkg_ids, ms_of, me):
         deps += [f"F{m}.{n}" for n in range(lo, hi + 1)]
     deps += re.findall(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d", raw)
     for ms in re.findall(r"\bM\d\b(?!\.\w)", raw):
-        deps += [p for p in pkg_ids if ms_of[p] == ms and p not in PARKED] + [f"{ms}.GATE"]
+        deps.append(f"{ms}.GATE")
     if "Beta released" in raw:
-        deps += ["BH.12", "BH.GATE"]
+        deps.append("BH.GATE")
     unknown = [d for d in deps if d not in pkg_ids and not d.endswith(".GATE")]
     if unknown and me not in PARKED:
         raise SystemExit(f"{me} waits for a package that does not exist: {', '.join(unknown)}")
@@ -210,8 +210,7 @@ def add_package_status(packages, rows, art):
 
     The status rule is the same as the plan tracker page's "pkg_progress" calc:
     Done, Blocked, In progress (a task is in progress, or some are done and no dependency is
-    open), Ready (every dependency done) or Waiting. "waits_on" is the text for the page: an open
-    exit gate stands for all packages of its milestone.
+    open), Ready (every dependency done) or Waiting.
     """
     counts = {}
     for r in rows:
@@ -224,14 +223,9 @@ def add_package_status(packages, rows, art):
         c = counts.get(pid)
         return bool(c) and c["Done"] == c["total"]
 
-    ms_of_gate = {p["id"]: p["milestone"] for p in packages if p["id"].endswith(".GATE")}
     for p in packages:
         c = counts.get(p["id"], {"total": 0, "Done": 0, "In progress": 0, "Blocked": 0})
         waiting = [d for d in p["depends_on"].split(", ") if d and not finished(d)]
-        gates = [d for d in waiting if d.endswith(".GATE")]
-        inside = {q["id"] for q in packages if q["milestone"] in [ms_of_gate[g] for g in gates]}
-        p["waits_on"] = ", ".join([d for d in waiting if d not in inside and d not in gates]
-                                  + [g.replace(".GATE", " exit gate") for g in gates])
         if c["total"] and c["Done"] == c["total"]:
             status = "Done"
         elif p["blocked_by"] or c["Blocked"]:
@@ -277,7 +271,7 @@ def main(out_dir):
         r.pop("num", None)
 
     for p in packages:
-        deps, blocked = expand_deps(p.pop("depends_first"), ids, ms_of, p["id"])
+        deps, blocked = expand_deps(p.pop("depends_first"), ids, p["id"])
         p["depends_on"] = ", ".join(deps)
         p["blocked_by"] = ", ".join(blocked)
     check_order(packages, ms_of)
@@ -302,6 +296,9 @@ def main(out_dir):
         a["milestone"] = ms_name.get(a["package"], "")
     add_package_status(packages, rows, art)
 
+    place = {p["id"]: k for k, p in enumerate(packages)}
+    rows.sort(key=lambda r: place[r["package"]])
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "art.json").write_text(json.dumps(art, ensure_ascii=False), encoding="utf-8")
@@ -313,7 +310,7 @@ def main(out_dir):
     print(len(packages), "packages,", len(rows), "tasks", by)
     for p in packages:
         mine = [r for r in rows if r["package"] == p["id"]]
-        print(f'{p["id"]:9} {len(mine):4}  waits on: {p["waits_on"]}  {("blocked: " + p["blocked_by"]) if p["blocked_by"] else ""}')
+        print(f'{p["id"]:9} {len(mine):4}  waits for: {p["depends_on"]}  {("blocked: " + p["blocked_by"]) if p["blocked_by"] else ""}')
 
 
 if __name__ == "__main__":
