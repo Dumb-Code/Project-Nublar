@@ -1,7 +1,7 @@
 # limp: low-health walk
 
 **Open rows:** Tyrannosaurus: Placeholder (stand-in: the rex file `injured` clip). Velociraptor: Missing twice (Nublar model and Sorna JP3 model). Dilophosaurus: Missing. Triceratops: Placeholder (stand-in: `injured`). Brachiosaurus: Missing. Gallimimus: Missing (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** below 30 % health the limp replaces the walk (`behaviour.limp_health_fraction` 0.30, a config value; D92; F2.3 animation rules). Each species needs its own limp clip.
+**Plays when:** below 30 % health the limp replaces the walk (`behaviour.limp_health_fraction` 0.30, a config value; D92; "Animations, sounds and visual effects per species" animation rules). Each species needs its own limp clip.
 **Length and loop:** loop, one full stride (both feet). Mid biped: 1.3 s from head dip to head dip (`actiongames-isle-galli-limp-01`). Big theropod: about 1.8 s per stride (`documentaries-bal-allo-limp-01`, first-pass time). Lame birds take shorter strides over shorter stride times (`science-caplen-broiler-limp-01`), so keep the limp cycle no longer than the species walk (inference). House walks: T. rex 2.25 s, Velociraptor 0.96 s, Dilophosaurus 1.33 s, Triceratops 3 s, Brachiosaurus 4.04 s, Gallimimus 1.875 s (`research_notes/Animation clip references/01_house_numbers.md`). No house limp exists; the Triceratops stand-in `injured` is a 3.17 s one-shot.
 
 ## Beats
@@ -66,7 +66,7 @@ Two video records per body class, best first, then the blocky files.
 
 ## Code layers
 
-Breathing and its pant stay in code: the pant follows stamina, not health (D338). Footfall bounce stays in code (D347); the biped head dip is the clip's own key. Head look can stay on for yaw while the clip keys neck pitch (inference). Tail lag stays on (D403). Foot placement on slopes stays in code (F2.1).
+Breathing and its pant stay in code: the pant follows stamina, not health (D338). Footfall bounce stays in code (D347); the biped head dip is the clip's own key. Head look can stay on for yaw while the clip keys neck pitch (inference). Tail lag stays on (D403). Foot placement on slopes stays in code ("Species core").
 
 ## Faults to avoid
 

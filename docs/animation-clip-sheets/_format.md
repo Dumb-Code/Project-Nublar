@@ -6,7 +6,7 @@ One file per clip type: `docs/animation-clip-sheets/<clip_type>.md`, 40 to 90 li
 # <clip_type>: <plain name>
 
 **Open rows:** <species: status, from 00_inventory.md; say what stands in today for a Placeholder>
-**Plays when:** <the game behaviour, from docs/plan/feature-specs.md F2.3 "Why each clip is needed" and the species sections>
+**Plays when:** <the game behaviour, from docs/plan/feature-specs.md "Animations, sounds and visual effects per species" "Why each clip is needed" and the species sections>
 **Length and loop:** <recommended length per body class; loop, hold-last-frame or one-shot; the range the mod's own clips of this type have, from 01_house_numbers.md, where they exist>
 
 ## Beats

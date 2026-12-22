@@ -1,12 +1,12 @@
 # yawn: yawn
 
 **Open rows:** Tyrannosaurus, Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus: all Missing. No stand-in plays today (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** the yawn effect needs the motion (F2.3 "Why each clip is needed"). A tired animal yawns in the stamina "wants" band and lies down with its rest clip (F2.0, Stamina and sleep). A T. rex wakes with a yawn (F2.0, Tyrannosaurus routine). Yawn is in the idle list of all six (F2.0). The effect leaves the mouth from between the jaws (D500, D514), so the clip must open that gap.
+**Plays when:** the yawn effect needs the motion ("Animations, sounds and visual effects per species" "Why each clip is needed"). A tired animal yawns in the stamina "wants" band and lies down with its rest clip ("Dinosaur behaviour", Stamina and sleep). A T. rex wakes with a yawn ("Dinosaur behaviour", Tyrannosaurus routine). Yawn is in the idle list of all six ("Dinosaur behaviour"). The effect leaves the mouth from between the jaws (D500, D514), so the clip must open that gap.
 **Length and loop:** one-shot that ends on its first pose (inference). No species has a yawn clip in the mod (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 1.5 to 1.8 s (`science-commons-buzzard-yawn-01` 1.5 s real; `science-massen-emu-yawn-01` 1.68 s). Mid biped 2.5 to 3 s (inference). Big biped 4.5 to 5 s (`craft-billnguyen-rex-yawn-01`: 4.9 s from the jaw parting to the head at rest; `documentaries-pp-tarbo-yawn-01`: 5.65 s from head lift to rest). Heavy quadruped 5.5 to 6.5 s (`gapfill-skyenimals-tortoise-yawn-01`: 8.4 s on a slow reptile; compressed, inference). Sauropod 6.5 to 8 s (inference, class table "everything slow").
 
 ## Beats
 
-Start posture: standing on planted feet, for every class (inference: the yawn plays in the idle list and before a tired animal lies down, F2.0). The big-biped records lie down; take only the head and jaw from them. A yawn is a quiet action: no dip before it (rule 6); the timed yawns show none. The blocky `minecraft-up-barinasuchus-yawn-blend-01` tips the head +10° first; leave that out. The in-breath is the code breath (D338): no chest key. Gape hold per class: small biped 0.3 s (buzzard; rule 9), mid biped 0.5 to 1 s (inference), big biped 0.6 to 2.75 s (rule 9), heavy quadruped about 2 s, sauropod about 2.5 s (records below).
+Start posture: standing on planted feet, for every class (inference: the yawn plays in the idle list and before a tired animal lies down, "Dinosaur behaviour"). The big-biped records lie down; take only the head and jaw from them. A yawn is a quiet action: no dip before it (rule 6); the timed yawns show none. The blocky `minecraft-up-barinasuchus-yawn-blend-01` tips the head +10° first; leave that out. The in-breath is the code breath (D338): no chest key. Gape hold per class: small biped 0.3 s (buzzard; rule 9), mid biped 0.5 to 1 s (inference), big biped 0.6 to 2.75 s (rule 9), heavy quadruped about 2 s, sauropod about 2.5 s (records below).
 
 Big biped (Tyrannosaurus). Clip t = `craft-billnguyen-rex-yawn-01` t − 4.15 s (timing checked).
 
@@ -85,4 +85,4 @@ Blocky: `minecraft-up-estemmenosuchus-yawn-blend-01` (A, file, checked_by opus),
 - No sauropod-like yawn with the jaw in view: the elephant jaw is hidden by trunk and tusks.
 - The mid-biped times are inference; the bird times are first-pass.
 - `research_notes/Animation clip references/08_craft.md` rule 22 gives 3 to 4 s from jaw open to jaw shut for big bodies; the timing-checked records run 4.2 s (tarbo), 4.5 s (billnguyen) and 5.9 s (tortoise).
-- F2.0 does not say whether the T. rex wake yawn plays lying; the lying variant above covers it (inference).
+- "Dinosaur behaviour" does not say whether the T. rex wake yawn plays lying; the lying variant above covers it (inference).

@@ -1,7 +1,7 @@
 # attack: bite, claw and horn strikes
 
 **Open rows:** Tyrannosaurus: To check in game (Attack 1 bite: `attack1`, 16 bones, 8 not in the model) and Needs conversion (Attack 2: rex file `attack2`, 17 of 34 bones match). Velociraptor: To check in game (claw strikes `left_claw_down`, `right_claw_down`, 1 bone each); Needs export (Nublar bite: jptlw file `attack1`); Needs export (Sorna claw strikes: JP3 file); Needs conversion (Sorna bite: JP3 `attack1`, 14 of 28 bones not in the JP3 model). Triceratops: To check in game (`attack1`, 2 bones; `attack2`, 3 bones) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** combat and hunting (F2.3 "Why each clip is needed": attacks). Each attack clip carries one `hit` marker that sets the hit tick; the bake fails without it, and `attack_reach` counts from the striking bone (jaw, horn, claw or tail tip) at that tick (D335). The attack sound starts with the action, before the hit (Archie's guide 3a).
+**Plays when:** combat and hunting ("Animations, sounds and visual effects per species" "Why each clip is needed": attacks). Each attack clip carries one `hit` marker that sets the hit tick; the bake fails without it, and `attack_reach` counts from the striking bone (jaw, horn, claw or tail tip) at that tick (D335). The attack sound starts with the action, before the hit (Archie's guide 3a).
 **Length and loop:** one-shot. House: T. rex `attack1` 1 s; Velociraptor `attack1` 1.5 s, claw clips 0.5 s with keys from 0 to 0.17 s, `pounce` 2.63 s; Triceratops `attack1` 1 s, `attack2` 1.04 s, `ram` 0.96 s, `ramwindup` 2 s; Dilophosaurus `attack1` 0.92 s; Gallimimus `attack1` 1.04 s, `attack2` 0.83 s (`research_notes/Animation clip references/01_house_numbers.md`). Share of the clip before the hit: 19 % to 72 % across 23 Archie's attacks; bites 29 % to 60 %, a horn 19 % (Archie's guide 3a).
 
 ## Beats
@@ -62,8 +62,8 @@ Two video records per body class, best first, then the blocky files.
 
 ## Species notes
 
-- **Tyrannosaurus:** check and convert the artist's clips; keep their keys. Striking bone: the jaw (jawLower1 to jawLower5, lowerJaw6B). Air trails on the bite (F2.3 effects matrix).
-- **Velociraptor:** the claw clips key one bone each; the bites are exports and a conversion. Striking bone: the jaw or a claw; feet end in `toeLeft`/`toeRight`. Air trails on claws and pounce (F2.3 effects matrix).
+- **Tyrannosaurus:** check and convert the artist's clips; keep their keys. Striking bone: the jaw (jawLower1 to jawLower5, lowerJaw6B). Air trails on the bite ("Animations, sounds and visual effects per species" effects matrix).
+- **Velociraptor:** the claw clips key one bone each; the bites are exports and a conversion. Striking bone: the jaw or a claw; feet end in `toeLeft`/`toeRight`. Air trails on claws and pounce ("Animations, sounds and visual effects per species" effects matrix).
 - **Triceratops:** two short clips to check. Striking bone: a horn on `head`. The ram hit raises body-impact dust (D404).
 
 ## Code layers

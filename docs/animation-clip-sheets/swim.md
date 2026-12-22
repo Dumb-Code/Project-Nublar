@@ -1,7 +1,7 @@
 # swim: swimming loop
 
 **Open rows:** Tyrannosaurus: To check in game (`swim`: 14 of 35 bones not in the model). Velociraptor: Needs export (Nublar: use the jptlw file `swim`; the mod `swim` misses 16 of 36 bones) and Needs conversion (Sorna: JP3 file `swim`, 16 of 36 bones not in the JP3 model). Triceratops: Needs conversion (`swim`: 18 of 34 bones not in the model). Brachiosaurus: To check in game (`swim` has no length set; check that it loops) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** the animal moves in deep water (F2.3 "Why each clip is needed": walk, run, swim for movement, chase, flight).
+**Plays when:** the animal moves in deep water ("Animations, sounds and visual effects per species" "Why each clip is needed": walk, run, swim for movement, chase, flight).
 **Length and loop:** loop. House swims: T. rex 6 s, Velociraptor 4 s, Dilophosaurus 1.67 s, Triceratops 4 s, Gallimimus 1.5 s, Brachiosaurus no length; the T. rex, Triceratops and Brachiosaurus clips key bones at 0 s only and drive the rest with string channels (59, 68 and 42) (`research_notes/Animation clip references/01_house_numbers.md`). Reference leg cycles: big theropod about 2.2 s, one leg fully back 1.1 s after the other (`documentaries-pp-rex-swim-01` 2.5 and 3.6 s; arithmetic); blocky raptor 1 s (`minecraft-up-velociraptor-swim-01`); blocky Triceratops 2 s (`minecraft-up-triceratops-swim-01`); blocky sauropod a 15.7 s file (`minecraft-fa-brachiosaurus-swim-01`).
 
 ## Beats
@@ -67,7 +67,7 @@ Two video records per body class, best first, then the blocky files.
 
 ## Code layers
 
-Footfall bounce and feet-on-ground must not act in water (code; D347, F2.1). Splash rings start where a leg, the snout or the tail crosses the surface, and a fast part makes a bigger splash (D339): the stroke speed shows in the water. Tail lag (D403), head look (D333) and breathing (D338) stay on.
+Footfall bounce and feet-on-ground must not act in water (code; D347, "Species core"). Splash rings start where a leg, the snout or the tail crosses the surface, and a fast part makes a bigger splash (D339): the stroke speed shows in the water. Tail lag (D403), head look (D333) and breathing (D338) stay on.
 
 ## Faults to avoid
 

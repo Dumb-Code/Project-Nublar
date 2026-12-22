@@ -1,7 +1,7 @@
 # jump: jump and fall
 
 **Open rows:** Velociraptor: Needs export (Sorna JP3 file `jump/fall`, bones match; the Nublar `jump/fall` is Done). Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus: Missing (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** the animal jumps up a ledge or falls from one, and with the jump gene (F2.3 "Why each clip is needed": Jump / fall).
+**Plays when:** the animal jumps up a ledge or falls from one, and with the jump gene ("Animations, sounds and visual effects per species" "Why each clip is needed": Jump / fall).
 **Length and loop:** the house `jump/fall` clips loop one held airborne pose: every bone keyed at 0 s only, T. rex 4 s with 29 bones, Velociraptor 2 s with 18 bones (`research_notes/Animation clip references/01_house_numbers.md`). Airborne loops in other mods: 2 s (`minecraft-up-megalania-leap-01`), 4 s (`minecraft-up-velociraptor-jump-01`). A full crouch, flight and settle takes 0.9 s on a blocky light-biped hop (`minecraft-pr-gallimimus-startle-01`), 1.55 s on a small theropod hop (`documentaries-dn-anchiornis-hopturn-01`), 2.55 s on a cassowary jump (`gapfill-analucia-cassowary-jump-01`) and 2.25 s on a blocky sauropod (`minecraft-ac-sauropod-jump-01`). Whether a new clip holds only the airborne pose (house pattern) or also the crouch and the landing is open.
 
 ## Beats

@@ -1,7 +1,7 @@
 # injured_flinch: hit reaction
 
 **Open rows:** Tyrannosaurus: Needs conversion (rex file `injured`: 36 of 75 bones match; the row says "Low health"). Velociraptor: Missing (no flinch or injured clip in any raptor file). Gallimimus: Needs conversion (`flinch`: 16 of 30 bones not in the model) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** the animal is hit (F2.3 "Why each clip is needed": Flinch / injured, hit reaction). The code reads the flinch length from the animation file (engineering backlog, clip wiring). The T. rex injured clip also stands in for its limp until the limp exists (F2.3 animation rules).
+**Plays when:** the animal is hit ("Animations, sounds and visual effects per species" "Why each clip is needed": Flinch / injured, hit reaction). The code reads the flinch length from the animation file (engineering backlog, clip wiring). The T. rex injured clip also stands in for its limp until the limp exists ("Animations, sounds and visual effects per species" animation rules).
 **Length and loop:** one-shot. House: T. rex `flinch` 1.42 s (23 bones), Dilophosaurus 0.92 s (24), Gallimimus 1.21 s (30), Brachiosaurus 3.13 s (20), Triceratops `injured` 3.17 s (20); the T. rex, Dilophosaurus and Gallimimus flinch clips show the same peaks: body 14.19°, neck 21.22°, head 39.45°, tail 13.65° (`research_notes/Animation clip references/01_house_numbers.md`). Blocky references: 0.25 to 0.33 s for a sharp twitch (`minecraft-nat-duck-hurt-01`, `minecraft-crit-stag-beetle-hit-01`), 1.2 to 1.5 s for recoil, hold and release (`minecraft-jr-velociraptor-injured-01`, `minecraft-jr-gallimimus-injured-01`).
 
 ## Beats

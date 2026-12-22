@@ -1,7 +1,7 @@
 # sentry: upright watch
 
 **Open rows:** Gallimimus: Needs conversion. Agent fix (D345): 11 bones have a key at 4.75 s in the 4.74 s clip. No new motion (`research_notes/Animation clip references/00_inventory.md`; Art list). No other species has a sentry row.
-**Plays when:** the herd watch and the alert before fleeing (F2.3 "Why each clip is needed": startled, sentry; Art list: "Alert before fleeing").
+**Plays when:** the herd watch and the alert before fleeing ("Animations, sounds and visual effects per species" "Why each clip is needed": startled, sentry; Art list: "Alert before fleeing").
 **Length and loop:** house `sentry`: 4.74 s, holds the last frame, 67 bones, 522 keys, last key at 4.75 s; peaks body 19.5°, neck 22.4°, head 18.9°, jaw 0°, tail 43.0° (`research_notes/Animation clip references/01_house_numbers.md`). The fix moves the 4.75 s keys inside the clip length and changes no pose: clip fixes with no new motion are agent work (D331, D345). For reference: blocky lookouts last 2 to 3 s (`minecraft-up-talpanas-lookout-blend-01`, `minecraft-up-psilopterus-lookout1-01`); a live watch keeps the feet planted for 11 s (`documentaries-pp-mononykus-sentry-01` 3.7 to 14.75 s) and 8 s (`science-africam-ostrich-sentry-01`, first-pass time).
 
 ## Beats

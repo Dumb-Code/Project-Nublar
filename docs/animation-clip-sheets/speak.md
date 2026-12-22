@@ -1,7 +1,7 @@
 # speak: short vocal
 
 **Open rows:** Gallimimus: Missing. The other five species have a `speak` clip in the mod (`research_notes/Animation clip references/01_house_numbers.md`); no stand-in plays for the Gallimimus today.
-**Plays when:** an idle act on every species (`docs/plan/feature-specs.md` F2.3 "Why each clip is needed", the T. rex card extras); a satisfied animal greets a mate with it (F2.0, Company). It is a short head clip that plays over walking through the head overlay (D341).
+**Plays when:** an idle act on every species (`docs/plan/feature-specs.md` "Animations, sounds and visual effects per species" "Why each clip is needed", the T. rex card extras); a satisfied animal greets a mate with it ("Dinosaur behaviour", Company). It is a short head clip that plays over walking through the head overlay (D341).
 **Length and loop:** one-shot. The mod's own speak clips run 1.125 s (Velociraptor) to 2.875 s (Tyrannosaurus); Dilophosaurus `speak2` is 1.5 s (01_house_numbers.md). For the Gallimimus use 1.0 to 1.5 s (inference from the 0.68 s emu double whistle in `science-legendary-emu-speak-01`, first-pass time, and the 2 s file clip `minecraft-fa-gallimimus-speak-01`). Keep it shorter than the Gallimimus `calling` clip, 2.625 s (01_house_numbers.md).
 
 ## Beats

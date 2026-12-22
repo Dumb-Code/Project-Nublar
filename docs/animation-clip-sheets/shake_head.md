@@ -1,7 +1,7 @@
 # shake_head: head shake
 
 **Open rows:** Velociraptor: Needs export, JP3 file `shakehead` (bones match); only the Sorna list has it. Gallimimus: Missing, nothing stands in (`research_notes/Animation clip references/00_inventory.md`). The other four species have a head shake in the mod (`research_notes/Animation clip references/01_house_numbers.md`).
-**Plays when:** idle and detection (F2.3 "Why each clip is needed": look left, look right, shake head). Head shake is in the idle list of both species (F2.0). Look, speak and similar clips that move only the head, neck, jaw or tail play over walking (D341); a head shake is such a clip (inference).
+**Plays when:** idle and detection ("Animations, sounds and visual effects per species" "Why each clip is needed": look left, look right, shake head). Head shake is in the idle list of both species ("Dinosaur behaviour"). Look, speak and similar clips that move only the head, neck, jaw or tail play over walking (D341); a head shake is such a clip (inference).
 **Length and loop:** one-shot. Mod head shakes: Dilophosaurus `head_shake` 1.65 s, Tyrannosaurus `shakehead` 3.08 s, Triceratops `headshake` 3 s, Brachiosaurus `shakehead` 4.04 s; the Velociraptor `shakebody`, which is a head shake, 4.33 s (01_house_numbers.md, 00_inventory.md). Small biped 1.0 to 1.5 s and mid biped 1.2 to 1.8 s (`science-aquarium-penguin-shake-01`: reversals in 0.5 s, settled at 0.875 s, first-pass times read at 8 frames per second; the rest is lead-in and settle, inference). Use the export as it is for the Velociraptor; check it against these beats.
 
 ## Beats
@@ -34,7 +34,7 @@ Trigger idea: `science-sauer-ostrich-yawn-01` (B, page): resting ostriches flick
 
 ## Species notes
 
-- **Velociraptor:** the JP3 (Sorna) model has its own clip set of 21 clips with head shake (F2.3). Bones: neck1 to neck5, head, headA, head2, 13 jaw bones (01_house_numbers.md tree of the mod model; the JP3 file's bones match, 00_inventory.md). A light head: small, fast reversals (class table, 4 to 6 Hz).
+- **Velociraptor:** the JP3 (Sorna) model has its own clip set of 21 clips with head shake ("Animations, sounds and visual effects per species"). Bones: neck1 to neck5, head, headA, head2, 13 jaw bones (01_house_numbers.md tree of the mod model; the JP3 file's bones match, 00_inventory.md). A light head: small, fast reversals (class table, 4 to 6 Hz).
 - **Gallimimus:** neck1 to neck8, head, HeadLower, jaw bones (01_house_numbers.md). The neck stands in a tall S (`research_notes/Animation clip references/02_films.md`). Put the reversals in neck6 to neck8 and the head; keep neck1 to neck3 still (inference, as in speak.md). About 4 Hz (class table).
 
 ## Code layers

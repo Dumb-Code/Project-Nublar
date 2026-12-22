@@ -1,7 +1,7 @@
 # sleep: sleep
 
 **Open rows:** Tyrannosaurus: Needs export, Rex file `sleeping` (bones match). Velociraptor: the Nublar model's `sleep` is done (2.75 s, not an open row); the JP3 (Sorna) model Needs export, JP3 file `sleep`, `sleep2` (bones match). Dilophosaurus: Placeholder, `sleep` is an empty clip. Triceratops: Placeholder, the rest clip stands in; no own sleep pose. Brachiosaurus: Placeholder, `rest` (8.25 s, REPO `sleep`) stands in. Gallimimus: Missing (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** the animal sleeps inside its sleep window, on dry ground, with no threat near and not starving (F2.0, Rest). It shows Zzz and bubbles (F2.3), and snow builds up in snow (F2.3 effects). Damage or a threat wakes it; a natural stir ends the sleep and the animal lies down again (F2.0, Stamina and sleep). A group sleeps on its leader's offset (F2.0). Order: rest, sleep, get up (F2.0 ladder).
+**Plays when:** the animal sleeps inside its sleep window, on dry ground, with no threat near and not starving ("Dinosaur behaviour", Rest). It shows Zzz and bubbles ("Animations, sounds and visual effects per species"), and snow builds up in snow ("Animations, sounds and visual effects per species" effects). Damage or a threat wakes it; a natural stir ends the sleep and the animal lies down again ("Dinosaur behaviour", Stamina and sleep). A group sleeps on its leader's offset ("Dinosaur behaviour"). Order: rest, sleep, get up ("Dinosaur behaviour" ladder).
 **Length and loop:** every sleep clip is an entry: it starts on the last keys of the rest clip before it (Species notes), moves into the sleep pose and holds its last frame. After the last key only the code breath moves. The mod's own entries work this way: Velociraptor Nublar `sleep` 2.75 s and the Brachiosaurus stand-in `rest` 8.25 s, both hold last frame (`research_notes/Animation clip references/01_house_numbers.md`). Entry lengths (inference): small and mid biped 2.5 to 4 s, big biped and heavy quadruped 3 to 5 s, sauropod 6 to 8 s. One lying pose cannot serve rest, sit and sleep (00_inventory.md). A sleep entry is a quiet action: no dip before it (rule 6).
 
 ## Beats
@@ -56,7 +56,7 @@ Blocky files: `minecraft-up-velociraptor-sleep-01` and `minecraft-up-triceratops
 
 ## Code layers
 
-- Breathing is the only motion after the entry, and it is code (D338, D360). Zzz and bubbles are effects (F2.3).
+- Breathing is the only motion after the entry, and it is code (D338, D360). Zzz and bubbles are effects ("Animations, sounds and visual effects per species").
 - Turn head look off with the control bone for the whole sleep (D348; inference: the animal is asleep).
 - No tail lag or footfall bounce.
 

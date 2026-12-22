@@ -1,7 +1,7 @@
 # turn: stepping turn on the spot
 
 **Open rows:** Tyrannosaurus: Needs conversion (`turn_left`, `turn_right` hold one body pose with no leg steps; 9 of 23 bones not in the model). Velociraptor: Needs export (mod clips miss 10 of 23 bones; use the jptlw file `turn_left`, `turn_right`). Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus: Missing (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** a standing animal turns in tight ground. The body turn rate falls as ground speed falls, and a standing animal turns only while its legs step: its turn clip, or the walk at a slow pace. No species spins with still legs (D346; F2.3 "Why each clip is needed").
+**Plays when:** a standing animal turns in tight ground. The body turn rate falls as ground speed falls, and a standing animal turns only while its legs step: its turn clip, or the walk at a slow pace. No species spins with still legs (D346; "Animations, sounds and visual effects per species" "Why each clip is needed").
 **Length and loop:** one clip per side. Loop one foot cycle while the body turns (inference; the pivot records pace the feet by yaw travel). At 6° body yaw per tick, Prehistoric Reborn's pivots take 1.167 s per foot cycle on Gallimimus, 0.583 s on Triceratops, 0.729 s on Brachiosaurus (`minecraft-pr-gallimimus-pivot-01`, `minecraft-pr-triceratops-pivot-01`, `minecraft-pr-brachiosaurus-pivot-01`): 140°, 70° and 87.5° of body yaw per cycle (record notes, arithmetic). Live pace: a heavy quadruped turns about 180° in about 5 s (`gapfill-ecanimal-elephant-turn-01`, first-pass time); a light biped about 90° per stride, about 0.5 s (`gapfill-dickbob0-secretarybird-turn-01`). House turn clips hold one pose: keys at 0 s only, 22 to 23 bones (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats
@@ -64,7 +64,7 @@ Two video records per body class, best first, then the blocky files.
 
 ## Code layers
 
-Head look can carry the head toward a target; keep the clip's head yaw small so the two do not add up (inference). Tail lag swings the tail out behind the turn (D403): no tail-swing keys. Body lean into the turn is a later code layer (D337): no lean keys beyond the small weight-shift rolls above. Breathing and footfall bounce stay in code (D338, D347). Feet on slopes stay in code (F2.1).
+Head look can carry the head toward a target; keep the clip's head yaw small so the two do not add up (inference). Tail lag swings the tail out behind the turn (D403): no tail-swing keys. Body lean into the turn is a later code layer (D337): no lean keys beyond the small weight-shift rolls above. Breathing and footfall bounce stay in code (D338, D347). Feet on slopes stay in code ("Species core").
 
 ## Faults to avoid
 

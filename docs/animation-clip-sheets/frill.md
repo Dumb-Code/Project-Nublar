@@ -1,7 +1,7 @@
 # frill: Dilophosaurus frill fold (and the held-open frill)
 
 **Open rows:** Dilophosaurus: fold frill Needs conversion (REPO `fold_frills.dca`). Nothing folds the frill today; the intimidate that opens it is also a conversion (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** after the intimidate display, to close the frill (00_inventory.md), when the target leaves the personal space and the display stops (`docs/plan/feature-specs.md` F2.0, Conflict: "the clip ends. Then it attacks, or stops if the target left"). The open frill and its hoot belong to the intimidate (F2.6); see `threat_display.md`.
+**Plays when:** after the intimidate display, to close the frill (00_inventory.md), when the target leaves the personal space and the display stops (`docs/plan/feature-specs.md` "Dinosaur behaviour", Conflict: "the clip ends. Then it attacks, or stops if the target left"). The open frill and its hoot belong to the intimidate ("The player: threat displays, detection, keeper memory"); see `threat_display.md`.
 **Length and loop:** one-shot, 0.65 to 1 s (inference: a calm fold slower than the 0.45 to 0.65 s open in `films-anim-dilo-frill-01` and `films-jp1-dilo-frill-01`). The blocky fold `minecraft-rift-dilophosaurus-become-calm-01` is 0.52 s. No frill-only clip exists in the mod; `spit` (1.92 s) keys all twelve frill bones (`research_notes/Animation clip references/01_house_numbers.md`; `tools/anim-refs/house_numbers.json`).
 
 ## Beats
@@ -17,7 +17,7 @@ Mid biped (Dilophosaurus). Both feet planted, unless the fold plays as the anima
 
 **Held-open frill (inside the intimidate, for reference).** Open: the folds start out as the head lifts, the edges clear the head at 0.3 s, full span at 0.65 s (`films-jp1-dilo-frill-01`); in the series the frill fans from 2.55 s to full span at 3.0 s as the mouth gapes (`films-anim-dilo-frill-01`). Both panels clear the cheeks by 0.5 s (`minecraft-honeyfrost-dilophosaurus-frill-01`, first-pass time). On a blocky rig the outer panels unfold first (−30° to 0° by 0.24 s), then the roots reach ±75° at 0.52 s (`minecraft-rift-dilophosaurus-become-angry-01`). Hold: the frill stays spread 2.15 s across the film's angles (`films-jp1-dilo-frill-01`) and follows the head sways (`films-anim-dilo-frill-01` 5.45 s). A quiver loop of 0.167 s, about ±5° on the lower panels and −7.5° on the upper, exists only on a blocky rig (`minecraft-jur-dilophosaurus-rattle-01`).
 
-No sound is listed for the fold (F2.3 Dilophosaurus sounds); the hoot stops before the jaw shuts (inference).
+No sound is listed for the fold ("Animations, sounds and visual effects per species" Dilophosaurus sounds); the hoot stops before the jaw shuts (inference).
 
 ## Open first
 
