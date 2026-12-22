@@ -103,6 +103,7 @@ class LargeGeneratorDisplayTest {
         assertEquals(Bolt.ON, bolt(running(210, 1)));
         assertEquals(Bolt.NONE, bolt(running(85.9f, 0)));
         assertEquals(Bolt.ON, bolt(running(86, 0)));
+        assertEquals(Bolt.OFF, bolt(stopped(State.ON, 146)));
         assertEquals(Bolt.ON, bolt(stopped(State.OFF, 13)));
         assertEquals(Bolt.OFF, bolt(stopped(State.OFF, 14)));
         assertEquals(Bolt.OFF, bolt(stopped(State.STARTING, 5)));
@@ -207,6 +208,7 @@ class LargeGeneratorDisplayTest {
         for (State state : new State[] {State.OFF, State.STARTING, State.TRIPPED}) {
             Reading reading = stopped(state, 75);
             assertEquals(-1, outputNumber(reading));
+            assertEquals(0, outputMeter(reading), EPSILON);
             assertEquals(25, storedNumber(reading));
             assertEquals(75, fuelNumber(reading));
             assertTrue(outputDigitsShown(reading));
@@ -259,6 +261,9 @@ class LargeGeneratorDisplayTest {
         assertTrue(outputDigitsShown(on));
         assertEquals(99, outputNumber(on));
         assertEquals(Bolt.OVERLOAD, bolt(on));
+        assertTrue(lightsShown(on));
+        assertTrue(tailAndMarkerShown(on));
+        assertTrue(portLampsShown(on));
     }
 
     @Test
@@ -271,7 +276,7 @@ class LargeGeneratorDisplayTest {
         assertEquals(
                 "gui.projectnublar.large_generator.no_fuel", stateKey(State.ON, false, true, 900));
         assertEquals(Phase.NONE, phase(reading));
-        assertEquals(Bolt.ON_PULSE, bolt(reading));
+        assertEquals(Bolt.OFF, bolt(reading));
         assertTrue(outputDigitsShown(reading));
         assertFalse(overloadMeterShown(reading));
         assertEquals(1, outputMeter(reading), EPSILON);
@@ -461,8 +466,5 @@ class LargeGeneratorDisplayTest {
         assertEquals("10 h", fuelTimeText(720_000));
         assertEquals("10 h", fuelTimeText(791_999));
         assertEquals("100 h", fuelTimeText(7_200_000));
-        assertSame(fuelTimeText(71_980), fuelTimeText(71_999));
-        assertSame(fuelTimeText(72_000), fuelTimeText(79_199));
-        assertSame(fuelTimeText(720_000), fuelTimeText(791_999));
     }
 }

@@ -41,6 +41,11 @@ public final class LargeGeneratorDisplay {
     private static final int TEST_NUMBER = 88;
     private static final int PERCENT = 100;
 
+    private static final int TICKS_PER_SECOND = 20;
+    private static final int SECONDS_PER_MINUTE = 60;
+    private static final int SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
+    private static final int WHOLE_HOURS_FROM = 10;
+
     /** Start value for the output display going dark after the last light. */
     private static final int OUTPUT_OUT = 6;
 
@@ -471,9 +476,9 @@ public final class LargeGeneratorDisplay {
         return digitTest(reading) ? 1 : share(reading.storedFe, reading.bufferFe);
     }
 
-    /** Returns the normal output meter's Y scale. The red meter replaces it on a ride. */
+    /** Returns the normal output meter's Y scale, zero beside dashes or on a ride. */
     public static float outputMeter(Reading reading) {
-        if (!outputShown(reading) || riding(reading)) {
+        if (reading.state != State.ON || !outputShown(reading) || riding(reading)) {
             return 0;
         }
         return digitTest(reading) ? 1 : share(reading.loadFe, reading.supplyFe);
@@ -522,6 +527,9 @@ public final class LargeGeneratorDisplay {
                 if (reading.stateAge < TEST_END) {
                     yield Bolt.NONE;
                 }
+                if (!reading.burning && reading.stateAge >= SHOW_END) {
+                    yield Bolt.OFF;
+                }
                 yield reading.loadFe > 0 && blink(reading, SLOW_BLINK) ? Bolt.ON_PULSE : Bolt.ON;
             }
         };
@@ -554,12 +562,13 @@ public final class LargeGeneratorDisplay {
         return powered(reading)
                 && reading.state == State.ON
                 && reading.loadFe > 0
-                && reading.stateAge >= SHOW_END;
+                && (reading.stateAge >= SHOW_END || riding(reading));
     }
 
     /** Returns whether the ordinary lamps are lit. */
     public static boolean lightsShown(Reading reading) {
-        return powered(reading) && (reading.state != State.ON || reading.stateAge >= LIGHTS_ON);
+        return powered(reading)
+                && (reading.state != State.ON || reading.stateAge >= LIGHTS_ON || riding(reading));
     }
 
     /** Returns whether the tail and marker lamps are visible during the slow blink. */
@@ -696,52 +705,20 @@ public final class LargeGeneratorDisplay {
     }
 
     /**
-     * Returns the remaining time as m:ss, tenths of hours, or whole hours, rounding down. The
-     * screen reuses the same strings for all vanilla fuels and multiplier settings. Only longer
-     * times from custom fuels need a new string.
+     * Returns the remaining time as m:ss, tenths of hours, or whole hours, rounding down. A caller
+     * in a frame or tick keeps the text and asks again only when the input changes.
      */
     public static String fuelTimeText(long ticks) {
-        long seconds = Math.max(0L, ticks) / FuelText.TICKS_PER_SECOND;
-        if (seconds < FuelText.HOUR) {
-            return FuelText.clock[(int) seconds];
+        long seconds = Math.max(0L, ticks) / TICKS_PER_SECOND;
+        if (seconds < SECONDS_PER_HOUR) {
+            long rest = seconds % SECONDS_PER_MINUTE;
+            return seconds / SECONDS_PER_MINUTE + (rest < 10 ? ":0" : ":") + rest;
         }
-        long hours = seconds / FuelText.HOUR;
-        if (hours < FuelText.WHOLE_HOURS_FROM) {
-            return FuelText.tenths[(int) (seconds / FuelText.TENTH_HOUR)];
+        long hours = seconds / SECONDS_PER_HOUR;
+        if (hours >= WHOLE_HOURS_FROM) {
+            return hours + " h";
         }
-        // A mod can supply a longer-burning fuel. Preserve the full value for the tooltip.
-        return hours < FuelText.hours.length ? FuelText.hours[(int) hours] : hours + " h";
-    }
-
-    /** Keep the time labels out of server startup and the model's pose path. */
-    private static final class FuelText {
-        private static final int TICKS_PER_SECOND = 20;
-        private static final int MINUTE = 60;
-        private static final int HOUR = 60 * MINUTE;
-        private static final int TENTH_HOUR = HOUR / 10;
-        private static final int WHOLE_HOURS_FROM = 10;
-        // Four stacks at the absolute stack limit plus the lit item, all at the longest
-        // vanilla burn time and the largest fuel multiplier.
-        private static final int MAX_HOURS = (4 * 99 + 1) * 20_000 * 64 / TICKS_PER_SECOND / HOUR;
-        private static final String[] clock = new String[HOUR];
-        private static final String[] tenths = new String[WHOLE_HOURS_FROM * 10];
-        private static final String[] hours = new String[MAX_HOURS + 1];
-
-        static {
-            for (int second = 0; second < clock.length; second++) {
-                int rest = second % MINUTE;
-                clock[second] = second / MINUTE + (rest < 10 ? ":0" : ":") + rest;
-            }
-            for (int tenth = 10; tenth < tenths.length; tenth++) {
-                tenths[tenth] = tenth / 10 + "." + tenth % 10 + " h";
-            }
-            for (int hour = WHOLE_HOURS_FROM; hour < hours.length; hour++) {
-                hours[hour] = hour + " h";
-            }
-        }
-
-        private FuelText() {
-            throw new AssertionError("No instances");
-        }
+        long tenths = seconds / (SECONDS_PER_HOUR / 10);
+        return hours + "." + (tenths % 10) + " h";
     }
 }
