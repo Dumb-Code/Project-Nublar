@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** The shipped crafting recipes for the Basic Generator and Power Cable. */
+/** The shipped crafting recipes for the Basic Generator, Large Generator and Power Cable. */
 class PowerRecipesTest {
     private static final String FOLDER = "/data/projectnublar/recipe/";
     private static final String IRON = "#c:ingots/iron";
@@ -28,6 +28,15 @@ class PowerRecipesTest {
                             "basic_generator",
                             List.of("III", "CFC", "IRI"),
                             Map.of("I", IRON, "C", COPPER, "R", REDSTONE, "F", FURNACE),
+                            1),
+                    new ShapedRow(
+                            "large_generator",
+                            List.of("OOO", "BXB", "III"),
+                            Map.of(
+                                    "O", "#c:ingots/gold",
+                                    "B", "projectnublar:basic_generator",
+                                    "X", "#c:storage_blocks/redstone",
+                                    "I", IRON),
                             1),
                     new ShapedRow(
                             "power_cable",

@@ -2324,6 +2324,15 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 - The T2b steel screen has a fuel slot, bolt meter, stored energy readout, load scale, state chip, On/Off switch and green buffer bar. The Basic Generator also shows the fuel time left. The bolt fills from the bottom by demand divided by supply, up to full. Lit rows pulse. It shows a grey slash when off or idle and a red bolt when tripped while on.
 - The Basic Generator triggers its ignite event when fuel starts burning. It triggers its fuel-out event when fuel ends, a trip stops the burn, or the player switches it off. The client runs the loop while the synced burning flag is set. The three events have empty sound lists, so they are silent. The Creative Generator has no burn sounds.
 
+In F1.11b, `LargeGeneratorItem` places the 16 cells of `LargeGeneratorBlock`, and
+`LargeGeneratorCells` maps their positions and pump hit box. The core
+`LargeGeneratorBlockEntity` extends `GeneratorBlockEntity`, uses `GeneratorRules.LARGE`
+for fuel and power, and uses `BreakerRule` for pump clicks and startup timing.
+`LargeGeneratorPartBlockEntity` gives the other cells access to the core's fuel and
+energy buffer. `LargeGeneratorMenu` syncs the four-slot generator's readouts.
+`LargeGeneratorDisplay` computes the display state for `LargeGeneratorRenderer`, and
+`LargeGeneratorSmoke` handles vent smoke on the client.
+
 **Power Conduit and networks in F1.11:**
 
 - A Power Conduit is a thin cable with a 4-pixel core and arms. The placeholder uses vanilla copper block texture. Conduits have no ticker, energy buffer or transfer limit. The conduit block entity reports when it loads or leaves.

@@ -131,6 +131,17 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_furnace", this.has(Items.FURNACE))
                 .save(this.output);
 
+        this.shaped(RecipeCategory.MISC, BlockInit.LARGE_GENERATOR.get())
+                .pattern("OOO")
+                .pattern("BXB")
+                .pattern("III")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('B', BlockInit.BASIC_GENERATOR.get())
+                .define('X', Tags.Items.STORAGE_BLOCKS_REDSTONE)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_basic_generator", this.has(BlockInit.BASIC_GENERATOR.get()))
+                .save(this.output);
+
         this.shaped(RecipeCategory.MISC, BlockInit.POWER_CONDUIT.get(), 16)
                 .pattern("CCC")
                 .pattern("RRR")
