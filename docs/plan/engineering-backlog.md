@@ -4345,13 +4345,7 @@ GameTests on both loaders, in common code.
 
 Both loaders.
 
-**Leaders and herds**
-
-**Hunting**
-
 - A Brachiosaurus that starts to walk reaches its walk speed after about 30 ticks, and a Gallimimus after about 6. No foot slides during the change (D525).
-
-**Breeding, nests and young**
 
 ### F2.11: Behaviour model and gene effects
 
@@ -6062,8 +6056,6 @@ GameTests on both loaders.
 - A Triceratops herd with one covered spot under a leaf canopy: the member that picks it sleeps there each night, also after a save and reload. A walled-off bed is forgotten after 3 nights. No member sleeps within 6 blocks of a live danger place (D738, D734).
 - With equal genes, a rested raptor's drowsy chance is 1/30 and that of a raptor that spent 2 full bars of stamina that day is 1/15. At a fixed roll of 0.05 only the second becomes drowsy. Neither rolls outside its window (D770).
 - A sleeping Velociraptor hatchling pushed 1 block by a piston rouses. A sleeping adult T. rex moved 0.5 block sleeps on (BD-33, row B24a).
-
-**Hunting**
 
 **Search and cost**
 
