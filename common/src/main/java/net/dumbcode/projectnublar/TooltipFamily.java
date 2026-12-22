@@ -68,8 +68,7 @@ public enum TooltipFamily {
             case "test_tube" -> Optional.of(DNA);
             case "syringe" -> Optional.of(SYRINGES);
             case "cracked_artificial_egg", "unincubated_egg", "incubated_egg" -> Optional.of(EGGS);
-            case "egg_printer",
-                    "incubator",
+            case "incubator",
                     "incubator_nest",
                     "incubator_lid",
                     "incubator_arm_base",

@@ -5,7 +5,7 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
-import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
@@ -30,7 +30,9 @@ public class MenuTypeInit {
                     () -> Services.PLATFORM.createPositionedMenuType(ProcessorMenu::new));
     public static DeferredSupplier<MenuType<SequencerMenu>> SEQUENCER = MENU_TYPES.register("sequencer",
             () -> Services.PLATFORM.createPositionedMenuType(SequencerMenu::new));
-    public static DeferredSupplier<MenuType<EggPrinterMenu>> EGG_PRINTER = MENU_TYPES.register("egg_printer", () -> new MenuType<>(EggPrinterMenu::new, FeatureFlags.VANILLA_SET));
+    public static DeferredSupplier<MenuType<EggPrinterMenu>> EGG_PRINTER =
+            MENU_TYPES.register("egg_printer",
+                    () -> Services.PLATFORM.createPositionedMenuType(EggPrinterMenu::new));
     public static DeferredSupplier<MenuType<IncubatorMenu>> INCUBATOR = MENU_TYPES.register("incubator", Services.PLATFORM::registerIncubatorMenu);
     public static DeferredSupplier<MenuType<GeneratorMenu>> GENERATOR_MENU = MENU_TYPES.register("generator", ()-> new MenuType<>(GeneratorMenu::new, FeatureFlags.VANILLA_SET));
 

@@ -86,7 +86,11 @@ public class CreativeTabInit {
                                         .forEach(part -> output.accept(part.get()));
                                 output.accept(BlockInit.SEQUENCER.assembledItem().get());
                                 output.accept(BlockInit.SEQUENCER.maxUpgradedItem().get());
-                                output.accept(BlockInit.EGG_PRINTER.get());
+                                output.accept(BlockInit.EGG_PRINTER.assembledItem().get());
+                                output.accept(BlockInit.EGG_PRINTER.maxUpgradedItem().get());
+                                for (var part : BlockInit.EGG_PRINTER.partItems()) {
+                                    output.accept(part.get());
+                                }
                                 output.accept(BlockInit.INCUBATOR.get());
                                 output.accept(ItemInit.INCUBATOR_ARM.get());
                                 output.accept(ItemInit.INCUBATOR_ARM_BASE.get());

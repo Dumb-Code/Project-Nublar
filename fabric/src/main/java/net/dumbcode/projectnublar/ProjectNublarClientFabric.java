@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -103,6 +105,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
@@ -111,6 +115,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+                    MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
                 });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(

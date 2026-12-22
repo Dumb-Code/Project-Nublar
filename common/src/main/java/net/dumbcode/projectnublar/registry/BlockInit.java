@@ -8,7 +8,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.ConduitBlock;
-import net.dumbcode.projectnublar.block.EggPrinterBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.HighSecurityElectricFencePostBlock;
@@ -22,6 +21,7 @@ import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
@@ -68,12 +68,11 @@ public class BlockInit {
             MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
                     SequencerMachine.DEFINITION, SequencerBlockEntity::new);
 
-    // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
-    // and are mirrored in each block's GeoMultiBlockItem.
-    public static DeferredSupplier<Block> EGG_PRINTER = registerBlock("egg_printer",
-            properties -> new EggPrinterBlock(properties.noOcclusion(), 1, 2, 1),
-            block -> () -> new GeoMultiBlockItem(block.get(),
-                    ItemInit.getItemProperties("egg_printer").useBlockDescriptionPrefix(), 1, 2, 1));
+    /** The Egg Printer master, part cell, four parts and creative pair. */
+    public static final MachineRegistration<EggPrinterBlockEntity> EGG_PRINTER =
+            MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
+                    EggPrinterMachine.DEFINITION, EggPrinterBlockEntity::new);
+
     public static DeferredSupplier<Block> INCUBATOR = registerBlock("incubator",
             properties -> new IncubatorBlock(properties.noOcclusion(), 2, 2, 1),
             block -> () -> new GeoMultiBlockItem(block.get(),
@@ -96,9 +95,6 @@ public class BlockInit {
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
             properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
 
-    public static DeferredSupplier<BlockEntityType<EggPrinterBlockEntity>> EGG_PRINTER_BLOCK_ENTITY =
-            BLOCK_ENTITIES.register("egg_printer",
-                    () -> new BlockEntityType<>(EggPrinterBlockEntity::new, Set.of(EGG_PRINTER.get())));
     public static DeferredSupplier<BlockEntityType<IncubatorBlockEntity>> INCUBATOR_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("incubator",
                     () -> new BlockEntityType<>(IncubatorBlockEntity::new, Set.of(INCUBATOR.get())));

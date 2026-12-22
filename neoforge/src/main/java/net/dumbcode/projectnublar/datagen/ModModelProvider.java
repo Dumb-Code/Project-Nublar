@@ -132,7 +132,6 @@ public class ModModelProvider extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), MACHINE_PARTICLE);
         processor(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), MACHINE_PARTICLE);
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
@@ -179,8 +178,8 @@ public class ModModelProvider extends ModelProvider {
         itemModels.generateFlatItem(ItemInit.GOLD_PLANT_TANK.get(),
                 ItemInit.GOLD_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
         sequencerItems(itemModels);
+        eggPrinterItems(itemModels);
         Stream.of(
-                        BlockInit.EGG_PRINTER,
                         BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST
@@ -222,6 +221,7 @@ public class ModModelProvider extends ModelProvider {
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code sequencer} and {@code sequencer_part}: hand-written block states in the main
      *       resources (the Sequencer on the machine framework, F1.4).</li>
+     *   <li>The Egg Printer uses hand-written block states for both cells.</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
      *   <li>{@code gametest_cable}: a GameTest-only block with no look.</li>
      * </ul>
@@ -236,6 +236,8 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.partBlock().get(),
                 BlockInit.SEQUENCER.block().get(),
                 BlockInit.SEQUENCER.partBlock().get(),
+                BlockInit.EGG_PRINTER.block().get(),
+                BlockInit.EGG_PRINTER.partBlock().get(),
                 PowerTestInit.CONSUMER.get(),
                 PowerTestInit.CABLE.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
@@ -674,6 +676,17 @@ public class ModModelProvider extends ModelProvider {
                         "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(FOSSIL_BASE.create(block, textures, blockModels.modelOutput))));
+    }
+
+    private static void eggPrinterItems(ItemModelGenerators items) {
+        var machine = BlockInit.EGG_PRINTER;
+        for (var part : machine.partItems()) {
+            existingItemModel(items, part.get());
+        }
+        Identifier model = flatModel(items, Constants.modLoc("item/egg_printer"), "item/egg_printer");
+        for (Item item : List.of(machine.assembledItem().get(), machine.maxUpgradedItem().get())) {
+            items.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+        }
     }
 
     private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {

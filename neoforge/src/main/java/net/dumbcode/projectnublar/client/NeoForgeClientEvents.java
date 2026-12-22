@@ -9,6 +9,8 @@ import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -91,6 +93,8 @@ public final class NeoForgeClientEvents {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         event.registerBlockEntityRenderer(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
@@ -168,6 +172,7 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+        event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

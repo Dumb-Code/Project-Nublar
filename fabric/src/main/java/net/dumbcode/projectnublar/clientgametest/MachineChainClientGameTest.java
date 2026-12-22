@@ -13,6 +13,8 @@ import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
@@ -20,7 +22,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
-import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
@@ -33,7 +35,8 @@ import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
-import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -149,7 +152,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int READOUT_TIMEOUT_TICKS = 120;
     // The golden progress steps. Both machines advance one step per tick.
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
-    private static final int PRINTER_PREVIEW_PROGRESS = 2;
+    private static final int PRINTER_PREVIEW_PER_MILLE = 200;
     private static final int HATCH_GROWTH_STAGE = 1;
     private static final String HATCH_PICTURE = "m0_lab_hatched_t_rex";
     private static final float SIDE_ANGLE = 90.0F;
@@ -182,7 +185,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                     server -> buildLab(server.overworld()));
             Fixture.waitForMachine(context, PROCESSOR, BlockInit.PROCESSOR_MACHINE.block().get());
             Fixture.waitForMachine(context, SEQUENCER, BlockInit.SEQUENCER.block().get());
-            Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.get());
+            Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.block().get());
             Fixture.waitForMachine(context, INCUBATOR, BlockInit.INCUBATOR.get());
 
             DNAData fossil = pristineFossil();
@@ -210,8 +213,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         level.setBlockAndUpdate(PROCESSOR.east(),
                 BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         SequencerBlockEntity sequencer = placeSequencer(level, SEQUENCER);
-        EggPrinterBlockEntity printer = placeMachine(
-                level, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(level, PRINTER);
         IncubatorBlockEntity incubator = placeMachine(
                 level, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
         incubator.setNestStack(new ItemStack(ItemInit.INCUBATOR_NEST.get()));
@@ -515,15 +517,15 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                 && isPrinterPreview(printerScreen.getMenu())));
         closeMachine(context, world);
         world.getServer().waitFor(server -> !printer.getItem(
-                EggPrinterBlockEntity.SLOT_EGG_OUTPUT).isEmpty(), 20);
+                EggPrinterMachine.SLOT_EGG_OUTPUT).isEmpty(), 20);
         world.getServer().runOnServer(server -> {
-            require(printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+            require(printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT)
                             .is(ItemInit.UNINCUBATED_EGG.get())
-                            && printer.getItem(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
+                            && printer.getItem(EggPrinterMachine.SLOT_SYRINGE_OUTPUT)
                                     .is(ItemInit.SYRINGE.get())
-                            && printer.getItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT).isEmpty(),
+                            && printer.getItem(EggPrinterMachine.SLOT_SYRINGE).isEmpty(),
                     "Egg Printer did not print an unincubated egg and return an empty syringe");
-            requireRexData(printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT), "Printed egg");
+            requireRexData(printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT), "Printed egg");
         });
         captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer_done",
                 PRINTER_PANEL, PRINTED_PARTS,
@@ -532,22 +534,23 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean showsPrintedEgg(EggPrinterScreen screen) {
-        return screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+        return screen.getMenu().getSlot(EggPrinterMachine.SLOT_EGG_OUTPUT)
                 .getItem().is(ItemInit.UNINCUBATED_EGG.get())
-                && screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
+                && screen.getMenu().getSlot(EggPrinterMachine.SLOT_SYRINGE_OUTPUT)
                         .getItem().is(ItemInit.SYRINGE.get());
     }
 
     /** Moves the synthesized syringe from the Sequencer into the printer, as a player does. */
     private static void loadPrinter(EggPrinterBlockEntity printer,
                                     SequencerBlockEntity sequencer) {
-        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
+        printer.setItem(EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
         ItemStack syringe = sequencer.removeItem(SequencerMachine.SLOT_SYNTHESIS_OUTPUT, 1);
-        require(printer.canPlaceItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe),
+        require(printer.canPlaceItem(EggPrinterMachine.SLOT_SYRINGE, syringe),
                 "The Egg Printer refuses the synthesized syringe " + syringe);
-        printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe);
-        printer.setItem(EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
+        printer.setItem(EggPrinterMachine.SLOT_SYRINGE, syringe);
+        printer.setItem(EggPrinterMachine.SLOT_BONE_MEAL,
                 new ItemStack(Items.BONE_MEAL, MATTER_COUNT + 8));
     }
 
@@ -572,7 +575,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     /** Moves the printed egg straight into the Incubator: the egg has no crafting step. */
     private static void loadIncubator(Machines machines) {
         ItemStack unincubated =
-                machines.printer().removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
+                machines.printer().removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
         require(unincubated.is(ItemInit.UNINCUBATED_EGG.get()), "The printer made " + unincubated);
         requireRexData(unincubated, "Printed egg");
         IncubatorBlockEntity incubator = machines.incubator();
@@ -725,8 +728,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean isPrinterPreview(AbstractContainerMenu menu) {
-        return menu instanceof EggPrinterMenu printer && printer.getDataSlot(
-                EggPrinterBlockEntity.DATA_PROGRESS) == PRINTER_PREVIEW_PROGRESS;
+        return menu instanceof EggPrinterMenu printer && printer.data(
+                MachineMenu.DATA_FIRST_TASK) == PRINTER_PREVIEW_PER_MILLE;
     }
 
     private static void closeMachine(ClientGameTestContext context, TestSingleplayerContext world) {

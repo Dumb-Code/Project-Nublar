@@ -42,6 +42,9 @@ final class UpgradeInstaller {
             return true;
         }
         ItemStack old = machine.getItem(upgrade.slot());
+        if (ItemStack.isSameItem(old, held)) {
+            return false;
+        }
         // setItem ends in setChanged, which updates the tier and calls the upgrade hook.
         machine.setItem(upgrade.slot(), held.copyWithCount(MachineSlot.UPGRADE_STACK_LIMIT));
         // Take the item first, so the old upgrade can go into the hand's freed slot.
