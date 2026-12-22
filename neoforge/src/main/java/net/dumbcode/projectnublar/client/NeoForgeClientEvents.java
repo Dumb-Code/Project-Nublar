@@ -11,6 +11,8 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -80,16 +82,19 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
+     * Registers the machine dye tints. The Sequencer and Egg Printer darken without power.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
-    public static void registerSequencerTint(RegisterColorHandlersEvent.BlockTintSources event) {
+    public static void registerMachineTints(RegisterColorHandlersEvent.BlockTintSources event) {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        event.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
+        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 
     /**
@@ -103,6 +108,8 @@ public final class NeoForgeClientEvents {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         event.registerBlockEntityRenderer(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
@@ -182,6 +189,7 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+        event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

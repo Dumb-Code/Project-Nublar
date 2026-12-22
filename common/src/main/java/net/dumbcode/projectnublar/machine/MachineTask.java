@@ -28,6 +28,7 @@ public abstract class MachineTask {
     private final String nameKey;
     private int progressTicks;
     private boolean running;
+    private boolean restarted;
     /** False when the last run end put no result in ({@link #endWithoutResult}). */
     private boolean runHadResult = true;
 
@@ -106,6 +107,13 @@ public abstract class MachineTask {
      */
     protected final void restart() {
         this.progressTicks = 0;
+        this.restarted = true;
+    }
+
+    boolean takeRestart() {
+        boolean result = this.restarted;
+        this.restarted = false;
+        return result;
     }
 
     /** Returns the ticks of progress of the current run, 0 when no run has started. */

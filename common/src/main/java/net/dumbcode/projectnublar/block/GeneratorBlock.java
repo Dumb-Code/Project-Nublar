@@ -52,7 +52,7 @@ import org.jetbrains.annotations.Nullable;
  * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
  * burning edge only. The Creative Generator has neither property and gives no light.
  *
- * <p>A Large Generator takes a dye or wet sponge before testing the pump or opening its screen.
+ * <p>A Basic or Large Generator takes a dye or wet sponge before any switch, pump or screen.
  * A sneaking player with empty hands switches the generator on or off and opens nothing.
  * With an item in either hand, the game gives a sneaking use to the item and never reaches
  * the block ({@code ServerPlayerGameMode.useItemOn}).
@@ -147,7 +147,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     }
 
     private static boolean takesDye(Kind kind) {
-        return kind == Kind.LARGE;
+        return kind == Kind.BASIC || kind == Kind.LARGE;
     }
 
     /**

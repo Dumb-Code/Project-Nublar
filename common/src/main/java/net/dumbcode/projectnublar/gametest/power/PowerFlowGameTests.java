@@ -14,7 +14,9 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -876,18 +878,22 @@ public final class PowerFlowGameTests {
 
     /**
      * An old machine is fed through a cell that its network touched before the machine's core stood
-     * (carried review item d): a burning generator touches the far corner of an Egg Printer whose
+     * (carried review item d): a burning generator touches the far corner of an Incubator whose
      * other blocks stand, and the network forms with no endpoint there. Then the core is placed.
      * The generator does not touch the core, so only the core's own note of its cells (when its
      * block entity enters the level, as at a chunk load) makes the network look at the corner
-     * again: the core becomes an endpoint of the generator's network and its buffer fills.
+     * again. The core becomes an endpoint and its buffer fills. The framework printer beside a
+     * second generator must also join through its part when the master loads later.
      */
     public static void anOldMachineCoreThatComesLaterIsFed(GameTestHelper helper) {
         BlockPos core = new BlockPos(6, FLOOR_Y, 6);
-        MultiEntityBlock printer = (MultiEntityBlock) BlockInit.EGG_PRINTER.get();
+        BlockPos printer = core.south(5);
+        BlockPos supply = printer.west(2);
+        placeGenerator(helper, supply).setItem(0, new ItemStack(Items.COAL));
+        MultiEntityBlock incubator = (MultiEntityBlock) BlockInit.INCUBATOR.get();
         BlockState coreState =
-                printer.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        AABB footprint = printer.getFootprint(core, coreState);
+                incubator.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
+        AABB footprint = incubator.getFootprint(core, coreState);
         int rows = (int) footprint.getYsize();
         int columns = (int) footprint.getXsize();
         int depth = (int) footprint.getZsize();
@@ -918,14 +924,39 @@ public final class PowerFlowGameTests {
                                     0,
                                     "endpoints of the generator's network before the core");
                             helper.setBlock(core, coreState);
+                            // The generator's initial lighting update would remove an orphan.
+                            EggPrinterFixtures.placePartCell(
+                                    helper.getLevel(), helper.absolutePos(printer));
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    networkAt(helper, supply).endpointCount(),
+                                    0,
+                                    "printer endpoint before master");
+                            helper.assertTrue(
+                                    helper.getBlockState(printer.west())
+                                            .is(BlockInit.EGG_PRINTER.partBlock().get()),
+                                    "printer part missing");
+                            EggPrinterFixtures.place(
+                                    helper.getLevel(), helper.absolutePos(printer));
                         })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                helper.getBlockEntity(core, EggPrinterBlockEntity.class)
+                                helper.getBlockEntity(core, IncubatorBlockEntity.class)
                                                 .getEnergyStorage()
                                                 .getEnergy()
                                         > 0,
-                                "the Egg Printer's core holds no energy"))
+                                "the Incubator's core holds no energy"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                helper.getBlockEntity(printer, EggPrinterBlockEntity.class)
+                                                .getEnergyStorage()
+                                                .getEnergy()
+                                        > 0,
+                                "printer has no power"))
+                .thenExecute(() -> assertEndpointOf(helper, supply, printer, "by its west cell"))
                 .thenExecute(() -> assertEndpointOf(helper, generatorPos, core, "by its corner"))
                 .thenSucceed();
     }

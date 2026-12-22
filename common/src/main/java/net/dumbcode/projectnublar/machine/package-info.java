@@ -52,6 +52,16 @@
  * rules check. Each working tick still uses the machine's own buffer. The machine saves the
  * count of working ticks on its own charge, and a real fill resets it.
  *
+ * <p>A dye colours the selected area of a finished machine. A wet sponge clears that colour.
+ * Override {@code takesDye()} to accept these tools. Override {@code dyeZone()} to select the
+ * body or glass from the local click position. The framework syncs the colours, and each machine
+ * saves its own colours.
+ *
+ * <p>A machine can hold a steady pose, such as a lowered platform under a finished egg.
+ * Override {@code beforeEdges()} to update pose data before render and sync checks.
+ * Override {@code holdsPose()} to keep the renderer active and {@code poseMoves()} to request
+ * another edge check during motion.
+ *
  * <p>The loaders install the lookup for linked-machine tabs through {@link MachineNetworks}.
  * The machine package uses the lookup and the contracts in {@code power.api}.
  * <p>

@@ -1,15 +1,19 @@
 package net.dumbcode.projectnublar.datagen;
 
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.Tags;
 
@@ -47,6 +51,7 @@ public class ModRecipeProvider extends RecipeProvider {
         this.addPowerBlocks();
         this.addProcessorItems();
         this.addSequencerRows();
+        this.addEggPrinterRows();
     }
 
     private void addMachineUpgrades() {
@@ -116,6 +121,17 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('O', Tags.Items.INGOTS_GOLD)
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .unlockedBy("has_diamond", this.has(Tags.Items.GEMS_DIAMOND))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.LEVELING_SENSOR.get())
+                .pattern(" A ")
+                .pattern("CRC")
+                .pattern(" O ")
+                .define('A', Tags.Items.GEMS_QUARTZ)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .unlockedBy("has_quartz", this.has(Tags.Items.GEMS_QUARTZ))
                 .save(this.output);
     }
 
@@ -295,6 +311,55 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('A', Tags.Items.GEMS_QUARTZ)
                 .unlockedBy("has_quartz", this.has(Tags.Items.GEMS_QUARTZ))
                 .save(this.output);
+    }
+
+    private void addEggPrinterRows() {
+        var parts = BlockInit.EGG_PRINTER.partItems();
+        this.shaped(RecipeCategory.MISC, parts.get(EggPrinterMachine.BASE).get())
+                .pattern("IXI")
+                .pattern("UUU")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('X', Items.DROPPER)
+                .define('U', Items.QUARTZ_SLAB)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(EggPrinterMachine.NEEDLE).get())
+                .pattern("O")
+                .pattern("R")
+                .pattern("I")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(EggPrinterMachine.PLATFORM).get())
+                .pattern("UUU")
+                .pattern("IPI")
+                .define('U', Items.QUARTZ_SLAB)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('P', Items.PISTON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(EggPrinterMachine.BODY).get())
+                .pattern("QQQ")
+                .pattern("U U")
+                .pattern("IRI")
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .define('U', Items.QUARTZ_SLAB)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        var crackedEgg = ItemInit.CRACKED_ARTIFICIAL_EGG.get();
+        this.shapeless(RecipeCategory.MISC, Items.BONE_MEAL, 3)
+                .requires(crackedEgg)
+                .unlockedBy("has_cracked_artificial_egg", this.has(crackedEgg))
+                .save(this.output, ResourceKey.create(Registries.RECIPE,
+                        Constants.modLoc("bone_meal_from_cracked_artificial_egg")));
     }
 
     /** The data provider that runs {@link ModRecipeProvider} once the registries are ready. */

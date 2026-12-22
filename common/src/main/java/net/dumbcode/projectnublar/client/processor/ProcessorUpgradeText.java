@@ -12,6 +12,11 @@ record ProcessorUpgradeText(String key, @Nullable String amount) {
     private static final BigDecimal TICKS_PER_MINUTE = BigDecimal.valueOf(20 * 60);
     private static final BigDecimal MIN_DISPLAY_MINUTES = BigDecimal.valueOf(1, 1);
 
+    /**
+     * Returns the tooltip text for a Processor upgrade slot.
+     *
+     * @throws IllegalArgumentException if the Processor has no slot for this kind
+     */
     static ProcessorUpgradeText forTier(UpgradeKind kind, int tier, int setting) {
         return switch (kind) {
             case TANK ->
@@ -30,6 +35,8 @@ record ProcessorUpgradeText(String key, @Nullable String amount) {
                                             .max(MIN_DISPLAY_MINUTES)
                                             .stripTrailingZeros()
                                             .toPlainString());
+            case LEVELING_SENSOR ->
+                    throw new IllegalArgumentException("The Processor has no slot for " + kind);
         };
     }
 }

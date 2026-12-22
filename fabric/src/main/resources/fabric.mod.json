@@ -127,7 +127,12 @@
             "net.dumbcode.projectnublar.clientgametest.LargeGeneratorFacingsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LargeGeneratorScreenClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LargeGeneratorDyeClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorSmokeClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.LargeGeneratorSmokeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterBuildAndPrintClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterDyesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineDyesAndPrinterCraftsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]
     },
     "depends": {

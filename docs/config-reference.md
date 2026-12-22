@@ -58,6 +58,16 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.machine_draw.sequencer.synthesis.iron` | `30` | int, 0..10000 | 11.5 | F1.6 |
 | `power.machine_draw.sequencer.synthesis.gold` | `55` | int, 0..10000 | 11.5 | F1.6 |
 | `power.machine_draw.sequencer.synthesis.diamond` | `115` | int, 0..10000 | 11.5 | F1.6 |
+| `power.machine_draw.printer.base` | `20` | int, 0..10000 | 11.7 | F1.7 |
+| `power.machine_draw.printer.iron` | `26` | int, 0..10000 | 11.7 | F1.7 |
+| `power.machine_draw.printer.gold` | `37` | int, 0..10000 | 11.7 | F1.7 |
+| `power.machine_draw.printer.diamond` | `58` | int, 0..10000 | 11.7 | F1.7 |
+| `printer.minutes.base` | `10` | int, 1..120 | 11.7 | F1.7 |
+| `printer.minutes.iron` | `8` | int, 1..120 | 11.7 | F1.7 |
+| `printer.minutes.gold` | `6` | int, 1..120 | 11.7 | F1.7 |
+| `printer.minutes.diamond` | `4` | int, 1..120 | 11.7 | F1.7 |
+| `printer.break_chance` | `0.10` | double, 0..1 | 11.7 | F1.7 |
+| `printer.bone_meal_per_egg` | `16` | int, 1..30 | 11.7 | F1.7 |
 | `sequencer.drive_seconds.hard_drive` | `20` | int, 1..3600 | 11.5 | F1.4 |
 | `sequencer.drive_seconds.ssd` | `10` | int, 1..3600 | 11.5 | F1.4 |
 | `sequencer.synthesis_minutes.base` | `10` | int, 1..27 | 11.5 | F1.6 |
@@ -192,6 +202,15 @@ Notes:
 - `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` are in the common file and set the power draw of the lab machines on the shared machine framework. A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. The Processor uses this base draw. The Sequencer's sequencing job uses `power.machine_draw.sequencer.sequence`, and an SSD counts as tier 1. Its synthesis job uses `power.machine_draw.sequencer.synthesis.<chip>`, one key for each chip, and the three factors do not change it. An upgraded tier draws base draw × speed × factor, rounded to whole FE, where speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing.
 - `power.machine_draw.sequencer.sequence` sets the FE per working tick for sequencing on a hard drive. An SSD draws the hard drive value × (hard drive seconds ÷ SSD seconds) × the tier 1 factor in `power.run_cost_factor`. The default draw is 20 FE per tick on a hard drive and 42 FE per tick on an SSD.
 - `power.machine_draw.sequencer.synthesis.<chip>` sets the FE per working tick for synthesis with no chip (`base`) and with the iron, gold or diamond chip.
+- An Egg Printer takes 10 minutes per egg with no chip. The iron, gold and diamond chips reduce this to 8, 6 and 4 minutes.
+  Set these times with `printer.minutes.<chip>`. Use `base` for no chip.
+  The four tiers use 20, 26, 37 and 58 FE per working tick by default. Set them with `power.machine_draw.printer.<chip>`.
+  The printer uses these draw values directly, independent of `power.run_cost_factor`. It caps the effective draw at its 1,000 FE buffer.
+  The development chip prints in 10 ticks (0.5 s) and uses the diamond draw.
+- Without a Leveling Sensor, an egg has a 10% chance to break when the print ends. Set the probability with `printer.break_chance`.
+  Use 0 for no breaks or 1 for a break on every print without the sensor. An installed Leveling Sensor prevents all breaks.
+- A successful print takes 16 bone meal from the 30-unit gauge by default. Set the cost with `printer.bone_meal_per_egg`.
+  A failed print leaves the bone meal in the gauge.
 - The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
 - `editing.base_min_share` sets the least share of the DNA mix that the base dinosaur keeps (D919). A donor slider stops where the base reaches this share, "+ Add donor" is closed there, and the server refuses an edit with less base. At 100 no donor can join the mix. At 0 the donors can take the whole mix. A mix that was stored with less base does not change when the world loads. The Edit tab shows it with each donor cut in proportion, and the next accepted edit stores that mix.
 - The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.

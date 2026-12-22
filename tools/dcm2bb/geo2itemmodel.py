@@ -1,4 +1,4 @@
-"""Fit selected geometry bones and their descendants into one item model."""
+"""Fit the selected machine bones and their descendants into one item model."""
 import argparse
 import json
 from pathlib import Path
@@ -82,9 +82,14 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--texture", default=TEXTURE, help="texture id for all faces and particles")
     parser.add_argument("--exclude", help="comma-separated bones to omit with their descendants")
+    parser.add_argument("--mirror-back", nargs=3, action="append", default=[],
+                        metavar=("BONE", "INDEX", "FACE"), help="mirror a painted side on its back")
     args = parser.parse_args()
     geometry = json.loads(args.geo.read_bytes())["minecraft:geometry"][0]
     excluded = set(args.exclude.split(",")) if args.exclude else set()
+    if args.mirror_back:
+        from geo2blockmodel import mirror_back_faces
+        mirror_back_faces(geometry["bones"], args.mirror_back)
     cubes = selected_cubes(geometry["bones"], set(args.bones.split(",")), excluded)
     elements = [element(cube, geometry["description"]) for cube in cubes]
     if not elements:

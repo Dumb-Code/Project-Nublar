@@ -5,9 +5,10 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
-import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -35,10 +36,10 @@ public final class EggPrinterSyringeGameTests {
     /** The step between two printers of one row: 2 blocks of a printer and a gap. */
     private static final int PRINTER_STEP = 6;
 
-    private static final int INPUT = EggPrinterBlockEntity.SLOT_EMBRYO_INPUT;
-    private static final int BONE_MEAL = EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT;
-    private static final int EGG = EggPrinterBlockEntity.SLOT_EGG_OUTPUT;
-    private static final int SYRINGES = EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT;
+    private static final int INPUT = EggPrinterMachine.SLOT_SYRINGE;
+    private static final int BONE_MEAL = EggPrinterMachine.SLOT_BONE_MEAL;
+    private static final int EGG = EggPrinterMachine.SLOT_EGG_OUTPUT;
+    private static final int SYRINGES = EggPrinterMachine.SLOT_SYRINGE_OUTPUT;
 
     /** The bone meal in the slot: more than two prints use and the tank holds. */
     private static final int BONE_MEAL_COUNT = 64;
@@ -46,7 +47,7 @@ public final class EggPrinterSyringeGameTests {
     /** The bone meal of a full tank. */
     private static final int FULL_TANK = 30;
 
-    /** The ticks in which a printer with the dev chip fills its tank (30) and prints (10). */
+    /** A watch longer than the dev chip's ten ticks. */
     private static final int PRINT_TICKS = 60;
 
     /** The ticks in which a hopper would have moved an item: it tries on every tick. */
@@ -85,7 +86,7 @@ public final class EggPrinterSyringeGameTests {
                     assertEmptySyringes(helper, printer, 1);
                     helper.assertTrue(printer.getItem(INPUT).isEmpty(), "the syringe was not used");
                     helper.assertValueEqual(
-                            printer.countItem(ItemInit.ARTIFICIAL_EGG.get()), 0, "artificial eggs");
+                            printer.countItem(ItemInit.CRACKED_ARTIFICIAL_EGG.get()), 0, "cracked");
                 })
                 .thenSucceed();
     }
@@ -178,6 +179,7 @@ public final class EggPrinterSyringeGameTests {
                 .thenExecute(() -> {
                     assertSyringesLeft(helper, printer, 2);
                     assertEmptySyringes(helper, printer, 1);
+                    printer.getEnergyStorage().setEnergy(1000);
                     printer.setItem(EGG, ItemStack.EMPTY);
                 })
                 .thenWaitUntil(() -> assertEggMade(helper, printer))
@@ -210,13 +212,13 @@ public final class EggPrinterSyringeGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     for (EggPrinterBlockEntity printer : blockedMidway) {
-                        helper.assertTrue(progress(helper, printer) > 0, "no print yet");
+                        helper.assertTrue(progress(printer) > 0, "no print yet");
                     }
                 })
                 .thenExecute(() -> {
                     for (int i = 0; i < blockers.size(); i++) {
                         blockedMidway.get(i).setItem(SYRINGES, blockers.get(i).copy());
-                        progress[i] = progress(helper, blockedMidway.get(i));
+                        progress[i] = progress(blockedMidway.get(i));
                     }
                 })
                 .thenExecuteAfter(
@@ -264,7 +266,7 @@ public final class EggPrinterSyringeGameTests {
 
     /** Takes one syringe off the full stack of the first printer, and the item of the others. */
     private static void makeRoom(List<EggPrinterBlockEntity> row) {
-        row.get(0).getItem(SYRINGES).shrink(1);
+        row.get(0).removeItem(SYRINGES, 1);
         row.get(1).setItem(SYRINGES, ItemStack.EMPTY);
         row.get(2).setItem(SYRINGES, ItemStack.EMPTY);
     }
@@ -290,7 +292,8 @@ public final class EggPrinterSyringeGameTests {
         List<ItemStack> refused = List.of(birdSyringe(), noBaseSyringe(), noDinosaurSyringe());
         List<EggPrinterBlockEntity> printers = placeRow(helper, PRINTER);
         for (EggPrinterBlockEntity printer : printers) {
-            printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+            printer.setItem(
+                    EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
             printer.setItem(INPUT, rexSyringe());
         }
 
@@ -317,15 +320,15 @@ public final class EggPrinterSyringeGameTests {
     }
 
     private static EggPrinterBlockEntity place(GameTestHelper helper, BlockPos core) {
-        return MachineGameTests.placeMachine(
-                helper, BlockInit.EGG_PRINTER.get(), core, EggPrinterBlockEntity.class);
+        return EggPrinterFixtures.place(helper, core);
     }
 
     /** Places a printer with power, bone meal and a sensor, so that no egg cracks. */
     private static EggPrinterBlockEntity placeReady(GameTestHelper helper, BlockPos core) {
         EggPrinterBlockEntity printer = place(helper, core);
         printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setItem(
+                EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
         printer.setItem(BONE_MEAL, new ItemStack(Items.BONE_MEAL, BONE_MEAL_COUNT));
         return printer;
     }
@@ -333,7 +336,8 @@ public final class EggPrinterSyringeGameTests {
     /** Places a ready printer that prints in 10 ticks. */
     private static EggPrinterBlockEntity placeWithDevChip(GameTestHelper helper) {
         EggPrinterBlockEntity printer = placeReady(helper, PRINTER);
-        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(
+                EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         return printer;
     }
 
@@ -385,19 +389,13 @@ public final class EggPrinterSyringeGameTests {
         return menu;
     }
 
-    /** Returns a number of the printer's save, or -1 when the save has no such key. */
-    private static int saved(GameTestHelper helper, EggPrinterBlockEntity printer, String key) {
-        return printer.saveWithoutMetadata(helper.getLevel().registryAccess()).getIntOr(key, -1);
-    }
-
-    private static int progress(GameTestHelper helper, EggPrinterBlockEntity printer) {
-        return saved(helper, printer, "progress");
+    private static int progress(EggPrinterBlockEntity printer) {
+        return EggPrinterFixtures.progress(printer);
     }
 
     private static void assertBoneMealInTank(
             GameTestHelper helper, EggPrinterBlockEntity printer, int count) {
-        helper.assertValueEqual(
-                saved(helper, printer, "bonemealAmount"), count, "bone meal in the tank");
+        helper.assertValueEqual(printer.boneMeal(), count, "bone meal in the tank");
     }
 
     private static void assertEggMade(GameTestHelper helper, EggPrinterBlockEntity printer) {
@@ -435,7 +433,7 @@ public final class EggPrinterSyringeGameTests {
             int progress) {
         String with = " with " + input + " in and " + blocker + " out";
         helper.assertTrue(printer.getItem(EGG).isEmpty(), "an egg" + with);
-        helper.assertValueEqual(progress(helper, printer), progress, "progress" + with);
+        helper.assertValueEqual(progress(printer), progress, "progress" + with);
         helper.assertValueEqual(printer.finishRunsNow(), 0, "prints" + with);
         assertSame(helper, printer.getItem(INPUT), input, "the input slot");
         assertSame(helper, printer.getItem(SYRINGES), blocker, "the empty-syringe slot");

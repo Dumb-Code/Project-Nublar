@@ -367,6 +367,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** True when the next tick must check the edges: a sync, the look or the power flag. */
     private boolean edgesPending;
     private int syncsSent;
+    private int edgeChecks;
     /** The update tags that this block entity has read; client only, for the hover box. */
     private int syncsRead;
     /** The players whose menu of this machine is open; server only, never saved. */
@@ -1703,17 +1704,50 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             long now) {
         RunClock clock = this.clocks[index];
         int runTime = task.currentRunTimeTicks();
-        if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime
+        boolean restarted = task.takeRestart();
+        if (runEnded || needsRestartSync(clock, restarted) || clock.running() != running
+                || clock.runTimeTicks() != runTime
                 || needsProgressSync(clock, task.progressTicks(), now)) {
             this.clocks[index] = new RunClock(now, task.progressTicks(), runTime, running);
             markSyncDirty();
         }
     }
 
+    static boolean needsRestartSync(RunClock clock, boolean restarted) {
+        return restarted && clock.running();
+    }
+
     static boolean needsProgressSync(RunClock clock, int progress, long now) {
         return clock.running()
                 ? clock.ticksAt(now) - progress >= CLOCK_LEAD_LIMIT_TICKS
                 : clock.ticksAtEdge() != progress;
+    }
+
+    /** Updates the machine's pose before the renderer and sync decisions for this tick. */
+    protected void beforeEdges(long gameTime) {
+    }
+
+    /** Sends the next update at this tick's edge check, together with any pending changes. */
+    protected final void markSyncDue() {
+        markSyncDirty();
+        if (this.syncDueAt != NO_SYNC_DUE && this.level != null) {
+            this.syncDueAt = this.level.getGameTime();
+        }
+    }
+
+    /** Returns true for a steady pose that needs the renderer. */
+    protected boolean holdsPose() {
+        return false;
+    }
+
+    /** Returns true while a pose needs another edge check on the next tick. */
+    protected boolean poseMoves(long gameTime) {
+        return false;
+    }
+
+    /** Returns the number of edge checks on this instance for the GameTests. */
+    public int edgeChecks() {
+        return this.edgeChecks;
     }
 
     /**
@@ -1728,6 +1762,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * does not run holds progress ({@code heldProgress}).
      */
     private void updateEdges(Level level, long now, boolean heldProgress) {
+        beforeEdges(now);
+        this.edgeChecks++;
         boolean working = this.working;
         int newFlags = (working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
         if (newFlags != this.flags) {
@@ -1750,9 +1786,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean staticModel = hasStaticModel();
         boolean screens = staticModel && hasScreens();
         boolean showHeldProgress = screens && isPowered() && heldProgress;
-        boolean animated = !staticModel || showHeldProgress
-                || animated(assembled, working || isDark(), now, this.lastWorkGameTime)
+        boolean timedLook = animated(assembled, working || isDark(), now, this.lastWorkGameTime)
                 || (screens && ScreenTimes.inPowerMotion(isPowered(), this.powerFlipGameTime, now))
+                || poseMoves(now);
+        boolean animated = !staticModel || showHeldProgress || timedLook || holdsPose()
                 || screenAnimated(this.screenOpen, this.screenFlipGameTime, this.doorAngleAtFlip,
                         now);
         BlockState look = lookState(state, animated, isPowered());
@@ -1768,7 +1805,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         // active look, door swing or power motion) or for a puff still to come. Held progress
         // keeps the renderer until a change to the job or power wakes the work loop.
         this.edgesPending = this.syncDueAt != NO_SYNC_DUE
-                || (staticModel && animated && assembled && !working && !showHeldProgress)
+                || (staticModel && assembled && !working
+                        && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
+                                this.doorAngleAtFlip, now, 0.0F)))
                 || this.faultSmoke.pending();
     }
 

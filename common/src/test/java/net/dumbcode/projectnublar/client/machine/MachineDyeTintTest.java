@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The colours that the idle block model and the renderer use for the body and the glass. */
+/** The body, glass and light colours of the idle block model and the renderer. */
 class MachineDyeTintTest {
     private static final BlockPos MASTER = new BlockPos(4, -60, 0);
     private static final float HOUSING_SHADE = 0.934F;
@@ -140,5 +140,32 @@ class MachineDyeTintTest {
         assertEquals(0, MachineDyeTint.glassTint(null));
         assertEquals(0, glass.colorInWorld(state, null, MASTER));
         assertEquals(0, glass.color(state));
+    }
+
+    @Test
+    void aShadeIsWhiteOnlyForADyeOfItsSet() {
+        MachineDyeCache cache = new MachineDyeCache();
+        MachineDyeTint shade = MachineDyeTint.shade(cache, Set.of(DyeColor.RED, DyeColor.BLUE));
+        BlockState state = Blocks.LEVER.defaultBlockState();
+
+        cache.put(MASTER, new MachineDye(DyeColor.RED, null));
+        assertEquals(0xFFFFFFFF, shade.colorInWorld(state, null, MASTER));
+        cache.put(MASTER, new MachineDye(DyeColor.BLUE, DyeColor.CYAN));
+        assertEquals(0xFFFFFFFF, shade.colorInWorld(state, null, MASTER));
+        cache.put(MASTER, new MachineDye(DyeColor.CYAN, DyeColor.RED));
+        assertEquals(0, shade.colorInWorld(state, null, MASTER));
+        assertTrue(shade.relevantProperties().isEmpty());
+    }
+
+    @Test
+    void aShadeWithNoBodyColourHasNoAlpha() {
+        MachineDyeCache cache = new MachineDyeCache();
+        MachineDyeTint shade = MachineDyeTint.shade(cache, Set.of(DyeColor.RED));
+        BlockState state = Blocks.STONE.defaultBlockState();
+
+        assertEquals(0, shade.colorInWorld(state, null, MASTER));
+        cache.put(MASTER, new MachineDye(null, DyeColor.RED));
+        assertEquals(0, shade.colorInWorld(state, null, MASTER));
+        assertEquals(0, shade.color(state));
     }
 }

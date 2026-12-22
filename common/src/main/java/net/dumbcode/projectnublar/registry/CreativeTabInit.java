@@ -86,7 +86,11 @@ public class CreativeTabInit {
                                         .forEach(part -> output.accept(part.get()));
                                 output.accept(BlockInit.SEQUENCER.assembledItem().get());
                                 output.accept(BlockInit.SEQUENCER.maxUpgradedItem().get());
-                                output.accept(BlockInit.EGG_PRINTER.get());
+                                output.accept(BlockInit.EGG_PRINTER.assembledItem().get());
+                                output.accept(BlockInit.EGG_PRINTER.maxUpgradedItem().get());
+                                for (var part : BlockInit.EGG_PRINTER.partItems()) {
+                                    output.accept(part.get());
+                                }
                                 output.accept(BlockInit.INCUBATOR.get());
                                 output.accept(ItemInit.INCUBATOR_ARM.get());
                                 output.accept(ItemInit.INCUBATOR_ARM_BASE.get());
@@ -118,6 +122,7 @@ public class CreativeTabInit {
                                 output.accept(ItemInit.IRON_COMPUTER_CHIP.get());
                                 output.accept(ItemInit.GOLD_COMPUTER_CHIP.get());
                                 output.accept(ItemInit.DIAMOND_COMPUTER_CHIP.get());
+                                output.accept(ItemInit.LEVELING_SENSOR.get());
                                 output.accept(ItemInit.HARD_DRIVE.get());
                                 output.accept(ItemInit.SSD.get());
                                 output.accept(ItemInit.SMALL_CONTAINER_UPGRADE.get());
@@ -188,9 +193,9 @@ public class CreativeTabInit {
             CREATIVE_MODE_TABS.register(Constants.MODID + "_egg",
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".egg"))
-                            .icon(() -> new ItemStack(ItemInit.ARTIFICIAL_EGG.get()))
+                            .icon(() -> new ItemStack(ItemInit.UNINCUBATED_EGG.get()))
                             .displayItems((itemDisplayParameters, output) -> {
-                                output.accept(ItemInit.ARTIFICIAL_EGG.get());
+                                output.accept(ItemInit.CRACKED_ARTIFICIAL_EGG.get());
 
                                 for (var type : EntityInit.dinosaurTypes()) {
                                     output.accept(creativeEgg(type, GenderChoice.MALE));

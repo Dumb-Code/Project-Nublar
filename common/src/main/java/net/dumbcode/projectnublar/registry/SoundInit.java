@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.EggPrinterSounds;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.core.registries.Registries;
@@ -73,6 +74,27 @@ public class SoundInit {
     /** The Sequencer's door swings shut; the server plays it. */
     public static final DeferredSupplier<SoundEvent> SEQUENCER_DOOR_CLOSE =
             registerSoundEvents(SequencerSounds.DOOR_CLOSE_ID.getPath());
+    /** The Egg Printer starts work. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_START =
+            registerSoundEvents(EggPrinterSounds.START_ID.getPath());
+    /** The client loops this event while the Egg Printer works. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_PRINT =
+            registerSoundEvents(EggPrinterSounds.PRINT_ID.getPath());
+    /** The Egg Printer finishes a good egg. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_FINISHED =
+            registerSoundEvents(EggPrinterSounds.FINISHED_ID.getPath());
+    /** The egg breaks during the print. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_EGG_BREAK =
+            registerSoundEvents(EggPrinterSounds.EGG_BREAK_ID.getPath());
+    /** The Egg Printer lid starts to open. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_LID_OPEN =
+            registerSoundEvents(EggPrinterSounds.LID_OPEN_ID.getPath());
+    /** The Egg Printer lid starts to close. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_LID_CLOSE =
+            registerSoundEvents(EggPrinterSounds.LID_CLOSE_ID.getPath());
+    /** The Egg Printer loses power. */
+    public static final DeferredSupplier<SoundEvent> EGG_PRINTER_POWER_DOWN =
+            registerSoundEvents(EggPrinterSounds.POWER_DOWN_ID.getPath());
 
 
     public static void loadClass() {

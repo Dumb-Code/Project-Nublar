@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
@@ -55,5 +56,24 @@ class EggModelsTest {
     @Test
     void aSpeciesWithNoModelGetsNormal() {
         assertEquals(EggModels.NORMAL, EggModels.orDefault(SpeciesData.Look.NONE.eggModel()));
+    }
+
+    @Test
+    void theHeightsAreTheModelFiles() throws IOException {
+        for (var model : EggModels.all()) {
+            String path = "/assets/projectnublar/models/egg/" + model.getPath() + ".json";
+            var stream = EggModelsTest.class.getResourceAsStream(path);
+            assertNotNull(stream, path);
+            try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                float highest = 0;
+                for (var box : GsonHelper.parse(reader).getAsJsonArray("elements")) {
+                    float top = box.getAsJsonObject().getAsJsonArray("to").get(1).getAsFloat();
+                    highest = Math.max(highest, top);
+                }
+                assertEquals(highest, EggModels.heightPx(model), path);
+            }
+        }
+        assertThrows(
+                IllegalArgumentException.class, () -> EggModels.heightPx(Constants.mcLoc("round")));
     }
 }

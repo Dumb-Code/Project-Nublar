@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.EnergySync;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
@@ -378,13 +379,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void readShown(ValueInput input) {
     }
 
-    /** Returns the hull colour, or the last colour received on the client. */
+    /** Returns the body colour, or the last colour received on the client. */
     public MachineDye dye() {
         return this.dye;
     }
 
     /**
-     * Saves and sends a changed hull colour once on the server game thread.
+     * Saves and sends a changed body colour once on the server game thread.
      *
      * @throws NullPointerException if the dye is null
      */
@@ -495,6 +496,12 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         loadAdded(added());
         // Only an update tag holds these; a loaded save has synced nothing yet.
         this.syncedEnergy = syncedEnergy.orElse(0);
+        // The Large Generator's renderer reads the dye itself and has no block tint.
+        if (this.rules != GeneratorRules.LARGE && this.level != null && this.level.isClientSide()
+                && MachineDyeCache.client().put(this.worldPosition, this.dye)) {
+            // Rebuild the section so the frame shows the new colour.
+            this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
@@ -507,7 +514,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
-     * energy and burning flag, the trip, switch, load, two fuel clocks and any hull colour.
+     * energy and burning flag, the trip, switch, load, two fuel clocks and any body colour.
      *
      * @implSpec Calls writeShown after the base fields. Never copies the save.
      */
@@ -973,6 +980,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public void setRemoved() {
         super.setRemoved();
+        if (this.level != null && this.level.isClientSide()) {
+            MachineDyeCache.client().remove(this.worldPosition);
+        }
         PowerHooks.memberChanged(this.level, this.worldPosition);
     }
 

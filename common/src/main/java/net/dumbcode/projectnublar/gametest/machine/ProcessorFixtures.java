@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest.machine;
 
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -182,6 +183,22 @@ public final class ProcessorFixtures {
                         m -> m.tier(0),
                         m -> m.tier(1),
                         m -> m.clock(0)));
+    }
+
+    /** Checks the dye against a client copy loaded from the machine's update tag. */
+    public static void dyeRoundTrip(
+            GameTestHelper helper, ProcessorBlockEntity machine, ProcessorBlockEntity client) {
+        MachineFrameworkGameTests.assertUpdateTagRoundTrip(
+                helper, machine, client, List.of(MachineBlockEntity::dye));
+    }
+
+    /** Returns the test positions of the machine's cells. */
+    public static List<BlockPos> cells(ProcessorBlockEntity machine, BlockPos master) {
+        var definition = machine.definition();
+        return IntStream.range(0, definition.cellCount())
+                .mapToObj(definition::cellOffset)
+                .map(cell -> master.offset(-cell.getX(), cell.getY(), cell.getZ()))
+                .toList();
     }
 
     /** Moves a generator along the exposed faces and checks a fresh charge at every cell. */

@@ -39,7 +39,6 @@ public class ModBlockLootTables extends BlockLootSubProvider {
     protected void generate() {
 
         Stream.of(
-                        BlockInit.EGG_PRINTER,
                         BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST,

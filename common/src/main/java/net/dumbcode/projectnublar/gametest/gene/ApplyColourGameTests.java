@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -35,6 +36,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.GenomeGameTests;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
@@ -383,16 +385,15 @@ public final class ApplyColourGameTests {
                     helper.assertFalse(
                             sequencerSave(helper, sequencer).toString().contains(RUN_HIDDEN_KEY),
                             "the Sequencer keeps the hidden colours of a run that is over");
-                    printer.setItem(EggPrinterBlockEntity.SLOT_EMBRYO_INPUT, syringe);
+                    printer.setItem(EggPrinterMachine.SLOT_SYRINGE, syringe);
                 })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                printer.getItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+                                printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT)
                                         .is(ItemInit.UNINCUBATED_EGG.get()),
                                 "the Egg Printer made no egg"))
                 .thenExecute(() -> {
-                    ItemStack printed =
-                            printer.removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
+                    ItemStack printed = printer.removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
                     Dinosaur baby = hatch(helper, incubated(helper, printed, both));
                     // A morph, which is rare, rolls no layer and keeps both.
                     boolean isMorph = baby.getDinoData().variation().morph() != Morph.NONE;
@@ -499,14 +500,10 @@ public final class ApplyColourGameTests {
         incubator.setLidStack(stackHiding(ItemInit.INCUBATOR_LID.get(), BROWN));
         incubator.setBaseStack(stackHiding(ItemInit.INCUBATOR_ARM_BASE.get(), BROWN));
         incubator.setArmStack(stackHiding(ItemInit.INCUBATOR_ARM.get(), BROWN));
-        EggPrinterBlockEntity printer =
-                placeMachine(
-                        helper, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, PRINTER);
+        printer.setItem(EggPrinterMachine.SLOT_SYRINGE, stackHiding(ItemInit.SYRINGE.get(), BROWN));
         printer.setItem(
-                EggPrinterBlockEntity.SLOT_EMBRYO_INPUT,
-                stackHiding(ItemInit.SYRINGE.get(), BROWN));
-        printer.setItem(
-                EggPrinterBlockEntity.SLOT_EGG_OUTPUT,
+                EggPrinterMachine.SLOT_EGG_OUTPUT,
                 stackHiding(ItemInit.UNINCUBATED_EGG.get(), BROWN));
 
         for (BlockEntity machine : List.of(sequencer, incubator, printer)) {
@@ -562,15 +559,14 @@ public final class ApplyColourGameTests {
 
     /** Places an Egg Printer that prints in 10 ticks; with its sensor no egg cracks. */
     private static EggPrinterBlockEntity readyPrinter(GameTestHelper helper) {
-        EggPrinterBlockEntity printer =
-                placeMachine(
-                        helper, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
+        EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, PRINTER);
         printer.getEnergyStorage().setEnergy(printer.getEnergyStorage().getCapacity());
-        printer.setSensor(new ItemStack(ItemInit.LEVELING_SENSOR.get()));
-        printer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         printer.setItem(
-                EggPrinterBlockEntity.SLOT_BONEMEAL_INPUT,
-                new ItemStack(Items.BONE_MEAL, BONE_MEAL_COUNT));
+                EggPrinterMachine.SLOT_SENSOR, new ItemStack(ItemInit.LEVELING_SENSOR.get()));
+        printer.setItem(
+                EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        printer.setItem(
+                EggPrinterMachine.SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, BONE_MEAL_COUNT));
         return printer;
     }
 
@@ -776,7 +772,7 @@ public final class ApplyColourGameTests {
         return sequencer;
     }
 
-    /** Places an Egg Printer or an Incubator with its item, as a creative player does. */
+    /** Places an Incubator with its item as a creative player does. */
     private static <T extends BlockEntity> T placeMachine(
             GameTestHelper helper, Block block, BlockPos core, Class<T> type) {
         Player player = helper.makeMockPlayer(GameType.CREATIVE);

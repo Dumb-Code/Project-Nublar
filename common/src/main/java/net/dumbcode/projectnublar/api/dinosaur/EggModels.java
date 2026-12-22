@@ -39,6 +39,27 @@ public final class EggModels {
         return named.orElse(NORMAL);
     }
 
+    /**
+     * Returns the height of the complete shell in model pixels, before the printer scales it.
+     *
+     * @throws IllegalArgumentException if the model is unknown
+     */
+    public static float heightPx(Identifier eggModel) {
+        if (ROUND.equals(eggModel)) {
+            return 6.4F;
+        }
+        if (TALL_3.equals(eggModel)) {
+            return 9.9F;
+        }
+        if (NORMAL.equals(eggModel) || VELOCIRAPTOR.equals(eggModel)) {
+            return 10.1F;
+        }
+        if (TYRANNOSAURUS.equals(eggModel)) {
+            return 12.6F;
+        }
+        throw new IllegalArgumentException("Unknown egg model " + eggModel);
+    }
+
     /** Returns the item definition that selects the stamp, cracks and broken shell. */
     public static Identifier itemModel(Identifier eggModel) {
         return Constants.modLoc("egg/" + eggModel.getPath());

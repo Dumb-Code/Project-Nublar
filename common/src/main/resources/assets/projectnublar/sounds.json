@@ -220,5 +220,59 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.sequencer.door_close",
     "sounds": []
+  },
+
+  "block.egg_printer.start":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.start",
+    "sounds": ["projectnublar:block/egg_printer/start"]
+  },
+
+  "block.egg_printer.print":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.print",
+    "sounds": [
+      "projectnublar:block/egg_printer/print_1",
+      "projectnublar:block/egg_printer/print_2"
+    ]
+  },
+
+  "block.egg_printer.finished":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.finished",
+    "sounds": ["projectnublar:block/egg_printer/finished"]
+  },
+
+  "block.egg_printer.egg_break":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.egg_break",
+    "sounds": [
+      { "name": "minecraft:entity.turtle.egg_break", "type": "event" }
+    ]
+  },
+
+  "block.egg_printer.lid_open":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.lid_open",
+    "sounds": ["projectnublar:block/egg_printer/lid_open"]
+  },
+
+  "block.egg_printer.lid_close":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.lid_close",
+    "sounds": ["projectnublar:block/egg_printer/lid_close"]
+  },
+
+  "block.egg_printer.power_down":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.egg_printer.power_down",
+    "sounds": ["projectnublar:block/egg_printer/power_down"]
   }
 }

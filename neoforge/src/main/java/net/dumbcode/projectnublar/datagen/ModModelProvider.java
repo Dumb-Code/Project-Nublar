@@ -132,7 +132,6 @@ public class ModModelProvider extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), MACHINE_PARTICLE);
         processor(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), MACHINE_PARTICLE);
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
@@ -152,11 +151,11 @@ public class ModModelProvider extends ModelProvider {
                         ItemInit.GOLD_TANK_UPGRADE,
                         ItemInit.DIAMOND_FILTER,
                         ItemInit.DIAMOND_COMPUTER_CHIP,
+                        ItemInit.LEVELING_SENSOR,
                         ItemInit.DIAMOND_TANK_UPGRADE,
                         ItemInit.HARD_DRIVE,
                         ItemInit.SSD,
                         ItemInit.CRACKED_ARTIFICIAL_EGG,
-                        ItemInit.ARTIFICIAL_EGG,
                         ItemInit.SMALL_CONTAINER_UPGRADE,
                         ItemInit.LARGE_CONTAINER_UPGRADE,
                         ItemInit.WARM_BULB,
@@ -181,8 +180,8 @@ public class ModModelProvider extends ModelProvider {
         itemModels.generateFlatItem(ItemInit.GOLD_PLANT_TANK.get(),
                 ItemInit.GOLD_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
         sequencerItems(itemModels);
+        eggPrinterItems(itemModels);
         Stream.of(
-                        BlockInit.EGG_PRINTER,
                         BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST
@@ -224,6 +223,7 @@ public class ModModelProvider extends ModelProvider {
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code sequencer} and {@code sequencer_part}: hand-written block states in the main
      *       resources (the Sequencer on the machine framework, F1.4).</li>
+     *   <li>The Egg Printer uses hand-written block states for both cells.</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
      *   <li>{@code gametest_cable}: a GameTest-only block with no look.</li>
      * </ul>
@@ -238,6 +238,8 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.partBlock().get(),
                 BlockInit.SEQUENCER.block().get(),
                 BlockInit.SEQUENCER.partBlock().get(),
+                BlockInit.EGG_PRINTER.block().get(),
+                BlockInit.EGG_PRINTER.partBlock().get(),
                 PowerTestInit.CONSUMER.get(),
                 PowerTestInit.CABLE.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
@@ -252,7 +254,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
      *   <li>{@code dev_bulb}: no item model or texture.</li>
-     *   <li>{@code leveling_sensor}: no item model or texture.</li>
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
@@ -267,7 +268,6 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_SSD.get(),
                 ItemInit.DEV_BULB.get(),
-                ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
@@ -487,17 +487,14 @@ public class ModModelProvider extends ModelProvider {
     }
 
     /**
-     * The Basic Generator (F1.11 Task 12): the artist's model, which
-     * {@code tools/dcm2bb/tbl2blockmodel.py} converts from the Tabula file into the hand-placed
-     * {@code models/block/basic_generator.json}, turned to each facing as a furnace is. Both
-     * {@code lit} values use the same model until the flame glow art exists. The item shows the
-     * block model.
+     * Both lit states use the dyeable frame turned to each facing. The item keeps the original
+     * model because an item without a tint would show the mask in white.
      */
     private static void basicGenerator(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         Block block = BlockInit.BASIC_GENERATOR.get();
         MultiVariant model = BlockModelGenerators.plainVariant(
-                ModelLocationUtils.getModelLocation(block));
+                ModelLocationUtils.getModelLocation(block, "_dyeable"));
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
                 PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT)
                         .generate((facing, lit) -> model.with(switch (facing) {
@@ -678,6 +675,17 @@ public class ModModelProvider extends ModelProvider {
                         "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(FOSSIL_BASE.create(block, textures, blockModels.modelOutput))));
+    }
+
+    private static void eggPrinterItems(ItemModelGenerators items) {
+        var machine = BlockInit.EGG_PRINTER;
+        for (var part : machine.partItems()) {
+            existingItemModel(items, part.get());
+        }
+        Identifier model = flatModel(items, Constants.modLoc("item/egg_printer"), "item/egg_printer");
+        for (Item item : List.of(machine.assembledItem().get(), machine.maxUpgradedItem().get())) {
+            items.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+        }
     }
 
     private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {

@@ -17,6 +17,8 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
+import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -92,7 +94,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
-        registerSequencerTint();
+        registerMachineTints();
         PictureInPictureRendererRegistry.register(
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
@@ -106,6 +108,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
+        BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),
+                EggPrinterRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
@@ -116,6 +120,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+                    MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
                 });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(
@@ -197,13 +202,15 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /**
-     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
-     * faces, read from the client's dye cache.
-     */
-    private static void registerSequencerTint() {
+    /** The Sequencer and Egg Printer darken their body dyes when they lose power. */
+    private static void registerMachineTints() {
         MachineDyeTint tint = MachineDyeTint.body(
                 MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
         BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
+        BlockColorRegistry.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
+                BlockInit.EGG_PRINTER.block().get());
+        BlockColorRegistry.register(
+                List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+                BlockInit.BASIC_GENERATOR.get());
     }
 }
