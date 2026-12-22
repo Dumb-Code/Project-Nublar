@@ -45,6 +45,7 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import java.util.List;
 import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.block.entity.EggPrinterSounds;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
@@ -60,6 +61,8 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
@@ -73,6 +76,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /** Assembly, printing, poses and menu behaviour on the two loaders. */
 public final class EggPrinterGameTests {
@@ -697,6 +701,36 @@ public final class EggPrinterGameTests {
         helper.assertValueEqual(printer.printState(), PrintState.FAILED, "fault priority");
         helper.assertValueEqual(printer.eggShow(), EggShow.NONE, "broken shell visible");
         helper.assertTrue(printer.eggSpecies() == null, "broken shell species");
+        helper.succeed();
+    }
+
+    /** The shell bits have the look of the species from the server's own record. */
+    public static void aFailedPrintThrowsTheShellOfItsSpecies(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, MASTER);
+        var players = helper.getLevel().players();
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(
+                SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(EntityInit.VELOCIRAPTOR.get()));
+        printer.queueRolls(new float[] {0});
+        players.add(player);
+        try {
+            finish(helper, printer);
+        } finally {
+            players.remove(player);
+        }
+        String bits = "";
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        for (var packet : connection.sent()) {
+            // Other tests can send bits to the same player. Take only this printer's burst.
+            if (packet instanceof ClientboundLevelParticlesPacket burst
+                    && burst.getParticle() instanceof ItemParticleOption shell
+                    && printer.getBlockPos()
+                            .closerToCenterThan(
+                                    new Vec3(burst.getX(), burst.getY(), burst.getZ()), 1.5)) {
+                bits += shell.getItem().get(DataComponents.ITEM_MODEL);
+            }
+        }
+        helper.assertValueEqual(bits, "projectnublar:egg/velociraptor_shell", "shell bits");
         helper.succeed();
     }
 

@@ -1311,6 +1311,8 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::aSyringeWithNoBoneMealRaisesNoInput);
         TEST_FUNCTIONS.register("abrokeneggshowsprintfailedalsowithasyringewaiting",
                 () -> EggPrinterGameTests::aBrokenEggShowsPrintFailedAlsoWithASyringeWaiting);
+        TEST_FUNCTIONS.register("afailedprintthrowstheshellofitsspecies",
+                () -> EggPrinterGameTests::aFailedPrintThrowsTheShellOfItsSpecies);
         TEST_FUNCTIONS.register("theupdatetagroundtripkeepseveryrenderedfield",
                 () -> EggPrinterGameTests::theUpdateTagRoundTripKeepsEveryRenderedField);
         TEST_FUNCTIONS.register("apoweredidleprintershowsitslitidlemodel",

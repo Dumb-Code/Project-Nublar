@@ -769,6 +769,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
+     * Server: returns the egg model of a species from its record, or the normal model for null and
+     * for an unknown species. The projection is the client's copy; a dedicated server has none.
+     */
+    public static Identifier serverEggModel(@Nullable EntityType<?> type) {
+        SpeciesData species = type == null ? null : SpeciesRegistry.records().get(type);
+        return species == null ? EggModels.NORMAL : EggModels.orDefault(species.look().eggModel());
+    }
+
+    /**
      * Returns this animal's species record, {@link SpeciesRegistry#get} for its type, read again
      * only after a data pack load or reload (a new {@link SpeciesRegistry#generation()}). Never
      * null: a species with no record gets the fallback. Between reloads it is two field reads and

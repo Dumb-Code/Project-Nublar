@@ -8,7 +8,6 @@ import static net.dumbcode.projectnublar.block.entity.EggPrinterMachine.SLOT_SYR
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -125,8 +124,18 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
         if (!task.running()) {
             return 0;
         }
-        int draw = NublarConfig.printerDrawFePerTick(tier(EggPrinterMachine.CHIP_UPGRADE));
-        return Math.min(draw, getEnergyStorage().getCapacity());
+        return drawAt(tier(EggPrinterMachine.CHIP_UPGRADE));
+    }
+
+    /** An idle printer has power when it can pay one tick with no chip, by its own config key. */
+    @Override
+    protected int baseDraw() {
+        return drawAt(0);
+    }
+
+    private int drawAt(int chipTier) {
+        return Math.min(NublarConfig.printerDrawFePerTick(chipTier),
+                getEnergyStorage().getCapacity());
     }
 
     @Override
@@ -251,10 +260,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private void breakEgg(ServerLevel server, ItemStack syringe) {
-        var type = speciesOf(syringe);
-        var projection = type == null ? null : Dinosaur.speciesProjection(type);
-        var model = projection == null
-                ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
+        var model = Dinosaur.serverEggModel(speciesOf(syringe));
         var bits = new ItemParticleOption(ParticleTypes.ITEM,
                 ItemStackTemplate.fromNonEmptyStack(EggVisual.shellStack(model)));
         var side = getBlockState().getValue(MachineBlock.FACING).getCounterClockWise();
@@ -430,6 +436,10 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void beforeEdges(long now) {
+        if (checked.perEgg() != NublarConfig.printerBoneMealPerEgg()) {
+            // A config reload changed the cost: a run that cannot pay it pauses with its progress.
+            markRulesDirty();
+        }
         RunClock clock = clock(EggPrinterMachine.PRINT_TASK);
         boolean printing = live();
         EggShow next = display(printing);

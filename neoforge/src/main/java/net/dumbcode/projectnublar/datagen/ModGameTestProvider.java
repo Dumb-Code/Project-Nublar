@@ -1148,6 +1148,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anemptyprinterraisesnofault", 400),
             machineTest("asyringewithnobonemealraisesnoinput", 400),
             machineTest("abrokeneggshowsprintfailedalsowithasyringewaiting", 400),
+            machineTest("afailedprintthrowstheshellofitsspecies", 400),
             machineTest("theupdatetagroundtripkeepseveryrenderedfield", 400),
             machineTest("apoweredidleprintershowsitslitidlemodel", 400),
             machineTest("aprinterwithnopowerisdarkandpuffssmoke", 400),
