@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
@@ -110,6 +112,8 @@ public final class NeoForgeClientEvents {
                 ProcessorRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.EGG_PRINTER.masterType().get(),
                 EggPrinterRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.INCUBATOR.masterType().get(),
+                IncubatorRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
@@ -180,9 +184,9 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the screens of the Processor, of the GameTest-only test machine's menu and of the
-     * Sequencer. The Sequencer screen's package is one that no common class names (no package
-     * cycle), so the common menu screen list leaves it out.
+     * Registers the screens of the framework machines and of the GameTest-only test machine. The
+     * Sequencer screen's package is one that no common class names (no package cycle), so the
+     * common menu screen list leaves it out.
      *
      * @param event the menu screen registration event
      */
@@ -190,6 +194,7 @@ public final class NeoForgeClientEvents {
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
+        event.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

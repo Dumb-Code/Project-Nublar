@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.gametest;
 
-import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.Constants;
@@ -9,12 +8,12 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -25,7 +24,6 @@ import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGam
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
-import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -36,7 +34,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,19 +47,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * GameTests for the machines: the machine chain from a fossil to an incubated egg, the energy that
@@ -121,6 +112,8 @@ public final class MachineGameTests {
     private static final int MATTER_STACK = 16;
     /** The Incubator's first egg slot (container slots 0 to 8 hold eggs, 9 holds plant matter). */
     private static final int EGG_SLOT = 0;
+    /** The share of its incubation that an egg has behind it when a player takes it. */
+    private static final double QUARTER = 0.25;
     /** A recipe with no load condition: it always loads. */
     private static final Identifier SYRINGE_RECIPE = Constants.modLoc("syringe");
     /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}; its switch never exists. */
@@ -130,15 +123,12 @@ public final class MachineGameTests {
     private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
             Constants.modLoc("gametest/feature_on_probe");
     /**
-     * The machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
-     * Processor's case is {@code ProcessorGameTests.aGeneratorOnAnyCellFillsTheProcessor}, the
-     * Sequencer's {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
+     * Core of the Egg Printer of {@link #generatorOnPartFillsEachMachine}. The Processor's case is
+     * {@code ProcessorGameTests.aGeneratorOnAnyCellFillsTheProcessor}, the Sequencer's
+     * {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
      */
-    private static final List<Supplier<? extends Block>> MACHINES =
-            List.of(EggPrinterFixtures::block, BlockInit.INCUBATOR);
-    /** Core of the first machine of {@link #generatorOnPartFillsEachMachine}. */
     private static final BlockPos FIRST_MACHINE_CORE = new BlockPos(4, FLOOR_Y, 4);
-    /** East step between two cores: 2 machine columns and a gap, so no generator touches two. */
+    /** East step to the Incubator's core: 2 columns and a gap, so no generator touches two. */
     private static final int MACHINE_SPACING = 6;
     private static final int REPEAT_CLICKS = 10;
 
@@ -163,23 +153,20 @@ public final class MachineGameTests {
      * a tick, so each 1000 FE store is full after 4 ticks.
      */
     public static void generatorOnPartFillsEachMachine(GameTestHelper helper) {
-        List<EnergyStorage> storages = new ArrayList<>();
-        int[] lookupAccepted = new int[MACHINES.size()];
+        BlockPos incubatorCore = FIRST_MACHINE_CORE.east(MACHINE_SPACING);
+        List<String> names = List.of("Egg Printer", "Incubator");
+        List<EnergyStorage> storages = List.of(
+                EggPrinterFixtures.place(helper, FIRST_MACHINE_CORE).getEnergyStorage(),
+                IncubatorFixtures.place(helper, incubatorCore).getEnergyStorage());
+        List<BlockPos> corners =
+                List.of(FIRST_MACHINE_CORE.west(), IncubatorFixtures.farCell(incubatorCore));
+        int[] lookupAccepted = new int[storages.size()];
         boolean lookupBridged = !FABRIC.equals(Services.PLATFORM.getPlatformName())
                 || NublarConfig.teamRebornEnergyBridge();
-        for (int i = 0; i < MACHINES.size(); i++) {
-            Block block = MACHINES.get(i).get();
-            BlockPos core = FIRST_MACHINE_CORE.east(i * MACHINE_SPACING);
-            BlockPos corner;
-            if (block == EggPrinterFixtures.block()) {
-                var printer = EggPrinterFixtures.place(helper, core);
-                printer.getEnergyStorage().setEnergy(0);
-                storages.add(printer.getEnergyStorage());
-                corner = core.west();
-            } else {
-                storages.add(energyOf(helper, placeMachine(helper, block, core, BlockEntity.class)));
-                corner = farCorner(block, core);
-            }
+        for (int i = 0; i < storages.size(); i++) {
+            // The creative item places a machine with a full buffer.
+            storages.get(i).setEnergy(0);
+            BlockPos corner = corners.get(i);
             lookupAccepted[i] = Services.PLATFORM.insertEnergy(helper.getLevel(),
                     helper.absolutePos(corner), Direction.WEST, 1, true);
             helper.setBlock(corner.west(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
@@ -190,7 +177,7 @@ public final class MachineGameTests {
                 EnergyStorage storage = storages.get(i);
                 boolean lookupRefused = lookupBridged && lookupAccepted[i] != 1;
                 if (lookupRefused || storage.getEnergy() != storage.getCapacity()) {
-                    failures.append(MACHINES.get(i).get()).append(": the loader lookup accepted ")
+                    failures.append(names.get(i)).append(": the loader lookup accepted ")
                             .append(lookupAccepted[i]).append(" of 1 FE, the generator filled ")
                             .append(storage.getEnergy()).append(" of ")
                             .append(storage.getCapacity()).append(" FE; ");
@@ -253,26 +240,10 @@ public final class MachineGameTests {
         return ResourceKey.create(Registries.LOOT_TABLE, id);
     }
 
-    private static EnergyStorage energyOf(GameTestHelper helper, BlockEntity core) {
-        if (!(core instanceof BalmEnergyStorageProvider provider)) {
-            throw helper.assertionException(Component.literal(core + " stores no energy"));
-        }
-        return provider.getEnergyStorage();
-    }
-
-    /** The block of a north-facing machine farthest from its core (top row, last column, depth). */
-    private static BlockPos farCorner(Block block, BlockPos core) {
-        AABB footprint = ((MultiEntityBlock) block).getFootprint(core,
-                block.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH));
-        return core.above((int) footprint.getYsize() - 1)
-                .relative(Direction.WEST, (int) footprint.getXsize() - 1)
-                .relative(Direction.SOUTH, (int) footprint.getZsize() - 1);
-    }
-
     /**
      * Fossil to incubated egg (lead, ruling P185): the machine chain a player runs, driven by inserting
-     * items wherever the code allows it. The test passes when the Incubator holds the incubated egg
-     * that its own code makes.
+     * items wherever the code allows it. The test passes when a player takes the incubated egg that
+     * the Incubator's own code makes off the bed.
      * <p>
      * <b>First stage</b> (F1.10):
      * {@code MachineUpgradeTabsAndToolsGameTests.frameworkChainStage} runs the framework's test
@@ -288,9 +259,10 @@ public final class MachineGameTests {
      * synthesis inputs are water, the three matters and a chicken Embryo Syringe.</li>
      * <li>Egg Printer: bone meal, the dev chip, a leveling sensor (with one, no egg cracks) and the
      * dinosaur-embryo syringe from the Sequencer's output slot.</li>
-     * <li>Incubator: plant matter, the dev bulb, and the printed egg in egg slot 0.</li>
+     * <li>Incubator: plant matter, the dev bulb, and the printed egg, which a player puts on the
+     * bed with a click.</li>
      * </ol>
-     * Creative generators at the machine cores power the Processor, Sequencer and Egg Printer.
+     * Creative generators at the machine cores power all four machines.
      * <p>
      * <b>Lead-approved shortcuts</b> (P185), where a player clicks in a screen:
      * <ul>
@@ -310,11 +282,10 @@ public final class MachineGameTests {
      * <li>sequencing: at most 4 runs x 10 ticks (dev SSD) = 40;</li>
      * <li>synthesis: 1 run x 10 ticks (dev chip) = 10;</li>
      * <li>printing: 1 egg x 10 ticks (dev chip) = 10; the bone meal goes in long before;</li>
-     * <li>incubation: 0.01 per step, one step every 2 ticks (dev bulb); 100 steps reach 1 (the double
-     * sum is 1.0000000000000007) and 1 more step makes the incubated egg: 101 x 2 = 202.</li>
+     * <li>incubation: 1 run x 200 ticks (dev bulb) = 200.</li>
      * </ul>
-     * The fossil-to-egg stages take up to 342 work ticks. With the timing margin and about
-     * 56 ticks for the framework stage, the budget is 1.5 x 342 + 56 = 569 ticks, within 600.
+     * The fossil-to-egg stages take up to 340 work ticks. With the timing margin and about
+     * 56 ticks for the framework stage, the budget is 1.5 x 340 + 56 = 566 ticks, within 600.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
         MachineUpgradeTabsAndToolsGameTests.frameworkChainStage(helper,
@@ -332,8 +303,7 @@ public final class MachineGameTests {
         ProcessorFixtures.power(helper, PROCESSOR_CORE);
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, CORE);
         EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, PRINTER_CORE);
-        IncubatorBlockEntity incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
-                IncubatorBlockEntity.class);
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(helper, INCUBATOR_CORE);
         for (BlockPos core : List.of(CORE, PRINTER_CORE, INCUBATOR_CORE)) {
             helper.setBlock(core.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         }
@@ -347,9 +317,11 @@ public final class MachineGameTests {
         printer.setItem(EggPrinterMachine.SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         printer.setItem(EggPrinterMachine.SLOT_BONE_MEAL,
                 new ItemStack(Items.BONE_MEAL, MATTER_STACK));
-        incubator.setItem(IncubatorBlockEntity.SLOT_PLANT_MATTER,
+        incubator.setItem(IncubatorMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
-        incubator.setBulbStack(new ItemStack(ItemInit.DEV_BULB.get()));
+        IncubatorFixtures.devBulb(incubator);
+        // No genome fails on this roll, so an edit count cannot end the chain by chance.
+        incubator.queueRolls(new float[] {1});
 
         boolean[] processorFinished = {false};
         boolean[] synthesisStarted = {false};
@@ -369,12 +341,31 @@ public final class MachineGameTests {
             }
             moveResult(sequencer, SequencerMachine.SLOT_SYNTHESIS_OUTPUT,
                     printer, EggPrinterMachine.SLOT_SYRINGE);
-            moveResult(printer, EggPrinterMachine.SLOT_EGG_OUTPUT, incubator, EGG_SLOT);
+            if (!printer.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT).isEmpty()) {
+                ItemStack egg = printer.removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
+                Constants.LOG.info("[machinetest] chain: {} goes on the bed", egg);
+                IncubatorFixtures.putEgg(helper, incubator, egg, IncubatorFixtures.MID_PX,
+                        IncubatorFixtures.MID_PY);
+            }
         });
-        helper.succeedWhen(() -> helper.assertTrue(
-                incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get()),
-                "no incubated egg in the Incubator yet; "
-                        + chainReadings(processor, sequencer, printer, incubator)));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get()),
+                        "no incubated egg in the Incubator yet; "
+                                + chainReadings(processor, sequencer, printer, incubator)))
+                .thenExecute(() -> takeIncubatedEgg(helper, incubator))
+                .thenSucceed();
+    }
+
+    /** Takes the incubated egg off the bed with a shift-click. */
+    private static void takeIncubatedEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var menu = incubator.createMenu(0, player.getInventory(), player);
+        helper.assertTrue(menu != null, "the Incubator opened no menu");
+        menu.clicked(EGG_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertTrue(incubator.getItem(EGG_SLOT).isEmpty(), "the egg is still on the bed");
+        helper.assertValueEqual(player.getInventory().countItem(ItemInit.INCUBATED_EGG.get()), 1,
+                "the incubated eggs that came out");
     }
 
     /** Fossils for the Processor, with the DNA data a mined fossil gets ({@code FossilItemFunction}). */
@@ -482,38 +473,6 @@ public final class MachineGameTests {
                 + " incubatorEggSlot=" + incubator.getItem(EGG_SLOT);
     }
 
-    /**
-     * Places every block of a multiblock machine facing north exactly as {@code MultiBlockItem.placeBlock}
-     * does (same loop and offsets: up by rows, counter-clockwise of FACING by columns, opposite FACING by
-     * depth), and returns the block entity of its core. The sizes come from the block's own footprint.
-     */
-    static <T extends BlockEntity> T placeMachine(GameTestHelper helper, Block block, BlockPos core,
-                                                  Class<T> type) {
-        if (!(block instanceof MultiEntityBlock machine)) {
-            throw new IllegalArgumentException(block + " is not a multiblock machine");
-        }
-        Direction direction = Direction.NORTH;
-        BlockState state = machine.defaultBlockState().setValue(MultiBlock.FACING, direction);
-        AABB footprint = machine.getFootprint(core, state);
-        for (int i = 0; i < (int) footprint.getYsize(); i++) {
-            for (int j = 0; j < (int) footprint.getXsize(); j++) {
-                for (int k = 0; k < (int) footprint.getZsize(); k++) {
-                    BlockPos pos = core.relative(Direction.UP, i).relative(direction.getCounterClockWise(), j)
-                            .relative(direction.getOpposite(), k);
-                    helper.setBlock(pos, state.setValue(MultiBlock.DEPTH, k).setValue(MultiBlock.COLUMNS, j)
-                            .setValue(MultiBlock.ROWS, i));
-                }
-            }
-        }
-        // The level look-up, not 26.2's getBlockEntity(pos, type): that one fails with its own message.
-        BlockEntity blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(core));
-        if (!type.isInstance(blockEntity)) {
-            throw helper.assertionException(Component.literal("no " + type.getSimpleName()
-                    + " at the core " + core + ", found " + blockEntity));
-        }
-        return type.cast(blockEntity);
-    }
-
     private static void fillSynthInputs(SequencerBlockEntity sequencer) {
         sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER,
@@ -609,8 +568,7 @@ public final class MachineGameTests {
 
     /** Checks that shift-click sends plant matter to its input and leaves eggs for a bed click. */
     public static void shiftClickMovesPlantMatterIntoTheIncubator(GameTestHelper helper) {
-        var incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
-                IncubatorBlockEntity.class);
+        var incubator = IncubatorFixtures.place(helper, INCUBATOR_CORE);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var inventory = player.getInventory();
         var menu = incubator.createMenu(0, inventory, player);
@@ -621,43 +579,49 @@ public final class MachineGameTests {
         menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, player);
 
         helper.assertTrue(inventory.getItem(0).isEmpty(), "plant matter left in the hotbar");
-        assertStack(helper, incubator.getItem(IncubatorBlockEntity.SLOT_PLANT_MATTER),
+        assertStack(helper, incubator.getItem(IncubatorMachine.SLOT_PLANT_MATTER),
                 Items.OAK_LEAVES, MATTER_STACK, "plant matter slot");
-        Item egg = ItemInit.UNINCUBATED_EGG.get();
-        inventory.setItem(0, new ItemStack(egg));
+        inventory.setItem(0, IncubatorFixtures.rexEgg());
         menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, player);
-        assertStack(helper, inventory.getItem(0), egg, 1, "hotbar");
+        helper.assertTrue(incubator.getItem(EGG_SLOT).isEmpty(), "an egg went on the bed");
+        helper.assertValueEqual(inventory.countItem(ItemInit.UNINCUBATED_EGG.get()), 1,
+                "eggs in the inventory");
         helper.succeed();
     }
 
-    /** Checks that shift-click returns both stacks and hides the empty egg slot. */
+    /** Checks that shift-click returns both stacks, the egg with its percent, and hides its slot. */
     public static void shiftClickTakesAStackOutOfTheIncubator(GameTestHelper helper) {
-        var incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
-                IncubatorBlockEntity.class);
-        int eggMenuSlot = EGG_SLOT + 1; // The plant-matter slot precedes the eggs in the menu.
-        incubator.updateSlot(eggMenuSlot, IncubatorMenu.BED_OFFSET, IncubatorMenu.BED_OFFSET);
+        var incubator = IncubatorFixtures.place(helper, INCUBATOR_CORE);
+        ItemStack egg = IncubatorFixtures.rexEgg();
+        DinoData genome = DinoData.fromStack(egg);
+        genome.setIncubationProgress(QUARTER);
+        genome.saveTo(egg);
+        IncubatorFixtures.putEgg(helper, incubator, egg, IncubatorFixtures.MID_PX,
+                IncubatorFixtures.MID_PY);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var inventory = player.getInventory();
         var menu = incubator.createMenu(0, inventory, player);
         helper.assertTrue(menu != null, "the Incubator opened no menu");
-        int plant = IncubatorBlockEntity.SLOT_PLANT_MATTER;
+        int plant = IncubatorMachine.SLOT_PLANT_MATTER;
         incubator.setItem(plant, new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
-        Item egg = ItemInit.UNINCUBATED_EGG.get();
-        incubator.setItem(EGG_SLOT, new ItemStack(egg));
+        helper.assertTrue(menu.getSlot(EGG_SLOT).isActive(), "the slot of the egg is hidden");
 
-        menu.clicked(menu.findSlot(incubator, plant).orElseThrow(), 0,
-                ContainerInput.QUICK_MOVE, player);
-        menu.clicked(eggMenuSlot, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(plant, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(EGG_SLOT, 0, ContainerInput.QUICK_MOVE, player);
 
         helper.assertTrue(incubator.isEmpty(), "the Incubator still holds a stack");
         helper.assertValueEqual(inventory.countItem(Items.OAK_LEAVES), MATTER_STACK,
                 "plant matter in the inventory");
-        helper.assertValueEqual(inventory.countItem(egg), 1, "eggs in the inventory");
-        var hidden = IncubatorBlockEntity.Slot.EMPTY;
-        helper.assertValueEqual(incubator.getX(EGG_SLOT), hidden.x(), "stored egg slot x");
-        helper.assertValueEqual(incubator.getY(EGG_SLOT), hidden.y(), "stored egg slot y");
-        helper.assertValueEqual(menu.getSlot(eggMenuSlot).x, hidden.x(), "menu egg slot x");
-        helper.assertValueEqual(menu.getSlot(eggMenuSlot).y, hidden.y(), "menu egg slot y");
+        Item eggItem = ItemInit.UNINCUBATED_EGG.get();
+        helper.assertValueEqual(inventory.countItem(eggItem), 1, "eggs in the inventory");
+        for (ItemStack stack : inventory) {
+            if (stack.is(eggItem)) {
+                helper.assertValueEqual(DinoData.fromStack(stack).getIncubationProgress(),
+                        QUARTER, "the share of the egg");
+            }
+        }
+        helper.assertTrue(incubator.eggSpot(EGG_SLOT) == null, "the empty place has a spot");
+        helper.assertFalse(menu.getSlot(EGG_SLOT).isActive(), "the empty place has a slot");
         helper.succeed();
     }
 

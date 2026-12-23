@@ -10,20 +10,20 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
-import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
@@ -58,9 +58,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -150,6 +147,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int FOSSIL_COUNT = 3;
     private static final int MATTER_COUNT = 16;
     private static final int EGG_SLOT = 0;
+    // The middle of the Incubator's bed, in the pane of its screen.
+    private static final int EGG_PANE_X = 58;
+    private static final int EGG_PANE_Y = 60;
     private static final int READOUT_TIMEOUT_TICKS = 120;
     // The golden progress steps. Both machines advance one step per tick.
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
@@ -186,7 +186,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             Fixture.waitForMachine(context, PROCESSOR, BlockInit.PROCESSOR_MACHINE.block().get());
             Fixture.waitForMachine(context, SEQUENCER, BlockInit.SEQUENCER.block().get());
             Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.block().get());
-            Fixture.waitForMachine(context, INCUBATOR, BlockInit.INCUBATOR.get());
+            Fixture.waitForMachine(context, INCUBATOR, BlockInit.INCUBATOR.block().get());
 
             DNAData fossil = pristineFossil();
             processFossils(context, world, machines.processor(), fossil);
@@ -214,38 +214,10 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         SequencerBlockEntity sequencer = placeSequencer(level, SEQUENCER);
         EggPrinterBlockEntity printer = EggPrinterFixtures.place(level, PRINTER);
-        IncubatorBlockEntity incubator = placeMachine(
-                level, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
-        incubator.setNestStack(new ItemStack(ItemInit.INCUBATOR_NEST.get()));
-        incubator.setLidStack(new ItemStack(ItemInit.INCUBATOR_LID.get()));
-        incubator.setBaseStack(new ItemStack(ItemInit.INCUBATOR_ARM_BASE.get()));
-        incubator.setArmStack(new ItemStack(ItemInit.INCUBATOR_ARM.get()));
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(level, INCUBATOR);
+        level.setBlockAndUpdate(INCUBATOR.east(),
+                BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         return new Machines(processor, sequencer, printer, incubator);
-    }
-
-    private static <T extends BlockEntity> T placeMachine(ServerLevel level, Block block,
-                                                         BlockPos core, Class<T> type) {
-        MultiEntityBlock machine = (MultiEntityBlock) block;
-        Direction front = Direction.NORTH;
-        BlockState state = machine.defaultBlockState().setValue(MultiBlock.FACING, front);
-        AABB footprint = machine.getFootprint(core, state);
-        for (int row = 0; row < footprint.getYsize(); row++) {
-            for (int column = 0; column < footprint.getXsize(); column++) {
-                for (int depth = 0; depth < footprint.getZsize(); depth++) {
-                    BlockPos pos = core.above(row).relative(Direction.WEST, column)
-                            .relative(Direction.SOUTH, depth);
-                    BlockState part = state.setValue(MultiBlock.ROWS, row)
-                            .setValue(MultiBlock.COLUMNS, column)
-                            .setValue(MultiBlock.DEPTH, depth);
-                    level.setBlockAndUpdate(pos, part);
-                }
-            }
-        }
-        BlockState generator = BlockInit.CREATIVE_GENERATOR.get().defaultBlockState();
-        level.setBlockAndUpdate(core.east(), generator);
-        BlockEntity placed = level.getBlockEntity(core);
-        require(type.isInstance(placed), "Missing " + type.getSimpleName() + " at " + core);
-        return type.cast(placed);
     }
 
     /**
@@ -557,7 +529,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static void incubateEgg(ClientGameTestContext context, TestSingleplayerContext world,
                                     Machines machines) {
         IncubatorBlockEntity incubator = machines.incubator();
-        world.getServer().runOnServer(server -> loadIncubator(machines));
+        TestServerConnection connection = world.getConnection();
+        world.getServer().runOnServer(
+                server -> loadIncubator(connection.getServerPlayer(), machines));
         world.getServer().waitFor(server -> {
             var data = DinoData.fromStack(incubator.getItem(EGG_SLOT));
             return data != null && data.getIncubationProgress() >= 0.25;
@@ -566,24 +540,26 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         captureMachine(context, world, INCUBATOR, new MachineView("m0_lab_incubator",
                 INCUBATOR_PANEL, INCUBATOR_PARTS,
                 screen -> screen instanceof IncubatorScreen incubatorScreen
-                        && incubatorScreen.getMenu().getSlot(1).getItem()
+                        && incubatorScreen.getMenu().getSlot(EGG_SLOT).getItem()
                                 .is(ItemInit.UNINCUBATED_EGG.get())));
         world.getServer().waitFor(server ->
                 incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get()), 160);
     }
 
-    /** Moves the printed egg straight into the Incubator: the egg has no crafting step. */
-    private static void loadIncubator(Machines machines) {
+    /** Moves the printed egg straight onto the Incubator's bed: the egg has no crafting step. */
+    private static void loadIncubator(ServerPlayer player, Machines machines) {
         ItemStack unincubated =
                 machines.printer().removeItem(EggPrinterMachine.SLOT_EGG_OUTPUT, 1);
         require(unincubated.is(ItemInit.UNINCUBATED_EGG.get()), "The printer made " + unincubated);
         requireRexData(unincubated, "Printed egg");
         IncubatorBlockEntity incubator = machines.incubator();
-        incubator.setBulbStack(new ItemStack(ItemInit.DEV_BULB.get()));
-        incubator.setItem(IncubatorBlockEntity.SLOT_PLANT_MATTER,
+        incubator.setItem(IncubatorMachine.SLOT_BULB, new ItemStack(ItemInit.DEV_BULB.get()));
+        incubator.setItem(IncubatorMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_COUNT));
-        incubator.setItem(EGG_SLOT, unincubated);
-        incubator.updateSlot(EGG_SLOT + 1, 76, 49);
+        // Only a placed egg has a spot on the bed, where the screen and the renderer draw it.
+        player.containerMenu.setCarried(unincubated);
+        require(incubator.placeEgg(player, EGG_PANE_X, EGG_PANE_Y),
+                "The Incubator's bed refuses the printed egg " + unincubated);
     }
 
     private static void requireIncubating(IncubatorBlockEntity incubator) {

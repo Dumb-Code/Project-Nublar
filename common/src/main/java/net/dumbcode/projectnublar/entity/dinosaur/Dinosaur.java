@@ -777,6 +777,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return species == null ? EggModels.NORMAL : EggModels.orDefault(species.look().eggModel());
     }
 
+    /** Server: returns whether a data pack has a record of the species; null has none. */
+    public static boolean hasSpeciesRecord(@Nullable EntityType<?> type) {
+        return type != null && SpeciesRegistry.records().containsKey(type);
+    }
+
     /**
      * Returns this animal's species record, {@link SpeciesRegistry#get} for its type, read again
      * only after a data pack load or reload (a new {@link SpeciesRegistry#generation()}). Never

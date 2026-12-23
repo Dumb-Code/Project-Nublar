@@ -4,6 +4,10 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterGameTests;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorScreenGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorSupplyGameTests;
 import net.dumbcode.projectnublar.gametest.machine.LevelingSensorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
@@ -653,6 +657,176 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aTestMachineThatNeedsATickGetsAnEdgeCheckOnEachTickAndElseNone);
         TEST_FUNCTIONS.register("atestmachineadjustsitslookstateonlyonachange",
                 () -> MachineFrameworkGameTests::aTestMachineAdjustsItsLookStateOnlyOnAChange);
+        // The Incubator on the machine framework (F1.8 Task 10): the build, the bed and the moves.
+        TEST_FUNCTIONS.register("theincubatorpartsgoononlyintheirorder",
+                () -> IncubatorGameTests::theIncubatorPartsGoOnOnlyInTheirOrder);
+        TEST_FUNCTIONS.register("anunfinishedincubatoropensnoscreenandtakesnothingfromahopper",
+                () -> IncubatorGameTests::anUnfinishedIncubatorOpensNoScreenAndTakesNothingFromAHopper);
+        TEST_FUNCTIONS.register("thecreativepairplacesafullincubator",
+                () -> IncubatorGameTests::theCreativePairPlacesAFullIncubator);
+        TEST_FUNCTIONS.register("asurvivalbreakofanycelldropstheincubatorseggsslotsupgradesandallfivepartsonce",
+                () -> IncubatorGameTests::aSurvivalBreakOfAnyCellDropsTheIncubatorsEggsSlotsUpgradesAndAllFivePartsOnce);
+        TEST_FUNCTIONS.register("breakingoneincubatorleavesitsneighbourwhole",
+                () -> IncubatorGameTests::breakingOneIncubatorLeavesItsNeighbourWhole);
+        TEST_FUNCTIONS.register("anincubatoregggoestothespotoftheclick",
+                () -> IncubatorGameTests::anIncubatorEggGoesToTheSpotOfTheClick);
+        TEST_FUNCTIONS.register("atentheggisrefusedbytheincubator",
+                () -> IncubatorGameTests::aTenthEggIsRefusedByTheIncubator);
+        TEST_FUNCTIONS.register("aneggintheleavesisplaced",
+                () -> IncubatorGameTests::anEggInTheLeavesIsPlaced);
+        TEST_FUNCTIONS.register("aneggthatcutsanotherisrefused",
+                () -> IncubatorGameTests::anEggThatCutsAnotherIsRefused);
+        TEST_FUNCTIONS.register("aplaceundertheslotsorthechipisrefused",
+                () -> IncubatorGameTests::aPlaceUnderTheSlotsOrTheChipIsRefused);
+        TEST_FUNCTIONS.register("arefusedeggleavesthecursorthebedandthegaugeastheywere",
+                () -> IncubatorGameTests::aRefusedEggLeavesTheCursorTheBedAndTheGaugeAsTheyWere);
+        TEST_FUNCTIONS.register("apacketwithanothermenuidplacesnothing",
+                () -> IncubatorGameTests::aPacketWithAnotherMenuIdPlacesNothing);
+        TEST_FUNCTIONS.register("aspectatorplacesnothing",
+                () -> IncubatorGameTests::aSpectatorPlacesNothing);
+        TEST_FUNCTIONS.register("aplayeroutofreachplacesnothing",
+                () -> IncubatorGameTests::aPlayerOutOfReachPlacesNothing);
+        TEST_FUNCTIONS.register("thesamepackettwiceplacesoneegg",
+                () -> IncubatorGameTests::theSamePacketTwicePlacesOneEgg);
+        TEST_FUNCTIONS.register("aneggwithnogenomeoranunknownspeciesisnotplaced",
+                () -> IncubatorGameTests::anEggWithNoGenomeOrAnUnknownSpeciesIsNotPlaced);
+        TEST_FUNCTIONS.register("astackthatisnounincubatedeggisnotplaced",
+                () -> IncubatorGameTests::aStackThatIsNoUnincubatedEggIsNotPlaced);
+        TEST_FUNCTIONS.register("twoequaleggsarebothsavedandloaded",
+                () -> IncubatorGameTests::twoEqualEggsAreBothSavedAndLoaded);
+        TEST_FUNCTIONS.register("ahoppertakesnoeggfromtheincubatorandputsnoneon",
+                () -> IncubatorGameTests::aHopperTakesNoEggFromTheIncubatorAndPutsNoneOn);
+        TEST_FUNCTIONS.register("aremovedeggisgonefromtheupdatetag",
+                () -> IncubatorGameTests::aRemovedEggIsGoneFromTheUpdateTag);
+        TEST_FUNCTIONS.register("amovedincubatoreggkeepsitsplaceitsprogressitsstallanditsturnwait",
+                () -> IncubatorGameTests::aMovedIncubatorEggKeepsItsPlaceItsProgressItsStallAndItsTurnWait);
+        TEST_FUNCTIONS.register("amoveontoaspotthatdoesnotfitchangesnothing",
+                () -> IncubatorGameTests::aMoveOntoASpotThatDoesNotFitChangesNothing);
+        TEST_FUNCTIONS.register("amovemayusetheroomofitsownoldspot",
+                () -> IncubatorGameTests::aMoveMayUseTheRoomOfItsOwnOldSpot);
+        TEST_FUNCTIONS.register("amoveofanemptyorareadyplaceisrefused",
+                () -> IncubatorGameTests::aMoveOfAnEmptyOrAReadyPlaceIsRefused);
+        // The percent in the egg, the run times and the run.
+        TEST_FUNCTIONS.register("theeggonthebedholdsitswholepercent",
+                () -> IncubatorRunGameTests::theEggOnTheBedHoldsItsWholePercent);
+        TEST_FUNCTIONS.register("atakenegggoesonfromitspercentwhenputback",
+                () -> IncubatorRunGameTests::aTakenEggGoesOnFromItsPercentWhenPutBack);
+        TEST_FUNCTIONS.register("ahotbarswapcarriestheeggspercent",
+                () -> IncubatorRunGameTests::aHotbarSwapCarriesTheEggsPercent);
+        TEST_FUNCTIONS.register("anoffhandswapcarriestheeggspercent",
+                () -> IncubatorRunGameTests::anOffhandSwapCarriesTheEggsPercent);
+        TEST_FUNCTIONS.register("ashiftclickcarriestheeggspercent",
+                () -> IncubatorRunGameTests::aShiftClickCarriesTheEggsPercent);
+        TEST_FUNCTIONS.register("ashiftclickintoafullinventoryleavestheegganditstask",
+                () -> IncubatorRunGameTests::aShiftClickIntoAFullInventoryLeavesTheEggAndItsTask);
+        TEST_FUNCTIONS.register("apickupontoamatchingcursorstackkeepsbothpercents",
+                () -> IncubatorRunGameTests::aPickUpOntoAMatchingCursorStackKeepsBothPercents);
+        TEST_FUNCTIONS.register("adoubleclickcollectsnoeggwithanotherpercent",
+                () -> IncubatorRunGameTests::aDoubleClickCollectsNoEggWithAnotherPercent);
+        TEST_FUNCTIONS.register("athrownincubatoreggcarriesitspercent",
+                () -> IncubatorRunGameTests::aThrownIncubatorEggCarriesItsPercent);
+        TEST_FUNCTIONS.register("abundletakestheincubatorseggwithitspercent",
+                () -> IncubatorRunGameTests::aBundleTakesTheIncubatorsEggWithItsPercent);
+        TEST_FUNCTIONS.register("abrokenincubatorseggcarriesitspercent",
+                () -> IncubatorRunGameTests::aBrokenIncubatorsEggCarriesItsPercent);
+        TEST_FUNCTIONS.register("theincubatorruntimesare30and25and20and15minutes",
+                () -> IncubatorRunGameTests::theIncubatorRunTimesAre30And25And20And15Minutes);
+        TEST_FUNCTIONS.register("anincubatorwithnobulbitemrunsatthebasetime",
+                () -> IncubatorRunGameTests::anIncubatorWithNoBulbItemRunsAtTheBaseTime);
+        TEST_FUNCTIONS.register("thedevbulbincubatesin200ticks",
+                () -> IncubatorRunGameTests::theDevBulbIncubatesIn200Ticks);
+        TEST_FUNCTIONS.register("abulbthatgoesinkeepstheeggsshare",
+                () -> IncubatorRunGameTests::aBulbThatGoesInKeepsTheEggsShare);
+        TEST_FUNCTIONS.register("abulbthatcomesoutkeepstheeggsshare",
+                () -> IncubatorRunGameTests::aBulbThatComesOutKeepsTheEggsShare);
+        TEST_FUNCTIONS.register("tenbulbswapswithnotickbetweengivenoprogress",
+                () -> IncubatorRunGameTests::tenBulbSwapsWithNoTickBetweenGiveNoProgress);
+        TEST_FUNCTIONS.register("bulbswapsgiveanincubatoreggnoprogressalsowithaplacementbetween",
+                () -> IncubatorRunGameTests::bulbSwapsGiveAnIncubatorEggNoProgressAlsoWithAPlacementBetween);
+        TEST_FUNCTIONS.register("astackinanincubatoreggslotwaitsandistakenoutwhole",
+                () -> IncubatorRunGameTests::aStackInAnIncubatorEggSlotWaitsAndIsTakenOutWhole);
+        TEST_FUNCTIONS.register("thedevbulbinandoutkeepstheshare",
+                () -> IncubatorRunGameTests::theDevBulbInAndOutKeepsTheShare);
+        TEST_FUNCTIONS.register("areloadkeepstheshare",
+                () -> IncubatorRunGameTests::aReloadKeepsTheShare);
+        TEST_FUNCTIONS.register("nineincubatoreggsrunsidebyside",
+                () -> IncubatorRunGameTests::nineIncubatorEggsRunSideBySide);
+        TEST_FUNCTIONS.register("anincubatorrunlongerthan32767ticksshowsarisingbar",
+                () -> IncubatorRunGameTests::anIncubatorRunLongerThan32767TicksShowsARisingBar);
+        TEST_FUNCTIONS.register("aprintedeggincubateswitheachcontainertier",
+                () -> IncubatorRunGameTests::aPrintedEggIncubatesWithEachContainerTier);
+        // The plant matter, the stall, the power and the light.
+        TEST_FUNCTIONS.register("theincubatortakesplantmatteratonceuptoitslimit",
+                () -> IncubatorSupplyGameTests::theIncubatorTakesPlantMatterAtOnceUpToItsLimit);
+        TEST_FUNCTIONS.register("thecontainersetsthelimitto150and200",
+                () -> IncubatorSupplyGameTests::theContainerSetsTheLimitTo150And200);
+        TEST_FUNCTIONS.register("twelvehundredpaidticksusetwounitswithoneeggandwithnine",
+                () -> IncubatorSupplyGameTests::twelveHundredPaidTicksUseTwoUnitsWithOneEggAndWithNine);
+        TEST_FUNCTIONS.register("thelastpaidtickofaruncounts",
+                () -> IncubatorSupplyGameTests::theLastPaidTickOfARunCounts);
+        TEST_FUNCTIONS.register("nounitgoesinthetwentyticksafterapowerloss",
+                () -> IncubatorSupplyGameTests::noUnitGoesInTheTwentyTicksAfterAPowerLoss);
+        TEST_FUNCTIONS.register("withanintermittentsupplyonlythepaidticksdrain",
+                () -> IncubatorSupplyGameTests::withAnIntermittentSupplyOnlyThePaidTicksDrain);
+        TEST_FUNCTIONS.register("plantmatterdoesnotfallwithnoegg",
+                () -> IncubatorSupplyGameTests::plantMatterDoesNotFallWithNoEgg);
+        TEST_FUNCTIONS.register("arefillfromtheslotcomeswhenaunitisusedandtheintakecountrises",
+                () -> IncubatorSupplyGameTests::aRefillFromTheSlotComesWhenAUnitIsUsedAndTheIntakeCountRises);
+        TEST_FUNCTIONS.register("withnoplantmattertheeggsstallandthefaultisraised",
+                () -> IncubatorSupplyGameTests::withNoPlantMatterTheEggsStallAndTheFaultIsRaised);
+        TEST_FUNCTIONS.register("thebeddingflagfollowsthegauge",
+                () -> IncubatorSupplyGameTests::theBeddingFlagFollowsTheGauge);
+        TEST_FUNCTIONS.register("anincubatoreggstalledfor5minutesdiesandonestalledfor4lives",
+                () -> IncubatorSupplyGameTests::anIncubatorEggStalledFor5MinutesDiesAndOneStalledFor4Lives);
+        TEST_FUNCTIONS.register("astalledeggthatadvancesagainstartsitscountatzero",
+                () -> IncubatorSupplyGameTests::aStalledEggThatAdvancesAgainStartsItsCountAtZero);
+        TEST_FUNCTIONS.register("theticksofgraceafterapowerlosscountasstalled",
+                () -> IncubatorSupplyGameTests::theTicksOfGraceAfterAPowerLossCountAsStalled);
+        TEST_FUNCTIONS.register("awaitingincubatorwithnoplantmatterstillcountsitsstall",
+                () -> IncubatorSupplyGameTests::aWaitingIncubatorWithNoPlantMatterStillCountsItsStall);
+        TEST_FUNCTIONS.register("anincubatorwithnoeggasksfornotick",
+                () -> IncubatorSupplyGameTests::anIncubatorWithNoEggAsksForNoTick);
+        TEST_FUNCTIONS.register("astallcountsurvivesasaveinthemiddleofthestall",
+                () -> IncubatorSupplyGameTests::aStallCountSurvivesASaveInTheMiddleOfTheStall);
+        TEST_FUNCTIONS.register("theincubatorpaysitskeyoneachincubatingtick",
+                () -> IncubatorSupplyGameTests::theIncubatorPaysItsKeyOnEachIncubatingTick);
+        TEST_FUNCTIONS.register("withnopowertheincubationkeepsitsprogress",
+                () -> IncubatorSupplyGameTests::withNoPowerTheIncubationKeepsItsProgress);
+        TEST_FUNCTIONS.register("theincubatorslightfollowsitspoweranditsbulb",
+                () -> IncubatorSupplyGameTests::theIncubatorsLightFollowsItsPowerAndItsBulb);
+        TEST_FUNCTIONS.register("theincubatorslightchangesonlyonachange",
+                () -> IncubatorSupplyGameTests::theIncubatorsLightChangesOnlyOnAChange);
+        // The upgrades, the dyes, the sync and the menu.
+        TEST_FUNCTIONS.register("abulbandacontainergointotheincubatorbyhandandbyslot",
+                () -> IncubatorScreenGameTests::aBulbAndAContainerGoIntoTheIncubatorByHandAndBySlot);
+        TEST_FUNCTIONS.register("theincubatorsbulbandcontainersurviveareload",
+                () -> IncubatorScreenGameTests::theIncubatorsBulbAndContainerSurviveAReload);
+        TEST_FUNCTIONS.register("asmallercontainertakesnoplantmatteraway",
+                () -> IncubatorScreenGameTests::aSmallerContainerTakesNoPlantMatterAway);
+        TEST_FUNCTIONS.register("adyeontheincubatorsdomecoloursonlytheglass",
+                () -> IncubatorScreenGameTests::aDyeOnTheIncubatorsDomeColoursOnlyTheGlass);
+        TEST_FUNCTIONS.register("adyeonthepedestalcoloursonlythebody",
+                () -> IncubatorScreenGameTests::aDyeOnThePedestalColoursOnlyTheBody);
+        TEST_FUNCTIONS.register("bothincubatorcolourssurviveareload",
+                () -> IncubatorScreenGameTests::bothIncubatorColoursSurviveAReload);
+        TEST_FUNCTIONS.register("awetspongeclearstheincubatorsglassandleavesthebody",
+                () -> IncubatorScreenGameTests::aWetSpongeClearsTheIncubatorsGlassAndLeavesTheBody);
+        TEST_FUNCTIONS.register("adyeneveropenstheincubatorscreen",
+                () -> IncubatorScreenGameTests::aDyeNeverOpensTheIncubatorScreen);
+        TEST_FUNCTIONS.register("theincubatorsupdatetagroundtripkeepseveryrenderedfield",
+                () -> IncubatorScreenGameTests::theIncubatorsUpdateTagRoundTripKeepsEveryRenderedField);
+        TEST_FUNCTIONS.register("anidleincubatorsendsnosync",
+                () -> IncubatorScreenGameTests::anIdleIncubatorSendsNoSync);
+        TEST_FUNCTIONS.register("anincubatingincubatorsendsnosyncbetweenitsedges",
+                () -> IncubatorScreenGameTests::anIncubatingIncubatorSendsNoSyncBetweenItsEdges);
+        TEST_FUNCTIONS.register("eachstateofthetableshowsonarealincubator",
+                () -> IncubatorScreenGameTests::eachStateOfTheTableShowsOnARealIncubator);
+        TEST_FUNCTIONS.register("theincubatorscreencloseswhentheincubatorisbrokenorfaraway",
+                () -> IncubatorScreenGameTests::theIncubatorScreenClosesWhenTheIncubatorIsBrokenOrFarAway);
+        TEST_FUNCTIONS.register("theincubatormenusendsthegaugethelimitthestateandtheintake",
+                () -> IncubatorScreenGameTests::theIncubatorMenuSendsTheGaugeTheLimitTheStateAndTheIntake);
+        TEST_FUNCTIONS.register("adeadeggbesideawaitingeggshowsnoplantmatterfirstandeggdiedaftertherefill",
+                () -> IncubatorScreenGameTests::aDeadEggBesideAWaitingEggShowsNoPlantMatterFirstAndEggDiedAfterTheRefill);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
                 () -> MachineUpgradeTabsAndToolsGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",

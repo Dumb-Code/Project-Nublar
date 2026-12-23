@@ -8,6 +8,8 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
+import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
@@ -110,6 +112,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 ProcessorRenderer::new);
         BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),
                 EggPrinterRenderer::new);
+        BlockEntityRenderers.register(BlockInit.INCUBATOR.masterType().get(),
+                IncubatorRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
@@ -121,6 +125,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
                     MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
+                    MenuScreens.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
                 });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(

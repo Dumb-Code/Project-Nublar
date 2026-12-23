@@ -146,6 +146,21 @@ public final class GeneTestInit {
                 () -> MachineFinishGameTests::finishChangesNothingOnAnIdleMachine);
         TEST_FUNCTIONS.register(
                 "thedriveopenseveryedit", () -> TesterDriveGameTests::theDriveOpensEveryEdit);
+        // The genome at the end of an incubation (F1.8 Task 10).
+        TEST_FUNCTIONS.register(
+                "afinishedincubatoreggkeepsitsgenomeanditshiddencolours",
+                () ->
+                        IncubatorGenomeGameTests
+                                ::aFinishedIncubatorEggKeepsItsGenomeAndItsHiddenColours);
+        TEST_FUNCTIONS.register(
+                "aforcedfailureleavesacrackedartificialeggatitsspot",
+                () -> IncubatorGenomeGameTests::aForcedFailureLeavesACrackedArtificialEggAtItsSpot);
+        TEST_FUNCTIONS.register(
+                "arolloverthechancegivestheincubatedegg",
+                () -> IncubatorGenomeGameTests::aRollOverTheChanceGivesTheIncubatedEgg);
+        TEST_FUNCTIONS.register(
+                "aneggofacleangenomeneverfails",
+                () -> IncubatorGenomeGameTests::anEggOfACleanGenomeNeverFails);
         // The horn picks of the Triceratops (F1.5b Task 6).
         TEST_FUNCTIONS.register(
                 "thehatchedtriceratopshasthepickedhorns",

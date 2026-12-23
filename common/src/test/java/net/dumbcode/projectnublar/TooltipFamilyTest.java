@@ -73,16 +73,7 @@ final class TooltipFamilyTest {
         checkItems(TooltipFamily.SYRINGES, "syringe");
         checkItems(
                 TooltipFamily.EGGS, "cracked_artificial_egg", "unincubated_egg", "incubated_egg");
-        checkItems(
-                TooltipFamily.MACHINES,
-                "incubator",
-                "incubator_nest",
-                "incubator_lid",
-                "incubator_arm_base",
-                "incubator_arm",
-                "carnivore_feeder_one",
-                "leveling_sensor",
-                "dev_stick");
+        checkItems(TooltipFamily.MACHINES, "carnivore_feeder_one", "leveling_sensor", "dev_stick");
         checkUpgrades();
         checkItems(
                 TooltipFamily.POWER,
@@ -107,8 +98,6 @@ final class TooltipFamilyTest {
                 "gold_tank_upgrade",
                 "diamond_tank_upgrade",
                 "netherite_tank_upgrade",
-                "iron_plant_tank_ugprade",
-                "gold_plant_tank_upgrade",
                 "iron_computer_chip",
                 "gold_computer_chip",
                 "diamond_computer_chip",

@@ -5,14 +5,12 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
 import net.dumbcode.projectnublar.item.AmberItem;
-import net.dumbcode.projectnublar.item.BulbItem;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.IncubatedEggItem;
-import net.dumbcode.projectnublar.item.PlantTankItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
@@ -28,8 +26,7 @@ import net.minecraft.world.item.Item;
 /**
  * Registers every mod item.
  *
- * <p>The registered id strings are registry contracts and must never change - including the
- * misspelled {@code iron_plant_tank_ugprade}, which is frozen for save compatibility.
+ * <p>The registered id strings are registry contracts and must never change.
  */
 public class ItemInit {
     public static final DeferredRegister<Item> ITEMS =
@@ -104,37 +101,30 @@ public class ItemInit {
                     () -> new Item(getItemProperties("cracked_artificial_egg").stacksTo(1)));
     public static final DeferredSupplier<Item> UNINCUBATED_EGG =
             ITEMS.register("unincubated_egg", () -> new UnincubatedEggItem(getItemProperties("unincubated_egg")));
+
+    // Incubator containers: each tier's plant matter limit is a server config value.
     public static final DeferredSupplier<Item> SMALL_CONTAINER_UPGRADE =
-            ITEMS.register("small_container_upgrade", () -> new Item(getItemProperties("small_container_upgrade")));
+            ITEMS.register("small_container_upgrade", () -> new TieredUpgradeItem(
+                    getItemProperties("small_container_upgrade"), UpgradeKind.CONTAINER, 1));
     public static final DeferredSupplier<Item> LARGE_CONTAINER_UPGRADE =
-            ITEMS.register("large_container_upgrade", () -> new Item(getItemProperties("large_container_upgrade")));
+            ITEMS.register("large_container_upgrade", () -> new TieredUpgradeItem(
+                    getItemProperties("large_container_upgrade"), UpgradeKind.CONTAINER, 2));
 
-    // Bulbs: ticks per incubation percent (lower = faster).
+    // Incubator bulbs: each tier's time, light and power are config values. The dev bulb has the
+    // hot bulb's tier and its own short time (IncubateTask).
     public static final DeferredSupplier<Item> WARM_BULB =
-            ITEMS.register("warm_bulb", () -> new BulbItem(getItemProperties("warm_bulb"), 15 * 20));
+            ITEMS.register("warm_bulb", () -> new TieredUpgradeItem(
+                    getItemProperties("warm_bulb"), UpgradeKind.BULB, 1));
     public static final DeferredSupplier<Item> WARMER_BULB =
-            ITEMS.register("warmer_bulb", () -> new BulbItem(getItemProperties("warmer_bulb"), 12 * 20));
+            ITEMS.register("warmer_bulb", () -> new TieredUpgradeItem(
+                    getItemProperties("warmer_bulb"), UpgradeKind.BULB, 2));
     public static final DeferredSupplier<Item> HOT_BULB =
-            ITEMS.register("hot_bulb", () -> new BulbItem(getItemProperties("hot_bulb"), 9 * 20));
+            ITEMS.register("hot_bulb", () -> new TieredUpgradeItem(
+                    getItemProperties("hot_bulb"), UpgradeKind.BULB, 3));
     public static final DeferredSupplier<Item> DEV_BULB =
-            ITEMS.register("dev_bulb", () -> new BulbItem(getItemProperties("dev_bulb"), 2));
+            ITEMS.register("dev_bulb", () -> new TieredUpgradeItem(
+                    getItemProperties("dev_bulb"), UpgradeKind.BULB, 3));
 
-    // Note: "ugprade" typo below is a frozen registry id; do not correct it.
-    public static final DeferredSupplier<Item> IRON_PLANT_TANK =
-            ITEMS.register("iron_plant_tank_ugprade",
-                    () -> new PlantTankItem(getItemProperties("iron_plant_tank_ugprade"), 128));
-    public static final DeferredSupplier<Item> GOLD_PLANT_TANK =
-            ITEMS.register("gold_plant_tank_upgrade",
-                    () -> new PlantTankItem(getItemProperties("gold_plant_tank_upgrade"), 192));
-
-    public static final DeferredSupplier<Item> INCUBATOR_NEST =
-            ITEMS.register("incubator_nest", () -> new Item(getItemProperties("incubator_nest")));
-    public static final DeferredSupplier<Item> INCUBATOR_LID =
-            ITEMS.register("incubator_lid", () -> new Item(getItemProperties("incubator_lid")));
-    public static final DeferredSupplier<Item> INCUBATOR_ARM_BASE =
-            ITEMS.register("incubator_arm_base", () -> new Item(getItemProperties("incubator_arm_base")));
-    public static final DeferredSupplier<Item> INCUBATOR_ARM =
-            ITEMS.register("incubator_arm", () -> new Item(getItemProperties("incubator_arm")));
     public static final DeferredSupplier<Item> INCUBATED_EGG =
             ITEMS.register("incubated_egg", () -> new IncubatedEggItem(getItemProperties("incubated_egg")));
     public static final DeferredSupplier<Item> LEVELING_SENSOR =

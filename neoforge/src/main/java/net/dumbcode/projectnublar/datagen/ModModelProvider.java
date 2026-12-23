@@ -15,6 +15,7 @@ import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
@@ -132,7 +133,8 @@ public class ModModelProvider extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), MACHINE_PARTICLE);
         processor(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), MACHINE_PARTICLE);
+        particleOnlyMachine(blockModels, BlockInit.INCUBATOR);
+        incubatorItems(itemModels);
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
         particleOnlyBlock(blockModels, BlockInit.LARGE_GENERATOR.get(), MACHINE_PARTICLE);
@@ -161,10 +163,6 @@ public class ModModelProvider extends ModelProvider {
                         ItemInit.WARM_BULB,
                         ItemInit.WARMER_BULB,
                         ItemInit.HOT_BULB,
-                        ItemInit.INCUBATOR_ARM,
-                        ItemInit.INCUBATOR_LID,
-                        ItemInit.INCUBATOR_ARM_BASE,
-                        ItemInit.INCUBATOR_NEST,
                         ItemInit.UNINCUBATED_EGG,
                         ItemInit.INCUBATED_EGG,
                         ItemInit.WIRE_SPOOL
@@ -174,15 +172,9 @@ public class ModModelProvider extends ModelProvider {
         // The development chip has the diamond chip's tier and no texture of its own.
         itemModels.generateFlatItem(ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DIAMOND_COMPUTER_CHIP.get(), ModelTemplates.FLAT_ITEM);
-        // Stand-ins until the plant tank upgrades get textures of their own.
-        itemModels.generateFlatItem(ItemInit.IRON_PLANT_TANK.get(),
-                ItemInit.IRON_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
-        itemModels.generateFlatItem(ItemInit.GOLD_PLANT_TANK.get(),
-                ItemInit.GOLD_TANK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
         sequencerItems(itemModels);
         eggPrinterItems(itemModels);
         Stream.of(
-                        BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST
                 )
@@ -688,13 +680,40 @@ public class ModModelProvider extends ModelProvider {
         }
     }
 
-    private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
-        var machine = BlockInit.PROCESSOR_MACHINE;
+    /**
+     * The Incubator's items: the nest, the lid, the arm base and the arm are flat items with their
+     * own textures ({@code item/incubator_<part>}). The base and the creative pair share the
+     * texture {@code item/incubator}, which shows the base.
+     */
+    private static void incubatorItems(ItemModelGenerators items) {
+        MachineRegistration<?> incubator = BlockInit.INCUBATOR;
+        Item base = incubator.partItems().get(IncubatorMachine.BASE).get();
+        for (var part : incubator.partItems()) {
+            if (part.get() != base) {
+                items.generateFlatItem(part.get(), ModelTemplates.FLAT_ITEM);
+            }
+        }
+        String texture = "item/" + IncubatorMachine.NAME;
+        Identifier model = flatModel(items, Constants.modLoc(texture), texture);
+        for (Item item : List.of(base, incubator.assembledItem().get(),
+                incubator.maxUpgradedItem().get())) {
+            items.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+        }
+    }
+
+    /** Both blocks of a machine that only its renderer draws show nothing but break particles. */
+    private static void particleOnlyMachine(
+            BlockModelGenerators blocks, MachineRegistration<?> machine) {
         Block master = machine.block().get();
         particleOnlyBlock(blocks, master, MACHINE_PARTICLE);
         blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
                 machine.partBlock().get(),
                 BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
+    }
+
+    private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
+        var machine = BlockInit.PROCESSOR_MACHINE;
+        particleOnlyMachine(blocks, machine);
         Item tanks = machine.partItems().get(ProcessorMachine.TANKS).get();
         for (var part : machine.partItems()) {
             if (part.get() != tanks) {

@@ -3,12 +3,12 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
+import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
-import net.dumbcode.projectnublar.block.entity.EggPrinterMenu;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
-import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
@@ -16,10 +16,10 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 
 /**
- * Registers the machine menu types. {@code processor}, {@code sequencer} and {@code incubator} are
- * created through the platform helper because their factories differ per loader; the Processor's
- * and the Sequencer's are framework machine menu types that send the master cell. The id strings
- * are frozen.
+ * Registers the machine menu types. The menu types of the framework machines ({@code processor},
+ * {@code sequencer}, {@code egg_printer} and {@code incubator}) send the master cell to the client.
+ * The platform helper makes them, because their factories differ per loader. The id strings are
+ * frozen.
  */
 public class MenuTypeInit {
     public static DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(Constants.MODID, Registries.MENU);
@@ -34,7 +34,10 @@ public class MenuTypeInit {
     public static DeferredSupplier<MenuType<EggPrinterMenu>> EGG_PRINTER =
             MENU_TYPES.register("egg_printer",
                     () -> Services.PLATFORM.createPositionedMenuType(EggPrinterMenu::new));
-    public static DeferredSupplier<MenuType<IncubatorMenu>> INCUBATOR = MENU_TYPES.register("incubator", Services.PLATFORM::registerIncubatorMenu);
+    /** The Incubator's bed, plant matter and upgrades. */
+    public static final DeferredSupplier<MenuType<IncubatorMenu>> INCUBATOR =
+            MENU_TYPES.register("incubator",
+                    () -> Services.PLATFORM.createPositionedMenuType(IncubatorMenu::new));
     public static DeferredSupplier<MenuType<GeneratorMenu>> GENERATOR_MENU = MENU_TYPES.register("generator", ()-> new MenuType<>(GeneratorMenu::new, FeatureFlags.VANILLA_SET));
     /** The four-slot Large Generator menu. */
     public static final DeferredSupplier<MenuType<LargeGeneratorMenu>> LARGE_GENERATOR_MENU =

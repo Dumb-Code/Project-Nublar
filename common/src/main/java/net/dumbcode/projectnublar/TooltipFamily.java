@@ -68,15 +68,7 @@ public enum TooltipFamily {
             case "test_tube" -> Optional.of(DNA);
             case "syringe" -> Optional.of(SYRINGES);
             case "cracked_artificial_egg", "unincubated_egg", "incubated_egg" -> Optional.of(EGGS);
-            case "incubator",
-                    "incubator_nest",
-                    "incubator_lid",
-                    "incubator_arm_base",
-                    "incubator_arm",
-                    "carnivore_feeder_one",
-                    "leveling_sensor",
-                    "dev_stick" ->
-                    Optional.of(MACHINES);
+            case "carnivore_feeder_one", "leveling_sensor", "dev_stick" -> Optional.of(MACHINES);
             case "iron_filter",
                     "gold_filter",
                     "diamond_filter",
@@ -85,8 +77,6 @@ public enum TooltipFamily {
                     "gold_tank_upgrade",
                     "diamond_tank_upgrade",
                     "netherite_tank_upgrade",
-                    "iron_plant_tank_ugprade",
-                    "gold_plant_tank_upgrade",
                     "iron_computer_chip",
                     "gold_computer_chip",
                     "diamond_computer_chip",

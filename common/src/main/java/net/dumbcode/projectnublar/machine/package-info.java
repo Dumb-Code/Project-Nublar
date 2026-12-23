@@ -41,8 +41,8 @@
  *   <li>Add a GameTest for the machine's update-tag round trip. Use
  *       {@code MachineFrameworkGameTests.assertUpdateTagRoundTrip}
  *       to read every rendered field from the original and a fresh block entity on both loaders.</li>
- *   <li>Remove the converted block from the old energy registrations in
- *       {@code NeoForgeMachineEnergy} and {@code TeamRebornEnergySwitch}. The framework
+ *   <li>Remove the converted block from the old energy registration in
+ *       {@code TeamRebornEnergySwitch}. The framework
  *       registers storage on the master and forwards access from its part cells.</li>
  * </ol>
  * <p>Any cell that touches a conduit or generator connects the master as an endpoint. The master

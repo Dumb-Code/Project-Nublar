@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -59,8 +60,7 @@ public class ModLangProvider extends LanguageProvider {
     protected static final Map<String, String> REPLACE_LIST = ImmutableMap.of(
             "tnt", "TNT",
             "ssd", "SSD",
-            "sus", "",
-            "incubator", "Incubator Base"
+            "sus", ""
     );
 
     /**
@@ -155,6 +155,17 @@ public class ModLangProvider extends LanguageProvider {
         addItem(printer.assembledItem(), "Egg Printer (Assembled)");
         addItem(printer.maxUpgradedItem(), "Egg Printer (Max Upgraded)");
         add("task.projectnublar.egg_printer.print", "Print egg");
+        var incubator = BlockInit.INCUBATOR;
+        addItem(incubator.partItems().get(IncubatorMachine.BASE), "Incubator Base");
+        addItem(incubator.partItems().get(IncubatorMachine.NEST), "Incubator Nest");
+        addItem(incubator.partItems().get(IncubatorMachine.LID), "Incubator Lid");
+        addItem(incubator.partItems().get(IncubatorMachine.ARM_BASE), "Incubator Arm Base");
+        addItem(incubator.partItems().get(IncubatorMachine.ARM), "Incubator Arm");
+        addItem(incubator.assembledItem(), "Incubator (Assembled)");
+        addItem(incubator.maxUpgradedItem(), "Incubator (Max Upgraded)");
+        for (int egg = 1; egg <= 9; egg++) {
+            add("task.projectnublar.incubator.egg_" + egg, "Egg " + egg);
+        }
         add("gui.projectnublar.egg_printer.chip.idle", "Idle");
         add("gui.projectnublar.egg_printer.chip.add_syringe", "Add syringe");
         add("gui.projectnublar.egg_printer.chip.add_bone_meal", "Add bone meal");
@@ -291,15 +302,8 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WARM_BULB,
                 ItemInit.WARMER_BULB,
                 ItemInit.HOT_BULB,
-                ItemInit.GOLD_PLANT_TANK,
-                ItemInit.INCUBATOR_ARM_BASE,
-                ItemInit.INCUBATOR_ARM,
-                ItemInit.INCUBATOR_LID,
-                ItemInit.INCUBATOR_NEST,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
-        // Its registry id has a typo that saves keep, so its name does not come from the id.
-        addItem(ItemInit.IRON_PLANT_TANK, "Iron Plant Tank Upgrade");
         addMachineFramework();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
@@ -443,6 +447,11 @@ public class ModLangProvider extends LanguageProvider {
         if (entry.get() == BlockInit.EGG_PRINTER.block().get()
                 || entry.get() == BlockInit.EGG_PRINTER.partBlock().get()) {
             addBlock(entry, "Egg Printer");
+            return;
+        }
+        if (entry.get() == BlockInit.INCUBATOR.block().get()
+                || entry.get() == BlockInit.INCUBATOR.partBlock().get()) {
+            addBlock(entry, "Incubator");
             return;
         }
         if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
