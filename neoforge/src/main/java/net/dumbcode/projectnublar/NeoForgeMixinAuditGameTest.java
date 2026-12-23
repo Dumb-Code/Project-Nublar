@@ -22,7 +22,8 @@ import org.spongepowered.asm.mixin.Mixins;
  *
  * <p>The GameTest run is a server, so the test covers only the {@code mixins} list ({@code
  * EntityTypeTrackingMixin}), not the {@code client} list ({@code ClientLanguageMixin}, {@code
- * HudMixin}). A wrong client hook shows at the first start of a client.
+ * ClientPacketListenerMixin}, {@code HudMixin}). A wrong client hook shows at the first start of a
+ * client.
  */
 final class NeoForgeMixinAuditGameTest {
     /** The mixin config of this loader, at the root of the mod's own files. */
