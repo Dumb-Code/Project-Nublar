@@ -13141,6 +13141,7 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1067 | F1.8 | The approved dye pictures against the rule "vents take no dye": does the ribbed middle of the pedestal take the dye, and how strong is dyed glass? | Settled 2026-12-22 by the approved pictures of D539, told to the lead: the ribs take the dye. Glass alpha 115, with the glints drawn over it | Answered |
 | D1068 | F1.8 | Where do the bulb slot and the container slot go, and what are the containers called? | Answered 2026-12-22 (lead): the slots stay at the bottom right; the names are "Small Container" and "Large Container" | Answered |
 | D1069 | F1.8, Art list | Which sounds does the Incubator play at start, egg placed, egg ready, egg dies, lid open and lid close? | Answered 2026-12-22 (lead), by ear from the listening page: start 11 (`84_SolarPanel_Start_02`), egg placed 18 (Minecraft's azalea leaves), egg ready 8 (`351_Notif_Breed_Complete_All_01`), egg dies 14 + 9 in one sound (Minecraft's turtle egg break, then `92_Notif_StatusDialogue_Failed_01`), lid open 33 "but get rid of the music" (the cold storage door of the film, rebuilt from noise), lid close 31 (pixabay 503718, the valve shut-off) | Answered |
+| D1070 | F1.8 | Does the Incubator keep a sound that runs while eggs incubate (the heater hum)? | Answered 2026-12-22 (lead), by ear: "okay it's fine but make it softer". It plays at 40 % of its first volume | Answered |
 
 ## Change log
 

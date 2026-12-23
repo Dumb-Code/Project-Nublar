@@ -288,8 +288,8 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.hum",
     "sounds": [
-      "projectnublar:block/incubator/hum_1",
-      "projectnublar:block/incubator/hum_2"
+      { "name": "projectnublar:block/incubator/hum_1", "volume": 0.4 },
+      { "name": "projectnublar:block/incubator/hum_2", "volume": 0.4 }
     ]
   },
 

@@ -2093,7 +2093,7 @@ Arm reach and egg turn:
 | Done | Egg ready | To check in game | F1.8 | MOD/sounds/block/incubator/egg_done.ogg. The lead's pick by ear (D1069) |
 | Fault: egg dies | No power or no plant matter for 5 minutes | To check in game | F1.8 | MOD/sounds/block/incubator/egg_dies.ogg. The lead's pick by ear (D1069) |
 | Arm move | Arm reaches an egg | To check in game | F1.8 | MOD/sounds/block/incubator/arm_move.ogg, from REPO machines/incubator/hydraulic_08.ogg |
-| Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic). In the mod as hum_1.ogg and hum_2.ogg |
+| Heater hum | Incubating | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/magnet/obj_magnet_hum_01.ogg, 02 (generic). In the mod as hum_1.ogg and hum_2.ogg, played at 40 % volume (D1070) |
 | Fault: no power | Heater stops | Shared, artist to confirm | F1.8 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod as power_down.ogg |
 
 ### Sprites

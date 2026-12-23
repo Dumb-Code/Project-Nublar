@@ -80,7 +80,16 @@ final class IncubatorSoundFilesTest {
             List<String> listed = new ArrayList<>();
             for (var file :
                     sounds.getAsJsonObject(PREFIX + event.name()).getAsJsonArray("sounds")) {
-                listed.add(file.getAsString());
+                // The hum is softer than its files (D1070), so its entries are objects.
+                boolean hum = event.id().equals(IncubatorSounds.HUM_ID);
+                assertEquals(hum, file.isJsonObject(), event.name());
+                if (hum) {
+                    assertEquals(0.4F, file.getAsJsonObject().get("volume").getAsFloat());
+                }
+                listed.add(
+                        hum
+                                ? file.getAsJsonObject().get("name").getAsString()
+                                : file.getAsString());
             }
             List<String> expected = new ArrayList<>();
             for (String name : event.files()) {
