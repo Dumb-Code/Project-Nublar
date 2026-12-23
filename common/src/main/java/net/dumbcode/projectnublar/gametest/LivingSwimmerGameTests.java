@@ -2,8 +2,10 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.HerbivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
@@ -15,12 +17,16 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -43,6 +49,20 @@ public final class LivingSwimmerGameTests {
 
     /** Less than a third of the bar, and more than the fifth at which any follower rests. */
     private static final double TIRED_SHARE = 0.3;
+
+    /**
+     * The next check for a watch comes 200 ticks and a quarter of 201 after one with a low roll.
+     */
+    private static final int WATCH_CHECK_TICKS = 251;
+
+    /** Under the chance of a watch, 0.3, and not 0, with which vanilla would roll for ever. */
+    private static final RandomSource LOW_ROLLS =
+            new LegacyRandomSource(0) {
+                @Override
+                public double nextDouble() {
+                    return 0.25;
+                }
+            };
 
     private LivingSwimmerGameTests() {
         throw new AssertionError("No LivingSwimmerGameTests instances");
@@ -272,6 +292,69 @@ public final class LivingSwimmerGameTests {
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_TIRED.get(), true);
     }
 
+    // What a leader does not do in the water.
+
+    /**
+     * The watch of a herd leader is a stand on land: it starts at a check there, and in no water.
+     */
+    public static void aHerdLeaderKeepsWatchOnLandAndNotWhileItFloats(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
+        List<Dinosaur> herd = List.of(watcher(helper, 8), watcher(helper, 14));
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            ServerLevel level = helper.getLevel();
+                            for (Dinosaur animal : herd) {
+                                new JoinGroup<Dinosaur>()
+                                        .tryStart(level, animal, level.getGameTime());
+                            }
+                        })
+                .thenExecuteFor(
+                        2 * WATCH_CHECK_TICKS,
+                        () -> {
+                            Dinosaur leader = leaderOf(helper, herd);
+                            lake.assertMode(leader, Mode.SWIM);
+                            helper.assertFalse(playsOneShot(leader), "a floating leader watches");
+                        })
+                .thenExecute(() ->
+                        leaderOf(helper, herd)
+                                .setPos(helper.absoluteVec(new Vec3(4.5, FLOOR_Y, MIDDLE + 0.5))))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(playsOneShot(leaderOf(helper, herd)), "no watch on land"))
+                .thenExecute(() -> lake.end(herd.toArray(Entity[]::new)))
+                .thenSucceed();
+    }
+
+    /** An adult in the water, with no behaviours, that takes each chance to watch. */
+    private static Dinosaur watcher(GameTestHelper helper, int z) {
+        Dinosaur animal = new Watcher(helper.getLevel());
+        GrowthGameTests.place(
+                helper,
+                animal,
+                new BlockPos(MIDDLE, FLOOR_Y - 2, z),
+                DefaultBase.cleanGenome(EntityInit.GALLIMIMUS.get()),
+                1);
+        animal.removeFreeWill();
+        animal.setNoAi(false);
+        return animal;
+    }
+
+    private static Dinosaur leaderOf(GameTestHelper helper, List<Dinosaur> herd) {
+        for (Dinosaur animal : herd) {
+            if (GroupManager.isLeader(animal)) {
+                return animal;
+            }
+        }
+        throw helper.assertionException("the herd has no leader");
+    }
+
+    /** The synced byte: with no journey and no threat near, only the watch sets it. */
+    private static boolean playsOneShot(Dinosaur animal) {
+        return animal.getEntityData().get(Dinosaur.ONE_SHOT) != 0;
+    }
+
     // What the animals need.
 
     private static Dinosaur onLand(GameTestHelper helper, BlockPos place) {
@@ -288,5 +371,34 @@ public final class LivingSwimmerGameTests {
         food.setUnlimitedLifetime();
         helper.getLevel().addFreshEntity(food);
         return food;
+    }
+
+    /** A Gallimimus, the one species with a watch clip, whose rolls are all low. */
+    private static final class Watcher extends HerbivoreDinosaur {
+        private static final EntityDimensions BOX = EntityDimensions.scalable(1.2F, 2.6F);
+
+        Watcher(Level level) {
+            super(EntityInit.GALLIMIMUS.get(), level, 0);
+        }
+
+        @Override
+        public RandomSource getRandom() {
+            return LOW_ROLLS;
+        }
+
+        @Override
+        public float adultScaleOffset() {
+            return 1;
+        }
+
+        @Override
+        public EntityDimensions correctedBaseBox() {
+            return BOX;
+        }
+
+        @Override
+        public EntityDimensions modelBounds() {
+            return BOX;
+        }
     }
 }

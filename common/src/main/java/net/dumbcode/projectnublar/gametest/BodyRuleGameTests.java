@@ -1061,17 +1061,18 @@ public final class BodyRuleGameTests {
     }
 
     /**
-     * The ticks are those of the death clip of the Velociraptor and of the Triceratops, and
-     * vanilla's 20 for the Gallimimus, which has no death clip. The clip alone lays the animal
-     * down: it never has vanilla's sleeping pose, which turns the body onto its side.
+     * The ticks are those of the death clip of the Velociraptor (35) and of the Triceratops (45)
+     * and 8 more, so that a client sees the end of the fall: 5 for the blend into the clip and 3
+     * for its delay. Vanilla's 20 for the Gallimimus, which has no death clip. The clip alone lays
+     * the animal down: it never has vanilla's sleeping pose, which turns the body onto its side.
      */
     public static void aDeadAnimalBecomesACarcassAtTheEndOfItsDeathClip(GameTestHelper helper) {
         Map<Dinosaur, Integer> deathTicks =
                 Map.of(
                         GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1),
-                        35,
+                        43,
                         GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), 1),
-                        45,
+                        53,
                         GrowthGameTests.spawn(
                                 helper, EntityInit.GALLIMIMUS.get(), LATE_PREY_POS, 1),
                         20);
@@ -1084,7 +1085,7 @@ public final class BodyRuleGameTests {
                             deathTicks.keySet().forEach(a -> kill(helper, a));
                         })
                 .thenExecuteFor(
-                        50,
+                        58,
                         () -> {
                             long ticks = helper.getLevel().getGameTime() - deathTime[0];
                             deathTicks.forEach((animal, end) -> {

@@ -36,9 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class DinosaurAnimationFilesTest {
 
     private static final String FOLDER = "/assets/projectnublar/geckolib/animations/entity";
+    private static final String MODEL_FOLDER = "/assets/projectnublar/geckolib/models/entity/";
     /** Two full turns. A larger rotation key is an export defect, not an intended spin. */
     private static final double MAX_ROTATION_DEGREES = 720;
     private static final String MALE_SUFFIX = "_male.animation.json";
+    private static final String SUFFIX = ".animation.json";
+    private static final double SAME_HEIGHT = 1.0E-6;
 
     @Test
     void everyClipLoadsInGeckoLib5() throws IOException {
@@ -115,6 +118,101 @@ class DinosaurAnimationFilesTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    /**
+     * The game puts a swimmer at its waterline. A swim clip that holds the whole model lower or higher all the time
+     * puts it there a second time: the Dilophosaurus swam 2.1 blocks under water.
+     */
+    @Test
+    void noSwimClipHoldsTheWholeModelAtAnotherHeight() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (Path file : animationFiles()) {
+            double height = heldHeight(read(file), "swim", rootBone(file));
+            if (Math.abs(height) > SAME_HEIGHT) {
+                problems.add(file.getFileName() + ": the model is always at least " + height + " units off");
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    /**
+     * Both genders stand and lie at the same height in every clip: the male Tyrannosaurus rested 1.5 blocks in the
+     * ground, because its {@code restidle} put the model lower a second time.
+     */
+    @Test
+    void maleClipsHoldTheWholeModelAtTheHeightOfTheSpeciesClips() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (Path file : animationFiles()) {
+            String name = file.getFileName().toString();
+            if (!name.endsWith(MALE_SUFFIX)) {
+                continue;
+            }
+            Path speciesFile = file.resolveSibling(name.replace(MALE_SUFFIX, SUFFIX));
+            JsonObject male = read(file);
+            JsonObject species = read(speciesFile);
+            for (String clip : male.getAsJsonObject("animations").keySet()) {
+                double height = heldHeight(male, clip, rootBone(file));
+                double speciesHeight = heldHeight(species, clip, rootBone(speciesFile));
+                if (Math.abs(height - speciesHeight) > SAME_HEIGHT) {
+                    problems.add(name + " " + clip + ": height " + height + ", species file " + speciesHeight);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    /** The bone of the model of an animation file that has no parent and so moves the whole model. */
+    private static String rootBone(Path animationFile) throws IOException {
+        String model = animationFile.getFileName().toString().replace(SUFFIX, ".geo.json");
+        URL url = DinosaurAnimationFilesTest.class.getResource(MODEL_FOLDER + model);
+        assertNotNull(url, model + " is not on the test class path");
+        JsonObject geometry;
+        try {
+            geometry = read(Path.of(url.toURI())).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+        List<String> roots = new ArrayList<>();
+        for (JsonElement bone : geometry.getAsJsonArray("bones")) {
+            if (!bone.getAsJsonObject().has("parent")) {
+                roots.add(bone.getAsJsonObject().get("name").getAsString());
+            }
+        }
+        assertEquals(1, roots.size(), model + " has the root bones " + roots);
+        return roots.getFirst();
+    }
+
+    /**
+     * The height that a bone keeps in every key of a clip: the smallest one when all are on the same side of 0, else 0.
+     * A height that Molang works out is not constant and counts as 0.
+     */
+    private static double heldHeight(JsonObject file, String clip, String bone) {
+        JsonObject animation = file.getAsJsonObject("animations").getAsJsonObject(clip);
+        JsonObject bones = animation == null ? null : animation.getAsJsonObject("bones");
+        if (bones == null || !bones.has(bone) || !bones.getAsJsonObject(bone).has("position")) {
+            return 0;
+        }
+        List<Double> heights = new ArrayList<>();
+        findHeights(bones.getAsJsonObject(bone).get("position"), heights);
+        double lowest = heights.stream().mapToDouble(Double::doubleValue).min().orElse(0);
+        double highest = heights.stream().mapToDouble(Double::doubleValue).max().orElse(0);
+        return lowest > 0 ? lowest : Math.min(highest, 0);
+    }
+
+    /** Adds the height of every vector under {@code element} (any key shape: vector, time map, pre and post). */
+    private static void findHeights(JsonElement element, List<Double> heights) {
+        if (element.isJsonArray()) {
+            JsonElement height = element.getAsJsonArray().get(1);
+            heights.add(height.getAsJsonPrimitive().isNumber() ? height.getAsDouble() : 0);
+        } else if (element.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> child : element.getAsJsonObject().entrySet()) {
+                findHeights(child.getValue(), heights);
+            }
+        } else {
+            // One number or one Molang text for all three axes.
+            heights.add(element.getAsJsonPrimitive().isNumber() ? element.getAsDouble() : 0);
+        }
     }
 
     /** Adds every number under {@code element} (any key shape: vector, time map, pre and post) over the limit. */

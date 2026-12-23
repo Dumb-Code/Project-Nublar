@@ -25,7 +25,7 @@ public final class BodyRoom {
      */
     public static EntityDimensions standingBox(Dinosaur animal, double sizeRatio) {
         EntityDimensions hitbox = animal.adultBox();
-        double modelTop = (double) animal.modelBounds().height() * animal.adultScaleOffset();
+        double modelTop = (double) animal.standingTop() * animal.adultScaleOffset();
         return EntityDimensions.scalable(
                 (float) (hitbox.width() * sizeRatio),
                 (float) (Math.max(hitbox.height(), modelTop) * sizeRatio));

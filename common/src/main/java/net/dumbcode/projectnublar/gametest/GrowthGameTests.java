@@ -1152,7 +1152,7 @@ public final class GrowthGameTests {
 
     /** The drawn top of each adult, or its box where the box is higher. */
     public static void theStandingHeightOfEachAdult(GameTestHelper helper) {
-        double[] heights = {4.02, 2.10, 3.57, 3.30, 3.00, 12.43};
+        double[] heights = {4.02, 2.10, 3.01, 3.30, 3.00, 12.43};
         List<EntityType<? extends Dinosaur>> types = allSpecies();
         for (int i = 0; i < heights.length; i++) {
             Dinosaur animal = create(helper, types.get(i));

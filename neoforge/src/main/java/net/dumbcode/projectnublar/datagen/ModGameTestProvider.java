@@ -376,6 +376,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood"),
                     environment("ahungryanimalwithhalfitsstaminarestsonuntilitmayswim"),
                     environment("afollowerthatistiredfromaswimrestswhileitsherdtravels"),
+                    environment("aherdleaderkeepswatchonlandandnotwhileitfloats"),
                     environment("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp"),
                     environment("anadultvelociraptorandanadultgallimimusjumpanoakfencetoreachfood"),
                     environment("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks"),
@@ -2163,6 +2164,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood", 2500),
             ownGrowthTest("ahungryanimalwithhalfitsstaminarestsonuntilitmayswim", 2500),
             trackTest("afollowerthatistiredfromaswimrestswhileitsherdtravels", 1500),
+            trackTest("aherdleaderkeepswatchonlandandnotwhileitfloats", 1000),
             // The walk backward (F2.1), registered by GameTestInit.
             ownGrowthTest("atriceratopsleavingafeederinafourwidepenbacksuntilitisclearthenwalksoff", 1200),
             ownGrowthTest("withawallbehindititdoesnotback", 200),

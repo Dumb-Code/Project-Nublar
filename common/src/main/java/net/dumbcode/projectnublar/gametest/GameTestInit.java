@@ -2498,6 +2498,8 @@ public final class GameTestInit {
                 () -> LivingSwimmerGameTests::aHungryAnimalWithHalfItsStaminaRestsOnUntilItMaySwim);
         TEST_FUNCTIONS.register("afollowerthatistiredfromaswimrestswhileitsherdtravels",
                 () -> LivingSwimmerGameTests::aFollowerThatIsTiredFromASwimRestsWhileItsHerdTravels);
+        TEST_FUNCTIONS.register("aherdleaderkeepswatchonlandandnotwhileitfloats",
+                () -> LivingSwimmerGameTests::aHerdLeaderKeepsWatchOnLandAndNotWhileItFloats);
         TEST_FUNCTIONS.register("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp",
                 () -> JumpGameTests::anAdultVelociraptorReachesFoodOnATwoBlockLedgeWithNoRamp);
         TEST_FUNCTIONS.register("aledgeunderalowroofgivesnolaunch",

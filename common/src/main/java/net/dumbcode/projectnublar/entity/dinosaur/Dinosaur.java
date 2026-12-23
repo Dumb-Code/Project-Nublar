@@ -188,6 +188,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final double FEMALE_GENE_VALUE = 1.0;
     /** The ticks from the death to the carcass of a species with no death clip: vanilla's death time. */
     private static final int DEATH_TICKS_WITHOUT_CLIP = 20;
+    /**
+     * What a death takes longer than its clip, in ticks. The clip starts after its blend. A client is up to 3 ticks
+     * behind: it hears of the death late, starts the clip on the next frame, and loses the last tick to the carcass.
+     * The clip holds its last frame, so a tick too many does not show.
+     */
+    private static final int DEATH_CLIP_LEAD_TICKS = DinoAnimator.MAIN_TRANSITION_TICKS + 3;
     /** Vanilla's share of a block's volume in the sound of a step on it ({@code Entity.playStepSound}). */
     private static final float VANILLA_STEP_VOLUME = 0.15F;
     /** A voice or a step is up to this share louder or quieter, and a step up to this share higher or lower. */
@@ -575,10 +581,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    /** The ticks from the death to the carcass: the length of the death clip, or vanilla's 20 with none. */
+    /**
+     * The ticks from the death to the carcass: until each client that saw the animal die has shown the last frame of
+     * the death clip, which is the pose of the carcass, or vanilla's 20 with no clip.
+     */
     private int deathTicks() {
         int clipTicks = DinoAnimationLengths.lengthTicks(this.getType(), AnimationChoice.DEAD);
-        return clipTicks > 0 ? clipTicks : DEATH_TICKS_WITHOUT_CLIP;
+        return clipTicks > 0 ? clipTicks + DEATH_CLIP_LEAD_TICKS : DEATH_TICKS_WITHOUT_CLIP;
     }
 
     /** Returns this animal's brain. SmartBrainLib builds it for this animal, so it runs behaviours for a dinosaur. */
@@ -689,6 +698,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * renderer reads this for every dinosaur every frame.
      */
     public abstract EntityDimensions modelBounds();
+
+    /**
+     * Returns the top of the standing model at render scale 1, in blocks, for the room that the body needs
+     * ({@link BodyRoom}). The top of {@link #modelBounds()}, unless a species keeps more room there for its culling.
+     */
+    protected float standingTop() {
+        return this.modelBounds().height();
+    }
 
     /**
      * Returns the drawn size of this animal against its model: the species' render offset

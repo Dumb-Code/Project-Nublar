@@ -41,6 +41,13 @@ public final class MovementGait {
      */
     public static final double MOVING_SPEED = 0.015D;
     /**
+     * The same limit for an animal that swims ({@link #swimTick}). Its slowest stroke, at the steering floor, moves
+     * it 0.0113 blocks per tick (vanilla's water: a tenth of the speed), under the limit of a walk. This is about a
+     * third of that, so a stroke that the body misses does not end the swim clip. It is above 0.003, the motion that
+     * vanilla takes for none, so an animal that floats still does not paddle.
+     */
+    public static final double SWIMMING_SPEED = 0.004D;
+    /**
      * A gait plays at least this many ticks before it changes. It must stay longer than the movement controller's
      * transition ticks ({@link DinoAnimator#MOVEMENT_TRANSITION_TICKS}, 5), for two reasons. A walk or run eases in
      * over those ticks ({@link DinoAnimator#playGait}, Task 56), and during the ease-in GeckoLib blends a stop or a
@@ -147,7 +154,19 @@ public final class MovementGait {
     }
 
     /**
-     * One client tick.
+     * One client tick of an animal that swims: as {@link #tick}, but it moves from {@link #SWIMMING_SPEED} on.
+     *
+     * @param groundSpeed horizontal blocks moved on this tick
+     * @param attribute   the animal's {@code MOVEMENT_SPEED} attribute
+     * @param walk        the walk clip
+     * @param run         the run clip, as in {@link #tick}
+     */
+    public void swimTick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
+        advance(groundSpeed, attribute, walk, run, SWIMMING_SPEED);
+    }
+
+    /**
+     * One client tick of an animal that does not swim.
      *
      * @param groundSpeed horizontal blocks moved on this tick
      * @param attribute   the animal's {@code MOVEMENT_SPEED} attribute
@@ -155,9 +174,13 @@ public final class MovementGait {
      * @param run         the run clip (the walk clip for a species that plays its walk for a run)
      */
     public void tick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
+        advance(groundSpeed, attribute, walk, run, MOVING_SPEED);
+    }
+
+    private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed) {
         this.groundSpeed += SMOOTHING * (Math.min(groundSpeed, MAX_GROUND_SPEED) - this.groundSpeed);
         Gait wanted;
-        if (this.groundSpeed < MOVING_SPEED) {
+        if (this.groundSpeed < movingSpeed) {
             wanted = Gait.IDLE;
         } else {
             wanted = RunGait.running(this.gait == Gait.RUN, this.groundSpeed, attribute) ? Gait.RUN : Gait.WALK;

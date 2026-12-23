@@ -29,8 +29,14 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      * for view culling.
      */
     private static final float MODEL_REACH = 4.915F;
-    /** Drawn model top, in blocks at render scale 1: the same measurement's highest vertex (the frill). */
+    /**
+     * Drawn model top for the view culling, in blocks at render scale 1: the highest vertex with the frill open, as
+     * the model rested before its frill was folded. It stays, because the raised snout of {@code call} and
+     * {@code sniffair} comes to 5.3 blocks, more than the culling margin over {@link #STANDING_TOP} holds.
+     */
     private static final float MODEL_TOP = 4.248F;
+    /** Top of the model in its bind pose, in blocks at render scale 1: the crests, with the frill folded. */
+    private static final float STANDING_TOP = 3.588F;
     /** {@link #modelBounds()}: built once, as the renderer reads it every frame. */
     private static final EntityDimensions MODEL_BOUNDS = EntityDimensions.scalable(2 * MODEL_REACH, MODEL_TOP);
 
@@ -55,5 +61,10 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
     @Override
     public EntityDimensions modelBounds() {
         return MODEL_BOUNDS;
+    }
+
+    @Override
+    protected float standingTop() {
+        return STANDING_TOP;
     }
 }

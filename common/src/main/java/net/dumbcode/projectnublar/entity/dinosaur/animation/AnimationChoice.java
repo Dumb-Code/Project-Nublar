@@ -11,7 +11,7 @@ import java.util.function.Predicate;
  * random one of the candidates it has. A state whose species has no candidate plays its {@link #resolve fallback}:
  * run falls back to walk; eat, drink and get up fall back to the idle choice, so the model does not freeze in its
  * base pose. Dead has no fallback: a corpse plays nothing rather than idles (controller ruling). A get-up fallback,
- * and every idle while the herd travels, plays the main idle only ({@link #mainIdleOnly}, P13b).
+ * and every idle while the herd travels or the animal floats, plays the main idle only ({@link #mainIdleOnly}, P13b).
  * {@code DinoAnimationAvailability} answers "does the species have this name" and caches the
  * result per species and state; {@code DinoAnimator} plays the result.
  */
@@ -252,14 +252,16 @@ public enum AnimationChoice {
      * the always-on sway, and no variants (P13b): while the animal's herd travels, the journey's pauses included
      * (ruling 3b), and for a get-up that falls back to the idle because the species has no get-up animation
      * (ruling 3c: the Gallimimus). A look left or right then does not start each time the herd stops or an animal
-     * gets up.
+     * gets up. Also while the animal floats in deep water: the variants are made for land, and one that sniffs the
+     * ground puts its eyes under water.
      *
      * @param state       the state the idle plays for: {@link #IDLE} for a standing idle, or the state that fell
      *                    back to the idle ({@link #resolve})
      * @param herdTravels the server's synced flag: the animal's herd is in TRAVEL
+     * @param floats      the server's synced flag: the animal is in deep water, whether it moves or not
      */
-    public static boolean mainIdleOnly(AnimationChoice state, boolean herdTravels) {
-        return herdTravels || state == GET_UP;
+    public static boolean mainIdleOnly(AnimationChoice state, boolean herdTravels, boolean floats) {
+        return herdTravels || floats || state == GET_UP;
     }
 
     /**

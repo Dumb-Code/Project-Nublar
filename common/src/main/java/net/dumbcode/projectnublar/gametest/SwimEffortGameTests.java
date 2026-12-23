@@ -910,8 +910,12 @@ public final class SwimEffortGameTests {
                         SETTLE_TICKS,
                         () -> {
                             lake.assertMode(swimmer, Mode.SWIM);
-                            helper.assertValueEqual(
-                                    SwimEffort.findBanks(swimmer), List.of(), "banks in a tank");
+                            // The blocks of a test beside this one stay, and can be a bank.
+                            helper.assertTrue(
+                                    SwimEffort.findBanks(swimmer).stream()
+                                            .map(Vec3::atCenterOf)
+                                            .noneMatch(helper.getBounds()::contains),
+                                    "a bank in the tank or behind its wall");
                             lake.fill(
                                     new BlockPos(13, FLOOR_Y, 5),
                                     new BlockPos(18, FLOOR_Y, 18),
@@ -953,10 +957,12 @@ public final class SwimEffortGameTests {
                             helper.assertTrue(
                                     level.isLoaded(helper.absolutePos(middle.east(still))),
                                     "the chunk beside is not loaded");
+                            // The blocks of a test beside this one stay, and can be a bank.
+                            List<BlockPos> before = SwimEffort.findBanks(swimmer);
                             int chunks = level.getChunkSource().getLoadedChunksCount();
                             lake.placeIsland(middle.east(still + 2));
                             helper.assertValueEqual(
-                                    SwimEffort.findBanks(swimmer), List.of(), "far banks");
+                                    SwimEffort.findBanks(swimmer), before, "far banks");
                             helper.assertValueEqual(
                                     level.getChunkSource().getLoadedChunksCount(),
                                     chunks,
@@ -964,9 +970,9 @@ public final class SwimEffortGameTests {
                             // Between the tank and the wall of the arena.
                             lake.placeIsland(middle.east(6));
                             helper.assertValueEqual(
-                                    SwimEffort.findBanks(swimmer),
-                                    List.of(helper.absolutePos(middle.east(6))),
-                                    "banks in a chunk that ticks");
+                                    SwimEffort.findBanks(swimmer).getFirst(),
+                                    helper.absolutePos(middle.east(6)),
+                                    "the bank in a chunk that ticks");
                             lake.end(swimmer);
                         })
                 .thenSucceed();
