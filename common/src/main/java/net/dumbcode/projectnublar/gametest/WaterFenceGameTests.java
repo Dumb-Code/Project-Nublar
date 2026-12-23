@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
@@ -11,6 +12,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -298,6 +300,77 @@ public final class WaterFenceGameTests {
                     WaterPathGameTests.end(helper, raptor);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Hatchlings are in the cell of the wire: one on each side of it in the water, and one before a
+     * bank on the other side. No path leads there, but a push can. Each plans no way through the
+     * wire, and swims off on its own side.
+     */
+    public static void aSwimmerInTheCellOfTheWirePlansNoWayThroughIt(GameTestHelper helper) {
+        fillArena(helper);
+        int firstPost = 4;
+        int secondPost = OPENING_ROW - 1;
+        fillWall(helper, FIRST_ROW, firstPost - 1);
+        fillWall(helper, OPENING_ROW, LAST_ROW);
+        int bankRow = 11;
+        WaterPathGameTests.fill(
+                helper,
+                FENCE_X + 1,
+                FENCE_X + 5,
+                WATER_Y - DEEP + 1,
+                WATER_Y,
+                bankRow - 1,
+                bankRow + 1,
+                Blocks.STONE);
+        placeFence(
+                helper,
+                BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
+                new BlockPos(FENCE_X, FLOOR_Y, firstPost),
+                new BlockPos(FENCE_X, FLOOR_Y, secondPost));
+        BlockPos west = new BlockPos(8, WATER_Y, 6);
+        BlockPos east = new BlockPos(17, WATER_Y, 6);
+        BlockPos bank = new BlockPos(15, FLOOR_Y, bankRow);
+        Dinosaur onWest = hatchlingInTheWire(helper, FENCE_X + 0.2, 6);
+        Dinosaur onEast = hatchlingInTheWire(helper, FENCE_X + 0.8, 7);
+        Dinosaur beforeBank = hatchlingInTheWire(helper, FENCE_X + 0.2, bankRow);
+        List<WaterPathGameTests.Route> routes =
+                Stream.of(onWest, onEast, beforeBank)
+                        .map(animal -> new WaterPathGameTests.Route(helper, animal))
+                        .toList();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertNoWayFromTheWire(helper, onWest, east);
+                            assertNoWayFromTheWire(helper, onEast, west);
+                            assertNoWayFromTheWire(helper, beforeBank, bank);
+                            routes.get(0).start(west);
+                            routes.get(1).start(east);
+                            routes.get(2).start(west.south(3));
+                        })
+                .thenWaitUntil(() -> routes.forEach(WaterPathGameTests.Route::assertArrived))
+                .thenExecute(() -> WaterPathGameTests.end(helper, onWest, onEast, beforeBank))
+                .thenSucceed();
+    }
+
+    private static Dinosaur hatchlingInTheWire(GameTestHelper helper, double x, int row) {
+        Dinosaur hatchling =
+                LandPathGameTests.walker(
+                        helper,
+                        EntityInit.VELOCIRAPTOR.get(),
+                        new BlockPos(FENCE_X, WATER_Y - 1, row),
+                        0);
+        hatchling.setPos(helper.absoluteVec(new Vec3(x, FLOOR_Y - 0.3, row + 0.5)));
+        return hatchling;
+    }
+
+    private static void assertNoWayFromTheWire(
+            GameTestHelper helper, Dinosaur animal, BlockPos goal) {
+        Vec3 place = WaterPathGameTests.place(helper, animal);
+        helper.assertValueEqual(Mth.floor(place.x), FENCE_X, "the column of the animal");
+        Path path = LandPathGameTests.findPath(helper, animal, goal);
+        helper.assertFalse(path.canReach(), "there is a way through the wire to " + goal);
     }
 
     private static void fillWall(GameTestHelper helper, int firstRow, int lastRow) {

@@ -15,11 +15,13 @@ import net.minecraft.server.level.ColumnPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,13 +60,20 @@ public final class WaterNodes {
     /** No block is near the body. */
     private static final byte EMPTY_ROOM = 3;
 
-    private final Long2ObjectOpenHashMap<Column> columns = new Long2ObjectOpenHashMap<>();
+    /** Half the thickness of the line on which {@link #isFenceBefore} looks. In blocks. */
+    private static final double LINE = 0.01;
 
     /**
-     * The types of the blocks that the search asked for. It asks for most of them many times: the
-     * type of one place on the ground needs the 24 blocks beside it.
+     * The types of the blocks that a search asked for. It asks for most of them many times: the
+     * type of one place on the ground needs the 24 blocks beside it. The table of a long search
+     * takes up to 200 KB, so the searches of a thread share one map, as vanilla's {@code Block}
+     * does with its cache. Only one search runs at a time, and it empties the map first ({@link
+     * #view}).
      */
-    private final Long2ObjectOpenHashMap<PathType> types = new Long2ObjectOpenHashMap<>();
+    private static final ThreadLocal<Long2ObjectOpenHashMap<PathType>> TYPES =
+            ThreadLocal.withInitial(Long2ObjectOpenHashMap::new);
+
+    private final Long2ObjectOpenHashMap<Column> columns = new Long2ObjectOpenHashMap<>();
 
     /** The room of the body at each swim node; 0 for one that nobody asked for yet. */
     private final Long2ByteOpenHashMap swimRooms = new Long2ByteOpenHashMap();
@@ -206,7 +215,6 @@ public final class WaterNodes {
     /** Ends the search: forgets its blocks and its animal. */
     public void clear() {
         this.columns.clear();
-        this.types.clear();
         this.swimRooms.clear();
         this.level = null;
         this.swimmer = null;
@@ -223,6 +231,8 @@ public final class WaterNodes {
      * @param mob the animal
      */
     public PathfindingContext view(CollisionGetter level, Mob mob) {
+        Long2ObjectOpenHashMap<PathType> types = TYPES.get();
+        types.clear();
         return new PathfindingContext(level, mob) {
             @Override
             public PathType getPathTypeFromState(int x, int y, int z) {
@@ -360,6 +370,31 @@ public final class WaterNodes {
      */
     public boolean canSwimAt(int x, int y, int z) {
         return this.roomAt(x, y, z) != NO_ROOM;
+    }
+
+    /**
+     * Returns whether an electric fence that the animal does not open lies between the middle of
+     * its body and the middle of a node, from its feet up to the first row over the water.
+     *
+     * @param y the row of the water in which it swims
+     */
+    public boolean isFenceBefore(int x, int y, int z) {
+        double half = this.body.columns() / 2.0;
+        Vec3 feet = this.swimmer.position();
+        AABB line = new AABB(feet, new Vec3(x + half, y + 2, z + half)).inflate(LINE, 0, LINE);
+        BlockCollisions<Boolean> fences =
+                new BlockCollisions<>(
+                        this.level,
+                        this.swimmer,
+                        line,
+                        false,
+                        (pos, shape) -> this.isFence.test(this.level.getBlockState(pos)));
+        while (!this.opensFences && fences.hasNext()) {
+            if (fences.next()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private byte roomAt(int x, int y, int z) {

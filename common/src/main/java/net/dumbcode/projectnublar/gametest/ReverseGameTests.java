@@ -66,6 +66,12 @@ public final class ReverseGameTests {
 
     private static final int WALL_HEIGHT = 4;
 
+    /** The time after a meal in which an old walk would bring the animal back to its food. */
+    private static final int AFTER_MEAL_TICKS = 40;
+
+    /** A hungry animal waits 40 ticks for its next bite. Then its walk to the food is over. */
+    private static final int NO_FOOD_TICKS = 45;
+
     private static final double TOLERANCE = 1.0E-3;
 
     private ReverseGameTests() {
@@ -112,13 +118,8 @@ public final class ReverseGameTests {
     /** The wall touches the back of the animal, and there is half a block before its nose. */
     public static void withAWallBehindItItDoesNotBack(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
-        int wallX = 11;
-        scene.fill(
-                new BlockPos(wallX, FLOOR_Y, ROW - 5),
-                new BlockPos(wallX, FLOOR_Y + WALL_HEIGHT, ROW + 5),
-                Blocks.STONE.defaultBlockState());
         Dinosaur animal = scene.eater(EntityInit.TRICERATOPS.get(), 0);
-        scene.place(animal, wallX - animal.getBbWidth() / 2.0 - TOLERANCE, FLOOR_Y);
+        placeBeforeWall(scene, animal);
         ReverseWatch watch = scene.watch(animal);
         helper.startSequence()
                 .thenWaitUntil(
@@ -149,8 +150,52 @@ public final class ReverseGameTests {
                     helper.assertFalse(DinoNeedsUtils.isThirsty(animal), "it did not drink");
                     helper.assertTrue(
                             watch.backed() > 1, "it backed only " + watch.backed() + " blocks");
-                    scene.end();
                 })
+                .thenExecuteFor(AFTER_MEAL_TICKS, () -> watch.assertMealWalkIsOver(helper))
+                .thenExecute(scene::end)
+                .thenSucceed();
+    }
+
+    /**
+     * The reverse brings it out of the distance at which its walk to the food ended. That walk does
+     * not start again: it goes to a new place, or stands.
+     */
+    public static void anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt(GameTestHelper helper) {
+        ReverseScene scene = new ReverseScene(helper);
+        Dinosaur animal = scene.awake(EntityInit.TRICERATOPS.get(), 0.3);
+        showFood(scene, animal, 64);
+        ReverseWatch watch = scene.watch(animal);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
+                .thenExecuteFor(AFTER_MEAL_TICKS, () -> watch.assertMealWalkIsOver(helper))
+                .thenExecute(scene::end)
+                .thenSucceed();
+    }
+
+    /**
+     * With a wall at its back no reverse starts. An animal that keeps its old walk target stands at
+     * the food: each walk of its own waits for the end of that one.
+     */
+    public static void anAnimalThatCannotBackWalksOffFromFoodOnTheGround(GameTestHelper helper) {
+        ReverseScene scene = new ReverseScene(helper);
+        Dinosaur animal = scene.awake(EntityInit.TRICERATOPS.get(), 0);
+        placeBeforeWall(scene, animal);
+        showFood(scene, animal, 64);
+        ReverseWatch watch = scene.watch(animal);
+        Vec3 start = animal.position();
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertFalse(DinoNeedsUtils.isHungry(animal), "it did not eat"))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertNeverBacked(helper, watch);
+                            watch.assertMealWalkIsOver(helper);
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                animal.position().distanceTo(start) > 1, "it stands at its food"))
+                .thenExecute(scene::end)
                 .thenSucceed();
     }
 
@@ -176,18 +221,22 @@ public final class ReverseGameTests {
                 .thenSucceed();
     }
 
-    /** Each run of {@code Eat} takes one item. The animal leaves only when it has had enough. */
+    /**
+     * Each run of {@code Eat} takes one item. The animal leaves only when it has had enough, and it
+     * takes no stroll before that.
+     */
     public static void anAnimalDoesNotBackBetweenTwoBitesOfAStack(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
         Dinosaur animal = scene.awake(EntityInit.TRICERATOPS.get(), 0.3);
-        ItemEntity food = scene.food(FACED, 64);
-        scene.makeHungry(animal);
-        BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+        ItemEntity food = showFood(scene, animal, 64);
+        Vec3 start = animal.position();
         ReverseWatch watch = scene.watch(animal);
         helper.onEachTick(() ->
                 helper.assertFalse(
-                        animal.isAlive() && watch.isOn && DinoNeedsUtils.isHungry(animal),
-                        "it backs before it has had enough"));
+                        animal.isAlive()
+                                && animal.position().distanceTo(start) > BRAKING_BLOCKS
+                                && DinoNeedsUtils.isHungry(animal),
+                        "it leaves before it has had enough"));
         helper.startSequence()
                 .thenWaitUntil(() -> assertBackedOnce(helper, watch))
                 .thenExecute(() -> {
@@ -220,6 +269,25 @@ public final class ReverseGameTests {
                         20,
                         () -> {
                             helper.assertTrue(DinoNeedsUtils.isHungry(animal), "it had enough");
+                            scene.end();
+                        })
+                .thenSucceed();
+    }
+
+    /** It waits a moment for its next bite. Then its walk is over, and it looks for more food. */
+    public static void aHungryAnimalDoesNotStayWhereItsFoodWas(GameTestHelper helper) {
+        ReverseScene scene = new ReverseScene(helper);
+        Dinosaur animal = scene.awake(EntityInit.TRICERATOPS.get(), 0.3);
+        ItemEntity food = showFood(scene, animal, 1);
+        ReverseWatch watch = scene.watch(animal);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(food.getItem().isEmpty(), "it did not eat"))
+                .thenExecuteAfter(
+                        NO_FOOD_TICKS,
+                        () -> {
+                            helper.assertTrue(DinoNeedsUtils.isHungry(animal), "it had enough");
+                            assertNeverBacked(helper, watch);
+                            watch.assertMealWalkIsOver(helper);
                             scene.end();
                         })
                 .thenSucceed();
@@ -850,6 +918,23 @@ public final class ReverseGameTests {
         AABB block = new AABB(helper.absolutePos(FACED));
         return Math.sqrt(
                 animal.getDimensions(animal.getPose()).makeBoundingBox(at).distanceToSqr(block));
+    }
+
+    private static void placeBeforeWall(ReverseScene scene, Dinosaur animal) {
+        int wallX = 11;
+        scene.fill(
+                new BlockPos(wallX, FLOOR_Y, ROW - 5),
+                new BlockPos(wallX, FLOOR_Y + WALL_HEIGHT, ROW + 5),
+                Blocks.STONE.defaultBlockState());
+        scene.place(animal, wallX - animal.getBbWidth() / 2.0 - TOLERANCE, FLOOR_Y);
+    }
+
+    /** Makes an animal hungry and shows it food at {@link ReverseScene#FACED}. */
+    private static ItemEntity showFood(ReverseScene scene, Dinosaur animal, int count) {
+        ItemEntity food = scene.food(FACED, count);
+        scene.makeHungry(animal);
+        BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+        return food;
     }
 
     private static void makeThirsty(Dinosaur animal) {

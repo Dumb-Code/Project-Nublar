@@ -52,7 +52,8 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if(BrainUtil.hasMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get())){
             BlockEntity block = level.getBlockEntity(BrainUtil.getMemory(entity,MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()));
             if(block instanceof DinosaurFeederBlockEntity fbe){
-                return !fbe.shouldDisplayFood;
+                // Plants in a feeder do not keep a meat-eater from its hunt.
+                return !(fbe.shouldDisplayFood && fbe.holdsFoodFor(entity));
             }
         }
 

@@ -209,8 +209,9 @@ public final class DebugSpawnCommand {
         requireAtMost(tag, GENES_FIELD, DinoData.MAX_WISH_GENES);
         requireAtMost(tag, DONORS_FIELD, DinoData.MAX_WISH_DONORS);
         DataResult<DinoData> decoded = DinoData.CODEC.parse(NbtOps.INSTANCE, tag);
-        if (decoded.error().isPresent()) {
-            throw fault(UNREADABLE_KEY, unreadableField(tag), decoded.error().get().message());
+        DataResult.Error<DinoData> error = decoded.error().orElse(null);
+        if (error != null) {
+            throw fault(UNREADABLE_KEY, unreadableField(tag), error.message());
         }
 
         for (String field : new String[] {PROGRESS_FIELD, TIME_LEFT_FIELD}) {

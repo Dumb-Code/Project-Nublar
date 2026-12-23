@@ -328,7 +328,7 @@ public final class GenomeEffects {
      * @return the capacity, 1 or more
      */
     public static int groupCapacity(int groupSizeMax, double factor) {
-        return (int) Math.max(1, Math.round(groupSizeMax * factor));
+        return Math.clamp(Math.round(groupSizeMax * factor), 1, Integer.MAX_VALUE);
     }
 
     /**

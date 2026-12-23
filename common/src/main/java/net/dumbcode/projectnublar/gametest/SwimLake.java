@@ -20,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -209,6 +211,27 @@ final class SwimLake {
         NeedWalkNavigation.name(animal, goal);
         Path path = animal.getNavigation().createPath(goal, 0);
         return path != null && path.canReach();
+    }
+
+    /**
+     * Takes away the food that an earlier test left near an animal, also beside the arena. An
+     * animal knows it through walls, and a hungry hunter goes to meat on the ground or in an open
+     * feeder before it hunts.
+     */
+    void removeOtherFood(Dinosaur animal) {
+        AABB reach = animal.getBoundingBox().inflate(Dinosaur.FOOD_ITEM_RANGE + 1);
+        for (BlockPos pos : BlockPos.betweenClosed(reach)) {
+            if (this.helper
+                    .getLevel()
+                    .getBlockState(pos)
+                    .is(BlockInit.CARNIVORE_FEEDER_ONE.get())) {
+                this.set(this.relative(pos), Blocks.AIR.defaultBlockState());
+            }
+        }
+        this.helper
+                .getLevel()
+                .getEntitiesOfClass(ItemEntity.class, reach)
+                .forEach(ItemEntity::discard);
     }
 
     /** Sends an animal with no behaviours over the water. */

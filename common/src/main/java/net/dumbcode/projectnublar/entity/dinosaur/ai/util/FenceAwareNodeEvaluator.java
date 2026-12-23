@@ -531,6 +531,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      * height of the swimmer's feet, for water in which it wades, and goes up to one step above the water.
      */
     private @Nullable Node besideSwimNode(int x, int z, Direction side) {
+        // A small body can be whole in the cell of a wire. It leaves that tight spot on its own side.
+        if (!this.water.canSwimAt(this.from.x, this.from.y, this.from.z)
+                && this.water.isFenceBefore(x, this.from.y, z)) {
+            return null;
+        }
         double feet = this.water.swimFeet(this.from.x, this.from.y, this.from.z);
         Node swim = this.nextSwimNode(this.from.y, feet, x, z);
         if (swim != null) {

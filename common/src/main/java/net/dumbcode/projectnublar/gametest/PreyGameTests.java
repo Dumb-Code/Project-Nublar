@@ -46,7 +46,10 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -364,6 +367,33 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /** It does not eat wheat, and it cannot get away from the feeder in the arena. */
+    public static void aFeederWithOnlyWheatDoesNotStopAHunt(GameTestHelper helper) {
+        Meal meal = startNearOpenFeeder(helper, Items.WHEAT);
+        Mob cow = spawnPrey(helper, EntityTypes.COW, PREY_POS);
+        helper.startSequence()
+                .thenWaitUntil(meal::assertKnowsFeeder)
+                .thenExecute(meal::makeHungry)
+                .thenWaitUntil(() -> assertHunts(helper, meal.animal(), cow))
+                .thenExecute(() -> helper.setBlock(EAST_POS, Blocks.AIR))
+                .thenSucceed();
+    }
+
+    /** The cow is nearer than the feeder, and the hunter eats the meat all the same. */
+    public static void aFeederWithMeatStillStopsAHunt(GameTestHelper helper) {
+        Meal meal = startNearOpenFeeder(helper, Items.BEEF);
+        spawnPrey(helper, EntityTypes.COW, PREY_POS);
+        helper.startSequence()
+                .thenWaitUntil(meal::assertKnowsFeeder)
+                .thenExecute(() -> {
+                    meal.makeHungry();
+                    helper.onEachTick(() -> assertHuntsNothing(helper, meal.animal()));
+                })
+                .thenWaitUntil(meal::assertFed)
+                .thenExecute(() -> helper.setBlock(EAST_POS, Blocks.AIR))
+                .thenSucceed();
+    }
+
     /** The hunter gives up when its stamina bar is empty, and it stops. */
     public static void aChaseThatCannotSucceedEndsWhenTheStaminaIsEmpty(GameTestHelper helper) {
         Chase chase = new Chase(helper, HUNGRY);
@@ -482,6 +512,15 @@ public final class PreyGameTests {
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos, 1);
         hunter.setNoAi(false);
         return hunter;
+    }
+
+    /** A Tyrannosaurus with an open feeder at the east end of the arena, not hungry yet. */
+    private static Meal startNearOpenFeeder(GameTestHelper helper, Item food) {
+        LandPathGameTests.setMorning(helper);
+        Meal.placeFeeder(helper, EAST_POS, food);
+        Meal meal = new Meal(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
+        meal.start();
+        return meal;
     }
 
     /** An adult Tyrannosaurus of {@link #loadAnimal}. */

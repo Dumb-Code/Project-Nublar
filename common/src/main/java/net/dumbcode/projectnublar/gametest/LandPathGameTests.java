@@ -383,6 +383,7 @@ public final class LandPathGameTests {
                                     "the feeder is out of eating reach");
                         })
                 .thenWaitUntil(meal::assertFed)
+                .thenExecute(() -> helper.setBlock(feeder, Blocks.AIR))
                 .thenSucceed();
     }
 
@@ -416,7 +417,7 @@ public final class LandPathGameTests {
             meal.walkToFeeder(sequence);
             sequence.thenWaitUntil(meal::assertFed).thenExecute(meal::end);
         }
-        sequence.thenSucceed();
+        sequence.thenExecute(() -> helper.setBlock(pos, Blocks.AIR)).thenSucceed();
     }
 
     /**

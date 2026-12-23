@@ -70,9 +70,6 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /** The most variants of one species. No projection sends variants yet; F2.2 adds them. */
     public static final int MAX_VARIANTS = SpeciesData.Look.MAX_VARIANTS;
 
-    /** The most UTF-8 bytes of a variant's texture set, which F2.2 sends with the variants. */
-    public static final int MAX_TEXTURE_SET_BYTES = 64;
-
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 

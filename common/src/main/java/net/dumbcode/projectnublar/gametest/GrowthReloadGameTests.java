@@ -55,7 +55,7 @@ public final class GrowthReloadGameTests {
 
         record.setGrowthDays(LONGER_DAYS);
 
-        checkAdult(helper, adult, "right after the reload");
+        record.step(() -> checkAdult(helper, adult, "right after the reload")).run();
         helper.startSequence()
                 .thenExecuteAfter(
                         2 * GrowthCurve.PASS_TICKS,
@@ -86,7 +86,7 @@ public final class GrowthReloadGameTests {
 
         record.setGrowthDays(LONGER_DAYS);
 
-        checkHalfGrown(helper, animal, height, "right after the reload");
+        record.step(() -> checkHalfGrown(helper, animal, height, "right after the reload")).run();
         helper.startSequence()
                 .thenExecuteAfter(
                         GrowthCurve.PASS_TICKS,
@@ -179,18 +179,22 @@ public final class GrowthReloadGameTests {
         CompoundTag saved = GrowthGameTests.save(helper, animal);
         animal.discard();
         helper.assertValueEqual(savedGrowthTicks(saved), TICKS, "the saved growth time");
+        Dinosaur[] loaded = new Dinosaur[1];
         record.setGrowthDays(LONGER_DAYS);
 
-        Dinosaur loaded = GrowthGameTests.load(helper, type, saved);
-
-        checkHalfGrown(helper, loaded, height, "right after the load");
+        record.step(
+                        () -> {
+                            loaded[0] = GrowthGameTests.load(helper, type, saved);
+                            checkHalfGrown(helper, loaded[0], height, "right after the load");
+                        })
+                .run();
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         record.lastStep(() -> {
-                            checkHalfGrown(helper, loaded, height, "after the first tick");
+                            checkHalfGrown(helper, loaded[0], height, "after the first tick");
                             helper.assertValueEqual(
-                                    savedGrowthTicks(GrowthGameTests.save(helper, loaded)),
+                                    savedGrowthTicks(GrowthGameTests.save(helper, loaded[0])),
                                     LONGER_TICKS,
                                     "the growth time of the next save");
                         }))
@@ -334,10 +338,17 @@ public final class GrowthReloadGameTests {
         growth.remove(BASE_HEIGHT_KEY);
         record.setBaseHeight(2);
 
-        Dinosaur loaded = GrowthGameTests.load(helper, type, saved);
-
-        assertNear(helper, BodyMass.heightBlocks(loaded), 0.96, TOLERANCE, "the height");
-        record.restore();
+        record.lastStep(
+                        () -> {
+                            Dinosaur loaded = GrowthGameTests.load(helper, type, saved);
+                            assertNear(
+                                    helper,
+                                    BodyMass.heightBlocks(loaded),
+                                    0.96,
+                                    TOLERANCE,
+                                    "the height");
+                        })
+                .run();
         helper.succeed();
     }
 

@@ -89,7 +89,7 @@ public final class FeederReachGameTests {
                         feeder.setItem(0, Meal.fullStack(food));
                     });
         }
-        sequence.thenSucceed();
+        sequence.thenExecute(() -> helper.setBlock(pos, Blocks.AIR)).thenSucceed();
     }
 
     /** A barrier 4 blocks high across the arena: higher than a Brachiosaurus steps. */
@@ -127,6 +127,7 @@ public final class FeederReachGameTests {
                         HELD_TICKS,
                         () -> helper.assertTrue(meal.isEating(), "it waits in reach of the food"))
                 .thenExecute(meal::end)
+                .thenExecute(() -> helper.setBlock(pos, Blocks.AIR))
                 .thenSucceed();
     }
 

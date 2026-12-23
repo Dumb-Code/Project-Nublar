@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
@@ -115,6 +116,8 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
     protected void stop(E entity) {
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        // The walk to the water is over. Else the animal goes back to it after the reverse.
+        BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
         ReverseMove.tryStart(entity, ReverseMove.Trigger.DEPARTURE, this.drinkSpot);
         this.drinkSpot = null;
     }

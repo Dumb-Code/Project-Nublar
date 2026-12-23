@@ -102,7 +102,9 @@ public final class JumpGameTests {
         LandPathGameTests.setMorning(helper);
         setLedge(helper, LINE_X, 2);
         Meal.placeFeeder(helper, ON_LEDGE, Items.BEEF);
-        eatsAfterAJump(helper, helper.startSequence(), EntityInit.VELOCIRAPTOR.get()).thenSucceed();
+        eatsAfterAJump(helper, helper.startSequence(), EntityInit.VELOCIRAPTOR.get())
+                .thenExecute(() -> helper.setBlock(ON_LEDGE, Blocks.AIR))
+                .thenSucceed();
     }
 
     /** The ledge is free, but the head of a jumper would hit the roof before it. */
@@ -234,7 +236,9 @@ public final class JumpGameTests {
             helper.setBlock(BEHIND, Blocks.AIR);
             Meal.placeFeeder(helper, BEHIND, Items.WHEAT);
         });
-        eatsAfterAJump(helper, sequence, EntityInit.GALLIMIMUS.get()).thenSucceed();
+        eatsAfterAJump(helper, sequence, EntityInit.GALLIMIMUS.get())
+                .thenExecute(() -> helper.setBlock(BEHIND, Blocks.AIR))
+                .thenSucceed();
     }
 
     public static void aGallimimusAtSizeRatioSevenTenthsDoesNotJumpAnOakFence(

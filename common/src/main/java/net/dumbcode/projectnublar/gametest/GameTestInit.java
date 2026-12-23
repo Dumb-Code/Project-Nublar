@@ -1735,6 +1735,10 @@ public final class GameTestInit {
                 () -> PreyGameTests::aPigThatEntersAnAvoidedCladeDuringAHuntIsDroppedWithin20Ticks);
         TEST_FUNCTIONS.register("ahungrytyrannosaurusstillhuntsacowandasurvivalplayer",
                 () -> PreyGameTests::aHungryTyrannosaurusStillHuntsACowAndASurvivalPlayer);
+        TEST_FUNCTIONS.register("afeederwithonlywheatdoesnotstopahunt",
+                () -> PreyGameTests::aFeederWithOnlyWheatDoesNotStopAHunt);
+        TEST_FUNCTIONS.register("afeederwithmeatstillstopsahunt",
+                () -> PreyGameTests::aFeederWithMeatStillStopsAHunt);
         TEST_FUNCTIONS.register("achasethatcannotsucceedendswhenthestaminaisempty",
                 () -> PreyGameTests::aChaseThatCannotSucceedEndsWhenTheStaminaIsEmpty);
         TEST_FUNCTIONS.register("ahunterthatgaveupstartsnohuntuntilitsrestends",
@@ -2264,6 +2268,8 @@ public final class GameTestInit {
                 () -> WaterFenceGameTests::noSwimmerPassesAHighSecurityFenceAtTheBank);
         TEST_FUNCTIONS.register("bothswimmersleavethroughagapinthefenceatthebank",
                 () -> WaterFenceGameTests::bothSwimmersLeaveThroughAGapInTheFenceAtTheBank);
+        TEST_FUNCTIONS.register("aswimmerinthecellofthewireplansnowaythroughit",
+                () -> WaterFenceGameTests::aSwimmerInTheCellOfTheWirePlansNoWayThroughIt);
         TEST_FUNCTIONS.register("anadulttyrannosaurusinathreedeeppondclimbsoutwithin600ticks",
                 () -> ClimbOutGameTests
                         ::anAdultTyrannosaurusInAThreeDeepPondClimbsOutWithin600Ticks);
@@ -2349,12 +2355,18 @@ public final class GameTestInit {
                 () -> ReverseGameTests::withAWallBehindItItDoesNotBack);
         TEST_FUNCTIONS.register("atriceratopsleavingitswaterbackstoo",
                 () -> ReverseGameTests::aTriceratopsLeavingItsWaterBacksToo);
+        TEST_FUNCTIONS.register("ananimalthatleavesfoodonthegrounddoesnotgobacktoit",
+                () -> ReverseGameTests::anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt);
+        TEST_FUNCTIONS.register("ananimalthatcannotbackwalksofffromfoodontheground",
+                () -> ReverseGameTests::anAnimalThatCannotBackWalksOffFromFoodOnTheGround);
         TEST_FUNCTIONS.register("awadinganimaldoesnotbackfromthewateratitsfeet",
                 () -> ReverseGameTests::aWadingAnimalDoesNotBackFromTheWaterAtItsFeet);
         TEST_FUNCTIONS.register("ananimaldoesnotbackbetweentwobitesofastack",
                 () -> ReverseGameTests::anAnimalDoesNotBackBetweenTwoBitesOfAStack);
         TEST_FUNCTIONS.register("ahungryanimaldoesnotbackbetweentwoitems",
                 () -> ReverseGameTests::aHungryAnimalDoesNotBackBetweenTwoItems);
+        TEST_FUNCTIONS.register("ahungryanimaldoesnotstaywhereitsfoodwas",
+                () -> ReverseGameTests::aHungryAnimalDoesNotStayWhereItsFoodWas);
         TEST_FUNCTIONS.register("ananimaldoesnotbackbetweentwoslotsofafeeder",
                 () -> ReverseGameTests::anAnimalDoesNotBackBetweenTwoSlotsOfAFeeder);
         TEST_FUNCTIONS.register("aherdatonefeederbacksintonobody",

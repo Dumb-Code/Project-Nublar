@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -486,7 +487,14 @@ public final class ValidTargetGameTests {
 
         /** Adds a hunt of near prey that ends soon after an event, and not before it. */
         void dropsWhen(GameTestSequence sequence, LivingEntity prey, Runnable event) {
-            sequence.thenExecute(() -> this.hunt(prey, NEAR))
+            sequence.thenExecute(
+                            () -> {
+                                this.hunt(prey, NEAR);
+                                BrainUtil.setMemory(
+                                        this.hunter,
+                                        MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(),
+                                        true);
+                            })
                     .thenExecuteFor(SHORT_KEEP_TICKS, () -> this.assertTarget(prey))
                     .thenExecute(event)
                     .thenExecuteAfter(DROP_TICKS, () -> this.assertTarget(null))
@@ -512,6 +520,10 @@ public final class ValidTargetGameTests {
         void assertHuntEnded(LivingEntity prey) {
             this.helper.assertTrue(this.hunter.huntTarget() == null, "the hunt goes on");
             this.helper.assertFalse(this.follows(prey), "it still walks to its lost prey");
+            this.helper.assertFalse(
+                    BrainUtil.hasMemory(
+                            this.hunter, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get()),
+                    "it still wants to break a fence");
         }
     }
 

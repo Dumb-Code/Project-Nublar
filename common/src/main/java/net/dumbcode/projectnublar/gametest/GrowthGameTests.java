@@ -756,7 +756,10 @@ public final class GrowthGameTests {
                             hunger > 75F && thirst > 90F,
                             "hunger " + hunger + " and thirst " + thirst);
                 })
-                .thenExecute(() -> helper.assertTrue(hatchling.isAlive(), "the hatchling died"))
+                .thenExecute(() -> {
+                    helper.assertTrue(hatchling.isAlive(), "the hatchling died");
+                    helper.setBlock(feeder, Blocks.AIR);
+                })
                 .thenSucceed();
     }
 

@@ -1955,6 +1955,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Server: the hunt is over when its prey is no longer the attack target. The walk to that prey ends with it: the
      * fight sets the walk target, and nothing else takes it away, so a hunter that gave up ran on at its prey.
+     * The wish to break a fence ends too: it is for the prey behind that fence.
      */
     private void forgetEndedHunt() {
         if (this.huntTarget != null
@@ -1962,6 +1963,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             if (ChaseWalk.follows(this, this.huntTarget)) {
                 BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
             }
+            BrainUtil.clearMemory(this, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
             this.huntTarget = null;
         }
     }

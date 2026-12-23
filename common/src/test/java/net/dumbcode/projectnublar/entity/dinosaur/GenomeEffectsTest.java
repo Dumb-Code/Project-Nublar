@@ -134,6 +134,8 @@ class GenomeEffectsTest {
         assertEquals(8, GenomeEffects.groupCapacity(6, 1.25));
         assertEquals(1, GenomeEffects.groupCapacity(6, 0.1));
         assertEquals(1, GenomeEffects.groupCapacity(6, 0));
+        // Not -1: the rounded number has more bits than an int.
+        assertEquals(Integer.MAX_VALUE, GenomeEffects.groupCapacity(6, 1.0E300));
     }
 
     @Test

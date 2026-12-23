@@ -79,6 +79,7 @@ public final class LivingSwimmerGameTests {
         Dinosaur hunter = lake.dinosaur(type, 1, 8, 6);
         Dinosaur calm = lake.swimmer(type, 1, 8, 18);
         TestSwimmer.makeHungry(hunter);
+        lake.removeOtherFood(hunter);
         BlockPos island = new BlockPos(40, FLOOR_Y, 6);
         lake.placeIsland(island);
         Pig prey = lake.prey(island.getX(), island.getZ());
