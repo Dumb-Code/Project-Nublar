@@ -1903,6 +1903,33 @@ public final class GameTestInit {
                 () -> TargetGameTests::aHunterAsksForTheFenceLast);
         TEST_FUNCTIONS.register("ahunterjudgeseachscanonce",
                 () -> TargetGameTests::aHunterJudgesEachScanOnce);
+        // F2.1: the one test for an attack target.
+        TEST_FUNCTIONS.register("atargetcountsbelow35blocksfromfeettofeet",
+                () -> ValidTargetGameTests::aTargetCountsBelow35BlocksFromFeetToFeet);
+        TEST_FUNCTIONS.register("atargetinanotherworlddoesnotcount",
+                () -> ValidTargetGameTests::aTargetInAnotherWorldDoesNotCount);
+        TEST_FUNCTIONS.register("adeadaremovedandacreativetargetdonotcount",
+                () -> ValidTargetGameTests::aDeadARemovedAndACreativeTargetDoNotCount);
+        TEST_FUNCTIONS.register("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside",
+                () -> ValidTargetGameTests::aVelociraptorKeepsATarget1BlockInsideItsRangeAndDropsIt1BlockOutside);
+        TEST_FUNCTIONS.register("avelociraptordropsatargetthatdies",
+                () -> ValidTargetGameTests::aVelociraptorDropsATargetThatDies);
+        TEST_FUNCTIONS.register("avelociraptordropsatargetthatleavestheworld",
+                () -> ValidTargetGameTests::aVelociraptorDropsATargetThatLeavesTheWorld);
+        TEST_FUNCTIONS.register("avelociraptordropsaplayerwhogoestocreative",
+                () -> ValidTargetGameTests::aVelociraptorDropsAPlayerWhoGoesToCreative);
+        TEST_FUNCTIONS.register("preythatrunsoutoftherangeisletgo",
+                () -> ValidTargetGameTests::preyThatRunsOutOfTheRangeIsLetGo);
+        TEST_FUNCTIONS.register("therangeholdsforafighttoo",
+                () -> ValidTargetGameTests::theRangeHoldsForAFightToo);
+        TEST_FUNCTIONS.register("ahungryvelociraptorleavesacreativeplayeralone",
+                () -> ValidTargetGameTests::aHungryVelociraptorLeavesACreativePlayerAlone);
+        TEST_FUNCTIONS.register("ahuntstartsat34blocksandnotat36",
+                () -> ValidTargetGameTests::aHuntStartsAt34BlocksAndNotAt36);
+        TEST_FUNCTIONS.register("aspeciesrulethatallowseverythingkeepsnolosttarget",
+                () -> ValidTargetGameTests::aSpeciesRuleThatAllowsEverythingKeepsNoLostTarget);
+        TEST_FUNCTIONS.register("onpeacefulahuntergoesafteraplayerasonnormal",
+                () -> ValidTargetGameTests::onPeacefulAHunterGoesAfterAPlayerAsOnNormal);
         // F2.1: the path search on land and the drop limits.
         TEST_FUNCTIONS.register("atriceratopshatchlingwalksontoabottomslabandupaoneblockrise",
                 () -> LandPathGameTests::aTriceratopsHatchlingWalksOntoABottomSlabAndUpAOneBlockRise);
@@ -2283,6 +2310,8 @@ public final class GameTestInit {
                 () -> ClimbOutGameTests::ledgesThatAllFailedAreTriedAgain);
         TEST_FUNCTIONS.register("aswimmerthatwaitsbesidetheonlyexitgetsthatwayagain",
                 () -> ClimbOutGameTests::aSwimmerThatWaitsBesideTheOnlyExitGetsThatWayAgain);
+        TEST_FUNCTIONS.register("aheavyanimalonthenearexitleavestheotherexit",
+                () -> ClimbOutGameTests::aHeavyAnimalOnTheNearExitLeavesTheOtherExit);
         TEST_FUNCTIONS.register("fourtriceratopsclimboutatonelowplace",
                 () -> ClimbOutGameTests::fourTriceratopsClimbOutAtOneLowPlace);
     }

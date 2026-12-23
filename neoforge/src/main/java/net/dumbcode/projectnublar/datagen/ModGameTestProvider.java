@@ -26,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.gamerules.GameRuleMap;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
@@ -324,6 +325,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("astartedbitemissesatargettwoblocksbeyonditsreach"),
                     environment("abitestilltakestwentyticks"),
                     environment("ahunterjudgeseachscanonce"),
+                    environment("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside"),
+                    environment("avelociraptordropsatargetthatdies"),
+                    environment("avelociraptordropsatargetthatleavestheworld"),
+                    environment("avelociraptordropsaplayerwhogoestocreative"),
+                    environment("preythatrunsoutoftherangeisletgo"),
+                    environment("therangeholdsforafighttoo"),
+                    environment("ahungryvelociraptorleavesacreativeplayeralone"),
+                    environment("ahuntstartsat34blocksandnotat36"),
+                    environment("aspeciesrulethatallowseverythingkeepsnolosttarget"),
                     environment("athirstyanimalinwaterdrinkswhereitstands"),
                     environment("anadulttyrannosaurusswimstoaplayerinastillboat"),
                     environment("onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload"),
@@ -341,6 +351,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("ahunterclimbsoutafterpreyonthebank"),
                     environment("aherdmateontheledgedoesnotkeepaswimmerinthewater"),
                     environment("fourtriceratopsclimboutatonelowplace"));
+
+    /**
+     * The environment of the test that needs the difficulty Peaceful. Vanilla sets the difficulty
+     * when its batch starts and puts it back at its end; the clock goes back too, as in the
+     * {@link #CLOCK_ENVIRONMENTS}.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> PEACEFUL =
+            environment("onpeacefulahuntergoesafteraplayerasonnormal");
 
     /** The shared environment of the growth and knockback tests that change no shared state. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH = environment("growth");
@@ -1800,6 +1818,20 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("abitestilltakestwentyticks", 200),
             growthTest("ahunterasksforthefencelast", 20),
             ownGrowthTest("ahunterjudgeseachscanonce", 200),
+            // The one test for an attack target (F2.1), registered by GameTestInit.
+            growthTest("atargetcountsbelow35blocksfromfeettofeet", 20),
+            growthTest("atargetinanotherworlddoesnotcount", 20),
+            growthTest("adeadaremovedandacreativetargetdonotcount", 20),
+            trackTest("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside", 200),
+            trackTest("avelociraptordropsatargetthatdies", 200),
+            trackTest("avelociraptordropsatargetthatleavestheworld", 200),
+            trackTest("avelociraptordropsaplayerwhogoestocreative", 200),
+            trackTest("preythatrunsoutoftherangeisletgo", 200),
+            trackTest("therangeholdsforafighttoo", 200),
+            trackTest("ahungryvelociraptorleavesacreativeplayeralone", 200),
+            trackTest("ahuntstartsat34blocksandnotat36", 200),
+            trackTest("aspeciesrulethatallowseverythingkeepsnolosttarget", 200),
+            trackTest("onpeacefulahuntergoesafteraplayerasonnormal", 450),
             // The path search on land and the drop limits (F2.1), registered by GameTestInit.
             growthTest("atriceratopshatchlingwalksontoabottomslabandupaoneblockrise", 400),
             growthTest("atriceratopshatchlingfindsnopathupablockwithacarpetortwosnowlayers", 400),
@@ -1966,6 +1998,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("awalkthatgetsnowhereleadstoanotherledge", 700),
             ownGrowthTest("ledgesthatallfailedaretriedagain", 600),
             ownGrowthTest("aswimmerthatwaitsbesidetheonlyexitgetsthatwayagain", 100),
+            ownGrowthTest("aheavyanimalonthenearexitleavestheotherexit", 4000),
             ownGrowthTest("fourtriceratopsclimboutatonelowplace", 5000));
 
     private static TestEntry caveTest(String id) {
@@ -1989,6 +2022,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /** A growth test with a fire: vanilla's barrier roof keeps off the rain, which puts a fire out. */
     private static TestEntry dryGrowthTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GROWTH, true);
+    }
+
+    /** A growth test in the track arena, in an environment of its own, named after the test. */
+    private static TestEntry trackTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.TRACK, maxTicks, environment(id), true, true);
     }
 
     /** A growth test in an environment of its own, named after the test. */
@@ -2031,7 +2069,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * their server config environment ({@code projectnublar:server_config}), the
      * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
      * ({@code projectnublar:common_config_switch}), the {@link #CLOCK_ENVIRONMENTS}, which get
-     * the growth clock environment ({@code projectnublar:growth_clock}), and the
+     * the growth clock environment ({@code projectnublar:growth_clock}), {@link #PEACEFUL}, which
+     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, and the
      * {@link #NO_GRIEFING_ENVIRONMENTS}, which get vanilla's {@code minecraft:game_rules}.
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
@@ -2052,6 +2091,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         }
         if (CLOCK_ENVIRONMENTS.contains(key)) {
             return new GrowthClockTestEnvironment();
+        }
+        if (PEACEFUL.equals(key)) {
+            return new TestEnvironmentDefinition.AllOf(
+                    new TestEnvironmentDefinition.SetDifficulty(Difficulty.PEACEFUL),
+                    new GrowthClockTestEnvironment());
         }
         if (NO_GRIEFING_ENVIRONMENTS.contains(key)) {
             GameRuleMap rules = GameRuleMap.of();

@@ -10,7 +10,6 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -27,7 +26,7 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
             .hasMemory(MemoryModuleTypeInit.HUNTING.get())
             .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
-    protected Predicate<LivingEntity> canAttackPredicate = entity -> entity.isAlive() && (!(entity instanceof Player player)|| !player.getAbilities().invulnerable);
+    private final Predicate<LivingEntity> canAttackPredicate;
     protected LivingEntity toTarget = null;
     /**
      * The visible animals that the last pick judged: the same object until the next scan of the
@@ -37,15 +36,16 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
     protected MemoryModuleType<? extends LivingEntity> priorityTargetMemory = MemoryModuleType.NEAREST_ATTACKABLE;
 
     /**
-     * Sets the rule for a target. The rule must refuse a target behind a fence unless the hunter
+     * Makes a hunt with its rule for a target. The rule must refuse a target behind a fence unless the hunter
      * starves, as {@code Dinosaur.isHuntTarget} does: this behaviour does not ask for the fence a
      * second time, and it does not ask the rule again for the prey that it picked.
+     *
+     * @param canAttackPredicate whether a visible animal may become the prey
      */
-    public SoloHuntingBehaviour<E> attackablePredicate(Predicate<LivingEntity> predicate){
-        this.canAttackPredicate = predicate;
-
-        return this;
+    public SoloHuntingBehaviour(Predicate<LivingEntity> canAttackPredicate) {
+        this.canAttackPredicate = canAttackPredicate;
     }
+
     public SoloHuntingBehaviour<E> useMemory(MemoryModuleType<? extends LivingEntity> memory) {
         this.priorityTargetMemory = memory;
 

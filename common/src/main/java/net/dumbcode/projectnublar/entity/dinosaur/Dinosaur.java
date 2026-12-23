@@ -140,6 +140,7 @@ import net.tslat.smartbrainlib.api.core.sensor.custom.NearbyBlocksSensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearbyLivingEntitySensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearestItemSensor;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -1829,8 +1830,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * The rule for a hunt target. This base rule refuses the animal's own rider, a player for an animal that is not
      * adult, and a target that the species never hunts, or hunts only when it starves ({@link PreyRules#mayHunt}). A
      * species class overrides it with its own rule and keeps a refusal of this one. The hunt never calls it alone:
-     * {@link #isHuntTarget} refuses a dead or dying target, one that no bite can hurt and a player in creative or
-     * spectator mode first, so an override does not have to repeat those tests and cannot drop them.
+     * {@link #isHuntTarget} first refuses a target that does not count ({@link #isValidTarget}) and one that no bite
+     * can hurt, so an override does not have to repeat those tests and cannot drop them.
      */
     public boolean canTarget(LivingEntity target) {
         if (target.getVehicle() == this) {
@@ -1886,45 +1887,63 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Whether the fight drops its target: a dead one, a player in creative or spectator mode, and the prey of a hunt
-     * that ends. A running hunt ends when the hunter is no longer adult, when its species may no longer hunt that prey
-     * ({@link PreyRules#mayHunt}), such as after a data pack reload with another clade, when its stamina bar is empty,
-     * and when it is no longer strong enough for the prey ({@link #isStrongEnoughFor}), such as after a wound. It does
-     * not ask the whole {@link #canTarget}: the enclosure test reads each block between the two. The target of a fight
-     * between two large carnivores is no prey, so the hunt rules do not judge it.
+     * Returns whether an attack target still counts, in a hunt and in a fight: it is alive, in the
+     * same world, inside the follow range, and no player in creative or spectator mode. The prey of the
+     * running hunt must also pass {@link #mayHuntOn}.
+     *
+     * <p>Later packages add their own end of a hunt or a fight to this test and never replace it.
+     *
+     * @param target the target, or an animal that may become one
      */
-    private static boolean dropsAttackTarget(Dinosaur dinosaur, LivingEntity target) {
-        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
-            return true;
+    public final boolean isValidTarget(LivingEntity target) {
+        if (!target.isAlive()
+                || target.level() != this.level()
+                || !EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target)
+                || !SensoryUtil.isInFollowRange(this, target)) {
+            return false;
         }
-        if (target.isDeadOrDying()) {
-            return true;
-        }
-        return target == dinosaur.huntTarget()
-                && (!dinosaur.isAdult()
-                        || DinoNeedsUtils.isExhausted(dinosaur)
-                        || !PreyRules.mayHunt(dinosaur, target)
-                        || !dinosaur.isStrongEnoughFor(target));
+        return target != this.huntTarget || this.mayHuntOn(target);
     }
 
     /**
-     * The hunt's target test (SoloHuntingBehaviour): the one alive and game-mode check that every hunter passes, then
-     * its species rule ({@link #canTarget}). Not a dead or dying animal: the hunt picks from a nearby-entity list that
-     * is rescanned only every 20 ticks, and its score rises as the target's health falls, so without this test a hunter
-     * re-picks its kill on every tick of the death animation. Not a player in creative or spectator mode, whom the
-     * fight would drop at once ({@code InvalidateAttackTarget}). Not a target that no bite can hurt: an armour stand
-     * (vanilla's {@code attackable}, which the wither asks too) or an invulnerable entity. A hungry hunter locked on to
-     * one and picked nothing else. Not a target whose eyes are under water; one that stands in the
-     * shallows is prey.
+     * Whether the running hunt goes on. It ends when the hunter is no longer adult, when its stamina bar is empty,
+     * when its species may no longer hunt that prey ({@link PreyRules#mayHunt}), such as after a data pack reload with
+     * another clade, and when it is no longer strong enough for the prey ({@link #isStrongEnoughFor}), such as after a
+     * wound. It does not ask the whole {@link #canTarget}: the enclosure test reads each block between the two. The
+     * target of a fight between two large carnivores is no prey, so these rules do not judge it.
+     */
+    private boolean mayHuntOn(LivingEntity prey) {
+        return this.isAdult()
+                && !DinoNeedsUtils.isExhausted(this)
+                && PreyRules.mayHunt(this, prey)
+                && this.isStrongEnoughFor(prey);
+    }
+
+    /**
+     * Returns the target that the brain fights, on every difficulty. Vanilla's own rule gives no player
+     * on Peaceful, but Peaceful changes nothing in how a dinosaur behaves.
+     */
+    @Override
+    public @Nullable LivingEntity getTarget() {
+        // Not BrainUtil.getTargetOfEntity: it calls this method.
+        return BrainUtil.getMemory(this, MemoryModuleType.ATTACK_TARGET);
+    }
+
+    /**
+     * The hunt's target test (SoloHuntingBehaviour): the test that each target must pass all the time ({@link
+     * #isValidTarget}), then what counts only at the start of a hunt. Its test for a dead target matters here too: the
+     * hunt picks from a nearby-entity list that is rescanned only every 20 ticks, and its score rises as the target's
+     * health falls, so without it a hunter picks its kill again during the death animation. Not a target that no bite
+     * can hurt: an armour stand (vanilla's {@code attackable}, which the wither asks too) or an invulnerable entity. A
+     * hungry hunter locked on to one and picked nothing else. Not a target whose eyes are under water; one that stands
+     * in the shallows is prey. The species rule ({@link #canTarget}) comes last, because it can read each block between
+     * the two.
      */
     private boolean isHuntTarget(LivingEntity target) {
-        if (!target.isAlive() || target.isDeadOrDying()) {
+        if (!this.isValidTarget(target)) {
             return false;
         }
         if (!target.attackable() || target.isInvulnerable()) {
-            return false;
-        }
-        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;
         }
         if (target.isEyeInFluid(FluidTags.WATER)) {
@@ -2223,8 +2242,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new GettingUpFromRestBehaviour<>(69)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
-                       new SoloHuntingBehaviour<>()
-                                .attackablePredicate(this::isHuntTarget)
+                       new SoloHuntingBehaviour<>(this::isHuntTarget)
                                 .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
                         // 40 blocks out, but only 7 up or down (vanilla's random stroll): a target 40 blocks up
                         // or down is in the air or underground, has no path, and the walk ends after a few steps.
@@ -2247,7 +2265,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public List<? extends BehaviorControl<?>> getFightingBehaviours(Dinosaur owner) {
         return List.of(
-                new InvalidateAttackTarget<Dinosaur>().invalidateIf(Dinosaur::dropsAttackTarget),
+                new InvalidateAttackTarget<Dinosaur>()
+                        .invalidateIf((dinosaur, target) -> !dinosaur.isValidTarget(target)),
                 new SetWalkTargetToAttackTarget<Dinosaur>().speedModifier((attacker, target) -> attacker.runModifier()),
                 new BreakFenceBehaviour<>(20),
                 new BiteAttack(20)
