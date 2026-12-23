@@ -28,8 +28,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>One search looks for a path to the few ledges that are nearest. It remembers the ledges that
  * did not work, so the next search goes on after them: an animal that finds none does not move. It
- * also remembers where a way out failed, because the ledges behind that place have the same way. It
- * forgets both when the animal is at another place, or when all ledges were tried.
+ * also remembers where a way out failed, because the ledges behind that place have the same way. An
+ * exit where it only waited comes after the others. It forgets all this when the animal is at
+ * another place, or when all ledges were tried.
  */
 final class LedgeSearch {
     /** How far from the animal the search goes, in blocks. */
@@ -56,6 +57,9 @@ final class LedgeSearch {
     /** The exits ({@link #findExit}) where the animal did not get out of the water. */
     private final Set<Vec3> failedExits = new HashSet<>();
 
+    /** The exits where the animal waited for others: good ones, but taken last. */
+    private final Set<Vec3> busyExits = new HashSet<>();
+
     /** Where the animal was when it got the last path, or when the lists of failures began. */
     private BlockPos place = BlockPos.ZERO;
 
@@ -80,8 +84,8 @@ final class LedgeSearch {
 
     /**
      * Looks for the shortest path to one of the nearest dry ledges. Loads no chunk. It costs one
-     * path search, and one more for each path over an exit that failed before: at most {@value
-     * #MAX_LEDGES}.
+     * path search, and one more for each path over an exit that failed or was busy before: at most
+     * {@value #MAX_LEDGES}. A path over a busy exit is the answer when these ledges have no other.
      *
      * @return the path, or {@code null} for none
      */
@@ -90,6 +94,7 @@ final class LedgeSearch {
         this.noteEndOfLastWay();
         Set<BlockPos> ledges = this.findNextLedges();
         boolean areLast = ledges.size() < MAX_LEDGES;
+        Path busyWay = null;
         // The count ends the loop when the navigation gives an old path back, as it does in a kick.
         for (int i = 0; i < MAX_LEDGES && !ledges.isEmpty(); i++) {
             Path path = this.animal.getNavigation().createPath(ledges, 0);
@@ -98,9 +103,12 @@ final class LedgeSearch {
             }
             Vec3 exit = this.findExit(path);
             if (exit != null && !this.failedExits.contains(exit)) {
-                this.lastExit = exit;
-                this.place = this.animal.blockPosition();
-                return path;
+                if (!this.busyExits.contains(exit)) {
+                    return this.take(path);
+                }
+                if (busyWay == null) {
+                    busyWay = path;
+                }
             }
             ledges.remove(path.getTarget());
             this.failedLedges.add(path.getTarget().asLong());
@@ -110,7 +118,14 @@ final class LedgeSearch {
             // All were tried: the next search begins with the nearest again.
             this.forget();
         }
-        return null;
+        return busyWay == null ? null : this.take(busyWay);
+    }
+
+    /** Notes a path as the way that the animal takes now. */
+    private Path take(Path path) {
+        this.lastExit = this.findExit(path);
+        this.place = this.animal.blockPosition();
+        return path;
     }
 
     /** The nearest ledges that did not fail yet, at most {@value #MAX_LEDGES}. */
@@ -153,6 +168,7 @@ final class LedgeSearch {
     private void forget() {
         this.failedLedges.clear();
         this.failedExits.clear();
+        this.busyExits.clear();
     }
 
     /**
@@ -170,6 +186,8 @@ final class LedgeSearch {
                     Math.max(Math.abs(wayToExit.x), Math.abs(wayToExit.z)) < AT_EXIT_BLOCKS;
             if (this.wasKickRefused || !hasMoved && !isAtExit) {
                 this.failedExits.add(this.lastExit);
+            } else if (!hasMoved) {
+                this.busyExits.add(this.lastExit);
             }
             // It came here on its way out, so the failures still count.
             this.place = here;

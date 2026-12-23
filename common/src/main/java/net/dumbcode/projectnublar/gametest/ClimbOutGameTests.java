@@ -483,6 +483,32 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The adult stands on the edge of the nearer exit, half over the water, and never goes. The
+     * water is level with the bank, so the young animal swims against it and gets no kick there.
+     */
+    public static void aHeavyAnimalOnTheNearExitLeavesTheOtherExit(GameTestHelper helper) {
+        POND.dig(helper, FLOOR_Y - 1);
+        raiseBank(helper);
+        new Pit(15, 17, 11, 12).clear(helper);
+        new Pit(5, 7, 11, 12).clear(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Dinosaur adult = LandPathGameTests.walker(helper, type, EAST_LEDGE, 1);
+        Vec3 edge = helper.absoluteVec(new Vec3(EAST_LEDGE.getX() - 0.55, FLOOR_Y, 12));
+        adult.setPos(edge);
+        Climber young = Climber.spawn(helper, new BlockPos(12, FLOOR_Y - 2, 11), 0.2);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertSwims(helper, young))
+                .thenWaitUntil(() -> assertOnBank(helper, young))
+                .thenExecute(() -> {
+                    double x = LandPathGameTests.relative(helper, young).x;
+                    helper.assertTrue(x < POND.firstX + 1, "it got out at x " + x);
+                    adult.discard();
+                    end(helper, young);
+                })
+                .thenSucceed();
+    }
+
     /** They climb out one after the other, and each waits in the water for those before it. */
     public static void fourTriceratopsClimbOutAtOneLowPlace(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
@@ -832,9 +858,13 @@ public final class ClimbOutGameTests {
         }
 
         static Climber spawn(GameTestHelper helper, BlockPos pos) {
+            return spawn(helper, pos, 1);
+        }
+
+        static Climber spawn(GameTestHelper helper, BlockPos pos, double fraction) {
             Climber animal = new Climber(helper.getLevel());
             EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
-            GrowthGameTests.place(helper, animal, pos, DefaultBase.cleanGenome(type), 1);
+            GrowthGameTests.place(helper, animal, pos, DefaultBase.cleanGenome(type), fraction);
             animal.setNoAi(false);
             return animal;
         }
