@@ -6,7 +6,7 @@ import static net.dumbcode.projectnublar.incubator.rule.IncubatorRules.EGG_SCALE
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggTimeline;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
@@ -18,15 +18,19 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
+import net.dumbcode.projectnublar.incubator.rule.ArmGeometry;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
 import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
+import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
+import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -43,49 +47,72 @@ import org.joml.Quaternionf;
 final class EggsInNest {
     private static final float PIXELS_PER_BLOCK = 16F;
 
+    /** The last ticks of each turn, in which the claw closes on the egg, turns it and lets go. */
+    private static final int HOLD_TICKS = ArmTimeline.GRIP + ArmTimeline.SPIN + ArmTimeline.RELEASE;
+
+    /** The ticks before the claw closes, in the first and in each next turn of a chain. */
+    private static final int FIRST_GRIP = ArmTimeline.FIRST_TURN_TICKS - HOLD_TICKS;
+
+    private static final int NEXT_GRIP = ArmTimeline.CHAIN_TURN_TICKS - HOLD_TICKS;
+
+    /** The ticks in which an egg comes to rest before the grip, and rocks again after it. */
+    private static final int EASE_TICKS = 10;
+
+    /** How near two wrist points are that are the same but for rounding. */
+    private static final float SAME_POINT_PX = 0.01F;
+
     private final ArmFrame arm = new ArmFrame();
     private final ArmBones bones = new ArmBones();
     private final PlacedEgg[] eggs = new PlacedEgg[EGG_PLACES];
-    private final Quaternionf turn = new Quaternionf();
     private float lidPx;
+
+    /** False while the arm stands in the rest pose of the model, which needs no turned bone. */
+    private boolean armIsOut;
 
     EggsInNest() {
         for (int place = 0; place < EGG_PLACES; place++) {
-            eggs[place] = new PlacedEgg();
+            eggs[place] = new PlacedEgg(EggVisual::stack);
         }
     }
 
     /** Works out the lid, the arm and the eggs of this frame from the synced values. */
     void sample(IncubatorBlockEntity machine, long gameTime, float partialTick) {
         ArmEvent event = machine.armEvent();
-        ArmTimeline.pose(event, gameTime, partialTick, arm);
-        bones.set(arm);
-        lidPx = machine.lid().heightPx(gameTime, partialTick);
+        samplePose(event, machine.lid(), gameTime, partialTick);
 
         boolean assembled = machine.isAssembled();
-        int minTicks = NublarConfig.eggWobbleMinSeconds() * SharedConstants.TICKS_PER_SECOND;
-        int maxTicks = NublarConfig.eggWobbleMaxSeconds() * SharedConstants.TICKS_PER_SECOND;
-        float peak = NublarConfig.eggWobbleDegrees();
-        long seed = machine.getBlockPos().asLong() * EGG_PLACES;
         for (int place = 0; place < EGG_PLACES; place++) {
-            PlacedEgg egg = eggs[place];
-            egg.spot = machine.eggSpot(place);
-            egg.drawing = drawing(machine.eggKind(place), egg.spot != null, assembled);
-            if (egg.drawing == Drawing.NOTHING) {
+            EggSpot spot = machine.eggSpot(place);
+            Drawing drawing = drawing(machine.eggKind(place), spot != null, assembled);
+            if (drawing == Drawing.NOTHING) {
+                eggs[place].hide();
                 continue;
             }
             var type = machine.eggSpecies(place);
-            egg.species = type == null ? null : Dinosaur.speciesProjection(type);
-            egg.spin = spin(event, place, machine.eggSpin(place), gameTime, partialTick);
-            egg.wobble =
-                    wobble(
-                            machine.clock(place).running(),
-                            seed + place,
-                            gameTime,
-                            partialTick,
-                            minTicks,
-                            maxTicks,
-                            peak);
+            boolean clockRuns = machine.clock(place).running();
+            long seed = seed(machine.getBlockPos(), place);
+            eggs[place].show(
+                    drawing,
+                    spot,
+                    type == null ? null : Dinosaur.speciesProjection(type),
+                    spin(event, place, machine.eggSpin(place), gameTime, partialTick),
+                    wobble(event, place, spot, clockRuns, seed, gameTime, partialTick));
+        }
+    }
+
+    /** Works out the lid of this frame, and the arm while it is not at rest. */
+    void samplePose(ArmEvent event, LidLift lid, long gameTime, float partialTick) {
+        lidPx = lid.heightPx(gameTime, partialTick);
+        // No sync tells a client that a return is over.
+        armIsOut =
+                switch (event.kind()) {
+                    case REST -> false;
+                    case TURN -> true;
+                    case RETURN -> !ArmTimeline.over(event, gameTime);
+                };
+        if (armIsOut) {
+            ArmTimeline.pose(event, gameTime, partialTick, arm);
+            bones.set(arm);
         }
     }
 
@@ -120,41 +147,98 @@ final class EggsInNest {
         return inTheClaw ? ArmTimeline.eggSpin(event, gameTime, partialTick) : storedSpin;
     }
 
-    /** Returns the lean of an egg that rocks now and then while its incubation runs. */
+    /**
+     * Returns how freely an egg can rock, from 0 to 1. It comes to rest before the claw closes on
+     * it, stays at rest until the claw has let go, and is free again a moment later.
+     */
+    static float freedom(
+            ArmEvent event, int place, EggSpot spot, long gameTime, float partialTick) {
+        if (event.kind() == ArmEvent.Kind.REST) {
+            return 1;
+        }
+        float ticks = gameTime - event.startGameTime() + partialTick;
+        float freeTicks;
+        if (event.kind() == ArmEvent.Kind.TURN && event.place() == place) {
+            freeTicks = (event.chainStep() == 1 ? FIRST_GRIP : NEXT_GRIP) - ticks;
+        } else if (startsAtGrip(event, spot)) {
+            freeTicks = ticks;
+        } else {
+            return 1;
+        }
+        return (float) Mth.smoothstep(Math.clamp(freeTicks / EASE_TICKS, 0F, 1F));
+    }
+
+    /**
+     * Returns whether the claw starts a move at the grip point of an egg, as {@link ArmSolver#grip}
+     * gives it: it has let go of this egg just now. The next turn of a chain names only its own
+     * egg.
+     */
+    private static boolean startsAtGrip(ArmEvent event, EggSpot spot) {
+        float along =
+                EggShapes.lengthPx(spot.shape()) - ArmGeometry.GRIP_DEPTH_PX + ArmGeometry.HAND_PX;
+        float offX = event.from().x() - (spot.x() + spot.dirX() * along);
+        float offZ = event.from().z() - (spot.z() + spot.dirZ() * along);
+        return Math.abs(offX) < SAME_POINT_PX && Math.abs(offZ) < SAME_POINT_PX;
+    }
+
+    /** Returns the lean of an egg that rocks now and then while it lies free and incubates. */
     static float wobble(
+            ArmEvent event,
+            int place,
+            EggSpot spot,
             boolean clockRuns,
             long seed,
             long gameTime,
-            float partialTick,
-            int minTicks,
-            int maxTicks,
-            float peakDegrees) {
-        return clockRuns
-                ? EggVisual.wobbleDegrees(
-                        seed, gameTime, partialTick, minTicks, maxTicks, peakDegrees)
-                : 0;
+            float partialTick) {
+        if (!clockRuns) {
+            return 0;
+        }
+        float degrees =
+                EggVisual.wobbleDegrees(
+                        seed,
+                        gameTime,
+                        partialTick,
+                        NublarConfig.eggWobbleMinSeconds() * SharedConstants.TICKS_PER_SECOND,
+                        NublarConfig.eggWobbleMaxSeconds() * SharedConstants.TICKS_PER_SECOND,
+                        NublarConfig.eggWobbleDegrees());
+        return degrees * freedom(event, place, spot, gameTime, partialTick);
     }
 
-    private static ItemStack stack(Drawing drawing, @Nullable SpeciesProjection species) {
+    /** Returns the number that gives each egg its own times to rock. */
+    static long seed(BlockPos master, int place) {
+        return master.asLong() * EGG_PLACES + place;
+    }
+
+    /**
+     * Returns the look of an egg. A client that does not know the species draws the model of the
+     * spot in white, so the egg still has the size that the claw closes on.
+     */
+    static EggLook look(Drawing drawing, @Nullable SpeciesProjection species, int shape) {
         Identifier model =
-                species == null ? EggModels.NORMAL : EggModels.orDefault(species.eggModel());
+                species == null ? modelOf(shape) : EggModels.orDefault(species.eggModel());
         int tint = species == null ? LayerColour.MAX_RGB : species.eggTint();
-        return EggVisual.stack(new EggLook(model, tint, true, drawing.crackStage, false));
+        return new EggLook(model, tint, true, drawing.crackStage, false);
+    }
+
+    private static Identifier modelOf(int shape) {
+        for (Identifier model : EggModels.all()) {
+            if (EggShapes.byModelPath(model.getPath()) == shape) {
+                return model;
+            }
+        }
+        return EggModels.NORMAL;
     }
 
     /** Lifts the lid with its glass and its lamp, and turns the arm. */
     void poseBones(BoneSnapshots snapshots) {
-        liftLid(snapshots, lidPx);
-        bones.turn(snapshots);
-    }
-
-    static void liftLid(BoneSnapshots snapshots, float heightPx) {
-        if (heightPx == 0) {
-            return;
+        if (lidPx != 0) {
+            BoneSnapshot lid = snapshots.get("cover").orElse(null);
+            if (lid != null) {
+                lid.setTranslateY(lidPx);
+            }
         }
-        BoneSnapshot lid = snapshots.get("cover").orElse(null);
-        if (lid != null) {
-            lid.setTranslateY(heightPx);
+        if (armIsOut) {
+            bones.turn(snapshots);
         }
     }
 
@@ -166,22 +250,7 @@ final class EggsInNest {
      */
     void submit(ItemModelResolver resolver, PoseStack poses, SubmitNodeCollector tasks, int light) {
         for (PlacedEgg egg : eggs) {
-            if (egg.drawing == Drawing.NOTHING || egg.spot == null) {
-                continue;
-            }
-            egg.resolve(resolver);
-            AABB bounds = egg.item.getModelBoundingBox();
-            poses.pushPose();
-            try {
-                place(poses, egg.spot, egg.spin, egg.wobble, turn);
-                poses.translate(
-                        -(bounds.minX + bounds.maxX) / 2,
-                        -bounds.minY,
-                        -(bounds.minZ + bounds.maxZ) / 2);
-                egg.item.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
-            } finally {
-                poses.popPose();
-            }
+            egg.submit(resolver, poses, tasks, light);
         }
     }
 
@@ -216,51 +285,79 @@ final class EggsInNest {
         poses.scale(EGG_SCALE, EGG_SCALE, EGG_SCALE);
     }
 
-    /** One place of the nest: the values of this frame and the item model of its last egg. */
-    private static final class PlacedEgg {
-        private final LastStack<SpeciesProjection, ItemStack> stacks =
-                new LastStack<>(EggsInNest::stack);
+    /** One place of the nest: the egg of this frame and the item model of the last egg there. */
+    static final class PlacedEgg {
+        private final Function<EggLook, ItemStack> stacks;
         private final ItemStackRenderState item = new ItemStackRenderState();
-        private @Nullable ItemStack resolved;
-        private Drawing drawing = Drawing.NOTHING;
+        private final Quaternionf turn = new Quaternionf();
+
+        /** Null for a place that draws nothing. */
         private @Nullable EggSpot spot;
+
+        private Drawing drawing = Drawing.NOTHING;
         private @Nullable SpeciesProjection species;
         private float spin;
         private float wobble;
 
-        private void resolve(ItemModelResolver resolver) {
-            ItemStack stack = stacks.of(drawing, species);
-            if (stack != resolved) {
-                resolver.updateForTopItem(item, stack, ItemDisplayContext.NONE, null, null, 0);
-                resolved = stack;
-            }
-        }
-    }
+        // What the item model was made for.
+        private Drawing itemDrawing = Drawing.NOTHING;
+        private @Nullable SpeciesProjection itemSpecies;
+        private int itemShape;
 
-    /**
-     * The stack of the last egg that a place showed. A new projection after a species sync can
-     * change its model or its tint.
-     *
-     * @param <S> the species key, compared by identity
-     * @param <T> the stack to reuse
-     */
-    static final class LastStack<S, T> {
-        private final BiFunction<Drawing, @Nullable S, T> create;
-        private Drawing drawing = Drawing.NOTHING;
-        private @Nullable S species;
-        private @Nullable T stack;
-
-        LastStack(BiFunction<Drawing, @Nullable S, T> create) {
-            this.create = create;
+        PlacedEgg(Function<EggLook, ItemStack> stacks) {
+            this.stacks = stacks;
         }
 
-        T of(Drawing nextDrawing, @Nullable S nextSpecies) {
-            if (stack == null || drawing != nextDrawing || species != nextSpecies) {
-                stack = create.apply(nextDrawing, nextSpecies);
-                drawing = nextDrawing;
-                species = nextSpecies;
+        void hide() {
+            spot = null;
+        }
+
+        void show(
+                Drawing newDrawing,
+                EggSpot newSpot,
+                @Nullable SpeciesProjection newSpecies,
+                float spinDegrees,
+                float wobbleDegrees) {
+            drawing = newDrawing;
+            spot = newSpot;
+            species = newSpecies;
+            spin = spinDegrees;
+            wobble = wobbleDegrees;
+        }
+
+        void submit(
+                ItemModelResolver resolver, PoseStack poses, SubmitNodeCollector tasks, int light) {
+            if (spot == null) {
+                return;
             }
-            return stack;
+            resolve(resolver, spot.shape());
+            AABB bounds = item.getModelBoundingBox();
+            poses.pushPose();
+            try {
+                place(poses, spot, spin, wobble, turn);
+                poses.translate(
+                        -(bounds.minX + bounds.maxX) / 2,
+                        -bounds.minY,
+                        -(bounds.minZ + bounds.maxZ) / 2);
+                item.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
+            } finally {
+                poses.popPose();
+            }
+        }
+
+        /**
+         * Makes the item model again when the look changes. A new projection after a species sync
+         * can change the model or the tint.
+         */
+        private void resolve(ItemModelResolver resolver, int shape) {
+            if (itemDrawing == drawing && itemSpecies == species && itemShape == shape) {
+                return;
+            }
+            ItemStack stack = stacks.apply(look(drawing, species, shape));
+            resolver.updateForTopItem(item, stack, ItemDisplayContext.NONE, null, null, 0);
+            itemDrawing = drawing;
+            itemSpecies = species;
+            itemShape = shape;
         }
     }
 }

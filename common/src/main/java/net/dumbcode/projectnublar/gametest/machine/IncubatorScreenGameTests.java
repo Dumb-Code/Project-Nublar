@@ -54,7 +54,9 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
@@ -289,6 +291,64 @@ public final class IncubatorScreenGameTests {
         helper.assertTrue(copy.clock(0).running() && copy.clock(1).running(), "a clock stands");
         helper.assertTrue(copy.isEmpty(), "a stack went to the client");
         helper.succeed();
+    }
+
+    /** The lamp of each bulb, from no bulb to the hot one, reaches the client. */
+    public static void theIncubatorsLampTierIsSyncedWithItsBulb(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        for (int tier = 0; tier < 4; tier++) {
+            bulb(incubator, bulbs().get(tier));
+            tick(helper, incubator);
+            helper.assertValueEqual(client(helper, incubator).lampTier(), tier, "the lamp");
+        }
+        helper.succeed();
+    }
+
+    /** A stalled Incubator goes dark, with one puff at the loss and two more in 20 ticks. */
+    public static void anIncubatorWithNoPowerIsDarkAndPuffsSmoke(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, MASTER);
+        var players = helper.getLevel().players();
+        var incubator = ready(helper, MASTER);
+        tick(helper, incubator);
+        helper.assertTrue(incubator.isPowered() && !incubator.isDark(), "dark with power");
+        players.add(player);
+        try {
+            ticksWithNoPower(helper, incubator, 20);
+        } finally {
+            players.remove(player);
+        }
+        helper.assertTrue(client(helper, incubator).isDark(), "the client's Incubator is lit");
+        helper.assertValueEqual(puffs(player, incubator), 1, "puffs at the power loss");
+
+        // The player leaves the list again before a check that can fail.
+        int[] counts = new int[2];
+        helper.startSequence()
+                .thenExecuteAfter(19, () -> counts[0] = puffs(player, incubator))
+                .thenExecuteAfter(1, () -> counts[1] = puffs(player, incubator))
+                .thenExecute(() -> players.remove(player))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(counts[0], 2, "puffs after 19 ticks");
+                    helper.assertValueEqual(counts[1], 3, "puffs after 20 ticks");
+                    helper.assertTrue(incubator.isDark(), "lit after the last puff");
+                })
+                .thenSucceed();
+        players.add(player);
+    }
+
+    /** Counts the puffs over the middle of a north-facing Incubator, not those of other tests. */
+    private static int puffs(ServerPlayer player, IncubatorBlockEntity incubator) {
+        var master = incubator.getBlockPos();
+        Vec3 middle = new Vec3(master.getX(), 0, master.getZ() + 0.5);
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        int count = 0;
+        for (var packet : connection.sent()) {
+            if (packet instanceof ClientboundLevelParticlesPacket puff
+                    && puff.getParticle() == ParticleTypes.LARGE_SMOKE
+                    && middle.closerThan(new Vec3(puff.getX(), 0, puff.getZ()), 0.1)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** An Incubator with nothing to do is silent. */

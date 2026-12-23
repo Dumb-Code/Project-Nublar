@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
@@ -91,7 +92,12 @@ final class BakedIncubator {
 
     /** Returns where a point of a pose is drawn, as numbers of the file. */
     static double[] toFile(PoseStack poses, Vector3f point) {
-        Vector3f drawn = poses.last().pose().transformPosition(point);
+        return toFile(poses.last().pose(), point);
+    }
+
+    /** As the other one, for a pose that was kept. */
+    static double[] toFile(Matrix4fc pose, Vector3f point) {
+        Vector3f drawn = pose.transformPosition(point);
         return new double[] {
             -drawn.x * PIXELS_PER_BLOCK, drawn.y * PIXELS_PER_BLOCK, drawn.z * PIXELS_PER_BLOCK
         };

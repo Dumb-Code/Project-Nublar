@@ -3,10 +3,12 @@ package net.dumbcode.projectnublar.client.incubator;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
@@ -24,23 +26,28 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The placed parts, the glass dome with its lift, the arm, and the nest with its leaves and eggs.
- * Client render thread only.
+ * The placed parts, the glass dome with its lift, the arm, the nest with its leaves and eggs, and
+ * the lights: the lamp under the lid cap and the screen on the arm base. Client render thread only.
  */
 public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntity> {
-    private static final MachineLook LOOK =
+    static final MachineLook LOOK =
             new MachineLook(
                     Constants.modLoc("block/incubator"),
-                    Constants.modLoc("textures/block/incubator_opaque.png"),
-                    null,
-                    null);
+                    IncubatorLooks.file("opaque"),
+                    IncubatorLooks.file("dark"),
+                    IncubatorLooks.glowMask(0, null));
 
-    private static final Identifier GLASS = Constants.modLoc("textures/block/incubator_glass.png");
+    static final Identifier DYE_MASK = IncubatorLooks.file("dye_mask");
+    private static final Identifier LIGHTS_OFF = IncubatorLooks.file("lights_off");
+    private static final Identifier GLASS = IncubatorLooks.file("glass");
+    private static final Identifier GLASS_MASK = IncubatorLooks.file("glass_mask");
+    private static final Identifier GLINTS = IncubatorLooks.file("glass_glint");
+    private static final float UNLIT_SHADE = 0.835F;
 
     /** The leaf strips that show while plant matter is in. */
     private static final String BEDDING_BONE = "bedding";
 
-    static final DataTicket<Boolean> BEDDED =
+    private static final DataTicket<Boolean> BEDDED =
             DataTicket.create("projectnublar_incubator_bedded", Boolean.class);
 
     private static final RenderPassInfo.BoneUpdater<BlockEntityRenderState> HIDE_BEDDING =
@@ -59,14 +66,58 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
 
     /** Uses the shared renderer for the four-cell model. */
     public IncubatorRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, LOOK);
+        super(context, LOOK, DYE_MASK);
         itemModelResolver = context.itemModelResolver();
     }
 
-    /** The dome, whose pixels the opaque texture leaves out. */
+    /** Leaves the lamp and the screen unlit under their glow during a power change. */
+    @Override
+    protected Identifier lightsOffTexture() {
+        return LIGHTS_OFF;
+    }
+
+    /** Darkens the body dye with the housing. */
+    @Override
+    protected int tintColour(IncubatorBlockEntity machine, boolean darkTexture) {
+        return MachineDyeTint.bodyTint(machine.dye().body(), darkTexture, UNLIT_SHADE);
+    }
+
+    /** The dome with no dye, whose pixels the opaque texture leaves out. */
     @Override
     protected Identifier seeThroughTexture() {
         return GLASS;
+    }
+
+    @Override
+    protected Identifier glassMask() {
+        return GLASS_MASK;
+    }
+
+    @Override
+    protected int glassColour(IncubatorBlockEntity machine) {
+        return IncubatorLooks.glassColour(machine.dye().glass());
+    }
+
+    @Override
+    protected Identifier glintTexture() {
+        return GLINTS;
+    }
+
+    @Override
+    protected int glintColour(IncubatorBlockEntity machine) {
+        return IncubatorLooks.glintColour(machine.dye().glass());
+    }
+
+    /** Changes the colour of a screen that would blend into the dyed body. */
+    @Override
+    protected List<Identifier> shadeOverlays(IncubatorBlockEntity machine, boolean darkTexture) {
+        return IncubatorLooks.overlays(machine.dye().body(), darkTexture);
+    }
+
+    /** Gives the lamp the colour of its bulb. */
+    @Override
+    protected Identifier glowMask(IncubatorBlockEntity machine) {
+        return IncubatorLooks.glowMask(machine.lampTier(), machine.dye().body());
     }
 
     /**
@@ -101,7 +152,21 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
             IncubatorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         IncubatorView view = (IncubatorView) renderState.getGeckolibData(SCREEN_STATE);
         var level = machine.getLevel();
-        view.nest.sample(machine, level == null ? 0 : level.getGameTime(), partialTick);
+        long gameTime = level == null ? 0 : level.getGameTime();
+        view.nest.sample(machine, gameTime, partialTick);
+        view.screen.sample(machine, view.housingLight(), gameTime, partialTick);
+    }
+
+    /** Draws the progress on the screen. Its colours have the fade of a power change in them. */
+    @Override
+    protected void submitScreenLayer(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks,
+            ScreenState screens) {
+        IncubatorScreens screen = ((IncubatorView) screens).screen;
+        if (screen.paints()) {
+            screen.submitWhole(pass, tasks, SCREEN_ORDER, STEADY_GLOW);
+        }
     }
 
     @Override
@@ -144,5 +209,6 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
 
     private static final class IncubatorView extends ScreenState {
         private final EggsInNest nest = new EggsInNest();
+        private final IncubatorScreens screen = new IncubatorScreens(this);
     }
 }

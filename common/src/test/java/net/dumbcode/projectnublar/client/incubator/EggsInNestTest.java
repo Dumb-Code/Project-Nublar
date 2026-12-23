@@ -5,15 +5,23 @@ import static net.dumbcode.projectnublar.client.incubator.EggsInNest.Drawing.NOT
 import static net.dumbcode.projectnublar.client.incubator.EggsInNest.Drawing.WHOLE;
 import static net.dumbcode.projectnublar.client.incubator.EggsInNest.drawing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonElement;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.client.incubator.EggsInNest.PlacedEgg;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
 import net.dumbcode.projectnublar.incubator.rule.ArmSolver;
@@ -22,8 +30,21 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,11 +54,19 @@ final class EggsInNestTest {
     private static final double TRAY_Y = 19;
     private static final List<String> MODELS =
             List.of("round", "tall_3", "normal", "velociraptor", "tyrannosaurus");
+    private static final List<double[]> NO_CORNERS = List.of();
 
     // The defaults of the three wobble values: 30 and 90 seconds, 4 degrees.
     private static final int MIN_TICKS = 600;
     private static final int MAX_TICKS = 1800;
     private static final float PEAK_DEGREES = 4;
+
+    /** The egg of place 0, which rocks from tick 7,400 to 7,420, and an egg beside it. */
+    private static final EggSpot EGG = EggSpot.of(13.5F, -6.5F, 80, 45, EggShapes.ROUND);
+
+    private static final EggSpot OTHER_EGG = EggSpot.of(13.5F, 6.5F, 80, 45, EggShapes.NORMAL);
+    private static final BlockPos MASTER = new BlockPos(0, 64, 0);
+    private static final long SEED = EggsInNest.seed(MASTER, 0);
 
     @BeforeAll
     static void bootstrap() {
@@ -87,7 +116,116 @@ final class EggsInNestTest {
     }
 
     private static float wobble(boolean clockRuns, long tick) {
-        return EggsInNest.wobble(clockRuns, 7, tick, 0, MIN_TICKS, MAX_TICKS, PEAK_DEGREES);
+        return EggsInNest.wobble(ArmEvent.AT_REST, 0, EGG, clockRuns, 7, tick, 0);
+    }
+
+    /** Returns the lean of an egg that no claw comes near. */
+    private static float freeWobble(int place, long seed, long time) {
+        return EggsInNest.wobble(ArmEvent.AT_REST, place, EGG, true, seed, time, 0);
+    }
+
+    /** The clock of an egg runs on in the claw, and this egg would rock from tick 80 to 100. */
+    @Test
+    void anEggDoesNotRockFromTheGripToTheReleaseWhileItsClockRuns() {
+        long start = 7320;
+        ArmEvent event = move(ArmEvent.Kind.TURN, 0, start, 1, HandPose.REST, EGG);
+        assertEquals(-4, freeWobble(0, SEED, start + 95), 0.01);
+        assertNotEquals(0, EggsInNest.wobble(event, 0, EGG, true, SEED, start + 84, 0));
+
+        long otherSeed = EggsInNest.seed(MASTER, 1);
+        for (int tick = 0; tick < ArmTimeline.FIRST_TURN_TICKS; tick++) {
+            long time = start + tick;
+            if (tick <= 75 || tick >= 85) {
+                float expected = tick <= 75 ? freeWobble(0, SEED, time) : 0;
+                float drawn = EggsInNest.wobble(event, 0, EGG, true, SEED, time, 0);
+                assertEquals(expected, drawn, 0.0001, "tick " + tick);
+            }
+
+            // The turn of one egg does not hold the others.
+            float other = EggsInNest.wobble(event, 1, OTHER_EGG, true, otherSeed, time, 0);
+            assertEquals(freeWobble(1, otherSeed, time), other);
+        }
+    }
+
+    /** The claw closes from tick 85 of a first turn, and from tick 40 of each next one. */
+    @Test
+    void anEggComesToRestBeforeTheGripAndIsFreeAgainAfterTheRelease() {
+        for (int chainStep = 1; chainStep <= 3; chainStep++) {
+            int grip = chainStep == 1 ? 85 : 40;
+            int end = grip + 70;
+            ArmEvent event = turn(EGG, 0, chainStep, 0);
+            assertEquals(1, freedom(event, grip - 10));
+            assertEquals(0.5F, freedom(event, grip - 5), 0.001);
+            assertEquals(0, freedom(event, grip));
+            assertEquals(0, freedom(event, end - 1));
+
+            for (ArmEvent next : movesAfter(event, end)) {
+                assertEquals(0, freedom(next, end));
+                assertEquals(0.5F, freedom(next, end + 5), 0.001);
+                assertEquals(1, freedom(next, end + 10));
+                assertEquals(1, freedom(next, end + 2000));
+            }
+        }
+        assertEquals(1, freedom(ArmEvent.AT_REST, 120));
+    }
+
+    private static float freedom(ArmEvent event, long time) {
+        return EggsInNest.freedom(event, 0, EGG, time, 0);
+    }
+
+    /** Returns the two moves that can follow a turn: to the next egg of the chain, and back. */
+    private static List<ArmEvent> movesAfter(ArmEvent turn, long time) {
+        ArmFrame hand = new ArmFrame();
+        ArmTimeline.pose(turn, time, 0, hand);
+        HandPose from = hand.toHandPose();
+        return List.of(
+                move(ArmEvent.Kind.TURN, 1, time, turn.chainStep() + 1, from, OTHER_EGG),
+                move(ArmEvent.Kind.RETURN, 0, time, turn.chainStep(), from, EGG));
+    }
+
+    @Test
+    void anEggThatRocksDoesNotSnapAtTheGripOrAtTheRelease() {
+        checkNoSnap(PEAK_DEGREES);
+
+        CommentedConfig file = CommentedConfig.inMemory();
+        NublarConfig.SERVER_SPEC.correct(file);
+        file.set("incubation.egg_wobble_degrees", 15.0);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+        try {
+            checkNoSnap(15);
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
+    /** Lets the grip and then the release come at each tick of one wobble, from 7,400 to 7,420. */
+    private static void checkNoSnap(float peakDegrees) {
+        float widest = 0;
+        for (int tick = 7395; tick <= 7425; tick++) {
+            for (int start : new int[] {tick - 85, tick - 155}) {
+                ArmEvent turn = move(ArmEvent.Kind.TURN, 0, start, 1, HandPose.REST, EGG);
+                for (ArmEvent next : movesAfter(turn, start + 155)) {
+                    widest = Math.max(widest, checkSteps(turn, next, peakDegrees));
+                }
+            }
+        }
+        assertEquals(peakDegrees, widest, 0.01, "no egg rocked");
+    }
+
+    /** Checks the steps between half ticks and returns the widest lean. */
+    private static float checkSteps(ArmEvent turn, ArmEvent next, float peakDegrees) {
+        float widest = 0;
+        float last = 0;
+        for (int half = 0; half < 400; half++) {
+            long time = turn.startGameTime() + half / 2;
+            ArmEvent event = time < next.startGameTime() ? turn : next;
+            float lean = EggsInNest.wobble(event, 0, EGG, true, SEED, time, half % 2 / 2F);
+            // A free wobble alone takes steps of up to 0.16 of its peak.
+            assertEquals(last, lean, 0.25 * peakDegrees, event.kind() + " at " + time);
+            widest = Math.max(widest, Math.abs(lean));
+            last = lean;
+        }
+        return widest;
     }
 
     @Test
@@ -118,19 +256,159 @@ final class EggsInNestTest {
                 0);
     }
 
+    private static ArmEvent move(
+            ArmEvent.Kind kind, int place, long start, int chainStep, HandPose from, EggSpot spot) {
+        float grip = EggShapes.gripDegrees(spot.shape());
+        return new ArmEvent(kind, place, start, chainStep, from, ArmSolver.grip(spot), grip, 0, 0);
+    }
+
+    /** Each look makes one stack and one item model, however many frames show it. */
     @Test
     void theSameKindAndSpeciesKeepTheirStackObject() {
-        var stacks = new EggsInNest.LastStack<Object, Object>((_, _) -> new Object());
-        Object tyrannosaurus = new Object();
-        Object velociraptor = new Object();
-        Object first = stacks.of(WHOLE, tyrannosaurus);
-        assertSame(first, stacks.of(WHOLE, tyrannosaurus));
+        List<EggLook> looks = new ArrayList<>();
+        PlacedEgg egg = placedEgg(looks);
+        EggItems items = new EggItems(NO_CORNERS);
+        SpeciesProjection first = species(EggModels.TYRANNOSAURUS, 0x123456);
+        SpeciesProjection second = species(EggModels.VELOCIRAPTOR, 0x654321);
+        EggSpot spot = EggSpot.of(12, 0, 80, 0, EggShapes.TYRANNOSAURUS);
 
-        Object other = stacks.of(WHOLE, velociraptor);
-        assertNotSame(first, other);
-        Object dead = stacks.of(CRACKED, velociraptor);
-        assertNotSame(other, dead);
-        assertSame(dead, stacks.of(CRACKED, velociraptor));
+        draw(egg, items, WHOLE, spot, first);
+        draw(egg, items, WHOLE, EggSpot.of(9, 3, 70, 15, EggShapes.TYRANNOSAURUS), first);
+        assertEquals(
+                List.of(new EggLook(EggModels.TYRANNOSAURUS, 0x123456, true, 0, false)), looks);
+        draw(egg, items, WHOLE, spot, second);
+        draw(egg, items, CRACKED, spot, second);
+        assertEquals(
+                new EggLook(EggModels.VELOCIRAPTOR, 0x654321, true, 2, false), looks.getLast());
+        assertEquals(3, looks.size());
+
+        egg.hide();
+        assertEquals(0, submit(egg, items).size());
+        draw(egg, items, CRACKED, spot, second);
+        assertEquals(3, looks.size());
+
+        // With no species the spot alone decides the model.
+        draw(egg, items, WHOLE, spot, null);
+        draw(egg, items, WHOLE, EggSpot.of(12, 0, 80, 0, EggShapes.ROUND), null);
+        draw(egg, items, WHOLE, EggSpot.of(12, 0, 80, 0, EggShapes.ROUND), null);
+        assertEquals(new EggLook(EggModels.ROUND, 0xFFFFFF, true, 0, false), looks.getLast());
+        assertEquals(5, looks.size());
+        assertEquals(5, items.resolved);
+    }
+
+    @Test
+    void anEggOfAnUnknownSpeciesHasTheModelOfItsSpotInWhite() {
+        for (int shape = 0; shape < MODELS.size(); shape++) {
+            EggLook look = EggsInNest.look(WHOLE, null, shape);
+            assertEquals(MODELS.get(shape), look.eggModel().getPath());
+            assertEquals(0xFFFFFF, look.tintRgb());
+        }
+    }
+
+    /** The item model goes to the collector with its base centre on the spot, at half its size. */
+    @Test
+    void theSubmittedItemStandsOnItsBaseCentre() throws IOException {
+        for (int shape = 0; shape < MODELS.size(); shape++) {
+            EggSpot spot = EggSpot.of(15, -4, 60, 30, shape);
+            EggItems items = new EggItems(eggCorners(shape));
+            List<Matrix4f> poses = draw(placedEgg(new ArrayList<>()), items, WHOLE, spot, null);
+            assertEquals(1, poses.size());
+
+            // The space of the model file: a block wide, with the egg on the middle of its floor.
+            double length = EggShapes.lengthPx(shape);
+            float top = (float) (2 * length / 16);
+            double[] base = BakedIncubator.toFile(poses.getFirst(), new Vector3f(0.5F, 0, 0.5F));
+            double[] end = BakedIncubator.toFile(poses.getFirst(), new Vector3f(0.5F, top, 0.5F));
+            String name = MODELS.get(shape);
+            assertEquals(15, base[0], TOLERANCE_PX, name);
+            assertEquals(ArmSolver.baseY(spot), base[1], TOLERANCE_PX, name);
+            assertEquals(-4, base[2], TOLERANCE_PX, name);
+            assertEquals(base[0] + spot.dirX() * length, end[0], TOLERANCE_PX, name);
+            assertEquals(base[1] + spot.dirY() * length, end[1], TOLERANCE_PX, name);
+            assertEquals(base[2] + spot.dirZ() * length, end[2], TOLERANCE_PX, name);
+        }
+    }
+
+    /** Returns a place that keeps each look in a list. The mod's items are not registered here. */
+    private static PlacedEgg placedEgg(List<EggLook> looks) {
+        return new PlacedEgg(look -> {
+            looks.add(look);
+            return ItemStack.EMPTY;
+        });
+    }
+
+    private static SpeciesProjection species(Identifier eggModel, int tint) {
+        return new SpeciesProjection(
+                Constants.modLoc("test"), 1, "", List.of(), Optional.of(eggModel), tint, 1);
+    }
+
+    private static List<Matrix4f> draw(
+            PlacedEgg egg,
+            EggItems items,
+            EggsInNest.Drawing drawing,
+            EggSpot spot,
+            @Nullable SpeciesProjection species) {
+        egg.show(drawing, spot, species, 0, 0);
+        return submit(egg, items);
+    }
+
+    /** Returns the pose of each item layer that the egg submits. */
+    private static List<Matrix4f> submit(PlacedEgg egg, EggItems items) {
+        List<Matrix4f> poses = new ArrayList<>();
+        var tasks =
+                new SubmitNodeStorage() {
+                    @Override
+                    public void submitItem(
+                            PoseStack poseStack,
+                            ItemDisplayContext context,
+                            int light,
+                            int overlay,
+                            int outline,
+                            int[] tints,
+                            List<BakedQuad> quads,
+                            ItemStackRenderState.FoilType foil) {
+                        poses.add(new Matrix4f(poseStack.last().pose()));
+                    }
+                };
+        egg.submit(items, new PoseStack(), tasks, 0);
+        return poses;
+    }
+
+    /** Stands in for the client's item models: one layer with these corners for each stack. */
+    private static final class EggItems extends ItemModelResolver {
+        private final Vector3fc[] corners;
+        private int resolved;
+
+        /**
+         * Makes the models.
+         *
+         * @param corners the corners of the egg from its base centre, in pixels
+         */
+        EggItems(List<double[]> corners) {
+            super(null);
+            this.corners =
+                    corners.stream()
+                            .map(corner ->
+                                    new Vector3f(
+                                                    (float) corner[0] + 8,
+                                                    (float) corner[1],
+                                                    (float) corner[2] + 8)
+                                            .div(16))
+                            .toArray(Vector3fc[]::new);
+        }
+
+        @Override
+        public void updateForTopItem(
+                ItemStackRenderState output,
+                ItemStack item,
+                ItemDisplayContext context,
+                @Nullable Level level,
+                @Nullable ItemOwner owner,
+                int seed) {
+            resolved++;
+            output.clear();
+            output.newLayer().setExtents(() -> corners);
+        }
     }
 
     @Test
