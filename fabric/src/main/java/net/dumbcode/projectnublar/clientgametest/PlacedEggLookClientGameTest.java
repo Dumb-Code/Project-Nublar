@@ -722,7 +722,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             require(camera.distanceTo(eye) < PLACE_TOLERANCE, camera + " is not at " + eye);
         }
 
-        private static double distance(Minecraft client, AABB box, Vec3 direction) {
+        static double distance(Minecraft client, AABB box, Vec3 direction) {
             Vec3 back = direction.normalize();
             Vec3 right = new Vec3(-back.z, 0, back.x).normalize();
             Vec3 up = back.cross(right).normalize();

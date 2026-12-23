@@ -41,8 +41,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     private static final UUID LIVING_RAPTOR = new UUID(0, 2);
     private static final int DAYS_WITHOUT_FOOD = 2;
     private static final int DAYS_WITHOUT_WATER = 1;
-    /** The length of the death clip, 1.75 seconds: after it the raptor is a carcass. */
-    private static final int DEATH_TICKS = 35;
+    /** The death of a raptor, its clip of 35 ticks and 8 more: after it the raptor is a carcass. */
+    private static final int DEATH_TICKS = 43;
     /** From the death to its picture: the raptor falls, and there is time left to save it as it dies. */
     private static final int DEATH_PICTURE_TICKS = 10;
     /** Longer than the death clip, so the raptor that was saved as it died is a carcass. */

@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -199,7 +200,8 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
 
     private static void captureHatched(Playtest test, UUID id) {
         test.fixture.hold(ItemStack.EMPTY);
-        test.context.waitTicks(CAMERA_SETTLE_TICKS);
+        // The shell hides the hatchling until it goes.
+        test.context.waitTicks(EggOpening.LIFE_TICKS + CAMERA_SETTLE_TICKS);
         HatchView view = test.context.computeOnClient(client -> sideView(client, id));
         double eyeHeight =
                 test.world

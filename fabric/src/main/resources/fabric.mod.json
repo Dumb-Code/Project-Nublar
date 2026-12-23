@@ -132,7 +132,13 @@
             "net.dumbcode.projectnublar.clientgametest.EggPrinterBuildAndPrintClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggPrinterDyesClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineDyesAndPrinterCraftsClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GrowthClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.RaisedToAdultClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CarcassClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CullingClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MotionClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SwimEdgeClientGameTest"
         ]
     },
     "depends": {

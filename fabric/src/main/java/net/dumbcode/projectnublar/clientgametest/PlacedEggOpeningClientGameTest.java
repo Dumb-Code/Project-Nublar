@@ -86,8 +86,9 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                     cracks(scene);
                 }
                 try (Restore _ = scene.processor.window(OPENING_WINDOW)) {
-                    opening(scene, Species.VELOCIRAPTOR);
-                    opening(scene, Species.TYRANNOSAURUS);
+                    for (Species species : Species.values()) {
+                        opening(scene, species);
+                    }
                 }
             }
         }

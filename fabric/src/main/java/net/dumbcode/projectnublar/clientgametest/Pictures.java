@@ -4,7 +4,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -305,7 +304,7 @@ final class Pictures {
     }
 
     /** Hands each drawn item face to the collector and draws nothing. */
-    private static final class FaceReader implements VertexConsumer {
+    private static final class FaceReader extends VertexReader {
         private final ItemCollector items;
 
         private FaceReader(ItemCollector items) {
@@ -315,46 +314,6 @@ final class Pictures {
         @Override
         public void putBakedQuad(PoseStack.Pose pose, BakedQuad quad, QuadInstance look) {
             this.items.add(pose, quad);
-        }
-
-        @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int colour) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setLineWidth(float width) {
-            return this;
         }
     }
 }
