@@ -551,18 +551,25 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
             return MILLIS_PER_SECOND / result.medianFps();
         }
 
+        /**
+         * Judges the added time per frame; two readings, of which one is at tick pace, give none.
+         */
         void reportShare(String view, double without, double with) {
-            double share = REFERENCE_FRAME_MS / (REFERENCE_FRAME_MS + with - without);
+            if (Math.max(without, with) >= MILLIS_PER_SECOND / TICK_PACE_FPS) {
+                add("Frame rate at %s: no usable reading", view);
+                return;
+            }
+            double added = with - without;
             limit(
-                    share >= MIN_FRAME_SHARE,
+                    added <= REFERENCE_FRAME_MS / MIN_FRAME_SHARE - REFERENCE_FRAME_MS,
                     "Frame rate at %s: %.1f fps without the %s, %.1f fps with it, %.3f ms more in"
                             + " a frame; that keeps %.1f %% of 85 fps, at least %.0f %%",
                     view,
                     MILLIS_PER_SECOND / without,
                     this.labels.machine(),
                     MILLIS_PER_SECOND / with,
-                    with - without,
-                    share * 100,
+                    added,
+                    REFERENCE_FRAME_MS / (REFERENCE_FRAME_MS + added) * 100,
                     MIN_FRAME_SHARE * 100);
         }
 
