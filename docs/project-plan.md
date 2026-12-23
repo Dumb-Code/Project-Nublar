@@ -44,10 +44,9 @@ These packages are not done yet. The numbers are the build order: no package wai
 | F1.12 Lab recipes and advancements | F1.8 |
 | F1.14 Fixes to the finished lab | F1.8 |
 | F1.15 The lab works while you are away | F1.8, F1.14 |
-| F2.1 Species core | Nothing. It is in work |
-| F2.2 Herd travel | F2.1 |
-| F2.3 Behaviour model and gene effects | F2.1, F2.2 |
-| F2.4 Appearance | F2.1 |
+| F2.2 Herd travel | Nothing. Its task plan is written |
+| F2.3 Behaviour model and gene effects | F2.2 |
+| F2.4 Appearance | Nothing. Its task plan is in work |
 | F2.5 Clip timing and baked poses | F1.14, F2.3, F2.4 |
 | F2.6 Body parts that take hits | F2.4, F2.5 |
 | F2.7 Attacks | F2.3, F2.5, F2.6 |
@@ -55,7 +54,7 @@ These packages are not done yet. The numbers are the build order: no package wai
 | F2.9 Legs, necks and tails on terrain | F2.5, F2.6 |
 | F2.10 Animation clips | F2.5 |
 | F2.11 Head, tail and body motion | F2.9, F2.10 |
-| F2.12 Needs, stress and sleep | F2.1, F2.2, F2.3, F2.6, F2.10 |
+| F2.12 Needs, stress and sleep | F2.2, F2.3, F2.6, F2.10 |
 | F2.13 Food, water and shared feeding | F2.11, F2.12 |
 | F2.14 Dust, footprints, water and breath | F2.10, F2.11, F2.13 |
 | F2.15 Sounds | F2.10, F2.14 |
@@ -63,7 +62,7 @@ These packages are not done yet. The numbers are the build order: no package wai
 | F2.17 Contentment and hover box | F2.2, F2.12, F2.13, F2.16 |
 | F2.18 Calls, leaders and rivals | F2.12, F2.15, F2.17 |
 | F2.19 Hunting | F2.13, F2.16, F2.18 |
-| F2.20 Special genes and dinosaur DNA | F2.1, F2.12 |
+| F2.20 Special genes and dinosaur DNA | F2.12 |
 | F2.21 Detection, warnings, fight or flee | F2.6, F2.7, F2.17, F2.18, F2.19, F2.20 |
 | F2.22 Breeding, nests and young | F2.4, F2.17, F2.21 |
 | F2.23 Keepers and hand-feeding | F2.13, F2.21 |
