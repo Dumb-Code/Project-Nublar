@@ -160,9 +160,9 @@ public final class WaterPathGameTests {
     }
 
     private static void takesTheLane(GameTestHelper helper, double toll, boolean isOneCrossing) {
-        fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 1, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
         for (int z : new int[] {MIDDLE_ROW - 1, MIDDLE_ROW + 1}) {
-            fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 1, z, z, Blocks.AIR);
+            fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 2, z, z, Blocks.AIR);
         }
         fillWater(helper, 8, 15, MIDDLE_ROW - 1, MIDDLE_ROW - 1, 1);
         fillWater(helper, 8, 9, MIDDLE_ROW + 1, MIDDLE_ROW + 1, 1);
@@ -268,12 +268,12 @@ public final class WaterPathGameTests {
      * water in which the animal wades makes no shore. NeoForge asks for the real water there.
      */
     public static void aWadePlaceAndAShoreHaveTheTypeOfTheRule(GameTestHelper helper) {
-        fill(helper, 3, 20, FLOOR_Y, FLOOR_Y + 1, FIRST_ROW, LAST_ROW, Blocks.STONE);
-        fill(helper, 3, 20, FLOOR_Y, FLOOR_Y + 1, MIDDLE_ROW, MIDDLE_ROW, Blocks.AIR);
+        fill(helper, 3, 20, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fill(helper, 3, 20, FLOOR_Y, FLOOR_Y + 2, MIDDLE_ROW, MIDDLE_ROW, Blocks.AIR);
         fillWater(helper, 7, 9, MIDDLE_ROW, MIDDLE_ROW, 1);
         int side = MIDDLE_ROW + 1;
         fillWater(helper, 14, 15, side, side, DEEP);
-        fill(helper, 14, 15, FLOOR_Y, FLOOR_Y + 1, side, side, Blocks.AIR);
+        fill(helper, 14, 15, FLOOR_Y, FLOOR_Y + 2, side, side, Blocks.AIR);
         Dinosaur raptor =
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), BEFORE_STREAMS, 1);
         helper.startSequence()
@@ -350,10 +350,10 @@ public final class WaterPathGameTests {
     public static void aThirstyAnimalRetriesOnTheWayToItsWater(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
         int back = MIDDLE_ROW + 3;
-        fill(helper, 1, LAST_ROW, FLOOR_Y, FLOOR_Y + 1, FIRST_ROW, LAST_ROW, Blocks.STONE);
-        fill(helper, 4, 16, FLOOR_Y, FLOOR_Y + 1, MIDDLE_ROW, MIDDLE_ROW, Blocks.AIR);
-        fill(helper, 16, 16, FLOOR_Y, FLOOR_Y + 1, MIDDLE_ROW, back, Blocks.AIR);
-        fill(helper, 4, 16, FLOOR_Y, FLOOR_Y + 1, back, back, Blocks.AIR);
+        fill(helper, 1, LAST_ROW, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fill(helper, 4, 16, FLOOR_Y, FLOOR_Y + 2, MIDDLE_ROW, MIDDLE_ROW, Blocks.AIR);
+        fill(helper, 16, 16, FLOOR_Y, FLOOR_Y + 2, MIDDLE_ROW, back, Blocks.AIR);
+        fill(helper, 4, 16, FLOOR_Y, FLOOR_Y + 2, back, back, Blocks.AIR);
         for (int x : new int[] {8, 11, 14}) {
             fillWater(helper, x, x, MIDDLE_ROW, MIDDLE_ROW, 1);
         }

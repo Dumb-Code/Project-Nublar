@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atiredgallimimusswimstothenearestbanktenblocksawaynottothefarone",
+  "function": "projectnublar:atiredgallimimusswimstothenearestbanktenblocksawaynottothefarone",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

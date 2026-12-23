@@ -32,6 +32,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -73,6 +74,9 @@ import java.util.function.Predicate;
  *       closed for a walk. There the animal swims, from one swim node ({@link PathType#WATER}) to the next. The
  *       fence rule above holds for the swim nodes too.</li>
  *   <li>The prices of water and fire are those of the animal ({@link PathCosts}).</li>
+ *   <li>Two-block jump (D754, {@link JumpEdge}): for an animal that jumps, a side with no place to walk to can have a
+ *       jump: up a ledge, or onto or over a fence with no power. The whole flight is tested here, and again at the
+ *       launch. No animal that jumps gets a place on top of a post or a wire with power.</li>
  * </ul>
  * <p>
  * How vanilla 26.2 calls the two overrides ({@code WalkNodeEvaluator}): every node type comes from
@@ -92,6 +96,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private static final double RIM_STEP = 1.0;
     /** The rows in which the next swim node can lie, from the one before (row B54b). The first that fits is taken. */
     private static final int[] SWIM_ROWS = {0, 1, -1, 2, -2};
+    /** The bits of the four sides in {@link #walkSides}. */
+    private static final int ALL_SIDES = 0b1111;
 
     /**
      * The three electric blocks. The search tests each block that the body covers at each place, and a lookup in
@@ -132,6 +138,25 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final Long2ObjectMap<Node> swimNodes = new Long2ObjectOpenHashMap<>();
     /** The neighbours of a swim node to the four sides, by the number of the direction. */
     private final Node[] swimSides = new Node[Direction.Plane.HORIZONTAL.length()];
+    /** The body of the search when it jumps, or null. */
+    private @Nullable JumpEdge.Jumper jumper;
+    /** The sides of the node in {@link #from} to which the body walks, one bit for each number of a direction. */
+    private int walkSides;
+    /** Whether the body has room to rise at the node in {@link #from}, and no honey under it. */
+    private boolean canRise;
+    /** The jumps that the last search looked at and that the body can make. */
+    private final Set<JumpLink> jumps = new HashSet<>();
+    /** The places from which this animal makes no jump, because a jump failed there. */
+    private final LongSet refusedTakeOffs = new LongOpenHashSet();
+    /** Game time from which the refused places count no more. */
+    private long refusedUntil;
+
+    /** The two places of a jump, as numbers. */
+    private record JumpLink(long takeOff, long landing) {
+        static JumpLink of(Node takeOff, Node landing) {
+            return new JumpLink(takeOff.asBlockPos().asLong(), landing.asBlockPos().asLong());
+        }
+    }
 
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
@@ -139,6 +164,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.openDoorNodes.clear();
         this.feetHeights.clear();
         this.swimNodes.clear();
+        this.jumps.clear();
+        this.jumper = null;
         if (mob instanceof Dinosaur dinosaur) {
             this.prepareFor(region, dinosaur);
         }
@@ -153,12 +180,17 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         PathCosts.of(dinosaur).applyTo(dinosaur, this.swimShare);
         this.water.begin(region, dinosaur, readAsAir, this.opensFences());
         this.currentContext = this.water.view(region, dinosaur);
+        this.jumper = JumpEdge.Jumper.of(dinosaur);
+        if (dinosaur.level().getGameTime() >= this.refusedUntil) {
+            this.refusedTakeOffs.clear();
+        }
     }
 
     @Override
     public void done() {
         this.probe = null;
         this.edges = null;
+        this.jumper = null;
         this.from = null;
         this.feetHeights.clear();
         this.swimNodes.clear();
@@ -195,6 +227,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
             return type;
         }
         if (this.water.hasWater() && this.water.isUnderRoof(x, y, z)) {
+            return PathType.BLOCKED;
+        }
+        if (this.jumper != null && this.isOnFenceWithPower(context.level(), x, y, z)) {
             return PathType.BLOCKED;
         }
         if (this.edges != null) {
@@ -363,8 +398,106 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
             return this.swimNeighbors(neighbors, node);
         }
         this.fromFeet = this.feetAt(node.x, node.y, node.z);
-        return super.getNeighbors(neighbors, node);
+        this.walkSides = 0;
+        int count = super.getNeighbors(neighbors, node);
+        return this.jumper == null || !this.canRise || this.walkSides == ALL_SIDES
+                ? count : this.addJumps(neighbors, count, node);
     }
+
+    // Jumps.
+
+    /**
+     * Adds the jumps to the sides where the body cannot walk. There is none from water, where the flight would end as
+     * it begins, and none from a place where a jump failed a short time ago.
+     */
+    private int addJumps(Node[] neighbors, int count, Node node) {
+        BlockPos takeOff = node.asBlockPos();
+        if (this.refusedTakeOffs.contains(takeOff.asLong()) || (this.water.hasWater() && this.isWet(node))) {
+            return count;
+        }
+        int all = count;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if ((this.walkSides & bitOf(side)) == 0) {
+                all = this.addJumpsTo(side, takeOff, neighbors, all, node);
+            }
+        }
+        return all;
+    }
+
+    private int addJumpsTo(Direction side, BlockPos takeOff, Node[] neighbors, int count, Node node) {
+        BlockGetter level = this.currentContext.level();
+        int all = count;
+        for (JumpEdge edge : JumpEdge.findTargets(
+                level, FenceJump.IN_WORLD, this.jumper, takeOff, this.fromFeet, side)) {
+            Node landing = this.landingNode(edge.landing());
+            if (landing != null && this.isNeighborValid(landing, node) && isShorterWay(node, landing)
+                    && JumpEdge.isWayFree(level, FenceJump.IN_WORLD,
+                            edge.plan(this.jumper, this.jumper.boxAt(takeOff, this.fromFeet)))) {
+                neighbors[all++] = landing;
+                this.jumps.add(JumpLink.of(node, landing));
+            }
+        }
+        return all;
+    }
+
+    /**
+     * Whether the search would take a jump. When it already knows a way to the landing that costs no more, it drops the
+     * jump, so the flight needs no test.
+     */
+    private static boolean isShorterWay(Node takeOff, Node landing) {
+        return !landing.inOpenSet() || takeOff.g + takeOff.distanceTo(landing) + landing.costMalus < landing.g;
+    }
+
+    /**
+     * The node of a landing with its type and price, as vanilla makes one for a walk, or null for a place where the
+     * body cannot be. An open doorway is no landing: the body needs the line of the door to walk on.
+     */
+    private @Nullable Node landingNode(BlockPos pos) {
+        PathType type = this.getCachedPathType(pos.getX(), pos.getY(), pos.getZ());
+        float price = this.mob.getPathfindingMalus(type);
+        if (type == PathType.OPEN || price < 0F || this.openDoorNodes.contains(pos.asLong())) {
+            return null;
+        }
+        Node node = this.getNode(pos);
+        node.type = type;
+        node.costMalus = Math.max(node.costMalus, price);
+        return node;
+    }
+
+    private static int bitOf(Direction side) {
+        return 1 << side.get2DDataValue();
+    }
+
+    /** Whether the last search found a jump from one node to the other. */
+    boolean isJump(Node from, Node to) {
+        return !this.jumps.isEmpty() && this.jumps.contains(JumpLink.of(from, to));
+    }
+
+    /**
+     * Makes the next searches leave out each jump from a place.
+     *
+     * @param takeOff the node of the place
+     * @param until   the game time from which jumps from there count again
+     */
+    void refuseJumpsFrom(BlockPos takeOff, long until) {
+        this.refusedTakeOffs.add(takeOff.asLong());
+        this.refusedUntil = until;
+    }
+
+    /** Whether a post or a wire with power is right under the body at a node. */
+    private boolean isOnFenceWithPower(BlockGetter level, int x, int y, int z) {
+        for (int dx = 0; dx < this.entityWidth; dx++) {
+            for (int dz = 0; dz < this.entityDepth; dz++) {
+                if (this.isFenceOrWire(level.getBlockState(this.cell.set(x + dx, y - 1, z + dz)))
+                        && FenceJump.IN_WORLD.isPowered(level, this.cell)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Water.
 
     /**
      * The neighbours of a swim node, by vanilla's rule: the four sides, and a corner between two sides that are free.
@@ -440,6 +573,21 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
                     ? super.findAcceptedNode(x, y, z, jumpSize, nodeHeight, travelDirection, blockPathTypeCurrent)
                     : null;
         }
+        Node next = this.nextWalkNode(x, y, z, jumpSize, nodeHeight, travelDirection, blockPathTypeCurrent);
+        if (this.jumper != null) {
+            this.canRise = jumpSize > 0;
+            boolean isSide = x - this.from.x == travelDirection.getStepX()
+                    && z - this.from.z == travelDirection.getStepZ();
+            if (isSide && next != null && next.costMalus >= 0F) {
+                this.walkSides |= bitOf(travelDirection);
+            }
+        }
+        return next;
+    }
+
+    /** The place that a body on the ground reaches in a column: ground, else a swim node. */
+    private @Nullable Node nextWalkNode(int x, int y, int z, int jumpSize, double nodeHeight,
+                                        Direction travelDirection, PathType blockPathTypeCurrent) {
         int riseCells = jumpSize > 0 ? StepRule.riseCells(this.step) : jumpSize;
         Node ground = this.nextGround(x, y, z, riseCells, nodeHeight, travelDirection, blockPathTypeCurrent);
         if (!this.water.hasWater() || (ground != null && ground.costMalus >= 0F)) {
@@ -469,7 +617,26 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private boolean canStepTo(Node node) {
         double feet = this.feetAt(node.x, node.y, node.z);
         double rise = feet - this.fromFeet;
-        return rise <= EPSILON || (StepRule.allowed(rise, this.step) && this.isStepFree(node, feet));
+        return rise <= EPSILON || (StepRule.allowed(rise, this.step) && this.isStepFree(node, feet)
+                && (this.jumper == null || !this.isStepOntoFence(node)));
+    }
+
+    /**
+     * Whether a step up goes onto a fence that stands one block lower than the feet, so that half a block of it is in
+     * the way. An animal that jumps goes onto a fence, or over it, by a jump only.
+     */
+    private boolean isStepOntoFence(Node node) {
+        BlockGetter level = this.currentContext.level();
+        int row = Mth.floor(this.fromFeet + EPSILON) - 1;
+        for (int dx = 0; dx < this.entityWidth; dx++) {
+            for (int dz = 0; dz < this.entityDepth; dz++) {
+                this.cell.set(node.x + dx, row, node.z + dz);
+                if (JumpEdge.topOf(level, this.cell) > this.fromFeet + EPSILON && isFenceLike(level, this.cell)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

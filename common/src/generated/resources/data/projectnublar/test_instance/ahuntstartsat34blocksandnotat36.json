@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahuntstartsat34blocksandnotat36",
+  "function": "projectnublar:ahuntstartsat34blocksandnotat36",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

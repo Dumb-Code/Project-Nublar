@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "minecraft:difficulty",
+      "difficulty": "peaceful"
+    },
+    {
+      "type": "projectnublar:growth_clock"
+    }
+  ]
+}

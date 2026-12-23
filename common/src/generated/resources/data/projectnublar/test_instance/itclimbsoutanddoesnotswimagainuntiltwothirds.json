@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:itclimbsoutanddoesnotswimagainuntiltwothirds",
+  "function": "projectnublar:itclimbsoutanddoesnotswimagainuntiltwothirds",
+  "max_ticks": 2000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

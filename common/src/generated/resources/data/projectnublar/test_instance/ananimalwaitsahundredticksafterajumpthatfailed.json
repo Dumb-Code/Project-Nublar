@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:ananimalwaitsahundredticksafterajumpthatfailed",
+  "max_ticks": 800,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

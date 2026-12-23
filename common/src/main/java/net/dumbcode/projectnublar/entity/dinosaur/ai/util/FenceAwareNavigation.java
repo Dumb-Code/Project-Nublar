@@ -1,13 +1,17 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnBrake;
 import net.minecraft.core.BlockPos;
@@ -28,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The dinosaurs' navigation: vanilla's ground navigation with the mod's path search
- * ({@link FenceAwareNodeEvaluator}) and nine changes of its own.
+ * ({@link FenceAwareNodeEvaluator}) and ten changes of its own.
  * <ul>
  *   <li><b>Goal tolerance</b> (row B53b, {@link #reachRange}): a wide body reaches its goal when it is near it,
  *       because it cannot stand on a goal in a niche that is narrower than the body. In water in which the animal
@@ -38,7 +42,10 @@ import org.jetbrains.annotations.Nullable;
  *       way near water searches once more, with a low price for deep water and no toll. When that finds no way too,
  *       the next second search for the same goal waits {@value #RETRY_WAIT_TICKS} ticks.</li>
  *   <li><b>Slow swimmers</b> ({@link #doStuckDetection}): a swimmer is stuck by its speed in water, not on land.</li>
- *   <li><b>Climb out of the water</b> ({@link #isClimbingOut}): the path waits for the end of the climb.</li>
+ *   <li><b>Climb out of the water</b> and <b>jump</b> ({@link #isInAir}): the path waits for the end of it.</li>
+ *   <li><b>Two-block jump</b> (D754, {@link #walkToTakeOff}, {@link JumpEdge}): at the last place before a jump the
+ *       animal tests the flight again from where it stands, and jumps. When it cannot jump there, it plans another
+ *       way.</li>
  *   <li><b>Open doors</b> (row B52b, {@link DoorAim}): the search marks each path node whose footprint holds an
  *       open door. From 3 blocks before such a node to 1 block past it the body walks on the middle line of the
  *       free part of the opening, beside the door's panel. The doors are read again in each of these ticks, so a
@@ -70,6 +77,20 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
     private static final int NEAR_WATER_BLOCKS = 4;
     /** So long after a second search that found no way there is no other one for the same goal. In ticks. */
     private static final int RETRY_WAIT_TICKS = 40;
+    /**
+     * An animal jumps from here to the middle of its take-off place, in blocks on each axis. The guard of a herd stops
+     * a Velociraptor 0.5 blocks before the middle, because the fence is in front of it.
+     */
+    private static final double TAKE_OFF_BLOCKS = 0.6;
+    /** An animal so near the middle of its take-off place gets no nearer. In blocks on each axis. */
+    private static final double MIDDLE_BLOCKS = 0.1;
+    /** An animal that could not jump for so long at its take-off place takes another way. In ticks. */
+    private static final int TAKE_OFF_TICKS = 20;
+    /** So long after a jump that failed the animal does not jump from the same place. In ticks. */
+    private static final int REFUSED_JUMP_TICKS = 100;
+    /** Vanilla plans a path again only so long after the last time. In ticks. */
+    private static final int PLAN_GAP_TICKS = 20;
+
     /** The number of no entity, for a walk to a place. */
     private static final int NO_PREY = -1;
 
@@ -93,6 +114,10 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
     private @Nullable FailedRetry failedRetry;
     /** The place that a hunter last chose for a straight run, on the path of that time. */
     private @Nullable Node straightPlace;
+    /** For how many ticks in a row the animal has been at a take-off place and could not jump. */
+    private int takeOffTicks;
+    /** Game time from which the next jump may start. */
+    private long nextJumpTime;
 
     /**
      * A second search that found no way.
@@ -135,7 +160,7 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
     @Override
     protected @Nullable Path createPath(
             Set<BlockPos> targets, int radiusOffset, boolean above, int reachRange, float maxPathLength) {
-        if (this.isClimbingOut()) {
+        if (this.isInAir()) {
             return this.path;
         }
         float width = this.mob.getBbWidth();
@@ -149,7 +174,7 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
         if (found == null || found == this.path) {
             return found;
         }
-        this.markDoors(found);
+        this.markPlaces(found);
         if (found.canReach() || targets.size() != 1) {
             return found;
         }
@@ -168,17 +193,19 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
             this.failedRetry = new FailedRetry(goal, preyId, this.level.getGameTime());
             return found;
         }
-        this.markDoors(second);
+        this.markPlaces(second);
         return second;
     }
 
     /**
-     * Whether the body climbs out of the water now, for at most some 10 ticks. In the air vanilla plans no path, so a
-     * hunter whose prey moves would lose its walk, and vanilla takes a place for reached when the body is above it.
+     * Whether the body climbs out of the water or jumps now, for at most some 20 ticks. In the air vanilla plans no
+     * path, so a hunter whose prey moves would lose its walk, and vanilla takes a place for reached when the body is
+     * above it.
      */
-    private boolean isClimbingOut() {
-        return this.mob.getMoveControl() instanceof HerdMoveControl control
-                && control.moveOperation() == MoveOperation.CLIMB_OUT;
+    private boolean isInAir() {
+        MoveOperation operation = this.mob.getMoveControl() instanceof HerdMoveControl control
+                ? control.moveOperation() : MoveOperation.NONE;
+        return operation == MoveOperation.CLIMB_OUT || operation == MoveOperation.JUMP;
     }
 
     private boolean wouldSwimAtOneOf(Set<BlockPos> targets) {
@@ -231,11 +258,11 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
 
     /**
      * Vanilla plans the path again after a block change near it, and takes the old path away first. While the body
-     * climbs out of the water the path waits, so the new plan waits too.
+     * climbs out of the water or jumps the path waits, so the new plan waits too.
      */
     @Override
     public void recomputePath() {
-        if (this.isClimbingOut()) {
+        if (this.isInAir()) {
             this.hasDelayedRecomputation = true;
             return;
         }
@@ -282,12 +309,15 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
         }
     }
 
-    private void markDoors(Path found) {
+    /** Marks the places of a new path that hold an open door, and those that the animal reaches by a jump. */
+    private void markPlaces(Path found) {
         FenceAwareNodeEvaluator evaluator = (FenceAwareNodeEvaluator) this.nodeEvaluator;
         for (int i = 0; i < found.getNodeCount(); i++) {
             Node node = found.getNode(i);
             if (evaluator.holdsOpenDoor(node)) {
                 found.replaceNode(i, new DoorAim.DoorNode(node));
+            } else if (i > 0 && evaluator.isJump(found.getNode(i - 1), node)) {
+                found.replaceNode(i, new JumpEdge.Landing(node));
             }
         }
     }
@@ -303,9 +333,16 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
      *
      * <p>For a hunter the next place is the farthest one that it can run straight at. A swimmer has its feet deep
      * below the surface, where a swim node lies, so it reaches each place under the surface that it swims over.
+     *
+     * <p>The place before a jump is reached only by the jump.
      */
     @Override
     protected void followThePath() {
+        if (this.isLandingAt(this.path.getNextNodeIndex() + 1)) {
+            this.walkToTakeOff();
+            return;
+        }
+        this.takeOffTicks = 0;
         if (this.mob.getTarget() != null) {
             this.runStraight();
         }
@@ -322,9 +359,102 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
                 && Math.abs(this.mob.getZ() - place.z) < this.maxDistanceToWaypoint;
         if (isThere || this.canCutCorner(this.path.getNextNode().type) && this.isPast(feet, place)) {
             this.path.advance();
+        } else if (this.isLandingAt(this.path.getNextNodeIndex()) && !this.isOver(place)) {
+            // Something stopped the jump beside its landing, and no step leads there.
+            this.giveUpJump(this.path.getNextNodeIndex() - 1);
+            return;
         }
         this.doStuckDetection(feet);
     }
+
+    // The jump.
+
+    private boolean isLandingAt(int index) {
+        return index < this.path.getNodeCount() && this.path.getNode(index) instanceof JumpEdge.Landing;
+    }
+
+    /**
+     * Whether the body is in the air over the way to its take-off place, as after a step down. For a body in the air
+     * vanilla takes the place below it for reached, and the path would go on to the landing without a jump.
+     */
+    private boolean isFallingToTakeOff() {
+        return !this.isDone() && !this.canUpdatePath() && this.isLandingAt(this.path.getNextNodeIndex() + 1);
+    }
+
+    /** Whether the body is over a place, on its way down to it. */
+    private boolean isOver(Vec3 place) {
+        return this.mob.getY() > place.y && this.isWithin(place, this.maxDistanceToWaypoint);
+    }
+
+    private boolean isWithin(Vec3 place, double blocks) {
+        return Math.abs(this.mob.getX() - place.x) <= blocks && Math.abs(this.mob.getZ() - place.z) <= blocks;
+    }
+
+    /**
+     * Walks to the place from which the path jumps, and starts the jump there. It starts as soon as the flight from
+     * where the body stands is free, and not before {@code movement.jump_gap_ticks} after the last start. A flight that
+     * is still not free in the middle of the place, or after {@value #TAKE_OFF_TICKS} ticks, is given up: the animal
+     * plans again and leaves out the jumps from this place for {@value #REFUSED_JUMP_TICKS} ticks. While another
+     * operation has the body, vanilla's next plan decides.
+     */
+    private void walkToTakeOff() {
+        Vec3 place = this.path.getNextEntityPos(this.mob);
+        boolean isThere = Math.abs(this.mob.getY() - place.y) < this.getMaxVerticalDistanceToWaypoint()
+                && this.isWithin(place, TAKE_OFF_BLOCKS);
+        if (isThere && this.mob.onGround() && this.level.getGameTime() >= this.nextJumpTime
+                && this.mob.getMoveControl() instanceof HerdMoveControl control
+                && this.mob instanceof Dinosaur dinosaur && !dinosaur.isSitting() && !dinosaur.isResting()) {
+            if (control.moveOperation() != MoveOperation.NONE) {
+                this.recomputePath();
+                return;
+            }
+            if (this.startJump(dinosaur, control)) {
+                this.path.advance();
+                this.takeOffTicks = 0;
+                return;
+            }
+            this.takeOffTicks++;
+            if (this.takeOffTicks >= TAKE_OFF_TICKS || this.isWithin(place, MIDDLE_BLOCKS)) {
+                this.giveUpJump(this.path.getNextNodeIndex());
+                return;
+            }
+        }
+        this.doStuckDetection(this.getTempMobPos());
+    }
+
+    /** Starts the jump to the next but one place of the path when its flight is free now. */
+    private boolean startJump(Dinosaur dinosaur, HerdMoveControl control) {
+        int next = this.path.getNextNodeIndex();
+        Vec3 aim = this.path.getEntityPosAtNode(this.mob, next + 1);
+        JumpEdge.Jumper body = JumpEdge.Jumper.of(dinosaur);
+        if (body == null || LabHatchling.blocksMove(dinosaur, aim.x, aim.z)) {
+            return false;
+        }
+        JumpEdge edge = JumpEdge.findBetween(this.level, FenceJump.IN_WORLD, body, this.path.getNodePos(next),
+                dinosaur.getY(), this.path.getNodePos(next + 1));
+        if (edge == null) {
+            return false;
+        }
+        List<AABB> plan = edge.plan(body, dinosaur.getBoundingBox());
+        if (!JumpEdge.isWayFree(this.level, FenceJump.IN_WORLD, plan)
+                || !control.request(MoveOperation.JUMP, new JumpFlight(plan))) {
+            return false;
+        }
+        this.nextJumpTime = this.level.getGameTime() + JumpRules.gapTicks();
+        return true;
+    }
+
+    /** Plans the path to the same goal again in this tick, with no jump from a place of the path. */
+    private void giveUpJump(int takeOff) {
+        long now = this.level.getGameTime();
+        this.takeOffTicks = 0;
+        ((FenceAwareNodeEvaluator) this.nodeEvaluator).refuseJumpsFrom(
+                this.path.getNodePos(Math.max(takeOff, 0)), now + REFUSED_JUMP_TICKS);
+        this.timeLastRecompute = now - PLAN_GAP_TICKS - 1;
+        this.recomputePath();
+    }
+
+    // Swimmers and turns.
 
     /**
      * Vanilla's two checks that end the path of an animal that gets no further. Both count with the speed on land, and
@@ -376,15 +506,21 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
 
     /**
      * Vanilla walks to the next path node. Near an open door the body walks on the door's line instead, and in a turn
-     * it slows down. While the body climbs out of the water the path waits: no place is reached, and no walk is stuck.
+     * it slows down. While the body climbs out of the water or jumps the path waits: no place is reached, and no walk
+     * is stuck.
      */
     @Override
     public void tick() {
-        if (this.isClimbingOut()) {
+        if (this.isInAir()) {
+            return;
+        }
+        if (this.isFallingToTakeOff()) {
+            Vec3 place = this.path.getNextEntityPos(this.mob);
+            this.mob.getMoveControl().setWantedPosition(place.x, this.getGroundY(place), place.z, this.speedModifier);
             return;
         }
         super.tick();
-        if (this.isDone()) {
+        if (this.isDone() || this.isInAir()) {
             return;
         }
         MoveControl<?> control = this.mob.getMoveControl();

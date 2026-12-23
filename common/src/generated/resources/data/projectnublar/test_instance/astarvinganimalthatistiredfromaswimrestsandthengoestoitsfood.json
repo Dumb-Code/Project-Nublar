@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood",
+  "function": "projectnublar:astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood",
+  "max_ticks": 2500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
