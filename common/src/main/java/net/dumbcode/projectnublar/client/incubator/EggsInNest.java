@@ -210,14 +210,13 @@ final class EggsInNest {
     }
 
     /**
-     * Returns the look of an egg. A client that does not know the species draws the model of the
-     * spot in white, so the egg still has the size that the claw closes on.
+     * Returns the look of an egg. The model is always the one of the spot, which the claw closes on
+     * and the fit rule knows, also when the species has another model by now. The species gives the
+     * tint; a client that does not know it draws white.
      */
     static EggLook look(Drawing drawing, @Nullable SpeciesProjection species, int shape) {
-        Identifier model =
-                species == null ? modelOf(shape) : EggModels.orDefault(species.eggModel());
         int tint = species == null ? LayerColour.MAX_RGB : species.eggTint();
-        return new EggLook(model, tint, true, drawing.crackStage, false);
+        return new EggLook(modelOf(shape), tint, true, drawing.crackStage, false);
     }
 
     private static Identifier modelOf(int shape) {
@@ -347,7 +346,7 @@ final class EggsInNest {
 
         /**
          * Makes the item model again when the look changes. A new projection after a species sync
-         * can change the model or the tint.
+         * can change the tint.
          */
         private void resolve(ItemModelResolver resolver, int shape) {
             if (itemDrawing == drawing && itemSpecies == species && itemShape == shape) {

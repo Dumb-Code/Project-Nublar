@@ -69,6 +69,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
+import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -78,6 +79,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -649,6 +651,57 @@ public final class IncubatorGameTests {
         helper.assertValueEqual(incubator.eggSpot(0), spot, "the spot of the ready egg");
         helper.assertTrue(
                 incubator.getItem(SLOT_PLANT_MATTER).isEmpty(), "plant matter left in its slot");
+        helper.succeed();
+    }
+
+    /**
+     * One player drags the egg of place 0. Before that packet comes, another player takes the egg
+     * and puts a new one down with the same click, which gets place 0 again.
+     */
+    public static void aLateDragDoesNotMoveTheEggOfAnotherPlayer(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        putEgg(helper, incubator);
+        var dragger = makeMenuPlayer(helper, MASTER);
+        var menu = open(helper, dragger, MASTER);
+        int dragged = client(helper, incubator).eggNumber(0);
+
+        var other = makeMenuPlayer(helper, MASTER);
+        var otherMenu = open(helper, other, MASTER);
+        otherMenu.clicked(0, 0, ContainerInput.PICKUP, other);
+        assertKind(helper, incubator, 0, EggKind.NONE);
+        otherMenu.setCarried(rexEgg());
+        click(other, otherMenu, MID_PX, MID_PY);
+        assertKind(helper, incubator, 0, EggKind.INCUBATING);
+
+        EggSpot spot = incubator.eggSpot(0);
+        int sent = contentPackets(dragger);
+        new MoveIncubatorEggPacket(menu.containerId, 0, dragged, RIGHT_PX, MID_PY).handle(dragger);
+        helper.assertValueEqual(incubator.eggSpot(0), spot, "the spot of the other player's egg");
+        helper.assertValueEqual(contentPackets(dragger), sent + 1, "the packets with every slot");
+
+        // A drag of the egg that lies there now goes on as before.
+        drag(dragger, menu, 0, RIGHT_PX, MID_PY);
+        assertSpot(helper, incubator.eggSpot(0), 18.592_2F);
+        helper.succeed();
+    }
+
+    /** A new percent, a move and the end of the run refuse no drag of the same egg. */
+    public static void anIncubatorEggKeepsItsNumberUntilAnotherEggComes(GameTestHelper helper) {
+        var incubator = ready(helper, MASTER);
+        setProgress(helper, incubator, 0, QUARTER);
+        int number = incubator.eggNumber(0);
+        ItemStack before = incubator.getItem(0).copy();
+        tick(helper, incubator);
+        helper.assertFalse(ItemStack.matches(incubator.getItem(0), before), "no new percent");
+        helper.assertValueEqual(incubator.eggNumber(0), number, "the number after a percent");
+        var player = makeMenuPlayer(helper, MASTER);
+        drag(player, open(helper, player, MASTER), 0, RIGHT_PX, MID_PY);
+        helper.assertValueEqual(incubator.eggNumber(0), number, "the number after a move");
+        finish(helper, incubator, 1);
+        assertKind(helper, incubator, 0, EggKind.READY);
+        helper.assertValueEqual(incubator.eggNumber(0), number, "the number of the ready egg");
+        incubator.setItem(0, rexEgg());
+        helper.assertTrue(incubator.eggNumber(0) != number, "the next egg has the old number");
         helper.succeed();
     }
 

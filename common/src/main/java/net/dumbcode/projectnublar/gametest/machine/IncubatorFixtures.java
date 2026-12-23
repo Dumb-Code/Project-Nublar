@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
@@ -559,6 +560,30 @@ public final class IncubatorFixtures {
         return reset;
     }
 
+    /**
+     * Changes whole numbers of the server file as an edit of the file does, runs the checks and
+     * puts the old values back, all in this tick. Each change wakes every machine, so such a test
+     * has a batch of its own: others count the checks of a machine that sleeps.
+     *
+     * @param values the new values by their path in the file
+     */
+    static void withServerValues(Map<String, Integer> values, Runnable checks) {
+        Map<ModConfigSpec.IntValue, Integer> before = new HashMap<>();
+        try {
+            for (var change : values.entrySet()) {
+                ModConfigSpec.IntValue value =
+                        NublarConfig.SERVER_SPEC.getValues().get(change.getKey());
+                before.put(value, value.getAsInt());
+                value.set(change.getValue());
+            }
+            RuleReloads.changed();
+            checks.run();
+        } finally {
+            before.forEach((value, old) -> value.set(old));
+            RuleReloads.changed();
+        }
+    }
+
     /** Sets the turn of one egg about its long axis, in degrees. */
     static void setSpin(
             GameTestHelper helper, IncubatorBlockEntity incubator, int place, float degrees) {
@@ -631,6 +656,11 @@ public final class IncubatorFixtures {
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpot(place));
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpin(place));
             readers.add(machine -> ((IncubatorBlockEntity) machine).eggSpecies(place));
+            // A client gets no number for a place with no egg.
+            readers.add(machine ->
+                    ((IncubatorBlockEntity) machine).eggKind(place) == EggKind.NONE
+                            ? 0
+                            : ((IncubatorBlockEntity) machine).eggNumber(place));
         }
         MachineFrameworkGameTests.assertUpdateTagRoundTrip(helper, incubator, copy, readers);
         return copy;
@@ -664,9 +694,10 @@ public final class IncubatorFixtures {
         new PlaceIncubatorEggPacket(menu.containerId, px, py).handle(player);
     }
 
-    /** Sends the packet of a drag of an egg to another spot. */
+    /** Sends the packet of a drag of the egg that lies there now to another spot. */
     static void drag(ServerPlayer player, IncubatorMenu menu, int place, int px, int py) {
-        new MoveIncubatorEggPacket(menu.containerId, place, px, py).handle(player);
+        int eggNumber = menu.incubator().eggNumber(place);
+        new MoveIncubatorEggPacket(menu.containerId, place, eggNumber, px, py).handle(player);
     }
 
     /** Returns how many times the player's client got every slot and the cursor again. */

@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.IntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
@@ -576,13 +575,10 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 && menu.getSlot(place).hasItem();
     }
 
-    /**
-     * Returns whether the egg of a press still lies there. The server gives a spot to one egg at
-     * its placement and never changes it but for a move, so another egg has another spot.
-     */
+    /** Returns whether the egg of a press still lies there. */
     private boolean holdsSameEgg(Press held) {
         return canMove(held.place())
-                && Objects.equals(held.spot(), menu.incubator().eggSpot(held.place()));
+                && held.eggNumber() == menu.incubator().eggNumber(held.place());
     }
 
     private int eggPlaceAt(double mouseX, double mouseY) {
@@ -634,7 +630,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         if (place == NO_PLACE || !canMove(place)) {
             return false;
         }
-        press = new Press(place, menu.incubator().eggSpot(place), event.x(), event.y());
+        press = new Press(place, menu.incubator().eggNumber(place), event.x(), event.y());
         return true;
     }
 
@@ -693,21 +689,25 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         // A fast move can end before the game reports it as a drag.
         followPress(event);
         if (holdsSameEgg(press)) {
-            releaseEgg(press.place(), event);
+            releaseEgg(press, event);
         }
         endPress();
         return true;
     }
 
     /** Moves a dragged egg to a green spot, or does the pick-up that the press held back. */
-    private void releaseEgg(int place, MouseButtonEvent event) {
+    private void releaseEgg(Press held, MouseButtonEvent event) {
         if (!dragging) {
-            Slot slot = menu.getSlot(place);
+            Slot slot = menu.getSlot(held.place());
             slotClicked(slot, slot.index, event.button(), ContainerInput.PICKUP);
         } else if (cueAt(event.x(), event.y()) == Cue.OK) {
             Services.NETWORK.sendToServer(
                     new MoveIncubatorEggPacket(
-                            menu.containerId, place, paneX(event.x()), paneY(event.y())));
+                            menu.containerId,
+                            held.place(),
+                            held.eggNumber(),
+                            paneX(event.x()),
+                            paneY(event.y())));
         }
     }
 
@@ -719,11 +719,11 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     /**
      * The left button went down on a placed egg.
      *
-     * @param spot the spot of the egg, by which {@link #holdsSameEgg} knows it again
+     * @param eggNumber the number of the egg, by which this screen and the server know it again
      * @param x the mouse x in GUI pixels of the window
      * @param y the mouse y in GUI pixels of the window
      */
-    private record Press(int place, @Nullable EggSpot spot, double x, double y) {}
+    private record Press(int place, int eggNumber, double x, double y) {}
 
     /**
      * Plant matter on its way from the slot to the bed.

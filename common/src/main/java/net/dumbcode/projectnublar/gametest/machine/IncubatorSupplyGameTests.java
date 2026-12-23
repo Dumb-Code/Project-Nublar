@@ -1,7 +1,10 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.BASE_RUN;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.HOT_RUN;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.QUARTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertKind;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertProgress;
@@ -27,11 +30,14 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rais
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.ready;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setTicksToUnit;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.withServerValues;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 
+import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
@@ -598,6 +604,63 @@ public final class IncubatorSupplyGameTests {
         BlockState state = helper.getBlockState(master);
         helper.assertValueEqual(state.getValue(IncubatorBlock.LIGHT), level, "the light value");
         helper.assertValueEqual(state.getLightEmission(), level, "the light of the block");
+    }
+
+    // The server config file.
+
+    /** Half of 30 minutes is half of 15 minutes, for an egg that waits for plant matter too. */
+    public static void aShorterRunInTheConfigKeepsTheShareOfAStalledEgg(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        putEgg(helper, incubator);
+        setProgress(helper, incubator, 0, HOT_RUN);
+        tick(helper, incubator);
+        assertClock(helper, incubator, HOT_RUN, BASE_RUN);
+        withServerValues(
+                Map.of("incubation.minutes", 15),
+                () -> {
+                    tick(helper, incubator);
+                    assertClock(helper, incubator, QUARTER, HOT_RUN);
+                });
+        helper.succeed();
+    }
+
+    /** Checks the clock of place 0 that a client gets. */
+    private static void assertClock(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int ticks, int runTicks) {
+        var clock = client(helper, incubator).clock(0);
+        helper.assertValueEqual(clock.runTimeTicks(), runTicks, "the run time of the clock");
+        helper.assertValueEqual(clock.ticksAtEdge(), ticks, "the ticks of the clock");
+    }
+
+    /** The Incubator sleeps with a full gauge, and the new numbers wake it. */
+    public static void aConfigChangeReachesAnIdleIncubator(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        plantMatter(incubator, 64);
+        tick(helper, incubator);
+        plantMatter(incubator, 64);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            assertPlantMatter(helper, incubator, 100, 28);
+                            assertLight(helper, MASTER, 9);
+                            int checks = incubator.edgeChecks();
+                            tick(helper, incubator);
+                            helper.assertValueEqual(
+                                    incubator.edgeChecks(), checks, "checks of the idle one");
+                            withServerValues(
+                                    Map.of(
+                                            "incubation.plant_matter.none",
+                                            120,
+                                            "incubation.light_level.base",
+                                            12),
+                                    () -> {
+                                        tick(helper, incubator);
+                                        assertPlantMatter(helper, incubator, 120, 8);
+                                        assertLight(helper, MASTER, 12);
+                                    });
+                        })
+                .thenSucceed();
     }
 
     /** A steady run changes no block, so no chunk is drawn again and no light is worked out. */

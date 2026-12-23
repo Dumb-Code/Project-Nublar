@@ -608,6 +608,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("amoveontoaspotthatdoesnotfitchangesnothing", 40),
             machineTest("amovemayusetheroomofitsownoldspot", 40),
             machineTest("amoveofanemptyorareadyplaceisrefused", 40),
+            machineTest("alatedragdoesnotmovetheeggofanotherplayer", 40),
+            machineTest("anincubatoreggkeepsitsnumberuntilanothereggcomes", 40),
             machineTest("theeggonthebedholdsitswholepercent", 200),
             machineTest("atakenegggoesonfromitspercentwhenputback", 300),
             machineTest("ahotbarswapcarriestheeggspercent", 40),
@@ -624,6 +626,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thedevbulbincubatesin200ticks", 300),
             machineTest("abulbthatgoesinkeepstheeggsshare", 40),
             machineTest("abulbthatcomesoutkeepstheeggsshare", 40),
+            machineTest("abulbthatgoesinchangesthetimeleftintheegg", 40),
+            machineTest("aneggthatcomeswithanewbulbholdsitsowntime", 40),
             machineTest("tenbulbswapswithnotickbetweengivenoprogress", 40),
             machineTest("bulbswapsgiveanincubatoreggnoprogressalsowithaplacementbetween", 40),
             machineTest("astackinanincubatoreggslotwaitsandistakenoutwhole", 100),
@@ -655,6 +659,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("theincubatorpaysitskeyoneachincubatingtick", 40),
             machineTest("withnopowertheincubationkeepsitsprogress", 200),
             machineTest("theincubatorslightfollowsitspoweranditsbulb", 40),
+            // A change of the server file wakes every machine, and other tests count the checks of
+            // one that sleeps: each of these two has its own batch.
+            configuredMachineTest("ashorterrunintheconfigkeepstheshareofastalledegg", 40),
+            configuredMachineTest("aconfigchangereachesanidleincubator", 100),
             machineTest("theincubatorslightchangesonlyonachange", 300),
             machineTest("abulbandacontainergointotheincubatorbyhandandbyslot", 40),
             machineTest("theincubatorsbulbandcontainersurviveareload", 40),

@@ -279,7 +279,7 @@ final class EggsInNestTest {
         draw(egg, items, WHOLE, spot, second);
         draw(egg, items, CRACKED, spot, second);
         assertEquals(
-                new EggLook(EggModels.VELOCIRAPTOR, 0x654321, true, 2, false), looks.getLast());
+                new EggLook(EggModels.TYRANNOSAURUS, 0x654321, true, 2, false), looks.getLast());
         assertEquals(3, looks.size());
 
         egg.hide();
@@ -294,6 +294,18 @@ final class EggsInNestTest {
         assertEquals(new EggLook(EggModels.ROUND, 0xFFFFFF, true, 0, false), looks.getLast());
         assertEquals(5, looks.size());
         assertEquals(5, items.resolved);
+    }
+
+    /** The claw and the fit rule know the shape of the spot, whatever a data pack changed since. */
+    @Test
+    void anEggWhoseSpeciesGotAnotherModelKeepsTheModelOfItsSpot() {
+        for (int shape = 0; shape < MODELS.size(); shape++) {
+            for (Identifier model : EggModels.all()) {
+                EggLook look = EggsInNest.look(WHOLE, species(model, 0x123456), shape);
+                assertEquals(MODELS.get(shape), look.eggModel().getPath());
+                assertEquals(0x123456, look.tintRgb());
+            }
+        }
     }
 
     @Test

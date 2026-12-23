@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What one egg place of the bed holds beside its stack. The Incubator keeps one for each place and
- * changes it. A client has only the first four values.
+ * changes it. A client has only the first five values.
  */
 final class BedEgg {
     /** What the place shows. */
@@ -21,6 +21,12 @@ final class BedEgg {
 
     /** The egg's turn about its long axis, in degrees. */
     float spin;
+
+    /**
+     * Another number for each stack that comes to the place, so a late drag never moves the next
+     * egg. It counts on through {@link #clear}, and no save holds it.
+     */
+    int number;
 
     /** The ticks that the egg incubated since the arm last turned it. */
     int turnWait;

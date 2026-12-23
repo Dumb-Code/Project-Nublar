@@ -40,9 +40,9 @@ class PacketCodecTest {
     @Test
     void moveIncubatorEggRoundTrips() {
         assertRoundTrip(MoveIncubatorEggPacket.STREAM_CODEC,
-                new MoveIncubatorEggPacket(100, 8, 149, 90));
+                new MoveIncubatorEggPacket(100, 8, 3, 149, 90));
         assertRoundTrip(MoveIncubatorEggPacket.STREAM_CODEC,
-                new MoveIncubatorEggPacket(1, -1, 8, -100));
+                new MoveIncubatorEggPacket(1, -1, 0, 8, -100));
     }
 
     /**

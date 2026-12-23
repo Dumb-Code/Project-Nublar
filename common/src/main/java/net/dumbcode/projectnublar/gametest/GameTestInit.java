@@ -710,6 +710,10 @@ public final class GameTestInit {
                 () -> IncubatorGameTests::aMoveMayUseTheRoomOfItsOwnOldSpot);
         TEST_FUNCTIONS.register("amoveofanemptyorareadyplaceisrefused",
                 () -> IncubatorGameTests::aMoveOfAnEmptyOrAReadyPlaceIsRefused);
+        TEST_FUNCTIONS.register("alatedragdoesnotmovetheeggofanotherplayer",
+                () -> IncubatorGameTests::aLateDragDoesNotMoveTheEggOfAnotherPlayer);
+        TEST_FUNCTIONS.register("anincubatoreggkeepsitsnumberuntilanothereggcomes",
+                () -> IncubatorGameTests::anIncubatorEggKeepsItsNumberUntilAnotherEggComes);
         // The percent in the egg, the run times and the run.
         TEST_FUNCTIONS.register("theeggonthebedholdsitswholepercent",
                 () -> IncubatorRunGameTests::theEggOnTheBedHoldsItsWholePercent);
@@ -743,6 +747,10 @@ public final class GameTestInit {
                 () -> IncubatorRunGameTests::aBulbThatGoesInKeepsTheEggsShare);
         TEST_FUNCTIONS.register("abulbthatcomesoutkeepstheeggsshare",
                 () -> IncubatorRunGameTests::aBulbThatComesOutKeepsTheEggsShare);
+        TEST_FUNCTIONS.register("abulbthatgoesinchangesthetimeleftintheegg",
+                () -> IncubatorRunGameTests::aBulbThatGoesInChangesTheTimeLeftInTheEgg);
+        TEST_FUNCTIONS.register("aneggthatcomeswithanewbulbholdsitsowntime",
+                () -> IncubatorRunGameTests::anEggThatComesWithANewBulbHoldsItsOwnTime);
         TEST_FUNCTIONS.register("tenbulbswapswithnotickbetweengivenoprogress",
                 () -> IncubatorRunGameTests::tenBulbSwapsWithNoTickBetweenGiveNoProgress);
         TEST_FUNCTIONS.register("bulbswapsgiveanincubatoreggnoprogressalsowithaplacementbetween",
@@ -798,6 +806,10 @@ public final class GameTestInit {
                 () -> IncubatorSupplyGameTests::withNoPowerTheIncubationKeepsItsProgress);
         TEST_FUNCTIONS.register("theincubatorslightfollowsitspoweranditsbulb",
                 () -> IncubatorSupplyGameTests::theIncubatorsLightFollowsItsPowerAndItsBulb);
+        TEST_FUNCTIONS.register("ashorterrunintheconfigkeepstheshareofastalledegg",
+                () -> IncubatorSupplyGameTests::aShorterRunInTheConfigKeepsTheShareOfAStalledEgg);
+        TEST_FUNCTIONS.register("aconfigchangereachesanidleincubator",
+                () -> IncubatorSupplyGameTests::aConfigChangeReachesAnIdleIncubator);
         TEST_FUNCTIONS.register("theincubatorslightchangesonlyonachange",
                 () -> IncubatorSupplyGameTests::theIncubatorsLightChangesOnlyOnAChange);
         // The upgrades, the dyes, the sync and the menu.

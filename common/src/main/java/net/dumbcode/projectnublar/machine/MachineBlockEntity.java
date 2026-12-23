@@ -18,6 +18,7 @@ import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
@@ -325,10 +326,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** True when the rules must be checked at the next tick; a new or loaded machine checks. */
     private boolean rulesDirty = true;
     /**
-     * The data load count ({@code MachineLookupCache.dataLoadCount}) at the last rules check; a
-     * new count after a {@code /reload} makes the rules dirty once.
+     * The count of data loads and rule reloads ({@link #countRuleLoads}) at the last rules check;
+     * a new count, after a {@code /reload} or a change of the server config file, makes the rules
+     * dirty once.
      */
-    private int rulesDataLoad = MachineLookupCache.dataLoadCount();
+    private int ruleLoads = countRuleLoads();
     /**
      * True once the work loop has found every part cell in place since the block entity was
      * made or loaded ({@code MachineBlock.checkPartCells}).
@@ -1420,10 +1422,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Ticks the machine's work; the master block's server ticker calls it every tick. In order:
      * at its first tick after the block entity is made or loaded, it checks that every part cell
      * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
-     * by the break rule. A data load ({@code /reload}) since the last rules check makes the rules
-     * dirty. When the rules are not dirty, no task runs and no edge is pending, it returns at
-     * once. When the rules are dirty, it asks each task's {@code canRun} (none runs while the
-     * machine is unfinished) and then {@link #findIssues}, once.
+     * by the break rule. A data load ({@code /reload}) or a load of the server config file since
+     * the last rules check makes the rules dirty. When the rules are not dirty, no task runs and
+     * no edge is pending, it returns at once. When the rules are dirty, it asks each task's
+     * {@code canRun} (none runs while the machine is unfinished) and then {@link #findIssues},
+     * once.
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
      * by one tick, ending a run at its run time; when the buffer holds less, it advances nothing,
      * and after {@link #POWER_STALL_GRACE_TICKS} such ticks in a row it stops the work and sets
@@ -1455,9 +1458,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 return;
             }
         }
-        int dataLoad = MachineLookupCache.dataLoadCount();
-        if (dataLoad != this.rulesDataLoad) {
-            this.rulesDataLoad = dataLoad;
+        int loads = countRuleLoads();
+        if (loads != this.ruleLoads) {
+            this.ruleLoads = loads;
             this.rulesDirty = true;
         }
         if (!this.rulesDirty && this.runningTasks == 0 && !this.edgesPending) {
@@ -1495,6 +1498,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now, heldProgress);
+    }
+
+    /**
+     * Returns the data loads and the rule reloads so far, those of the server config file among
+     * them. Both counts only grow, so the sum changes with each of them.
+     */
+    private static int countRuleLoads() {
+        return MachineLookupCache.dataLoadCount() + RuleReloads.count();
     }
 
     /**

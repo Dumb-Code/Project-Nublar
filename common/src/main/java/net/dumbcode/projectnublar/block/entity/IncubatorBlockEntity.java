@@ -73,6 +73,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String SPOT = "spot";
     private static final String SPECIES = "species";
     private static final String SPIN = "spin";
+    private static final String NUMBER = "number";
     private static final String TURN_WAIT = "turn_wait";
     private static final String STALL = "stall";
     private static final String BEDDED = "bedded";
@@ -193,6 +194,14 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Returns the egg's stored turn about its long axis, 0 or 180 degrees. */
     public float eggSpin(int place) {
         return bed[place].spin;
+    }
+
+    /**
+     * Returns the number by which a drag knows the egg of a place again. It changes when another
+     * stack comes to the place, not with the egg's percent, its spot or what becomes of it.
+     */
+    public int eggNumber(int place) {
+        return bed[place].number;
     }
 
     /** Returns the base species of the egg of a place, or null for an empty place. */
@@ -318,10 +327,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private void stackChanged(int place, long gameTime) {
         // First: the arm lets go of the egg that was there, not of the one that comes.
         arm.placeChanged(place, gameTime);
+        // Before the place knows its new egg: a bulb that went in this tick must not scale it.
+        keepShares();
         readStack(place);
         if (bed[place].kind == EggKind.INCUBATING) {
-            // A bulb that went in this tick must not scale the new egg's share.
-            keepShares();
             incubations[place].setProgress(
                     IncubatorRules.startTicks(shareOf(eggStack(place)), runTicks));
         } else {
@@ -335,6 +344,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         ItemStack stack = eggStack(place);
         BedEgg egg = bed[place];
         egg.clear();
+        egg.number++;
         egg.kind = kindOf(stack);
         egg.species = speciesOf(stack);
         known[place] = stack.copy();
@@ -398,7 +408,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /**
      * Moves an egg that incubates to another spot. It keeps its place, its progress, its stall
-     * count and its wait for a turn. The caller has checked the player and the menu.
+     * count and its wait for a turn. The caller has checked the player, the menu and the number of
+     * the egg ({@link #eggNumber}).
      *
      * @param place the egg place
      * @param px the pane x of the marker's new centre
@@ -538,7 +549,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /**
      * Keeps the share of each egg when a bulb or a config value changed the run time, so a swapped
-     * bulb gives no progress and takes none.
+     * bulb gives no progress and takes none. Nothing is marked for saving: an older save has the
+     * old run time too, so its load does the same again.
      */
     private void keepShares() {
         int newRunTicks = incubations[0].runTimeTicks();
@@ -546,11 +558,27 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             return;
         }
         if (runTicks > 0) {
-            for (IncubateTask task : incubations) {
-                task.keepShare(runTicks, newRunTicks);
+            for (int place = 0; place < EGG_PLACES; place++) {
+                incubations[place].keepShare(runTicks, newRunTicks);
+                renewTicksLeft(place);
             }
         }
         runTicks = newRunTicks;
+    }
+
+    /**
+     * Writes the time left of a changed run into the egg of a place. An egg that never got a time
+     * still holds none, and a stack that the place does not know yet is no egg of this run.
+     */
+    private void renewTicksLeft(int place) {
+        ItemStack stack = eggStack(place);
+        if (bed[place].kind != EggKind.INCUBATING || !ItemStack.matches(stack, known[place])) {
+            return;
+        }
+        DinoData genome = DinoData.fromStack(stack);
+        if (genome.eggValues().timeLeftTicks() >= 0) {
+            writeTicksLeft(place, genome);
+        }
     }
 
     @Override
@@ -705,19 +733,26 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Writes each new whole percent of the incubation into the egg on the bed. */
     private void writePercent(int place) {
         ItemStack stack = eggStack(place);
-        int done = incubations[place].progressTicks();
-        int runTime = incubations[place].currentRunTimeTicks();
-        int percent = IncubatorRules.percent(done, runTime);
+        IncubateTask task = incubations[place];
+        int percent =
+                IncubatorRules.percent(task.progressTicks(), task.currentRunTimeTicks());
         if (percent <= Math.round(shareOf(stack) * FULL_PERCENT)) {
             return;
         }
         DinoData genome = DinoData.fromStack(stack);
         genome.setIncubationProgress(percent / FULL_PERCENT);
-        genome.setIncubationTimeLeft(runTime - done);
-        genome.saveTo(stack);
-        // Still the same egg: the slot change must not start its task again.
-        known[place] = stack.copy();
+        writeTicksLeft(place, genome);
         setChanged();
+    }
+
+    /** Saves the genome with the time left of the run into the egg on the bed. */
+    private void writeTicksLeft(int place, DinoData genome) {
+        IncubateTask task = incubations[place];
+        genome.setIncubationTimeLeft(task.currentRunTimeTicks() - task.progressTicks());
+        ItemStack stack = eggStack(place);
+        genome.saveTo(stack);
+        // Still the same egg: the next slot change must not start its task again.
+        known[place] = stack.copy();
     }
 
     /** An egg that stalls is counted and an arm that moves is ended also when no task runs. */
@@ -924,6 +959,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
                 child.storeNullable(
                         SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec(), egg.species);
                 child.putFloat(SPIN, egg.spin);
+                child.putInt(NUMBER, egg.number);
             }
         }
     }
@@ -947,6 +983,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
                         child.read(SPECIES, BuiltInRegistries.ENTITY_TYPE.byNameCodec())
                                 .orElse(null);
                 egg.spin = child.getFloatOr(SPIN, 0);
+                egg.number = child.getIntOr(NUMBER, 0);
             }
         }
     }

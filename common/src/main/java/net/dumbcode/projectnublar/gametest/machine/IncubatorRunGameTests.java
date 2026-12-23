@@ -378,6 +378,35 @@ public final class IncubatorRunGameTests {
         helper.succeed();
     }
 
+    /** The egg in the hand has the time of the new bulb, also before its next whole percent. */
+    public static void aBulbThatGoesInChangesTheTimeLeftInTheEgg(GameTestHelper helper) {
+        var incubator = quarterRun(helper);
+        assertTicksLeft(helper, incubator.getItem(0), BASE_RUN - QUARTER - 1);
+        int number = incubator.eggNumber(0);
+        bulb(incubator, bulbs().get(3));
+        tick(helper, incubator);
+        // 9,001 of 36,000 ticks are 4,501 of 18,000; the tick counts after that.
+        assertProgress(helper, incubator, 0, 4501 + 1);
+        helper.assertValueEqual(incubator.eggNumber(0), number, "the number of the same egg");
+        ItemStack egg = incubator.removeItem(0, 1);
+        assertEgg(helper, egg, 1, QUARTER_SHARE, "the hand");
+        assertTicksLeft(helper, egg, HOT_RUN - 4501);
+        helper.succeed();
+    }
+
+    /** The run of the egg that lay there before gives the next egg no time and no progress. */
+    public static void anEggThatComesWithANewBulbHoldsItsOwnTime(GameTestHelper helper) {
+        var incubator = quarterRun(helper);
+        ItemStack next = incubator.removeItem(0, 1);
+        incubator.setItem(0, rexEgg(helper, 0.5));
+        tick(helper, incubator);
+        bulb(incubator, bulbs().get(3));
+        incubator.setItem(0, next.copy());
+        helper.assertTrue(ItemStack.matches(incubator.getItem(0), next), "the next egg changed");
+        assertProgress(helper, incubator, 0, 4500);
+        helper.succeed();
+    }
+
     /** Ten swaps in one tick give the egg no percent. */
     public static void tenBulbSwapsWithNoTickBetweenGiveNoProgress(GameTestHelper helper) {
         var incubator = quarterRun(helper);
