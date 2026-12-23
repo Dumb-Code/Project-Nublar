@@ -15,7 +15,6 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.plan
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.powered;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.putEgg;
-import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.resetTurnInterval;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpots;
@@ -155,9 +154,42 @@ public final class IncubatorArmGameTests {
         return events;
     }
 
+    /**
+     * Checks a hand at the grip point of an egg.
+     *
+     * @param grip the grip point, from the event of that egg's turn
+     * @param roll the roll about the long axis of the hand, in degrees
+     * @param claw the opening of each finger, in degrees
+     */
+    private static void assertHandAt(
+            GameTestHelper helper, HandPose hand, HandPose grip, double roll, double claw) {
+        assertNear(helper, hand.x(), grip.x(), "the hand's x");
+        assertNear(helper, hand.y(), grip.y(), "the hand's y");
+        assertNear(helper, hand.z(), grip.z(), "the hand's z");
+        assertNear(helper, hand.dirX(), grip.dirX(), "the hand's direction x");
+        assertNear(helper, hand.dirY(), grip.dirY(), "the hand's direction y");
+        assertNear(helper, hand.dirZ(), grip.dirZ(), "the hand's direction z");
+        assertNear(helper, hand.roll(), roll, "the roll");
+        assertNear(helper, hand.claw(), claw, "the claw");
+    }
+
+    /**
+     * Checks that a move begins where the turn before it ended: at the egg of that turn, with the
+     * claw open. The claw came down with a quarter turn and turned the egg by a half one: from 0 to
+     * 270 degrees in an odd step of the chain, and from 360 back to 90 in an even one.
+     */
+    private static void assertStartsAtTheEndOf(
+            GameTestHelper helper, ArmEvent turn, ArmEvent next) {
+        assertHandAt(helper, next.from(), turn.to(), turn.chainStep() % 2 == 0 ? 90 : 270, 40);
+    }
+
     /** Checks that the recorded moves are one turn for each place, in this order, and a return. */
     private static void assertChain(GameTestHelper helper, List<ArmEvent> events, int... places) {
         helper.assertValueEqual(events.size(), places.length + 1, "the moves " + events);
+        helper.assertValueEqual(events.getFirst().from(), HandPose.REST, "the first hand");
+        for (int i = 1; i < events.size(); i++) {
+            assertStartsAtTheEndOf(helper, events.get(i - 1), events.get(i));
+        }
         int turnedMask = 0;
         for (int i = 0; i < places.length; i++) {
             ArmEvent turn = events.get(i);
@@ -206,11 +238,11 @@ public final class IncubatorArmGameTests {
     public static void theIncubatorArmTurnsTheEggThatWaitedLongestFirst(GameTestHelper helper) {
         var incubator = withEggs(helper, MASTER, 130, 110, 120);
         var events = record(helper, incubator);
-        setTurnInterval(helper, SHORT_INTERVAL);
+        Runnable resetInterval = setTurnInterval(helper, SHORT_INTERVAL);
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, RETURN, 3, 0))
                 .thenExecute(() -> {
-                    resetTurnInterval();
+                    resetInterval.run();
                     assertChain(helper, events, 0, 2, 1);
                 })
                 .thenSucceed();
@@ -225,7 +257,7 @@ public final class IncubatorArmGameTests {
         var supply = new Supply(helper, incubator);
         int[] paidTicks = new int[2];
         long[] times = new long[2];
-        setTurnInterval(helper, SHORT_INTERVAL);
+        Runnable resetInterval = setTurnInterval(helper, SHORT_INTERVAL);
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
                 .thenExecute(() -> {
@@ -241,7 +273,7 @@ public final class IncubatorArmGameTests {
                 .thenExecuteAfter(40, () -> supply.set(true))
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
                 .thenExecute(() -> {
-                    resetTurnInterval();
+                    resetInterval.run();
                     helper.assertValueEqual(paidTicks[0], 100, "the tick of the first turn");
                     helper.assertValueEqual(times[0], 0L, "the first turn's age when it is seen");
                     helper.assertValueEqual(
@@ -413,13 +445,15 @@ public final class IncubatorArmGameTests {
         var incubator = withEggs(helper, MASTER, 130, 120, 110);
         var events = record(helper, incubator);
         int[] firstWait = new int[1];
-        setTurnInterval(helper, SHORT_INTERVAL);
+        Runnable resetInterval = setTurnInterval(helper, SHORT_INTERVAL);
         helper.startSequence()
-                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 3, 0))
-                .thenExecute(() -> firstWait[0] = count(helper, incubator, 0, TURN_WAIT))
+                .thenWaitUntil(() -> {
+                    reach(helper, incubator, RETURN, 3, 0);
+                    firstWait[0] = count(helper, incubator, 0, TURN_WAIT);
+                })
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 0))
                 .thenExecute(() -> {
-                    resetTurnInterval();
+                    resetInterval.run();
                     assertChain(helper, events.subList(0, 4), 0, 1, 2);
                     helper.assertValueEqual(
                             firstWait[0], 2 * NEXT_TURN, "the first egg's wait at the return");
@@ -467,6 +501,8 @@ public final class IncubatorArmGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, FIRST_TURN - 1))
                 .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            incubator.armEvent().spinAtStart(), 0F, "the first egg's first spin");
                     assertSpin(helper, incubator, 0, 0);
                     helper.assertTrue(
                             count(helper, incubator, 0, TURN_WAIT) > DUE, "the wait ended early");
@@ -475,6 +511,10 @@ public final class IncubatorArmGameTests {
                         1,
                         () -> {
                             reach(helper, incubator, TURN, 2, 0);
+                            helper.assertValueEqual(
+                                    incubator.armEvent().spinAtStart(),
+                                    180F,
+                                    "the second egg's first spin");
                             assertSpin(helper, incubator, 0, 180);
                             assertWait(helper, incubator, 0, 0);
                             assertSpin(helper, incubator, 1, 180);
@@ -500,16 +540,7 @@ public final class IncubatorArmGameTests {
                     helper.assertFalse(incubator.removeItem(0, 1).isEmpty(), "no egg to take");
                     ArmEvent back = incubator.armEvent();
                     assertReturnsNow(helper, back, turn);
-                    HandPose from = back.from();
-                    HandPose grip = turn.to();
-                    assertNear(helper, from.x(), grip.x(), "the hand's x");
-                    assertNear(helper, from.y(), grip.y(), "the hand's y");
-                    assertNear(helper, from.z(), grip.z(), "the hand's z");
-                    assertNear(helper, from.dirX(), grip.dirX(), "the hand's direction x");
-                    assertNear(helper, from.dirY(), grip.dirY(), "the hand's direction y");
-                    assertNear(helper, from.dirZ(), grip.dirZ(), "the hand's direction z");
-                    assertNear(helper, from.roll(), 180, "the roll");
-                    assertNear(helper, from.claw(), turn.gripDegrees(), "the claw");
+                    assertHandAt(helper, back.from(), turn.to(), 180, turn.gripDegrees());
                     assertSpin(helper, incubator, 0, 0);
                 })
                 .thenWaitUntil(() -> assertRests(helper, incubator))

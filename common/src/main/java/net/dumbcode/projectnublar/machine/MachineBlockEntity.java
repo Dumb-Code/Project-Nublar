@@ -150,7 +150,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code NO_POWER}. The work edge plays the {@code start} sound, and each run that ends with a
  * result plays {@link #finishedSound}. A run that calls {@code MachineTask.endWithoutResult}
  * plays nothing. The save keeps the work state and {@code NO_POWER}, so a load replays none of
- * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
+ * these edges. Each of these sounds goes through {@link #playStateSound}; an added part or
+ * upgrade is heard through {@link #playPlaceSound}. On the client, the loop sound
  * starts from the synced {@code ACTIVE} through the client sync listener
  * ({@link #setClientSyncListener}), so this common class names no client class.
  * <p>
@@ -856,6 +857,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         this.level.playSound(null, this.worldPosition, event.get(), SoundSource.BLOCKS,
                 STATE_SOUND_VOLUME, STATE_SOUND_PITCH);
+    }
+
+    /**
+     * Plays the sound of a part that went on or of an upgrade that a player put in: the normal
+     * place sound of the machine's block, as for its base part, until the machine gets sounds of
+     * its own (D470). Every player near the master hears it, also the one who acts. It is called
+     * on the server once for each such part ({@link MachinePartItem}) and upgrade, by a use
+     * ({@link UpgradeInstaller}) or in the screen ({@link MachineSlot}). A refusal, a load, a
+     * removal and a slot that other code fills are silent. A subclass may play its own sound, or
+     * count this one and call {@code super}. It does nothing on the client or outside a level.
+     */
+    protected void playPlaceSound() {
+        if (this.level != null && !this.level.isClientSide()) {
+            MachinePartItem.playPlaceSound(this.level, this.worldPosition, getBlockState());
+        }
     }
 
     /**

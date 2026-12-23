@@ -3,6 +3,12 @@ package net.dumbcode.projectnublar.gametest.machine;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_BULB;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_CONTAINER;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.DUE;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertRests;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertSpin;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertWait;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.reach;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withEggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.BASE_RUN;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.HOT_RUN;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
@@ -40,10 +46,13 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexE
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setNumber;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.writeProgress;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
+import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
@@ -541,30 +550,75 @@ public final class IncubatorRunGameTests {
     }
 
     /**
-     * Vanilla can empty a slot and tell the machine nothing. Three eggs vanish so: two right before
-     * the last tick of their run and one right before its stall would kill it. No egg, ready or
-     * dead, comes from nothing. An egg that stays gets its result in the same way.
+     * Vanilla has two ways to empty a slot with no update, and other code can empty the stack in
+     * its slot, which tells nobody. Three eggs vanish so right before the last tick of their run,
+     * and the last one also right before its stall would kill it. No egg, ready or dead, comes from
+     * nothing, and nothing is heard. An egg that stays gets its result in the same way.
      */
     public static void anIncubatorSlotEmptiedWithNoUpdateMakesNoEgg(GameTestHelper helper) {
         var kept = beforeTheLastTick(helper, MASTER);
         var taken = beforeTheLastTick(helper, SECOND);
         var cleared = beforeTheLastTick(helper, MASTER.south(8));
+        var emptied = beforeTheLastTick(helper, SECOND.south(8));
         taken.removeItemNoUpdate(0);
         cleared.clearContent();
-        for (var incubator : List.of(kept, taken, cleared)) {
+        emptied.getItem(0).shrink(1);
+        for (var incubator : List.of(kept, taken, cleared, emptied)) {
             tick(helper, incubator);
         }
         assertKind(helper, kept, 0, EggKind.READY);
+        helper.assertValueEqual(kept.eggDoneSounds(), 1, "sounds of the ready egg");
         assertPlaceIsEmpty(helper, taken);
         assertPlaceIsEmpty(helper, cleared);
+        assertPlaceIsEmpty(helper, emptied);
 
-        var stalled = ready(helper, SECOND.south(8));
-        stalled.getEnergyStorage().setEnergy(0);
-        setCount(helper, stalled, 0, "stall", 5999);
-        stalled.removeItemNoUpdate(0);
-        tick(helper, stalled);
-        assertPlaceIsEmpty(helper, stalled);
+        prepare(helper, emptied);
+        emptied.getEnergyStorage().setEnergy(0);
+        setCount(helper, emptied, 0, "stall", 5999);
+        emptied.getItem(0).shrink(1);
+        tick(helper, emptied);
+        assertPlaceIsEmpty(helper, emptied);
         helper.succeed();
+    }
+
+    /**
+     * An egg goes and an equal one comes in the same tick, while the claw closes on the first: the
+     * second one gets no turn, and nothing of the first one's spin and wait.
+     */
+    public static void anEqualEggAfterARemovalWithNoUpdateGetsNoTurn(GameTestHelper helper) {
+        var taken = withEggs(helper, MASTER, DUE);
+        var cleared = withEggs(helper, SECOND, DUE);
+        setSpin(helper, taken, 0, 180);
+        setSpin(helper, cleared, 0, 180);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, taken, TURN, 1, 90))
+                .thenExecute(() -> {
+                    reach(helper, cleared, TURN, 1, 90);
+                    ItemStack egg = taken.getItem(0).copy();
+                    taken.removeItemNoUpdate(0);
+                    taken.setItem(0, egg.copy());
+                    assertNewEgg(helper, taken);
+
+                    egg = cleared.getItem(0).copy();
+                    cleared.clearContent();
+                    cleared.setItem(0, egg.copy());
+                    assertNewEgg(helper, cleared);
+                })
+                .thenWaitUntil(() -> assertRests(helper, taken))
+                .thenExecute(() -> {
+                    assertRests(helper, cleared);
+                    assertSpin(helper, taken, 0, 0);
+                    assertSpin(helper, cleared, 0, 0);
+                })
+                .thenSucceed();
+    }
+
+    /** Checks an egg that came in this tick, and the arm that let go of the one before it. */
+    private static void assertNewEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        assertKind(helper, incubator, 0, EggKind.INCUBATING);
+        reach(helper, incubator, RETURN, 1, 0);
+        assertSpin(helper, incubator, 0, 0);
+        assertWait(helper, incubator, 0, 0);
     }
 
     private static IncubatorBlockEntity beforeTheLastTick(GameTestHelper helper, BlockPos master) {
@@ -580,6 +634,8 @@ public final class IncubatorRunGameTests {
         helper.assertTrue(
                 incubator.getItem(0).isEmpty(), "an egg from nothing: " + incubator.getItem(0));
         assertProgress(helper, incubator, 0, 0);
+        helper.assertValueEqual(incubator.eggDoneSounds(), 0, "ready sounds from nothing");
+        helper.assertValueEqual(incubator.eggDiesSounds(), 0, "death sounds from nothing");
     }
 
     /** A menu number is a short, so the bar gets thousandths: 33,000 ticks are over its limit. */

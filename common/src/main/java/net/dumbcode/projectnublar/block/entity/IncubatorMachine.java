@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.MachineSounds;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -103,6 +105,12 @@ public final class IncubatorMachine {
                                     () -> ItemInit.HOT_BULB.get(),
                                     () -> ItemInit.LARGE_CONTAINER_UPGRADE.get()))
                     .rig(IncubatorMachine::rig)
+                    .sounds(
+                            new MachineSounds(
+                                    SoundInit.INCUBATOR_START,
+                                    SoundInit.INCUBATOR_HUM,
+                                    SoundInit.INCUBATOR_EGG_DONE,
+                                    SoundInit.INCUBATOR_POWER_DOWN))
                     .energyCapacityFe(1000)
                     .tasks(IncubatorRules.EGG_PLACES)
                     .raisedIssues(

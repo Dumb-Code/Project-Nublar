@@ -3,6 +3,14 @@ package net.dumbcode.projectnublar.gametest.machine;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_BULB;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_CONTAINER;
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.DUE;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertRests;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertSpin;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.assertWait;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.laid;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.now;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.reach;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests.withEggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MASTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PX;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
@@ -21,6 +29,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.coun
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.creative;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.drag;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.drops;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.eggs;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.energy;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
@@ -31,6 +40,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.nine
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.open;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.plantMatter;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.putEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.ready;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.reload;
@@ -38,18 +48,22 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexE
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setGenome;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.spectator;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.usePart;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
+import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.RETURN;
+import static net.dumbcode.projectnublar.incubator.rule.ArmEvent.Kind.TURN;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
+import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
@@ -72,9 +86,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 
 /**
- * The Incubator's assembly, and the eggs that a player puts on its bed and moves there. {@link
- * IncubatorRunGameTests}, {@link IncubatorSupplyGameTests} and {@link IncubatorScreenGameTests}
- * hold its run, its supplies and what shows.
+ * The Incubator's assembly, the eggs that a player puts on its bed and moves there, its sounds, and
+ * a copy into another world. {@link IncubatorRunGameTests}, {@link IncubatorSupplyGameTests} and
+ * {@link IncubatorScreenGameTests} hold its run, its supplies and what shows.
  */
 public final class IncubatorGameTests {
     private static final int PARTS = 5;
@@ -82,6 +96,12 @@ public final class IncubatorGameTests {
 
     /** A pane x whose egg would cut the one in the middle, 13.77 px in the model. */
     private static final int NEAR_PX = 60;
+
+    /** The count of an egg that dies in its next stalled tick, which is the 6,000th. */
+    private static final int LAST_STALLED_TICK = 5999;
+
+    /** No random gives a roll below 0. It fails also a genome with no risk. */
+    private static final float FAILING_ROLL = -1;
 
     private IncubatorGameTests() {
         throw new AssertionError("No instances");
@@ -630,5 +650,271 @@ public final class IncubatorGameTests {
         helper.assertTrue(
                 incubator.getItem(SLOT_PLANT_MATTER).isEmpty(), "plant matter left in its slot");
         helper.succeed();
+    }
+
+    // The sounds.
+
+    /** Checks how often each sound event played on this Incubator; one not named never played. */
+    private static void assertHeard(
+            GameTestHelper helper,
+            IncubatorBlockEntity incubator,
+            Map<String, Integer> expected,
+            String when) {
+        Map<String, Integer> heard = new HashMap<>();
+        heard.put("start", incubator.startSounds());
+        heard.put("hum", incubator.humSounds());
+        heard.put("egg_placed", incubator.eggPlacedSounds());
+        heard.put("egg_done", incubator.eggDoneSounds());
+        heard.put("egg_dies", incubator.eggDiesSounds());
+        heard.put("arm_move", incubator.armMoveSounds());
+        heard.put("lid_open", incubator.lidOpenSounds());
+        heard.put("lid_close", incubator.lidCloseSounds());
+        heard.put("power_down", incubator.powerDownSounds());
+        heard.values().removeIf(count -> count == 0);
+        helper.assertValueEqual(heard, expected, "the sounds " + when);
+    }
+
+    /**
+     * Checks the sounds since the last check: these, each one time, and no other.
+     *
+     * @param heard the count of each sound up to the last check; the new ones are added
+     */
+    private static void assertNew(
+            GameTestHelper helper,
+            IncubatorBlockEntity incubator,
+            Map<String, Integer> heard,
+            String when,
+            String... events) {
+        for (String event : events) {
+            heard.merge(event, 1, Integer::sum);
+        }
+        assertHeard(helper, incubator, heard, when);
+    }
+
+    /**
+     * A viewer comes and goes, an egg stalls to its death, one egg is moved and gets ready, the
+     * next one fails, and the buffer is empty. A sound that plays again on a steady tick shows at
+     * the next check.
+     */
+    public static void eachIncubatorStatePlaysItsOwnSoundEvent(GameTestHelper helper) {
+        var incubator = place(helper, MASTER);
+        var player = makeMenuPlayer(helper, MASTER);
+        Map<String, Integer> heard = new HashMap<>();
+        var loop = incubator.definition().sounds().loop();
+        helper.assertTrue(loop != null, "no hum");
+        helper.assertValueEqual(loop.get().location(), IncubatorSounds.HUM_ID, "the loop");
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertNew(helper, incubator, heard, "at rest");
+                            open(helper, player, MASTER);
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertNew(helper, incubator, heard, "with a viewer", "lid_open");
+                            player.closeContainer();
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertNew(helper, incubator, heard, "after the viewer", "lid_close");
+                            putEgg(helper, incubator);
+                            assertNew(helper, incubator, heard, "of an egg", "egg_placed");
+                            setCount(helper, incubator, 0, "stall", LAST_STALLED_TICK);
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertKind(helper, incubator, 0, EggKind.DEAD);
+                            assertNew(helper, incubator, heard, "after the stall", "egg_dies");
+                            incubator.removeItem(0, 1);
+                            plantMatter(incubator, 64);
+                            putEgg(helper, incubator);
+                            assertNew(helper, incubator, heard, "of an egg", "egg_placed");
+                            drag(player, open(helper, player, MASTER), 0, RIGHT_PX, MID_PY);
+                            player.closeContainer();
+                            assertSpot(helper, incubator.eggSpot(0), 18.592_2F);
+                            assertNew(helper, incubator, heard, "of a moved egg");
+                        })
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            assertNew(helper, incubator, heard, "in the run", "start");
+                            incubator.queueRolls(new float[] {1, FAILING_ROLL});
+                            finish(helper, incubator, 1);
+                            assertKind(helper, incubator, 0, EggKind.READY);
+                            assertNew(helper, incubator, heard, "of a good end", "egg_done");
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            putEgg(helper, incubator);
+                            assertNew(helper, incubator, heard, "of an egg", "egg_placed");
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertNew(helper, incubator, heard, "in the second run", "start");
+                            finish(helper, incubator, 1);
+                            assertKind(helper, incubator, 1, EggKind.DEAD);
+                            assertNew(helper, incubator, heard, "of a failed end", "egg_dies");
+                        })
+                .thenExecuteAfter(5, () -> incubator.getEnergyStorage().setEnergy(0))
+                .thenExecuteAfter(
+                        20,
+                        () ->
+                                assertNew(
+                                        helper,
+                                        incubator,
+                                        heard,
+                                        "with an empty buffer",
+                                        "power_down"))
+                .thenSucceed();
+    }
+
+    /** Two turns and the return are heard one time each, and so are the two ways of the lid. */
+    public static void eachMoveOfTheIncubatorArmIsHeardOnce(GameTestHelper helper) {
+        var incubator = withEggs(helper, MASTER, DUE - 20, DUE - 21);
+        Map<String, Integer> heard = new HashMap<>();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10, () -> assertNew(helper, incubator, heard, "before a turn", "start"))
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 1, 100))
+                .thenExecute(() ->
+                        assertNew(
+                                helper,
+                                incubator,
+                                heard,
+                                "in the first turn",
+                                "lid_open",
+                                "arm_move"))
+                .thenWaitUntil(() -> reach(helper, incubator, TURN, 2, 100))
+                .thenExecute(
+                        () -> assertNew(helper, incubator, heard, "in the second turn", "arm_move"))
+                .thenWaitUntil(() -> reach(helper, incubator, RETURN, 2, 45))
+                .thenExecute(() -> assertNew(helper, incubator, heard, "in the return", "arm_move"))
+                .thenWaitUntil(() -> assertRests(helper, incubator))
+                .thenExecuteAfter(
+                        20,
+                        () -> assertNew(helper, incubator, heard, "after the return", "lid_close"))
+                .thenSucceed();
+    }
+
+    /** One lid is up for a turn. The other was up for a screen that nobody looks at any more. */
+    public static void aReloadedIncubatorWithAnOpenLidPlaysNoLidSound(GameTestHelper helper) {
+        var turning = new IncubatorBlockEntity[] {withEggs(helper, MASTER, DUE)};
+        var watched = new IncubatorBlockEntity[] {withEggs(helper, SECOND, 0)};
+        open(helper, makeMenuPlayer(helper, SECOND), SECOND);
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, turning[0], TURN, 1, 60))
+                .thenExecute(() -> {
+                    helper.assertTrue(turning[0].lid().up(), "the lid is down in a turn");
+                    helper.assertTrue(watched[0].lid().up(), "the lid is down for a viewer");
+                    turning[0] = reload(helper, turning[0]);
+                    watched[0] = reload(helper, watched[0]);
+                })
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            helper.assertTrue(turning[0].lid().up(), "the lid fell in the turn");
+                            helper.assertFalse(watched[0].lid().up(), "the lid stayed up");
+                            assertHeard(helper, turning[0], Map.of(), "of the loaded turn");
+                            assertHeard(helper, watched[0], Map.of(), "of the loaded open lid");
+                        })
+                .thenWaitUntil(() -> assertRests(helper, turning[0]))
+                .thenExecute(() ->
+                        assertHeard(
+                                helper,
+                                turning[0],
+                                Map.of("arm_move", 1, "lid_close", 1),
+                                "after the return"))
+                .thenSucceed();
+    }
+
+    /** The heater runs on over a load, so nobody hears it start. */
+    public static void aReloadedIncubationPlaysNoStartSound(GameTestHelper helper) {
+        var incubator = new IncubatorBlockEntity[] {ready(helper, MASTER)};
+        int[] progress = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            assertHeard(
+                                    helper,
+                                    incubator[0],
+                                    Map.of("egg_placed", 1, "start", 1),
+                                    "before the load");
+                            progress[0] = progress(incubator[0], 0);
+                            incubator[0] = reload(helper, incubator[0]);
+                        })
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            assertProgress(helper, incubator[0], 0, progress[0] + 10);
+                            assertHeard(helper, incubator[0], Map.of(), "after the load");
+                        })
+                .thenSucceed();
+    }
+
+    // The arm of a copied Incubator.
+
+    /**
+     * A structure file can bring an Incubator from a world with a later game time, so its turn
+     * starts only in the future. The arm rests then, and with power the turn starts again. That
+     * turn is heard, and the lid is not: the first check after a load plays no lid sound.
+     */
+    public static void aTurnFromAWorldWithALaterGameTimeStartsAgain(GameTestHelper helper) {
+        var powered = withEggs(helper, MASTER, DUE);
+        var dark = laid(helper, place(helper, SECOND), DUE);
+        setSpin(helper, dark, 0, 180);
+        int[] wait = new int[1];
+        Map<String, Integer> heard = new HashMap<>();
+        Map<String, Integer> heardInTheDark = new HashMap<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> reach(helper, dark, TURN, 1, 40))
+                .thenExecute(() -> {
+                    assertNew(helper, powered, heard, "before", "start", "arm_move");
+                    assertNew(helper, dark, heardInTheDark, "before", "start", "arm_move");
+                    wait[0] = count(helper, dark, 0, "turn_wait");
+                    dark.getEnergyStorage().setEnergy(0);
+                    startInTheFuture(helper, dark);
+                    startInTheFuture(helper, powered);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertRests(helper, dark);
+                            helper.assertFalse(dark.lid().up(), "the lid is up over a resting arm");
+                            assertSpin(helper, dark, 0, 180);
+                            assertWait(helper, dark, 0, wait[0]);
+                            reach(helper, powered, TURN, 1, 0);
+                            helper.assertValueEqual(
+                                    powered.armEvent().startGameTime(), now(helper), "the start");
+                            assertSpin(helper, powered, 0, 0);
+                            helper.assertTrue(powered.lid().up(), "the lid is down in a turn");
+                            assertNew(helper, powered, heard, "of the new turn", "arm_move");
+                            assertNew(helper, dark, heardInTheDark, "of the resting arm");
+                        })
+                .thenWaitUntil(() -> reach(helper, powered, RETURN, 1, 0))
+                .thenExecute(() -> {
+                    assertSpin(helper, powered, 0, 180);
+                    assertWait(helper, powered, 0, 0);
+                    assertRests(helper, dark);
+                })
+                .thenSucceed();
+    }
+
+    /** Loads the Incubator with a move of its arm that starts 1,000 ticks from now. */
+    private static void startInTheFuture(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        editSave(
+                helper,
+                incubator,
+                save ->
+                        save.getCompoundOrEmpty("projectnublar")
+                                .getCompoundOrEmpty("arm")
+                                .putLong("start_game_time", now(helper) + 1000));
+        reach(helper, incubator, TURN, 1, -1000);
     }
 }

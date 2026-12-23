@@ -11,6 +11,7 @@ common/src/generated/resources/data/projectnublar/test_environment/abredyoungrol
 common/src/generated/resources/data/projectnublar/test_environment/abrokenandreplacedegghatchestheeditedanimal.json
 common/src/generated/resources/data/projectnublar/test_environment/abrokeneggneverhatches.json
 common/src/generated/resources/data/projectnublar/test_environment/abucketthatdoesnotfitwaits.json
+common/src/generated/resources/data/projectnublar/test_environment/achainturnseacheggoncealsowithashortinterval.json
 common/src/generated/resources/data/projectnublar/test_environment/achangedlosskeycomputesthepathsagain.json
 common/src/generated/resources/data/projectnublar/test_environment/acreativegeneratornevertrips.json
 common/src/generated/resources/data/projectnublar/test_environment/acreatureattackdestroystheeggwithnodropandnoledgerentry.json
@@ -64,6 +65,7 @@ common/src/generated/resources/data/projectnublar/test_environment/anenergyeditc
 common/src/generated/resources/data/projectnublar/test_environment/anetworkwithanawaygeneratordoesnottrip.json
 common/src/generated/resources/data/projectnublar/test_environment/anidleprinterislitbyitsownbasedraw.json
 common/src/generated/resources/data/projectnublar/test_environment/animmunityeditshortenspoison.json
+common/src/generated/resources/data/projectnublar/test_environment/anincubatoreggisdueafteritsintervalofincubatedticks.json
 common/src/generated/resources/data/projectnublar/test_environment/anuneditedanimalkeepstodaysstatsandsize.json
 common/src/generated/resources/data/projectnublar/test_environment/apacksizeeditchangesavelociraptorpackcapacity.json
 common/src/generated/resources/data/projectnublar/test_environment/aphenotypepickreachesthesavedhatchling.json
@@ -174,6 +176,7 @@ common/src/generated/resources/data/projectnublar/test_environment/thehatchcount
 common/src/generated/resources/data/projectnublar/test_environment/thehatchtimeistheplacingtimeplustwelvehundredticks.json
 common/src/generated/resources/data/projectnublar/test_environment/thehighestjumplandswithnofalldamage.json
 common/src/generated/resources/data/projectnublar/test_environment/thehoverloadlinefollowsthenetwork.json
+common/src/generated/resources/data/projectnublar/test_environment/theincubatorarmturnstheeggthatwaitedlongestfirst.json
 common/src/generated/resources/data/projectnublar/test_environment/theinputslottakesamber.json
 common/src/generated/resources/data/projectnublar/test_environment/thelastrunofafilterbreaksit.json
 common/src/generated/resources/data/projectnublar/test_environment/thelookstackisanincubatedeggwithitsmodelanddata.json
@@ -235,6 +238,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aburninggenerato
 common/src/generated/resources/data/projectnublar/test_instance/aburninggeneratorpuffssmokeevery40ticks.json
 common/src/generated/resources/data/projectnublar/test_instance/acatdrawkeepsitsbreed.json
 common/src/generated/resources/data/projectnublar/test_instance/acellgonewhilethemasterwasunloadedbreaksthemachine.json
+common/src/generated/resources/data/projectnublar/test_instance/achainturnseacheggoncealsowithashortinterval.json
 common/src/generated/resources/data/projectnublar/test_instance/achangedlosskeycomputesthepathsagain.json
 common/src/generated/resources/data/projectnublar/test_instance/achargedmachinestopsfivesecondsafterthenetworklosespower.json
 common/src/generated/resources/data/projectnublar/test_instance/achickendrawrecordsitsvariant.json
@@ -413,6 +417,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aminedoregivesit
 common/src/generated/resources/data/projectnublar/test_instance/amissingwaterortuberaisesnoinput.json
 common/src/generated/resources/data/projectnublar/test_instance/amooshroomdrawrecordsitsvariant.json
 common/src/generated/resources/data/projectnublar/test_instance/amovedamberveinnevertakesitsownplaces.json
+common/src/generated/resources/data/projectnublar/test_instance/amovedeggendsitsturn.json
 common/src/generated/resources/data/projectnublar/test_instance/amovedincubatoreggkeepsitsplaceitsprogressitsstallanditsturnwait.json
 common/src/generated/resources/data/projectnublar/test_instance/amovedveinkeepsitsblockcount.json
 common/src/generated/resources/data/projectnublar/test_instance/amovedveinnevertakesitsownrolledplaces.json
@@ -420,6 +425,7 @@ common/src/generated/resources/data/projectnublar/test_instance/amovemayusethero
 common/src/generated/resources/data/projectnublar/test_instance/amoveofanemptyorareadyplaceisrefused.json
 common/src/generated/resources/data/projectnublar/test_instance/amoveontoaspotthatdoesnotfitchangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anacceptededitisstoredwiththedrivesid.json
+common/src/generated/resources/data/projectnublar/test_instance/anaddedpartandanupgradeplaytheplacesound.json
 common/src/generated/resources/data/projectnublar/test_instance/anadventureplayercannotdyeabasicgenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/anadventureplayertakesnodye.json
 common/src/generated/resources/data/projectnublar/test_instance/anadventureplayerwithaspongechangesnothing.json
@@ -447,9 +453,12 @@ common/src/generated/resources/data/projectnublar/test_instance/aneggintheleaves
 common/src/generated/resources/data/projectnublar/test_instance/aneggitemcarriesnorolledvalue.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggofacleangenomeneverfails.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggonafenceisnotplacedandstaysinthehand.json
+common/src/generated/resources/data/projectnublar/test_instance/aneggputintotheplaceofatakenegginthesametickgetsnoturn.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggsavedwithabadgenomeisinertandgivesitsstackback.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggsavedwithoutitshatchtimewaitsafullhatchtime.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggthatcutsanotherisrefused.json
+common/src/generated/resources/data/projectnublar/test_instance/aneggthatdiesduringitsturnmakesthearmreturn.json
+common/src/generated/resources/data/projectnublar/test_instance/aneggthatdoesnotincubateisnotdue.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggwithnogenomeisnotplacedandstaysinthehand.json
 common/src/generated/resources/data/projectnublar/test_instance/aneggwithnogenomeoranunknownspeciesisnotplaced.json
 common/src/generated/resources/data/projectnublar/test_instance/anembryodrawleavestheanimalinloveandunhurt.json
@@ -463,6 +472,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anemptygenetable
 common/src/generated/resources/data/projectnublar/test_instance/anemptyprinterraisesnofault.json
 common/src/generated/resources/data/projectnublar/test_instance/anenergyeditchangesthestaminamaximum.json
 common/src/generated/resources/data/projectnublar/test_instance/anentityinthepartsspaceblocksthepart.json
+common/src/generated/resources/data/projectnublar/test_instance/anequaleggafteraremovalwithnoupdategetsnoturn.json
 common/src/generated/resources/data/projectnublar/test_instance/anetheritetankholdsmorethanadiamondone.json
 common/src/generated/resources/data/projectnublar/test_instance/anetworkatitslimitdoesnotflipeverytick.json
 common/src/generated/resources/data/projectnublar/test_instance/anetworkneverloadsachunk.json
@@ -482,11 +492,17 @@ common/src/generated/resources/data/projectnublar/test_instance/anidlesequencert
 common/src/generated/resources/data/projectnublar/test_instance/anidlesequencerthatlosespowerplaysitspowerdownsound.json
 common/src/generated/resources/data/projectnublar/test_instance/animmunityeditshortenspoison.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatingincubatorsendsnosyncbetweenitsedges.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatoratrestwithnodueeggasksfornotickofthearm.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatoregggoestothespotoftheclick.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatoreggisdueafteritsintervalofincubatedticks.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatoreggstalledfor5minutesdiesandonestalledfor4lives.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatoreggtakenoutduringitsturnmakesthearmreturnatonce.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatorreloadedinthemiddleofaturngoesonfromthegametime.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatorrunlongerthan32767ticksshowsarisingbar.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatorslotemptiedwithnoupdatemakesnoegg.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatorwithnobulbitemrunsatthebasetime.json
 common/src/generated/resources/data/projectnublar/test_instance/anincubatorwithnoeggasksfornotick.json
+common/src/generated/resources/data/projectnublar/test_instance/anincubatorwithnopowerisdarkandpuffssmoke.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffcreativegeneratormakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffgeneratorburnsnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffgeneratorburnsnothingwhileitschunkisaway.json
@@ -597,6 +613,9 @@ common/src/generated/resources/data/projectnublar/test_instance/arefusedeggleave
 common/src/generated/resources/data/projectnublar/test_instance/arefusedsharestaysinthegenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/aregengenehealssooner.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedchunkrejoinsitsnetworkinonepass.json
+common/src/generated/resources/data/projectnublar/test_instance/areloadedincubationplaysnostartsound.json
+common/src/generated/resources/data/projectnublar/test_instance/areloadedincubatorwithanopenlidplaysnolidsound.json
+common/src/generated/resources/data/projectnublar/test_instance/areloadedincubatorwithanopenlidplaysnomotion.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedmachinehasaclosedscreen.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedprinterwithawaitingeggplaysnolidsound.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedprintplaysnostartsound.json
@@ -609,6 +628,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aremovedplayercl
 common/src/generated/resources/data/projectnublar/test_instance/aremovedsyringeholdstherunwithnoinput.json
 common/src/generated/resources/data/projectnublar/test_instance/aremovedtankkeepsthelevelsandthepriceoftherun.json
 common/src/generated/resources/data/projectnublar/test_instance/arestthatnoreceivercanbepaidfromislostinthattick.json
+common/src/generated/resources/data/projectnublar/test_instance/areturnwithnopowersurvivesasaveandareload.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclickinstallsanetheritetank.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclickonanemptypouchmovesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/arightclicktakesonestackout.json
@@ -665,6 +685,7 @@ common/src/generated/resources/data/projectnublar/test_instance/astackofwaterbuc
 common/src/generated/resources/data/projectnublar/test_instance/astackthatisnounincubatedeggisnotplaced.json
 common/src/generated/resources/data/projectnublar/test_instance/astalerefusalsyncsthegenomeandtheretryisstored.json
 common/src/generated/resources/data/projectnublar/test_instance/astallcountsurvivesasaveinthemiddleofthestall.json
+common/src/generated/resources/data/projectnublar/test_instance/astalledeggcomesnonearertoitsturn.json
 common/src/generated/resources/data/projectnublar/test_instance/astalledeggthatadvancesagainstartsitscountatzero.json
 common/src/generated/resources/data/projectnublar/test_instance/astalledmachineshowsnopower.json
 common/src/generated/resources/data/projectnublar/test_instance/astomachdonorchangesthehungerfall.json
@@ -719,6 +740,10 @@ common/src/generated/resources/data/projectnublar/test_instance/atrippedgenerato
 common/src/generated/resources/data/projectnublar/test_instance/atropicalfishdrawkeepsitstwocolours.json
 common/src/generated/resources/data/projectnublar/test_instance/atthetickaprintendsthestateisdoneorfailedandtheneedleisoff.json
 common/src/generated/resources/data/projectnublar/test_instance/atubeaddsitspercentandtheemptytubecomesback.json
+common/src/generated/resources/data/projectnublar/test_instance/aturnadds180degreestotheeggsspinandsetsitswaittozero.json
+common/src/generated/resources/data/projectnublar/test_instance/aturnfromaworldwithalatergametimestartsagain.json
+common/src/generated/resources/data/projectnublar/test_instance/aturnthatbeganrunsonwithnopower.json
+common/src/generated/resources/data/projectnublar/test_instance/aturnwiththelidalreadyupstartswithitsturnatonce.json
 common/src/generated/resources/data/projectnublar/test_instance/aturtleinlovegivesanembryosyringenamedturtle.json
 common/src/generated/resources/data/projectnublar/test_instance/atyrannosaurusdoesnotdrinkwherewaterturnedtolava.json
 common/src/generated/resources/data/projectnublar/test_instance/atyrannosaurusneverpickslavaasadrinkspot.json
@@ -753,6 +778,7 @@ common/src/generated/resources/data/projectnublar/test_instance/awetspongeonaseq
 common/src/generated/resources/data/projectnublar/test_instance/awishofanoldversionisrefusedandgetstheview.json
 common/src/generated/resources/data/projectnublar/test_instance/awolfdrawrecordsitsvariant.json
 common/src/generated/resources/data/projectnublar/test_instance/aworkingsequencersyncsitspowerflipimmediately.json
+common/src/generated/resources/data/projectnublar/test_instance/aworldreloadkeepseachincubatoreggsturnwaitandspin.json
 common/src/generated/resources/data/projectnublar/test_instance/ayoungdoesnotinheritthename.json
 common/src/generated/resources/data/projectnublar/test_instance/azerogeneratorbufferstoresandoffersnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/azeroweightbyproductneedsnoroom.json
@@ -793,6 +819,9 @@ common/src/generated/resources/data/projectnublar/test_instance/eachchiptiersets
 common/src/generated/resources/data/projectnublar/test_instance/eachchiptiersetstheruntime.json
 common/src/generated/resources/data/projectnublar/test_instance/eachendpointhasthelossofitsline.json
 common/src/generated/resources/data/projectnublar/test_instance/eachgeneratorstateplaysitsownsoundevent.json
+common/src/generated/resources/data/projectnublar/test_instance/eachincubatorstateplaysitsownsoundevent.json
+common/src/generated/resources/data/projectnublar/test_instance/eachincubatorupgradeitemshowsitseffectline.json
+common/src/generated/resources/data/projectnublar/test_instance/eachmoveoftheincubatorarmisheardonce.json
 common/src/generated/resources/data/projectnublar/test_instance/eachpageslotmapstoitsmachineslot.json
 common/src/generated/resources/data/projectnublar/test_instance/eachprinterstateplaysitsownsoundevent.json
 common/src/generated/resources/data/projectnublar/test_instance/eachprocessorstateplaysitsownsoundevent.json
@@ -806,6 +835,7 @@ common/src/generated/resources/data/projectnublar/test_instance/eatstopswithouta
 common/src/generated/resources/data/projectnublar/test_instance/emptyingthefossilslotclearstheprogress.json
 common/src/generated/resources/data/projectnublar/test_instance/emptymachinerunsnolookup.json
 common/src/generated/resources/data/projectnublar/test_instance/energyisneithermadenorlost.json
+common/src/generated/resources/data/projectnublar/test_instance/equalwaitsarepickedbythelevelsrandom.json
 common/src/generated/resources/data/projectnublar/test_instance/everybiomegroupholdsabiome.json
 common/src/generated/resources/data/projectnublar/test_instance/everycellofamachinepicksitsassembleditem.json
 common/src/generated/resources/data/projectnublar/test_instance/everychickenandparrotvariantcountsathalf.json
@@ -969,6 +999,7 @@ common/src/generated/resources/data/projectnublar/test_instance/memberskeeptheir
 common/src/generated/resources/data/projectnublar/test_instance/menuprogressispermille.json
 common/src/generated/resources/data/projectnublar/test_instance/menuslotcountequalsthelayout.json
 common/src/generated/resources/data/projectnublar/test_instance/needtimesandcountssurvivesaveandload.json
+common/src/generated/resources/data/projectnublar/test_instance/ninedueincubatoreggstakeonechainof1035ticks.json
 common/src/generated/resources/data/projectnublar/test_instance/nineincubatoreggsrunsidebyside.json
 common/src/generated/resources/data/projectnublar/test_instance/noblockupdatetagholdsahiddencolour.json
 common/src/generated/resources/data/projectnublar/test_instance/nodriveornosampleraisesnoinput.json
@@ -987,6 +1018,7 @@ common/src/generated/resources/data/projectnublar/test_instance/offhandpartgoeso
 common/src/generated/resources/data/projectnublar/test_instance/oftwoplayersthelasteditwins.json
 common/src/generated/resources/data/projectnublar/test_instance/onebasicgeneratorrunsthestarterlab.json
 common/src/generated/resources/data/projectnublar/test_instance/onecoalburnsfor1600ticksat200fepertick.json
+common/src/generated/resources/data/projectnublar/test_instance/onesyncgoesoutateachpickandnonebetween.json
 common/src/generated/resources/data/projectnublar/test_instance/onesyringemoreofthesamekindkeepstheprogress.json
 common/src/generated/resources/data/projectnublar/test_instance/onlyaclickmakesagenderpicksure.json
 common/src/generated/resources/data/projectnublar/test_instance/onlyatubeorsyringewithdnaisasample.json
@@ -1061,6 +1093,7 @@ common/src/generated/resources/data/projectnublar/test_instance/tenbulbswapswith
 common/src/generated/resources/data/projectnublar/test_instance/tendrawsintentickskillatenhpcow.json
 common/src/generated/resources/data/projectnublar/test_instance/theaggressionintelligencetrustandoxygeneditsreachtheirattributes.json
 common/src/generated/resources/data/projectnublar/test_instance/theanswergoestothesenderonly.json
+common/src/generated/resources/data/projectnublar/test_instance/thearmsearchesagain75ticksafterareturnbegan.json
 common/src/generated/resources/data/projectnublar/test_instance/thebabystandsstillduringtheopeningandwalksafter.json
 common/src/generated/resources/data/projectnublar/test_instance/thebasehookbeforethecellcheckchangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/thebeddingflagfollowsthegauge.json
@@ -1114,12 +1147,16 @@ common/src/generated/resources/data/projectnublar/test_instance/thehighestjumpla
 common/src/generated/resources/data/projectnublar/test_instance/thehoverkeychangesonceasecondatmost.json
 common/src/generated/resources/data/projectnublar/test_instance/thehoverloadlinefollowsthenetwork.json
 common/src/generated/resources/data/projectnublar/test_instance/thehoverstateofanoffgeneratorisoff.json
+common/src/generated/resources/data/projectnublar/test_instance/theincubatorarmturnstheeggthatwaitedlongestfirst.json
+common/src/generated/resources/data/projectnublar/test_instance/theincubatorlidisupforanopenscreenforaturnandfor50ticksofthereturn.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatormenusendsthegaugethelimitthestateandtheintake.json
+common/src/generated/resources/data/projectnublar/test_instance/theincubatormidturnfixtureloadswithitsslotsitsturntimeanditsangle.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorpartsgoononlyintheirorder.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorpaysitskeyoneachincubatingtick.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorruntimesare30and25and20and15minutes.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorsbulbandcontainersurviveareload.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorscreencloseswhentheincubatorisbrokenorfaraway.json
+common/src/generated/resources/data/projectnublar/test_instance/theincubatorslamptierissyncedwithitsbulb.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorslightchangesonlyonachange.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorslightfollowsitspoweranditsbulb.json
 common/src/generated/resources/data/projectnublar/test_instance/theincubatorsupdatetagroundtripkeepseveryrenderedfield.json
@@ -1130,6 +1167,8 @@ common/src/generated/resources/data/projectnublar/test_instance/thelastpaidticko
 common/src/generated/resources/data/projectnublar/test_instance/thelastpartclearsthehint.json
 common/src/generated/resources/data/projectnublar/test_instance/thelastrunofafilterbreaksit.json
 common/src/generated/resources/data/projectnublar/test_instance/thelevelingsensorisinthecreativemenuafterthechips.json
+common/src/generated/resources/data/projectnublar/test_instance/thelidgoesdownonlywhenthearmisatrest.json
+common/src/generated/resources/data/projectnublar/test_instance/thelidisfullyupbeforethearmturns.json
 common/src/generated/resources/data/projectnublar/test_instance/thelidstatefollowsthescreenandtheegg.json
 common/src/generated/resources/data/projectnublar/test_instance/thelookstackhasanameandnotooltipline.json
 common/src/generated/resources/data/projectnublar/test_instance/thelookstackisanincubatedeggwithitsmodelanddata.json
@@ -1165,6 +1204,7 @@ common/src/generated/resources/data/projectnublar/test_instance/theprocessorproc
 common/src/generated/resources/data/projectnublar/test_instance/theprocessorupdatetagroundtrips.json
 common/src/generated/resources/data/projectnublar/test_instance/therealincubatedandunincubateditemsshowtheirlines.json
 common/src/generated/resources/data/projectnublar/test_instance/therigstillmakesatyrannosaurus.json
+common/src/generated/resources/data/projectnublar/test_instance/therollsignflipsinachain.json
 common/src/generated/resources/data/projectnublar/test_instance/therowthepreviewandthetubehaveonevariant.json
 common/src/generated/resources/data/projectnublar/test_instance/therunsurvivesasaveandload.json
 common/src/generated/resources/data/projectnublar/test_instance/therunthatfillsanentrysayssoforthenexttube.json
@@ -1211,6 +1251,7 @@ common/src/generated/resources/data/projectnublar/test_instance/twentyconduitsin
 common/src/generated/resources/data/projectnublar/test_instance/twentyformoneherdbesidealeftoverherd.json
 common/src/generated/resources/data/projectnublar/test_instance/twentygallimimusformoneherdoftwenty.json
 common/src/generated/resources/data/projectnublar/test_instance/twoclientcopiesgivethesameframesatthirtyand144framespersecond.json
+common/src/generated/resources/data/projectnublar/test_instance/twoclientcopiesofoneincubatorgivethesamearmandlidatthirtyand144framespersecond.json
 common/src/generated/resources/data/projectnublar/test_instance/twoeditsinarowbothpass.json
 common/src/generated/resources/data/projectnublar/test_instance/twoeggsofonegenomehatchanimalswithdifferentstatsandequalgenes.json
 common/src/generated/resources/data/projectnublar/test_instance/twoeggsofonegenomehatchanimalswithdifferentvalues.json
@@ -1303,8 +1344,10 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/machine/CommonSwitchTes
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/EggPrinterFixtures.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/EggPrinterGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/GeneratorGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorArmGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorFixtures.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorLidAndSaveGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorRunGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorScreenGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/machine/IncubatorSupplyGameTests.java
@@ -1426,6 +1469,11 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GeneratorScreenCl
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GeneratorSwitchClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GlowSquidSyringeClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/HotbarNameClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorBuildAndTurnClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorCraftsClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorFaultsAndCostClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorLooksClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorScreenClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorShiftClickClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ItemQuads.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LargeGeneratorDyeClientGameTest.java

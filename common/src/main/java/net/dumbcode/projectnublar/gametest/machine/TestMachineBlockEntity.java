@@ -39,9 +39,10 @@ import org.jetbrains.annotations.Nullable;
  * Its network id ({@link #networkId}) is a fixture for the linked-machine tabs: a GameTest sets
  * it and a test lookup links the test machines with the same id. It is not saved.
  * <p>
- * It counts its fault smoke puffs and its state sounds by kind, so that a GameTest checks when
- * they play ({@link #puffs}, {@link #startSounds}, {@link #finishedSounds},
- * {@link #powerDownSounds}). The counters count on the server only.
+ * It counts its fault smoke puffs, its state sounds by kind and the place sounds of its added
+ * parts and upgrades, so that a GameTest checks when they play ({@link #puffs},
+ * {@link #startSounds}, {@link #finishedSounds}, {@link #powerDownSounds}, {@link #placeSounds}).
+ * The counters count on the server only.
  * <p>
  * It also shows the framework's hooks to the GameTests: it counts each advance of its task
  * ({@link #advances}), it can start its run at a progress ({@link #startRunAt}), ask for a tick
@@ -75,6 +76,7 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     private int startSounds;
     private int finishedSounds;
     private int powerDownSounds;
+    private int placeSounds;
     private int networkId;
     /** Both run times of the task when a GameTest set them; 0 while the chip sets the time. */
     private int fixedRunTicks;
@@ -181,6 +183,21 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** Returns how many times this machine played its power-down sound. A GameTest reads it. */
     public int powerDownSounds() {
         return this.powerDownSounds;
+    }
+
+    /**
+     * Returns how many parts after the base and how many upgrades this machine played the place
+     * sound for. A GameTest reads it.
+     */
+    int placeSounds() {
+        return this.placeSounds;
+    }
+
+    /** Plays the sound, then counts it. */
+    @Override
+    protected void playPlaceSound() {
+        super.playPlaceSound();
+        this.placeSounds++;
     }
 
     /** Sends the puff, then counts it. */

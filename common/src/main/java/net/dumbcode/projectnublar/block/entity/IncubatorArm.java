@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -62,6 +63,21 @@ final class IncubatorArm {
                 loaded.kind() == ArmEvent.Kind.RETURN
                         ? loaded.startGameTime() + ArmTimeline.SEARCH_AFTER_RETURN_TICKS
                         : 0;
+    }
+
+    /**
+     * Puts the arm at rest when its move starts only after this tick. No move of this world does: a
+     * structure file, for example, brought the Incubator from a world with a later game time, and
+     * the arm would stand still under a lifted lid until then. The egg keeps its spin and its wait,
+     * so its turn starts again.
+     *
+     * @param gameTime the game tick of the first check after a load
+     */
+    void endFutureMove(long gameTime) {
+        if (event.startGameTime() > gameTime) {
+            load(ArmEvent.AT_REST);
+            incubator.poseChanged();
+        }
     }
 
     /**
@@ -152,9 +168,11 @@ final class IncubatorArm {
                         0));
     }
 
+    /** Starts a turn or a return, which is heard once. */
     private void begin(ArmEvent next) {
         event = next;
         incubator.poseChanged();
+        incubator.playStateSound(SoundInit.INCUBATOR_ARM_MOVE);
     }
 
     /** Returns where the claw is in this tick, by the event that still runs. */

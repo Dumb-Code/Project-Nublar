@@ -231,7 +231,7 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     }
 
     /** Returns true when an upgrade slot of the definition uses the layout slot. */
-    private static boolean isUpgradeSlot(MachineDefinition definition, int layoutSlot) {
+    static boolean isUpgradeSlot(MachineDefinition definition, int layoutSlot) {
         for (UpgradeSlot upgrade : definition.upgrades()) {
             if (upgrade.slot() == layoutSlot) {
                 return true;

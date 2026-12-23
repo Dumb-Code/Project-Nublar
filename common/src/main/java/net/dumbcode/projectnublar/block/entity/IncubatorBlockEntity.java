@@ -4,7 +4,9 @@ import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_FIRS
 import static net.dumbcode.projectnublar.block.entity.IncubatorMachine.SLOT_PLANT_MATTER;
 import static net.dumbcode.projectnublar.incubator.rule.IncubatorRules.EGG_PLACES;
 
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.List;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
@@ -28,14 +30,17 @@ import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
@@ -118,6 +123,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private boolean eggStalls;
     private float[] rolls = NO_ROLLS;
     private int nextRoll;
+
+    /** How often each sound event played on the server; never saved. */
+    private final Object2IntOpenHashMap<Identifier> playedSounds = new Object2IntOpenHashMap<>();
 
     /** Creates the master at its block position. */
     public IncubatorBlockEntity(BlockPos pos, BlockState state) {
@@ -287,6 +295,22 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         }
     }
 
+    /**
+     * Takes a stack out as a normal removal does. Vanilla's own way tells nobody, so an equal egg
+     * that comes before the next tick would get the turn of the one that is gone.
+     */
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        return removeItem(slot, getItem(slot).getCount());
+    }
+
+    /** Empties every slot as normal removals do ({@link #removeItemNoUpdate}). */
+    @Override
+    public void clearContent() {
+        super.clearContent();
+        setChanged();
+    }
+
     private ItemStack eggStack(int place) {
         return getItem(SLOT_FIRST_EGG + place);
     }
@@ -368,6 +392,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             return false;
         }
         putEgg(place, cursor.split(1), spot);
+        playStateSound(SoundInit.INCUBATOR_EGG_PLACED);
         return true;
     }
 
@@ -499,9 +524,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns whether an egg that can incubate lies in a place, by the stack of this moment.
-     * Vanilla's {@code clearContent} and {@code removeItemNoUpdate} empty a slot and tell nobody:
-     * such a change is handled here, so nothing becomes of an egg that is gone.
+     * Returns whether an egg that can incubate lies in a place, by the stack of this moment. Other
+     * code can empty the stack itself and tell nobody, as vanilla does when it drops the contents of
+     * a container: such a change is handled here, so nothing becomes of an egg that is gone.
      */
     private boolean holdsEgg(int place) {
         if (bed[place].kind == EggKind.INCUBATING
@@ -574,6 +599,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     private void killEgg(int place, long gameTime) {
         replaceEgg(place, new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get()), gameTime);
+        playStateSound(SoundInit.INCUBATOR_EGG_DIES);
     }
 
     /** Puts what became of an egg in its place. The spot and the species stay. */
@@ -629,13 +655,20 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     private void moveArmAndLid(long gameTime, int advanced) {
-        if (!lidReady) {
+        boolean firstCheck = !lidReady;
+        if (firstCheck) {
             // Before the arm moves on: a turn that starts now still waits for the lid.
             lidReady = true;
+            arm.endFutureMove(gameTime);
             setLid(LidLift.settled(wantsLid(gameTime)));
         }
         arm.tick(gameTime, advanced);
-        setLid(lid.flipped(wantsLid(gameTime), gameTime));
+        LidLift next = lid.flipped(wantsLid(gameTime), gameTime);
+        if (next.up() != lid.up() && !firstCheck) {
+            playStateSound(
+                    next.up() ? SoundInit.INCUBATOR_LID_OPEN : SoundInit.INCUBATOR_LID_CLOSE);
+        }
+        setLid(next);
     }
 
     private boolean wantsLid(long gameTime) {
@@ -711,6 +744,62 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         int plantInSlot = getItem(SLOT_PLANT_MATTER).getCount();
         facts = new IncubatorFacts(unincubated, incubated, dead, taskRuns, gauge, plantInSlot);
         return IncubatorRules.issueBits(facts);
+    }
+
+    // The sounds.
+
+    /** Plays a state event at the master and counts it for the server GameTests. */
+    @Override
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        super.playStateSound(event);
+        if (event != null && level instanceof ServerLevel) {
+            playedSounds.addTo(event.get().location(), 1);
+        }
+    }
+
+    /** Returns the number of start events that this Incubator played. */
+    public int startSounds() {
+        return playedSounds.getInt(IncubatorSounds.START_ID);
+    }
+
+    /** Returns the server's hum event count. Only the client should play the loop. */
+    public int humSounds() {
+        return playedSounds.getInt(IncubatorSounds.HUM_ID);
+    }
+
+    /** Returns the number of placed egg events that this Incubator played. */
+    public int eggPlacedSounds() {
+        return playedSounds.getInt(IncubatorSounds.EGG_PLACED_ID);
+    }
+
+    /** Returns the number of ready egg events that this Incubator played. */
+    public int eggDoneSounds() {
+        return playedSounds.getInt(IncubatorSounds.EGG_DONE_ID);
+    }
+
+    /** Returns the number of dead egg events that this Incubator played. */
+    public int eggDiesSounds() {
+        return playedSounds.getInt(IncubatorSounds.EGG_DIES_ID);
+    }
+
+    /** Returns the number of arm move events that this Incubator played. */
+    public int armMoveSounds() {
+        return playedSounds.getInt(IncubatorSounds.ARM_MOVE_ID);
+    }
+
+    /** Returns the number of lid opening events that this Incubator played. */
+    public int lidOpenSounds() {
+        return playedSounds.getInt(IncubatorSounds.LID_OPEN_ID);
+    }
+
+    /** Returns the number of lid closing events that this Incubator played. */
+    public int lidCloseSounds() {
+        return playedSounds.getInt(IncubatorSounds.LID_CLOSE_ID);
+    }
+
+    /** Returns the number of power-down events that this Incubator played. */
+    public int powerDownSounds() {
+        return playedSounds.getInt(IncubatorSounds.POWER_DOWN_ID);
     }
 
     // The look.

@@ -274,5 +274,71 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.egg_printer.power_down",
     "sounds": ["projectnublar:block/egg_printer/power_down"]
+  },
+
+  "block.incubator.start":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.start",
+    "sounds": ["projectnublar:block/incubator/start"]
+  },
+
+  "block.incubator.hum":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.hum",
+    "sounds": [
+      "projectnublar:block/incubator/hum_1",
+      "projectnublar:block/incubator/hum_2"
+    ]
+  },
+
+  "block.incubator.egg_placed":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.egg_placed",
+    "sounds": ["projectnublar:block/incubator/egg_placed"]
+  },
+
+  "block.incubator.egg_done":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.egg_done",
+    "sounds": ["projectnublar:block/incubator/egg_done"]
+  },
+
+  "block.incubator.egg_dies":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.egg_dies",
+    "sounds": ["projectnublar:block/incubator/egg_dies"]
+  },
+
+  "block.incubator.arm_move":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.arm_move",
+    "sounds": ["projectnublar:block/incubator/arm_move"]
+  },
+
+  "block.incubator.lid_open":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.lid_open",
+    "sounds": ["projectnublar:block/incubator/lid_open"]
+  },
+
+  "block.incubator.lid_close":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.lid_close",
+    "sounds": ["projectnublar:block/incubator/lid_close"]
+  },
+
+  "block.incubator.power_down":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.incubator.power_down",
+    "sounds": ["projectnublar:block/incubator/power_down"]
   }
 }

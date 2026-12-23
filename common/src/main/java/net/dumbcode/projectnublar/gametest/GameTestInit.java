@@ -627,6 +627,8 @@ public final class GameTestInit {
                 () -> MachineUpgradeTabsAndToolsGameTests::goldChipOverIronReturnsTheIronChip);
         TEST_FUNCTIONS.register("slotandrightclickgivethesametierandlook",
                 () -> MachineUpgradeTabsAndToolsGameTests::slotAndRightClickGiveTheSameTierAndLook);
+        TEST_FUNCTIONS.register("anaddedpartandanupgradeplaytheplacesound",
+                () -> MachineUpgradeTabsAndToolsGameTests::anAddedPartAndAnUpgradePlayThePlaceSound);
         TEST_FUNCTIONS.register("afasterchipdrawsmore",
                 () -> MachineUpgradeTabsAndToolsGameTests::aFasterChipDrawsMore);
         TEST_FUNCTIONS.register("shiftclickmovesonechiponly",
@@ -817,6 +819,10 @@ public final class GameTestInit {
                 () -> IncubatorScreenGameTests::aDyeNeverOpensTheIncubatorScreen);
         TEST_FUNCTIONS.register("theincubatorsupdatetagroundtripkeepseveryrenderedfield",
                 () -> IncubatorScreenGameTests::theIncubatorsUpdateTagRoundTripKeepsEveryRenderedField);
+        TEST_FUNCTIONS.register("theincubatorslamptierissyncedwithitsbulb",
+                () -> IncubatorScreenGameTests::theIncubatorsLampTierIsSyncedWithItsBulb);
+        TEST_FUNCTIONS.register("anincubatorwithnopowerisdarkandpuffssmoke",
+                () -> IncubatorScreenGameTests::anIncubatorWithNoPowerIsDarkAndPuffsSmoke);
         TEST_FUNCTIONS.register("anidleincubatorsendsnosync",
                 () -> IncubatorScreenGameTests::anIdleIncubatorSendsNoSync);
         TEST_FUNCTIONS.register("anincubatingincubatorsendsnosyncbetweenitsedges",
@@ -884,6 +890,19 @@ public final class GameTestInit {
                 () -> IncubatorLidAndSaveGameTests::aReloadedIncubatorWithAnOpenLidPlaysNoMotion);
         TEST_FUNCTIONS.register("twoclientcopiesofoneincubatorgivethesamearmandlidatthirtyand144framespersecond",
                 () -> IncubatorLidAndSaveGameTests::twoClientCopiesOfOneIncubatorGiveTheSameArmAndLidAtThirtyAnd144FramesPerSecond);
+        // The Incubator's sounds, and its arm in a copy (F1.8 Task 14).
+        TEST_FUNCTIONS.register("eachincubatorstateplaysitsownsoundevent",
+                () -> IncubatorGameTests::eachIncubatorStatePlaysItsOwnSoundEvent);
+        TEST_FUNCTIONS.register("eachmoveoftheincubatorarmisheardonce",
+                () -> IncubatorGameTests::eachMoveOfTheIncubatorArmIsHeardOnce);
+        TEST_FUNCTIONS.register("areloadedincubatorwithanopenlidplaysnolidsound",
+                () -> IncubatorGameTests::aReloadedIncubatorWithAnOpenLidPlaysNoLidSound);
+        TEST_FUNCTIONS.register("areloadedincubationplaysnostartsound",
+                () -> IncubatorGameTests::aReloadedIncubationPlaysNoStartSound);
+        TEST_FUNCTIONS.register("aturnfromaworldwithalatergametimestartsagain",
+                () -> IncubatorGameTests::aTurnFromAWorldWithALaterGameTimeStartsAgain);
+        TEST_FUNCTIONS.register("anequaleggafteraremovalwithnoupdategetsnoturn",
+                () -> IncubatorRunGameTests::anEqualEggAfterARemovalWithNoUpdateGetsNoTurn);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
                 () -> MachineUpgradeTabsAndToolsGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",
@@ -1212,6 +1231,8 @@ public final class GameTestInit {
                 () -> SaveFixtureGameTests::theBlockedPlacedEggFixtureKeepsItsEggAndGivesNoBaby);
         TEST_FUNCTIONS.register("afterthehatchasaveandloadofeggandbabystillgivesonebabyandnoegg",
                 () -> SaveFixtureGameTests::afterTheHatchASaveAndLoadOfEggAndBabyStillGivesOneBabyAndNoEgg);
+        TEST_FUNCTIONS.register("theincubatormidturnfixtureloadswithitsslotsitsturntimeanditsangle",
+                () -> SaveFixtureGameTests::theIncubatorMidTurnFixtureLoadsWithItsSlotsItsTurnTimeAndItsAngle);
         TEST_FUNCTIONS.register("thenoroomlinereachesaplayeratsevenblocksandnotatnine",
                 () -> PlacedEggGameTests::theNoRoomLineReachesAPlayerAtSevenBlocksAndNotAtNine);
         TEST_FUNCTIONS.register("ablockedeggsendsthelineateachtryandnoneafterthehatch",

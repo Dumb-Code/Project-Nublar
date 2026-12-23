@@ -106,6 +106,7 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.projectnublar.egg.colour", "%1$s: #%2$s");
         add("tooltip.projectnublar.egg.progress", "Incubation progress: %s%%");
         add("tooltip.projectnublar.egg.time_left", "Time left: %s");
+        add("tooltip.projectnublar.egg.dna_prompt", "Press shift for DNA breakdown");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");
@@ -163,9 +164,36 @@ public class ModLangProvider extends LanguageProvider {
         addItem(incubator.partItems().get(IncubatorMachine.ARM), "Incubator Arm");
         addItem(incubator.assembledItem(), "Incubator (Assembled)");
         addItem(incubator.maxUpgradedItem(), "Incubator (Max Upgraded)");
+        addItem(ItemInit.SMALL_CONTAINER_UPGRADE, "Small Container");
+        addItem(ItemInit.LARGE_CONTAINER_UPGRADE, "Large Container");
+        add("tooltip.projectnublar.warm_bulb",
+                "Incubator bulb: eggs are ready in 25 minutes. Light 11");
+        add("tooltip.projectnublar.warmer_bulb",
+                "Incubator bulb: eggs are ready in 20 minutes. Light 13");
+        add("tooltip.projectnublar.hot_bulb",
+                "Incubator bulb: eggs are ready in 15 minutes. Light 15");
+        add("tooltip.projectnublar.small_container_upgrade",
+                "Incubator container: holds 150 plant matter");
+        add("tooltip.projectnublar.large_container_upgrade",
+                "Incubator container: holds 200 plant matter");
         for (int egg = 1; egg <= 9; egg++) {
             add("task.projectnublar.incubator.egg_" + egg, "Egg " + egg);
         }
+        add("gui.projectnublar.incubator.chip.empty", "Empty bed");
+        add("gui.projectnublar.incubator.chip.add_egg", "Add an egg");
+        add("gui.projectnublar.incubator.chip.incubating", "Incubating");
+        add("gui.projectnublar.incubator.chip.done", "Egg ready");
+        add("gui.projectnublar.incubator.chip.egg_died", "Egg died");
+        add("gui.projectnublar.incubator.chip.place_egg", "Place egg");
+        add("gui.projectnublar.incubator.chip.bed_full", "Bed full");
+        add("gui.projectnublar.incubator.message.plant_matter", "+%s plant matter");
+        add("gui.projectnublar.incubator.message.egg_ready", "Egg ready");
+        add("gui.projectnublar.incubator.tooltip.bulb.empty",
+                "Bulb: a bulb makes the eggs ready sooner");
+        add("gui.projectnublar.incubator.tooltip.bulb.installed", "Incubation time: %s min");
+        add("gui.projectnublar.incubator.tooltip.container.empty",
+                "Container: a container holds more plant matter");
+        add("gui.projectnublar.incubator.tooltip.container.installed", "Plant matter: up to %s");
         add("gui.projectnublar.egg_printer.chip.idle", "Idle");
         add("gui.projectnublar.egg_printer.chip.add_syringe", "Add syringe");
         add("gui.projectnublar.egg_printer.chip.add_bone_meal", "Add bone meal");
@@ -297,8 +325,6 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.LEVELING_SENSOR,
                 ItemInit.CRACKED_ARTIFICIAL_EGG,
                 ItemInit.UNINCUBATED_EGG,
-                ItemInit.SMALL_CONTAINER_UPGRADE,
-                ItemInit.LARGE_CONTAINER_UPGRADE,
                 ItemInit.WARM_BULB,
                 ItemInit.WARMER_BULB,
                 ItemInit.HOT_BULB,
@@ -704,6 +730,15 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.egg_printer.lid_open", "Egg Printer lid opens");
         add("subtitles.projectnublar.block.egg_printer.lid_close", "Egg Printer lid closes");
         add("subtitles.projectnublar.block.egg_printer.power_down", "Egg Printer powers down");
+        add("subtitles.projectnublar.block.incubator.start", "Incubator starts");
+        add("subtitles.projectnublar.block.incubator.hum", "Incubator hums");
+        add("subtitles.projectnublar.block.incubator.egg_placed", "Egg placed");
+        add("subtitles.projectnublar.block.incubator.egg_done", "Egg is ready");
+        add("subtitles.projectnublar.block.incubator.egg_dies", "Egg dies");
+        add("subtitles.projectnublar.block.incubator.arm_move", "Incubator arm moves");
+        add("subtitles.projectnublar.block.incubator.lid_open", "Incubator lid opens");
+        add("subtitles.projectnublar.block.incubator.lid_close", "Incubator lid closes");
+        add("subtitles.projectnublar.block.incubator.power_down", "Incubator powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");

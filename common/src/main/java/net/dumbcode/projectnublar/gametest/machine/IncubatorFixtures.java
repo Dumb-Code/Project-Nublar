@@ -542,22 +542,21 @@ public final class IncubatorFixtures {
 
     /**
      * Sets the ticks between two turns of an egg, which every Incubator reads. So such a test has a
-     * batch of its own, and no other test may get the value. The test sets it after its set-up,
-     * only notes what it sees, calls {@link #resetTurnInterval} and then checks its notes: a check
-     * that fails comes after the reset. A test that runs into its time limit gets the reset here.
+     * batch of its own, and no other test may get the value. The test sets it after its set-up.
+     * Until the reset it only waits and notes what it sees, and it checks its notes after the
+     * reset, so no check can fail while the value is set. A wait that never ends runs into the time
+     * limit, and just before that the reset comes from here.
+     *
+     * @return the reset, which puts the value back that was there before
      */
-    static void setTurnInterval(GameTestHelper helper, int ticks) {
-        turnInterval().set(ticks);
-        helper.runBeforeTestEnd(IncubatorFixtures::resetTurnInterval);
-    }
-
-    /** Puts the normal ticks between two turns back. */
-    static void resetTurnInterval() {
-        turnInterval().set(turnInterval().getDefault());
-    }
-
-    private static ModConfigSpec.IntValue turnInterval() {
-        return NublarConfig.SERVER_SPEC.getValues().get("incubation.arm_turn_interval_ticks");
+    static Runnable setTurnInterval(GameTestHelper helper, int ticks) {
+        ModConfigSpec.IntValue interval =
+                NublarConfig.SERVER_SPEC.getValues().get("incubation.arm_turn_interval_ticks");
+        int before = interval.getAsInt();
+        Runnable reset = () -> interval.set(before);
+        interval.set(ticks);
+        helper.runBeforeTestEnd(reset);
+        return reset;
     }
 
     /** Sets the turn of one egg about its long axis, in degrees. */
