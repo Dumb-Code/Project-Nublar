@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.AgeableMob;
@@ -243,8 +244,8 @@ public final class BabyGameTests {
     }
 
     /**
-     * A hatchling and a half-grown calf, each behind a parent of its own. The hatchling stops at 4
-     * blocks and the calf at 5 ({@link #assertStopsAt}).
+     * A hatchling and a half-grown calf, each behind a parent of its own ({@link #followTwice}).
+     * The hatchling stops at 4 blocks and the calf at 5 ({@link #assertStopsAt}).
      */
     public static void aBrachiosaurusCalfStopsBesideItsParent(GameTestHelper helper) {
         prepare(helper);
@@ -253,28 +254,8 @@ public final class BabyGameTests {
         Dinosaur hatchling = calfOf(helper, first, 0, at(3.5, 6.5));
         Dinosaur second = parentAt(helper, type, at(9.5, 17.5));
         Dinosaur calf = calfOf(helper, second, 0.5, at(3, 17.5));
-        double hatchlingX = hatchling.getX();
-        double calfX = calf.getX();
-        helper.startSequence()
-                .thenExecuteFor(
-                        SLOW_TWELVE_BLOCKS_TICKS,
-                        () -> {
-                            stepEast(first, SLOW_STEP_BLOCKS);
-                            stepEast(second, SLOW_STEP_BLOCKS);
-                        })
-                .thenExecuteFor(
-                        STAND_TICKS,
-                        () -> {
-                            assertApart(helper, hatchling, first);
-                            assertApart(helper, calf, second);
-                        })
-                .thenExecute(() -> {
-                    assertStopsAt(helper, hatchling, first, 4);
-                    assertStopsAt(helper, calf, second, 5);
-                    assertWalked(helper, hatchling, hatchlingX, 8);
-                    assertWalked(helper, calf, calfX, 8);
-                })
-                .thenSucceed();
+        followTwice(
+                helper, List.of(new Follower(hatchling, first, 4), new Follower(calf, second, 5)));
     }
 
     /** A half-grown Brachiosaurus calf and its parent, both with the size mode off. */
@@ -287,15 +268,45 @@ public final class BabyGameTests {
         Dinosaur calf = GrowthGameTests.spawnWithScaleMode(helper, type, 0.5, false);
         calf.setPos(helper.absoluteVec(at(3, 12.5)));
         makeCalf(calf, parent);
-        double startX = calf.getX();
-        helper.startSequence()
-                .thenExecuteFor(SLOW_TWELVE_BLOCKS_TICKS, () -> stepEast(parent, SLOW_STEP_BLOCKS))
-                .thenExecuteFor(STAND_TICKS, () -> assertApart(helper, calf, parent))
-                .thenExecute(() -> {
-                    assertStopsAt(helper, calf, parent, 5);
-                    assertWalked(helper, calf, startX, 8);
-                })
-                .thenSucceed();
+        followTwice(helper, List.of(new Follower(calf, parent, 5)));
+    }
+
+    /** A calf, the parent that it follows and the distance in blocks at which it stops. */
+    private record Follower(Dinosaur calf, Dinosaur parent, int stopBlocks) {}
+
+    /**
+     * Each parent walks 12 blocks and stands. Its calf follows and stops beside it, and their boxes
+     * do not touch. Then the parent walks on, and the calf does the same again.
+     */
+    private static void followTwice(GameTestHelper helper, List<Follower> followers) {
+        double[] startX = new double[followers.size()];
+        GameTestSequence sequence = helper.startSequence();
+        for (int walk = 0; walk < 2; walk++) {
+            sequence.thenExecute(
+                            () -> {
+                                for (int i = 0; i < startX.length; i++) {
+                                    startX[i] = followers.get(i).calf().getX();
+                                }
+                            })
+                    .thenExecuteFor(
+                            SLOW_TWELVE_BLOCKS_TICKS,
+                            () -> followers.forEach(f -> stepEast(f.parent(), SLOW_STEP_BLOCKS)))
+                    .thenExecuteFor(
+                            STAND_TICKS,
+                            () -> followers.forEach(f -> assertApart(helper, f.calf(), f.parent())))
+                    .thenExecute(() -> {
+                        for (int i = 0; i < startX.length; i++) {
+                            Follower follower = followers.get(i);
+                            assertStopsAt(
+                                    helper,
+                                    follower.calf(),
+                                    follower.parent(),
+                                    follower.stopBlocks());
+                            assertWalked(helper, follower.calf(), startX[i], 8);
+                        }
+                    });
+        }
+        sequence.thenSucceed();
     }
 
     /**

@@ -49,12 +49,12 @@ import org.junit.jupiter.api.Test;
 class PreyRulesTest {
     private static final String FOLDER = "/data/projectnublar/species/";
 
-    /** The clade of each shipped species. */
+    /** The clade of each shipped species; an empty name for one that has none (D963). */
     private static final Map<String, String> SHIPPED_CLADES =
             Map.of(
                     "tyrannosaurus_rex", "tyrannosauridae",
                     "velociraptor", "paraves",
-                    "dilophosaurus", "dilophosauridae",
+                    "dilophosaurus", "",
                     "gallimimus", "ornithomimosaurid",
                     "triceratops", "ceratopsia",
                     "brachiosaurus", "sauropodomorpha");
@@ -148,7 +148,7 @@ class PreyRulesTest {
     void eachShippedSpeciesHasItsClade() throws IOException {
         for (Map.Entry<String, String> expected : SHIPPED_CLADES.entrySet()) {
             assertEquals(
-                    Optional.of(expected.getValue()),
+                    Optional.of(expected.getValue()).filter(clade -> !clade.isEmpty()),
                     shipped(expected.getKey()).clade(),
                     expected.getKey());
         }
@@ -249,7 +249,9 @@ class PreyRulesTest {
 
         assertEquals(1, warnings.size(), warnings.toString());
         String warning = warnings.getFirst();
-        assertTrue(warning.startsWith("minecraft:cow: its species file gives its clade"), warning);
+        assertTrue(
+                warning.startsWith("minecraft:cow: it has a species file, and only that file"),
+                warning);
         assertTrue(warning.contains("projectnublar:clade/paraves"), warning);
         assertTrue(warning.contains("projectnublar:clade/tetanurae"), warning);
     }

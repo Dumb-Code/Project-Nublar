@@ -41,6 +41,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -692,13 +693,7 @@ public final class BodyRuleGameTests {
         BabyGameTests.prepare(helper);
         RecordingRaptor raptor = spawnRecording(helper, MIDDLE, 1);
         helper.startSequence()
-                .thenExecuteAfter(
-                        GrowthGameTests.SETTLE_TICKS,
-                        () -> {
-                            DinoNeedsUtils.setCurrentStamina(
-                                    raptor, DinoNeedsUtils.getMaxStamina(raptor) * 0.1F);
-                            BrainUtil.setMemory(raptor, MemoryModuleTypeInit.IS_TIRED.get(), true);
-                        })
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeTired(raptor))
                 .thenWaitUntil(() -> helper.assertTrue(raptor.isResting(), "it does not rest yet"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(
@@ -1067,7 +1062,8 @@ public final class BodyRuleGameTests {
 
     /**
      * The ticks are those of the death clip of the Velociraptor and of the Triceratops, and
-     * vanilla's 20 for the Gallimimus, which has no death clip.
+     * vanilla's 20 for the Gallimimus, which has no death clip. The clip alone lays the animal
+     * down: it never has vanilla's sleeping pose, which turns the body onto its side.
      */
     public static void aDeadAnimalBecomesACarcassAtTheEndOfItsDeathClip(GameTestHelper helper) {
         Map<Dinosaur, Integer> deathTicks =
@@ -1091,15 +1087,48 @@ public final class BodyRuleGameTests {
                         50,
                         () -> {
                             long ticks = helper.getLevel().getGameTime() - deathTime[0];
-                            deathTicks.forEach((animal, end) ->
-                                    helper.assertValueEqual(
-                                            animal.isRemoved(),
-                                            ticks >= end,
-                                            name(animal) + " gone after " + ticks));
+                            deathTicks.forEach((animal, end) -> {
+                                helper.assertValueEqual(
+                                        animal.isRemoved(),
+                                        ticks >= end,
+                                        name(animal) + " gone after " + ticks);
+                                assertNoSleepingPose(helper, animal);
+                            });
                         })
                 .thenExecute(
                         () -> helper.assertValueEqual(carcasses(helper).size(), 3, "carcasses"))
                 .thenSucceed();
+    }
+
+    /**
+     * A tired Velociraptor sits down and rests by its own behaviour, and dies at rest. From the
+     * first tick to the last it never has vanilla's sleeping pose.
+     */
+    public static void aRestingDinosaurIsNeverInVanillasSleepingPose(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        raptor.setNoAi(false);
+        helper.onEachTick(() -> assertNoSleepingPose(helper, raptor));
+        helper.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeTired(raptor))
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isResting(), "it does not rest yet"))
+                .thenExecuteFor(
+                        100, () -> helper.assertTrue(raptor.isResting(), "the rest ended early"))
+                .thenExecute(() -> kill(helper, raptor))
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isRemoved(), "still dying"))
+                .thenExecute(() -> CarcassGameTests.clear(helper))
+                .thenSucceed();
+    }
+
+    private static void makeTired(Dinosaur animal) {
+        DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal) * 0.1F);
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_TIRED.get(), true);
+    }
+
+    private static void assertNoSleepingPose(GameTestHelper helper, Dinosaur animal) {
+        helper.assertFalse(
+                animal.hasPose(Pose.SLEEPING) || animal.getSleepingPos().isPresent(),
+                name(animal) + " has vanilla's sleeping pose");
     }
 
     private static List<CarcassEntity> carcasses(GameTestHelper helper) {

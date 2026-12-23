@@ -171,9 +171,9 @@ The clades of the shipped species:
 | Gallimimus | `ornithomimosaurid` |
 | Brachiosaurus | `sauropodomorpha` |
 | Velociraptor | `paraves` |
-| Dilophosaurus | `dilophosauridae` |
+| Dilophosaurus | none (D963) |
 
-Only the Tyrannosaurus has prey lists. It avoids `paraves` and `tyrannosauridae`, so it hunts a Velociraptor only when it starves, and another Tyrannosaurus only when it starves, and never its family. No shipped file has a `never_attacks` list: the key is for data packs. No prey list names `dilophosauridae`.
+Only the Tyrannosaurus has prey lists. It avoids `paraves` and `tyrannosauridae`, so it hunts a Velociraptor only when it starves, and another Tyrannosaurus only when it starves, and never its family. No shipped file has a `never_attacks` list: the key is for data packs. The Dilophosaurus has no clade, so no prey list can name it: each hunter judges it by its other rules.
 
 ### Animals of other mods
 
@@ -192,7 +192,7 @@ Set `required` to `false` for an animal of another mod. Then the tag also loads 
 
 At each data load, the log gets one warning for each of these faults:
 
-- A type that has a species file is in a clade tag. The tag has no effect on it, because the clade comes from the species file.
+- A type that has a species file is in a clade tag. The tag has no effect on it, because only its species file can give its clade. This is so for a species file with no `clade` too.
 - A type is in more than one clade tag. It gets no clade. The warning names the type and the tags.
 - A species file has unknown names in its prey lists: `<id>: <n> unknown prey clades: <names>`. The file loads, and an unknown name has no effect. A name is known when a loaded species has it as its `clade`, when a clade tag has it, or when it is one of the 16 clades of the Tyrannosaurus prey table (`docs/codebase-analysis.md`, "Prey preferences on the card").
 

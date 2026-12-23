@@ -31,6 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -182,39 +183,31 @@ public final class GrowthGameTests {
     }
 
     /**
-     * A Velociraptor walks 2.2 blocks per second, which is 0.11 blocks per tick. With a speed gene
-     * of +30 % it walks 0.143 blocks per tick over 20 blocks.
+     * Three adult Velociraptors walk side by side to a target 30 blocks away: one with no speed
+     * gene, one with +30 % and one with -30 %. The first walks 2.2 blocks per second, which is 0.11
+     * blocks per tick; after the start-up the others walk 1.30 and 0.70 times as fast.
      */
     public static void aSpeedGeneOfThirtyPercentMovesThirtyPercentFaster(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        DinoData fast = DefaultBase.cleanGenome(type);
-        GenomeGameTests.editSpeed(fast);
-        BlockPos start = new BlockPos(1, FLOOR_Y, 12);
-        Dinosaur animal = place(helper, create(helper, type), start, fast, 1);
-        // It faces the goal, and it has no behaviours: it goes only where the test sends it.
-        animal.setYRot(-90F);
-        animal.setNoAi(false);
-        animal.removeFreeWill();
-        double startX = animal.getX();
-        int[] startTick = new int[1];
+        LaneWalk plain = new LaneWalk(helper, 4, 0);
+        LaneWalk fast = new LaneWalk(helper, 12, GenomeGameTests.SPEED_EDIT);
+        LaneWalk slow = new LaneWalk(helper, 20, -GenomeGameTests.SPEED_EDIT);
+        List<LaneWalk> walks = List.of(plain, fast, slow);
         helper.startSequence()
                 .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            Path path = LandPathGameTests.findPath(helper, animal, start.east(21));
-                            helper.assertTrue(path.canReach(), "no way across the flat ground");
-                            startTick[0] = animal.tickCount;
-                        })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                animal.getX() - startX >= 20,
-                                "it walked " + (animal.getX() - startX) + " of 20 blocks"))
+                        LandPathGameTests.STAND_TICKS, () -> walks.forEach(LaneWalk::start))
+                .thenWaitUntil(() -> {
+                    walks.forEach(LaneWalk::measure);
+                    walks.forEach(LaneWalk::assertDone);
+                })
                 .thenExecute(() -> {
-                    double blocks = animal.getX() - startX;
-                    double blocksPerTick = blocks / (animal.tickCount - startTick[0]);
-                    assertNear(helper, blocksPerTick, 0.143, 0.05 * 0.143, "blocks per tick");
-                    animal.discard();
+                    double speed = plain.blocksPerTick;
+                    assertNear(helper, speed, 0.11, 0.05 * 0.11, "blocks per tick with no gene");
+                    assertNear(
+                            helper, fast.blocksPerTick / speed, 1.30, 0.03 * 1.30, "+30 % gives");
+                    assertNear(
+                            helper, slow.blocksPerTick / speed, 0.70, 0.03 * 0.70, "-30 % gives");
+                    walks.forEach(walk -> walk.animal.discard());
                 })
                 .thenSucceed();
     }
@@ -1078,6 +1071,63 @@ public final class GrowthGameTests {
                 "the size ratio");
     }
 
+    /**
+     * A roof 1 block above the floor holds a Triceratops at its infant height of 0.96 blocks. When
+     * the roof goes, 34 growth passes of 2 % of the adult height, 0.06 blocks, take it to its 3
+     * blocks.
+     */
+    public static void aTriceratopsHeldAtInfantSizeIsFullSizeAfter34Passes(GameTestHelper helper) {
+        HeldTriceratops held = new HeldTriceratops(helper);
+        held.startSequence()
+                .thenExecuteFor(34 * GrowthCurve.PASS_TICKS + 1, held::countStep)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held.steps, 34, "the passes that added height");
+                    checkAdultTriceratops(helper, held.animal);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The roof of the same animal goes up by 1 block, to 2 blocks above the floor: 17 passes take
+     * it to 1.98 blocks, and there it stays. After each search that finds no free place, the next
+     * one waits 100 ticks.
+     */
+    public static void underACeilingOneBlockHigherItStopsThere(GameTestHelper helper) {
+        HeldTriceratops held = new HeldTriceratops(helper);
+        List<Long> searches = new ArrayList<>();
+        int[] known = {GrowthPass.placeSearches(held.animal)};
+        helper.onEachTick(() -> {
+            int now = GrowthPass.placeSearches(held.animal);
+            if (now != known[0]) {
+                helper.assertValueEqual(now, known[0] + 1, "searches up to this tick");
+                known[0] = now;
+                searches.add(helper.getTick());
+            }
+        });
+        placeRoof(helper, MIDDLE.above(2), Blocks.STONE.defaultBlockState());
+        held.startSequence()
+                .thenExecuteFor(17 * GrowthCurve.PASS_TICKS + 1, held::countStep)
+                .thenExecuteFor(
+                        250,
+                        () -> {
+                            held.countStep();
+                            helper.assertValueEqual(held.steps, 17, "the passes that added height");
+                            assertNear(
+                                    helper, held.animal.getBbHeight(), 1.98, TOLERANCE, "stops at");
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(searches.size() >= 3, "only the searches at " + searches);
+                    for (int i = 1; i < searches.size(); i++) {
+                        helper.assertTrue(
+                                searches.get(i) - searches.get(i - 1) >= 100,
+                                "a search too soon: " + searches);
+                    }
+                    assertUnhurt(helper, held.animal, 140);
+                    placeRoof(helper, MIDDLE.above(2), Blocks.AIR.defaultBlockState());
+                })
+                .thenSucceed();
+    }
+
     /** The room is for the drawn head, not for the box alone, which ends below it. */
     public static void aGallimimusUnderAThreeBlockRoofKeepsItsHeadFree(GameTestHelper helper) {
         BlockPos roof = MIDDLE.above(3);
@@ -1502,8 +1552,9 @@ public final class GrowthGameTests {
     }
 
     /**
-     * The call of the crosshair: a line 0.1 blocks beside the middle of a hatchling, outside its
-     * box, picks it; a line 0.1 blocks outside the box of an adult picks nothing.
+     * The call of the crosshair: a line 0.10 blocks beside the middle of a hatchling 0.054 blocks
+     * wide, outside its box, picks it, and one at 0.13 blocks does not; a line 0.1 blocks outside
+     * the box of an adult picks nothing.
      */
     public static void aLineBesideAHatchlingPicksIt(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -1512,6 +1563,8 @@ public final class GrowthGameTests {
 
         EntityHitResult near = pickPast(player, hatchling, 0.1);
         helper.assertTrue(near != null && near.getEntity() == hatchling, "the line picked " + near);
+        EntityHitResult beside = pickPast(player, hatchling, 0.13);
+        helper.assertTrue(beside == null, "a line 0.13 blocks beside the hatchling hit " + beside);
         EntityHitResult wide = pickPast(player, adult, adult.getBbWidth() / 2 + 0.1);
         helper.assertTrue(wide == null, "a line outside the adult picked " + wide);
         helper.succeed();
@@ -1537,6 +1590,115 @@ public final class GrowthGameTests {
                 EntityInit.GALLIMIMUS.get(),
                 EntityInit.TRICERATOPS.get(),
                 EntityInit.BRACHIOSAURUS.get());
+    }
+
+    /**
+     * One adult Velociraptor that walks east along a lane of the track, to a target 30 blocks away.
+     * Its speed counts from the end of the start-up to just before the target.
+     */
+    private static final class LaneWalk {
+        private static final int TARGET_BLOCKS = 30;
+        private static final double START_UP_BLOCKS = 3;
+        private static final double END_BLOCKS = TARGET_BLOCKS - 1;
+
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final BlockPos start;
+        private final double startX;
+        private double fromX = Double.NaN;
+        private int fromTick;
+        private double blocksPerTick = Double.NaN;
+
+        LaneWalk(GameTestHelper helper, int lane, int speedPercent) {
+            EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+            DinoData genome = DefaultBase.cleanGenome(type);
+            if (speedPercent != 0) {
+                genome.setGeneValue(GeneInit.SPEED.get(), speedPercent);
+            }
+            this.helper = helper;
+            this.start = new BlockPos(3, FLOOR_Y, lane);
+            this.animal = place(helper, create(helper, type), this.start, genome, 1);
+            this.startX = this.animal.getX();
+            // It faces the goal, and it has no behaviours: it goes only where the test sends it.
+            this.animal.setYRot(-90F);
+            this.animal.setNoAi(false);
+            this.animal.removeFreeWill();
+        }
+
+        void start() {
+            BlockPos target = this.start.east(TARGET_BLOCKS);
+            Path path = LandPathGameTests.findPath(this.helper, this.animal, target);
+            this.helper.assertTrue(path.canReach(), "no way across the flat ground");
+        }
+
+        /** Each tick: takes the first place after the start-up, and the speed at the end. */
+        void measure() {
+            double x = this.animal.getX();
+            if (Double.isNaN(this.fromX) && x - this.startX >= START_UP_BLOCKS) {
+                this.fromX = x;
+                this.fromTick = this.animal.tickCount;
+            }
+            if (Double.isNaN(this.blocksPerTick) && x - this.startX >= END_BLOCKS) {
+                this.blocksPerTick = (x - this.fromX) / (this.animal.tickCount - this.fromTick);
+            }
+        }
+
+        void assertDone() {
+            this.helper.assertFalse(
+                    Double.isNaN(this.blocksPerTick),
+                    "it walked "
+                            + (this.animal.getX() - this.startX)
+                            + " of "
+                            + END_BLOCKS
+                            + " blocks");
+        }
+    }
+
+    /** An infant Triceratops with the age of an adult, under a roof 1 block above the floor. */
+    private static final class HeldTriceratops {
+        private static final BlockPos ROOF = MIDDLE.above();
+
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private double lastHeight;
+        private int steps;
+
+        HeldTriceratops(GameTestHelper helper) {
+            this.helper = helper;
+            placeRoof(helper, ROOF, Blocks.STONE.defaultBlockState());
+            this.animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
+            this.animal.setGrowthFraction(1);
+            this.lastHeight = BodyMass.heightBlocks(this.animal);
+        }
+
+        /**
+         * Holds the animal for 100 ticks, and then takes the roof away. The first check of a step
+         * that follows still runs in that tick.
+         */
+        GameTestSequence startSequence() {
+            return this.helper
+                    .startSequence()
+                    .thenExecuteFor(
+                            100,
+                            () ->
+                                    assertNear(
+                                            this.helper,
+                                            this.animal.getBbHeight(),
+                                            0.96,
+                                            TOLERANCE,
+                                            "held at"))
+                    .thenExecute(
+                            () -> placeRoof(this.helper, ROOF, Blocks.AIR.defaultBlockState()));
+        }
+
+        /** Each tick: counts a growth of the animal, which is 2 % of its 3 blocks at most. */
+        void countStep() {
+            double height = BodyMass.heightBlocks(this.animal);
+            double added = height - this.lastHeight;
+            this.helper.assertTrue(added <= 0.02 * 3 + 1.0E-9, "one pass added " + added);
+            this.lastHeight = height;
+            this.steps += added > 0 ? 1 : 0;
+        }
     }
 
     /** An animal that is not in the world yet. */

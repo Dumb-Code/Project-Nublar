@@ -1,7 +1,6 @@
 {
-  "_basis": "entity_type: the registered entity id. clade: D963, the lead's decision of 2026-12-21, the family of the species in common science; no card names it and no prey list holds it.",
+  "_basis": "entity_type: the registered entity id. No clade: D963, the lead's decision of 2026-12-21.",
   "entity_type": "projectnublar:dilophosaurus",
-  "clade": "dilophosauridae",
   "stats": {
     "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 12 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
     "max_health": 40,

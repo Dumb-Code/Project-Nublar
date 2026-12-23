@@ -178,8 +178,8 @@ public final class CladeResolution {
             if (speciesTypes.contains(type)) {
                 warnings.accept(
                         EntityType.getKey(type)
-                                + ": its species file gives its clade, so these clade tags have no"
-                                + " effect on it: "
+                                + ": it has a species file, and only that file can give its clade,"
+                                + " so these clade tags have no effect on it: "
                                 + ids(keys));
             } else if (keys.size() > 1) {
                 warnings.accept(

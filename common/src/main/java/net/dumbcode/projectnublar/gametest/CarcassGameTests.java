@@ -70,6 +70,9 @@ public final class CarcassGameTests {
 
     private static final int CARCASS_TICKS = 24_000;
 
+    /** What an old carcass has left to lie: longer than the blows of the test on it take. */
+    private static final int AGEING_TICKS = 40;
+
     /** No meat eater sleeps for the next 1,000 ticks: a sleeping one does not go to a carcass. */
     private static final int MORNING = 1_000;
 
@@ -638,10 +641,22 @@ public final class CarcassGameTests {
         succeed(helper);
     }
 
-    /** An arrow, a sword, a mob's bite of 100 and a blast beside it change nothing. */
+    /**
+     * An arrow, a sword, a mob's bite of 100 and a blast beside it change nothing. A second carcass
+     * that nothing touches is from the same tick, a day less {@link #AGEING_TICKS} ago: the two
+     * have the same tint step in each tick and go in the same tick.
+     */
     public static void noBlowOrBlastUsesUpACarcass(GameTestHelper helper) {
-        CarcassEntity carcass = carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        CarcassEntity fresh = carcassOf(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1);
+        CompoundTag saved = save(helper, fresh);
+        fresh.discard();
         ServerLevel level = helper.getLevel();
+        long death = level.getGameTime() - CARCASS_TICKS + AGEING_TICKS;
+        saved.putLong(DEATH_TIME_KEY, death);
+        CarcassEntity carcass = load(helper, saved);
+        CarcassEntity untouched = load(helper, saved);
+        untouched.setPos(helper.absoluteVec(new Vec3(4, 1, 4)));
+        helper.onEachTick(() -> assertSameAge(helper, carcass, untouched));
         Vec3 place = carcass.position();
         AABB box = carcass.getBoundingBox();
         Vec3 beside = new Vec3(box.maxX + 1, box.minY + 1, box.getCenter().z);
@@ -691,7 +706,16 @@ public final class CarcassGameTests {
                                             + place
                                             + " to "
                                             + carcass.position());
+                            helper.assertValueEqual(
+                                    save(helper, carcass).getLongOr(DEATH_TIME_KEY, -1),
+                                    death,
+                                    "the death time");
                         })
+                .thenWaitUntil(() -> helper.assertTrue(untouched.isRemoved(), "it is not a day"))
+                .thenExecute(() -> {
+                    assertSameAge(helper, carcass, untouched);
+                    helper.assertTrue(drops(helper).isEmpty(), "drops: " + drops(helper));
+                })
                 .thenExecute(() -> clear(helper))
                 .thenSucceed();
     }
@@ -961,6 +985,12 @@ public final class CarcassGameTests {
                 count(helper, meat(helper, "tyrannosaurus_rex_raw_meat"))
                         + count(helper, meat(helper, "tyrannosaurus_rex_cooked_meat"));
         helper.assertValueEqual(meat + boneCount(helper), 0, "the pieces on the ground");
+    }
+
+    private static void assertSameAge(
+            GameTestHelper helper, CarcassEntity hit, CarcassEntity untouched) {
+        helper.assertValueEqual(hit.tintStep(), untouched.tintStep(), "the tint step");
+        helper.assertValueEqual(hit.isRemoved(), untouched.isRemoved(), "whether it is gone");
     }
 
     /** Each fresh bone on the ground is of this species, and its piece is in the species' set. */

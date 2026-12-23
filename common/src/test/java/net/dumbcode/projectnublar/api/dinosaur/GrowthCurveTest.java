@@ -142,6 +142,20 @@ class GrowthCurveTest {
     }
 
     @Test
+    void theStepGetsDeeperAllTheWayFromTwoToOne() {
+        assertEquals(2.0, GrowthCurve.stepPitch(0), TOLERANCE);
+        assertEquals(1.75, GrowthCurve.stepPitch(0.25), TOLERANCE);
+        assertEquals(1.5, GrowthCurve.stepPitch(0.5), TOLERANCE);
+        assertEquals(1.25, GrowthCurve.stepPitch(0.75), TOLERANCE);
+        assertEquals(1.0, GrowthCurve.stepPitch(1), TOLERANCE);
+        for (int step = 1; step <= 1_000; step++) {
+            double younger = GrowthCurve.stepPitch((step - 1) / 1_000.0);
+            double older = GrowthCurve.stepPitch(step / 1_000.0);
+            assertTrue(older < younger, "step " + step + ": " + younger + " to " + older);
+        }
+    }
+
+    @Test
     void aBirthStampGivesItsFractionBack() {
         long clock = 500_000;
         assertEquals(230_000, GrowthCurve.birthStampFor(clock, 0.25, TYRANNOSAURUS_DAYS));

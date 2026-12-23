@@ -30,6 +30,9 @@ public final class GrowthCurve {
     /** The voice of a hatchling, as vanilla's baby; an adult's is 1. */
     private static final double HATCHLING_VOICE_PITCH = 1.5;
 
+    /** The step of a hatchling, times the pitch of the block (start value); an adult's is 1. */
+    private static final double HATCHLING_STEP_PITCH = 2.0;
+
     private GrowthCurve() {
         throw new AssertionError();
     }
@@ -147,6 +150,17 @@ public final class GrowthCurve {
     public static double voicePitch(double fraction) {
         double deepened = (fraction - SECOND_STAGE_FROM) / (ADULT_ABOVE - SECOND_STAGE_FROM);
         return HATCHLING_VOICE_PITCH + (1 - HATCHLING_VOICE_PITCH) * Math.clamp(deepened, 0.0, 1.0);
+    }
+
+    /**
+     * Returns the middle pitch of an animal's step, times the block's own: a straight line down
+     * from the hatchling to the adult, so every older animal steps lower than a younger one.
+     *
+     * @param fraction the growth fraction, 0 to 1
+     * @return the pitch, 2 to 1
+     */
+    public static double stepPitch(double fraction) {
+        return linearShare(fraction, HATCHLING_STEP_PITCH);
     }
 
     /**
