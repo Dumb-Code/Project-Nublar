@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:husbandry/root",
+  "criteria": {
+    "raised": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.projectnublar.raised_to_adult.description",
+      "with": [
+        {
+          "translate": "entity.projectnublar.triceratops"
+        }
+      ]
+    },
+    "icon": {
+      "id": "projectnublar:stone_triceratops_fossil"
+    },
+    "title": {
+      "translate": "advancements.projectnublar.raised_to_adult.title",
+      "with": [
+        {
+          "translate": "entity.projectnublar.triceratops"
+        }
+      ]
+    }
+  },
+  "requirements": [
+    [
+      "raised"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

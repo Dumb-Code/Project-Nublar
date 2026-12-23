@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.ColourConfigCheck;
 import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
+import net.dumbcode.projectnublar.datagen.ModAdvancements;
 import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
 import net.dumbcode.projectnublar.datagen.ModLangProvider;
@@ -139,7 +140,8 @@ public class ProjectNublarNeoForge {
 
     /**
      * Adds every data provider, the client ones (models, language, sounds) and the data ones
-     * (recipes, loot tables, tags, world gen, gene data, GameTest instances and environments).
+     * (recipes, loot tables, advancements, tags, world gen, gene data, GameTest instances and
+     * environments).
      *
      * <p>There is no {@link GatherDataEvent.Server} listener: the mod's one data run ({@code data}
      * in {@code neoforge/build.gradle}, a {@code clientData()} run with {@code --all}) posts only
@@ -153,6 +155,7 @@ public class ProjectNublarNeoForge {
     private static void gatherData(GatherDataEvent.Client event) {
         event.createProvider(ModRecipeProvider.Runner::new);
         event.createProvider(ModLootTableProvider::new);
+        event.createProvider(ModAdvancements::provider);
         event.createProvider(ModSoundProvider::new);
         event.createProvider(ModWorldGenProvider::new);
         event.createProvider(ModTagProvider.BlockTag::new);

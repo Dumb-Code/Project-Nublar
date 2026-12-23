@@ -115,6 +115,8 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.projectnublar.egg.colour", "%1$s: #%2$s");
         add("tooltip.projectnublar.egg.progress", "Incubation progress: %s%%");
         add("tooltip.projectnublar.egg.time_left", "Time left: %s");
+        add(ModAdvancements.RAISED_TITLE_KEY, "%s, raised to adult");
+        add(ModAdvancements.RAISED_DESCRIPTION_KEY, "Raise a %s from an egg that you placed");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");

@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -74,6 +75,7 @@ public final class PlacedEggEntity extends Entity {
     private static final String START_KEY = "start_game_time";
     private static final String HATCH_KEY = "hatch_game_time";
     private static final String BROKEN_KEY = "broken";
+    private static final String PLACED_BY_KEY = "placed_by";
     private static final int TICKS_PER_SECOND = 20;
     private static final int RETRY_TICKS = 100;
     private static final float NORTH_YAW = 180.0F;
@@ -91,6 +93,7 @@ public final class PlacedEggEntity extends Entity {
     private final HatchTraceSink traceSink;
     private final InterpolationHandler interpolation = new InterpolationHandler(this);
     private ItemStack egg = ItemStack.EMPTY;
+    private @Nullable UUID placerId;
     private long retryAt;
     private boolean transitioning;
     private boolean hatched;
@@ -125,23 +128,33 @@ public final class PlacedEggEntity extends Entity {
 
     /** Places one copy with a fresh identity. Only the caller consumes the held item on success. */
     public static Optional<PlacedEggEntity> place(ServerLevel level, Vec3 pos, ItemStack egg) {
-        return place(level, pos, egg, NORTH_YAW);
-    }
-
-    /** Places a fresh egg with its first gap facing the supplied Minecraft yaw in degrees. */
-    public static Optional<PlacedEggEntity> place(
-            ServerLevel level, Vec3 pos, ItemStack egg, float yaw) {
-        return place(level, pos, egg, UUID.randomUUID(), yaw);
+        return place(level, pos, egg, UUID.randomUUID());
     }
 
     /** Places one copy with the supplied identity, or returns empty on invalid data or refusal. */
     public static Optional<PlacedEggEntity> place(
             ServerLevel level, Vec3 pos, ItemStack egg, UUID eggId) {
-        return place(level, pos, egg, eggId, NORTH_YAW);
+        return place(level, pos, egg, eggId, NORTH_YAW, null);
     }
 
-    private static Optional<PlacedEggEntity> place(
-            ServerLevel level, Vec3 pos, ItemStack egg, UUID eggId, float yaw) {
+    /**
+     * Places one copy with the supplied identity. Only the caller consumes the held item.
+     *
+     * @param level the level of the egg
+     * @param pos the bottom centre of the egg
+     * @param egg the stack to copy
+     * @param eggId the entity id of the placed egg
+     * @param yaw the Minecraft yaw, in degrees, that the first gap faces
+     * @param placerId the id of the player who places the egg, which the egg saves; null for none
+     * @return the egg, or empty on invalid data or refusal
+     */
+    public static Optional<PlacedEggEntity> place(
+            ServerLevel level,
+            Vec3 pos,
+            ItemStack egg,
+            UUID eggId,
+            float yaw,
+            @Nullable UUID placerId) {
         Objects.requireNonNull(eggId, "eggId");
         PlacedEggEntity placed =
                 EntityInit.PLACED_EGG.get().create(level, EntitySpawnReason.SPAWN_ITEM_USE);
@@ -150,6 +163,7 @@ public final class PlacedEggEntity extends Entity {
         }
         placed.setUUID(eggId);
         placed.snapTo(pos, yaw, 0);
+        placed.placerId = placerId;
         if (!level.noCollision(placed)) {
             return Optional.empty();
         }
@@ -218,6 +232,14 @@ public final class PlacedEggEntity extends Entity {
         return entityData.get(BROKEN);
     }
 
+    /**
+     * Returns the id of the player who placed this egg, on the server. Null for an egg with no such
+     * player: one that a machine or a command placed, or one saved before the egg stored it.
+     */
+    public @Nullable UUID getPlacerId() {
+        return placerId;
+    }
+
     /** Returns a separate copy of the server stack and its genome. */
     public ItemStack getEgg() {
         return copyEgg(egg);
@@ -237,6 +259,7 @@ public final class PlacedEggEntity extends Entity {
         out.putLong(START_KEY, getStartGameTime());
         out.putLong(HATCH_KEY, getHatchGameTime());
         out.putBoolean(BROKEN_KEY, isBroken());
+        out.storeNullable(PLACED_BY_KEY, UUIDUtil.CODEC, placerId);
     }
 
     @Override
@@ -256,6 +279,7 @@ public final class PlacedEggEntity extends Entity {
         entityData.set(START, start);
         entityData.set(HATCH, hatch);
         entityData.set(BROKEN, in.getBooleanOr(BROKEN_KEY, false));
+        placerId = in.read(PLACED_BY_KEY, UUIDUtil.CODEC).orElse(null);
         retryAt = 0;
     }
 
@@ -437,6 +461,7 @@ public final class PlacedEggEntity extends Entity {
         baby.snapTo(position(), getYRot(), 0);
         baby.prepareHatchling(result.rolled());
         LabHatchling.onHatch(baby);
+        RaisedToAdult.onHatch(baby, placerId);
         baby.setHiddenColours(
                 HiddenColours.of(egg).without(result.rolled().variation().layerColours().keySet()));
         if (!level.noCollision(baby) || !level.addFreshEntity(baby)) {

@@ -1,4 +1,6 @@
 {
+  "advancements.projectnublar.raised_to_adult.description": "Raise a %s from an egg that you placed",
+  "advancements.projectnublar.raised_to_adult.title": "%s, raised to adult",
   "biome_group.projectnublar.badlands": "Badlands",
   "biome_group.projectnublar.caves": "Caves",
   "biome_group.projectnublar.desert": "Desert",
