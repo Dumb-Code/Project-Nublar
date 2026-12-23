@@ -1,0 +1,185 @@
+{
+  "note": "The turn of the egg in slot 1 began at game time 5,000,000, and the save is from 110 ticks later. A test level is far from that time, so the GameTest sets projectnublar.arm.start_game_time to the game time of its level less 110 before it loads the save. The save has no x, y and z, because the GameTest chooses the position.",
+  "id": "projectnublar:incubator",
+  "version": 1,
+  "components": {},
+  "slot_count": 12,
+  "Items": [
+    {
+      "Slot": 1,
+      "id": "projectnublar:unincubated_egg",
+      "count": 1,
+      "components": {
+        "projectnublar:dino_data": {
+          "version": 1,
+          "baseDino": "projectnublar:velociraptor",
+          "basePercentage": 100,
+          "genes": {
+            "size": -5,
+            "speed": 30
+          },
+          "genderChoice": "female",
+          "genderSure": true,
+          "sourceDrive": "47d38944-9ba5-4568-9bd8-d76c1693fe64",
+          "incubationProgress": 0.4,
+          "incubationTimeLeft": 18000,
+          "look": {
+            "phenotype": {
+              "variant": "sorna"
+            }
+          },
+          "layerColours": [
+            {
+              "variant": "sorna",
+              "layer": "base",
+              "rgb": 4601129,
+              "saturation": 90,
+              "opacity": 85,
+              "tintStrength": 75
+            }
+          ]
+        }
+      }
+    },
+    {
+      "Slot": 4,
+      "id": "projectnublar:unincubated_egg",
+      "count": 1,
+      "components": {
+        "projectnublar:dino_data": {
+          "version": 1,
+          "baseDino": "projectnublar:tyrannosaurus_rex",
+          "basePercentage": 92.5,
+          "genes": {
+            "speed": 12.5
+          },
+          "genderChoice": "male",
+          "genderSure": true,
+          "sourceDrive": "b447e8aa-1358-4374-abe5-f86016c94540",
+          "incubationProgress": 0.28,
+          "incubationTimeLeft": 21600,
+          "look": {
+            "phenotype": {
+              "variant": "nublar"
+            }
+          },
+          "layerColours": [
+            {
+              "variant": "nublar",
+              "layer": "base",
+              "rgb": 11436607,
+              "saturation": 73,
+              "opacity": 91,
+              "tintStrength": 84
+            }
+          ]
+        }
+      }
+    },
+    {
+      "Slot": 7,
+      "id": "projectnublar:cracked_artificial_egg",
+      "count": 1
+    },
+    {
+      "Slot": 10,
+      "id": "projectnublar:warm_bulb",
+      "count": 1
+    },
+    {
+      "Slot": 11,
+      "id": "projectnublar:small_container_upgrade",
+      "count": 1
+    }
+  ],
+  "energy": 640,
+  "task_progress": [0, 12110, 0, 0, 8555, 0, 0, 0, 0],
+  "working": true,
+  "no_power": false,
+  "powered": true,
+  "unfed_ticks": 0,
+  "projectnublar": {
+    "plant_matter": 73,
+    "drain": 740,
+    "run_ticks": 30000,
+    "eggs": [
+      {
+        "slot": 1,
+        "species": "projectnublar:velociraptor",
+        "spot": {
+          "x": 12.563829,
+          "z": 4.25,
+          "dir_x": -0.46868083,
+          "dir_y": 0.88294756,
+          "dir_z": 0.027236305,
+          "shape": 3
+        },
+        "spin": 0,
+        "turn_wait": 6110,
+        "stall": 0
+      },
+      {
+        "slot": 4,
+        "species": "projectnublar:tyrannosaurus_rex",
+        "spot": {
+          "x": 20.521278,
+          "z": -3.9666672,
+          "dir_x": -0.5400248,
+          "dir_y": 0.81915206,
+          "dir_z": -0.19329548,
+          "shape": 4
+        },
+        "spin": 180,
+        "turn_wait": 2400,
+        "stall": 0
+      },
+      {
+        "slot": 7,
+        "species": "projectnublar:triceratops",
+        "spot": {
+          "x": 19.074467,
+          "z": 5.6666665,
+          "dir_x": -0.32502782,
+          "dir_y": 0.94551855,
+          "dir_z": -0.018749235,
+          "shape": 1
+        },
+        "spin": 0,
+        "turn_wait": 0,
+        "stall": 0
+      }
+    ],
+    "arm": {
+      "kind": "turn",
+      "place": 1,
+      "chain_step": 1,
+      "start_game_time": 5000000,
+      "from": {
+        "x": -1.5,
+        "y": 31.5,
+        "z": -12.0125,
+        "dir_x": 0,
+        "dir_y": 0,
+        "dir_z": -1,
+        "roll": 0,
+        "claw": 0
+      },
+      "to": {
+        "x": 8.568325,
+        "y": 26.973125,
+        "z": 4.4821897,
+        "dir_x": 0.46868083,
+        "dir_y": -0.88294756,
+        "dir_z": -0.027236305,
+        "roll": 0,
+        "claw": 15.99
+      },
+      "grip_degrees": 15.99,
+      "spin_at_start": 0,
+      "turned_mask": 0
+    },
+    "lid_up": true,
+    "dye_color": "orange",
+    "glass_dye_color": "light_blue"
+  }
+}

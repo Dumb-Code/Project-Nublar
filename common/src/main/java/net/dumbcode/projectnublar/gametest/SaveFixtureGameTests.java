@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -27,13 +30,27 @@ import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
+import net.dumbcode.projectnublar.incubator.rule.ArmFrame;
+import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
+import net.dumbcode.projectnublar.incubator.rule.EggKind;
+import net.dumbcode.projectnublar.incubator.rule.EggSpot;
+import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -41,17 +58,26 @@ import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Golden saves that need the server's item, component and dinosaur registries. */
@@ -59,7 +85,25 @@ public final class SaveFixtureGameTests {
     private static final String PROPERTY = "projectnublar.saveFixtures";
     private static final String DNA = "projectnublar:dna_data";
     private static final String GENOME = "projectnublar:dino_data";
+    private static final String ADDED = "projectnublar";
     private static final int VERSION = 1;
+
+    /** The egg places of the saved Incubator. */
+    private static final int TURNING_EGG = 1;
+
+    private static final int TURNED_EGG = 4;
+    private static final int DEAD_EGG = 7;
+
+    /** The ticks from the start of the saved turn to the save. */
+    private static final int TICKS_INTO_TURN = 110;
+
+    /** The master of the placed Incubator, in the test's own positions. */
+    private static final BlockPos INCUBATOR = new BlockPos(5, 1, 5);
+
+    /** Heights on the housing and on the glass of an Incubator, in blocks above its floor. */
+    private static final double PEDESTAL_Y = 0.5;
+
+    private static final double DOME_Y = 1.4;
 
     private final GameTestHelper helper;
     private final Path folder;
@@ -134,6 +178,41 @@ public final class SaveFixtureGameTests {
         helper.succeed();
     }
 
+    /**
+     * Loads a finished Incubator with three eggs, 110 ticks into the turn of the first one. The arm
+     * follows the game time, so the test first moves the saved start of the turn to its own level.
+     */
+    public static void theIncubatorMidTurnFixtureLoadsWithItsSlotsItsTurnTimeAndItsAngle(
+            GameTestHelper helper) {
+        var tests = new SaveFixtureGameTests(helper);
+        var fixture = tests.read("incubator_mid_turn");
+        CompoundTag saved = fixture.saved();
+        long now = helper.getLevel().getGameTime();
+        saved.getCompound(ADDED)
+                .orElseThrow()
+                .getCompound("arm")
+                .orElseThrow()
+                .putLong("start_game_time", now - TICKS_INTO_TURN);
+        var placed = IncubatorFixtures.place(helper, INCUBATOR);
+        var incubator = tests.loadIncubator(saved, placed);
+        helper.assertTrue(incubator.isAssembled(), "the loaded Incubator is not finished");
+
+        JsonObject added = fixture.expected().getAsJsonObject(ADDED);
+        tests.checkIncubatorSlots(incubator, fixture.expected().getAsJsonArray("Items"));
+        tests.checkBed(incubator, added.getAsJsonArray("eggs"));
+        helper.assertValueEqual(incubator.plantMatter(), 73, "plant matter");
+        helper.assertValueEqual(incubator.lampTier(), 1, "bulb tier");
+        helper.assertValueEqual(
+                incubator.tier(IncubatorMachine.CONTAINER_UPGRADE), 1, "container tier");
+        helper.assertValueEqual(
+                incubator.dye(), new MachineDye(DyeColor.ORANGE, DyeColor.LIGHT_BLUE), "dyes");
+        helper.assertTrue(incubator.lid().up(), "the lid is down in a turn");
+        tests.checkTurn(incubator.armEvent(), added.getAsJsonObject("arm"), now);
+        tests.checkSavedAgain(incubator, saved);
+        tests.checkEachKeyIsWritten(placed, incubator, saved);
+        helper.succeed();
+    }
+
     private Fixture read(String name) {
         Path source = folder.resolve(name + ".snbt");
         Path sidecar = folder.resolve(name + ".json");
@@ -170,12 +249,16 @@ public final class SaveFixtureGameTests {
         helper.assertValueEqual(data.getIntOr("version", -1), version, component + " version");
     }
 
-    private void checkStack(ItemStack stack, JsonObject expected, String component, int version) {
+    private void checkItemAndCount(ItemStack stack, JsonObject expected) {
         helper.assertValueEqual(
                 BuiltInRegistries.ITEM.getKey(stack.getItem()),
                 Identifier.parse(expected.get("id").getAsString()),
                 "item id");
         helper.assertValueEqual(stack.getCount(), expected.get("count").getAsInt(), "item count");
+    }
+
+    private void checkStack(ItemStack stack, JsonObject expected, String component, int version) {
+        checkItemAndCount(stack, expected);
         var data = expected.getAsJsonObject("components").getAsJsonObject(component);
         if (DNA.equals(component)) {
             DNAData sample = stack.get(DataComponentInit.DNA_DATA.get());
@@ -335,6 +418,175 @@ public final class SaveFixtureGameTests {
         return baby;
     }
 
+    /**
+     * Makes the Incubator from the id of the save and the block of a finished one, as a chunk that
+     * loads does. The parts are in the block, not in the save.
+     */
+    private IncubatorBlockEntity loadIncubator(CompoundTag saved, IncubatorBlockEntity finished) {
+        BlockEntity loaded =
+                BlockEntity.loadStatic(
+                        finished.getBlockPos(),
+                        finished.getBlockState(),
+                        saved,
+                        helper.getLevel().registryAccess());
+        if (loaded instanceof IncubatorBlockEntity incubator) {
+            return incubator;
+        }
+        throw helper.assertionException(Component.literal("no Incubator but " + loaded));
+    }
+
+    private void checkIncubatorSlots(IncubatorBlockEntity incubator, JsonArray items) {
+        for (var item : items) {
+            JsonObject expected = item.getAsJsonObject();
+            ItemStack stack = incubator.getItem(expected.get("Slot").getAsInt());
+            if (expected.has("components")) {
+                checkStack(stack, expected, GENOME, VERSION);
+            } else {
+                checkItemAndCount(stack, expected);
+            }
+        }
+        int filled = 0;
+        for (int slot = 0; slot < incubator.getContainerSize(); slot++) {
+            if (!incubator.getItem(slot).isEmpty()) {
+                filled++;
+            }
+        }
+        helper.assertValueEqual(filled, items.size(), "slots with an item");
+    }
+
+    private void checkBed(IncubatorBlockEntity incubator, JsonArray eggs) {
+        var kinds =
+                Map.of(
+                        TURNING_EGG,
+                        EggKind.INCUBATING,
+                        TURNED_EGG,
+                        EggKind.INCUBATING,
+                        DEAD_EGG,
+                        EggKind.DEAD);
+        for (int place = 0; place < IncubatorRules.EGG_PLACES; place++) {
+            helper.assertValueEqual(
+                    incubator.eggKind(place),
+                    kinds.getOrDefault(place, EggKind.NONE),
+                    "kind of egg place " + place);
+        }
+        for (var entry : eggs) {
+            JsonObject egg = entry.getAsJsonObject();
+            int place = egg.get("slot").getAsInt();
+            helper.assertValueEqual(
+                    incubator.eggSpot(place),
+                    spot(egg.getAsJsonObject("spot")),
+                    "spot of egg place " + place);
+            helper.assertValueEqual(
+                    incubator.eggSpecies(place),
+                    species(egg.get("species").getAsString()),
+                    "species of egg place " + place);
+        }
+        helper.assertValueEqual(incubator.eggSpin(TURNED_EGG), 180F, "spin of the turned egg");
+    }
+
+    private void checkTurn(ArmEvent turn, JsonObject arm, long now) {
+        var expected =
+                new ArmEvent(
+                        ArmEvent.Kind.TURN,
+                        TURNING_EGG,
+                        now - TICKS_INTO_TURN,
+                        1,
+                        hand(arm.getAsJsonObject("from")),
+                        hand(arm.getAsJsonObject("to")),
+                        arm.get("grip_degrees").getAsFloat(),
+                        arm.get("spin_at_start").getAsFloat(),
+                        arm.get("turned_mask").getAsInt());
+        helper.assertValueEqual(turn, expected, "turn of the arm");
+
+        var frame = new ArmFrame();
+        ArmTimeline.pose(turn, now, 0, frame);
+        // 90 degrees on the way down, then 15 of the 50 ticks of the half turn with the egg.
+        checkAngle(frame.roll, 144, "roll of the claw");
+        checkAngle(ArmTimeline.eggSpin(turn, now, 0), 54, "spin of the turning egg");
+    }
+
+    private void checkAngle(float degrees, float expected, String name) {
+        helper.assertTrue(
+                Math.abs(degrees - expected) < 0.01F, name + ": " + degrees + ", not " + expected);
+    }
+
+    private CompoundTag save(IncubatorBlockEntity incubator) {
+        var output = output();
+        incubator.saveWithId(output);
+        return output.buildResult();
+    }
+
+    private void checkSavedAgain(IncubatorBlockEntity incubator, CompoundTag saved) {
+        CompoundTag again = save(incubator);
+        int turnWait =
+                again.getCompoundOrEmpty(ADDED)
+                        .getListOrEmpty("eggs")
+                        .compoundStream()
+                        .filter(egg -> egg.getIntOr("slot", -1) == TURNED_EGG)
+                        .findFirst()
+                        .orElseThrow()
+                        .getIntOr("turn_wait", -1);
+        helper.assertValueEqual(turnWait, 2400, "turn wait of the turned egg");
+        // Every key and value of the first tag is in the second one. The order of a list is free.
+        helper.assertTrue(
+                NbtUtils.compareNbt(saved, again, true),
+                "the save changed from " + saved + " to " + again);
+    }
+
+    /**
+     * Checks that a new Incubator with the same contents writes each key of the save. The loaded
+     * one cannot show this: it writes back each key that it loaded, also one that the game itself
+     * does not write any more.
+     */
+    private void checkEachKeyIsWritten(
+            IncubatorBlockEntity placed, IncubatorBlockEntity loaded, CompoundTag saved) {
+        // Only a click on the bed gives an egg its spot. This one goes in the empty place 0.
+        IncubatorFixtures.putEgg(
+                helper,
+                placed,
+                loaded.getItem(TURNING_EGG),
+                IncubatorFixtures.MID_PX,
+                IncubatorFixtures.MID_PY);
+        for (int slot = 1; slot < placed.getContainerSize(); slot++) {
+            placed.setItem(slot, loaded.getItem(slot).copy());
+        }
+        dye(placed, DyeColor.ORANGE, PEDESTAL_Y);
+        dye(placed, DyeColor.LIGHT_BLUE, DOME_Y);
+
+        Set<String> missing = new TreeSet<>();
+        addKeys("", saved, missing);
+        Set<String> written = new TreeSet<>();
+        addKeys("", save(placed), written);
+        missing.removeAll(written);
+        helper.assertTrue(
+                missing.isEmpty(), "keys that a new Incubator does not write: " + missing);
+    }
+
+    /** Uses a dye on the middle of the north-facing Incubator, at a height above its floor. */
+    private void dye(IncubatorBlockEntity incubator, DyeColor colour, double height) {
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, INCUBATOR);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DYE.pick(colour)));
+        BlockPos master = incubator.getBlockPos();
+        Vec3 point = Vec3.atLowerCornerOf(master).add(-0.5, height, 0.5);
+        helper.useBlock(
+                INCUBATOR, player, new BlockHitResult(point, Direction.NORTH, master, false));
+    }
+
+    /** Adds the path of each key in a tag. The entries of a list share one path. */
+    private static void addKeys(String path, Tag tag, Set<String> keys) {
+        if (tag instanceof CompoundTag compound) {
+            for (String key : compound.keySet()) {
+                String child = path + "/" + key;
+                keys.add(child);
+                addKeys(child, compound.get(key), keys);
+            }
+        } else if (tag instanceof ListTag list) {
+            for (Tag entry : list) {
+                addKeys(path, entry, keys);
+            }
+        }
+    }
+
     private List<Dinosaur> animals() {
         return helper.getLevel().getEntitiesOfClass(Dinosaur.class, helper.getBounds());
     }
@@ -463,6 +715,28 @@ public final class SaveFixtureGameTests {
                             colour.get("tintStrength").getAsInt()));
         }
         return Map.copyOf(colours);
+    }
+
+    private static EggSpot spot(JsonObject data) {
+        return new EggSpot(
+                data.get("x").getAsFloat(),
+                data.get("z").getAsFloat(),
+                data.get("dir_x").getAsFloat(),
+                data.get("dir_y").getAsFloat(),
+                data.get("dir_z").getAsFloat(),
+                data.get("shape").getAsInt());
+    }
+
+    private static HandPose hand(JsonObject data) {
+        return new HandPose(
+                data.get("x").getAsFloat(),
+                data.get("y").getAsFloat(),
+                data.get("z").getAsFloat(),
+                data.get("dir_x").getAsFloat(),
+                data.get("dir_y").getAsFloat(),
+                data.get("dir_z").getAsFloat(),
+                data.get("roll").getAsFloat(),
+                data.get("claw").getAsFloat());
     }
 
     private static EntityType<?> species(String id) {

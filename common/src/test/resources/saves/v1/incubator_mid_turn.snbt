@@ -1,0 +1,184 @@
+{
+    Items: [
+        {
+            Slot: 1b,
+            components: {
+                "projectnublar:dino_data": {
+                    baseDino: "projectnublar:velociraptor",
+                    basePercentage: 100.0d,
+                    genderChoice: "female",
+                    genderSure: 1b,
+                    genes: {
+                        size: -5.0d,
+                        speed: 30.0d
+                    },
+                    incubationProgress: 0.4d,
+                    incubationTimeLeft: 18000,
+                    layerColours: [
+                        {
+                            layer: "base",
+                            opacity: 85,
+                            rgb: 4601129,
+                            saturation: 90,
+                            tintStrength: 75,
+                            variant: "sorna"
+                        }
+                    ],
+                    look: {
+                        phenotype: {
+                            variant: "sorna"
+                        }
+                    },
+                    sourceDrive: [I; 1205045572, -1683667608, -1680287892, 378797668],
+                    version: 1
+                }
+            },
+            count: 1,
+            id: "projectnublar:unincubated_egg"
+        },
+        {
+            Slot: 4b,
+            components: {
+                "projectnublar:dino_data": {
+                    baseDino: "projectnublar:tyrannosaurus_rex",
+                    basePercentage: 92.5d,
+                    genderChoice: "male",
+                    genderSure: 1b,
+                    genes: {
+                        speed: 12.5d
+                    },
+                    incubationProgress: 0.28d,
+                    incubationTimeLeft: 21600,
+                    layerColours: [
+                        {
+                            layer: "base",
+                            opacity: 91,
+                            rgb: 11436607,
+                            saturation: 73,
+                            tintStrength: 84,
+                            variant: "nublar"
+                        }
+                    ],
+                    look: {
+                        phenotype: {
+                            variant: "nublar"
+                        }
+                    },
+                    sourceDrive: [I; -1270355798, 324551540, -1410992032, 382289216],
+                    version: 1
+                }
+            },
+            count: 1,
+            id: "projectnublar:unincubated_egg"
+        },
+        {
+            Slot: 7b,
+            count: 1,
+            id: "projectnublar:cracked_artificial_egg"
+        },
+        {
+            Slot: 10b,
+            count: 1,
+            id: "projectnublar:warm_bulb"
+        },
+        {
+            Slot: 11b,
+            count: 1,
+            id: "projectnublar:small_container_upgrade"
+        }
+    ],
+    components: {},
+    energy: 640,
+    id: "projectnublar:incubator",
+    no_power: 0b,
+    powered: 1b,
+    projectnublar: {
+        arm: {
+            chain_step: 1,
+            from: {
+                claw: 0.0f,
+                dir_x: 0.0f,
+                dir_y: 0.0f,
+                dir_z: -1.0f,
+                roll: 0.0f,
+                x: -1.5f,
+                y: 31.5f,
+                z: -12.0125f
+            },
+            grip_degrees: 15.99f,
+            kind: "turn",
+            place: 1,
+            spin_at_start: 0.0f,
+            start_game_time: 5000000L,
+            to: {
+                claw: 15.99f,
+                dir_x: 0.46868083f,
+                dir_y: -0.88294756f,
+                dir_z: -0.027236305f,
+                roll: 0.0f,
+                x: 8.568325f,
+                y: 26.973125f,
+                z: 4.4821897f
+            },
+            turned_mask: 0
+        },
+        drain: 740,
+        dye_color: "orange",
+        eggs: [
+            {
+                slot: 1,
+                species: "projectnublar:velociraptor",
+                spin: 0.0f,
+                spot: {
+                    dir_x: -0.46868083f,
+                    dir_y: 0.88294756f,
+                    dir_z: 0.027236305f,
+                    shape: 3,
+                    x: 12.563829f,
+                    z: 4.25f
+                },
+                stall: 0,
+                turn_wait: 6110
+            },
+            {
+                slot: 4,
+                species: "projectnublar:tyrannosaurus_rex",
+                spin: 180.0f,
+                spot: {
+                    dir_x: -0.5400248f,
+                    dir_y: 0.81915206f,
+                    dir_z: -0.19329548f,
+                    shape: 4,
+                    x: 20.521278f,
+                    z: -3.9666672f
+                },
+                stall: 0,
+                turn_wait: 2400
+            },
+            {
+                slot: 7,
+                species: "projectnublar:triceratops",
+                spin: 0.0f,
+                spot: {
+                    dir_x: -0.32502782f,
+                    dir_y: 0.94551855f,
+                    dir_z: -0.018749235f,
+                    shape: 1,
+                    x: 19.074467f,
+                    z: 5.6666665f
+                },
+                stall: 0,
+                turn_wait: 0
+            }
+        ],
+        glass_dye_color: "light_blue",
+        lid_up: 1b,
+        plant_matter: 73,
+        run_ticks: 30000
+    },
+    slot_count: 12,
+    task_progress: [I; 0, 12110, 0, 0, 8555, 0, 0, 0, 0],
+    unfed_ticks: 0,
+    version: 1,
+    working: 1b
+}
