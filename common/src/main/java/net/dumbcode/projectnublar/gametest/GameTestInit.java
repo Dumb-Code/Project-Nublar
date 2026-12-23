@@ -768,8 +768,10 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("aprintedeggincubateswitheachcontainertier",
                 () -> IncubatorRunGameTests::aPrintedEggIncubatesWithEachContainerTier);
         // The plant matter, the stall, the power and the light.
-        TEST_FUNCTIONS.register("theincubatortakesplantmatteratonceuptoitslimit",
-                () -> IncubatorSupplyGameTests::theIncubatorTakesPlantMatterAtOnceUpToItsLimit);
+        TEST_FUNCTIONS.register("theincubatortakesoneplantmatterpertickuptoitslimit",
+                () -> IncubatorSupplyGameTests::theIncubatorTakesOnePlantMatterPerTickUpToItsLimit);
+        TEST_FUNCTIONS.register("aunitusedduringthefilltakesnosecondleaf",
+                () -> IncubatorSupplyGameTests::aUnitUsedDuringTheFillTakesNoSecondLeaf);
         TEST_FUNCTIONS.register("thecontainersetsthelimitto150and200",
                 () -> IncubatorSupplyGameTests::theContainerSetsTheLimitTo150And200);
         TEST_FUNCTIONS.register("twelvehundredpaidticksusetwounitswithoneeggandwithnine",

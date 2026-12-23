@@ -1,10 +1,10 @@
-"""Build the Incubator screen sprites and the 101 bed pictures with Python, Pillow and NumPy.
+"""Build the Incubator screen sprites with Python, Pillow and NumPy.
 
 Run python tools/gui-sprites/make_incubator_sprites.py from the repo.
 Only --sheet reads the two approved pictures in docs/mockups.
 
-The shapes, colours and the bed formula come from the bed branches of chip, toast, glow,
-item_ghost, placement and bed in
+The shapes, colours come from the bed branches of chip, toast, glow,
+item_ghost and placement in
 build/codex-art-trial/p-printer-incubator-mockups-v3/make.py. The files need no mock-up folder.
 """
 import argparse
@@ -30,12 +30,9 @@ PAPER, DARK, EDGE, LINE = "#ffffff", "#181016", "#5a5455", "#c6c6c6"
 SPROUT_INK = (90, 84, 85, 255)
 # The two colours of placement(), at its 40 %.
 CUE_OK, CUE_FULL, CUE_ALPHA = (85, 128, 48), (150, 56, 58), 102
-BED_WIDTH, BED_HEIGHT, BED_COLUMNS, BED_ROWS = 158, 115, 11, 10
-BED_STEPS = 100
 
 SCREEN = read(GUI / "incubator.png")
 SPROUT = SCREEN.crop((7, 110, 23, 126))
-BED = SCREEN.crop((176, 0, 176 + BED_WIDTH, BED_HEIGHT))
 
 
 def chip(colour):
@@ -94,103 +91,6 @@ def cross():
     return image
 
 
-# The formula of shaders/core/incubator_bed.fsh on the CPU, as in make.py, with its fixed seed.
-def fract(v):
-    return v - np.floor(v)
-
-
-def perm(v):
-    return np.mod((v * 34 + 1) * v, 289)
-
-
-def worley(x, y, manhattan=True):
-    ix, iy = np.mod(np.floor(x), 289), np.mod(np.floor(y), 289)
-    fx, fy = fract(x), fract(y)
-    distances = []
-    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        p = perm(perm(ix + dx) + iy + dy)
-        vx = fx - .5 - dx + np.mod(p, 7) / 7 + 1 / 14
-        vy = fy - .5 - dy + np.mod(np.floor(p / 7), 7) / 7 + 1 / 14
-        distances.append(abs(vx) + abs(vy) if manhattan else vx * vx + vy * vy)
-    return np.sqrt(np.sort(distances, axis=0)[:2])
-
-
-def perlin(x, y):
-    ix, iy = np.floor(x), np.floor(y)
-    fx, fy = fract(x), fract(y)
-
-    def corner(dx, dy):
-        p = perm(perm(np.mod(ix + dx, 289)) + np.mod(iy + dy, 289))
-        gx = fract(p * .0243902439) * 2 - 1
-        gy = abs(gx) - .5
-        gx -= np.floor(gx + .5)
-        norm = 1.79284291400159 - .85373472095314 * (gx * gx + gy * gy)
-        return norm * (gx * (fx - dx) + gy * (fy - dy))
-
-    def fade(f):
-        return f**3 * (f * (f * 6 - 15) + 10)
-
-    sx, sy = fade(fx), fade(fy)
-    low = corner(0, 0) * (1 - sx) + corner(1, 0) * sx
-    high = corner(0, 1) * (1 - sx) + corner(1, 1) * sx
-    return (2.3 * ((1 - sy) * low + sy * high) + 1) / 2
-
-
-def bed(fraction):
-    """The bed at a plant matter share of 0 to 1. At 0 it is the bed of the screen art."""
-    if fraction == 0:
-        return BED
-    pix = np.array(BED)
-    iy, ix = np.indices((BED_HEIGHT, BED_WIDTH))
-    x, y = ix / BED_WIDTH, iy / BED_HEIGHT
-    seed = 4
-    x = x + fract(np.sin(seed / 41.7) * 43758.5453) * 10000
-    y = y + fract(np.sin((seed + 1) / 41.7) * 43758.5453) * 10000
-
-    def cell(scale, offset=0, manhattan=True):
-        return worley((x + offset) * scale, (y + offset) * scale, manhattan)
-
-    def noise(scale):
-        return np.prod(cell(scale), axis=0)
-
-    plant = np.clip((fraction - .1) / .9, 0, 1)
-    leaves = np.clip(perlin(x * 4, y * 4) - .5 + (plant - .25) * 2, 0, 1)
-    green = np.clip(perlin((x + 512.051) * 4, (y + 512.051) * 4) - .5 + plant * 2, 0, 1)
-    leaf = cell(20)[0]
-    wood = np.clip(perlin((x - 671.51) * 20, (y - 671.51) * 20) - .5 - cell(4, -671.51, False)[0]
-                   + np.clip((fraction + .05) / .6, 0, 1) * 2.25, 0, 1)
-    twig = (cell(15)[0] < .8) | (cell(50)[0] < .65)
-    rgb = np.where(twig[:, :, None],
-                   np.where((noise(52.2) > .7)[:, :, None], [84, 51, 24], [54, 23, 13]),
-                   [110, 83, 36])
-    dark_green = cell(21.5)[1] > 2 - green
-    brightness = np.ceil(np.clip(noise(51), .0001, 1) * 3) / 3
-    rgb = np.where(dark_green[:, :, None],
-                   np.array([67, 117, 48]) * .6 * brightness[:, :, None], rgb)
-    leaf_mask = leaf < .6 * leaves**2
-    rgb = np.where(leaf_mask[:, :, None],
-                   np.where((leaf < .3)[:, :, None], [51, 109, 39], [85, 128, 48]), rgb)
-    edge = np.ones_like(x)
-    for dist in (ix, iy, BED_WIDTH - ix, BED_HEIGHT - iy):
-        edge *= np.minimum(1, dist / 12 * .7 + .3)
-    rgb *= ((noise(20) * .5 + .5) * edge)[:, :, None]
-    # The outline and the notch for the plant controls are frame pixels: they never change.
-    surface = ((pix[:, :, 3] > 0) & np.any(pix[:, :, :3] != [24, 16, 22], axis=2)
-               & np.any(pix[:, :, :3] != [90, 84, 85], axis=2))
-    surface &= (ix >= 4) & (ix < BED_WIDTH - 4) & (iy >= 4) & (iy < BED_HEIGHT - 4)
-    mask = surface & ((wood >= .65) | dark_green | leaf_mask)
-    pix[mask, :3] = np.rint(np.clip(rgb[mask], 0, 255)).astype("uint8")
-    return Image.fromarray(pix)
-
-
-def bed_sheet():
-    pictures = Image.new("RGBA", (BED_WIDTH * BED_COLUMNS, BED_HEIGHT * BED_ROWS))
-    for i in range(BED_STEPS + 1):
-        row, column = divmod(i, BED_COLUMNS)
-        pictures.paste(bed(i / BED_STEPS), (column * BED_WIDTH, row * BED_HEIGHT))
-    return pictures
-
-
 def build_sprites():
     return {
         "chip_ok": chip(OK), "chip_warn": chip(WARN),
@@ -223,8 +123,8 @@ def write_sprites(sprites):
                 encoding="utf-8", newline="\n")
 
 
-def sheet(sprites, pictures):
-    """Draw each sprite at 4x beside its crop of the approved picture, then the three beds."""
+def sheet(sprites):
+    """Draw each sprite at 4x beside its crop of the approved picture."""
     def native(path):
         picture = read(path)
         return picture.resize((picture.width // 3, picture.height // 3), Image.Resampling.NEAREST)
@@ -275,16 +175,6 @@ def sheet(sprites, pictures):
     pair("cue_check", 1560, 440, fits, (107, 69, 7, 7), source=options)
     pair("cue_cross", 1720, 440, full, (107, 69, 7, 7), source=options)
     pair("icon_run_ring", 1840, 20)
-    for i, (index, panel, name) in enumerate(
-            [(0, empty, "Empty"), (65, fill, "65 of 100"), (100, eggs, "Incubating")]):
-        row, column = divmod(index, BED_COLUMNS)
-        u, v = column * BED_WIDTH, row * BED_HEIGHT
-        picture = pictures.crop((u, v, u + BED_WIDTH, v + BED_HEIGHT))
-        x = 20 + i * 655
-        draw.text((x, 540), f"bed picture {index}, above {name}", font=font, fill="#f2eee5")
-        place(picture, x, 566)
-        u, v = panel[0] + 9, panel[1] + 9
-        place(board.crop((u, v, u + BED_WIDTH, v + BED_HEIGHT)), x, 1050)
     SHEET.parent.mkdir(parents=True, exist_ok=True)
     page.convert("RGB").save(SHEET)
 
@@ -295,7 +185,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     sprites = build_sprites()
     write_sprites(sprites)
-    pictures = bed_sheet()
-    pictures.save(GUI / "incubator_bed.png")
     if args.sheet:
-        sheet(sprites, pictures)
+        sheet(sprites)

@@ -50,6 +50,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setG
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.spectator;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.usePart;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
@@ -325,8 +326,7 @@ public final class IncubatorGameTests {
     /** The raised leaves are no obstacle: an egg goes where they stand. */
     public static void anEggInTheLeavesIsPlaced(GameTestHelper helper) {
         var incubator = place(helper, MASTER);
-        plantMatter(incubator, 1);
-        tick(helper, incubator);
+        takeIn(helper, incubator, 1);
         helper.assertTrue(incubator.bedded(), "no leaves in the nest");
         // The nest point (16.06, 5.10), in the ring of the leaf strips.
         putEgg(helper, incubator, rexEgg(), 79, 42);

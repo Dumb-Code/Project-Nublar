@@ -47,45 +47,14 @@ class IncubatorScreenRulesTest {
     // The plant matter.
 
     @Test
-    void theBedShowsPictureZeroWhenEmptyAndHundredWhenFull() {
-        assertEquals(0, IncubatorScreenRules.bedPicture(0, 100));
-        assertEquals(100, IncubatorScreenRules.bedPicture(100, 100));
-        assertEquals(100, IncubatorScreenRules.bedPicture(200, 200));
-        assertEquals(50, IncubatorScreenRules.bedPicture(100, 200));
+    void theBedIsFilledByTheShareOfTheLimit() {
+        assertEquals(0, IncubatorScreenRules.filled(0, 100));
+        assertEquals(0.65F, IncubatorScreenRules.filled(65, 100));
+        assertEquals(0.5F, IncubatorScreenRules.filled(100, 200));
+        assertEquals(1, IncubatorScreenRules.filled(200, 200));
+        assertEquals(1, IncubatorScreenRules.filled(170, 150));
         // Before the first menu data.
-        assertEquals(0, IncubatorScreenRules.bedPicture(0, 0));
-    }
-
-    @Test
-    void eachUnitOfAHundredHasItsOwnPicture() {
-        for (int units = 0; units <= 100; units++) {
-            assertEquals(units, IncubatorScreenRules.bedPicture(units, 100));
-        }
-    }
-
-    @Test
-    void aShareBetweenTwoPicturesShowsTheNearerOne() {
-        assertEquals(1, IncubatorScreenRules.bedPicture(1, 150));
-        assertEquals(1, IncubatorScreenRules.bedPicture(2, 150));
-    }
-
-    @Test
-    void aGaugeOverTheLimitShowsTheFullBed() {
-        assertEquals(100, IncubatorScreenRules.bedPicture(170, 150));
-    }
-
-    @Test
-    void thePicturePlaceIsItsColumnAndRowOfTheSheet() {
-        assertPicturePlace(0, 0, 0);
-        assertPicturePlace(10, 1_580, 0);
-        assertPicturePlace(11, 0, 115);
-        assertPicturePlace(65, 1_580, 575);
-        assertPicturePlace(100, 158, 1_035);
-    }
-
-    private static void assertPicturePlace(int picture, int x, int y) {
-        assertEquals(x, IncubatorScreenRules.bedPictureX(picture), "x of " + picture);
-        assertEquals(y, IncubatorScreenRules.bedPictureY(picture), "y of " + picture);
+        assertEquals(0, IncubatorScreenRules.filled(0, 0));
     }
 
     @Test
@@ -189,18 +158,49 @@ class IncubatorScreenRulesTest {
     void plantMatterWaitsForTheEggMessagesAndAddsUp() {
         var messages = new MessageQueue();
         look(messages, EggKind.INCUBATING, EggKind.NONE, EggKind.NONE);
-        messages.addUnits(5);
+        messages.addUnits(5, 0);
         assertEquals(plantMatter(5), messages.next(false));
-        messages.addUnits(3);
+        messages.addUnits(3, 0);
         assertEquals(plantMatter(3), messages.next(true), "in place of the one before");
 
         look(messages, EggKind.READY, EggKind.NONE, EggKind.NONE);
-        messages.addUnits(1);
+        messages.addUnits(1, 0);
         assertEquals(EGG_READY, messages.next(true), "in place of the plant matter");
-        messages.addUnits(1);
+        messages.addUnits(1, 0);
         assertNull(messages.next(true), "the egg message keeps its time");
         assertEquals(plantMatter(2), messages.next(false));
         assertNull(messages.next(false));
+    }
+
+    @Test
+    void aStackThatGoesInUnitByUnitGivesOneMessage() {
+        var messages = new MessageQueue();
+        messages.addUnits(1, 63);
+        assertEquals(plantMatter(64), messages.next(false));
+        for (int toCome = 62; toCome >= 0; toCome--) {
+            messages.addUnits(1, toCome);
+            assertNull(messages.next(true), "at " + toCome);
+        }
+        messages.addUnits(1, 0);
+        assertEquals(plantMatter(1), messages.next(false), "the refill after a unit was used");
+    }
+
+    @Test
+    void itemsPutInOrTakenOutOnTheWayAreCounted() {
+        var messages = new MessageQueue();
+        messages.addUnits(1, 9);
+        assertEquals(plantMatter(10), messages.next(false));
+        // The player takes the rest out and puts in 4 later.
+        messages.addUnits(0, 0);
+        assertNull(messages.next(false));
+        messages.addUnits(1, 3);
+        assertEquals(plantMatter(4), messages.next(false));
+        // 5 more go in on the way: they get a message of their own when their turn comes.
+        messages.addUnits(1, 7);
+        messages.addUnits(2, 5);
+        assertNull(messages.next(false));
+        messages.addUnits(1, 4);
+        assertEquals(plantMatter(5), messages.next(false));
     }
 
     private static Message plantMatter(int units) {

@@ -47,6 +47,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setC
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setNumber;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.writeProgress;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
@@ -703,8 +704,7 @@ public final class IncubatorRunGameTests {
             devBulb(incubator);
             container(incubator, containers().get(tier));
             for (int refill = 0; refill < 4; refill++) {
-                plantMatter(incubator, 64);
-                tick(helper, incubator);
+                takeIn(helper, incubator, 64);
             }
             helper.assertValueEqual(incubator.plantMatter(), limits[tier], "the gauge");
             helper.assertFalse(incubator.getItem(SLOT_PLANT_MATTER).isEmpty(), "no item is left");
@@ -749,7 +749,7 @@ public final class IncubatorRunGameTests {
     public static void aPipeThatOnlyTestsPlantMatterChangesNothingInTheIncubator(
             GameTestHelper helper, SequencerPipeGameTests.Pipe pipe) {
         var incubator = powered(helper, MASTER);
-        plantMatter(incubator, 10);
+        takeIn(helper, incubator, 10);
         putEgg(helper, incubator);
         var menu = open(helper, makeMenuPlayer(helper, MASTER), MASTER);
         int[] before = new int[1];
@@ -773,7 +773,7 @@ public final class IncubatorRunGameTests {
                                     pipeLeaves(helper, pipe, MASTER, true), 5, "moved leaves");
                             assertSupply(helper, incubator, menu, 5, 10);
                         })
-                .thenExecuteAfter(1, () -> assertSupply(helper, incubator, menu, 0, 15))
+                .thenExecuteAfter(5, () -> assertSupply(helper, incubator, menu, 0, 15))
                 .thenExecuteAfter(3, () -> assertSupply(helper, incubator, menu, 0, 15))
                 .thenSucceed();
     }
@@ -868,10 +868,9 @@ public final class IncubatorRunGameTests {
         var incubator = ready(helper, MASTER);
         tick(helper, incubator);
         incubator.setItem(1, new ItemStack(ItemInit.INCUBATED_EGG.get()));
-        // The gauge holds 64 of 100, so 28 of these leaves wait in the slot.
-        plantMatter(incubator, 64);
         bulb(incubator, bulbs().get(1));
-        tick(helper, incubator);
+        // The gauge holds 64 of 100, so 28 of these leaves wait in the slot.
+        takeIn(helper, incubator, 64);
         // Last, because it makes room for the leaves.
         container(incubator, containers().get(1));
         var held = new ItemStack[incubator.getContainerSize()];

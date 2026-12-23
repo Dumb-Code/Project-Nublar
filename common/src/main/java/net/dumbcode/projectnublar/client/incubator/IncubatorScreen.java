@@ -61,14 +61,12 @@ import org.lwjgl.glfw.GLFW;
  * on the bed is its menu slot; the screen adds the drag to another spot. Client thread only.
  */
 public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
-    /** The frame; the bed that is right of it in this file is picture 0 of {@link #BED}. */
+    /** The frame, with the bare bed right of it. */
     private static final Identifier FRAME = Constants.modLoc("textures/gui/incubator.png");
 
     private static final int FRAME_FILE_WIDTH = 334;
     private static final int FRAME_FILE_HEIGHT = 222;
-    private static final Identifier BED = Constants.modLoc("textures/gui/incubator_bed.png");
-    private static final int BED_FILE_WIDTH = 1738;
-    private static final int BED_FILE_HEIGHT = 1150;
+    private static final int BARE_BED_X = 176;
 
     private static final int CHIP_RIGHT = 160;
     private static final int CHIP_LEFT_LIMIT = 15;
@@ -132,7 +130,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     private int intakeCount = NO_READING;
     private @Nullable Arrival arrival;
-    private final BedFill bedFill = new BedFill();
+    private @Nullable PlantBed plantBed;
     private int shownUnits = NO_READING;
     private String unitsText = "";
 
@@ -187,6 +185,8 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     @Override
     protected void init() {
         super.init();
+        // A resource reload comes here too, and the art of the bed can be another one then.
+        closePlantBed();
         for (Chip chip : Chip.values()) {
             statuses.put(chip, placeStatus(chip));
         }
@@ -245,10 +245,10 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 imageHeight,
                 FRAME_FILE_WIDTH,
                 FRAME_FILE_HEIGHT);
-        double now = frameSeconds();
-        extractBed(graphics, now);
+        extractBed(graphics);
         extractUpgrade(graphics, bulbSlot);
         extractUpgrade(graphics, containerSlot);
+        double now = frameSeconds();
         if (arrival != null && arrival.way().isDone(now)) {
             // Before the bar and the icon: with reduced motion neither shows.
             arrival = null;
@@ -271,22 +271,55 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         }
     }
 
-    private void extractBed(GuiGraphicsExtractor graphics, double now) {
-        int capacity = menu.plantCapacity();
-        // The capacity is 0 until the first data; that empty bed must not start a fill.
-        int units = capacity == 0 ? 0 : bedFill.shown(menu.plantMatter(), now);
-        int picture = IncubatorScreenRules.bedPicture(units, capacity);
+    private void extractBed(GuiGraphicsExtractor graphics) {
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                BED,
+                FRAME,
                 leftPos + PANE_X,
                 topPos + PANE_Y,
-                IncubatorScreenRules.bedPictureX(picture),
-                IncubatorScreenRules.bedPictureY(picture),
+                BARE_BED_X,
+                0,
                 IncubatorRules.PANE_WIDTH,
                 IncubatorRules.PANE_HEIGHT,
-                BED_FILE_WIDTH,
-                BED_FILE_HEIGHT);
+                FRAME_FILE_WIDTH,
+                FRAME_FILE_HEIGHT);
+        float share = IncubatorScreenRules.filled(menu.plantMatter(), menu.plantCapacity());
+        if (share == 0) {
+            return;
+        }
+        if (plantBed == null) {
+            plantBed =
+                    new PlantBed(
+                            menu.incubator().getBlockPos(),
+                            FRAME,
+                            FRAME_FILE_WIDTH,
+                            FRAME_FILE_HEIGHT,
+                            BARE_BED_X);
+        }
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                plantBed.show(share),
+                leftPos + PANE_X,
+                topPos + PANE_Y,
+                0,
+                0,
+                IncubatorRules.PANE_WIDTH,
+                IncubatorRules.PANE_HEIGHT,
+                IncubatorRules.PANE_WIDTH,
+                IncubatorRules.PANE_HEIGHT);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        closePlantBed();
+    }
+
+    private void closePlantBed() {
+        if (plantBed != null) {
+            plantBed.close();
+            plantBed = null;
+        }
     }
 
     private void extractUpgrade(GuiGraphicsExtractor graphics, UpgradeSlot upgrade) {
@@ -433,8 +466,11 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         int count = menu.intakeCount();
         int units = intakeCount == NO_READING ? 0 : IncubatorScreenRules.intake(intakeCount, count);
         intakeCount = count;
-        if (units > 0) {
-            messages.addUnits(units);
+        // A stack goes in unit by unit; the message names all of it at the first one. With no unit
+        // too: the player can take back what the message named.
+        int inSlot = menu.getSlot(IncubatorMachine.SLOT_PLANT_MATTER).getItem().getCount();
+        messages.addUnits(units, IncubatorRules.intake(inSlot, menu.plantMatter(), capacity));
+        if (units > 0 && arrival == null) {
             int before = Math.max(0, menu.plantMatter() - units);
             arrival =
                     new Arrival(

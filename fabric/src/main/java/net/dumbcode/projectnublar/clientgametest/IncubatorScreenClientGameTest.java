@@ -293,7 +293,6 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                     machine.setItem(
                             SLOT_CONTAINER, new ItemStack(ItemInit.SMALL_CONTAINER_UPGRADE.get())));
             await(menu -> menu.plantMatter() == 170 && menu.plantCapacity() == 150);
-            settleBed();
             Path over = scene.capture(PREFIX + "over_capacity");
             checkFullBar(Pictures.read(over), corner());
             change(machine -> {
@@ -310,23 +309,6 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                     require(
                             texts(frame(client)).contains(Integer.toString(units)),
                             "Missing plant matter reading " + units));
-            settleBed();
-        }
-
-        /** Ends the growth of the bed: one frame with reduced motion shows the whole fill. */
-        private void settleBed() {
-            ModConfigSpec.BooleanValue reduced =
-                    context.computeOnClient(client ->
-                            MachineHoverBoxClientGameTest.configValue("screen", "reduced_motion"));
-            context.runOnClient(client -> {
-                boolean before = reduced.get();
-                try {
-                    reduced.set(true);
-                    frame(client);
-                } finally {
-                    reduced.set(before);
-                }
-            });
         }
 
         private static void upgrade(Minecraft client, int index, String name, int x) {

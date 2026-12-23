@@ -376,6 +376,14 @@ public final class IncubatorFixtures {
         incubator.setItem(SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, count));
     }
 
+    /** Puts leaves in the slot and runs the ticks in which all that fit go into the gauge. */
+    static void takeIn(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
+        plantMatter(incubator, count);
+        for (int i = 0; i < count; i++) {
+            tick(helper, incubator);
+        }
+    }
+
     static void bulb(IncubatorBlockEntity incubator, ItemStack bulb) {
         incubator.setItem(SLOT_BULB, bulb.copy());
     }
@@ -416,7 +424,7 @@ public final class IncubatorFixtures {
     /** Gives a placed Incubator one egg, 64 plant matter and a full buffer. */
     static void prepare(GameTestHelper helper, IncubatorBlockEntity incubator) {
         fillBuffer(incubator);
-        plantMatter(incubator, 64);
+        takeIn(helper, incubator, 64);
         putEgg(helper, incubator);
     }
 

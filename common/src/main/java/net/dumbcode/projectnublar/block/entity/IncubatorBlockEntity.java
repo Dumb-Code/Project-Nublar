@@ -115,6 +115,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     private IncubatorFacts facts = new IncubatorFacts(0, 0, 0, false, 0, 0);
     private int intakeCount;
+
+    /** Whether this tick has taken its plant matter item. */
+    private boolean tookPlantMatter;
+
     private int intakeItem;
 
     /** A bit for each place whose egg incubates in this tick. */
@@ -248,20 +252,25 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         takePlantMatter();
     }
 
-    /** Moves all the plant matter that fits from the slot into the gauge. */
-    private void takePlantMatter() {
+    private boolean plantMatterFits() {
         ItemStack stack = getItem(SLOT_PLANT_MATTER);
-        if (!stack.is(TagInit.PLANT_MATTER)) {
+        return stack.is(TagInit.PLANT_MATTER)
+                && IncubatorRules.intake(stack.getCount(), gauge, plantCapacity()) > 0;
+    }
+
+    /**
+     * Moves one plant matter item from the slot into the gauge, if it fits. {@link #beforeEdges}
+     * asks for the next one, so a stack goes in at one item per tick.
+     */
+    private void takePlantMatter() {
+        if (tookPlantMatter || !plantMatterFits()) {
             return;
         }
-        int taken = IncubatorRules.intake(stack.getCount(), gauge, plantCapacity());
-        if (taken == 0) {
-            return;
-        }
-        intakeCount = (intakeCount + taken) % INTAKE_COUNT_WRAP;
-        intakeItem = BuiltInRegistries.ITEM.getId(stack.getItem());
-        setGauge(gauge + taken);
-        removeItem(SLOT_PLANT_MATTER, taken);
+        tookPlantMatter = true;
+        intakeCount = (intakeCount + 1) % INTAKE_COUNT_WRAP;
+        intakeItem = BuiltInRegistries.ITEM.getId(getItem(SLOT_PLANT_MATTER).getItem());
+        setGauge(gauge + 1);
+        removeItem(SLOT_PLANT_MATTER, 1);
     }
 
     private void setGauge(int units) {
@@ -646,6 +655,16 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void beforeEdges(long gameTime) {
+        runBed(gameTime);
+        tookPlantMatter = false;
+        if (plantMatterFits()) {
+            // The next tick takes the next item.
+            markRulesDirty();
+        }
+    }
+
+    /** Runs what counts once per game tick: the use, the eggs that wait, the arm and the lid. */
+    private void runBed(long gameTime) {
         int advanced = advancedPlaces;
         advancedPlaces = 0;
         if (gameTime == lastRulesGameTime || !isAssembled()) {

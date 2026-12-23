@@ -36,6 +36,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setG
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setNumber;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.ticksWithNoPower;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
@@ -141,13 +142,11 @@ public final class IncubatorScreenGameTests {
         var incubator = place(helper, MASTER);
         container(incubator, containers().get(2));
         for (int refill = 0; refill < 4; refill++) {
-            plantMatter(incubator, 64);
-            tick(helper, incubator);
+            takeIn(helper, incubator, 64);
         }
         helper.assertValueEqual(incubator.plantMatter(), 200, "the full gauge");
         container(incubator, containers().get(1));
-        plantMatter(incubator, 10);
-        tick(helper, incubator);
+        takeIn(helper, incubator, 10);
         helper.assertValueEqual(incubator.plantMatter(), 200, "the gauge over its limit");
         helper.assertValueEqual(
                 incubator.getItem(SLOT_PLANT_MATTER).getCount(), 10, "leaves in the slot");
@@ -398,8 +397,7 @@ public final class IncubatorScreenGameTests {
         var menu = open(helper, makeMenuPlayer(helper, MASTER), MASTER);
         tick(helper, incubator);
         assertState(helper, menu, IncubatorState.EMPTY);
-        plantMatter(incubator, 1);
-        tick(helper, incubator);
+        takeIn(helper, incubator, 1);
         assertState(helper, menu, IncubatorState.ADD_EGG);
         putEgg(helper, incubator);
         tick(helper, incubator);
@@ -451,7 +449,6 @@ public final class IncubatorScreenGameTests {
             GameTestHelper helper) {
         var incubator = place(helper, MASTER);
         container(incubator, containers().get(1));
-        plantMatter(incubator, 64);
         var player = makeMenuPlayer(helper, MASTER);
         var menu = open(helper, player, MASTER);
         var copy =
@@ -459,7 +456,7 @@ public final class IncubatorScreenGameTests {
                         menu.containerId,
                         helper.makeMockPlayer(GameType.SURVIVAL).getInventory(),
                         incubator.getBlockPos());
-        tick(helper, incubator);
+        takeIn(helper, incubator, 64);
         sendReadings(player, menu, copy);
         helper.assertValueEqual(copy.plantMatter(), 64, "the gauge");
         helper.assertValueEqual(copy.plantCapacity(), 150, "the limit");

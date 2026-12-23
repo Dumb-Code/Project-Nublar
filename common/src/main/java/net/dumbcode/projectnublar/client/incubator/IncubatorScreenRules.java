@@ -28,8 +28,6 @@ final class IncubatorScreenRules {
     /** The height of a digit. */
     private static final int UNITS_HEIGHT = 8;
 
-    private static final int FULL_BED_PICTURE = 100;
-    private static final int BED_COLUMNS = 11;
     private static final double DRAG_PIXELS = 3;
     private static final int TICKS_PER_SECOND = 20;
     private static final int SECONDS_PER_MINUTE = 60;
@@ -45,26 +43,13 @@ final class IncubatorScreenRules {
 
     // The plant matter.
 
-    /** Returns the picture of the bed for a gauge, from 0 for bare wood to 100 for a full bed. */
-    static int bedPicture(int gauge, int capacity) {
-        return Math.round(FULL_BED_PICTURE * filled(gauge, capacity));
-    }
-
-    static int bedPictureX(int picture) {
-        return picture % BED_COLUMNS * PANE_WIDTH;
-    }
-
-    static int bedPictureY(int picture) {
-        return picture / BED_COLUMNS * PANE_HEIGHT;
-    }
-
     /** Returns the filled pixels of the bar. A smaller container can leave the gauge above it. */
     static int barPx(int gauge, int capacity) {
         return Math.round(BAR_WIDTH * filled(gauge, capacity));
     }
 
-    /** The capacity is 0 until the first menu data arrives. */
-    private static float filled(int gauge, int capacity) {
+    /** Returns the filled share, 0 to 1. The capacity is 0 until the first menu data arrives. */
+    static float filled(int gauge, int capacity) {
         return Math.clamp((float) gauge / Math.max(1, capacity), 0, 1);
     }
 
@@ -304,6 +289,10 @@ final class IncubatorScreenRules {
 
         private final Queue<Message> eggs = new ArrayDeque<>(EGG_PLACES);
         private int units;
+
+        /** The units of the last message that are still to come in. */
+        private int announced;
+
         private boolean eggShows;
 
         /** Looks at an egg place. The first look gives no message. */
@@ -316,9 +305,21 @@ final class IncubatorScreenRules {
             }
         }
 
-        /** Adds plant matter that came in. Units that wait together give one message. */
-        void addUnits(int added) {
-            units += added;
+        /**
+         * Adds plant matter that came in. A stack goes in unit by unit and gives one message, which
+         * names all of it at the first unit.
+         *
+         * @param added the units that came in, or 0
+         * @param toCome the units in the slot that still fit
+         */
+        void addUnits(int added, int toCome) {
+            if (added > announced) {
+                units += added - announced + toCome;
+                announced = toCome;
+            } else {
+                // The slot can lose items that the message named.
+                announced = Math.min(announced - added, toCome);
+            }
         }
 
         /**

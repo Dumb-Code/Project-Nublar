@@ -20,27 +20,18 @@ import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
-/** File and pixel checks for the Incubator screen and its bed pictures. */
+/** File and pixel checks for the Incubator screen. */
 final class IncubatorSpriteFilesTest {
     private static final String GUI = "/assets/projectnublar/textures/gui/";
     private static final String SPRITES = GUI + "sprites/incubator/";
     private static final String SCREEN = GUI + "incubator.png";
-    private static final String BED_SHEET = GUI + "incubator_bed.png";
     private static final int CLEAR = 0;
     private static final int MAGENTA = 0xFF_FF_00_FF;
     private static final int OUTLINE = 0xFF_C6_C6_C6;
     private static final int SPROUT_INK = 0xFF_5A_54_55;
     private static final int WELL = 0xFF_2B_21_26;
-    private static final int BED_DARK = 0xFF_18_10_16;
-    private static final int BED_EDGE = 0xFF_5A_54_55;
     private static final int PLANT_SLOT_X = 7;
     private static final int PLANT_SLOT_Y = 110;
-    private static final int BED_X = 176;
-    private static final int BED_WIDTH = 158;
-    private static final int BED_HEIGHT = 115;
-    private static final int BED_BORDER = 4;
-    private static final int BED_COLUMNS = 11;
-    private static final int BED_PICTURES = 101;
     private static final List<String> NINE_SLICES =
             List.of("chip_ok", "chip_warn", "chip_run", "chip_fault", "message");
     private static final List<String> NAMES =
@@ -257,78 +248,6 @@ final class IncubatorSpriteFilesTest {
     }
 
     @Test
-    void theBedSheetHasTwentyOnePictures() throws IOException {
-        BufferedImage sheet = image(BED_SHEET);
-        assertEquals(1_738, sheet.getWidth());
-        assertEquals(1_150, sheet.getHeight());
-    }
-
-    @Test
-    void bedPictureZeroIsTheBedOfTheScreenArt() throws IOException {
-        BufferedImage screen = image(SCREEN);
-        BufferedImage picture = bedPicture(image(BED_SHEET), 0);
-        for (int y = 0; y < BED_HEIGHT; y++) {
-            for (int x = 0; x < BED_WIDTH; x++) {
-                assertEquals(screen.getRGB(BED_X + x, y), picture.getRGB(x, y), x + ", " + y);
-            }
-        }
-    }
-
-    @Test
-    void noBedPictureChangesAFramePixelOfTheBed() throws IOException {
-        BufferedImage sheet = image(BED_SHEET);
-        BufferedImage bare = bedPicture(sheet, 0);
-        for (int i = 1; i < BED_PICTURES; i++) {
-            BufferedImage picture = bedPicture(sheet, i);
-            for (int y = 0; y < BED_HEIGHT; y++) {
-                for (int x = 0; x < BED_WIDTH; x++) {
-                    if (isFrame(bare, x, y)) {
-                        String where = "picture " + i + " at " + x + ", " + y;
-                        assertEquals(bare.getRGB(x, y), picture.getRGB(x, y), where);
-                    }
-                }
-            }
-        }
-    }
-
-    /** The outline of the bed, and the clear notch with its edge for the plant controls. */
-    private static boolean isFrame(BufferedImage bare, int x, int y) {
-        int pixel = bare.getRGB(x, y);
-        return x < BED_BORDER
-                || x >= BED_WIDTH - BED_BORDER
-                || y < BED_BORDER
-                || y >= BED_HEIGHT - BED_BORDER
-                || pixel >>> 24 == 0
-                || pixel == BED_DARK
-                || pixel == BED_EDGE;
-    }
-
-    @Test
-    void eachBedPictureHasAtLeastThePlantPixelsOfTheOneBefore() throws IOException {
-        BufferedImage sheet = image(BED_SHEET);
-        BufferedImage bare = bedPicture(sheet, 0);
-        int before = 0;
-        for (int i = 1; i < BED_PICTURES; i++) {
-            int plants = changedPixels(bare, bedPicture(sheet, i));
-            assertTrue(plants >= before, "picture " + i + ": " + plants + " after " + before);
-            before = plants;
-        }
-        assertEquals(15_486, before, "plant pixels of the full bed");
-    }
-
-    private static int changedPixels(BufferedImage bare, BufferedImage picture) {
-        int changed = 0;
-        for (int y = 0; y < BED_HEIGHT; y++) {
-            for (int x = 0; x < BED_WIDTH; x++) {
-                if (bare.getRGB(x, y) != picture.getRGB(x, y)) {
-                    changed++;
-                }
-            }
-        }
-        return changed;
-    }
-
-    @Test
     void theBedArtOfTheScreenIsUnchanged() throws IOException, NoSuchAlgorithmException {
         try (var in = resource(SCREEN)) {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
@@ -336,14 +255,6 @@ final class IncubatorSpriteFilesTest {
                     "361a5ab1161461f5adf5bfad7e5b1c28867b18286054870bdf09a8c35760e04f",
                     HexFormat.of().formatHex(hash));
         }
-    }
-
-    private static BufferedImage bedPicture(BufferedImage sheet, int index) {
-        return sheet.getSubimage(
-                index % BED_COLUMNS * BED_WIDTH,
-                index / BED_COLUMNS * BED_HEIGHT,
-                BED_WIDTH,
-                BED_HEIGHT);
     }
 
     private static BufferedImage sprite(String name) throws IOException {

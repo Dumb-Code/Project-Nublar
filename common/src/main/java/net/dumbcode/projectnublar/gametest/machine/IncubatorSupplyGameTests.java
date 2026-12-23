@@ -32,6 +32,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexE
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setTicksToUnit;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.tick;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.withServerValues;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
@@ -66,8 +67,8 @@ public final class IncubatorSupplyGameTests {
 
     // The plant matter.
 
-    /** A whole stack goes in with one tick and few updates; a full gauge leaves the rest. */
-    public static void theIncubatorTakesPlantMatterAtOnceUpToItsLimit(GameTestHelper helper) {
+    /** A stack goes in item by item with few updates; a full gauge leaves the rest. */
+    public static void theIncubatorTakesOnePlantMatterPerTickUpToItsLimit(GameTestHelper helper) {
         var incubator = place(helper, MASTER);
         int[] sent = new int[1];
         helper.startSequence()
@@ -77,6 +78,9 @@ public final class IncubatorSupplyGameTests {
                             sent[0] = incubator.syncsSent();
                             plantMatter(incubator, 64);
                         })
+                .thenExecuteAfter(1, () -> assertPlantMatter(helper, incubator, 1, 63))
+                .thenExecuteAfter(1, () -> assertPlantMatter(helper, incubator, 2, 62))
+                .thenExecuteAfter(61, () -> assertPlantMatter(helper, incubator, 63, 1))
                 .thenExecuteAfter(1, () -> assertPlantMatter(helper, incubator, 64, 0))
                 .thenExecuteAfter(
                         10,
@@ -85,6 +89,7 @@ public final class IncubatorSupplyGameTests {
                                     incubator.syncsSent() - sent[0] <= 2, "too many updates");
                             plantMatter(incubator, 64);
                         })
+                .thenExecuteAfter(35, () -> assertPlantMatter(helper, incubator, 99, 29))
                 .thenExecuteAfter(1, () -> assertPlantMatter(helper, incubator, 100, 28))
                 .thenExecuteAfter(20, () -> assertPlantMatter(helper, incubator, 100, 28))
                 .thenSucceed();
@@ -103,16 +108,16 @@ public final class IncubatorSupplyGameTests {
         container(incubator, containers().get(1));
         helper.assertValueEqual(incubator.plantCapacity(), 150, "the limit of the small one");
         for (int refill = 0; refill < 3; refill++) {
-            plantMatter(incubator, 64);
-            tick(helper, incubator);
+            takeIn(helper, incubator, 64);
         }
         assertPlantMatter(helper, incubator, 150, 42);
         container(incubator, containers().get(2));
         helper.assertValueEqual(incubator.plantCapacity(), 200, "the limit of the large one");
-        tick(helper, incubator);
+        for (int i = 0; i < 42; i++) {
+            tick(helper, incubator);
+        }
         assertPlantMatter(helper, incubator, 192, 0);
-        plantMatter(incubator, 64);
-        tick(helper, incubator);
+        takeIn(helper, incubator, 64);
         assertPlantMatter(helper, incubator, 200, 56);
         helper.succeed();
     }
@@ -217,13 +222,24 @@ public final class IncubatorSupplyGameTests {
                 .thenSucceed();
     }
 
+    /** The tick that uses a unit in the middle of a fill takes one leaf as every other tick. */
+    public static void aUnitUsedDuringTheFillTakesNoSecondLeaf(GameTestHelper helper) {
+        var incubator = ready(helper, MASTER);
+        plantMatter(incubator, 20);
+        setTicksToUnit(helper, incubator, 1);
+        tick(helper, incubator);
+        assertPlantMatter(helper, incubator, 64, 19);
+        tick(helper, incubator);
+        assertPlantMatter(helper, incubator, 65, 18);
+        helper.succeed();
+    }
+
     /** With items in the slot the gauge stays full, and only the count tells of the intake. */
     public static void aRefillFromTheSlotComesWhenAUnitIsUsedAndTheIntakeCountRises(
             GameTestHelper helper) {
         var incubator = place(helper, MASTER);
         for (int refill = 0; refill < 2; refill++) {
-            plantMatter(incubator, 64);
-            tick(helper, incubator);
+            takeIn(helper, incubator, 64);
         }
         putEgg(helper, incubator);
         var menu = open(helper, makeMenuPlayer(helper, MASTER), MASTER);
@@ -635,8 +651,7 @@ public final class IncubatorSupplyGameTests {
     /** The Incubator sleeps with a full gauge, and the new numbers wake it. */
     public static void aConfigChangeReachesAnIdleIncubator(GameTestHelper helper) {
         var incubator = place(helper, MASTER);
-        plantMatter(incubator, 64);
-        tick(helper, incubator);
+        takeIn(helper, incubator, 64);
         plantMatter(incubator, 64);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -655,7 +670,9 @@ public final class IncubatorSupplyGameTests {
                                             "incubation.light_level.base",
                                             12),
                                     () -> {
-                                        tick(helper, incubator);
+                                        for (int i = 0; i < 20; i++) {
+                                            tick(helper, incubator);
+                                        }
                                         assertPlantMatter(helper, incubator, 120, 8);
                                         assertLight(helper, MASTER, 12);
                                     });
