@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 /** The item, block, biome and entity type tags of the mod. */
 public class ModTagProvider {
 
-    /** The item tags: sugar, bone matter, feeder meat and plant matter. */
+    /** The item tags: sugar, bone matter, feeder meat, plant matter and light blocks. */
     public static class ItemTag extends TagsProvider<Item>{
 
         public ItemTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
@@ -57,6 +57,12 @@ public class ModTagProvider {
                             item -> BuiltInRegistries.ITEM.getKey(item.asItem()).toString()))
                     .toArray(ItemLike[]::new));
 
+            populateTag(TagInit.LIGHT_BLOCKS, Items.LANTERN, Items.SOUL_LANTERN,
+                    Items.REDSTONE_LAMP, Items.GLOWSTONE, Items.OCHRE_FROGLIGHT,
+                    Items.VERDANT_FROGLIGHT, Items.PEARLESCENT_FROGLIGHT,
+                    Items.SEA_LANTERN, Items.SHROOMLIGHT);
+            populateTag(TagInit.LIGHT_BLOCKS, Items.COPPER_LANTERN.asList().toArray(Item[]::new));
+            populateTag(TagInit.LIGHT_BLOCKS, Items.COPPER_BULB.asList().toArray(Item[]::new));
         }
 
         /** Adds the items to the tag. */

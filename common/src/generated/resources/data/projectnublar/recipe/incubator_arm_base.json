@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:ingots/copper",
+    "I": "#c:ingots/iron",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " C ",
+    "IRI"
+  ],
+  "result": {
+    "id": "projectnublar:incubator_arm_base"
+  }
+}

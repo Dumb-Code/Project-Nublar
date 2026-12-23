@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "O": "#c:ingots/gold",
+    "W": "#minecraft:wool",
+    "X": "#c:chests/wooden"
+  },
+  "pattern": [
+    "OWO",
+    "WXW",
+    "OWO"
+  ],
+  "result": {
+    "id": "projectnublar:large_container_upgrade"
+  }
+}

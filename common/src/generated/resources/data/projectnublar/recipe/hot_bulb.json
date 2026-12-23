@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:blaze_powder",
+    "L": "#c:glass_blocks/colorless",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " L ",
+    "BRB",
+    " O "
+  ],
+  "result": {
+    "id": "projectnublar:hot_bulb"
+  }
+}

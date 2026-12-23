@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "N": "#c:nuggets/iron"
+  },
+  "pattern": [
+    "I I",
+    "INI"
+  ],
+  "result": {
+    "id": "projectnublar:incubator_nest"
+  }
+}
