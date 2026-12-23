@@ -63,8 +63,8 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
 
     @Override
     protected void start(E entity) {
-        NeedWalkNavigation.name(entity, this.target.blockPosition());
         BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.target, this.speedMod.apply(entity, this.target.blockPosition()), this.closeEnoughDist.apply(entity, this.target.blockPosition())));
+        NeedWalkNavigation.name(entity, this.target.blockPosition());
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target.blockPosition()));
     }
 

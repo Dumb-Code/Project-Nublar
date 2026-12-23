@@ -12,9 +12,10 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The walk of a dinosaur to its walk target. It is the library's walk with one more rule for a
- * chase: a hunter that comes near the end of its path plans the next one as soon as its prey has
- * moved a block.
+ * The walk of a dinosaur to its walk target. It is the library's walk with two more rules. A hunter
+ * that comes near the end of its path plans the next one as soon as its prey has moved a block. And
+ * the time since which an animal finds no way is the time of its first failed path in a row, as in
+ * vanilla's walk ({@link #attemptNewPath}).
  *
  * <p>The library plans a new path only when the target is more than 2 blocks from the place of the
  * last plan, and it has no setting for that. A hunter that is only a little faster than its prey
@@ -46,6 +47,27 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
         if (follows(animal, animal.getTarget()) && this.isNearTheEnd(animal)) {
             this.planOn(animal);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The library writes the time of each failed path, so the time after which a hunter gives up
+     * its prey never came: at the foot of a pillar it tries again every few ticks. A path that
+     * reaches the target still clears the time, and so does the start of a hunt.
+     */
+    @Override
+    protected boolean attemptNewPath(Dinosaur animal, WalkTarget walk, boolean hasReached) {
+        @Nullable
+        Long firstFailure =
+                BrainUtil.getMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        boolean hasPath = super.attemptNewPath(animal, walk, hasReached);
+        if (firstFailure != null
+                && BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
+            BrainUtil.setMemory(
+                    animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, firstFailure);
+        }
+        return hasPath;
     }
 
     /** Whether the path reaches the prey and the animal has run almost all of it. */

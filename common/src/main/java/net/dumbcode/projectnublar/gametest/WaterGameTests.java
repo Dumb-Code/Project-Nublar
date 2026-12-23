@@ -85,6 +85,7 @@ public final class WaterGameTests {
     private static final double GALLIMIMUS_LINE = 2.112;
     private static final double TRICERATOPS_LINE = 1.35;
     private static final double VELOCIRAPTOR_LINE = 1.281;
+    private static final double BRACHIOSAURUS_LINE = 5.2206;
     private static final double HATCHLING_LINE = 0.108;
 
     private static final double LINE_TOLERANCE = 0.05;
@@ -768,6 +769,176 @@ public final class WaterGameTests {
                     tank.end(wader);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The six adults float at their lines in both size modes, for 400 ticks: with their eyes dry,
+     * with all their air and with no damage. Then the test holds them down at the floor, and they
+     * lose air. The Brachiosaurus reaches out of the water there too.
+     */
+    public static void theSixAdultsFloatWithDryEyesInBothSizeModes(GameTestHelper helper) {
+        Pond tank = Pond.tank(helper, 2, 21, 3, 20, 8);
+        List<Dinosaur> swimmers = new ArrayList<>();
+        for (boolean isScaleModeOn : new boolean[] {true, false}) {
+            for (Map.Entry<EntityType<? extends Dinosaur>, Double> entry : lines().entrySet()) {
+                Dinosaur animal =
+                        GrowthGameTests.spawnWithScaleMode(
+                                helper, entry.getKey(), 1, isScaleModeOn);
+                animal.setNoAi(false);
+                animal.removeFreeWill();
+                int place = swimmers.size();
+                double x = 4.5 + 5 * (place % 4);
+                double z = 6 + 5.5 * (place / 4);
+                face(helper, animal, x, tank.surface() - entry.getValue(), z);
+                swimmers.add(animal);
+            }
+        }
+        List<Dinosaur> under =
+                swimmers.stream()
+                        .filter(animal -> animal.getType() != EntityInit.BRACHIOSAURUS.get())
+                        .toList();
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(
+                        400, () -> swimmers.forEach(animal -> assertBreathes(helper, animal)))
+                .thenExecute(() ->
+                        swimmers.forEach(animal ->
+                                GrowthGameTests.assertUnhurt(
+                                        helper, animal, animal.getMaxHealth())))
+                .thenExecuteFor(
+                        SETTLE_TICKS,
+                        () ->
+                                under.forEach(animal ->
+                                        animal.setPos(animal.getX(), tank.floor(), animal.getZ())))
+                .thenExecute(() -> {
+                    for (Dinosaur animal : under) {
+                        helper.assertTrue(
+                                animal.getAirSupply() < animal.getMaxAirSupply(),
+                                animal + " has all its air under water");
+                    }
+                    tank.end(swimmers.toArray(Entity[]::new));
+                })
+                .thenSucceed();
+    }
+
+    /** How deep the feet of each adult are when it floats. */
+    private static Map<EntityType<? extends Dinosaur>, Double> lines() {
+        Map<EntityType<? extends Dinosaur>, Double> lines = new LinkedHashMap<>();
+        lines.put(EntityInit.TYRANNOSAURUS_REX.get(), TYRANNOSAURUS_LINE);
+        lines.put(EntityInit.VELOCIRAPTOR.get(), VELOCIRAPTOR_LINE);
+        lines.put(EntityInit.DILOPHOSAURUS.get(), DILOPHOSAURUS_LINE);
+        lines.put(EntityInit.GALLIMIMUS.get(), GALLIMIMUS_LINE);
+        lines.put(EntityInit.TRICERATOPS.get(), TRICERATOPS_LINE);
+        lines.put(EntityInit.BRACHIOSAURUS.get(), BRACHIOSAURUS_LINE);
+        return lines;
+    }
+
+    private static void assertBreathes(GameTestHelper helper, Dinosaur animal) {
+        assertMode(helper, animal, Mode.SWIM);
+        helper.assertFalse(
+                animal.isEyeInFluid(FluidTags.WATER), animal + " has its eyes under water");
+        helper.assertValueEqual(
+                animal.getAirSupply(), animal.getMaxAirSupply(), "the air of " + animal);
+    }
+
+    /**
+     * The eyes are at 0.85 of the box of the species in both size modes, of an adult and of a
+     * hatchling, though the box with the mode off is lower. A roof that this box fits under is no
+     * wall for the animal; a block in the box is one.
+     */
+    public static void theEyesAreAtOneHeightInBothSizeModes(GameTestHelper helper) {
+        double[] eyes = {3.4, 1.785, 2.5585, 2.21, 2.55, 10.5655};
+        int species = 0;
+        for (EntityType<? extends Dinosaur> type : lines().keySet()) {
+            for (boolean isScaleModeOn : new boolean[] {true, false}) {
+                assertEyes(helper, type, 1, isScaleModeOn, eyes[species]);
+                assertEyes(helper, type, 0, isScaleModeOn, 0.08 * eyes[species]);
+            }
+            species++;
+        }
+
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Dinosaur low = GrowthGameTests.spawnWithScaleMode(helper, type, 1, false);
+        BlockPos inTheBox = GrowthGameTests.MIDDLE.above(2);
+        GrowthGameTests.placeRoof(helper, inTheBox.above(), Blocks.STONE.defaultBlockState());
+        helper.assertFalse(low.isInWall(), "the roof over its box is a wall");
+        GrowthGameTests.placeRoof(helper, inTheBox, Blocks.STONE.defaultBlockState());
+        helper.assertTrue(low.isInWall(), "the stone in its box is no wall");
+        low.discard();
+        helper.succeed();
+    }
+
+    /** A lake on a stone ceiling is not around the animal that walks below it. */
+    public static void aBrachiosaurusUnderALakeWalksAsOnLand(GameTestHelper helper) {
+        walksUnder(helper, Blocks.WATER.defaultBlockState());
+    }
+
+    /** The same with lava, which does not burn it either. */
+    public static void aBrachiosaurusUnderALavaLakeWalksAsOnLand(GameTestHelper helper) {
+        walksUnder(helper, Blocks.LAVA.defaultBlockState());
+    }
+
+    /**
+     * With the size mode off an adult Brachiosaurus has a box of 3 blocks and its eyes at 10.57. It
+     * walks under a ceiling that is 4 blocks high, and its eyes are in the lake on that ceiling. A
+     * second one walks under the open sky, at 1.3 blocks per second.
+     */
+    private static void walksUnder(GameTestHelper helper, BlockState fluid) {
+        BlockPos lowest = new BlockPos(2, FLOOR_Y + 5, 14);
+        Pond lake = new Pond(helper, lowest, new BlockPos(21, FLOOR_Y + 11, 19), fluid);
+        Dinosaur below = lowBrachiosaurus(helper, 16.5);
+        Dinosaur onLand = lowBrachiosaurus(helper, 5.5);
+        Runnable walk =
+                () -> {
+                    helper.assertFalse(below.isInWater(), "it is in the water over the ceiling");
+                    helper.assertFalse(below.isInLava(), "it is in the lava over the ceiling");
+                    assertMode(helper, below, Mode.LAND);
+                    goAhead(below, 1);
+                    goAhead(onLand, 1);
+                };
+        double[] start = new double[2];
+        helper.startSequence()
+                .thenIdle(1)
+                .thenExecuteFor(SETTLE_TICKS / 2, walk)
+                .thenExecute(() -> {
+                    start[0] = below.getX();
+                    start[1] = onLand.getX();
+                })
+                .thenExecuteFor(WATCH_TICKS, walk)
+                .thenExecute(() -> {
+                    double land = onLand.getX() - start[1];
+                    helper.assertTrue(land > 5, "the way on land is only " + land);
+                    double share = (below.getX() - start[0]) / land;
+                    assertNear(helper, share, 1, 0.02, "the way below against that on land");
+                    helper.assertValueEqual(
+                            below.getAirSupply(), below.getMaxAirSupply(), "its air");
+                    GrowthGameTests.assertUnhurt(helper, below, below.getMaxHealth());
+                    lake.end(below, onLand);
+                })
+                .thenSucceed();
+    }
+
+    /** An adult with the size mode off and no behaviours. It stands and looks to higher x. */
+    private static Dinosaur lowBrachiosaurus(GameTestHelper helper, double z) {
+        Dinosaur animal =
+                GrowthGameTests.spawnWithScaleMode(
+                        helper, EntityInit.BRACHIOSAURUS.get(), 1, false);
+        animal.setNoAi(false);
+        animal.removeFreeWill();
+        face(helper, animal, 5.5, ground(helper), z);
+        return animal;
+    }
+
+    private static void assertEyes(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            double fraction,
+            boolean isScaleModeOn,
+            double expected) {
+        Dinosaur animal = GrowthGameTests.spawnWithScaleMode(helper, type, fraction, isScaleModeOn);
+        String what = "the eyes of " + animal + ", grown " + fraction + ", mode " + isScaleModeOn;
+        assertNear(helper, animal.getEyeHeight(), expected, 1.0E-3, what);
+        animal.discard();
     }
 
     /** In the animal's next tick it falls; the floor is 1.8 blocks below its feet. */
@@ -1564,6 +1735,10 @@ public final class WaterGameTests {
         private final Map<BlockPos, BlockState> before = new LinkedHashMap<>();
 
         Pond(GameTestHelper helper, BlockPos lowest, BlockPos highest) {
+            this(helper, lowest, highest, Blocks.WATER.defaultBlockState());
+        }
+
+        Pond(GameTestHelper helper, BlockPos lowest, BlockPos highest, BlockState fluid) {
             this.helper = helper;
             this.lowest = lowest;
             this.highest = highest;
@@ -1572,7 +1747,7 @@ public final class WaterGameTests {
                     lowest.offset(-1, -1, -1),
                     highest.offset(1, 0, 1),
                     Blocks.STONE.defaultBlockState());
-            fill(lowest, highest, Blocks.WATER.defaultBlockState());
+            fill(lowest, highest, fluid);
         }
 
         /** A pit in the floor of the arena: the surface is 1/9 of a block below the ground. */

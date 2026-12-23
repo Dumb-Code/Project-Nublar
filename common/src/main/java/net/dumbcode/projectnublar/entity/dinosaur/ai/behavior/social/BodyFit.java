@@ -354,13 +354,26 @@ public final class BodyFit {
      * @param box   the box of the body, with its bottom at the feet
      */
     public static boolean touchesHazard(BlockGetter level, AABB box) {
+        return touchesBlock(level, box, BodyFit::isAvoidedByPaths);
+    }
+
+    /**
+     * Returns whether a body that may stand in water touches a hazard: as {@link #touchesHazard}, but water is none.
+     * A block with water in it, such as a waterlogged fence, still counts by its own kind.
+     */
+    public static boolean touchesHazardInWater(BlockGetter level, AABB box) {
+        return touchesBlock(level, box,
+                state -> WaterSpots.isWater(state) ? isAvoidedBlock(state) : isAvoidedByPaths(state));
+    }
+
+    private static boolean touchesBlock(BlockGetter level, AABB box, Predicate<BlockState> isAvoided) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         int feet = Mth.floor(box.minY + EPSILON);
         for (int bx = Mth.floor(box.minX + EPSILON); bx <= Mth.floor(box.maxX - EPSILON); bx++) {
             for (int bz = Mth.floor(box.minZ + EPSILON); bz <= Mth.floor(box.maxZ - EPSILON); bz++) {
                 for (int by = Mth.floor(box.maxY - EPSILON); by > feet - NODE_GROUND_ROWS; by--) {
                     BlockState state = level.getBlockState(cell.set(bx, by, bz));
-                    if (isAvoidedByPaths(state)) {
+                    if (isAvoided.test(state)) {
                         return true;
                     }
                     if (by <= feet && !state.getCollisionShape(level, cell).isEmpty()) {
@@ -373,8 +386,13 @@ public final class BodyFit {
     }
 
     private static boolean isAvoidedByPaths(BlockState state) {
-        return !state.isAir() && (isHazard(state) || NodeEvaluator.isBurningBlock(state)
-                || state.is(Blocks.HONEY_BLOCK) || state.is(BlockTags.RAILS));
+        return !state.isAir() && (!state.getFluidState().isEmpty() || isAvoidedBlock(state));
+    }
+
+    /** The part of {@link #isAvoidedByPaths} that is no fluid. */
+    private static boolean isAvoidedBlock(BlockState state) {
+        return isHazardBlock(state) || NodeEvaluator.isBurningBlock(state)
+                || state.is(Blocks.HONEY_BLOCK) || state.is(BlockTags.RAILS);
     }
 
     /**
@@ -663,8 +681,12 @@ public final class BodyFit {
     }
 
     private static boolean isHazard(BlockState state) {
-        return !state.getFluidState().isEmpty()
-                || state.is(BlockTags.FIRE) || state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
+        return !state.getFluidState().isEmpty() || isHazardBlock(state);
+    }
+
+    /** The hazards of {@link #isHazard} that are no fluid. */
+    private static boolean isHazardBlock(BlockState state) {
+        return state.is(BlockTags.FIRE) || state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
                 || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW)
                 || state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS) || state.is(BlockTags.FENCE_GATES)
                 || state.is(BlockInit.ELECTRIC_FENCE.get())

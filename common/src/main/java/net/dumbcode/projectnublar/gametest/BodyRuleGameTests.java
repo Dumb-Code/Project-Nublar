@@ -1121,6 +1121,68 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Three hunters rest from no stamina at all, by their own behaviour. Each recovery adds 10
+     * points, and no maximum is a multiple of 10: the bar stops at the maximum, and there the rest
+     * ends.
+     */
+    public static void aRestEndsExactlyAtTheMaximumOfTheStamina(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        List<FullRest> rests =
+                List.of(
+                        new FullRest(helper, EntityInit.TYRANNOSAURUS_REX.get(), 19, 203),
+                        new FullRest(helper, EntityInit.VELOCIRAPTOR.get(), 12, 149),
+                        new FullRest(helper, EntityInit.DILOPHOSAURUS.get(), 5, 135));
+        helper.onEachTick(() -> rests.forEach(FullRest::watch));
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS, () -> rests.forEach(FullRest::begin))
+                .thenWaitUntil(() ->
+                        rests.forEach(rest ->
+                                helper.assertTrue(
+                                        rest.animal.isRemoved(),
+                                        name(rest.animal) + " still rests")))
+                .thenSucceed();
+    }
+
+    /** One hunter that rests until its stamina is full; then the test takes it away. */
+    private static final class FullRest {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final float maximum;
+        private boolean hasRested;
+
+        FullRest(GameTestHelper helper, EntityType<? extends Dinosaur> type, int x, float maximum) {
+            this.helper = helper;
+            this.animal = GrowthGameTests.spawn(helper, type, new BlockPos(x, FLOOR_Y, 12), 1);
+            this.animal.setNoAi(false);
+            this.maximum = maximum;
+        }
+
+        void begin() {
+            makeTired(this.animal);
+            DinoNeedsUtils.setCurrentStamina(this.animal, 0);
+        }
+
+        /** Each tick: never above the maximum, and exactly there when the animal gets up. */
+        void watch() {
+            if (this.animal.isRemoved()) {
+                return;
+            }
+            float stamina = DinoNeedsUtils.getCurrentStamina(this.animal);
+            if (this.animal.isResting()) {
+                this.hasRested = true;
+                this.helper.assertTrue(
+                        stamina <= this.maximum,
+                        name(this.animal) + " has " + stamina + " of " + this.maximum);
+            } else if (this.hasRested) {
+                this.helper.assertValueEqual(
+                        stamina, this.maximum, "the rested stamina of " + name(this.animal));
+                this.animal.discard();
+            }
+        }
+    }
+
     private static void makeTired(Dinosaur animal) {
         DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal) * 0.1F);
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_TIRED.get(), true);

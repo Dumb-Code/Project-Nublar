@@ -58,11 +58,12 @@ class WaterMotionTest {
                 Mode.WADE, WaterMotion.nextMode(Mode.SWIM, water(0.05), entry, exit, true, 0.24));
     }
 
+    /** The values of its file: a wade share of 0.52, and a waterline of 0.64 of 3.3 blocks. */
     @Test
     void theGallimimusDepths() {
-        double entry = WaterMotion.swimEntryDepth(WADE_SHARE, 3.3);
-        assertEquals(1.815, entry, EXACT);
-        assertEquals(1.452, WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN, 1.65), EXACT);
+        double entry = WaterMotion.swimEntryDepth(0.52, 3.3);
+        assertEquals(1.716, entry, EXACT);
+        assertEquals(1.3728, WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN, 2.112), EXACT);
     }
 
     /** An adult Brachiosaurus floats with its feet above a floor that is 5.39 blocks deep. */

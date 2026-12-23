@@ -538,6 +538,42 @@ class SpeciesValidationTest {
                 "growth.base_height_blocks", "15.5");
     }
 
+    /** With 0 days each animal is an adult at once. */
+    @Test
+    void negativeGrowthDaysFailAndZeroPasses() {
+        assertOneBreak(with("growth", "growth_days", -1), "growth.growth_days", "-1");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(with("growth", "growth_days", 0)));
+    }
+
+    @Test
+    void aYoungSizeRatioOfZeroOrBelowOrAboveOneFails() {
+        assertOneBreak(withYoungSizes(0, 0.32), "growth.young_size_ratios.hatchling", "0.0");
+        assertOneBreak(withYoungSizes(-0.08, 0.32), "growth.young_size_ratios.hatchling", "-0.08");
+        assertOneBreak(withYoungSizes(0.08, 1.01), "growth.young_size_ratios.infant", "1.01");
+        // 8 for 0.08 breaks two rules: it is above 1 and above the infant's ratio.
+        List<String> breaks = SpeciesValidation.ruleBreaks(withYoungSizes(8, 0.32));
+        assertEquals(2, breaks.size(), breaks.toString());
+        assertTrue(breaks.stream().allMatch(message ->
+                message.startsWith("field=growth.young_size_ratios.hatchling value=8.0 ")),
+                breaks.toString());
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withYoungSizes(1, 1)));
+    }
+
+    @Test
+    void aHatchlingThatIsLargerThanTheInfantFails() {
+        assertOneBreak(withYoungSizes(0.33, 0.32), "growth.young_size_ratios.hatchling", "0.33");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withYoungSizes(0.32, 0.32)));
+    }
+
+    private static SpeciesData withYoungSizes(double hatchling, double infant) {
+        return edited(json -> {
+            JsonObject ratios =
+                    json.getAsJsonObject("growth").getAsJsonObject("young_size_ratios");
+            ratios.addProperty("hatchling", hatchling);
+            ratios.addProperty("infant", infant);
+        });
+    }
+
     @Test
     void aCathemeralSpeciesNeedsWindows() {
         assertOneBreak(edited(json -> json.getAsJsonObject("behaviour").remove("sleep_windows")),

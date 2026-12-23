@@ -21,12 +21,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -93,42 +95,37 @@ public class DinoNeedsUtils {
         }
         return (float) ((attack * 2) + (defence * 1.7) + (health * 1.4) + (speed * 0.3) ) * groupsize;
     }
-    public static boolean isTargetInsideEnclosure(LivingEntity target, Dinosaur dinosaur) {
-        BlockPos targetPos = target.blockPosition();
-        BlockPos mobPos = dinosaur.blockPosition();
 
-        // Simple: check if there’s a fence in a straight line between mob and target
-        Vec3 from = dinosaur.position();
-        Vec3 to = target.position();
-        int steps = lineSteps(from, to);
-        for (int i = 0; i <= steps; i++) {
-            BlockPos pos = blockOnLine(from, to, i / (double) steps);
-            BlockState state = dinosaur.level().getBlockState(pos);
-            @Nullable BlockEntity entity = null;
-            if(dinosaur.level().getBlockEntity(pos) != null){
-            entity = dinosaur.level().getBlockEntity(pos);
-            }
-            if (state.is(BlockInit.ELECTRIC_FENCE.get())||state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get()) || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())||
-                    (entity != null && entity.equals(BlockInit.ELECTRIC_FENCE_BLOCK_ENTITY.get()))) {
-                return false; // target is outside
-            }
-        }
-        return true; // no fence in the way → inside
+    /**
+     * Returns whether a target is on the animal's side of each electric fence: no wire and no post
+     * is on the straight line from the feet of the one to the feet of the other.
+     *
+     * @param target the prey
+     * @param dinosaur the hunter
+     */
+    public static boolean isTargetInsideEnclosure(LivingEntity target, Dinosaur dinosaur) {
+        Level level = dinosaur.level();
+        return isLineFree(
+                dinosaur.position(),
+                target.position(),
+                pos -> isElectricFence(level.getBlockState(pos)));
     }
 
-    /** The steps of one block or a little more on a line, at least 1: a share of 0 steps is no number. */
-    static int lineSteps(Vec3 from, Vec3 to) {
-        return Math.max(1, (int) from.distanceTo(to));
+    private static boolean isElectricFence(BlockState state) {
+        return state.is(BlockInit.ELECTRIC_FENCE.get())
+                || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get())
+                || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
     }
 
     /**
-     * The block that holds a place on a line. It rounds down, also below 0, where a cast to int gives the block beside
-     * the right one.
+     * Whether no block that a line goes through is a fence. It asks about each of these blocks,
+     * however short the part of the line in it is.
      *
-     * @param share how far along the line the place is, 0 at its start and 1 at its end
+     * @param isFence the test of a block; it must not keep the position, which changes
      */
-    static BlockPos blockOnLine(Vec3 from, Vec3 to, double share) {
-        return BlockPos.containing(from.lerp(to, share));
+    static boolean isLineFree(Vec3 from, Vec3 to, Predicate<BlockPos> isFence) {
+        return BlockGetter.traverseBlocks(from, to, isFence,
+                (test, pos) -> test.test(pos) ? Boolean.FALSE : null, test -> Boolean.TRUE);
     }
 
     public static double getHuntTargetValue(LivingEntity huntTarget){

@@ -64,8 +64,9 @@ import java.util.function.Predicate;
  *       body's node counted as walkable with ground under any one column, so paths ran on rims and round pit
  *       corners, and turns and corner cutting dropped the body.</li>
  *   <li>The step rule (row B23a, {@link #findAcceptedNode}): the search plans only the rises that the body steps
- *       ({@link StepRule}), and no step onto a fence or a block with a gap. For a body that steps more than one
- *       block, a node that hangs over the edge of such a step ({@link #isOverStep}) is a rim, not a cliff.</li>
+ *       ({@link StepRule}), and no step onto a fence or a block with a gap. A step of more than one block needs room
+ *       over the place that the body leaves ({@link #hasRoomToRise}). For a body that steps so high, a node that hangs
+ *       over the edge of such a step ({@link #isOverStep}) is a rim, not a cliff.</li>
  *   <li>The places whose footprint holds an open door are noted for the navigation (row B52b,
  *       {@link #holdsOpenDoor}).</li>
  *   <li>Water (BD-15, BD-34, {@link WaterNodes}): water in which the animal wades is ground with a price of its own,
@@ -94,6 +95,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private static final double EPSILON = 1.0E-4;
     /** The highest step that the rim rules ({@link BodyFit.NodeSupport}) know, in blocks. */
     private static final double RIM_STEP = 1.0;
+    /** So far above the body vanilla looks for room before a rise. In blocks. */
+    private static final double VANILLA_ROOM_ABOVE = 1.0;
     /** The rows in which the next swim node can lie, from the one before (row B54b). The first that fits is taken. */
     private static final int[] SWIM_ROWS = {0, 1, -1, 2, -2};
     /** The bits of the four sides in {@link #walkSides}. */
@@ -623,12 +626,29 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         double feet = this.feetAt(node.x, node.y, node.z);
         double rise = feet - this.fromFeet;
         return rise <= EPSILON || (StepRule.allowed(rise, this.step) && this.isStepFree(node, feet)
-                && (this.jumper == null || !this.isStepOntoFence(node)));
+                && !this.isStepOntoFence(node) && this.hasRoomToRise(rise));
+    }
+
+    /**
+     * Whether the body has room to go up by a step at the place that it leaves: the game lifts the whole body before
+     * it moves it to the side. Vanilla looks one block above that place, so a step of one block needs no other look.
+     */
+    private boolean hasRoomToRise(double rise) {
+        if (rise <= VANILLA_ROOM_ABOVE + EPSILON) {
+            return true;
+        }
+        double half = this.mob.getBbWidth() / 2.0;
+        double middleX = this.from.x + this.entityWidth / 2.0;
+        double middleZ = this.from.z + this.entityDepth / 2.0;
+        double head = this.fromFeet + this.mob.getBbHeight();
+        AABB above = new AABB(middleX - half, head, middleZ - half, middleX + half, head + rise, middleZ + half);
+        return this.currentContext.level().noCollision(this.mob, above.deflate(EPSILON));
     }
 
     /**
      * Whether a step up goes onto a fence that stands one block lower than the feet, so that half a block of it is in
-     * the way. An animal that jumps goes onto a fence, or over it, by a jump only.
+     * the way (D387). An animal that jumps goes onto a fence, or over it, by a jump only. A full block on such a fence
+     * hides it, and the step goes onto that block.
      */
     private boolean isStepOntoFence(Node node) {
         BlockGetter level = this.currentContext.level();
@@ -636,7 +656,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         for (int dx = 0; dx < this.entityWidth; dx++) {
             for (int dz = 0; dz < this.entityDepth; dz++) {
                 this.cell.set(node.x + dx, row, node.z + dz);
-                if (JumpEdge.topOf(level, this.cell) > this.fromFeet + EPSILON && isFenceLike(level, this.cell)) {
+                if (JumpEdge.topOf(level, this.cell) > this.fromFeet + EPSILON && isFenceLike(level, this.cell)
+                        && !level.getBlockState(this.cell.move(Direction.UP))
+                                .isCollisionShapeFullBlock(level, this.cell)) {
                     return true;
                 }
             }

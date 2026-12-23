@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveCon
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetWalkTargetToWaterSource;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -32,6 +33,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -43,6 +46,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.tslat.smartbrainlib.api.core.behaviour.custom.move.MoveToWalkTarget;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
@@ -560,6 +564,76 @@ public final class WaterPathGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A wall stands before the water, so no walk there finds a way. The animal stands still, and
+     * the test starts and ends its walks. A new plan of the walk to drink has a second search too.
+     * When that walk is over, the walk of a herd leader to the same place has none, and the next
+     * walk to drink has one again.
+     */
+    public static void aHerdWalkToTheGoalOfANeedWalkThatEndedDoesNotRetry(GameTestHelper helper) {
+        fillStreams(helper);
+        fill(helper, 19, 19, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fillWater(helper, 21, 21, MIDDLE_ROW, MIDDLE_ROW, 1);
+        BlockPos water = helper.absolutePos(new BlockPos(21, WATER_Y, MIDDLE_ROW));
+        LoggingRaptor raptor = LoggingRaptor.spawn(helper, BEFORE_STREAMS);
+        // An animal in the air plans no path.
+        raptor.setOnGround(true);
+        ServerLevel level = helper.getLevel();
+        MoveToWalkTarget<Dinosaur> walk = new MoveToWalkTarget<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    walkToDrink(helper, raptor, water, walk);
+                    helper.assertValueEqual(raptor.retries(), 1, "after the walk to drink");
+                })
+                .thenExecuteAfter(
+                        RETRY_TICKS + 1,
+                        () -> {
+                            raptor.getNavigation().recomputePath();
+                            helper.assertValueEqual(raptor.retries(), 2, "after its new plan");
+                            walk.doStop(level, raptor, level.getGameTime());
+                        })
+                .thenExecuteAfter(
+                        RETRY_TICKS + 1,
+                        () -> {
+                            BrainUtil.setMemory(
+                                    raptor,
+                                    MemoryModuleType.WALK_TARGET,
+                                    new WalkTarget(water, 1, 1));
+                            startWalk(helper, raptor, walk);
+                            helper.assertValueEqual(raptor.retries(), 2, "after the herd walk");
+                            walk.doStop(level, raptor, level.getGameTime());
+
+                            walkToDrink(helper, raptor, water, walk);
+                            helper.assertValueEqual(raptor.retries(), 3, "after the next drink");
+                            end(helper, raptor);
+                        })
+                .thenSucceed();
+    }
+
+    /** Starts a walk as a thirsty animal does that knows the water. */
+    private static void walkToDrink(
+            GameTestHelper helper,
+            LoggingRaptor raptor,
+            BlockPos water,
+            MoveToWalkTarget<Dinosaur> walk) {
+        BrainUtil.setMemory(raptor, MemoryModuleTypeInit.HAS_FOUND_WATER.get(), water);
+        BrainUtil.setMemory(raptor, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(
+                new SetWalkTargetToWaterSource<Dinosaur>()
+                        .tryStart(level, raptor, level.getGameTime()),
+                "it does not want to drink");
+        startWalk(helper, raptor, walk);
+    }
+
+    private static void startWalk(
+            GameTestHelper helper, LoggingRaptor raptor, MoveToWalkTarget<Dinosaur> walk) {
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(
+                walk.tryStart(level, raptor, level.getGameTime()), "the walk does not start");
+        assertNoWay(helper, raptor.getNavigation().getPath());
+    }
+
     private static void formHerd(GameTestHelper helper, List<? extends Dinosaur> animals) {
         for (Dinosaur animal : animals) {
             new JoinGroup<Dinosaur>()
@@ -821,6 +895,132 @@ public final class WaterPathGameTests {
                     end(helper, member, other);
                 })
                 .thenSucceed();
+    }
+
+    // Uneven bottoms.
+
+    /**
+     * The whole arena is water 4 blocks deep, with two strips across it that are 3 deep. Between
+     * them the animal floats with its feet 0.19 blocks lower than on a strip.
+     */
+    public static void anAdultTyrannosaurusSwimsOverABottomOfThreeAndFourBlocks(
+            GameTestHelper helper) {
+        fillWater(helper, FIRST_ROW, LAST_ROW, FIRST_ROW, LAST_ROW, 4);
+        for (int x : new int[] {7, 13}) {
+            fill(helper, x, x + 2, WATER_Y - 3, WATER_Y - 3, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        }
+        BlockPos start = new BlockPos(4, WATER_Y, MIDDLE_ROW);
+        Dinosaur tyrannosaurus =
+                LandPathGameTests.walker(
+                        helper, EntityInit.TYRANNOSAURUS_REX.get(), start.below(2), 1);
+        Route route = new Route(helper, tyrannosaurus);
+        walkTo(helper, route, new BlockPos(18, WATER_Y, MIDDLE_ROW))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(route.modes, Set.of(Mode.SWIM), "how it went");
+                    assertFeetAt(helper, route, 8.5, -2);
+                    assertFeetAt(helper, route, 11.5, -2.191);
+                    assertFeetAt(helper, route, 14.5, -2);
+                    end(helper, tyrannosaurus);
+                })
+                .thenSucceed();
+    }
+
+    public static void aGallimimusGetsOntoAShelfOneDeepFromWaterThreeDeep(GameTestHelper helper) {
+        goesOverShelves(helper, EntityInit.GALLIMIMUS.get(), 3, 1, 1);
+    }
+
+    public static void aDilophosaurusGetsOntoAShelfOneDeepFromWaterThreeDeep(
+            GameTestHelper helper) {
+        goesOverShelves(helper, EntityInit.DILOPHOSAURUS.get(), 3, 1, 1);
+    }
+
+    public static void aTyrannosaurusGetsOntoAShelfOneDeepFromWaterThreeDeep(
+            GameTestHelper helper) {
+        goesOverShelves(helper, EntityInit.TYRANNOSAURUS_REX.get(), 3, 1, 1);
+    }
+
+    /** Before the bank, 2 blocks over the first shelf, lies a second one 1 block deep. */
+    public static void aTyrannosaurusGetsOntoAShelfTwoDeepFromWaterFourDeep(GameTestHelper helper) {
+        goesOverShelves(helper, EntityInit.TYRANNOSAURUS_REX.get(), 4, 2, 1);
+    }
+
+    /** Each rise is one block, as high as its step. */
+    public static void aTyrannosaurusStepsOntoAShelfTwoDeepFromWaterThreeDeep(
+            GameTestHelper helper) {
+        goesOverShelves(helper, EntityInit.TYRANNOSAURUS_REX.get(), 3, 2, 0);
+    }
+
+    /**
+     * The bridge lies 2 blocks over the water and ends before the bank. On the shelf the head of
+     * the animal is 0.4 blocks under it. One step over the water the body has no room.
+     */
+    public static void aGallimimusGetsOntoAShelfUnderALowBridge(GameTestHelper helper) {
+        helper.runBeforeTestEnd(() -> fillLowBridge(helper, Blocks.AIR));
+        fillLowBridge(helper, Blocks.STONE);
+        goesOverShelves(helper, EntityInit.GALLIMIMUS.get(), 3, 1, 1);
+    }
+
+    private static void fillLowBridge(GameTestHelper helper, Block block) {
+        fill(helper, 7, 13, WATER_Y + 3, WATER_Y + 3, FIRST_ROW, LAST_ROW, block);
+    }
+
+    /**
+     * An adult swims to a shelf of 4 blocks, goes on over water 1 block deep, also 4 blocks, and
+     * walks onto the bank. All of it lies across the whole arena, so there is no way round.
+     *
+     * @param depth how deep the water is where it starts, in blocks
+     * @param shelfDepth how deep it is over the first shelf
+     * @param kicks how often the animal kicks itself up on its whole way
+     */
+    private static void goesOverShelves(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            int depth,
+            int shelfDepth,
+            int kicks) {
+        fillWater(helper, FIRST_ROW, 16, FIRST_ROW, LAST_ROW, depth);
+        int lowest = WATER_Y - depth + 1;
+        fill(helper, 9, 12, lowest, WATER_Y - shelfDepth, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fill(helper, 13, 16, lowest, WATER_Y - 1, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        BlockPos start = new BlockPos(4, lowest, MIDDLE_ROW);
+        Dinosaur animal = LandPathGameTests.walker(helper, type, start, 1);
+        KickCount kickCount = new KickCount(helper, animal);
+        Route route = new Route(helper, animal);
+        walkTo(helper, route, new BlockPos(20, FLOOR_Y, MIDDLE_ROW))
+                .thenExecute(() -> {
+                    assertFeetAt(helper, route, 11, FLOOR_Y - shelfDepth);
+                    assertFeetAt(helper, route, 15, FLOOR_Y - 1);
+                    assertFeetAt(helper, route, 19, FLOOR_Y);
+                    helper.assertValueEqual(
+                            route.modes,
+                            EnumSet.of(Mode.SWIM, Mode.WADE, Mode.LAND),
+                            "how it went");
+                    helper.assertValueEqual(kickCount.kicks, kicks, "the kicks");
+                    end(helper, animal);
+                })
+                .thenSucceed();
+    }
+
+    /** Counts the kicks of one animal. It looks in each tick. */
+    private static final class KickCount {
+        private int kicks;
+        private boolean isKicking;
+
+        KickCount(GameTestHelper helper, Dinosaur animal) {
+            HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
+            helper.onEachTick(() -> {
+                boolean wasKicking = this.isKicking;
+                this.isKicking = control.moveOperation() == MoveOperation.CLIMB_OUT;
+                if (this.isKicking && !wasKicking) {
+                    this.kicks++;
+                }
+            });
+        }
+    }
+
+    private static void assertFeetAt(GameTestHelper helper, Route route, double x, double height) {
+        GrowthGameTests.assertNear(
+                helper, route.placeAt(x).y, height, 0.05, "the height of the feet at x " + x);
     }
 
     // Long swims.
@@ -1202,15 +1402,18 @@ public final class WaterPathGameTests {
 
         /** The z of the animal in the tick in which it was nearest to an x. */
         double zAt(double x) {
-            double nearest = Double.MAX_VALUE;
-            double z = Double.NaN;
+            return this.placeAt(x).z;
+        }
+
+        /** The place of the animal in the tick in which it was nearest to an x. */
+        Vec3 placeAt(double x) {
+            Vec3 nearest = this.places.getFirst();
             for (Vec3 place : this.places) {
-                if (Math.abs(place.x - x) < nearest) {
-                    nearest = Math.abs(place.x - x);
-                    z = place.z;
+                if (Math.abs(place.x - x) < Math.abs(nearest.x - x)) {
+                    nearest = place;
                 }
             }
-            return z;
+            return nearest;
         }
     }
 

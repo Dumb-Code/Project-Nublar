@@ -199,6 +199,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> CLOCK_ENVIRONMENTS =
             Set.of(environment("timeaddmovestheclockbyitsticksandsendsonepacket"),
+                    environment("arestendsexactlyatthemaximumofthestamina"),
+                    environment("acarcasshastheageandthetimeofthedeath"),
+                    environment("adeadanimalkeepsitsageuntilitlivesagain"),
+                    environment("ananimalthatisawayagesonlywhilegrowthison"),
                     environment("withnojumpnopacketgoesoutin200ticks"),
                     environment("abackwardtimesetaddsnothing"),
                     environment("thenetherreadstheoverworldclock"),
@@ -1666,6 +1670,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("growthsendsnogenome", 20),
             growthTest("avelociraptorhatchlingisdrawnfrom48blocks", 20),
             growthTest("alinebesideahatchlingpicksit", 20),
+            ownGrowthTest("ananimalthatisawayagesonlywhilegrowthison", 20),
+            ownGrowthTest("adeadanimalkeepsitsageuntilitlivesagain", 20),
+            growthTest("ayoungtriceratopsnevergrowsintoaboat", 20),
             // What a new growth block of a species file does to a living animal (F2.1), registered
             // by GameTestInit.
             ownGrowthTest("anadultstaysadultwhenitsgrowthtimedoubles", 40),
@@ -1745,6 +1752,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("adyinganimalhasnopathandnorunningbehaviourinthenexttick", 300),
             growthTest("adyinganimaldropsapaththatnobehaviourstarted", 60),
             growthTest("adinosaurstickdoesnotpushasleepingvillager", 20),
+            ownGrowthTest("arestendsexactlyatthemaximumofthestamina", 700),
             // The prey lists and the clade tags (F2.1), registered by GameTestInit.
             ownGrowthTest("ahungrytyrannosaurushuntsatriceratopsandnotavelociraptor", 200),
             ownGrowthTest("astarvingtyrannosaurushuntsavelociraptor", 300),
@@ -1765,6 +1773,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     HerdGameTests.TRACK, 600, environment("astarvinghuntergivesupatthesametickandhuntsagainwhenitisnolongertired"), true, true),
             ownGrowthTest("astarvinganimalthatisnottiredstillgetsupatonce", 300),
             ownGrowthTest("thefightoftwotyrannosaurusdoesnotendatanemptybar", 140),
+            ownGrowthTest("ahunterwithnowaytoitspreygivesuptensecondsafteritsfirstpath", 1100),
+            ownGrowthTest("ahunterthatgetsawaytoitspreyintimehuntson", 1300),
             // Babies follow a parent (F2.1), registered by GameTestInit.
             ownGrowthTest("ababyfollowsitsparentandstopsthreeblocksaway", 400),
             new TestEntry("ahatchlingdoesnotloseaparentthatwalksfaster",
@@ -1796,10 +1806,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahungryvelociraptoreatsacarcassbeforeithuntsapig", 500),
             ownGrowthTest("avelociraptoreatsafreecarcasswhentheneareronesarefencedin", 1200),
             ownGrowthTest("astarvingtiredvelociraptoreatsfirstandliesdownafter", 700),
+            ownGrowthTest("avelociraptoreatsnocarcassthroughawallorafence", 500),
+            ownGrowthTest("avelociraptorwalksroundawalltoacarcass", 500),
+            ownGrowthTest("fortyvelociraptorsdonotlookforacarcassinonetick", 100),
+            ownGrowthTest("atiredhungryswimmergoestothebankbeforeacarcass", 800),
+            ownGrowthTest("amealendswhenthediethasnomeatanymore", 250),
             ownGrowthTest("atyrannosauruseatsatanopenfeederontwosides", 900),
             ownGrowthTest("atriceratopseatsatanopenfeederontwosides", 900),
             ownGrowthTest("abrachiosauruseatsatanopenfeederontwosides", 900),
             ownGrowthTest("atriceratopseatsanitemafterastraightwalk", 300),
+            growthTest("abrachiosaurusdoesnotgoupabankwithabeamcloseoveritsback", 600),
+            growthTest("atriceratopshatchlingdoesnotstepontoasunkfence", 500),
             ownGrowthTest("younganimalsdrinkafterastraightwalk", 900),
             growthTest("ayounganimalwithnofoodstarvesasanadultdoes", 20),
             growthTest("aplacedeggisdrawnfrom48blocks", 20),
@@ -1852,6 +1869,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("nobloworblastusesupacarcass", 60),
             dryGrowthTest("aburningcarcasslosesnomeat", 140),
             growthTest("akilledcarcassgoeswithnodrops", 20),
+            ownGrowthTest("acarcasshastheageandthetimeofthedeath", 300),
             // The Debug Stick and the operator commands spawn, watch and preset (F2.1), registered by GameTestInit.
             growthTest("thestickshowsneedandactivitytoitsholderonly", 20),
             growthTest("asurvivalplayerwithnopermissiongetsnothing", 20),
@@ -1899,6 +1917,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("abitestilltakestwentyticks", 200),
             growthTest("ahunterasksforthefencelast", 20),
             ownGrowthTest("ahunterjudgeseachscanonce", 200),
+            growthTest("apostbetweenhunterandpreyisseenateachdistance", 20),
+            ownGrowthTest("ahunterthatlosesitspreyatafenceendsitsattackpose", 900),
+            ownGrowthTest("ahuntthatdoesnotstartleavesnowishtobreakafence", 900),
             // The one test for an attack target (F2.1), registered by GameTestInit.
             growthTest("atargetcountsbelow35blocksfromfeettofeet", 20),
             growthTest("atargetinanotherworlddoesnotcount", 20),
@@ -2021,6 +2042,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("atyrannosaurusonlanddoesnotgothroughaboat", 200),
             growthTest("aboatstillstopsavelociraptorandatyrannosaurusonland", 200),
             growthTest("aboatatthebankdoesnotstoptheclimbout", 100),
+            growthTest("thesixadultsfloatwithdryeyesinbothsizemodes", 560),
+            growthTest("theeyesareatoneheightinbothsizemodes", 20),
+            growthTest("abrachiosaurusunderalakewalksasonland", 160),
+            growthTest("abrachiosaurusunderalavalakewalksasonland", 160),
             // The climb-out (F2.1), registered by GameTestInit.
             growthTest("ababytyrannosauruswalksroundathreedeeppond", 900),
             growthTest("anadulttriceratopscrossesaonedeepriveranddoesnottakethethirtyblockdetour", 600),
@@ -2050,6 +2075,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("awadeplaceandashorehavethetypeoftherule", 100),
             ownGrowthTest("afterasecondsearchthatfailsthenextoneforthegoalwaits40ticks", 300),
             ownGrowthTest("ablockchangeduringtheclimbdoesnottakethepathaway", 600),
+            growthTest("anadulttyrannosaurusswimsoverabottomofthreeandfourblocks", 1200),
+            growthTest("aherdwalktothegoalofaneedwalkthatendeddoesnotretry", 200),
+            growthTest("agallimimusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("adilophosaurusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("atyrannosaurusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("atyrannosaurusgetsontoashelftwodeepfromwaterfourdeep", 900),
+            growthTest("atyrannosaurusstepsontoashelftwodeepfromwaterthreedeep", 900),
+            growthTest("agallimimusgetsontoashelfunderalowbridge", 900),
             ownGrowthTest("noswimmerleavesapenwithafencewithnopower", 700),
             ownGrowthTest("noswimmerleavesapenwithafencewithpower", 700),
             ownGrowthTest("aswimmergoesthroughanopengateinafenceandnotthroughaclosedone", 900),
@@ -2083,6 +2116,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("aswimmerthatwaitsbesidetheonlyexitgetsthatwayagain", 100),
             ownGrowthTest("aheavyanimalonthenearexitleavestheotherexit", 4000),
             ownGrowthTest("fourtriceratopsclimboutatonelowplace", 5000),
+            ownGrowthTest("atyrannosaurusclimbsoutoverarimunderwater", 600),
             // The advancement "Raised to adult" (F2.1), registered by GameTestInit.
             ownGrowthTest("theplayerwhoplacedtheegggetsitwhentheanimalisadult", 40),
             ownGrowthTest("aplayerinanotherdimensiongetsittoo", 40),
@@ -2124,6 +2158,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("avelociraptormakesnojumpoutofacobweb", 500),
             growthTest("ahuntermakesnojumpdownfourblocks", 400),
             growthTest("ananimalplansapathinthetickafteritsjump", 200),
+            growthTest("avelociraptorjumpsontoawallandwalksalongittoitsgoal", 500),
+            growthTest("ajumpendsinthetickinwhichthebodyrisesintowater", 200),
+            growthTest("ajumpbesidewatergoeson", 200),
             // The swim sprint and the tired swimmer (F2.1), registered by GameTestInit.
             growthTest("ahuntingvelociraptorswimsatonepointfiveafterexactlysixticks", 400),
             growthTest("whenthehuntendsitisbackatonepointzerowithinfourticks", 200),
@@ -2200,6 +2237,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("maxblockszeroturnsitoff", 100),
             ownGrowthTest("theflagiswrittentwiceperreverse", 200),
             ownGrowthTest("thereverseendswhentheanimaldies", 100),
+            growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
             ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
 
     private static TestEntry caveTest(String id) {

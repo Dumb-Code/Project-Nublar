@@ -191,6 +191,41 @@ class ClimbOutTest {
         assertNull(plan(bank(65), 63, STEP, 0.7));
     }
 
+    /** Shelves 1 and 2 blocks deep: the lifts are 2.191 and 1.191, in ticks of 0.5. */
+    @Test
+    void aShelfUnderWaterIsReachedAndTheFeetEndThere() {
+        assertGetsOntoShelf(63, 5);
+        assertGetsOntoShelf(62, 3);
+    }
+
+    private static void assertGetsOntoShelf(int top, int liftTicks) {
+        Blocky world = bank(top);
+        Kick kick = plan(world, FLOATING, STEP, 0.1);
+        assertNotNull(kick);
+        assertEquals(top, kick.ledgeY(), EXACT);
+        assertEquals(liftTicks, kick.liftTicks());
+
+        AABB box = box(FLOATING, 0.1);
+        for (Vec3 motion : climb(world, kick, box)) {
+            box = box.move(motion);
+        }
+        assertEquals(top, box.minY, EXACT);
+        assertTrue(ClimbOut.standsOnGround(world, null, box, NEVER));
+    }
+
+    /** On the shelf at 63 the head is at 67. One step over the water it would be at 69. */
+    @Test
+    void aShelfUnderALowBridgeHasRoomOnlyAtItsOwnHeight() {
+        Blocky world = bank(63);
+        world.fillBank(67, Blocks.STONE);
+        assertNull(plan(world, FLOATING, STEP, 0.1));
+        Kick kick = plan(world, FLOATING, 63 - WATER_TOP, 0.1);
+        assertNotNull(kick);
+        assertEquals(63, kick.ledgeY(), EXACT);
+        world.fillBank(66, Blocks.STONE);
+        assertNull(plan(world, FLOATING, 63 - WATER_TOP, 0.1));
+    }
+
     /** The floor of the pond is under the feet, or just at them: it is no ledge. */
     @Test
     void thePondFloorIsNoLedge() {

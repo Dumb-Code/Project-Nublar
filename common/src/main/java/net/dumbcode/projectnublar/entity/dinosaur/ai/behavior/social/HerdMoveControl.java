@@ -51,7 +51,8 @@ import java.util.UUID;
  *       runs, this control only asks it for the motion of the tick, and {@code Dinosaur.travel}
  *       moves the body by it. Everything above waits.</li>
  *   <li><b>Way out of the water</b> (F2.1, {@link #climbOnPath}): a swimmer whose path goes on over
- *       a ledge kicks itself onto it. The guard does not hold a swimmer on a path.</li>
+ *       a ledge, or over a high shelf under water, kicks itself onto it. The guard does not hold a
+ *       swimmer on a path.</li>
  * </ul>
  * The hard minimum to every herd mate is the tight one ({@link HerdSpacing#TIGHT_GAP}) while either body
  * stands in tight ground: side room across the body under {@link HerdSpacing#tightThreshold}, measured here
@@ -429,9 +430,9 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
 
     /**
      * Takes a swimmer whose path goes on over a ledge out of the water: vanilla steps up only from
-     * the ground. It starts the kick when the ledge is in reach; a kick that is not possible is
-     * tried again after {@link #KICK_WAIT_TICKS}. The path stays, and the walk goes on on the
-     * ledge.
+     * the ground. It also takes it onto a shelf under water that is higher than its step. It starts
+     * the kick when the ledge is in reach; a kick that is not possible is tried again after {@link
+     * #KICK_WAIT_TICKS}. The path stays, and the walk goes on on the ledge.
      */
     private void climbOnPath() {
         Path path = this.mob.getNavigation().getPath();
@@ -444,7 +445,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         Vec3 aim = path.getNextEntityPos(this.mob);
         if (ledge != null && ClimbOut.isInReach(this.dinosaur, ledge, aim)) {
             this.nextKickTime = now + KICK_WAIT_TICKS;
-            this.ledgeSearch.noteKick(ClimbOut.tryKick(this.dinosaur, aim));
+            this.ledgeSearch.noteKick(ClimbOut.tryKick(this.dinosaur, ledge, aim));
         }
     }
 

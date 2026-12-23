@@ -25,7 +25,7 @@ How to read the table:
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
 | `speed` | `stats` | number | Required. 0.05 to 2.0. It sets no speed of the animal: no code reads it. The body speeds are `movement.walk_speed` and `movement.run_speed` | planned: F2.4 |
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
-| `hunger` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
+| `hunger` | `stats` | number | Required. Not negative | `CarcassEntity` (the food in the carcass); planned: F2.1, F2.4 |
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
 | `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
@@ -35,12 +35,12 @@ How to read the table:
 | `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.5 |
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
-| `growth_days` | `growth` | whole number | Required. In-game days from hatch to full size | planned: F2.1 |
-| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll); planned: F2.1, F2.2 |
-| `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
-| `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`; planned: F2.1 |
-| `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height | planned: F2.1 |
-| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll`; planned: F2.1 |
+| `growth_days` | `growth` | whole number | Required. Not negative. In-game days from hatch to full size. With 0 each animal is an adult at once | `GrowthPass`, `Dinosaur`, `SpeciesProjection` |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll), `GrowthPass`; planned: F2.2 |
+| `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
+| `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
+| `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height, each above 0 and at most 1. `hatchling` is at most `infant` | `GrowthPass` |
+| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll` |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
 | `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.0 |
@@ -62,12 +62,12 @@ How to read the table:
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
-| `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | planned: F2.1 |
-| `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | planned: F2.1 |
-| `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | planned: F2.1 |
+| `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
+| `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
+| `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
-| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. Each text has at most 64 characters, and an `id` has at least 1. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.2 |
+| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. An `id` has at least 1 character and at most 32 bytes in UTF-8. The other two texts have at most 64 characters. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.2 |
 | `named_variants` | `look` | list of objects (see "Named variants") | Optional, default empty. At most 16 entries. Variants with a name and gene values of their own, which the player picks in the Variant row of the Edit tab. No Beta file sets it | `BaseSpecies`, `SpeciesValidation` |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
@@ -77,17 +77,17 @@ How to read the table:
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The clades that the species hunts, each with its weight. No code reads the weight yet: F2.4's prey score takes it. A clade is in one of `prey_preferences`, `avoids` and `never_attacks` at most | `PreyRules`; planned: F2.4 |
 | `avoids` | `diet` | list of strings | Optional, default empty. The clades that the species hunts only when it starves (D438). A clade is in one of the three lists at most | `PreyRules` |
 | `never_attacks` | `diet` | list of strings | Optional, default empty. The clades that the species never hunts (D438). A clade is in one of the three lists at most | `PreyRules` |
-| `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
+| `period` | `fossil` | string | Required. At most 32 bytes in UTF-8. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
 | `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
 | `biomes` | `fossil` | object of biome groups to whole percentages | Required. Each percentage is 0 to 100. Fossil placement requires a positive percentage for the origin's group | `FossilTable` |
 | `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All six Beta files use `projectnublar:<species>` | `FossilTable` |
 | `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All six Beta files set `0.05` | `FossilTable` |
 | `weight_class` | `body` | string | Required in the block. The name of a class of the weight class file (see "Weight class file"). A class that is not there stops the file (D758) | `SpeciesReloadListener` |
-| `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All six Beta files set it (D741) | `BodyProfile`; planned: F2.1 |
-| `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile`; planned: F2.1 |
-| `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. No Beta file sets it | `BodyProfile`; planned: F2.1 |
-| `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile`; planned: F2.1 |
+| `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All six Beta files set it (D741) | `BodyProfile` (for `BodyMass`), `SpeciesProjection` |
+| `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile` (for `BodyMass`) |
+| `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
+| `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.3 measures it on the model | planned: F2.6 |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
@@ -34,6 +35,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>Water in which the animal wades is ground for it, so its cells read as air.
  *   <li>A swim node needs water over the whole footprint, room for the body at its waterline, no
  *       fluid at the part above the water, and a free way from the node before.
+ *   <li>Where the water is not that deep, the body swims with its feet on the highest ground under
+ *       it (D1010), and it goes up onto such ground by a step.
  *   <li>An electric fence closes a swim node as it closes a place on land, also in the first row
  *       over the water: a low body would swim right under the wire.
  *   <li>A cover that the animal breaks, such as a lily pad, reads as air ({@link ThinCover}).
@@ -78,6 +81,9 @@ public final class WaterNodes {
     /** The room of the body at each swim node; 0 for one that nobody asked for yet. */
     private final Long2ByteOpenHashMap swimRooms = new Long2ByteOpenHashMap();
 
+    /** The answers of {@link #swimFeet} by node; NaN for one that nobody asked for yet. */
+    private final Long2DoubleOpenHashMap feetHeights = new Long2DoubleOpenHashMap();
+
     private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
 
     /** Whether a block is a post or a wire of an electric fence. */
@@ -107,6 +113,7 @@ public final class WaterNodes {
      * @param heightBlocks the height of the animal, in blocks
      * @param waterline the part of that height that is under water while it swims
      * @param entryDepth the depth above which it swims, in blocks
+     * @param step the highest rise that it steps, in blocks
      */
     record Body(
             int columns,
@@ -114,7 +121,8 @@ public final class WaterNodes {
             double boxHeight,
             double heightBlocks,
             double waterline,
-            double entryDepth) {
+            double entryDepth,
+            double step) {
         /**
          * The body with its hitbox, also in a herd: the wider clearance box of a herd member has no
          * room at a bank, so the animal would find no way out of the water.
@@ -128,7 +136,18 @@ public final class WaterNodes {
                     animal.getBbHeight(),
                     height,
                     profile.waterline(),
-                    WaterMotion.swimEntryDepth(profile.wadeShare(), height));
+                    WaterMotion.swimEntryDepth(profile.wadeShare(), height),
+                    animal.maxUpStep());
+        }
+
+        /** How deep the feet are when it floats, in blocks. */
+        double floatDepth() {
+            return this.waterline * this.heightBlocks;
+        }
+
+        /** How deep the search looks for ground: for the mode, and for the feet of a swimmer. */
+        double scanDepth() {
+            return Math.max(this.entryDepth, this.floatDepth());
         }
 
         /** The height in use; an animal with no size yet has the height of its box. */
@@ -145,6 +164,7 @@ public final class WaterNodes {
      */
     public WaterNodes(Predicate<BlockState> isFence) {
         this.isFence = isFence;
+        this.feetHeights.defaultReturnValue(Double.NaN);
     }
 
     // An animal, without a search.
@@ -216,6 +236,7 @@ public final class WaterNodes {
     public void clear() {
         this.columns.clear();
         this.swimRooms.clear();
+        this.feetHeights.clear();
         this.level = null;
         this.swimmer = null;
         this.body = null;
@@ -329,17 +350,26 @@ public final class WaterNodes {
                 WaterProbe.probe(
                         this.level,
                         this.cell.set(x, y, z),
-                        this.body.entryDepth(),
+                        this.body.scanDepth(),
                         this.body.heightBlocks(),
                         this.readAsAir);
         this.columns.put(key, read);
         return read;
     }
 
-    /** Whether a cell lies in the part of its water that the probe saw. */
+    /**
+     * Whether a cell lies in the part of its water that the probe saw. The highest cell of a scan
+     * that ended in water does not: the probe did not see what is over it.
+     */
     private static boolean holds(Column column, int y) {
-        double top = Double.isNaN(column.surfaceY()) ? column.waterTopY() : column.surfaceY();
-        return y + 1 <= column.waterTopY() && y + 1 > top - column.depth();
+        boolean isTopSeen = column.surface() != Surface.SUBMERGED;
+        double highest = isTopSeen ? column.waterTopY() : column.waterTopY() - 1;
+        return y + 1 <= highest && y + 1 > surfaceOf(column) - column.depth();
+    }
+
+    /** The height of the surface, or of the highest water that the probe saw; NaN for no water. */
+    private static double surfaceOf(Column column) {
+        return Double.isNaN(column.surfaceY()) ? column.waterTopY() : column.surfaceY();
     }
 
     /**
@@ -366,7 +396,7 @@ public final class WaterNodes {
     /**
      * Returns whether a node is a place where the animal can swim (row B54b): water with its
      * surface in this row over the whole footprint, so deep in the middle that the animal swims,
-     * room for the body at its waterline, and no fluid at the part of the body above the water.
+     * room for the body at {@link #swimFeet}, and no fluid at the part of the body above the water.
      */
     public boolean canSwimAt(int x, int y, int z) {
         return this.roomAt(x, y, z) != NO_ROOM;
@@ -463,12 +493,17 @@ public final class WaterNodes {
 
     /**
      * Returns whether the body can go from a node to a swim node: level at the height of the higher
-     * one, and straight up or down at the lower one.
+     * one, and straight up or down at the lower one. It goes up onto ground by a step, and water
+     * alone lifts it as high as it is.
      *
      * @param fromFeet the height of the feet at the node that it comes from
      */
     public boolean isWayFree(int fromX, double fromFeet, int fromZ, int toX, int toY, int toZ) {
         double toFeet = this.swimFeet(toX, toY, toZ);
+        if (toFeet - fromFeet > this.body.step() + TOUCH
+                && toFeet > this.lineAt(toX, toY, toZ) + TOUCH) {
+            return false;
+        }
         double across = Math.max(fromFeet, toFeet);
         boolean isLevel = Math.abs(fromFeet - toFeet) < TOUCH;
         if (isLevel && this.isEmptyBetween(fromX, fromZ, toX, toZ, toY)) {
@@ -497,14 +532,56 @@ public final class WaterNodes {
     }
 
     /**
-     * Returns the height of the feet of a body that swims at a node: at its line, or on the ground
-     * where the water is not that deep.
+     * Returns the height of the feet of a body that swims at a node: at its line, or on the highest
+     * ground under the whole footprint where the water is not that deep.
      */
     public double swimFeet(int x, int y, int z) {
-        Column column = this.middleColumn(x, y, z);
-        double surface = Double.isNaN(column.surfaceY()) ? column.waterTopY() : column.surfaceY();
-        double line = surface - this.body.waterline() * this.body.heightBlocks();
-        return column.deep() ? line : Math.max(line, surface - column.depth());
+        long key = BlockPos.asLong(x, y, z);
+        double feet = this.feetHeights.get(key);
+        if (Double.isNaN(feet)) {
+            feet = this.readFeet(x, y, z);
+            this.feetHeights.put(key, feet);
+        }
+        return feet;
+    }
+
+    /**
+     * Ground above the surface does not count, and the top of a fence neither (D387). The feet then
+     * stay below it, so the block is in the way of the body and closes the node.
+     */
+    private double readFeet(int x, int y, int z) {
+        double surface = surfaceOf(this.middleColumn(x, y, z));
+        double feet = this.lineAt(x, y, z);
+        for (int dx = 0; dx < this.body.columns(); dx++) {
+            for (int dz = 0; dz < this.body.columns(); dz++) {
+                Column column = this.columnAt(x + dx, y, z + dz);
+                // NaN where the column has no water, and then no comparison is true.
+                double ground = surfaceOf(column) - column.depth();
+                if (!column.deep()
+                        && ground > feet
+                        && ground <= surface
+                        && !this.isFenceTop(x + dx, ground, z + dz)) {
+                    feet = ground;
+                }
+            }
+        }
+        return feet;
+    }
+
+    /**
+     * Whether a height is the top of an electric fence, or of a block that is higher than one
+     * block: a fence, a wall or a gate.
+     */
+    private boolean isFenceTop(int x, double top, int z) {
+        this.cell.set(x, Mth.ceil(top - TOUCH) - 1, z);
+        BlockState state = this.level.getBlockState(this.cell);
+        return this.isFence.test(state)
+                || state.getCollisionShape(this.level, this.cell, this.shapes).isEmpty();
+    }
+
+    /** The height of the feet of a body that floats at a node. */
+    private double lineAt(int x, int y, int z) {
+        return surfaceOf(this.middleColumn(x, y, z)) - this.body.floatDepth();
     }
 
     private Column middleColumn(int x, int y, int z) {

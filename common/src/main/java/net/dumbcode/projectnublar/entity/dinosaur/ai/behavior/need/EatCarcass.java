@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -30,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * that did not arrive it can hunt for a while, and then it takes another carcass first.
  *
  * <p>Cost: one entity query per hungry meat eater per second, so it grows in a straight line with
- * their number. The searches spread over the ticks as the animals got hungry. Worst case: all of
- * them search in one tick, such as after a load.
+ * their number. The searches spread over the ticks as the animals got hungry, and after a load by
+ * the entity id ({@link #waitsForFirstSearch}).
  *
  * @param <E> the animal
  */
@@ -106,16 +107,33 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
         long now = level.getGameTime();
-        if (now < this.nextSearchTime) {
+        // As with the walks to food and water: a tired swimmer goes to its bank first.
+        if (animal.seeksBank() || now < this.nextSearchTime) {
             return false;
+        }
+        if (waitsForFirstSearch(animal)) {
+            // It starts with no carcass, so that no rest and no hunt begins before the search.
+            return this.diet.hasMeat(animal);
         }
         this.nextSearchTime = now + SEARCH_TICKS;
         this.carcass = this.diet.hasMeat(animal) ? this.findCarcass(level, animal, now) : null;
         return this.carcass != null;
     }
 
+    /**
+     * Whether the first search of an animal still waits: up to 19 ticks after it was loaded or
+     * made, by its entity id. Animals that load together would else all search in one tick, and
+     * again in one tick of each second. An animal that gets hungry later searches at once.
+     */
+    private static boolean waitsForFirstSearch(Dinosaur animal) {
+        return animal.tickCount < Math.floorMod(-animal.getId(), SEARCH_TICKS);
+    }
+
     @Override
     protected void start(E animal) {
+        if (this.carcass == null) {
+            return;
+        }
         this.eating = false;
         this.walkEndTime = animal.level().getGameTime() + WALK_LIMIT_TICKS;
         if (!inReach(animal, this.carcass)) {
@@ -124,16 +142,22 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Goes on while the animal is hungry and the carcass has meat, and while a walk to it can still
-     * arrive.
+     * Goes on while the animal is hungry and eats meat, the carcass has some, and a walk to it can
+     * still arrive. With no carcass yet it goes on until the first search.
      */
     @Override
     protected boolean shouldKeepRunning(E animal) {
+        if (this.carcass == null) {
+            return waitsForFirstSearch(animal);
+        }
         return this.canEat(animal) && !this.walkFailed(animal);
     }
 
     @Override
     protected void tick(E animal) {
+        if (this.carcass == null) {
+            return;
+        }
         long now = animal.level().getGameTime();
         if (!inReach(animal, this.carcass)) {
             if (this.eating) {
@@ -168,8 +192,12 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.carcass = null;
     }
 
+    /** A data pack reload can take the meat out of the diet in the middle of a meal. */
     private boolean canEat(E animal) {
-        return this.carcass != null && hasMeat(this.carcass) && DinoNeedsUtils.isHungry(animal);
+        return this.carcass != null
+                && hasMeat(this.carcass)
+                && this.diet.hasMeat(animal)
+                && DinoNeedsUtils.isHungry(animal);
     }
 
     /**
@@ -271,7 +299,9 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return !carcass.isRemoved() && carcass.stagesLeft() > 0;
     }
 
+    /** Whether the animal can bite now: the carcass is near, and nothing holds the meat back. */
     private static boolean inReach(Dinosaur animal, CarcassEntity carcass) {
-        return animal.getBoundingBox().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR;
+        return animal.getBoundingBox().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
+                && FoodWay.isFreeToBody(animal, carcass);
     }
 }

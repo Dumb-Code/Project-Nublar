@@ -10,7 +10,8 @@ import net.minecraft.world.entity.Mob;
  */
 public interface NeedWalkNavigation {
     /**
-     * Names the goal of the walk that a need behaviour starts now. It replaces the one before.
+     * Names the goal of the walk that a need behaviour starts now. It replaces the one before. Call
+     * it after the walk target is set: the goal counts as long as the animal keeps that target.
      *
      * @param spot the walk target
      */

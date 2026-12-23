@@ -3,10 +3,13 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
@@ -24,6 +27,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -558,6 +562,114 @@ public final class CarcassGameTests {
                 .thenExecuteAfter(100, () -> assertUntouched(helper, carcass))
                 .thenExecute(() -> clear(helper))
                 .thenSucceed();
+    }
+
+    /**
+     * The carcass is that of the death: that age counts for the meat and the bones, and the carcass
+     * decays from that moment. Tyrannosaurus die just below, at and just above the growth of 0.75
+     * that bones need, and then the growth clock moves by days while they fall. The second three
+     * are saved in their fall and loaded again a day later.
+     */
+    public static void aCarcassHasTheAgeAndTheTimeOfTheDeath(GameTestHelper helper) {
+        long deathTime = helper.getLevel().getGameTime();
+        List<Fallen> fallen = new ArrayList<>();
+        for (boolean isLoadedAgain : new boolean[] {false, true}) {
+            int z = isLoadedAgain ? 18 : 6;
+            fallen.add(Fallen.of(helper, new BlockPos(4, 1, z), 0.7499, 59.992, isLoadedAgain));
+            fallen.add(Fallen.of(helper, new BlockPos(12, 1, z), 0.75, 60, isLoadedAgain));
+            fallen.add(Fallen.of(helper, new BlockPos(20, 1, z), 0.7501, 60.008, isLoadedAgain));
+        }
+        GrowthGameTests.skipTicks(helper, GrowthCurve.TICKS_PER_DAY);
+
+        int[] bones = {0};
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                carcasses(helper).size(), 6, "the number of carcasses"))
+                .thenExecute(() -> {
+                    fallen.forEach(animal -> animal.check(helper, deathTime));
+                    for (int leavesNone : new int[] {0, 1, 3, 4}) {
+                        drain(fallen.get(leavesNone).carcass(helper));
+                    }
+                })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertValueEqual(
+                                    carcasses(helper).size(), 2, "the carcasses above 0.75");
+                            helper.assertValueEqual(boneCount(helper), 0, "the bones up to 0.75");
+                            drain(fallen.get(2).carcass(helper));
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                carcasses(helper).size(),
+                                1,
+                                "the carcasses after the first with bones"))
+                .thenExecute(() -> {
+                    bones[0] = boneCount(helper);
+                    helper.assertTrue(bones[0] > 0, "no bones above 0.75");
+                    drain(fallen.get(5).carcass(helper));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(carcasses(helper).isEmpty(), "a carcass"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                boneCount(helper) > bones[0], "no bones above 0.75 after a load"))
+                .thenExecute(() -> clear(helper))
+                .thenSucceed();
+    }
+
+    /**
+     * A dead Tyrannosaurus, and what its carcass must hold.
+     *
+     * @param animal the animal, in its fall
+     * @param fraction its growth fraction at the death
+     * @param pool the hunger points of its carcass
+     */
+    private record Fallen(Dinosaur animal, double fraction, double pool) {
+        /** Kills an animal; {@code isLoadedAgain}: then saves it and loads it a day later. */
+        static Fallen of(
+                GameTestHelper helper,
+                BlockPos pos,
+                double fraction,
+                double pool,
+                boolean isLoadedAgain) {
+            EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+            Dinosaur animal = GrowthGameTests.spawn(helper, type, pos, fraction);
+            kill(helper, animal);
+            if (isLoadedAgain) {
+                CompoundTag saved = GrowthGameTests.save(helper, animal);
+                animal.discard();
+                GrowthGameTests.skipTicks(helper, GrowthCurve.TICKS_PER_DAY);
+                animal = HerdGameTests.loadDinosaur(helper, type, saved, pos);
+            }
+            return new Fallen(animal, fraction, pool);
+        }
+
+        CarcassEntity carcass(GameTestHelper helper) {
+            Optional<UUID> id = Optional.of(this.animal.getUUID());
+            return carcasses(helper).stream()
+                    .filter(found -> found.animalId().equals(id))
+                    .findFirst()
+                    .orElseThrow(() ->
+                            helper.assertionException(
+                                    Component.literal(
+                                            "no carcass of the animal of " + this.fraction)));
+        }
+
+        void check(GameTestHelper helper, long deathTime) {
+            CarcassEntity carcass = this.carcass(helper);
+            CompoundTag saved = save(helper, carcass);
+            String who = " of the animal of " + this.fraction;
+            assertNear(helper, carcass.pool(), this.pool, "the pool" + who);
+            GrowthGameTests.assertNear(
+                    helper,
+                    saved.getFloatOr("growth_fraction", -1),
+                    this.fraction,
+                    1.0E-6,
+                    "the growth fraction" + who);
+            helper.assertValueEqual(
+                    saved.getLongOr(DEATH_TIME_KEY, -1), deathTime, "the time of the death" + who);
+        }
     }
 
     // The save, the look and the damage.

@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
@@ -241,6 +244,51 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The ground on both sides of the gap is 4 blocks higher than in it, so nobody goes down. Over
+     * the gap leads a wall 5 blocks long and one wide, with its top 1.5 above the ground. There is
+     * no place to land behind its first block, so the only way is along its top.
+     */
+    public static void aVelociraptorJumpsOntoAWallAndWalksAlongItToItsGoal(GameTestHelper helper) {
+        int ground = FLOOR_Y + 4;
+        int lastWall = LINE_X + 4;
+        for (int up = 0; up < 4; up++) {
+            fill(helper, 1, LINE_X - 1, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+            fill(helper, lastWall + 1, LAST, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+        }
+        // The wall is above the arena, which vanilla does not clear.
+        helper.runBeforeTestEnd(() -> setWall(helper, ground, lastWall, Blocks.AIR));
+        setWall(helper, ground, lastWall, Blocks.COBBLESTONE_WALL);
+        Dinosaur raptor =
+                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(4), 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        Set<Integer> columnsOnWall = new HashSet<>();
+        helper.onEachTick(() -> {
+            Vec3 place = place(helper, raptor);
+            if (raptor.onGround() && Math.abs(place.y - (ground + 1.5)) < TOLERANCE) {
+                columnsOnWall.add((int) Math.floor(place.x));
+            }
+        });
+        BlockPos goal = BEHIND.above(4);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, goal))
+                .thenWaitUntil(() -> assertAt(helper, raptor, goal))
+                .thenExecute(() -> {
+                    jumps.assertCount(1);
+                    helper.assertTrue(
+                            columnsOnWall.containsAll(List.of(12, 13, 14, 15, 16)),
+                            "it was on the wall at x " + columnsOnWall);
+                })
+                .thenSucceed();
+    }
+
+    private static void setWall(GameTestHelper helper, int y, int lastX, Block block) {
+        for (int x = LINE_X; x <= lastX; x++) {
+            helper.setBlock(new BlockPos(x, y, MIDDLE), block);
+        }
+    }
+
     public static void aGallimimusAtSizeRatioSevenTenthsDoesNotJumpAnOakFence(
             GameTestHelper helper) {
         fill(helper, LINE_X, LINE_X, FLOOR_Y, Blocks.OAK_FENCE.defaultBlockState());
@@ -389,6 +437,70 @@ public final class JumpGameTests {
                 .thenWaitUntil(() -> assertAt(helper, raptor, goal))
                 .thenExecute(() -> WaterPathGameTests.end(helper, raptor))
                 .thenSucceed();
+    }
+
+    /**
+     * The water comes when the feet are 0.58 blocks up, right over the head of the animal. The next
+     * step brings the head into it and the feet to 1.075, and the jump would go on to 2.25.
+     */
+    public static void aJumpEndsInTheTickInWhichTheBodyRisesIntoWater(GameTestHelper helper) {
+        setLedge(helper, LINE_X, 2);
+        BlockPos overHead = new BlockPos(LINE_X - 1, FLOOR_Y + 3, MIDDLE);
+        helper.runBeforeTestEnd(() -> setStill(helper, overHead, Blocks.AIR));
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, ON_LEDGE))
+                .thenWaitUntil(jumps::assertJumping)
+                .thenExecute(() -> setStill(helper, overHead, Blocks.WATER))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            jumps.assertNotJumping();
+                            double feet = place(helper, raptor).y - FLOOR_Y;
+                            helper.assertTrue(
+                                    Math.abs(feet - 1.075) < TOLERANCE, "it stopped at " + feet);
+                        })
+                .thenSucceed();
+    }
+
+    /** The body stays 0.16 blocks away from the water on both sides of its way. */
+    public static void aJumpBesideWaterGoesOn(GameTestHelper helper) {
+        setLedge(helper, LINE_X, 2);
+        helper.runBeforeTestEnd(() -> setWaterBesideTheJump(helper, Blocks.AIR));
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, ON_LEDGE))
+                .thenWaitUntil(jumps::assertJumping)
+                .thenExecute(() -> setWaterBesideTheJump(helper, Blocks.WATER))
+                .thenWaitUntil(jumps::assertNotJumping)
+                .thenExecute(() -> {
+                    double feet = place(helper, raptor).y - FLOOR_Y;
+                    helper.assertTrue(Math.abs(feet - 2) < TOLERANCE, "it landed at " + feet);
+                })
+                .thenSucceed();
+    }
+
+    /** From the ground to two blocks over the ledge, at the take-off place and at the landing. */
+    private static void setWaterBesideTheJump(GameTestHelper helper, Block block) {
+        for (int z : new int[] {MIDDLE - 1, MIDDLE + 1}) {
+            for (int up = 0; up < 5; up++) {
+                setStill(helper, new BlockPos(LINE_X - 1, FLOOR_Y + up, z), block);
+                if (up >= 2) {
+                    setStill(helper, new BlockPos(LINE_X, FLOOR_Y + up, z), block);
+                }
+            }
+        }
+    }
+
+    /** Sets a block with no update, so water does not flow. */
+    private static void setStill(GameTestHelper helper, BlockPos pos, Block block) {
+        int flags =
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+        helper.getLevel().setBlock(helper.absolutePos(pos), block.defaultBlockState(), flags);
     }
 
     // Jumps that fail or cannot start.

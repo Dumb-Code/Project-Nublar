@@ -58,6 +58,15 @@ class WaterNodesTest {
     /** One block column wide, so there is a gap between two of its places. */
     private static final Body NARROW = body(1, 0.67, 2.1);
 
+    /** An adult: it floats 3.08 deep and swims in water deeper than 2.2. */
+    private static final Body TYRANNOSAURUS = new Body(2, 1.56, 4, 4, 0.77, 2.2, 1);
+
+    /** An adult: it floats 2.112 deep and swims in water deeper than 1.716. */
+    private static final Body GALLIMIMUS = new Body(2, 1.2, 2.6, 3.3, 0.64, 1.716, 1);
+
+    /** A Tyrannosaurus with a large size gene: it floats 4.004 deep. */
+    private static final Body TALL_TYRANNOSAURUS = new Body(3, 2.03, 5.2, 5.2, 0.77, 2.86, 1.5);
+
     private static final Predicate<BlockState> NEVER = state -> false;
     private static final Predicate<BlockState> LILY_PADS = state -> state.is(Blocks.LILY_PAD);
 
@@ -201,6 +210,119 @@ class WaterNodesTest {
         pond.set(1, SURFACE + 3, 0, Blocks.STONE);
         assertTrue(search(pond, NARROW, NEVER).canSwimAt(1, SURFACE, 0));
         assertFalse(search(pond, NARROW, NEVER).isWayFree(0, bank, 0, 1, SURFACE, 0));
+    }
+
+    // Ground under the feet of a swimmer.
+
+    @Test
+    void aSwimmerGoesOverAStepOfTheBottomInBothDirections() {
+        assertGoesOverTheStep(TYRANNOSAURUS, SURFACE, 60.808889);
+        assertGoesOverTheStep(GALLIMIMUS, SURFACE - 1, 60.776889);
+    }
+
+    /**
+     * The water is 4 or 3 blocks deep, and one block less on one side of the line at x 0. The feet
+     * are on the higher ground, at 61, as soon as one column of the body is over it.
+     */
+    private static void assertGoesOverTheStep(Body body, int surface, double line) {
+        for (boolean isEastHigh : new boolean[] {true, false}) {
+            Pond pond = pond(surface);
+            raise(pond, isEastHigh, FLOOR + 1);
+            WaterNodes nodes = search(pond, body, NEVER);
+            for (int x = -3; x <= 2; x++) {
+                boolean isOverStep = isEastHigh ? x + 1 >= 0 : x < 0;
+                String place = "at x " + x + ", the east is high: " + isEastHigh;
+                assertTrue(nodes.canSwimAt(x, surface, 0), place);
+                assertEquals(isOverStep ? 61 : line, nodes.swimFeet(x, surface, 0), EXACT, place);
+            }
+            for (int x = -3; x < 2; x++) {
+                double west = nodes.swimFeet(x, surface, 0);
+                double east = nodes.swimFeet(x + 1, surface, 0);
+                assertTrue(nodes.isWayFree(x, west, 0, x + 1, surface, 0), "east from " + x);
+                assertTrue(nodes.isWayFree(x + 1, east, 0, x, surface, 0), "west to " + x);
+            }
+        }
+    }
+
+    /** Fills the columns from x 0 on, or those before it, with stone up to a row. */
+    private static void raise(Pond pond, boolean isEastHigh, int highestY) {
+        int first = isEastHigh ? 0 : -3;
+        int last = isEastHigh ? 3 : -1;
+        for (int x = first; x <= last; x++) {
+            for (int z = -3; z <= 3; z++) {
+                pond.fill(x, FLOOR, z, highestY, Blocks.STONE);
+            }
+        }
+    }
+
+    /** The line of the body is at 59.885, under the ground of water 4 blocks deep. */
+    @Test
+    void theGroundIsFoundWhetherTheSearchReadsTheTopOrTheBottomOfTheWaterFirst() {
+        Pond pond = pond(SURFACE);
+        WaterNodes fromTop = search(pond, TALL_TYRANNOSAURUS, NEVER);
+        assertTrue(fromTop.canSwimAt(0, SURFACE, 0));
+        assertEquals(60, fromTop.swimFeet(0, SURFACE, 0), EXACT);
+
+        WaterNodes fromBottom = search(pond, TALL_TYRANNOSAURUS, NEVER);
+        assertSwimWater(fromBottom, 3, FLOOR + 1);
+        assertTrue(fromBottom.canSwimAt(0, SURFACE, 0));
+        assertEquals(60, fromBottom.swimFeet(0, SURFACE, 0), EXACT);
+    }
+
+    /** Up from the lowest cell the scan ends in the sixth one, the highest cell of the water. */
+    @Test
+    void theSurfaceIsFoundWhenAScanFromTheBottomEndsRightUnderIt() {
+        int surface = FLOOR + 6;
+        WaterNodes nodes = search(pond(surface), THREE_HIGH, NEVER);
+        assertSwimWater(nodes, 2, FLOOR + 1);
+        assertTrue(nodes.canSwimAt(0, surface, 0));
+    }
+
+    /** Reads one row of the water under a body at 0, 0. */
+    private static void assertSwimWater(WaterNodes nodes, int columns, int y) {
+        for (int x = 0; x < columns; x++) {
+            for (int z = 0; z < columns; z++) {
+                assertTrue(nodes.isSwimWater(x, y, z));
+            }
+        }
+    }
+
+    /** The body is 4.2 blocks high: under the deck it reaches 64.85, and 65.2 over the step. */
+    @Test
+    void aDeckClosesTheNodeWhereTheGroundLiftsTheBodyIntoIt() {
+        Pond pond = pond(SURFACE);
+        raise(pond, true, FLOOR + 1);
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                pond.set(x, SURFACE + 2, z, Blocks.STONE);
+            }
+        }
+        WaterNodes nodes = search(pond, new Body(2, 1.64, 4.2, 4.2, 0.77, 2.31, 1.5), NEVER);
+        assertTrue(nodes.canSwimAt(-2, SURFACE, 0));
+        assertFalse(nodes.canSwimAt(-1, SURFACE, 0));
+        assertFalse(nodes.canSwimAt(1, SURFACE, 0));
+    }
+
+    /** The ledge lies one block under the water block, 2.2 blocks over the feet of the swimmer. */
+    @Test
+    void aSwimmerGoesDownFromALedgeThatIsTooHighForItsStepButNotUp() {
+        Pond pond = pond(SURFACE);
+        raise(pond, false, SURFACE - 1);
+        WaterNodes nodes = search(pond, TYRANNOSAURUS, NEVER);
+        assertEquals(63, nodes.swimFeet(-1, SURFACE, 0), EXACT);
+        assertTrue(nodes.isWayFree(-1, 63, 0, 0, SURFACE, 0));
+        assertFalse(nodes.isWayFree(0, 60.808889, 0, -1, SURFACE, 0));
+    }
+
+    /** The top of the fence is at 61.5: over the line of one body, under that of the other. */
+    @Test
+    void aFenceOnTheBottomIsNoGroundForASwimmer() {
+        Pond pond = pond(SURFACE);
+        BlockState fence =
+                Blocks.OAK_FENCE.defaultBlockState().setValue(FenceBlock.WATERLOGGED, true);
+        pond.set(1, FLOOR + 1, 1, fence);
+        assertFalse(search(pond, TYRANNOSAURUS, NEVER).canSwimAt(0, SURFACE, 0));
+        assertTrue(search(pond, THREE_HIGH, NEVER).canSwimAt(0, SURFACE, 0));
     }
 
     /** The shore is the block at 0, 0, and the water beside it is 1 or 4 blocks deep. */
@@ -348,7 +470,7 @@ class WaterNodesTest {
     }
 
     private static Body body(int columns, double width, double height) {
-        return new Body(columns, width, height, height, 0.5, 0.55 * height);
+        return new Body(columns, width, height, height, 0.5, 0.55 * height, 1);
     }
 
     private static WaterNodes search(Pond pond, Body body, Predicate<BlockState> readAsAir) {
