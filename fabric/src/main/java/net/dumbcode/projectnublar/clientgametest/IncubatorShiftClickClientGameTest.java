@@ -88,7 +88,7 @@ public final class IncubatorShiftClickClientGameTest implements FabricClientGame
             context.waitForScreen(IncubatorScreen.class);
             input.parkMouse();
 
-            // Intake consumes one leaf per world tick. Keep all 16 available for the return
+            // Intake takes the whole stack in one tick. Keep all 16 available for the return
             // click while the player, menu and network continue to run.
             try (Restore _ = new ProcessorScene(context, world).frozenTicks()) {
                 input.shiftClickSlot(input.inventorySlot(LEAVES_SLOT));
@@ -149,6 +149,17 @@ public final class IncubatorShiftClickClientGameTest implements FabricClientGame
         }
         input.sync();
         requireEggs(input, 1, 1);
+        input.parkMouse();
+        input.context.runOnClient(client -> {
+            var menu = (IncubatorMenu) client.player.containerMenu;
+            require(
+                    menu.incubator().eggSpot(0) != null
+                            && PlayerInput.slotCentre(client, FIRST_EGG_SLOT)
+                                    .equals(new GuiPoint(x, y))
+                            && ItemStack.matches(menu.getCarried(), eggs.copyWithCount(1)),
+                    "The held placement lost the marker or changed the remaining egg");
+        });
+        ClientGameTestScreenshots.capture(input.context, "f18_shift_held_release");
     }
 
     private static void requireEggs(PlayerInput input, int onBed, int carried) {

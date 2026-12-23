@@ -277,7 +277,6 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
 
         private static final int BONE_MEAL = 64;
         private static final int WARM_UP_TICKS = 600;
-        private static final int SETTLE_TICKS = 100;
 
         /** One minute between two readings of the server's tick time. */
         private static final int READING_TICKS = 1200;
@@ -285,18 +284,12 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
         /** The ticks of a minute that may pass without progress: packets and the start. */
         private static final int MISSED_TICKS = 10;
 
-        private static final int READINGS = 3;
         private static final double NANOS_PER_MILLI = 1.0e6;
-        private static final double MILLIS_PER_SECOND = 1000;
         private static final double GATE_LIMIT_MS = 2;
-
-        /** The frame windows of 20 seconds, as in {@code MachineCostClientGameTest}. */
-        private static final int WINDOW_TICKS = 400;
 
         private static final int NEAR_BLOCKS = 3;
         private static final int FAR_BLOCKS = 12;
         private static final int UNLIMITED_FRAME_RATE = 260;
-        private static final double MIN_FRAME_SHARE = 0.9;
 
         /** The tenth of a frame that the gate allows at the 85 frames per second of a tester. */
         private static final double OUTLINE_LIMIT_MS = 1.31;
@@ -308,21 +301,23 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
          */
         private static final double OVER_PRINTER = 1.4;
 
-        private static final FrameClock CLOCK = new FrameClock();
-
         private final ClientGameTestContext context;
         private final TestSingleplayerContext world;
         private final ProcessorScene scene;
-        private final List<String> report = new ArrayList<>();
+        private final CostReport report;
 
         Cost(ClientGameTestContext context, TestSingleplayerContext world) {
             this.context = context;
             this.world = world;
             this.scene = new ProcessorScene(context, world);
+            this.report =
+                    new CostReport(
+                            context,
+                            new CostReport.Labels(
+                                    "F1.7 P5", "printer", "f17_egg_printer_cost.txt"));
         }
 
         void measure() {
-            this.context.runOnClient(client -> CLOCK.registerOnce());
             for (String rule : List.of("advance_time", "advance_weather", "spawn_mobs")) {
                 this.scene.command("gamerule minecraft:" + rule + " false");
             }
@@ -339,11 +334,11 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
             double without = serverMillis(List.of());
             measureFrames();
             // The frame numbers are safe before the second half of the gate can fail.
-            write();
+            this.report.write();
             MASTERS.subList(1, PRINTERS).forEach(this::startPrinter);
             double with = serverMillis(MASTERS);
             boolean gateHolds = with - without < GATE_LIMIT_MS;
-            limit(
+            this.report.limit(
                     gateHolds,
                     "Server tick: %.3f ms without a machine, %.3f ms with four printing Egg"
                             + " Printers, %.3f ms more, limit %.2f ms",
@@ -351,10 +346,10 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                     with,
                     with - without,
                     GATE_LIMIT_MS);
-            write();
+            this.report.write();
             require(
                     gateHolds,
-                    "Four printing Egg Printers cost too much: " + this.report.getLast());
+                    "Four printing Egg Printers cost too much: " + this.report.lastLine());
         }
 
         /** Places a printer over a Creative Generator and starts a print of ten minutes. */
@@ -380,14 +375,14 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                                             instanceof EggPrinterBlockEntity printer
                                     && printer.isActive()
                                     && EggPrinterScene.animated(printer),
-                    SETTLE_TICKS);
+                    CostReport.SETTLE_TICKS);
         }
 
         /** Returns the median of the server's tick times, with a proof that the printers print. */
         private double serverMillis(List<BlockPos> printing) {
             var server = this.world.getServer();
-            double[] readings = new double[READINGS];
-            for (int i = 0; i < READINGS; i++) {
+            double[] readings = new double[CostReport.READINGS];
+            for (int i = 0; i < CostReport.READINGS; i++) {
                 List<Integer> before = server.computeOnServer(s -> progress(s, printing));
                 this.context.waitTicks(READING_TICKS);
                 readings[i] =
@@ -401,12 +396,12 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                             "Printer " + machine + " printed only " + worked + " ticks");
                 }
             }
-            add(
+            this.report.add(
                     "Server tick with %d printing Egg Printers: %s ms",
                     printing.size(), Arrays.toString(readings));
             Arrays.sort(readings);
             require(readings[0] > 0, "The server gave no tick time");
-            return readings[READINGS / 2];
+            return readings[CostReport.READINGS / 2];
         }
 
         private static List<Integer> progress(MinecraftServer server, List<BlockPos> printing) {
@@ -425,44 +420,40 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
 
         private void measureFrames() {
             try (Restore _ = this.scene.window(WINDOW);
-                    Restore _ = option(Options::enableVsync, false);
-                    Restore _ = option(Options::framerateLimit, UNLIMITED_FRAME_RATE);
-                    Restore _ = option(Options::inactivityFpsLimit, InactivityFpsLimit.MINIMIZED)) {
+                    Restore _ = this.report.option(Options::enableVsync, false);
+                    Restore _ = this.report.option(Options::framerateLimit, UNLIMITED_FRAME_RATE);
+                    Restore _ =
+                            this.report.option(
+                                    Options::inactivityFpsLimit, InactivityFpsLimit.MINIMIZED)) {
                 view(NEAR_BLOCKS, OVER_PRINTER);
-                double noneNear = frameMillis("no machine, 3 blocks");
+                double noneNear = this.report.frameMillis("no machine, 3 blocks");
                 view(FAR_BLOCKS, OVER_PRINTER);
-                double noneFar = frameMillis("no machine, 12 blocks");
+                double noneFar = this.report.frameMillis("no machine, 12 blocks");
 
                 startPrinter(MASTER);
                 view(FAR_BLOCKS, OVER_PRINTER);
-                double printerFar = frameMillis("one printing Egg Printer, 12 blocks");
+                double printerFar = this.report.frameMillis("one printing Egg Printer, 12 blocks");
                 view(NEAR_BLOCKS, OVER_PRINTER);
                 requireCrosshair(false);
                 this.scene.capture("f17_p05_crosshair_off");
                 double printerNear =
-                        frameMillis("one printing Egg Printer, 3 blocks, crosshair over it");
+                        this.report.frameMillis(
+                                "one printing Egg Printer, 3 blocks, crosshair over it");
                 view(NEAR_BLOCKS, PRINTER_MIDDLE);
                 requireCrosshair(true);
                 this.scene.capture("f17_p05_crosshair_on");
                 double outlined =
-                        frameMillis("one printing Egg Printer, 3 blocks, crosshair on it");
+                        this.report.frameMillis(
+                                "one printing Egg Printer, 3 blocks, crosshair on it");
 
-                reportShare("3 blocks", noneNear, printerNear);
-                reportShare("12 blocks", noneFar, printerFar);
-                limit(
+                this.report.reportShare("3 blocks", noneNear, printerNear);
+                this.report.reportShare("12 blocks", noneFar, printerFar);
+                this.report.limit(
                         outlined - printerNear <= OUTLINE_LIMIT_MS,
                         "Outline and hover box at 3 blocks: %.3f ms more in a frame, limit %.2f ms",
                         outlined - printerNear,
                         OUTLINE_LIMIT_MS);
             }
-        }
-
-        /** Sets a client option until the restore. */
-        private <T> Restore option(Function<Options, OptionInstance<T>> option, T value) {
-            T before = this.context.computeOnClient(client -> option.apply(client.options).get());
-            this.context.runOnClient(client -> option.apply(client.options).set(value));
-            return () ->
-                    this.context.runOnClient(client -> option.apply(client.options).set(before));
         }
 
         /** Looks from the ground in front of the printer's place at a height over its foot. */
@@ -494,9 +485,43 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                         "The crosshair is on " + client.hitResult);
             });
         }
+    }
+
+    /** The measurements and ledger shared by the Egg Printer and Incubator cost scenes. */
+    static final class CostReport {
+        static final int SETTLE_TICKS = 100;
+        static final int READINGS = 3;
+        private static final int WINDOW_TICKS = 400;
+        private static final double MILLIS_PER_SECOND = 1000;
+        private static final double MIN_FRAME_SHARE = 0.9;
+        private static final FrameClock CLOCK = new FrameClock();
+
+        record Labels(String scene, String machine, String file) {}
+
+        private final ClientGameTestContext context;
+        private final Labels labels;
+        private final List<String> lines = new ArrayList<>();
+
+        CostReport(ClientGameTestContext context, Labels labels) {
+            this.context = context;
+            this.labels = labels;
+            this.context.runOnClient(client -> CLOCK.registerOnce());
+        }
+
+        String lastLine() {
+            return this.lines.getLast();
+        }
+
+        /** Sets a client option until the restore. */
+        <T> Restore option(Function<Options, OptionInstance<T>> option, T value) {
+            T before = this.context.computeOnClient(client -> option.apply(client.options).get());
+            this.context.runOnClient(client -> option.apply(client.options).set(value));
+            return () ->
+                    this.context.runOnClient(client -> option.apply(client.options).set(before));
+        }
 
         /** Returns the time of a frame at the median of the windows' frame rates. */
-        private double frameMillis(String view) {
+        double frameMillis(String view) {
             this.context.waitTicks(SETTLE_TICKS);
             List<FrameWindow> windows = new ArrayList<>(READINGS);
             for (int i = 0; i < READINGS; i++) {
@@ -509,39 +534,40 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
             return MILLIS_PER_SECOND / result.medianFps();
         }
 
-        private void reportShare(String view, double without, double with) {
+        void reportShare(String view, double without, double with) {
             limit(
                     without / with >= MIN_FRAME_SHARE,
-                    "Frame rate at %s: %.1f fps without the printer, %.1f fps with it, %.1f %%,"
+                    "Frame rate at %s: %.1f fps without the %s, %.1f fps with it, %.1f %%,"
                             + " at least %.0f %%",
                     view,
                     MILLIS_PER_SECOND / without,
+                    this.labels.machine(),
                     MILLIS_PER_SECOND / with,
                     without / with * 100,
                     MIN_FRAME_SHARE * 100);
         }
 
         /** Reports a result, with "over the limit" beside it when its limit does not hold. */
-        private void limit(boolean holds, String text, Object... values) {
+        void limit(boolean holds, String text, Object... values) {
             add(holds ? text : text + " - over the limit", values);
         }
 
-        private void add(String text, Object... values) {
+        void add(String text, Object... values) {
             String line = String.format(Locale.ROOT, text, values);
-            Constants.LOG.info("F1.7 P5 cost: {}", line);
-            this.report.add(line);
+            Constants.LOG.info("{} cost: {}", this.labels.scene(), line);
+            this.lines.add(line);
         }
 
-        private void write() {
+        void write() {
             Path file =
                     this.context.computeOnClient(client ->
                             client.gameDirectory
                                     .toPath()
                                     .resolve("cost")
-                                    .resolve("f17_egg_printer_cost.txt"));
+                                    .resolve(this.labels.file()));
             try {
                 Files.createDirectories(file.getParent());
-                Files.write(file, this.report);
+                Files.write(file, this.lines);
             } catch (IOException exception) {
                 throw new UncheckedIOException("Cannot write " + file, exception);
             }

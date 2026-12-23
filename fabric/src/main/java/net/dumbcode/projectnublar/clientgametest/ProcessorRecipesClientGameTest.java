@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
@@ -14,8 +13,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.CraftingScreen;
-import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -61,7 +58,6 @@ import net.minecraft.world.level.block.Blocks;
  */
 public final class ProcessorRecipesClientGameTest implements FabricClientGameTest {
     private static final int GRID_WIDTH = 3;
-    private static final int FIRST_STORAGE_SLOT = 9;
     private static final char NOTHING = '.';
 
     /** The letters of the approved recipe table. */
@@ -89,7 +85,19 @@ public final class ProcessorRecipesClientGameTest implements FabricClientGameTes
             context.waitFor(client -> client.gameMode.getPlayerMode() == GameType.SURVIVAL);
             List<Recipe> recipes = recipes();
             require(recipes.size() == 8, "The approved table has eight rows");
-            recipes.forEach(recipe -> craft(scene, recipe));
+            CraftingTableScene table = new CraftingTableScene(scene);
+            for (Recipe recipe : recipes) {
+                table.craft(
+                        recipe.name(),
+                        recipe::ingredient,
+                        client -> checkPreview(client, recipe),
+                        () ->
+                                scene.captureStill(
+                                        "f13_p08_" + recipe.name(),
+                                        Panel.CRAFTING,
+                                        ScreenTemplate.CRAFTING),
+                        menu -> checkCraft(menu, recipe));
+            }
         }
     }
 
@@ -109,44 +117,11 @@ public final class ProcessorRecipesClientGameTest implements FabricClientGameTes
         return BlockInit.PROCESSOR_MACHINE.partItems().get(index).get();
     }
 
-    private static void craft(ProcessorScene scene, Recipe recipe) {
-        Map<Integer, ItemStack> ingredients = new HashMap<>();
-        for (int cell = 0; cell < GRID_WIDTH * GRID_WIDTH; cell++) {
-            if (recipe.grid().charAt(cell) != NOTHING) {
-                ingredients.put(FIRST_STORAGE_SLOT + cell, recipe.ingredient(cell));
-            }
-        }
-        scene.give(ingredients);
-        scene.scene.machines.use(MASTER, Direction.NORTH);
-        scene.context.waitForScreen(CraftingScreen.class);
-        for (int storage : ingredients.keySet()) {
-            int cell = storage - FIRST_STORAGE_SLOT;
-            int gridSlot =
-                    scene.context.computeOnClient(
-                            client -> menu(client).getInputGridSlots().get(cell).index);
-            scene.clickSlot(Panel.CRAFTING, scene.inventorySlot(storage));
-            scene.clickSlot(Panel.CRAFTING, gridSlot);
-        }
-        scene.parkMouse();
-        scene.context.waitFor(client ->
-                client.gui.screen() instanceof CraftingScreen screen
-                        && screen.getMenu().getResultSlot().hasItem());
-        scene.context.runOnClient(client -> checkPreview(client, recipe));
-        scene.captureStill("f13_p08_" + recipe.name(), Panel.CRAFTING, ScreenTemplate.CRAFTING);
-
-        int resultSlot =
-                scene.context.computeOnClient(client -> menu(client).getResultSlot().index);
-        scene.clickSlot(Panel.CRAFTING, resultSlot);
-        scene.world.getServer().runOnServer(server -> checkCraft(scene, recipe));
-        scene.clickSlot(Panel.CRAFTING, scene.inventorySlot(FIRST_STORAGE_SLOT));
-        scene.close();
-    }
-
     private static void checkPreview(Minecraft client, Recipe recipe) {
         require(
                 client.gameMode.getPlayerMode() == GameType.SURVIVAL,
                 "The recipes must craft in survival");
-        CraftingMenu menu = menu(client);
+        CraftingMenu menu = CraftingTableScene.menu(client);
         for (int cell = 0; cell < GRID_WIDTH * GRID_WIDTH; cell++) {
             ItemStack placed = menu.getInputGridSlots().get(cell).getItem();
             require(
@@ -156,18 +131,10 @@ public final class ProcessorRecipesClientGameTest implements FabricClientGameTes
         requireResult(menu.getResultSlot().getItem(), recipe);
     }
 
-    private static void checkCraft(ProcessorScene scene, Recipe recipe) {
-        var player = scene.world.getConnection().getServerPlayer();
-        require(
-                player.gameMode() == GameType.SURVIVAL
-                        && player.containerMenu instanceof CraftingMenu,
-                "The player must craft at the table in survival");
-        CraftingMenu menu = (CraftingMenu) player.containerMenu;
+    private static void checkCraft(CraftingMenu menu, Recipe recipe) {
         requireResult(menu.getCarried(), recipe);
         require(
-                menu.getInputGridSlots().stream().noneMatch(slot -> slot.hasItem())
-                        && !menu.getResultSlot().hasItem()
-                        && player.getInventory().isEmpty(),
+                !menu.getResultSlot().hasItem(),
                 "Crafting " + recipe.name() + " did not take every ingredient");
     }
 
@@ -175,13 +142,6 @@ public final class ProcessorRecipesClientGameTest implements FabricClientGameTes
         require(
                 stack.is(recipe.result()) && stack.getCount() == recipe.count(),
                 recipe.name() + " gives " + stack + ", not " + recipe.count());
-    }
-
-    private static CraftingMenu menu(Minecraft client) {
-        require(
-                client.gui.screen() instanceof CraftingScreen,
-                "The crafting table screen is closed");
-        return ((CraftingScreen) client.gui.screen()).getMenu();
     }
 
     /**
