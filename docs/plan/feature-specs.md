@@ -1590,7 +1590,7 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 - Scent trails and the scent gene. A predator that loses its prey uses sight only (see "Hunting", D712).
 - Home territory. Animals defend only their personal space and their young.
 - Turf wars.
-- Fully aquatic swimming (no aquatic Beta species) and flight (Pteranodon is not in Beta).
+- Diving and fully aquatic swimming (no aquatic Beta species; the Mosasaurus brings both in R07) and flight (Pteranodon is not in Beta).
 - Block comfort as a stress input. Enclosure space counts only below the minimum for the species and the herd size ("Needs: hunger, thirst, stamina, sleep, stress and company", Stress and company, D774).
 - Disease.
 - The Lysine Pills item.
@@ -1670,6 +1670,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A wading animal walks a little slower than on land. It crosses a shallow river rather than walk around it (D383).
 - A swimming animal does not bob like a vanilla mob, at any depth.
 - It floats at its species' own waterline, set from its model, and comes to rest with no bob (D742). On a ragged bank it keeps one gait. A route prefers one river crossing to two, and a ford counts as a crossing (D743).
+- A swimming animal has weight (D1072). It surges a little with each kick, drifts on when it stops and turns in a curve. It rolls a little into the turn, and its nose tips down as it enters deep water and up as it climbs out. A heavy animal takes longer and turns wider.
 - An animal that flees or hunts across water swims half again as fast and tires in about 60 s. Calm swimming tires it slowly. A tired calm swimmer heads for the nearest bank and stays on land until it has its breath back (D755).
 - A wading or swimming animal climbs out where the shore lets it. In deep water it swims to a dry ledge and climbs up (D384).
 - A very thirsty animal that stands in water drinks there. A hunter follows prey into shallow water (D384).

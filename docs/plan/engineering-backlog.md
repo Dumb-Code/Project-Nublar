@@ -266,7 +266,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.15, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
-| M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.24 | A paddock of each species runs a full growth cycle |
+| M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.25 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes, hidden power cables | F3.1 to F3.8 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles, cages | F4.1 to F4.6 | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 performance, BH.2 other-mod compatibility, BH.3 balance and release | Outside testers play the full loop. The Beta jars ship |
@@ -8563,6 +8563,88 @@ F2.24 gives the Dilophosaurus its blinding spit.
 
 ---
 
+### F2.25: Natural swimming
+
+F2.25 gives a swimming dinosaur weight: it pushes, glides, turns in a curve and banks.
+
+- **Size:** M
+- **Depends on:** F2.2, F2.9, F2.11
+- **Takes from them:** the speed step, the turning circle and the braking look-ahead of F2.2, the synced body pose of F2.9, and the head and tail layers of F2.11. F2.1 sets when an animal swims, its waterline, its climb-out and its swim sprint.
+- **Specs:** feature spec "Dinosaur behaviour", swimming rules.
+- **Research:** `research_notes/Terrestrial animal swimming/sheet.md` (one page) and `findings.md` (sources).
+- **Touches:** `SwimTravel`, `SwimEffort`, the body-pose classes of F2.9, species data.
+
+**In game:** a dinosaur in deep water strokes forward, glides on when it stops, swings round in a curve and rolls into the turn. Its nose tips down as it leaves the bank and up as it climbs out.
+
+#### At a glance
+
+- **Weight.** A heavy animal gathers speed slowly, drifts far and turns in a wide curve. A light one is quick and turns in a small one.
+- **Banking.** The body rolls a little into a turn, the head leads and the tail trails.
+
+#### Not in Beta
+
+- Diving. The six Beta species swim at the surface. The Mosasaurus brings diving (R07).
+- The land turn lean (D337).
+
+#### Scope: movement
+
+- [ ] Each species has its own swim speed (D1072). `movement.swim_speed` in blocks per second is the calm pace of an adult, never above its walk speed. The swim sprint is still up to 1.5 × that pace (D755). The vanilla water movement of F2.1 gives about 0.45 for a Tyrannosaurus.
+
+  | Species | Swim speed (blocks/s) | Turn radius at that speed (blocks) | Half turn |
+  | --- | --- | --- | --- |
+  | Tyrannosaurus | 1.5 | 6 | about 13 s |
+  | Velociraptor | 1.5 | 1.5 | about 3 s |
+  | Dilophosaurus | 1.5 | 2.5 | about 5 s |
+  | Gallimimus | 1.8 | 2 | about 3.5 s |
+  | Triceratops | 1.0 | 6 | about 19 s |
+  | Brachiosaurus | 1.3 | 10 | about 24 s |
+
+  - The Speed gene and growth change it as they change the walk speed.
+- [ ] Thrust and glide (D1072). A swimmer gathers speed over the time of its weight class (D525). When it stops pushing, it drifts on for a long time and slows down. Glide time from the calm pace to a stop: light 1 s, titanic 4 s. Medium 1.5 s and heavy 3 s (proposal, lead decides).
+  - One ramp only. A sprint raises the wanted speed, and this rule builds the speed up. The F2.1 ramp of the swim factor goes. The stamina drain of F2.1 stays.
+  - The swim clip follows the real speed (F2.10), so the strokes slow down in a glide.
+- [ ] Light surge (D1072). The speed rises and falls a little with each kick of the swim clip. The two-legged species show it more than the Triceratops and the Brachiosaurus. The mean speed stays the swim speed. Size: set by eye in the playtest.
+- [ ] A swimmer moves where its nose points (D1072). It pushes forward only. It never slides sideways to a target. A push from a hit fades over a few ticks.
+- [ ] A turn is a curve (D1072). Each species has `movement.swim_turn_radius`, its turning circle at the calm pace (table above). Its turn rate in water is swim speed ÷ that radius. The rate is the same at every speed, and never above the top rate of D965.
+  - So a slower animal turns in a smaller circle, and a sprinting one in a circle up to 1.5 × as wide.
+  - For a tighter turn the animal slows down first, with the braking rule of audit 873 and the glide time in place of the land braking time.
+  - At rest it paddles round on the spot at the same rate, so it is never locked in a small pool.
+  - It never circles a goal that lies inside its turning circle: it slows down until it can reach it.
+  - The Agility gene and age change the turn as on land (D757, D965).
+- [ ] The climb-out of F2.1 still works: the animal slows down, turns to the ledge and then swims straight at it.
+- No second movement system: the F2.2 rules run with water values. This package replaces only the horizontal part of `SwimTravel.swim`. The float step stays a separate step.
+
+#### Scope: body pose in water
+
+The swim clip moves the legs and tail. Code tips the whole body on top of it. It needs no new clip.
+
+- [ ] Banking (D1072). A swimmer rolls a few degrees toward the inside of its turn (start value: at most 5°, tuned in game). The roll grows with turn rate × speed, so a turn at rest has none. It eases in and out and never swings past level.
+- [ ] Each species has its own rest angle in water (D1072). The Triceratops and the Brachiosaurus ride a little front-low. The Tyrannosaurus holds its head up. Angle per species: set by eye in the playtest.
+- [ ] Nose up and down (D1072). The nose tips down when the animal goes from the bank into deep water, tips up a little while it gathers speed, and tips up when it climbs out. At a steady swim the body is at the rest angle of its species. Largest pitch per species: set by eye in the playtest.
+  - The pitch stops before the mouth goes under water.
+- The body turns about its waterline, so it does not lift out of the water.
+- It uses the synced lift, pitch and roll of F2.9. In F2.9 a swimming animal fades to flat. From this package on, its swim movement sets the pose. The torso, neck and tail parts follow, so hits match the visible body. No new sync and no new layer.
+- The layers of F2.11 run on top: the head leads the turn and the tail trails.
+
+#### Produces
+
+- The swim movement and the water pose.
+
+#### Art
+
+- No new art. The swim clip of each species is in F2.10. A species whose swim clip is not Done is not done here.
+
+#### Acceptance (both loaders)
+
+- In calm deep water, an adult of each species reaches its `movement.swim_speed` ± 5 % (mean over whole strokes) in the time of its weight class. After its last push it glides on and stops within its glide time ± 2 ticks.
+- A swimmer with a goal 90° to its side turns in a curve: its measured radius is that of its species ± 20 %, and its motion is never more than 10° off its nose. With a goal inside its turning circle it slows down, arrives and does not circle it.
+- An adult Tyrannosaurus in a pool 1 block wider than its body turns round and climbs out within 600 ticks.
+- A swimming Velociraptor that turns left at full swim speed rolls left, by at most 5°, and is level within 1 s after the turn. The same turn at rest gives less than 1° of roll. Server and client hold the same roll.
+- A Gallimimus walks off a bank into deep water, swims and climbs out: its nose tips down, levels and tips up. Its mouth stays above the water, and no angle jumps by more than 4° in a tick.
+- An arrow at the visible side of a banking Triceratops hits its torso part.
+- The water acceptance lines of F2.1 still pass.
+- In-game playtest: watch each species cross a lake, turn and climb out.
+
 ## M3. Park
 
 M3 lets the player keep animals behind powered fences that play like the original 1.12.2 fence, run a power grid with pylons, and feed animals from outside the paddock.
@@ -10995,7 +11077,7 @@ R02 adds three land species and the fossils to find them.
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.24 pass for the new species.
+- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.25 pass for the new species.
 - **Acceptance (both loaders):** each of the three species has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils.
 
 ### R03: Taming
@@ -11429,7 +11511,7 @@ R07 adds the Mosasaurus, the first animal that lives in water.
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.24 pass for the Mosasaurus.
+- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.25 pass for the Mosasaurus.
 - **Acceptance (both loaders):** the Mosasaurus has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils. A Mosasaurus in a closed water enclosure eats from a Fish Feeder and stays inside for one in-game day.
 
 ### R08: Pteranodon
@@ -11456,7 +11538,7 @@ R08 adds the Pteranodon, the first animal that flies.
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.24 pass for the Pteranodon. Its acceptance for flight is set when its clips exist (D392).
+- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.25 pass for the Pteranodon. Its acceptance for flight is set when its clips exist (D392).
 
 ### Unassigned backlog
 
@@ -13144,6 +13226,12 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1070 | F1.8 | Does the Incubator keep a sound that runs while eggs incubate (the heater hum)? | Answered 2026-12-22 (lead), by ear: "okay it's fine but make it softer". It plays at 40 % of its first volume | Answered |
 | D1071 | F1.8 | How does the bed on the screen fill when plant matter goes in? | Answered 2026-12-22 (lead): "Add the fill", then "match how it was in 1.12", then "fix this" to the last two differences. The Incubator takes one plant matter item per tick, as the original did, so the slot, the number, the bar and the bed change together (a stack takes 3.2 seconds). Each Incubator has its own leaf pattern, from its position | Answered |
 
+### D1072: natural swimming, of 2026-12-23
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D1072 | F2.25 | How do the six Beta species swim? | Answered 2026-12-23 (lead): "just put it into a separate package". They swim at the surface, with no diving in Beta. A small roll into the turn, also though the research found none in land animals. Wide curves for the heavy species, a long drift after the last push, a light surge with each kick. Swim speeds 1.5, 1.5, 1.5, 1.8, 1.0 and 1.3 blocks per second and turn radii 6, 1.5, 2.5, 2, 6 and 10 blocks (Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus, Triceratops, Brachiosaurus). The land turn lean stays after Beta (D337) | Answered |
+
 ## Change log
 
 An entry before 2026-12-22 that says "old" before a package number means the old number. The table "Old package numbers" gives the new one.
@@ -13332,3 +13420,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-22 (lead: packages in build order):** The open packages have no parts any more. Each part is a package of its own, and the packages from M2 on are numbered again in build order, from 1 up. No package waits for a later number, and "Depends on" names every package that it waits for. The lines moved with no change to the rules. Guns (F4.7) are parked until D08, so they do not hold up the Beta. The T. rex recordings (D91) are an art item of F2.15 and do not block the sounds. "Old package numbers" maps the old numbers to the new ones.
 - **2026-12-22 (lead: conflicts with the older mod audit):** D990 to D1008. The audit and the plan disagreed on 19 points. New: own hit areas per attack, a ram that hits on contact, breath times per species, a truck in sections, vehicles that push each other, and safe items at live wires. The call-off key is R.
 - **2026-12-22 (lead: review of the older mod audit):** D1019 to D1056. The lead went through the findings package by package. The rules that fit stand in each package under "Scope: from the audit of 2026-12-22". New packages: F1.14 fixes to the finished lab, F1.15 the lab works while you are away, F3.8 hidden power cables. The body-part package is split into F2.5 to F2.8, so the later M2 packages move up by 3: F2.6 to F2.21 of earlier the same day are now F2.9 to F2.24.
+- **2026-12-23 (lead: natural swimming):** D1072. New package F2.25, the last of M2: swim speed and turning circle per species, a long drift, a light surge per kick, a small roll into turns and a nose that tips at the bank. No diving in Beta. Research: `research_notes/Terrestrial animal swimming/`.
