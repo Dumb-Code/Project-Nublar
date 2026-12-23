@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Column;
@@ -83,8 +84,8 @@ public final class SwimTravel {
             return;
         }
 
-        double wadeShare = BodyMass.profile(animal).wadeShare();
-        double entry = WaterMotion.swimEntryDepth(wadeShare, height);
+        BodyProfile body = BodyMass.profile(animal);
+        double entry = WaterMotion.swimEntryDepth(body.wadeShare(), height);
         BlockPos feet = animal.blockPosition();
         // With its water gone the animal must fall in this tick, so that probe does not wait.
         if (!isInWater || !feet.equals(state.probedFeet) || isProbeTick(animal)) {
@@ -95,7 +96,11 @@ public final class SwimTravel {
         }
         SpeciesCoreConfig config = NublarConfig.species();
         double exit =
-                WaterMotion.exitDepth(entry, config.exitGapShare(), config.exitGapMinBlocks());
+                WaterMotion.exitDepth(
+                        entry,
+                        config.exitGapShare(),
+                        config.exitGapMinBlocks(),
+                        body.waterline() * height);
         setMode(
                 animal,
                 WaterMotion.nextMode(

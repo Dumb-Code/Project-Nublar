@@ -297,12 +297,12 @@ final class StillAnimalScene {
      * number of the game does not check itself.
      */
     enum Body {
-        TYRANNOSAURUS(4.0, 4.023, 6.194, 0.03, 0.01),
-        VELOCIRAPTOR(2.1, 2.094, 3.104, 0.1, 0.05),
-        DILOPHOSAURUS(3.01, 3.014, 4.129, 0.03, 0.01),
-        GALLIMIMUS(2.6, 3.301, 2.950, 0.03, 0.01),
-        TRICERATOPS(3.0, 2.992, 3.887, 0.03, 0.01),
-        BRACHIOSAURUS(12.43, 12.434, 7.512, 0.03, 0.01);
+        TYRANNOSAURUS(4.0, 4.023, 6.194, 0.03, 0.01, 0.95),
+        VELOCIRAPTOR(2.1, 2.094, 3.104, 0.1, 0.05, 0.4),
+        DILOPHOSAURUS(3.01, 3.014, 4.129, 0.03, 0.01, 0.55),
+        GALLIMIMUS(2.6, 3.301, 2.950, 0.03, 0.01, 0.4),
+        TRICERATOPS(3.0, 2.992, 3.887, 0.03, 0.01, 0.85),
+        BRACHIOSAURUS(12.43, 12.434, 7.512, 0.03, 0.01, 1.4);
 
         /** The height of the hitbox with the size mode on. */
         final double boxHeight;
@@ -319,12 +319,22 @@ final class StillAnimalScene {
         /** How far the main idle clip moves the lowest corner of the model, as such a share. */
         final double idleFeet;
 
-        Body(double boxHeight, double modelTop, double reach, double idleHead, double idleFeet) {
+        /** The radius of the shadow on the ground. */
+        final double shadowRadius;
+
+        Body(
+                double boxHeight,
+                double modelTop,
+                double reach,
+                double idleHead,
+                double idleFeet,
+                double shadowRadius) {
             this.boxHeight = boxHeight;
             this.modelTop = modelTop;
             this.reach = reach;
             this.idleHead = idleHead;
             this.idleFeet = idleFeet;
+            this.shadowRadius = shadowRadius;
         }
 
         EntityType<? extends Dinosaur> type() {

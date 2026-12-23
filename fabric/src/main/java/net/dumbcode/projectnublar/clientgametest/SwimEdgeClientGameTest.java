@@ -45,20 +45,21 @@ import net.minecraft.world.phys.Vec3;
  *
  * <ul>
  *   <li>{@code f21_swim_hatchling_0} to {@code _2}: a Triceratops hatchling, 10 ticks apart. It
- *       floats level at the same height in all three, half under the water, with its back dry. It
- *       floats still, so its legs do not have to move.
+ *       floats level at the same height in all three, a little less than half under the water, with
+ *       its back and its nostrils dry. It floats still, so its legs do not have to move.
  *   <li>{@code f21_float_<species>}: an adult that lies still in the water, from the side, its nose
- *       to the left. The surface crosses the middle of the body's height. The judge says whether it
- *       floats too high or too low for its model: the nostrils must be above the surface.
+ *       to the left. The surface crosses the middle of the body's height, and a little lower on the
+ *       Triceratops and the Brachiosaurus. The judge says whether it floats too high or too low for
+ *       its model: the nostrils must be above the surface.
  *   <li>{@code f21_swim_<species>_0} and {@code _1}: the same adult while it swims to the left, 10
  *       ticks apart. The legs or the tail have another pose in each, from its {@code swim} clip,
- *       and the body does not sink: its back stays above the water. The Brachiosaurus floats at
- *       half its height with the neck, so its back is under the water and only the neck is out.
+ *       and the body does not sink: its back stays above the water. Of the Brachiosaurus only the
+ *       top of the back at the shoulders is out, by about 0.2 blocks, and the neck.
  *   <li>{@code f21_water_<species>}: the same view with no animal, to count its pixels.
  * </ul>
  */
 public final class SwimEdgeClientGameTest implements FabricClientGameTest {
-    /** Deep enough for a Brachiosaurus, which floats with its feet 6.2 blocks under water. */
+    /** Deep enough for a Brachiosaurus, which floats with its feet 5.2 blocks under water. */
     private static final AABB TANK = new AABB(0, GROUND_Y, 8, 40, GROUND_Y + 9, 22);
 
     private static final double SURFACE = GROUND_Y + 8 + SURFACE_IN_BLOCK;
@@ -73,7 +74,7 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
     /** Out of the tracking range of every animal, which is 160 blocks. */
     private static final Vec3 FAR_AWAY = new Vec3(600, GROUND_Y + 10, 0);
 
-    private static final double HATCHLING_LINE = 0.12;
+    private static final double HATCHLING_LINE = 0.108;
     private static final double LINE_TOLERANCE = 0.05;
     private static final double SAME_HEIGHT = 0.01;
 
@@ -93,7 +94,7 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
     private static final double HATCHLING_START_BELOW = 0.1;
 
     /** The least part of a picture that is hatchling above the water. */
-    private static final double HATCHLING_DRY_SHARE = 0.065;
+    private static final double HATCHLING_DRY_SHARE = 0.14;
 
     /** What an animal that floats still plays, and GeckoLib's name for a blend to rest. */
     private static final Set<String> FLOAT_CLIPS = Set.of("misc.idle", "internal.wait");
@@ -392,16 +393,18 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The adults, how deep the feet of each are under the surface (half its height), and the least
-     * part of a picture that is animal above the water: about half of what the first run showed.
+     * The adults, how deep the feet of each are under the surface (its waterline times its height),
+     * and the least part of a picture that is animal above the water: about half of what the first
+     * run showed, and nine tenths of it for the Triceratops and the Brachiosaurus, so that both
+     * fail when they float with half their height under water.
      */
     private enum Swimmer {
         TYRANNOSAURUS(EntityInit.TYRANNOSAURUS_REX::get, 2.0, 0.045),
         VELOCIRAPTOR(EntityInit.VELOCIRAPTOR::get, 1.05, 0.025),
         DILOPHOSAURUS(EntityInit.DILOPHOSAURUS::get, 1.505, 0.04),
         GALLIMIMUS(EntityInit.GALLIMIMUS::get, 1.65, 0.035),
-        TRICERATOPS(EntityInit.TRICERATOPS::get, 1.5, 0.065),
-        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 6.215, 0.007);
+        TRICERATOPS(EntityInit.TRICERATOPS::get, 1.35, 0.134),
+        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 5.2206, 0.0165);
 
         private final Supplier<EntityType<? extends Dinosaur>> type;
         private final double line;

@@ -68,7 +68,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The heights of the adults, in blocks: Tyrannosaurus 4.0, Velociraptor 2.1, Gallimimus 3.3,
  * Triceratops 3.0 and Brachiosaurus 12.43; a hatchling has 8 % of it. An animal wades in water up
- * to 0.55 of its height and floats with half its height under water.
+ * to 0.55 of its height and floats with half its height under water, the Triceratops with 0.45 and
+ * the Brachiosaurus with 0.42 of it.
  */
 public final class WaterGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -77,12 +78,12 @@ public final class WaterGameTests {
     /** The yaw of an animal that looks to higher x. */
     private static final float AHEAD = -90F;
 
-    // Half the height of each animal: how deep its feet are under the surface when it floats.
+    // The waterline of each animal times its height: how deep its feet are when it floats.
     private static final double TYRANNOSAURUS_LINE = 2.0;
     private static final double GALLIMIMUS_LINE = 1.65;
-    private static final double TRICERATOPS_LINE = 1.5;
+    private static final double TRICERATOPS_LINE = 1.35;
     private static final double VELOCIRAPTOR_LINE = 1.05;
-    private static final double HATCHLING_LINE = 0.12;
+    private static final double HATCHLING_LINE = 0.108;
 
     private static final double LINE_TOLERANCE = 0.05;
     private static final double TOUCH = 1.0E-4;
@@ -256,7 +257,7 @@ public final class WaterGameTests {
                 .thenSucceed();
     }
 
-    /** The Triceratops beside it keeps its own 0.5. */
+    /** The Triceratops beside it keeps its own 0.45. */
     public static void aGallimimusWithWaterline0Point35SettlesAt0Point35OfItsHeight(
             GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -292,11 +293,11 @@ public final class WaterGameTests {
                                             high,
                                             LINE_TOLERANCE,
                                             "the Gallimimus");
-                                    double half = tank.surface() - TRICERATOPS_LINE;
+                                    double own = tank.surface() - TRICERATOPS_LINE;
                                     assertNear(
                                             helper,
                                             triceratops.getY(),
-                                            half,
+                                            own,
                                             LINE_TOLERANCE,
                                             "the Triceratops");
                                 }))

@@ -23,7 +23,7 @@ class WaterMotionTest {
     @Test
     void theModeTableForAHeightOfTwo() {
         assertEquals(1.1, WaterMotion.swimEntryDepth(WADE_SHARE, 2), EXACT);
-        assertEquals(0.85, WaterMotion.exitDepth(1.1, GAP_SHARE, GAP_MIN), EXACT);
+        assertEquals(0.85, WaterMotion.exitDepth(1.1, GAP_SHARE, GAP_MIN, 1), EXACT);
 
         assertEquals(Mode.WADE, nextForTwo(Mode.LAND, water(1.1), true));
         assertEquals(Mode.SWIM, nextForTwo(Mode.LAND, water(1.11), true));
@@ -52,7 +52,7 @@ class WaterMotionTest {
     @Test
     void aHatchlingCanStillLeaveTheWater() {
         double entry = WaterMotion.swimEntryDepth(WADE_SHARE, 0.24);
-        double exit = WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN);
+        double exit = WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN, 0.12);
         assertEquals(0.066, exit, EXACT);
         assertEquals(
                 Mode.WADE, WaterMotion.nextMode(Mode.SWIM, water(0.05), entry, exit, true, 0.24));
@@ -62,7 +62,21 @@ class WaterMotionTest {
     void theGallimimusDepths() {
         double entry = WaterMotion.swimEntryDepth(WADE_SHARE, 3.3);
         assertEquals(1.815, entry, EXACT);
-        assertEquals(1.452, WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN), EXACT);
+        assertEquals(1.452, WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN, 1.65), EXACT);
+    }
+
+    /** An adult Brachiosaurus floats with its feet above a floor that is 5.39 blocks deep. */
+    @Test
+    void aSwimmerThatFloatsAboveTheFloorDoesNotWadeThere() {
+        double height = 12.43;
+        double floatDepth = 0.42 * height;
+        double entry = WaterMotion.swimEntryDepth(WADE_SHARE, height);
+        double exit = WaterMotion.exitDepth(entry, GAP_SHARE, GAP_MIN, floatDepth);
+        assertEquals(floatDepth, exit, EXACT);
+        assertEquals(
+                Mode.SWIM, WaterMotion.nextMode(Mode.SWIM, water(5.39), entry, exit, true, height));
+        assertEquals(
+                Mode.WADE, WaterMotion.nextMode(Mode.SWIM, water(5.2), entry, exit, true, height));
     }
 
     @Test

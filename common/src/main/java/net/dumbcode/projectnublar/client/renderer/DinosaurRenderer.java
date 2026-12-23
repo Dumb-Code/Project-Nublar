@@ -53,6 +53,8 @@ import org.jspecify.annotations.Nullable;
  * reads it, and this renderer does not extend vanilla's {@code LivingEntityRenderer}, so a baby's
  * model is not halved: growth is in the size ratio itself.
  *
+ * <p>The shadow is vanilla's: a radius per species, times the size of the animal ({@link #getShadowRadius}).
+ *
  * <p>Colour layers are {@link DinoColourLayer}s, built once per gender with the first animal of that gender. The
  * head look of GeckoLib 4 ({@code turnsHead}) was off for every species, so no bone pass turns the head.
  */
@@ -62,6 +64,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      * Brachiosaurus crests read it.
      */
     public static final DataTicket<Boolean> MALE = DataTicket.create("projectnublar_dinosaur_male", Boolean.class);
+    /** The animal is dead: its death clip lays the body beside its position, where the shadow would be. */
+    private static final DataTicket<Boolean> DEAD = DataTicket.create("projectnublar_dinosaur_dead", Boolean.class);
     /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: its ARGB colour. */
     static final DataTicket<int[]> LAYER_COLOURS = DataTicket.create("projectnublar_dinosaur_layer_colours", int[].class);
     /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: {@link DinoLayer#isVisibleFor}. */
@@ -115,9 +119,27 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private boolean maleLayersBuilt;
     private boolean femaleLayersBuilt;
 
-    /** A renderer for one species, drawing {@code model}. */
-    public DinosaurRenderer(EntityRendererProvider.Context context, GeoModel<Dinosaur> model) {
+    /**
+     * A renderer for one species, drawing {@code model}.
+     *
+     * @param adultShadowRadius the radius of the shadow of an adult of the species' base height, in blocks
+     */
+    public DinosaurRenderer(EntityRendererProvider.Context context, GeoModel<Dinosaur> model, float adultShadowRadius) {
         super(context, model);
+        this.shadowRadius = adultShadowRadius;
+    }
+
+    /**
+     * Vanilla's product of the two scales ({@code LivingEntityRenderer}, {@code MobRenderer}). It is the size ratio in
+     * both size modes ({@link Dinosaur#getAgeScale()}). A hatchling in its opening egg has no shadow, as the egg has
+     * none. A dead animal and its carcass have none ({@link #DEAD}).
+     */
+    @Override
+    protected float getShadowRadius(LivingEntityRenderState state) {
+        if (state.getGeckolibData(EGG_CLIMB) != null || state.getGeckolibData(DEAD) != null) {
+            return 0;
+        }
+        return super.getShadowRadius(state) * state.scale * state.ageScale;
     }
 
     @Override
@@ -125,6 +147,9 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         boolean male = animatable.isMale();
         buildLayers(animatable, male);
         renderState.addGeckolibData(MALE, male);
+        if (animatable.isDeadOrDying()) {
+            renderState.addGeckolibData(DEAD, true);
+        }
         renderState.addGeckolibData(HAND_SCALE, animatable.handScale());
         Matrix4f climb = animatable.eggClimbPose(partialTick);
         if (climb != null) {

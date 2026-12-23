@@ -290,7 +290,10 @@ public final class DrinkGameTests {
 
     private static void checkHoldsNoSpot(GameTestHelper helper, Dinosaur animal) {
         BlockPos spot = foundWater(animal);
-        helper.assertTrue(spot == null, "the animal's brain holds a drink spot: " + spot);
+        // The water of a test beside this one stays, and the animal may find it.
+        helper.assertTrue(
+                spot == null || !helper.getBounds().contains(Vec3.atCenterOf(spot)),
+                "the animal's brain holds a drink spot: " + spot);
     }
 
     /** The animal lives, is not in a drink, and its thirst bar did not fill. */

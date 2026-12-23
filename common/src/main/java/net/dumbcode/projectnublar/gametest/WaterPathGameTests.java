@@ -653,8 +653,8 @@ public final class WaterPathGameTests {
     // Bridges and streams.
 
     /**
-     * An adult swims with 1.5 blocks of its body above the water. The whole arena is water, and the
-     * bridge leaves a way round it along one wall.
+     * An adult swims with 1.65 blocks of its body above the water. The whole arena is water, and
+     * the bridge leaves a way round it along one wall.
      */
     public static void aSwimmingTriceratopsGoesRoundABridgeOneAboveTheWaterAndUnderOneFiveAbove(
             GameTestHelper helper) {

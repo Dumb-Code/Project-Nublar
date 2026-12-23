@@ -15447,6 +15447,22 @@
 			"loop": "hold_on_last_frame",
 			"animation_length": 2.25,
 			"bones": {
+				"Root": {
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0],
+							"easing": "easeInOutSine"
+						},
+						"0.8": {
+							"vector": [0, 8.2, 0],
+							"easing": "easeInOutSine"
+						},
+						"1.25": {
+							"vector": [0, 5.2, 0],
+							"easing": "easeInOutSine"
+						}
+					}
+				},
 				"deltLeft": {
 					"rotation": {
 						"0.0": {

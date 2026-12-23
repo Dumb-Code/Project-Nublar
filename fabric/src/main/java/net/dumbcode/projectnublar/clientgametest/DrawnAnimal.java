@@ -32,6 +32,7 @@ final class DrawnAnimal extends SubmitNodeStorage {
     private static final int AXES = 3;
 
     private final List<Pass> passes = new ArrayList<>();
+    private final List<Float> shadowRadii = new ArrayList<>();
 
     private DrawnAnimal() {}
 
@@ -169,21 +170,34 @@ final class DrawnAnimal extends SubmitNodeStorage {
         return rows;
     }
 
+    /** Returns the radius of each shadow on the ground. The game draws none 16 blocks away. */
+    List<Float> shadowRadii() {
+        return Collections.unmodifiableList(this.shadowRadii);
+    }
+
     private Pass basePass() {
         return this.passes.getFirst();
     }
 
     @Override
     public SubmitNodeCollection order(int order) {
-        return new Recorder(this.passes);
+        return new Recorder(this.passes, this.shadowRadii);
     }
 
     /** Runs each submitted draw at once and keeps its vertices; the game draws nothing of it. */
     private static final class Recorder extends SubmitNodeCollection {
         private final List<Pass> passes;
+        private final List<Float> shadowRadii;
 
-        Recorder(List<Pass> passes) {
+        Recorder(List<Pass> passes, List<Float> shadowRadii) {
             this.passes = passes;
+            this.shadowRadii = shadowRadii;
+        }
+
+        @Override
+        public void submitShadow(
+                PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {
+            this.shadowRadii.add(radius);
         }
 
         @Override

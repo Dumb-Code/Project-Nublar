@@ -54,7 +54,7 @@ import org.lwjgl.glfw.GLFW;
  *       floor as its death clip lays it. The Gallimimus stands: its clip is missing.
  *   <li>{@code carcass_<species>_lying}: the carcass in the same place and the same pose, in the
  *       colours of the living animal and not red. The Tyrannosaurus has green patches, as its
- *       genome says.
+ *       genome says. No body lies deep in the floor, and none has a shadow.
  *   <li>{@code carcass_tyrannosaurus_falls_5}, {@code _10} and {@code _15}: 5, 10 and 15 ticks
  *       after the death. The red animal goes down in one movement and never lies on its back or
  *       stands on its side with stiff legs.
@@ -95,6 +95,12 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
 
     /** A death clip moves a part of the body by more than this share of the body's height. */
     private static final double FALL_SHARE = 0.25;
+
+    /** The deepest part of a lying body is less than this share of its height in the floor. */
+    private static final double LYING_DEPTH_SHARE = 0.06;
+
+    /** The deepest that a part of the Triceratops goes into the floor while it falls, in blocks. */
+    private static final double TRICERATOPS_FALL_DEPTH = 0.22;
 
     private static final int LYING_TICKS = 40;
     private static final int LATE_TICKS = 40;
@@ -211,6 +217,22 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
                         ? fall < SAME_FRAME_BLOCKS
                         : fall > FALL_SHARE * body.modelTop,
                 "The death clip moves " + body + " by " + fall + " blocks");
+        double lying = depth(clip.getLast());
+        double falling =
+                clip.stream().mapToDouble(CarcassClientGameTest::depth).max().orElseThrow();
+        Constants.LOG.info(
+                "Playtest: {} lies {} blocks in the floor, in the fall {}", body, lying, falling);
+        scene.check(
+                lying < LYING_DEPTH_SHARE * body.modelTop,
+                body + " lies " + lying + " blocks in the floor");
+        scene.check(
+                body != Body.TRICERATOPS || falling < TRICERATOPS_FALL_DEPTH,
+                body + " falls " + falling + " blocks into the floor");
+    }
+
+    /** Returns how far the lowest corner of a model is under the floor, in blocks. */
+    private static double depth(DrawnAnimal drawn) {
+        return -drawn.box(Vec3.ZERO).minY;
     }
 
     /** Returns the box round the animal at the end of its fall and when it lies. */
@@ -366,6 +388,7 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
                 carcass.types().equals(lastDying.types())
                         && carcass.colours().equals(lastDying.colours()),
                 body + ": the carcass has another skin: " + carcass.types());
+        checkNoShadow(scene, body, death);
 
         lying(scene, body);
         scene.eggs.context.waitTicks(LYING_TICKS);
@@ -373,6 +396,15 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
         scene.check(
                 moved < SAME_FRAME_BLOCKS,
                 body + ": the lying carcass moved by " + moved + " blocks in 40 ticks");
+    }
+
+    /** The body lies beside its position, and a shadow there would lie beside the body. */
+    private static void checkNoShadow(StillAnimalScene scene, Body body, Death death) {
+        List<Float> dying = death.lastDying().shadowRadii();
+        List<Float> carcass = death.carcass().shadowRadii();
+        scene.check(
+                dying.isEmpty() && carcass.isEmpty(),
+                body + " has the shadows " + dying + " while it dies and " + carcass + " after it");
     }
 
     /** Checks that the only carcass lies where the animal died; returns its drawing. */

@@ -129,6 +129,30 @@ class ShippedSpeciesFilesTest {
         }
     }
 
+    /**
+     * Two species float higher than half their height. The numbers are measured on the model of an adult in its main
+     * idle and swim clips, in blocks above the feet.
+     */
+    @Test
+    void theTriceratopsBreathesAndTheBrachiosaurusShowsTheTopOfItsBack() throws IOException {
+        double lowestNostril = 1.449;
+        double triceratops = surfaceAboveFeet("triceratops");
+        assertTrue(triceratops < lowestNostril - 0.05 && triceratops > lowestNostril - 0.15,
+                "The water is " + triceratops + " blocks above the feet, the nostrils " + lowestNostril);
+
+        double lowestBack = 5.318;
+        double brachiosaurus = surfaceAboveFeet("brachiosaurus");
+        assertTrue(brachiosaurus < lowestBack - 0.05 && brachiosaurus > lowestBack - 0.2,
+                "The water is " + brachiosaurus + " blocks above the feet, the back " + lowestBack);
+    }
+
+    /** The height of the water at an adult that floats, in blocks above its feet. */
+    private static double surfaceAboveFeet(String name) throws IOException {
+        JsonObject file = file(name);
+        return file.getAsJsonObject("body").get("waterline").getAsDouble()
+                * file.getAsJsonObject("growth").get("base_height_blocks").getAsDouble();
+    }
+
     @Test
     void theAdultMassesAreTheDecidedOnes() throws IOException {
         Map<String, Double> masses = Map.of(

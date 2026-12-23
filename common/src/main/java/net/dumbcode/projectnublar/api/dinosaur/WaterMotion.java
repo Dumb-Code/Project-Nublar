@@ -142,15 +142,19 @@ public final class WaterMotion {
     /**
      * Returns the depth below which a swimmer on the ground wades again. It is less than the entry
      * depth, so an uneven bank does not switch the mode at each block, and at least half of it, so
-     * a hatchling can leave the water.
+     * a hatchling can leave the water. It is never more than the depth at which the animal floats:
+     * in deeper water its feet do not reach the ground, so it could not wade there.
      *
      * @param entry the entry depth, in blocks
      * @param gapShare the gap between the two depths, as a share of the entry depth
      * @param gapMinBlocks the smallest gap, in blocks
+     * @param floatDepth how deep the feet are when the animal floats, in blocks
      * @return the exit depth, in blocks
      */
-    public static double exitDepth(double entry, double gapShare, double gapMinBlocks) {
-        return entry - Math.min(MAX_GAP_SHARE * entry, Math.max(gapMinBlocks, gapShare * entry));
+    public static double exitDepth(
+            double entry, double gapShare, double gapMinBlocks, double floatDepth) {
+        double gap = Math.min(MAX_GAP_SHARE * entry, Math.max(gapMinBlocks, gapShare * entry));
+        return Math.min(entry - gap, floatDepth);
     }
 
     /**

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -189,12 +190,15 @@ public final class SwimEffort {
             this.middle = middle;
             this.readAsAir = ThinCover.readAsAir(animal);
             this.height = BodyMass.heightBlocks(animal);
-            this.entryDepth =
-                    WaterMotion.swimEntryDepth(BodyMass.profile(animal).wadeShare(), this.height);
+            BodyProfile body = BodyMass.profile(animal);
+            this.entryDepth = WaterMotion.swimEntryDepth(body.wadeShare(), this.height);
             SpeciesCoreConfig config = NublarConfig.species();
             this.exitDepth =
                     WaterMotion.exitDepth(
-                            this.entryDepth, config.exitGapShare(), config.exitGapMinBlocks());
+                            this.entryDepth,
+                            config.exitGapShare(),
+                            config.exitGapMinBlocks(),
+                            body.waterline() * this.height);
             this.waterTop = animal.waterColumn().waterTopY();
             this.highestGround = this.waterTop + animal.maxUpStep();
             this.lowestGround = this.waterTop - 1 - this.exitDepth;

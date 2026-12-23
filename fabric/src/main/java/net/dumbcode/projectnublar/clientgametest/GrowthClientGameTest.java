@@ -25,7 +25,8 @@ import net.minecraft.world.phys.Vec3;
  * F2.1A scene 1: the animals grow, and the drawn model and the hitbox grow together. The animals
  * stand still, side-on, on a light blue floor at noon. White lines are the hitbox, a red line is
  * the height of the eyes and a blue arrow is the look. Each animal plays only its main idle clip,
- * with the head up.
+ * with the head up. Its round shadow, as vanilla draws one, has the radius of its species times its
+ * size, in both size modes.
  *
  * <ul>
  *   <li>{@code growth_rex_on_0}: a Tyrannosaurus hatchling, and right beside its tail a much
@@ -379,6 +380,22 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
                     Math.abs(drawn / expected - 1) < SIZE_TOLERANCE,
                     who + ": the box is " + box + " and the model " + drawn + ", not " + expected);
             checkStance(id, body, ratio, who);
+            checkShadow(id, body, ratio, who);
+        }
+
+        private void checkShadow(UUID id, Body body, double ratio, String who) {
+            double radius =
+                    this.scene.onClient(
+                            id,
+                            (client, animal) ->
+                                    (double)
+                                            client.getEntityRenderDispatcher()
+                                                    .extractEntity(animal, 1)
+                                                    .shadowRadius);
+            double expected = body.shadowRadius * ratio;
+            this.scene.check(
+                    Math.abs(radius / expected - 1) < SIZE_TOLERANCE,
+                    who + ": the radius of the shadow is " + radius + ", not " + expected);
         }
 
         /** The animal stands on the floor with its head up: its model ends at both. */
