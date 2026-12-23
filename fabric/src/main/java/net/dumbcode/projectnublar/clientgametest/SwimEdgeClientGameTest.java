@@ -48,9 +48,9 @@ import net.minecraft.world.phys.Vec3;
  *       floats level at the same height in all three, a little less than half under the water, with
  *       its back and its nostrils dry. It floats still, so its legs do not have to move.
  *   <li>{@code f21_float_<species>}: an adult that lies still in the water, from the side, its nose
- *       to the left. The surface crosses the middle of the body's height, and a little lower on the
- *       Triceratops and the Brachiosaurus. The judge says whether it floats too high or too low for
- *       its model: the nostrils must be above the surface.
+ *       to the left. On the four with two legs the head, the neck and the upper third of the trunk
+ *       are out. The judge says whether it floats too high or too low for its model: the nostrils
+ *       must be above the surface.
  *   <li>{@code f21_swim_<species>_0} and {@code _1}: the same adult while it swims to the left, 10
  *       ticks apart. The legs or the tail have another pose in each, from its {@code swim} clip,
  *       and the body does not sink: its back stays above the water. Of the Brachiosaurus only the
@@ -65,6 +65,8 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
     private static final double SURFACE = GROUND_Y + 8 + SURFACE_IN_BLOCK;
     private static final double MIDDLE_X = 18;
     private static final double MIDDLE_Z = 14;
+
+    private static final double CAMERA_OVER_SURFACE = 0.1;
 
     /** Near the wall that the camera looks through. */
     private static final double HATCHLING_Z = 8.6;
@@ -95,6 +97,8 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
 
     /** The least part of a picture that is hatchling above the water. */
     private static final double HATCHLING_DRY_SHARE = 0.14;
+
+    private static final double HATCHLING_MOST_DRY_SHARE = 0.17;
 
     /** What an animal that floats still plays, and GeckoLib's name for a blend to rest. */
     private static final Set<String> FLOAT_CLIPS = Set.of("misc.idle", "internal.wait");
@@ -237,7 +241,13 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
             scene.context.waitTicks(PICTURE_GAP_TICKS);
         }
         scene.discard(id);
-        checkDry(scene, pictures, "hatchling", HATCHLING_Z, HATCHLING_DRY_SHARE);
+        checkDry(
+                scene,
+                pictures,
+                "hatchling",
+                HATCHLING_Z,
+                HATCHLING_DRY_SHARE,
+                HATCHLING_MOST_DRY_SHARE);
     }
 
     private void pictureAdult(AnimalScene scene, Swimmer swimmer) {
@@ -246,7 +256,7 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
         UUID id = scene.spawnWithNoWill(swimmer.type.get(), 1, start, EAST);
         floatStill(scene, id, species);
         checkLine(scene, id, swimmer.line, species);
-        scene.look(scene.onClient(id, AnimalScene::modelBox), FROM_NORTH);
+        scene.look(aboveSurface(scene.onClient(id, AnimalScene::modelBox)), FROM_NORTH);
         List<Path> pictures = new ArrayList<>();
         pictures.add(scene.capture("f21_float_" + species, id));
 
@@ -256,7 +266,16 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
             this.faults.add(species + " never plays its swim clip");
         }
         scene.discard(id);
-        checkDry(scene, pictures, species, MIDDLE_Z, swimmer.dryShare);
+        checkDry(scene, pictures, species, MIDDLE_Z, swimmer.leastDryShare, swimmer.mostDryShare);
+    }
+
+    /**
+     * Makes a box higher until its middle, where the camera is, lies above the surface. From below
+     * the camera would see the dry part of the animal through the water.
+     */
+    private static AABB aboveSurface(AABB box) {
+        double top = Math.max(box.maxY, 2 * (SURFACE + CAMERA_OVER_SURFACE) - box.minY);
+        return box.setMaxY(top);
     }
 
     /** Waits until the animal is at rest at its line, and looks at its clips in each tick. */
@@ -320,17 +339,22 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
 
     /** Counts the animal above the water in each picture. The animal is gone, the camera is not. */
     private void checkDry(
-            AnimalScene scene, List<Path> pictures, String species, double z, double leastShare) {
+            AnimalScene scene,
+            List<Path> pictures,
+            String species,
+            double z,
+            double leastShare,
+            double mostShare) {
         Path empty = scene.capture("f21_water_" + species);
         for (Path picture : pictures) {
             double share = shareAboveSurface(scene, picture, empty, z);
             scene.note(
                     "  %s: %.4f of the picture is animal above the water"
                             .formatted(picture.getFileName(), share));
-            if (share < leastShare) {
+            if (share < leastShare || share > mostShare) {
                 this.faults.add(
-                        "%s shows only %.4f of animal above the water, not %.4f"
-                                .formatted(picture.getFileName(), share, leastShare));
+                        "%s shows %.4f of animal above the water, not %.4f to %.4f"
+                                .formatted(picture.getFileName(), share, leastShare, mostShare));
             }
         }
     }
@@ -394,26 +418,32 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
 
     /**
      * The adults, how deep the feet of each are under the surface (its waterline times its height),
-     * and the least part of a picture that is animal above the water: about half of what the first
-     * run showed, and nine tenths of it for the Triceratops and the Brachiosaurus, so that both
-     * fail when they float with half their height under water.
+     * and the least and the most part of a picture that is animal above the water: about nine
+     * tenths and twelve tenths of what a run shows. Each fails when it floats with half its height
+     * under water: the Triceratops and the Brachiosaurus too low, the others too high.
      */
     private enum Swimmer {
-        TYRANNOSAURUS(EntityInit.TYRANNOSAURUS_REX::get, 2.0, 0.045),
-        VELOCIRAPTOR(EntityInit.VELOCIRAPTOR::get, 1.05, 0.025),
-        DILOPHOSAURUS(EntityInit.DILOPHOSAURUS::get, 1.505, 0.04),
-        GALLIMIMUS(EntityInit.GALLIMIMUS::get, 1.65, 0.035),
-        TRICERATOPS(EntityInit.TRICERATOPS::get, 1.35, 0.134),
-        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 5.2206, 0.0165);
+        TYRANNOSAURUS(EntityInit.TYRANNOSAURUS_REX::get, 3.08, 0.02, 0.04),
+        VELOCIRAPTOR(EntityInit.VELOCIRAPTOR::get, 1.281, 0.02, 0.034),
+        DILOPHOSAURUS(EntityInit.DILOPHOSAURUS::get, 2.0468, 0.031, 0.046),
+        GALLIMIMUS(EntityInit.GALLIMIMUS::get, 2.112, 0.015, 0.024),
+        TRICERATOPS(EntityInit.TRICERATOPS::get, 1.35, 0.134, 0.19),
+        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 5.2206, 0.0165, 0.022);
 
         private final Supplier<EntityType<? extends Dinosaur>> type;
         private final double line;
-        private final double dryShare;
+        private final double leastDryShare;
+        private final double mostDryShare;
 
-        Swimmer(Supplier<EntityType<? extends Dinosaur>> type, double line, double dryShare) {
+        Swimmer(
+                Supplier<EntityType<? extends Dinosaur>> type,
+                double line,
+                double leastDryShare,
+                double mostDryShare) {
             this.type = type;
             this.line = line;
-            this.dryShare = dryShare;
+            this.leastDryShare = leastDryShare;
+            this.mostDryShare = mostDryShare;
         }
 
         private String fileName() {

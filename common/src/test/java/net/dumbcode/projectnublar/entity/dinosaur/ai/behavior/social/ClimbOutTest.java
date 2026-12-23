@@ -45,15 +45,15 @@ class ClimbOutTest {
     private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final Predicate<BlockState> NEVER = state -> false;
 
-    /** The feet of an adult Tyrannosaurus at its waterline: 2 under the surface at 63.889. */
-    private static final double FLOATING = 63 + 8.0 / 9.0 - 2;
+    /** The feet of an adult Tyrannosaurus at its waterline: 3.08 under the surface at 63.889. */
+    private static final double FLOATING = 63 + 8.0 / 9.0 - 3.08;
 
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
     }
 
-    /** The lift is 3.111: six ticks of 0.5 and one of 0.111. */
+    /** The lift is 4.191. It is longer than 3.5, so it is seven equal ticks. */
     @Test
     void aBankAtSixtyFiveIsReachedFromTheFloatingFeet() {
         Blocky world = bank(65);
@@ -65,10 +65,9 @@ class ClimbOutTest {
 
         List<Vec3> motions = climb(world, kick, box(FLOATING, 0.1));
         assertEquals(8, motions.size());
-        for (int tick = 0; tick < 6; tick++) {
-            assertMotion(0, 0.5, motions.get(tick));
+        for (int tick = 0; tick < 7; tick++) {
+            assertMotion(0, (65 - FLOATING) / 7, motions.get(tick));
         }
-        assertMotion(0, 1.0 / 9.0, motions.get(6));
         assertMotion(0.2, 0, motions.get(7));
     }
 
@@ -88,7 +87,7 @@ class ClimbOutTest {
         Kick kick = plan(world, FLOATING, STEP, 0.1);
         assertNotNull(kick);
         assertEquals(64.5, kick.ledgeY(), EXACT);
-        assertEquals(6, kick.liftTicks());
+        assertEquals(7, kick.liftTicks());
 
         AABB box = box(FLOATING, 0.1);
         for (Vec3 motion : climb(world, kick, box)) {
@@ -120,36 +119,56 @@ class ClimbOutTest {
         assertNull(plan(world, FLOATING, STEP, 0.54));
     }
 
+    /** The lift is 3.111: six ticks of 0.5 and one of 0.111. */
+    @Test
+    void aShortLiftRisesHalfABlockInATick() {
+        double feet = 65 - 3 - 1.0 / 9.0;
+        Kick kick = plan(bank(65), feet, STEP, 0.1);
+        assertNotNull(kick);
+        assertEquals(7, kick.liftTicks());
+
+        List<Vec3> motions = climb(bank(65), kick, box(feet, 0.1));
+        for (int tick = 0; tick < 6; tick++) {
+            assertMotion(0, 0.5, motions.get(tick));
+        }
+        assertMotion(0, 1.0 / 9.0, motions.get(6));
+    }
+
     /**
-     * A lift of 4.5 takes 9 ticks. At exactly 0.4 blocks the box only touches the bank after two
-     * ticks, so it needs a third one; from 0.3 blocks it needs two.
+     * The longest lift still leaves three ticks to cross. At exactly 0.4 blocks the box only
+     * touches the bank after two ticks, so it needs a third one.
      */
     @Test
-    void aLiftOfNineTicksWithABankTwoTicksAwayGivesNoKick() {
-        assertNull(plan(bank(65), 60.5, STEP, 0.4));
-        assertNull(plan(bank(65), 60.5, STEP, 0.3));
-        // Half a block higher the same bank is in time: 8 ticks up and 2 to cross.
-        Kick kick = plan(bank(65), 61, STEP, 0.3);
+    void theLongestLiftTakesSevenTicksAndLeavesThreeToCross() {
+        double feet = 65 - ClimbOut.MAX_LIFT;
+        Kick kick = plan(bank(65), feet, STEP, 0.4);
         assertNotNull(kick);
-        assertEquals(8, kick.liftTicks());
-        assertEquals(2, kick.crossingTicks());
+        assertEquals(7, kick.liftTicks());
+        assertEquals(3, kick.crossingTicks());
+        assertEquals(ClimbOut.MAX_TICKS, climb(bank(65), kick, box(feet, 0.4)).size());
+    }
+
+    /**
+     * Seven equal ticks add up to a height a rounding error off, and the body would hit the edge.
+     */
+    @Test
+    void theFeetEndExactlyAtTheLedge() {
+        for (double lift = 3.5; lift < ClimbOut.MAX_LIFT; lift += 0.01) {
+            double feet = 65 - lift;
+            ClimbOut climb = new ClimbOut(plan(bank(65), feet, STEP, 0.1));
+            for (int tick = 0; tick < 7; tick++) {
+                feet += climb.nextMotion(feet).y;
+            }
+            assertEquals(65, feet, 0, "a lift of " + lift);
+        }
     }
 
     @Test
-    void withABankOneTickAwayItIsAccepted() {
-        Kick kick = plan(bank(65), 60.5, STEP, 0.1);
-        assertNotNull(kick);
-        assertEquals(9, kick.liftTicks());
-        assertEquals(1, kick.crossingTicks());
-        assertEquals(10, climb(bank(65), kick, box(60.5, 0.1)).size());
+    void aLiftOfFivePointThreeBlocksGivesNoKick() {
+        assertNull(plan(bank(65), 59.7, STEP, 0.1));
     }
 
-    @Test
-    void aLiftOfFourPointSixBlocksGivesNoKick() {
-        assertNull(plan(bank(65), 60.4, STEP, 0.1));
-    }
-
-    /** The feet are at 62.5: from 61.889 the lift would be 4.611, which takes 10 ticks. */
+    /** The feet are at 62.5: from 60.809 the lift would be 5.691, which is too high. */
     @Test
     void withAStepOfTwoAndAHalfABankAtSixtySixAndAHalfIsReached() {
         Blocky world = bank(66);
@@ -157,7 +176,7 @@ class ClimbOutTest {
         Kick kick = plan(world, 62.5, 2.5, 0.1);
         assertNotNull(kick);
         assertEquals(66.5, kick.ledgeY(), EXACT);
-        assertEquals(8, kick.liftTicks());
+        assertEquals(7, kick.liftTicks());
         assertNull(plan(world, FLOATING, 2.5, 0.1));
         assertNull(plan(world, 62.5, STEP, 0.1));
     }

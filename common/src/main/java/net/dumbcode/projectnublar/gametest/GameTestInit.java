@@ -2139,8 +2139,8 @@ public final class GameTestInit {
                 () -> WaterGameTests::theWadingSpeedGoesAtTheEndOfTheWade);
         TEST_FUNCTIONS.register("aswimmerwithajumpinputineachtickstaysatitsline",
                 () -> WaterGameTests::aSwimmerWithAJumpInputInEachTickStaysAtItsLine);
-        TEST_FUNCTIONS.register("aswimmerloadedatdepth1point7stillswimsandagroundedonewades",
-                () -> WaterGameTests::aSwimmerLoadedAtDepth1Point7StillSwimsAndAGroundedOneWades);
+        TEST_FUNCTIONS.register("aswimmerloadedbetweenitsdepthsstillswimsandagroundedonewades",
+                () -> WaterGameTests::aSwimmerLoadedBetweenItsDepthsStillSwimsAndAGroundedOneWades);
         TEST_FUNCTIONS.register("aloadedswimmerhasitsswimflagbeforeitsfirsttick",
                 () -> WaterGameTests::aLoadedSwimmerHasItsSwimFlagBeforeItsFirstTick);
         TEST_FUNCTIONS.register("aloadedswimmerwhosewaterisgonehasnoswimflagafteritsfirsttick",
@@ -2273,6 +2273,8 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("anadulttyrannosaurusinathreedeeppondclimbsoutwithin600ticks",
                 () -> ClimbOutGameTests
                         ::anAdultTyrannosaurusInAThreeDeepPondClimbsOutWithin600Ticks);
+        TEST_FUNCTIONS.register("anadulttyrannosaurusinafourdeeppondclimbsoutwithalongrise",
+                () -> ClimbOutGameTests::anAdultTyrannosaurusInAFourDeepPondClimbsOutWithALongRise);
         TEST_FUNCTIONS.register("itstandsonthebankwithintenticksofthekickandneveroverlapsit",
                 () -> ClimbOutGameTests
                         ::itStandsOnTheBankWithinTenTicksOfTheKickAndNeverOverlapsIt);

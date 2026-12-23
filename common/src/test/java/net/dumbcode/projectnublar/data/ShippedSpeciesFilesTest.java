@@ -24,10 +24,13 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.EntityTypes;
@@ -144,6 +147,50 @@ class ShippedSpeciesFilesTest {
         double brachiosaurus = surfaceAboveFeet("brachiosaurus");
         assertTrue(brachiosaurus < lowestBack - 0.05 && brachiosaurus > lowestBack - 0.2,
                 "The water is " + brachiosaurus + " blocks above the feet, the back " + lowestBack);
+    }
+
+    /**
+     * About the upper third of the trunk of a two-legged swimmer is dry, and its nostrils are well above the water.
+     * The heights of the hips are measured in the main idle clip, the lowest nostril in that and in the swim clip.
+     */
+    @Test
+    void theFourTwoLeggedSpeciesShowTheUpperThirdOfTheTrunk() throws IOException {
+        assertFloatsLow("tyrannosaurus_rex", 1.91, 3.52, 3.33);
+        assertFloatsLow("velociraptor", 0.87, 1.48, 1.39);
+        assertFloatsLow("dilophosaurus", 1.29, 2.42, 2.50);
+        assertFloatsLow("gallimimus", 1.65, 2.38, 2.75);
+    }
+
+    /**
+     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height, still
+     * swims in a steep pond whose bank is too high for its step.
+     */
+    @Test
+    void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
+        assertSwimsAtLargestSize("tyrannosaurus_rex", 3);
+        assertSwimsAtLargestSize("dilophosaurus", 2);
+        assertSwimsAtLargestSize("gallimimus", 2);
+    }
+
+    private static void assertSwimsAtLargestSize(String name, int pondBlocks) throws IOException {
+        SpeciesData data = species(name);
+        double height = 1.08 * data.growth().baseHeightBlocks();
+        SpeciesData.Body body = data.body().orElseThrow();
+        WeightClass weightClass = WeightClassReloadListener.builtIn().byName(body.weightClass()).orElseThrow();
+        double entry = WaterMotion.swimEntryDepth(BodyProfile.of(weightClass, body).wadeShare(), height);
+        double depth = pondBlocks - 1.0 / 9.0;
+        WaterMotion.Column pond = new WaterMotion.Column(
+                depth, false, WaterMotion.Surface.OPEN, depth, Double.NaN, pondBlocks);
+        assertEquals(WaterMotion.Mode.SWIM, WaterMotion.classify(pond, entry),
+                name + " wades up to " + entry + " in a pond " + depth + " deep");
+    }
+
+    private static void assertFloatsLow(String name, double hipsBottom, double hipsTop, double nostril)
+            throws IOException {
+        double surface = surfaceAboveFeet(name);
+        double dryShare = (hipsTop - surface) / (hipsTop - hipsBottom);
+        assertTrue(dryShare > 0.25 && dryShare < 0.4, name + " shows " + dryShare + " of its hips");
+        assertTrue(nostril - surface > 0.1, name + " has its nostrils " + (nostril - surface) + " above the water");
     }
 
     /** The height of the water at an adult that floats, in blocks above its feet. */

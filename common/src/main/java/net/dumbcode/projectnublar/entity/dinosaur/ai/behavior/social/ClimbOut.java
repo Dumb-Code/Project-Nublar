@@ -24,12 +24,15 @@ import org.jetbrains.annotations.Nullable;
  * so the body never enters a block. One object is one kick.
  *
  * <p>The feet end at most one step above the top of the highest water block. The limit counts from
- * the water and not from the feet, because an adult Tyrannosaurus floats with its feet 2 blocks
- * under the surface.
+ * the water and not from the feet, because an adult Tyrannosaurus floats with its feet 3.1 blocks
+ * under the surface. A long rise is faster, so that it takes no more ticks than a short one.
  */
 public final class ClimbOut implements BodyMove {
-    /** The rise in one tick, in blocks (start value). */
+    /** The slowest rise in one tick, in blocks (start value). */
     static final double RISE_PER_TICK = 0.5;
+
+    /** The ticks of a rise that is longer than this many ticks of {@link #RISE_PER_TICK}. */
+    static final int LONG_RISE_TICKS = 7;
 
     /** The level move in one tick, in blocks (start value). */
     static final double CROSSING_PER_TICK = 0.2;
@@ -43,8 +46,12 @@ public final class ClimbOut implements BodyMove {
     /** The longest level move of a kick, in blocks: 0.6. */
     private static final double KICK_REACH = MAX_CROSSING_TICKS * CROSSING_PER_TICK;
 
-    /** The highest rise that leaves a tick to cross. */
-    static final double MAX_LIFT = (MAX_TICKS - 1) * RISE_PER_TICK;
+    /**
+     * The highest rise, in blocks. A Tyrannosaurus up to 5.3 blocks high gets onto a bank one block
+     * over the water. A Brachiosaurus of base height, 12.43 blocks, gets onto no bank, and one
+     * under 12.2 blocks onto a bank level with the water block.
+     */
+    static final double MAX_LIFT = 5.25;
 
     /** A body stands on a block that is this near under it, in blocks. */
     private static final double STAND_REACH = 0.05;
@@ -67,10 +74,12 @@ public final class ClimbOut implements BodyMove {
      *
      * @param ledgeY the height at which the body stands on it
      * @param direction the level direction to the ledge, 1 long
+     * @param risePerTick the rise in one tick, in blocks
      * @param liftTicks the ticks of the rise
      * @param crossingTicks the ticks of the level move until the body is over the ledge
      */
-    record Kick(double ledgeY, Vec3 direction, int liftTicks, int crossingTicks) {}
+    record Kick(
+            double ledgeY, Vec3 direction, double risePerTick, int liftTicks, int crossingTicks) {}
 
     // The test before the kick.
 
@@ -158,12 +167,13 @@ public final class ClimbOut implements BodyMove {
             double lift = highestLift - dropToGround(level, animal, over, highestLift, readAsAir);
             // Ground at the feet or below them is the floor of the pond.
             if (lift > TOUCH) {
-                int liftTicks = Mth.ceil((lift - TOUCH) / RISE_PER_TICK);
+                double risePerTick = Math.max(RISE_PER_TICK, lift / LONG_RISE_TICKS);
+                int liftTicks = Mth.ceil((lift - TOUCH) / risePerTick);
                 boolean isPossible =
-                        liftTicks + crossing <= MAX_TICKS
+                        lift <= MAX_LIFT + TOUCH
                                 && isFree(level, animal, box.expandTowards(0, lift, 0), readAsAir);
                 return isPossible
-                        ? new Kick(box.minY + lift, direction, liftTicks, crossing)
+                        ? new Kick(box.minY + lift, direction, risePerTick, liftTicks, crossing)
                         : null;
             }
         }
@@ -216,8 +226,10 @@ public final class ClimbOut implements BodyMove {
         this.ticks++;
         double lift = this.kick.ledgeY() - feetY;
         this.isRising = lift > TOUCH;
+        // The last tick takes the exact rest: feet a rounding error under the ledge hit its side.
+        double rise = this.kick.risePerTick();
         return this.isRising
-                ? new Vec3(0, Math.min(RISE_PER_TICK, lift), 0)
+                ? new Vec3(0, lift <= rise + TOUCH ? lift : rise, 0)
                 : this.kick.direction().scale(CROSSING_PER_TICK);
     }
 

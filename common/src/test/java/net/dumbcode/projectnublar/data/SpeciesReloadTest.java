@@ -520,7 +520,7 @@ class SpeciesReloadTest {
                 WeightClassReloadListener.builtIn(), lines);
 
         assertEquals(35, loaded.stats().maxHealth(), 1.0E-9, "the built-in file's health");
-        assertEquals(new BodyProfile(425, 6, 0.55, 0.5), loaded.bodyProfile());
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
         assertEquals(1, lines.errors().size(), lines.toString());
         String line = lines.errors().getFirst();
         assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
@@ -545,7 +545,7 @@ class SpeciesReloadTest {
                 WeightClassReloadListener.builtIn(), lines);
 
         assertEquals(99, loaded.stats().maxHealth(), 1.0E-9, "the pack file's health");
-        assertEquals(new BodyProfile(425, 6, 0.55, 0.5), loaded.bodyProfile());
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
         assertEquals(1, lines.infos().size(), lines.toString());
         assertTrue(lines.infos().getFirst().contains("projectnublar:velociraptor"),
                 lines.toString());
@@ -600,7 +600,7 @@ class SpeciesReloadTest {
         for (JsonObject file : List.of(shippedFile(VELOCIRAPTOR_FILE), withNoBody)) {
             SpeciesData loaded = decodeShipped(VELOCIRAPTOR_FILE, file, ONLY_LIGHT,
                     new BodyLines());
-            assertEquals(new BodyProfile(425, 7, 0.6, 0.5), loaded.bodyProfile());
+            assertEquals(new BodyProfile(425, 7, 0.6, 0.61), loaded.bodyProfile());
         }
     }
 
@@ -614,7 +614,7 @@ class SpeciesReloadTest {
         SpeciesData loaded = decodeShipped(Identifier.fromNamespaceAndPath("otherpack", "raptor"),
                 velociraptor, WeightClassReloadListener.builtIn(), lines);
 
-        assertEquals(new BodyProfile(425, 6, 0.55, 0.5), loaded.bodyProfile());
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
         assertEquals(1, lines.infos().size(), lines.toString());
         assertTrue(lines.infos().getFirst().contains("otherpack:raptor"), lines.toString());
         assertEquals(List.of(), lines.errors());

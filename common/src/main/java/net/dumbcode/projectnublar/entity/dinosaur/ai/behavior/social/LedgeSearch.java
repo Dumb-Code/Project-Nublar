@@ -36,7 +36,7 @@ final class LedgeSearch {
     /** How far from the animal the search goes, in blocks. */
     private static final int BLOCKS_OUT = 12;
 
-    private static final int BLOCKS_UP = 4;
+    private static final int BLOCKS_UP = 6;
 
     /** The ledges of one search, and the most path searches that it costs. */
     private static final int MAX_LEDGES = 6;

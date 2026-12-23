@@ -68,8 +68,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The heights of the adults, in blocks: Tyrannosaurus 4.0, Velociraptor 2.1, Gallimimus 3.3,
  * Triceratops 3.0 and Brachiosaurus 12.43; a hatchling has 8 % of it. An animal wades in water up
- * to 0.55 of its height and floats with half its height under water, the Triceratops with 0.45 and
- * the Brachiosaurus with 0.42 of it.
+ * to its wade share of this height and floats with its waterline share of it under water:
+ * Tyrannosaurus 0.55 and 0.77, Velociraptor 0.55 and 0.61, Dilophosaurus 0.55 and 0.68, Gallimimus
+ * 0.52 and 0.64, Triceratops 0.55 and 0.45, Brachiosaurus 0.55 and 0.42.
  */
 public final class WaterGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -79,10 +80,11 @@ public final class WaterGameTests {
     private static final float AHEAD = -90F;
 
     // The waterline of each animal times its height: how deep its feet are when it floats.
-    private static final double TYRANNOSAURUS_LINE = 2.0;
-    private static final double GALLIMIMUS_LINE = 1.65;
+    private static final double TYRANNOSAURUS_LINE = 3.08;
+    private static final double DILOPHOSAURUS_LINE = 2.0468;
+    private static final double GALLIMIMUS_LINE = 2.112;
     private static final double TRICERATOPS_LINE = 1.35;
-    private static final double VELOCIRAPTOR_LINE = 1.05;
+    private static final double VELOCIRAPTOR_LINE = 1.281;
     private static final double HATCHLING_LINE = 0.108;
 
     private static final double LINE_TOLERANCE = 0.05;
@@ -331,7 +333,7 @@ public final class WaterGameTests {
 
     /**
      * The depth is 1.70 and 1.89 by turns, then 1.51 for 3 blocks, then 0.51. It starts to swim
-     * above 1.815 and wades again below 1.452. It wants to run, but swims at the pace of its walk.
+     * above 1.716 and wades again below 1.373. It wants to run, but swims at the pace of its walk.
      */
     public static void aGallimimusOnARaggedBankChangesModeExactlyTwice(GameTestHelper helper) {
         Pond bank = Pond.pit(helper, 2, 16, 10, 14, 2);
@@ -370,7 +372,7 @@ public final class WaterGameTests {
                 .thenSucceed();
     }
 
-    /** The ledge is 0.89 under the surface and 0.16 above the feet of the swimmer. */
+    /** The ledge is 0.89 under the surface and 0.39 above the feet of the swimmer. */
     public static void aSwimmingVelociraptorStepsUpALedgeUnderTheSurface(GameTestHelper helper) {
         Pond pond = Pond.pit(helper, 4, 17, 10, 14, 3);
         for (int x = 9; x <= 17; x++) {
@@ -394,15 +396,15 @@ public final class WaterGameTests {
     }
 
     /**
-     * It is 1.7 blocks high, so its feet are 0.85 under the surface. Its step of 1 block would
+     * It is 1.4 blocks high, so its feet are 0.854 under the surface. Its step of 1 block would
      * carry it onto the bank, 0.11 above the surface; only the climb-out may do that.
      */
     public static void aSmallSwimmerDoesNotStepOutOntoTheBank(GameTestHelper helper) {
         Pond pond = Pond.pit(helper, 6, 12, 10, 14, 3);
-        double line = pond.surface() - 0.85;
+        double line = pond.surface() - 0.854;
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur small = walker(helper, type, 0.79, 12, line, 12.5);
-        assertNear(helper, small.getBbHeight(), 1.7, 0.02, "its height");
+        Dinosaur small = walker(helper, type, 0.632, 12, line, 12.5);
+        assertNear(helper, small.getBbHeight(), 1.4, 0.02, "its height");
         helper.startSequence()
                 .thenExecuteFor(
                         WATCH_TICKS,
@@ -551,16 +553,16 @@ public final class WaterGameTests {
 
     // The first mode, saving and loading.
 
-    /** 1.70 deep, between the two depths of a Gallimimus: how it goes on depends on its feet. */
-    public static void aSwimmerLoadedAtDepth1Point7StillSwimsAndAGroundedOneWades(
+    /** 1.51 deep, between the two depths of a Triceratops: how it goes on depends on its feet. */
+    public static void aSwimmerLoadedBetweenItsDepthsStillSwimsAndAGroundedOneWades(
             GameTestHelper helper) {
         Pond pond = Pond.pit(helper, 5, 16, 10, 14, 2);
         for (int x = 5; x <= 16; x++) {
-            pond.fillRow(x, FLOOR_Y - 2, trapdoor());
+            pond.fillRow(x, FLOOR_Y - 2, pickles(3));
         }
-        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        double floor = pond.floor() + 3.0 / 16.0;
-        Dinosaur swimmer = walker(helper, type, 1, 7.5, pond.surface() - GALLIMIMUS_LINE, 12.5);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        double floor = pond.floor() + 6.0 / 16.0;
+        Dinosaur swimmer = walker(helper, type, 1, 7.5, pond.surface() - TRICERATOPS_LINE, 12.5);
         Dinosaur wader = wader(helper, type, 13.5, floor, 12.5);
         Dinosaur[] loaded = new Dinosaur[2];
         Runnable look =
@@ -572,8 +574,8 @@ public final class WaterGameTests {
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
-                            loaded[0] = reload(helper, swimmer);
-                            loaded[1] = reload(helper, wader);
+                            loaded[0] = reload(helper, type, swimmer);
+                            loaded[1] = reload(helper, type, wader);
                         })
                 .thenExecuteAfter(1, look)
                 .thenExecuteAfter(MORE_TICKS, look)
@@ -592,7 +594,8 @@ public final class WaterGameTests {
                         () -> {
                             helper.assertFalse(swimmer.isWaterTired(), "a new animal is tired");
                             swimmer.setWaterTired(true);
-                            Dinosaur loaded = reload(helper, swimmer);
+                            Dinosaur loaded =
+                                    reload(helper, EntityInit.VELOCIRAPTOR.get(), swimmer);
                             helper.assertTrue(hasSwimFlag(loaded), "no swim flag after the load");
                             helper.assertTrue(loaded.isWaterTired(), "it is no longer tired");
                             assertMode(helper, loaded, Mode.UNSET);
@@ -612,7 +615,7 @@ public final class WaterGameTests {
                         MORE_TICKS,
                         () -> {
                             pond.drain();
-                            loaded[0] = reload(helper, swimmer);
+                            loaded[0] = reload(helper, EntityInit.VELOCIRAPTOR.get(), swimmer);
                             helper.assertTrue(hasSwimFlag(loaded[0]), "no flag after the load");
                         })
                 .thenExecuteAfter(
@@ -684,13 +687,13 @@ public final class WaterGameTests {
                 .thenSucceed();
     }
 
-    /** The same push with a block 0.16 blocks above its box. */
+    /** The same push with a block 0.15 blocks above its box. */
     public static void aStoneBlockAboveTheSwimmerStopsItWithNoUpwardMotionAfterTheFirstTick(
             GameTestHelper helper) {
         Pond tank = Pond.tank(helper, 7, 16, 8, 15, 5);
-        double line = tank.surface() - GALLIMIMUS_LINE;
-        Dinosaur swimmer = walker(helper, EntityInit.GALLIMIMUS.get(), 1, 12.5, line, 12.5);
-        // The box is 2.6 high, so its top is 0.95 above the surface and 0.16 below this block.
+        double line = tank.surface() - DILOPHOSAURUS_LINE;
+        Dinosaur swimmer = walker(helper, EntityInit.DILOPHOSAURUS.get(), 1, 12.5, line, 12.5);
+        // The box is 3.01 high, so its top is 0.96 above the surface and 0.15 below this block.
         tank.set(new BlockPos(12, tank.topY() + 2, 12), Blocks.STONE.defaultBlockState());
         double[] lastY = new double[1];
         helper.startSequence()
@@ -699,7 +702,7 @@ public final class WaterGameTests {
                         1,
                         () -> {
                             lastY[0] = swimmer.getY();
-                            assertNear(helper, lastY[0], line + 0.161, 0.01, "its feet");
+                            assertNear(helper, lastY[0], line + 0.148, 0.01, "its feet");
                         })
                 .thenExecuteFor(
                         60,
@@ -917,7 +920,7 @@ public final class WaterGameTests {
         CountingLevel level = new CountingLevel(helper.getLevel());
         WaterMotion.Column column =
                 WaterProbe.probe(
-                        level, swimmer.blockPosition(), 1.815, 3.3, ThinCover.readAsAir(swimmer));
+                        level, swimmer.blockPosition(), 1.716, 3.3, ThinCover.readAsAir(swimmer));
         helper.assertValueEqual(column, swimmer.waterColumn(), "the column of the animal");
         return level.reads;
     }
@@ -927,7 +930,7 @@ public final class WaterGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos far = helper.absolutePos(BlockPos.ZERO).offset(100_000, 0, 0);
         helper.assertFalse(level.isLoaded(far), "the far chunk is loaded before the probe");
-        WaterMotion.Column column = WaterProbe.probe(level, far, 1.815, 3.3, state -> false);
+        WaterMotion.Column column = WaterProbe.probe(level, far, 1.716, 3.3, state -> false);
         helper.assertTrue(column.surface() == Surface.NONE, "water in a far chunk");
         helper.assertFalse(level.isLoaded(far), "the probe loaded the far chunk");
         helper.succeed();
@@ -1106,7 +1109,7 @@ public final class WaterGameTests {
      */
     public static void anAdultTyrannosaurusSwimsToAPlayerInAStillBoat(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        Pond pond = Pond.pit(helper, 4, 15, 1, 22, 3);
+        Pond pond = Pond.pit(helper, 4, 15, 1, 22, 4);
         Dinosaur hunter =
                 GrowthGameTests.spawn(
                         helper, EntityInit.TYRANNOSAURUS_REX.get(), LandPathGameTests.START, 1);
@@ -1258,7 +1261,7 @@ public final class WaterGameTests {
     /** It is 0.94 wide, so it would fit into the boat, and there is no seat left. */
     public static void aSwimmingDilophosaurusIsStoppedByAFullBoat(GameTestHelper helper) {
         Pond tank = Pond.tank(helper, 3, 20, 8, 16, 5);
-        double line = tank.surface() - TRICERATOPS_LINE;
+        double line = tank.surface() - DILOPHOSAURUS_LINE;
         Dinosaur swimmer = walker(helper, EntityInit.DILOPHOSAURUS.get(), 1, 5, line, 12.5);
         AbstractBoat boat = boatAhead(helper, EntityTypes.OAK_BOAT, swimmer, tank.surface());
         areStopped(helper, tank, List.of(swimmer), List.of(boat));
@@ -1342,7 +1345,7 @@ public final class WaterGameTests {
     public static void aBoatAtTheBankDoesNotStopTheClimbOut(GameTestHelper helper) {
         Pond pond =
                 new Pond(
-                        helper, new BlockPos(8, FLOOR_Y - 4, 8), new BlockPos(14, FLOOR_Y - 2, 16));
+                        helper, new BlockPos(8, FLOOR_Y - 5, 8), new BlockPos(14, FLOOR_Y - 2, 16));
         pond.fillAbove(Blocks.AIR.defaultBlockState());
         Dinosaur swimmer = tyrannosaurus(helper, 14, pond.surface() - TYRANNOSAURUS_LINE, 12.5);
         AbstractBoat boat = boat(helper, EntityTypes.OAK_BOAT, 14.3, pond.surface(), 12.5);
@@ -1473,18 +1476,12 @@ public final class WaterGameTests {
     }
 
     /** Saves an animal, and loads a new one from it at the same place, with no behaviours. */
-    private static Dinosaur reload(GameTestHelper helper, Dinosaur animal) {
+    private static Dinosaur reload(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, Dinosaur animal) {
         CompoundTag saved = GrowthGameTests.save(helper, animal);
         Vec3 at = animal.position();
-        EntityType<?> type = animal.getType();
         animal.discard();
-        Dinosaur loaded =
-                GrowthGameTests.load(
-                        helper,
-                        type == EntityInit.GALLIMIMUS.get()
-                                ? EntityInit.GALLIMIMUS.get()
-                                : EntityInit.VELOCIRAPTOR.get(),
-                        saved);
+        Dinosaur loaded = GrowthGameTests.load(helper, type, saved);
         loaded.snapTo(at.x, at.y, at.z, AHEAD, 0F);
         loaded.removeFreeWill();
         return loaded;

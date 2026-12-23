@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * case.
  *
  * <p>The pond is a pit of 7 x 7 blocks in the floor of the arena, with water 3 blocks deep, so the
- * floor is the bank. An adult Tyrannosaurus floats in it with its feet 2 blocks under the surface.
- * In most of the tests the climb-out is its only behaviour.
+ * floor is the bank. An adult Tyrannosaurus swims in it with its feet just at the ground. In most
+ * of the tests the climb-out is its only behaviour.
  */
 public final class ClimbOutGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -79,7 +79,13 @@ public final class ClimbOutGameTests {
     private static final int WAIT_TICKS = 200;
     private static final int TICK_TOLERANCE = 3;
     private static final int MAX_PATH_TESTS = 6;
-    private static final double RISE_PER_TICK = 0.5;
+
+    /** The rise of an adult Tyrannosaurus from the ground of the pond: 4 blocks in 7 ticks. */
+    private static final double RISE_PER_TICK = 4.0 / 7;
+
+    /** Its rise from its waterline, over deeper water: 4.19 blocks in 7 ticks. */
+    private static final double LONG_RISE_PER_TICK = 0.6;
+
     private static final double STAND_REACH = 0.05;
     private static final double BANK_GAP = 0.1;
     private static final double TOLERANCE = 1.0E-4;
@@ -106,6 +112,33 @@ public final class ClimbOutGameTests {
                 .thenWaitUntil(() -> assertSwims(helper, animal))
                 .thenWaitUntil(() -> assertOnBank(helper, animal))
                 .thenExecute(() -> end(helper, animal))
+                .thenSucceed();
+    }
+
+    /** It floats with its feet 3.08 under the surface, so its way up is the longest one. */
+    public static void anAdultTyrannosaurusInAFourDeepPondClimbsOutWithALongRise(
+            GameTestHelper helper) {
+        POND.dig(helper, WATER_Y, DEPTH + 1);
+        Climber animal = Climber.spawn(helper, MIDDLE);
+        KickWatch watch = new KickWatch(helper, animal, LONG_RISE_PER_TICK);
+        double[] startFeet = new double[1];
+        helper.onEachTick(() -> {
+            if (operation(animal) == MoveOperation.NONE && watch.kickTick < 0) {
+                startFeet[0] = feet(helper, animal);
+            }
+            watch.look();
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(watch.kickTick >= 0, "no kick started"))
+                .thenExecuteAfter(
+                        KICK_TICKS,
+                        () -> {
+                            double rise = FLOOR_Y - startFeet[0];
+                            helper.assertTrue(rise > 4.1, "it rose only " + rise + " blocks");
+                            assertNoOperation(helper, animal);
+                            assertOnBank(helper, animal);
+                            end(helper, animal);
+                        })
                 .thenSucceed();
     }
 
@@ -712,12 +745,18 @@ public final class ClimbOutGameTests {
     private static final class KickWatch {
         private final GameTestHelper helper;
         private final Dinosaur animal;
+        private final double mostRise;
         private double lastFeet;
         private long kickTick = -1;
 
         KickWatch(GameTestHelper helper, Dinosaur animal) {
+            this(helper, animal, RISE_PER_TICK);
+        }
+
+        KickWatch(GameTestHelper helper, Dinosaur animal, double mostRise) {
             this.helper = helper;
             this.animal = animal;
+            this.mostRise = mostRise;
             this.lastFeet = feet(helper, animal);
         }
 
@@ -730,7 +769,7 @@ public final class ClimbOutGameTests {
             }
             double feet = feet(this.helper, this.animal);
             this.helper.assertTrue(
-                    feet - this.lastFeet <= RISE_PER_TICK + TOLERANCE,
+                    feet - this.lastFeet <= this.mostRise + TOLERANCE,
                     "it rose from " + this.lastFeet + " to " + feet + " in one tick");
             this.helper.assertTrue(
                     feet <= FLOOR_Y + STAND_REACH, "its feet are above the bank, at " + feet);
@@ -750,7 +789,11 @@ public final class ClimbOutGameTests {
     private record Pit(int firstX, int lastX, int firstZ, int lastZ) {
         /** Digs the pit and fills it with water up to a row. Stone lies round it. */
         void dig(GameTestHelper helper, int waterY) {
-            int lowest = waterY - DEPTH + 1;
+            dig(helper, waterY, DEPTH);
+        }
+
+        void dig(GameTestHelper helper, int waterY, int depth) {
+            int lowest = waterY - depth + 1;
             for (int y = lowest - 1; y < FLOOR_Y - 1; y++) {
                 fill(helper, y, 1, Blocks.STONE);
             }

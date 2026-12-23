@@ -496,11 +496,15 @@ public final class WaterNodes {
                 && this.roomAt(toX, y, fromZ) == EMPTY_ROOM;
     }
 
-    /** Returns the height of the feet of a body that swims at a node. */
+    /**
+     * Returns the height of the feet of a body that swims at a node: at its line, or on the ground
+     * where the water is not that deep.
+     */
     public double swimFeet(int x, int y, int z) {
         Column column = this.middleColumn(x, y, z);
         double surface = Double.isNaN(column.surfaceY()) ? column.waterTopY() : column.surfaceY();
-        return surface - this.body.waterline() * this.body.heightBlocks();
+        double line = surface - this.body.waterline() * this.body.heightBlocks();
+        return column.deep() ? line : Math.max(line, surface - column.depth());
     }
 
     private Column middleColumn(int x, int y, int z) {
