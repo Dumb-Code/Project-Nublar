@@ -1302,18 +1302,56 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
-    /** The roof went while the animal was not loaded: its first pass takes the whole size. */
-    public static void aFreedAnimalLoadsAtItsFullSize(GameTestHelper helper) {
+    /**
+     * The roof of a held Triceratops goes while it is not loaded. It loads at its saved size, and
+     * grows back over some seconds as if it had seen the roof go, not in one jump: a save keeps
+     * that the animal is held. A second save and load half way changes nothing. In all 34 passes
+     * add 0.06 blocks each, 2 % of the adult height.
+     */
+    public static void aFreedAnimalGrowsBackInSmallStepsAfterALoad(GameTestHelper helper) {
         placeRoof(helper, MIDDLE.above(), topSlab());
         Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
         animal.setGrowthFraction(1);
         CompoundTag saved = save(helper, animal);
         animal.discard();
         placeRoof(helper, MIDDLE.above(), Blocks.AIR.defaultBlockState());
-        Dinosaur loaded = load(helper, EntityInit.TRICERATOPS.get(), saved);
-        assertNear(helper, loaded.getBbHeight(), 0.96, TOLERANCE, "the height with no tick");
+
+        Dinosaur[] loaded = {load(helper, EntityInit.TRICERATOPS.get(), saved)};
+        double[] height = {BodyMass.heightBlocks(loaded[0])};
+        int[] steps = new int[1];
+        Runnable countStep =
+                () -> {
+                    double added = BodyMass.heightBlocks(loaded[0]) - height[0];
+                    helper.assertTrue(added <= 0.02 * 3 + 1.0E-9, "one pass added " + added);
+                    height[0] += added;
+                    steps[0] += added > 0 ? 1 : 0;
+                };
+        assertNear(helper, height[0], 0.96, TOLERANCE, "the height with no tick");
         helper.startSequence()
-                .thenExecuteAfter(SETTLE_TICKS, () -> checkAdultTriceratops(helper, loaded))
+                .thenExecuteFor(SETTLE_TICKS, countStep)
+                .thenExecute(() ->
+                        assertNear(helper, height[0], 1.02, TOLERANCE, "after its first pass"))
+                .thenExecuteFor(16 * GrowthCurve.PASS_TICKS, countStep)
+                .thenExecute(() -> {
+                    // A pass can fall into the tick in which thenExecuteFor ends, unchecked.
+                    countStep.run();
+                    helper.assertTrue(
+                            height[0] > 1.5 && height[0] < 2.5, "not half way: " + height[0]);
+                    CompoundTag halfWay = save(helper, loaded[0]);
+                    loaded[0].discard();
+                    loaded[0] = load(helper, EntityInit.TRICERATOPS.get(), halfWay);
+                    assertNear(
+                            helper,
+                            BodyMass.heightBlocks(loaded[0]),
+                            height[0],
+                            0,
+                            "the height at the second load");
+                })
+                .thenExecuteFor(18 * GrowthCurve.PASS_TICKS, countStep)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(steps[0], 34, "the passes that added height");
+                    checkAdultTriceratops(helper, loaded[0]);
+                })
                 .thenSucceed();
     }
 

@@ -66,6 +66,9 @@ public final class GrowthPass {
     private static final String HEIGHT_IN_USE_KEY = "height_in_use";
     private static final String BASE_HEIGHT_KEY = "base_height";
 
+    /** Written only for a held animal ({@link State#held}). */
+    private static final String HELD_KEY = "held";
+
     /** {@link State#growthTicks} of an animal loaded from a save with no such key. */
     private static final long NO_GROWTH_TICKS = -1;
 
@@ -425,6 +428,7 @@ public final class GrowthPass {
         boolean hasSize = isKnown && !Double.isNaN(state.heightInUse);
         container.put(HEIGHT_IN_USE_KEY, Codec.DOUBLE, hasSize ? state.heightInUse : null);
         container.put(BASE_HEIGHT_KEY, Codec.DOUBLE, hasSize ? state.baseHeight : null);
+        container.put(HELD_KEY, Codec.BOOL, hasSize && state.held ? true : null);
     }
 
     /** Takes the growth out of the loaded container; the size waits for {@link #firstSize}. */
@@ -440,6 +444,8 @@ public final class GrowthPass {
         animal.growth().growthTicks =
                 container.get(GROWTH_TICKS_KEY, Codec.LONG).orElse(NO_GROWTH_TICKS);
         dropSize(animal);
+        // After dropSize, which clears it: a held animal goes on in small steps.
+        animal.growth().held = container.get(HELD_KEY, Codec.BOOL).orElse(false);
     }
 
     /** Leaves the animal with no size, so that its next size does not wait for room. */
@@ -473,8 +479,8 @@ public final class GrowthPass {
     }
 
     /**
-     * What the growth of one animal keeps between two passes. The height in use, its base height
-     * and the growth time are saved.
+     * What the growth of one animal keeps between two passes. The height in use, its base height,
+     * the growth time and whether the animal is held are saved.
      */
     static final class State {
         private final Runnable changes;
