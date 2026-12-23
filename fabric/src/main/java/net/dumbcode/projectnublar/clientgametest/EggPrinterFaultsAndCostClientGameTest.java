@@ -495,6 +495,9 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
         private static final double MILLIS_PER_SECOND = 1000;
         private static final double MIN_FRAME_SHARE = 0.9;
 
+        /** The tester's frame, which every frame gate is judged on (MachineCostClientGameTest). */
+        private static final double REFERENCE_FRAME_MS = MILLIS_PER_SECOND / 85;
+
         /** A little over 20 frames per second: a view at this pace waits for the ticks. */
         private static final double TICK_PACE_FPS = 25;
 
@@ -549,15 +552,17 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
         }
 
         void reportShare(String view, double without, double with) {
+            double share = REFERENCE_FRAME_MS / (REFERENCE_FRAME_MS + with - without);
             limit(
-                    without / with >= MIN_FRAME_SHARE,
-                    "Frame rate at %s: %.1f fps without the %s, %.1f fps with it, %.1f %%,"
-                            + " at least %.0f %%",
+                    share >= MIN_FRAME_SHARE,
+                    "Frame rate at %s: %.1f fps without the %s, %.1f fps with it, %.3f ms more in"
+                            + " a frame; that keeps %.1f %% of 85 fps, at least %.0f %%",
                     view,
                     MILLIS_PER_SECOND / without,
                     this.labels.machine(),
                     MILLIS_PER_SECOND / with,
-                    without / with * 100,
+                    with - without,
+                    share * 100,
                     MIN_FRAME_SHARE * 100);
         }
 
