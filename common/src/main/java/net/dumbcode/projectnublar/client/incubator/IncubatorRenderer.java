@@ -9,16 +9,24 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
+import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
-/** The placed parts, the glass dome and the leaves of the nest. Client render thread only. */
+/**
+ * The placed parts, the glass dome with its lift, the arm, and the nest with its leaves and eggs.
+ * Client render thread only.
+ */
 public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntity> {
     private static final MachineLook LOOK =
             new MachineLook(
@@ -32,8 +40,13 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
     /** The leaf strips that show while plant matter is in. */
     private static final String BEDDING_BONE = "bedding";
 
-    private static final DataTicket<Boolean> BEDDED =
+    static final DataTicket<Boolean> BEDDED =
             DataTicket.create("projectnublar_incubator_bedded", Boolean.class);
+
+    private static final RenderPassInfo.BoneUpdater<BlockEntityRenderState> HIDE_BEDDING =
+            (_, snapshots) ->
+                    snapshots.ifPresent(
+                            BEDDING_BONE, bone -> bone.skipRender(true).skipChildrenRender(true));
 
     /**
      * The lifted lid and the resting arm, which ends in front of its cell, by the machine's facing.
@@ -42,10 +55,12 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
             Shapes.rotateHorizontal(Shapes.box(-1.5, 0, -1, 1.5, 3, 1.5));
 
     private final Map<IncubatorBlockEntity, JoinedBox> boxes = new WeakHashMap<>();
+    private final ItemModelResolver itemModelResolver;
 
     /** Uses the shared renderer for the four-cell model. */
     public IncubatorRenderer(BlockEntityRendererProvider.Context context) {
         super(context, LOOK);
+        itemModelResolver = context.itemModelResolver();
     }
 
     /** The dome, whose pixels the opaque texture leaves out. */
@@ -54,18 +69,53 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         return GLASS;
     }
 
+    /**
+     * Takes whether the leaves of the nest show. GeckoLib calls this for each frame that draws the
+     * model, also far away, where {@link #addPoseData} is not called.
+     */
+    @Override
+    public void setMolangQueryValues(
+            IncubatorBlockEntity machine,
+            @Nullable Void relatedObject,
+            BlockEntityRenderState renderState,
+            float partialTick) {
+        renderState.addGeckolibData(BEDDED, machine.bedded());
+    }
+
+    /** Turns the model to the facing and hides the leaves of an empty nest at any distance. */
+    @Override
+    public void adjustRenderPose(RenderPassInfo<BlockEntityRenderState> pass) {
+        super.adjustRenderPose(pass);
+        if (!pass.getOrDefaultGeckolibData(BEDDED, true)) {
+            pass.addBoneUpdater(HIDE_BEDDING);
+        }
+    }
+
+    @Override
+    protected ScreenState createScreenState() {
+        return new IncubatorView();
+    }
+
     @Override
     protected void addPoseData(
             IncubatorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
-        renderState.addGeckolibData(BEDDED, machine.bedded());
+        IncubatorView view = (IncubatorView) renderState.getGeckolibData(SCREEN_STATE);
+        var level = machine.getLevel();
+        view.nest.sample(machine, level == null ? 0 : level.getGameTime(), partialTick);
     }
 
     @Override
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
-        if (!pass.getOrDefaultGeckolibData(BEDDED, true)) {
-            snapshots.ifPresent(
-                    BEDDING_BONE, bone -> bone.skipRender(true).skipChildrenRender(true));
-        }
+        IncubatorView view = (IncubatorView) pass.getGeckolibData(SCREEN_STATE);
+        view.nest.poseBones(snapshots);
+    }
+
+    /** Draws the eggs in the nest. They stay on the tray while the lid moves. */
+    @Override
+    protected void submitInside(
+            RenderPassInfo<BlockEntityRenderState> pass, SubmitNodeCollector tasks) {
+        IncubatorView view = (IncubatorView) pass.getGeckolibData(SCREEN_STATE);
+        view.nest.submit(itemModelResolver, pass.poseStack(), tasks, pass.packedLight());
     }
 
     /**
@@ -79,12 +129,20 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         // The superclass gives the same object until the machine's state changes.
         if (box == null || box.cells != cells) {
             Direction facing = machine.getBlockState().getValue(MachineBlock.FACING);
-            AABB reach = REACH.get(facing).bounds().move(machine.getBlockPos());
-            box = new JoinedBox(cells, cells.minmax(reach));
+            box = new JoinedBox(cells, withReach(cells, machine.getBlockPos(), facing));
             boxes.put(machine, box);
         }
         return box.joined;
     }
 
+    /** Returns the framework's box joined with the room of the lifted lid and the arm. */
+    static AABB withReach(AABB cells, BlockPos master, Direction facing) {
+        return cells.minmax(REACH.get(facing).bounds().move(master));
+    }
+
     private record JoinedBox(AABB cells, AABB joined) {}
+
+    private static final class IncubatorView extends ScreenState {
+        private final EggsInNest nest = new EggsInNest();
+    }
 }
