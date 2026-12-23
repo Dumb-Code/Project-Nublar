@@ -350,7 +350,7 @@ Sections 4.2 and 4.3 describe the two machines. The other rows record the Forge 
 | Synthesis | Partial | It uses 500 water and 8 each of bone meal, sugar and plant matter. It takes 10 minutes (`:210-225`) |
 | Egg printer | Partial | `J/block/entity/EggPrinterBlockEntity.java:93-117` |
 | Unincubated egg | Working | The Egg Printer uses a dinosaur-embryo syringe and bone meal. The egg carries the syringe's genome (`J/block/entity/EggPrinterBlockEntity.java`) |
-| Incubator | Partial | `J/block/entity/IncubatorBlockEntity.java:300-333` |
+| Incubator | Working | The Incubator runs up to nine eggs on the machine framework. See [section 4.4](#44-egg-printer-and-incubator). |
 | Hatch | Working | `J/item/IncubatedEggItem.java:28-50` |
 
 ### 4.1 Fossils on this branch
@@ -525,15 +525,100 @@ When power fails, the housing darkens and the printer puffs smoke. The print loo
 The printer plays separate sounds at the start, at a successful finish and when the lid opens or closes.
 A failed print plays the turtle egg break sound through the printer's break event.
 
-**Incubator in the original analysis**
+**Incubator in F1.8 (Minecraft 26.2)**
 
-- The incubator needs the nest, lid, arm base and arm. The player installs each part with a right-click (`J/block/IncubatorBlock.java:99`).
-- Incubation takes 18 s for each percent. The bulbs give 15, 12 and 9 s.
-- `J/init/ItemInit.java:46-47` registers the container upgrades as plain `Item` objects.
-- `IncubatorBlock.java:51` tests for `instanceof ContainerUpgradeItem` `[v]`. The capacity stays at 3.
-- `J/menutypes/IncubatorMenu.java:46` calls `Minecraft.getInstance()` `[v]`. This is a risk on a dedicated server `[inf]`.
-- `UpdateIncubatorSlotPacket.java:27-34` can throw an exception on a bad index or position.
-- The mod registers `UpdateIncubatorPacket`. No code sends it.
+**Obtaining and assembly.** Craft and install the Base, Nest, Lid, Arm Base and Arm in that order.
+Each installed part shows as it goes in. A creative-only item places the full machine.
+The six-cube `power_port` bone shows with the Base. Two outline boxes follow the sloped arm brace.
+`IncubatorMachine` defines the parts, a footprint two blocks wide and one block deep, and nine tasks.
+`IncubatorBlock` and `IncubatorBlockEntity` live in `J/block/entity/` and use the shared machine framework.
+
+**Incubation.** Put an Unincubated Egg on the bed. The bed holds up to nine eggs with any container.
+The built-in lamp takes 30 minutes. Warm, Warmer and Hot Bulbs take 25, 20 and 15 minutes by default.
+The dev bulb takes 200 ticks (10 s). The four lamp tiers draw 20, 25, 33 and 46 FE per working tick.
+The dev bulb uses the hot draw. The buffer holds 1,000 FE. A container adds no draw.
+
+The gauge holds 100 units, 150 with a Small Container and 200 with a Large Container.
+An item in `projectnublar:plant_matter` gives one unit. The default drain is two units per minute while any egg advances.
+The current fill stays when a smaller container lowers the limit. The gauge can take more when it falls below that limit.
+Hoppers and pipes can supply plant matter. The bed and upgrade slots are closed to automation.
+The three survival bulbs and two containers show a white effect line on the item. The dev bulb has no effect line.
+The former iron and gold plant tanks have no items or recipes in this build.
+
+An egg stalls without power or plant matter. A stall of five minutes or a failed `GenomeRisk` roll at completion leaves a Cracked Artificial Egg.
+The cracked egg keeps its place until a player removes it. Its nest model keeps the species and shows crack stage 2.
+A successful egg becomes an Incubated Egg. An egg leaves the bed with its progress in whole percent.
+A bulb swap rescales each run to keep its progress, with rounding to the nearest tick.
+The machine raises `NO_POWER` and `NO_PLANT_MATTER`. An empty bed adds no egg fault.
+
+**Bed and screen.** The bulb and container slots sit at the bottom right. The bed uses 21 baked pictures for the plant fill.
+A green check or red cross marks the spot under the held or dragged egg. The bed keeps its colour.
+The slots, bar and chip lie outside the placement area. Leaf strips can intersect the egg or claw.
+The cue checks the full fit rule when the cursor position on the pane, the egg or the bed changes.
+A green cue takes priority over the edge of an existing marker. The server checks the fixed scan before it tries 24 random directions.
+`PlaceIncubatorEggPacket` places the held egg. `MoveIncubatorEggPacket` moves an incubating egg to a valid spot.
+A click can take a ready or dead egg through the normal inventory rules. An invalid drag leaves an incubating egg at its old spot.
+
+The tooltip shows the species, progress and time left when it incubates. The time rounds up to a whole second.
+Shift replaces the DNA prompt with the genome lines. The status chip gives a fault priority over “Egg died”.
+It shows “Egg ready” in green for a ready egg when no higher-priority state applies.
+Each result gives one message, including under a fault. The messages do not interrupt idle narration.
+Plant intake uses an eight-tick (0.4 s) icon tween with `Easing.STANDARD`. Messages and the 14 fps run icon use Egg Printer timing.
+
+**Egg pose and clearance.** The eggs draw at half size and lie along the claw's approach direction.
+The approach pitch is 25° to 80°. The yaw offset is at most 60° from the line to the arm and turns from +z toward +x when positive.
+The two arm links are 10 model pixels each. The wrist lies along the egg direction at egg length minus 1.5 px plus 4.975 px.
+The shape-specific grip angles are 23.41°, 11.9°, 15.99°, 15.99° and 7.91° for round, tall_3, normal, velociraptor and tyrannosaurus.
+The fully open claw angle is a start value of 40°. The fit rule checks the egg under the lid and the claw's reach and turn.
+`ArmClearance` tests the model boxes with a placement clearance of 0.1 px. Four heights are used for the reach checks.
+Sweeps of hand-filled beds allow a claw overlap of up to 0.4 px. A rotating egg can dip up to 0.47 px into the tray.
+The strict layouts fit nine eggs of each shape and a mixed set. Random fills can stop below nine.
+
+**Arm and lid.** The arm picks the eligible egg that waited longest. The server chooses at random among ties.
+An egg becomes due after 6,000 paid incubation ticks since its last turn. A chain visits a place at most once.
+The lid rises 16 px (one block) over 20 ticks (1 s). It opens for the menu or the arm and reverses from its current height.
+The arm waits for the lid before it turns. An open lid can shorten the first turn's wait.
+The claw moves up to a carry height, across and down. Its yaw and slope interpolate separately, with yaw taking the short path.
+`ArmSolver` solves the joints each frame. `ArmTimeline` samples the motion from game time and the partial tick.
+
+| Motion | Ticks | Seconds |
+| --- | ---: | ---: |
+| First turn from a shut lid | 155 | 7.75 |
+| Each next turn | 110 | 5.5 |
+| Nine turns from a shut lid | 1,035 | 51.75 |
+| Return | 65 | 3.25 |
+| Lid hold from the start of the return | 50 | 2.5 |
+
+The claw closes, spins the egg 180° in 50 ticks, and opens. By default, a free egg rocks up to 4° every 30 to 90 seconds while its clock runs.
+The wobble eases to zero over the ten ticks before the grip. The egg stays steady through release and regains its wobble over ten ticks.
+The stamp starts on the upper side and turns under the egg after a half turn.
+An unknown species draws the shape of its spot in white.
+The raised `bedding` strips show while the gauge holds plant matter. The tray keeps its painted surface.
+
+**Light, glass and sound.** A finished Incubator with power emits light even with no eggs.
+The base, warm, warmer and hot tiers emit levels 9, 11, 13 and 15 by default.
+`IncubatorBlock.LIGHT` stores the level from 0 to 15. `adjustLook` sets it to zero when the machine loses power.
+The renderer draws all installed parts, including at rest. The moving cover carries the glass and lamp cap.
+The lamp colours are start values. In tier order they are `#FFF4D6`, `#FFD84A`, `#FF9A2E` and `#FF5A1F`.
+The blue world screen fills six rows from the bottom for the most advanced egg. At idle it shows the steady texture.
+Beyond 48 blocks the screen uses the steady texture. A light blue body uses the royal blue screen shade.
+The dye mask includes the pedestal ribs. The cable port keeps its colour. Click the closed-dome area to choose the glass zone, even while the lid is open.
+The undyed dome uses the separate see-through texture. Dyed glass uses a white mask with dye alpha 115, fitted to the approved picture.
+The glint colour mixes 94% white into the glass dye and uses alpha 105. White and yellow can give darker glints over a pale egg in the sheet checks.
+The glass pass draws after the eggs and writes no depth. The glints draw over the dyed mask.
+
+The machine darkens and puffs smoke on power loss. Its housing lights fade for 10 ticks.
+The screen keeps the last powered progress rows during the fade. A client that first sees an unpowered Incubator uses unlit rows.
+The nine sound events cover heater start, hum, egg placement, egg ready, egg death, arm movement, lid opening, lid closing and power down.
+The hum loops on the client and has two recordings. The lead picked six of the sound files by ear (D1069).
+
+**Save and sync.** A loaded mid-turn bed keeps its egg places, wait counts and spin angles.
+`ArmEvent` carries the kind, egg place, start game time, chain step, two hand poses, grip angle, starting spin and turned mask.
+Clients sample the same event instead of receiving a pose every frame. The server sends changes at turn and return edges.
+The save keeps the lid target and restores it settled. An event from a later game time resets to rest and leaves the egg eligible to turn again.
+Removing the target egg makes the arm return. A command can insert an egg without a spot. That egg can incubate and be taken, but has no marker, model or turn.
+The version 1 fixture checks a mid-turn save with three occupied slots, including a dead egg and a lifted lid.
+It uses slots 1, 4 and 7, an orange body and light blue glass. The turn starts at tick 5,000,000 in the fixture.
 
 ### 4.5 Power
 
@@ -796,10 +881,10 @@ Source: `_Cloning Process.docx` in the feature document folder. The code values 
 | Dyeable sequencer | A right-click with dye colours the black sections | Use dye on any cell of the assembled machine to colour the black panels | Yes |
 | Egg printer time | 10, 8, 6 and 4 minutes | Same | Yes |
 | Cracked eggs | 10%. 0% with the leveling sensor | Same. The code does not save the sensor | Yes |
-| Incubator capacity | 3, 6 and 9 eggs. The spec says the 6-egg tier "NEEDS FIXING" | The capacity stays at 3 (section 4.4) | No |
-| Incubation time | 18, 15, 12 and 9 s for each percent | `BulbItem` 300, 240 and 180 ticks | Yes |
-| Incubator plant matter | 100, 150, 200 | 64 by default (`IncubatorBlockEntity.java:222`). `PlantTankItem` 128 and 192 | No |
-| Incubator arm | The arm reaches each egg in range, with no preset positions | Not examined | |
+| Incubator capacity | 3, 6 and 9 eggs. The spec says the 6-egg tier "NEEDS FIXING" | Up to nine eggs with any container (section 4.4) | No |
+| Incubation time | 18, 15, 12 and 9 s for each percent | 30, 25, 20 and 15 minutes per egg by default | Yes |
+| Incubator plant matter | 100, 150, 200 | 100 with no container, 150 with Small Container and 200 with Large Container by default | Yes |
+| Incubator arm | The arm reaches each egg in range, with no preset positions | The placement and motion rules check the model boxes for each chosen spot | Yes |
 | Cross-machine tabs | The player changes between linked machines and stays in the screen | The framework menu links assembled machines on the same power network | Yes |
 
 The Sequencer takes one water bucket from the ingredient slot when the tank has room for 1000 mB. It leaves an empty bucket in the slot.
@@ -1814,16 +1899,16 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 
 ### 11.7 Synthesis, egg printer, incubator and hatch
 
-See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's current behavior.
+See [the F1.7 Egg Printer and F1.8 Incubator](#44-egg-printer-and-incubator) for current behavior.
 
 - The bird embryo joins the DNA in synthesis.
 - Synthesis takes a syringe with a bird embryo. It gives a syringe with a dinosaur embryo.
 - The egg printer takes that syringe and bone meal. It gives the unincubated egg.
 - The design removes the crafting recipe for the unincubated egg.
-- The incubator holds 3, 6 or 9 eggs.
+- The Incubator holds up to nine eggs with any container.
 - The incubator needs power and plant matter. Incubation stops if one of them is absent. The built-in lamp is the base bulb (2026-10-12).
 - The player puts each egg on the bed. The arm turns the eggs.
-- An egg with no heat or no plant matter for too long dies.
+- An egg that stalls for five minutes dies by default.
 - The player puts the incubated egg on the ground. It hatches there.
 - Eggs shake before they hatch.
 - A hatch success rate applies at the end. It is separate from incubation failure.
@@ -1844,10 +1929,10 @@ See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's curr
 - The artificial egg stays in the game only as this failed-print result.
 - An idle printer shows a ghost egg outline. During a print, the platform shows the egg model of the species with the printed texture.
 - Incubator: the built-in lamp is the base bulb. The incubator runs with no bulb item.
-- While it incubates, the incubator gives light. The light level is 9 with the base lamp, 11 warm, 13 warmer and 15 hot.
-- Each egg turns every 5 minutes. The arm visits every egg. The arm moves at an even speed, as in the original.
+- A finished Incubator gives light while powered. The default levels are 9 with the base lamp, 11 warm, 13 warmer and 15 hot.
+- An egg is due after five minutes of paid incubation by default. The arm visits the longest-waiting eligible egg first.
 - An egg that stalls for 5 minutes dies. This is a config value.
-- Plant matter drains per incubator, not per egg. The rate is a config value. Playtests set it.
+- Each working Incubator drains two units per minute by default, regardless of the number of eggs. Playtests tune the rate.
 - In Beta, incubation takes 30 minutes for every species. Playtests tune this time.
 - Egg models: Brachiosaurus `round`, Tyrannosaurus `tyrannosaurus`, Triceratops `tall_3`, Gallimimus `normal`, Velociraptor and Dilophosaurus `velociraptor`. These are folders of the asset repository.
 - A natural (bred) egg has the colours of its species on that model.
@@ -1977,8 +2062,18 @@ See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's curr
 - A machine pays for each working tick from its buffer. Without a new fill, it can work on its own charge for 100 ticks (5 s) by default. It then shows "No power" and keeps its progress. Section 11.11 gives the exceptions and the split order.
 - The machine screen shows tabs for assembled, loaded framework machines on the same conduit or generator network. A machine that touches two networks shows the joined set.
 - Tabs follow the order of `MachineDefinitions.all()`, then the master position by x, y and z. The menu checks every 20 ticks (1 s) and sends changes. Select a tab within 8 blocks to switch machines with the screen still open. A distant tab says "Too far".
-- The Test Machine, Fossil Processor, Sequencer and Egg Printer use the framework's power and tab rules.
-  The Incubator receives energy as an endpoint. Its framework move is planned for F1.8.
+- The Test Machine, Fossil Processor, Sequencer, Egg Printer and F1.8 Incubator use the framework's power and tab rules.
+
+**Incubator hooks in F1.8.** An egg resumes at its saved progress. `MachineTask.startAt` clamps progress to zero through one tick before completion and marks a restart.
+`MachineBlockEntity.taskAdvanced` counts each paid advance, including the last tick. It runs immediately before the task advances.
+The stalled egg and the arm can keep their timers while work stops. `needsTick` asks for another edge check without forcing a render or sync.
+
+The lamp's world light changes with power and bulb tier. The `MachineRegistration.register` overload takes a `MachineBlockFactory` for the master block.
+`adjustLook` sets the machine's own block-state properties after the shared look flags. The framework updates the block only when the state changes.
+`UpgradeKind.BULB` and `UpgradeKind.CONTAINER` leave the shared run cost unchanged. The Incubator reads its own bulb draw keys.
+
+Eggs stay visible through the dome. `MachineRenderer.seeThroughTexture` supplies undyed glass in the glass pass.
+For dyed glass, `glintTexture` and `glintColour` supply the highlights in the pass after the dyed mask.
 
 **Dye and wet sponge in F1.7.** Use a dye on a finished Sequencer, Fossil Processor, Egg Printer or Basic Generator.
 On the Egg Printer, click a window to colour the glass. Click the housing to colour the body.

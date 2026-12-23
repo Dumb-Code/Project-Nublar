@@ -230,14 +230,18 @@ Notes:
   Use 0 for no breaks or 1 for a break on every print without the sensor. An installed Leveling Sensor prevents all breaks.
 - A successful print takes 16 bone meal from the 30-unit gauge by default. Set the cost with `printer.bone_meal_per_egg`.
   A failed print leaves the bone meal in the gauge.
-- An egg incubates for 30 minutes with the base lamp. The warm, warmer and hot bulbs reduce this to 25, 20 and 15 minutes.
-  Set the base time with `incubation.minutes`. Each `incubation.bulb_scale.<lamp>` multiplies it. Use `base` for no bulb.
-  The four lamps use 20, 25, 33 and 46 FE per tick while at least one egg incubates. Set them with `power.machine_draw.incubator.<lamp>` in the common file. `power.run_cost_factor` does not change them.
-- The Incubator holds 100 units of plant matter, 150 with the small container and 200 with the large one. Set the limits with `incubation.plant_matter.<container>`. One plant item is 1 unit.
-  An Incubator in which at least one egg incubates uses `incubation.plant_matter_per_minute` units per minute. Nine eggs use as much as one. At 0 it uses none, but the eggs still need plant matter in the gauge.
+- An egg incubates for 30 minutes with the base lamp by default. Warm, Warmer and Hot Bulbs reduce this to 25, 20 and 15 minutes.
+  Set the base time with `incubation.minutes`. Each `incubation.bulb_scale.<lamp>` multiplies it. Use `base` for the built-in lamp.
+  The four lamp tiers use 20, 25, 33 and 46 FE per working tick by default. Set these values in the common file with `power.machine_draw.incubator.<lamp>`.
+  The dev bulb uses the hot tier's draw. The Incubator uses its own draw keys regardless of `power.run_cost_factor`.
+- The Incubator holds 100 units of plant matter by default. A Small Container raises this to 150 and a Large Container raises it to 200.
+  Set the limits with `incubation.plant_matter.<container>`. One item in `projectnublar:plant_matter` gives one unit.
+  Each working Incubator uses `incubation.plant_matter_per_minute` units per minute. Nine eggs use as much as one.
+  At 0, the Incubator uses no plant matter. Eggs still need plant matter in the gauge to advance.
 - An egg on the bed that does not advance for `incubation.stall_death_minutes` minutes dies.
 - The arm turns an egg after it has incubated for `incubation.arm_turn_interval_ticks` ticks since its last turn. The default of 6,000 ticks is 5 minutes.
 - `incubation.light_level.<lamp>` sets the light of a finished Incubator that has power. At 0 it gives no light.
+  Set the Incubator's `incubation.*` keys in the server file.
 - The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
 - `editing.base_min_share` sets the least share of the DNA mix that the base dinosaur keeps (D919). A donor slider stops where the base reaches this share, "+ Add donor" is closed there, and the server refuses an edit with less base. At 100 no donor can join the mix. At 0 the donors can take the whole mix. A mix that was stored with less base does not change when the world loads. The Edit tab shows it with each donor cut in proportion, and the next accepted edit stores that mix.
 - The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.

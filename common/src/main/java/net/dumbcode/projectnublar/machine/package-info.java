@@ -62,12 +62,12 @@
  * Override {@code holdsPose()} to keep the renderer active and {@code poseMoves()} to request
  * another edge check during motion.
  *
- * <p>A machine can count what its tasks do. Override {@code taskAdvanced()} to hear each task that
- * advances in a paid tick, before {@code beforeEdges()} of that tick. {@code isActive()} is no
- * measure for this, because it stays true through the unpaid ticks after a power loss. Override
- * {@code needsTick()} to get an edge check on each tick while the machine only waits; it changes
- * no look and sends no sync. A task whose input brings its own progress calls
- * {@code MachineTask.startAt()}.
+ * <p>An egg can resume at its saved progress. {@code MachineTask.startAt(progressTicks)} clamps
+ * the progress to zero through one tick before completion and marks a restart. Override
+ * {@code taskAdvanced(taskIndex)} to count each paid advance, including the last tick. The hook
+ * runs immediately before the task advances. Override {@code needsTick(gameTime)} to request an
+ * edge check while the machine waits. That request alone neither changes the look nor sends a
+ * sync.
  *
  * <p>A machine can have values of its own on its block state, such as a light level. Extend
  * {@link MachineBlock}, add the property and its default value, and give the constructor to
@@ -75,6 +75,10 @@
  * {@code adjustLook()} to set the value; the block changes only when the value does. The game
  * reads a state's light once, when it makes the state, so a light level from a config must be the
  * value of the property itself.
+ *
+ * <p>Incubator containers raise the plant matter limit. The bulb tier selects the Incubator's own
+ * draw key. {@link UpgradeKind#BULB} and {@link UpgradeKind#CONTAINER} leave the shared run cost
+ * unchanged.
  *
  * <p>The loaders install the lookup for linked-machine tabs through {@link MachineNetworks}.
  * The machine package uses the lookup and the contracts in {@code power.api}.
