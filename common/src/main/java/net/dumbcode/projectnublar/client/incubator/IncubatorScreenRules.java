@@ -25,6 +25,9 @@ final class IncubatorScreenRules {
     /** The width of the plant matter bar at the limit. */
     static final int BAR_WIDTH = 63;
 
+    /** The height of a digit. */
+    private static final int UNITS_HEIGHT = 8;
+
     private static final int FULL_BED_PICTURE = 20;
     private static final int BED_COLUMNS = 7;
     private static final double DRAG_PIXELS = 3;
@@ -92,6 +95,25 @@ final class IncubatorScreenRules {
     /** Returns the pane y at which the cue draws its centre, as {@link #cueX}. */
     static int cueY(int py) {
         return Math.clamp(py, MARKER_HALF, PANE_HEIGHT - MARKER_HALF);
+    }
+
+    /**
+     * Returns whether a cue's check or cross would touch the plant matter number at its usual place
+     * right of the square. All values are in the same pixels.
+     *
+     * @param markX the left edge of the mark
+     * @param markY the top edge of the mark
+     * @param markSize the width and the height of the mark
+     * @param textX the left edge of the number
+     * @param textY the top edge of the number
+     * @param textWidth the width of the number
+     */
+    static boolean markTouchesUnits(
+            int markX, int markY, int markSize, int textX, int textY, int textWidth) {
+        return markX <= textX + textWidth
+                && markX + markSize >= textX
+                && markY <= textY + UNITS_HEIGHT
+                && markY + markSize >= textY;
     }
 
     /**

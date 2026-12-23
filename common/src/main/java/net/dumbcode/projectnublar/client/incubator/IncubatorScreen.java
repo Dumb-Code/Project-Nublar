@@ -101,6 +101,8 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     private static final int CUE_MARK_X = 16;
     private static final int CUE_MARK_Y = 3;
     private static final int CUE_MARK_SIZE = 7;
+    private static final int CUE_MARK_ABOVE_X = (CUE_SIZE - CUE_MARK_SIZE) / 2;
+    private static final int CUE_MARK_ABOVE_Y = -CUE_MARK_SIZE - 1;
 
     /** Vanilla parks a slot that must not show here (CreativeModeInventoryScreen). */
     private static final int OFF_SCREEN = -2000;
@@ -359,11 +361,19 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 y,
                 CUE_SIZE,
                 CUE_SIZE);
+        boolean above =
+                IncubatorScreenRules.markTouchesUnits(
+                        x + CUE_MARK_X,
+                        y + CUE_MARK_Y,
+                        CUE_MARK_SIZE,
+                        leftPos + UNITS_X,
+                        topPos + UNITS_Y,
+                        font.width(unitsText));
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 ok ? IncubatorWidgetLooks.CUE_CHECK : IncubatorWidgetLooks.CUE_CROSS,
-                x + CUE_MARK_X,
-                y + CUE_MARK_Y,
+                x + (above ? CUE_MARK_ABOVE_X : CUE_MARK_X),
+                y + (above ? CUE_MARK_ABOVE_Y : CUE_MARK_Y),
                 CUE_MARK_SIZE,
                 CUE_MARK_SIZE);
     }
@@ -452,7 +462,10 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         containerSlot.update(menu.plantCapacity());
     }
 
-    /** Supplies the full text of a cut chip or the effect of the hovered upgrade. */
+    /**
+     * Supplies the full text of a cut chip or the effect of the hovered upgrade. A held egg has the
+     * cue there, which the effect would cover.
+     */
     @Override
     protected @Nullable Component contentTooltip(int mouseX, int mouseY) {
         int x = mouseX - leftPos;
@@ -464,6 +477,9 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 && y >= CHIP_TOP
                 && y < CHIP_TOP + StatusChip.HEIGHT) {
             return status.full();
+        }
+        if (holdsEgg()) {
+            return null;
         }
         if (hoveredSlot == bulbSlot.slot) {
             return bulbSlot.tooltip;

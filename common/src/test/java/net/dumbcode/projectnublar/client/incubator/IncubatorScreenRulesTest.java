@@ -318,6 +318,16 @@ class IncubatorScreenRulesTest {
     }
 
     @Test
+    void theMarkOfACueKeepsClearOfThePlantMatterNumber() {
+        // Over the plant matter slot the usual place of the cross runs into the "100".
+        assertTrue(IncubatorScreenRules.markTouchesUnits(25, 111, 7, 30, 111, 18));
+        assertTrue(IncubatorScreenRules.markTouchesUnits(48, 104, 7, 30, 111, 18));
+        assertFalse(IncubatorScreenRules.markTouchesUnits(49, 111, 7, 30, 111, 18));
+        assertFalse(IncubatorScreenRules.markTouchesUnits(25, 103, 7, 30, 111, 18));
+        assertFalse(IncubatorScreenRules.markTouchesUnits(22, 111, 7, 30, 111, 18));
+    }
+
+    @Test
     void theCueIsRedInTheSideMargins() {
         assertEquals(Cue.FULL, cueWithRoom(0, 60));
         assertEquals(Cue.FULL, cueWithRoom(7, 60));
