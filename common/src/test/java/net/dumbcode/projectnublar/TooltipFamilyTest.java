@@ -126,6 +126,45 @@ final class TooltipFamilyTest {
     }
 
     @Test
+    void eachIncubatorUpgradeShowsItsOneWhiteLine() {
+        checkEffectLine("warm_bulb", "tooltip.projectnublar.warm_bulb");
+        checkEffectLine("warmer_bulb", "tooltip.projectnublar.warmer_bulb");
+        checkEffectLine("hot_bulb", "tooltip.projectnublar.hot_bulb");
+        checkEffectLine("small_container_upgrade", "tooltip.projectnublar.small_container_upgrade");
+        checkEffectLine("large_container_upgrade", "tooltip.projectnublar.large_container_upgrade");
+    }
+
+    private static void checkEffectLine(String path, String key) {
+        ItemStack stack = stick(TooltipFamily.UPGRADES);
+        stack.set(DataComponents.LORE, TooltipFamily.effectLineOfItemId(path).orElseThrow());
+        List<Component> lines =
+                stack.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL);
+        assertEquals(2, lines.size(), path);
+        Component line = lines.getLast();
+        assertEquals(Component.translatable(key).getContents(), line.getContents());
+        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.WHITE), visibleColour(line));
+        assertFalse(line.getStyle().isItalic(), path);
+    }
+
+    @Test
+    void theOtherUpgradesHaveNoEffectLine() {
+        for (String path :
+                List.of(
+                        "iron_computer_chip",
+                        "gold_computer_chip",
+                        "diamond_computer_chip",
+                        "dev_computer_chip",
+                        "iron_tank_upgrade",
+                        "gold_tank_upgrade",
+                        "diamond_tank_upgrade",
+                        "netherite_tank_upgrade",
+                        "leveling_sensor",
+                        "dev_bulb")) {
+            assertTrue(TooltipFamily.effectLineOfItemId(path).isEmpty(), path);
+        }
+    }
+
+    @Test
     void aPlainNameTakesTheFamilyColourAndKeepsItsText() {
         for (TooltipFamily family : TooltipFamily.values()) {
             ItemStack stack = stick(family);

@@ -153,13 +153,16 @@ public class ItemInit {
 
     /**
      * Returns fresh properties with the item's registry key and, if {@code name} maps to a
-     * family, that family's default tooltip style. Pass the name the item is registered under
+     * family, that family's default tooltip style. An Incubator bulb or container also gets the
+     * tooltip line that says what it does. Pass the name the item is registered under
      * because the key sets the item's name and model on 26.2.
      */
     public static Item.Properties getItemProperties(String name) {
         Item.Properties properties = new Item.Properties().setId(itemKey(name));
         TooltipFamily.ofItemId(name).ifPresent(family ->
                 properties.component(DataComponents.TOOLTIP_STYLE, family.styleId()));
+        TooltipFamily.effectLineOfItemId(name).ifPresent(line ->
+                properties.component(DataComponents.LORE, line));
         return properties;
     }
 

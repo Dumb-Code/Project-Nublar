@@ -224,4 +224,33 @@ public final class TooltipGameTests {
                 EntityInit.BRACHIOSAURUS.get(),
                 EntityInit.GALLIMIMUS.get());
     }
+
+    /**
+     * Checks the one effect line of each real Incubator bulb and container, and none on a chip or a
+     * tank.
+     */
+    public static void eachIncubatorUpgradeItemShowsItsEffectLine(GameTestHelper helper) {
+        for (var item :
+                List.of(
+                        ItemInit.WARM_BULB,
+                        ItemInit.WARMER_BULB,
+                        ItemInit.HOT_BULB,
+                        ItemInit.SMALL_CONTAINER_UPGRADE,
+                        ItemInit.LARGE_CONTAINER_UPGRADE)) {
+            var lines = details(helper, new ItemStack(item.get()));
+            String key = "tooltip.projectnublar." + item.getId().getPath();
+            helper.assertValueEqual(lines.size(), 1, "Lines of " + key);
+            helper.assertValueEqual(
+                    lines.getFirst().getContents(),
+                    Component.translatable(key).getContents(),
+                    "Line of " + key);
+        }
+        helper.assertTrue(
+                details(helper, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get())).isEmpty(),
+                "The chip has a line");
+        helper.assertTrue(
+                details(helper, new ItemStack(ItemInit.IRON_TANK_UPGRADE.get())).isEmpty(),
+                "The tank has a line");
+        helper.succeed();
+    }
 }
