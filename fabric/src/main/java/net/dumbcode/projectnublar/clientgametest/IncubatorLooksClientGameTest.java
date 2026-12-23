@@ -152,6 +152,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
                         new ItemStack(ItemInit.WARMER_BULB.get()),
                         new ItemStack(ItemInit.HOT_BULB.get()));
         show(scene, Bed.LEAVES);
+        // The smoke of the power loss before.
+        scene.context.waitFor(client -> ProcessorScene.particles(client) == 0, TIMEOUT);
         for (int tier = 0; tier < LIGHTS.size(); tier++) {
             ItemStack bulb = bulbs.get(tier);
             scene.world

@@ -122,6 +122,7 @@ public final class IncubatorFaultsAndCostClientGameTest implements FabricClientG
         cracked(scene, "stall");
         scene.placeSource();
         show(scene, Bed.SINGLE);
+        scene.context.waitFor(client -> ProcessorScene.particles(client) == 0, TIMEOUT);
         scene.picture("f18_i05_before_failure");
         scene.world
                 .getServer()

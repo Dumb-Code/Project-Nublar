@@ -494,6 +494,10 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
         private static final int WINDOW_TICKS = 400;
         private static final double MILLIS_PER_SECOND = 1000;
         private static final double MIN_FRAME_SHARE = 0.9;
+
+        /** A little over 20 frames per second: a view at this pace waits for the ticks. */
+        private static final double TICK_PACE_FPS = 25;
+
         private static final FrameClock CLOCK = new FrameClock();
 
         record Labels(String scene, String machine, String file) {}
@@ -520,8 +524,18 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                     this.context.runOnClient(client -> option.apply(client.options).set(before));
         }
 
-        /** Returns the time of a frame at the median of the windows' frame rates. */
+        /**
+         * Returns the time of a frame at the median of the windows' frame rates. The picture first:
+         * in the round of 2026-12-22 the client drew one frame per tick until it had taken one, so
+         * the views before that had no usable frame rate. A view that is still at that pace says
+         * so.
+         */
         double frameMillis(String view) {
+            ClientGameTestScreenshots.capture(
+                    this.context,
+                    (this.labels.scene() + " cost " + view)
+                            .toLowerCase(Locale.ROOT)
+                            .replaceAll("[^a-z0-9]+", "_"));
             this.context.waitTicks(SETTLE_TICKS);
             List<FrameWindow> windows = new ArrayList<>(READINGS);
             for (int i = 0; i < READINGS; i++) {
@@ -530,7 +544,7 @@ public final class EggPrinterFaultsAndCostClientGameTest implements FabricClient
                 windows.add(this.context.computeOnClient(client -> CLOCK.stop()));
             }
             CaseResult result = new CaseResult(view, view, "", windows);
-            add("Frame, %s: %s", view, result.summary());
+            limit(result.medianFps() > TICK_PACE_FPS, "Frame, %s: %s", view, result.summary());
             return MILLIS_PER_SECOND / result.medianFps();
         }
 
