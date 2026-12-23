@@ -105,12 +105,12 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 25 | 22 | 3 | 5 | 32 | 2 | 1 |
-| Velociraptor | 40 | 0 | 31 | 19 | 35 | 1 | 1 |
-| Dilophosaurus | 34 | 1 | 21 | 5 | 73 | 3 | 1 |
-| Triceratops | 35 | 4 | 33 | 6 | 28 | 2 | 0 |
-| Brachiosaurus | 25 | 3 | 26 | 2 | 34 | 7 | 0 |
-| Gallimimus | 27 | 1 | 23 | 4 | 35 | 11 | 0 |
+| Tyrannosaurus | 27 | 22 | 1 | 5 | 32 | 2 | 1 |
+| Velociraptor | 42 | 0 | 29 | 19 | 35 | 1 | 1 |
+| Dilophosaurus | 36 | 1 | 19 | 5 | 73 | 3 | 1 |
+| Triceratops | 37 | 4 | 31 | 6 | 28 | 2 | 0 |
+| Brachiosaurus | 27 | 3 | 24 | 2 | 34 | 7 | 0 |
+| Gallimimus | 29 | 1 | 21 | 4 | 35 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 39 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 1 | 0 | 3 | 6 | 27 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **250** | **144** | **170** | **70** | **423** | **31** | **3** |
+| **Total (without guns)** | **262** | **144** | **158** | **70** | **423** | **31** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1088 (guns not included).
-- **Work left:** 807 rows (423 to make, 70 to export or convert, 170 to import, 144 to check in game), plus 31 shared files for the artist to confirm.
-- **Done:** 250.
+- **Work left:** 795 rows (423 to make, 70 to export or convert, 158 to import, 144 to check in game), plus 31 shared files for the artist to confirm.
+- **Done:** 262.
 - **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -207,10 +207,9 @@ Milestone: Dinosaurs.
   - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort; Walk breath; Run breath; Attack breath; Idle growl; Walk growl; Eat growl.
   - Placeholder: Roar (10 files); Growl (10 files); Attack snarl (3 files); Bite hit (3 files); Breath (5 files); Hurt (3 files); Death (3 files).
 
-**To import (3)**
+**To import (1)**
 
 - Sounds (1): Eat (flesh rip, crunch).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (29)**
 
@@ -352,8 +351,8 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop from a dead animal | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
+| Raw meat | Drop from a dead animal | Done | F2.1 | MOD/textures/item/meat/tyrannosaurus_rex_raw.png, from REPO sprites/meat/tyrannosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/tyrannosaurus_rex_cooked.png, from REPO sprites/meat/tyrannosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/ (T. rex file) |
 
 **Changed since last review:** Sleep is in Beta, so both genders need eyelids. Each species needs its own limp clip, below 30 % health. Startled is wanted for every species. JW-look, Big Eatie and Little Eatie sets are not in Beta.
@@ -376,13 +375,12 @@ Milestone: Dinosaurs.
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (31)**
+**To import (29)**
 
 - Skins, Sorna set (JP3) (17):
   - Female: base, belly, stripes, eye sockets, small details, eyes, eyelids.
   - Male: base, belly, red, stripe, eye sockets, quills, claws, mouth, eyes, eyelids.
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (20)**
 
@@ -594,8 +592,8 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/velociraptor_raw.png, from REPO sprites/meat/velociraptor/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/velociraptor_cooked.png, from REPO sprites/meat/velociraptor/ |
 
 **Changed since last review:** The Nublar model has the artist's new clips of 2026-12-17, with a flinch, a second attack and a ground sniff. The Sorna set uses its own JP3 model and clip list. Crest and quill variants are in Beta. The threat screech needs its own clip and sounds. Raptors leap with `pounce`. Named raptors and JW-look set are not in Beta.
 
@@ -614,12 +612,11 @@ Milestone: Dinosaurs.
 - Sounds (11): Bite; Spit launch and spit hit; Drink; Sleep breath; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Effects (2): Spit projectile blob; Spit splash on hit.
 
-**To import (21)**
+**To import (19)**
 
 - Skins, JPTG set (JP3/Sorna group) (11): JPTG: base, back, belly, pattern, white outline, frill, frill pattern, mouth, teeth, eyes, claws.
 - Sounds (7): Call (13 files); Hoot (10 files); Roar (3 files); Grunt; Hurt (2 files); Death (2 files); Eat (flesh rip, crunch).
 - Effects (1): Spit particle.
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (9)**
 
@@ -834,9 +831,9 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/dilophosaurus.png, from REPO sprites/dna_icons/dilophosaurus_dna_icon.png. The tube shows it |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/dilophosaurus_raw.png, from REPO sprites/meat/dilophosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/dilophosaurus_cooked.png, from REPO sprites/meat/dilophosaurus/ |
 
 ---
 
@@ -852,11 +849,10 @@ Milestone: Dinosaurs.
 - Animations (14): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
 - Sounds (10): Eat (plant chew); Drink; Sleep breath; Footsteps (heavy); Nest call; Mating call; Yawn; Sneeze; Hatchling sounds; Hurt 1 (placeholder).
 
-**To import (33)**
+**To import (31)**
 
 - Skins, Sorna set (JP3) and horns (24): Female: base, belly, mid-tone, dark green, purple, feet, toes, mouth, snout, eye sockets, nostrils, eyes, eyelids; Male: base, belly, mid-tone, dark green, feet, white, osteoderms, mouth, nostrils, eyelids; Horn colour variants (28 layers).
 - Sounds (7): Call (3) and social (4); Small roar (2) and domination display (2); Growl (7), hiss, snort, exhale; Charge wind-up; Attack and bite; Hurt 2; Death (3 files).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (12)**
 
@@ -1029,8 +1025,8 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/triceratops_raw.png, from REPO sprites/meat/triceratops/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/triceratops_cooked.png, from REPO sprites/meat/triceratops/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
 
 ---
@@ -1047,12 +1043,11 @@ Milestone: Dinosaurs.
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
-**To import (26)**
+**To import (24)**
 
 - Skins, JP and JP3 sets (11): JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes; JP3 male: base, red, stripes.
 - Skins, JW set (6): JW male: base, belly, back, blue, eyes, nostrils.
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (12)**
 
@@ -1225,9 +1220,9 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
 | DNA species icon (test tube, syringe, egg) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/brachiosaurus.png, the Nublar icon of REPO sprites/dna_icons (the lead's pick). The tube shows it |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/brachiosaurus_raw.png, from REPO sprites/meat/brachiosaurus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/brachiosaurus_cooked.png, from REPO sprites/meat/brachiosaurus/ |
 
 ---
 
@@ -1244,11 +1239,10 @@ Milestone: Dinosaurs.
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
-**To import (23)**
+**To import (21)**
 
 - Skins, JW set (13): Female: base, darker colour, belly, stripes, claws, eyelids; Male: base, lighter colour, head light, body spots, white, leg spots, eyelids.
 - Sounds (8): Broadcast (3), bellow (5), chirp (2); Screech (4); Growl (4); Bite; Burp (3); Hurt (3); Death (3); Drink (2).
-- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (16)**
 
@@ -1401,8 +1395,8 @@ None is in the mod. REPO folder: dinosaurs/gallimimus/sounds/ (30 files).
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
-| Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
-| Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
+| Raw meat | Drop | Done | F2.1 | MOD/textures/item/meat/gallimimus_raw.png, from REPO sprites/meat/gallimimus/ |
+| Cooked meat | Cooked drop | Done | F2.1 | MOD/textures/item/meat/gallimimus_cooked.png, from REPO sprites/meat/gallimimus/ |
 
 ---
 
